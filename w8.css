@@ -254,6 +254,6 @@
 .hud-warm-box{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147483000;opacity:.004;pointer-events:none;overflow:hidden;contain:strict}
 .hud-warm-box>canvas{position:absolute;left:0;top:0}
 .hud-warm-wash{position:absolute;left:20%;top:30%;width:640px;height:230px;background:center/100% 100% no-repeat;opacity:.9}
-#hud.hud-warm{opacity:.004!important;pointer-events:none!important}
-#overlay.hud-warm{opacity:.004!important;pointer-events:none!important}
-#overlay.hud-warm::backdrop{opacity:.004!important}
+.hud-warm-backdrop{position:absolute;inset:0;background:var(--backdrop)}
+#hud[data-warm],#overlay[data-warm]{opacity:.004!important;pointer-events:none!important}
+#overlay[data-warm]{position:fixed;inset:0;z-index:2147483001}

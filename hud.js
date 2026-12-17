@@ -887,7 +887,7 @@ function hudHelp(){
 // 140-230 ms frame when a level-up panel opened, the one 0.4-1 s after a pick (a new art's first canvas effect, a new
 // HUD row) and the pause hitch. So once per page, in the lobby, paint a near-invisible sample of each for a few frames;
 // the compiled pipelines then live for the whole browser session (and in the GPU disk cache after it).
-const hudWarmS={started:false,box:null,step:0}
+const hudWarmS={started:false,box:null,dlg:null,hud:null,step:0}
 function hudWarmSample(){
  const all=Object.entries(typeof arts==='object'?arts:{}).map(([id,a])=>({id,...a}))
  const of=k=>all.find(a=>a.kind===k)||{}
@@ -900,6 +900,13 @@ function hudWarmSample(){
 }
 // The 2D-canvas draw kinds the arts use (Classic 2D and the 3D paint planes): solid, linear, radial (inner radius 0)
 // and two-circle radial fills of 4 stops or fewer on rects, circles, paths and strokes, at full and part alpha.
+// A real panel holds 3 or 4 cards and does not scroll, so its cards are painted under the dialog's rounded clip:
+// warm it with the same card counts (a 7-card sample overflows, scrolls on its own layer and skips that clip).
+function hudWarmCards(a,b){
+ const cards=hudEl('div','ov-cards')
+ hudWarmSample().slice(a,b).forEach((ch,i)=>cards.append(hudTry(()=>hudCard(ch,i%3,false),hudEl('span'))))
+ return cards
+}
 function hudWarmCanvas(){
  const cv=hudEl('canvas','');cv.width=cv.height=256
  const g=cv.getContext('2d')
@@ -929,49 +936,55 @@ function hudWarmCanvas(){
  g.globalAlpha=1
  return cv
 }
-// Steps, three frames apart: the level-up panel (real dialog, real cards, its backdrop) with the HUD shown under it,
-// the banish look, the pause panel, then everything is put back. All of it at opacity .004, so nothing shows.
+// Steps, three frames apart, all at opacity .004 so nothing shows. They use COPIES of #hud and #overlay (same ids, so the
+// same CSS; appended after the originals, so getElementById, $() and the game's hudRoot/modal still find the real ones),
+// so the game's own HUD and dialog are never touched and a run started meanwhile is not disturbed.
+// 0: the HUD copy and the level-up panel with 3 cards (a real panel holds 3 or 4 and does not scroll, so its cards are
+//    painted under the dialog's rounded clip; 7 cards would scroll on their own layer and skip that clip), its backdrop.
+// 1: the banish look with 4 cards. 2: the pause panel, the hero portrait SVG in the HUD copy. 3: one more HUD change.
+// On steps 1-3 the numbers and meters beside the portrait change, as in a run, so those tiles are re-rastered in part,
+// under a clip, with and without the portrait's SVG in the tile (that switches MSAA raster on and off); the meter fills
+// are only a few px long, so the track's rounded clip cuts them (the first XP of a run, the XP left after a level-up).
+function hudWarmQuiet(build,fallback){try{return build()}catch{return fallback}}
 function hudWarmStep(){
- const s=hudWarmS,box=s.box,lobby=state!=='running'&&state!=='paused'&&state!=='choosing'
- const ours=lobby&&(s.step===0?!modal.open:modal.classList.contains('hud-warm'))
- const cls=k=>k+' hud-warm'+(typeof r3On!=='undefined'&&r3On?' ov-3d':'')
+ const s=hudWarmS,box=s.box,dlg=s.dlg,hud=s.hud
+ const ref=k=>hud?.querySelector('[data-ref="'+k+'"]')
+ const cls=k=>k+(typeof r3On!=='undefined'&&r3On?' ov-3d':'')
  if(s.step===0){
   box.append(hudWarmCanvas())
   if(typeof r3cWashSvg==='string'){const w=hudEl('i','hud-warm-wash');w.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(r3cWashSvg)+'")';box.append(w)}
-  if(lobby&&hudRoot.hidden){
-   hudRoot.classList.add('hud-warm');hudRoot.hidden=false
-   hudRefs.feed?.prepend(hudEl('div','hud-toast hud-warm-item','Warm'))
-   hudRefs.notice?.replaceChildren(hudEl('span','hud-warm-item','Warm'))
-  }
-  if(ours){
-   s.focus=document.activeElement
-   const cards=hudEl('div','ov-cards')
-   hudWarmSample().forEach((ch,i)=>cards.append(hudTry(()=>hudCard(ch,i%3,false),hudEl('span'))))
-   const actions=hudEl('div','ov-actions')
-   actions.append(hudExtra('↻ Reroll',2,'R','reroll'),hudExtra('⊘ Banish',1,'B','banish'),hudButton('Keep them all','banish','btn ghost'))
-   modal.className=cls('ov-choices')
-   modal.replaceChildren(hudHead('LEVEL 2 · THIS RUN ONLY','Choose an art'),cards,actions)
-   hudTry(()=>modal.showModal())
-  }
- }else if(s.step===1&&ours){
-  modal.classList.add('banishing')
- }else if(s.step===2&&ours){
+  ref('feed')?.prepend(hudEl('div','hud-toast','Warm'))
+  ref('notice')?.replaceChildren(hudEl('span','','Warm'))
+  const actions=hudEl('div','ov-actions')
+  actions.append(hudExtra('↻ Reroll',2,'R','reroll'),hudExtra('⊘ Banish',1,'B','banish'),hudButton('Keep them all','banish','btn ghost'))
+  dlg.className=cls('ov-choices')
+  dlg.replaceChildren(hudHead('LEVEL 2 · THIS RUN ONLY','Choose an art'),hudWarmCards(0,3),actions)
+  // show(), not showModal(): showModal would make the lobby inert for these frames (a click or key would be lost);
+  // the full-screen backdrop gradient is painted by a plain element in the box instead
+  box.append(hudEl('i','hud-warm-backdrop'))
+  s.focus=document.activeElement
+  hudWarmQuiet(()=>dlg.show())
+ }else if(s.step===1){
+  dlg.classList.add('banishing');dlg.querySelector('.ov-cards')?.replaceWith(hudWarmCards(3,7))
+ }else if(s.step===2){
   const actions=hudEl('footer','ov-actions')
-  actions.append(hudTry(hudGfxRow,hudEl('span')),hudButton('Resume','resume','btn primary'),hudButton('End run and bank rewards','end','btn ghost danger'),hudEl('p','ov-note','Esc or P resumes'))
-  const body=hudEl('div','ov-body'),list=()=>hudEl('p','ov-none','—')
-  body.append(hudSection('Your build',list()),hudSection('Loot so far',list()),hudSection('Stats',list()),hudSection('Settings',list()),hudSection('Notes',list()))
-  modal.className=cls('ov-pause')
-  modal.replaceChildren(hudHead('WARM · 0:00','Journey paused'),body,actions)
- }else if(s.step>=3){
-  if(modal.classList.contains('hud-warm')){
-   if(modal.open&&!hudUi.mode)modal.close()
-   if(!modal.open){modal.className='';modal.replaceChildren()}
-   s.focus?.focus?.({preventScroll:true})
-  }
-  for(const el of hudRoot.querySelectorAll('.hud-warm-item'))el.closest('.hud-toast')?.remove(),el.remove()
-  if(hudRoot.classList.contains('hud-warm')){hudRoot.classList.remove('hud-warm');if(lobby)hudRoot.hidden=true}
-  box.remove();s.box=null
+  actions.append(hudWarmQuiet(hudGfxRow,hudEl('span')),hudButton('Resume','resume','btn primary'),hudButton('End run and bank rewards','end','btn ghost danger'),hudEl('p','ov-note','Esc or P resumes'))
+  // the real pause parts when they can be built (they scroll, as in a run), plus a sample build row with glyph and pips
+  const list=()=>hudEl('p','ov-none','—'),parts=hudWarmQuiet(hudPauseParts,[hudHead('WARM · 0:00','Journey paused'),hudEl('div','ov-body')])
+  const w=hudWarmSample()[1],row=hudWarmQuiet(()=>hudBuildEntry({...w,awake:false,fused:false}),list())
+  parts[parts.length-1].append(hudSection('Your build',row),hudSection('Loot so far',list()),hudSection('Notes',list()))
+  dlg.className=cls('ov-pause')
+  dlg.replaceChildren(...parts,actions)
+  const pic=ref('portrait');if(pic&&!pic.firstChild)hudWarmQuiet(()=>{pic.innerHTML=avatar(Object.keys(heroes)[0]).replace(/<animate[^>]*\/>/g,'')})
+ }else if(s.step>=4){
+  hudWarmQuiet(()=>dlg.close())
+  if(s.focus&&s.focus!==document.body&&document.activeElement!==s.focus&&s.focus.isConnected)s.focus.focus?.({preventScroll:true})
+  box.remove();dlg.remove();hud?.remove();s.box=s.dlg=s.hud=null
   return
+ }
+ if(s.step>0){
+  for(const k of ['level','xpText','hpText']){const el=ref(k);if(el)el.textContent=String(s.step*7+3)}
+  for(const k of ['xpFill','hpFill']){const el=ref(k);if(el)el.style.width=[0,2,4,1][s.step]+'%'}
  }
  s.step++
  requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(hudWarmStep)))
@@ -981,7 +994,11 @@ function hudWarm(){
  hudWarmS.started=true
  const box=hudWarmS.box=hudEl('div','hud-warm-box')
  box.setAttribute('aria-hidden','true')
- document.body.append(box)
+ const dlg=hudWarmS.dlg=document.createElement('dialog')
+ dlg.id='overlay';dlg.inert=true;dlg.setAttribute('data-warm','')
+ const hud=hudWarmS.hud=hudRoot.cloneNode(true)
+ hud.hidden=false;hud.inert=true;hud.setAttribute('data-warm','');hud.setAttribute('aria-hidden','true')
+ document.body.append(box,hud,dlg)
  requestAnimationFrame(hudWarmStep)
 }
 if(document.readyState==='complete')setTimeout(hudWarm,200);else window.addEventListener('load',()=>setTimeout(hudWarm,200),{once:true})
