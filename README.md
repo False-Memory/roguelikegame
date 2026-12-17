@@ -167,5 +167,3 @@ The scripts are loaded in order by `index.html` as classic scripts. They all sha
 | `hud.js`, `hall.js` | In-run HUD and overlays; the Sect Hall lobby and its pages |
 | `ranks.js`, `vows.js`, `ascent.js`, `terrain.js` | Renown ranks and Echoes, Vows, the Ascent, terrain and breakables |
 | `sound.js`, `music.js` | Synthesised sound effects and generative music |
-
-Created in [T3 Code](https://t3.codes).
