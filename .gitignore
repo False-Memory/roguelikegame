@@ -1,0 +1,9 @@
+# local debug output
+/q.png
+*.log
+
+# tooling and OS files
+node_modules/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

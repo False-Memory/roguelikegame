@@ -1,0 +1,259 @@
+/* w8.css - styles for the wave-8 features. One section per owner: add rules ONLY under your own header. */
+
+/* === ranks (ranks.js) === */
+/* Courtyard chip: title plus a thin progress bar to the next rank (or Echo). Gold at the last rank. */
+#hall .court-ext .rank-chip{position:relative;white-space:nowrap;padding-bottom:5px}
+#hall .rank-chip-bar{position:absolute;left:9px;right:9px;bottom:3px;height:2px;background:#ffffff1c;border-radius:2px;overflow:hidden}
+#hall .rank-chip-bar>i{display:block;height:100%;background:var(--gold2,#deb978)}
+#hall .rank-chip.gold{color:#ffd76a;border-color:#ffd76a88;text-shadow:0 0 8px #ffcf5a66}
+/* Ranks page: the ladder (rank-path from style.css), reached ranks folded away. */
+#hall .sheet-ranks .rank-head{margin-bottom:12px}
+#hall .rank-up-next{margin:6px 0 0;font-size:14px}
+#hall .rank-up-next b{color:var(--gold,#deb978);margin-right:6px}
+#hall .rank-path li.next{opacity:1;border-left-style:dashed;border-color:var(--gold2,#deb978)}
+#hall .rank-path li.later{opacity:.6}
+#hall .rank-fold{margin-bottom:6px}
+#hall .rank-fold summary{cursor:pointer;padding:6px 2px;font-size:13px;color:var(--gold,#deb978)}
+#hall .rank-fold .rank-path{margin-bottom:6px}
+#hall .rank-all{margin:8px 0 0}
+/* Rank gifts: lobby dialog and the results screen. */
+.rank-notes{margin:6px 0;padding-left:18px;display:grid;gap:6px}
+.rank-notes b{color:#e9c98a}
+.rank-gift{font-size:13px;color:#9fe7c8}
+@media (max-width:600px){#hall .sheet-ranks .rank-path li{grid-template-columns:30px minmax(0,1fr) auto;gap:6px}}
+
+/* === terrain (terrain.js) === */
+
+/* === vows (vows.js) === */
+/* Courtyard: the Vows chip, then one small tag per sworn vow (greyed while the trial's master has never fallen). */
+#hall .vow-chip[aria-pressed="true"]{border-color:#e3866a;color:#ffd2c0;background:#3a171088}
+#hall .vow-chip.locked{opacity:.75}
+#hall .vow-mini{display:inline-flex;align-items:center;min-height:22px;padding:1px 8px;border:1px solid #e3866a66;border-radius:99px;
+ color:#f0c3b2;font:600 11px/1.2 var(--sans);white-space:nowrap}
+#hall .vow-mini.sleep{opacity:.5;border-style:dashed}
+#hall .vow-mini.note{opacity:.75;border:0;font-weight:500;font-style:italic}
+/* The Vows dialog. */
+#hallDialog .vow-sum{margin:0 0 6px;font-size:13px;line-height:1.4}
+#hallDialog .vow-sum b{color:#ffd2c0}
+#hallDialog .vow-why{margin:2px 0 6px;font-size:12px;color:var(--mute);line-height:1.35}
+#hallDialog .vow-tools{display:flex;justify-content:flex-end;margin:4px 0 8px}
+#hallDialog .vow-rows{display:grid;gap:8px;text-align:left}
+#hallDialog .vow-row{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#0b171966}
+#hallDialog .vow-row.sworn{border-color:#e3866a;background:#2a120c66}
+#hallDialog .vow-row.locked{opacity:.55}
+#hallDialog .vow-top{display:flex;align-items:center;gap:6px}
+#hallDialog .vow-g{font:400 18px/1 var(--serif);color:#e3866a;width:22px;text-align:center}
+#hallDialog .vow-name{flex:1;min-width:0;font-weight:600;font-size:13px}
+#hallDialog .vow-pips{display:inline-flex;gap:3px}
+#hallDialog .vow-pips i,#hall .vow-seals i{display:inline-block;width:7px;height:7px;border:1px solid #e3866a;border-radius:50%}
+#hallDialog .vow-pips i.on,#hall .vow-seals i.on{background:#e3866a}
+#hallDialog .vow-step{min-width:34px;min-height:34px;padding:0 6px;font-size:16px}
+#hallDialog .vow-pts{min-width:16px;text-align:right;font-weight:700;color:#ffd2c0}
+#hallDialog .vow-degs{margin:5px 0 0 28px;padding:0;list-style:none;font-size:12px;line-height:1.35;color:var(--mute)}
+#hallDialog .vow-degs li.cur{color:#ffe3d6}
+#hallDialog .vow-degs b{display:inline-block;min-width:20px;color:#e3866a}
+#hallDialog .vow-degs em{font-style:normal;opacity:.7;white-space:nowrap}
+/* Records: best points per trial and the seal grid. */
+#hall .vow-bests{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 8px}
+#hall .vow-bests span{display:flex;flex-direction:column;font-size:12px}
+#hall .vow-bests small{font-size:12px;line-height:1.25}
+#hall .vow-bests b{font-size:16px;color:#ffd2c0}
+#hall .vow-seals{display:flex;flex-wrap:wrap;gap:8px}
+#hall .vow-seals span{display:inline-flex;align-items:center;gap:2px}
+#hall .vow-seals b{font:400 15px/1 var(--serif);color:#e3866a;margin-right:2px}
+/* Pause menu and results. */
+#overlay .vow-list{margin:4px 0;padding:0;list-style:none;display:grid;gap:3px;text-align:left;font-size:13px}
+#overlay .vow-list b{color:#e3866a;font-family:var(--serif)}
+#overlay .vow-list small{color:var(--mute)}
+#overlay .vow-note{margin:3px 0;font-size:12px;color:var(--mute)}
+#overlay .vow-rec{margin:3px 0;font-size:13px;color:#ffd2c0;font-weight:600}
+
+/* === ascent (ascent.js) === */
+/* Summit and rest panels: the HUD dialog in mode 'asc' (#overlay.ov-asc); the footer buttons stay in view. */
+#overlay.ov-asc{width:min(820px,96vw)}
+#overlay.ov-asc .ov-head{margin-bottom:12px}
+#overlay .asc-panel{display:grid;gap:10px;text-align:center;font:14px/1.45 var(--sans)}
+#overlay .asc-panel p{margin:0}
+#overlay .asc-sealed{display:grid;gap:3px;padding:10px 12px;border:1px solid #f4d48f55;border-radius:10px;background:#f4d48f12}
+#overlay .asc-sealed b,#overlay .asc-purse b{font-size:17px;color:var(--gold2);font-weight:600}
+#overlay .asc-sealed small{color:var(--mute)}
+#overlay .asc-rule{color:#f6e8c9}
+#overlay .asc-two{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;text-align:left}
+#overlay .asc-opt{padding:10px 12px;border:1px solid #ffffff22;border-radius:10px;background:#0b171980}
+#overlay .asc-opt.up{border-color:#ffd27a77}
+#overlay .asc-opt h3{margin:0 0 4px;font:400 19px var(--serif);color:var(--gold2)}
+#overlay .asc-next{color:#ffb38a;font-size:13px}
+#overlay .asc-best,#overlay .asc-panel .kicker{color:var(--mute);font-size:12px}
+#overlay .asc-purse{display:grid;gap:2px}
+#overlay .asc-line.ok{color:#9fe0c0}
+#overlay .asc-line.risk{color:#ff9a8a}
+#overlay .asc-gifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+#overlay .asc-gift{--c:#ffd27a;display:grid;justify-items:center;gap:4px;padding:12px 10px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);
+ border-radius:12px;background:#0b1719e6;color:#f6e8c9;font:13px/1.35 var(--sans);cursor:pointer}
+#overlay .asc-gift:is(:hover,:focus-visible){background:color-mix(in srgb,var(--c) 16%,#0b1719);outline:0}
+#overlay .asc-gift i{font:400 28px/1 var(--serif);font-style:normal;color:var(--c)}
+#overlay .asc-gift b{font-weight:600;color:var(--c)}
+#overlay .asc-gift small{color:var(--mute);font-size:11px}
+#overlay .asc-actions .ov-note{flex-basis:100%;margin:0;text-align:center;color:var(--mute);font-size:12px}
+#overlay .asc-key{display:inline-block;min-width:16px;margin-left:4px;padding:0 4px;border:1px solid currentColor;border-radius:4px;
+ font:600 10px/14px var(--sans);opacity:.7;text-align:center}
+#overlay .asc-gift .asc-key{margin:0 2px 0 0}
+@media (pointer:coarse){#overlay .asc-key{display:none}}
+#overlay .asc-res p{margin:2px 0}
+#overlay .asc-rec{color:var(--gold2)}
+#hall .asc-recs{list-style:none;margin:6px 0;padding:0;display:grid;gap:2px}
+#hall .asc-recs li{display:flex;justify-content:space-between;gap:10px}
+@media (max-width:760px){
+ #overlay.ov-asc{padding:16px 14px 0}
+ #overlay.ov-asc .ov-head h2{font-size:26px}
+ #overlay .asc-panel{gap:7px;font-size:13px}
+ #overlay .asc-two{grid-template-columns:1fr}
+ #overlay .asc-gifts{grid-template-columns:1fr;gap:6px}
+ #overlay .asc-gift{grid-template-columns:34px 1fr;justify-items:start;text-align:left;column-gap:10px;row-gap:0;padding:8px 10px}
+ #overlay .asc-gift i{grid-row:1/4;align-self:center;font-size:24px}
+ #overlay .asc-actions{margin:12px -14px 0;padding:10px 14px 14px}
+}
+
+/* === sound (sound.js, music.js) === */
+
+/* === weapons (hero weapon tracks, artsx*.js) === */
+/* weapons-infra: the Arsenal track on Wanderers (hall.js hallHeroArts), lock lines in the Library and unions */
+#hall .arsenal-track{position:relative;gap:8px;padding-left:16px}
+#hall .arsenal-track::before{content:'';position:absolute;left:5px;top:10px;bottom:10px;width:2px;background:linear-gradient(#86dfbd,#caa86144)}
+#hall .arsenal-track li{position:relative;padding:6px 8px;border-radius:6px}
+#hall .arsenal-track li::before{content:'';position:absolute;left:-15px;top:20px;width:8px;height:8px;transform:rotate(45deg);border:2px solid var(--gold);background:#30403f}
+#hall .arsenal-track li.on::before{background:var(--jade);border-color:var(--jade)}
+#hall .arsenal-track li.next{background:#deb97814}
+#hall .arsenal-track li.next::before{background:var(--gold2)}
+#hall .arsenal-track li.far{opacity:.55}
+#hall .arsenal-track li.new{box-shadow:inset 0 0 0 1px #86dfbd77;background:#86dfbd12}
+#hall .arsenal-track li>div{min-width:0}
+#hall .arsenal-track .ars-prog{display:block;font:11px var(--sans);color:var(--gold2)}
+#hall .arsenal-track .ars-new{font-style:normal;margin-left:4px;padding:0 5px;border-radius:3px;background:#86dfbd;color:#0b1719;font-size:10px;letter-spacing:.5px}
+#hall .ars-lock{color:var(--gold2);font-size:12px}
+#hall .lt-mark.art{width:9px;height:9px;border-color:#86dfbd;border-radius:50%;transform:translate(-50%,-50%)}
+#hall .lt-mark.art.on{background:#86dfbd;box-shadow:0 0 6px #86dfbd}
+
+/* === plumbing (shared extension points) === */
+/* Navigation with more than seven pages (.many, set by hall.js hallNav): a tighter rail on desktop ... */
+#hall .hall-nav.many{gap:2px;padding:6px 8px}
+#hall .hall-nav.many button{gap:3px;padding:5px 2px}
+#hall .hall-nav.many button>b{width:34px;height:34px;font-size:20px}
+#hall .hall-nav.many [aria-current=page]::before{top:9px;bottom:9px}
+@media (min-width:761px) and (max-height:700px){
+ #hall .hall-nav.many button{padding:3px 2px}
+ #hall .hall-nav.many button>b{width:28px;height:28px;font-size:17px}
+ #hall .hall-nav.many button>span{font-size:9px;letter-spacing:.6px}
+}
+/* ... and on phones every tab shares the bar (eight fit in 360 px): a smaller glyph ring and a 9 px label. With many
+   more pages the bar still scrolls sideways rather than squeeze a tab under 44 px. */
+@media (max-width:760px){
+ #hall .hall-nav.many{gap:0;padding:3px 1px max(3px,env(safe-area-inset-bottom));overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;overscroll-behavior-x:contain}
+ #hall .hall-nav.many::-webkit-scrollbar{display:none}
+ #hall .hall-nav.many button{flex:1 0 44px;width:auto;min-width:44px;gap:2px;padding:5px 0 4px}
+ #hall .hall-nav.many button>b{width:28px;height:28px;font-size:17px}
+ #hall .hall-nav.many button>span{font-size:9px;letter-spacing:-.1px}
+ #hall .hall-nav.many em{right:calc(50% - 24px)}
+ #hall .hall-nav.many em.dot{right:calc(50% - 17px)}
+ #hall .hall-nav.many [aria-current=page]::before{top:0;left:22%;right:22%;bottom:auto}
+}
+
+/* Courtyard: extension chips between the trial picker and Begin (hallExt.court). Use .chip buttons. The chips wrap
+   so every one stays in view; the sworn-vow tags (.vow-minis) take one last line of their own that scrolls sideways,
+   with a fade at the right edge while there is more (.more, set by hall.js hallRenderPage). */
+#hall .court-ext{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;margin:8px 0 0;padding:2px 0;white-space:nowrap}
+#hall .court-ext>*{flex:0 0 auto;max-width:100%}
+#hall .court-ext .vow-minis{order:1;flex:1 0 100%;display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+ overscroll-behavior-x:contain}
+#hall .court-ext .vow-minis::-webkit-scrollbar{display:none}
+#hall .court-ext .vow-minis>*{flex:0 0 auto}
+#hall .court-ext .vow-minis.more{padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000);
+ mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000)}
+#hall .court-ext .chip{display:inline-flex;align-items:center;gap:5px;min-height:28px}
+#hall .court-ext .chip b{font:400 14px/1 var(--serif);color:var(--gold)}
+/* The panel makes room for the row (.has-ext) so the Courtyard still fits: shorter desktop screens ... */
+@media (min-width:761px) and (max-height:800px){
+ #hall .court-panel.has-ext{padding-top:16px;padding-bottom:8px}
+ #hall .court-panel.has-ext h1{margin-top:6px}
+ #hall .court-panel.has-ext .court-weapon{margin-top:6px}
+ #hall .court-panel.has-ext .court-trait{min-height:0;margin-bottom:6px}
+ #hall .court-panel.has-ext .court-ext{margin-top:4px}
+ #hall .court-panel.has-ext .court-begin{margin-top:6px}
+ #hall .court-panel.has-ext .court-note{display:none}   /* the chips wrap onto 2-3 lines: the hint gives way, as on phones */
+}
+/* ... and phones, where the closing hint line gives way to it. */
+@media (max-width:760px){
+ #hall .court-ext{margin-top:4px}
+ #hall .court-panel.has-ext .court-note{display:none}
+ #hall .court-panel.has-ext .court-roster{margin-bottom:6px}
+ #hall .court-panel.has-ext .court-weapon{margin-top:5px}
+ #hall .court-panel.has-ext .court-trait{margin-bottom:5px}
+ #hall .court-panel.has-ext .court-begin{margin-top:8px}
+ #hall .hall-court:has(.has-ext){padding-bottom:8px}
+ /* the sworn-vow line (third chip line) lifts the panel over the scene by its height, so Begin never covers it */
+ #hall .hall-court:has(.vow-minis){padding-top:max(8px,calc(30vh - 112px))}
+}
+
+/* Run HUD: live extension chips under the top row (hudExt.chips). Use <span class="hud-chip" style="--c:…">. */
+#hud .hud-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:min(560px,92vw);margin-top:-2px}
+#hud .hud-chips:empty{display:none}
+#hud .hud-chip{--c:var(--gold);display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1px solid var(--c);border-radius:99px;
+ background:#0b1719cc;color:var(--c);font:600 11px/1.4 var(--sans);letter-spacing:.4px;white-space:nowrap;text-shadow:0 1px 2px #000}
+#hud .hud-chip b{font:400 13px/1 var(--serif)}
+
+/* Pause and results: extension sections take the full width of the body grid. */
+#overlay .ov-body>.ov-ext{grid-column:1/-1}
+#overlay .ov-gains>.ov-ext{min-width:0}
+
+/* Settings rows registered by features (hudExt.settings): the same markup in the pause menu and the lobby dialog. */
+:is(#overlay,#hallDialog) .set-rows{display:grid;gap:10px;text-align:left}
+#hallDialog .set-rows{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+:is(#overlay,#hallDialog) .set-head{margin-top:2px;color:var(--mute)}
+#hallDialog .set-head{margin-bottom:10px}
+#hallDialog .set-rows .set-head{margin-bottom:0}
+:is(#overlay,#hallDialog) .set-row{display:grid;grid-template-columns:minmax(92px,150px) minmax(0,1fr);align-items:center;gap:12px}
+:is(#overlay,#hallDialog) .set-ctl{display:flex;align-items:center;gap:8px;min-width:0}
+:is(#overlay,#hallDialog) .set-ctl input[type=range]{flex:1 1 auto;min-width:0;height:28px;margin:0;accent-color:var(--gold);cursor:pointer}
+:is(#overlay,#hallDialog) .set-ctl output{flex:none;min-width:44px;text-align:right;font:600 12px var(--sans);color:var(--gold2);
+ font-variant-numeric:tabular-nums}
+:is(#overlay,#hallDialog) .set-opt{flex:1 1 0;min-width:0;min-height:36px;padding:5px 8px;border:1px solid var(--line);
+ border-radius:var(--radius);background:#0b171988;color:var(--mute);font:600 13px/1.2 var(--sans);cursor:pointer}
+:is(#overlay,#hallDialog) .set-opt:hover:enabled{border-color:var(--gold);color:var(--text)}
+:is(#overlay,#hallDialog) .set-opt[aria-pressed=true]{border-color:var(--gold);background:#deb97826;color:var(--gold2);
+ box-shadow:inset 0 0 0 1px #deb97866}
+#overlay .ov-settings .set-rows{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 26px}
+#overlay .ov-settings .set-head{grid-column:1/-1}
+@media (max-width:480px){
+ :is(#overlay,#hallDialog) .set-row{grid-template-columns:86px minmax(0,1fr);gap:8px}
+}
+
+/* === fix-ui (wave 8 review fixes) === */
+/* Sect Hall purse: full counts on wide screens, the short form (1.04M, 104k) on phones; the rank pill gives way with
+   an ellipsis so the top bar never pushes the Settings and ? buttons off a 375-390 px screen. */
+#hall .hall-purse .n-short{display:none}
+#hall .hall-purse .pill{min-width:0}
+#hall .hall-rank{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+@media (max-width:760px){
+ #hall .hall-purse{min-width:0}
+ #hall .hall-purse .n-full{display:none}
+ #hall .hall-purse .n-short{display:inline}
+ #hall .hall-purse .hall-rank{flex:0 1 auto;min-width:40px}
+}
+
+/* === perf (r3core.js) === */
+/* "Entering the trial": shown while a 3D run start waits for its shader programs (r3WarmVeil). Shows only after a
+   short delay, so a warm start never flashes it. */
+#r3warm{position:fixed;inset:0;z-index:60;display:grid;place-items:center;pointer-events:none;opacity:0;
+ background:radial-gradient(ellipse at center,rgba(14,18,20,.82),rgba(6,8,10,.96));transition:opacity .2s}
+#r3warm.on{opacity:1;transition-delay:.15s}
+#r3warm span{font:400 26px/1 var(--serif);color:var(--gold);letter-spacing:2px;animation:r3warmPulse 1.4s ease-in-out infinite}
+@keyframes r3warmPulse{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* === stalls (hud.js hudWarm: one-off GPU pipeline warm-up in the lobby, see hud.js) === */
+.hud-warm-box{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147483000;opacity:.004;pointer-events:none;overflow:hidden;contain:strict}
+.hud-warm-box>canvas{position:absolute;left:0;top:0}
+.hud-warm-wash{position:absolute;left:20%;top:30%;width:640px;height:230px;background:center/100% 100% no-repeat;opacity:.9}
+#hud.hud-warm{opacity:.004!important;pointer-events:none!important}
+#overlay.hud-warm{opacity:.004!important;pointer-events:none!important}
+#overlay.hud-warm::backdrop{opacity:.004!important}
