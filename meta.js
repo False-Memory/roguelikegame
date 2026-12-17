@@ -113,6 +113,8 @@ function metaRestore(old){
  return metaExtAll(a)
 }
 function metaWrite(data){
+ // saves.js: stamps the save (counter, time) and keeps a linked save file up to date
+ if(typeof savOnWrite==='function')try{savOnWrite(data)}catch(err){console.error('savOnWrite',err)}
  try{localStorage.setItem(saveKey,JSON.stringify(data))}catch{persistent=false}
 }
 // An unreadable save is set aside under a second key before the next save() replaces it.

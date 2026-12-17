@@ -147,8 +147,51 @@ Everything is stored in the browser's `localStorage`:
 | `mistbound.survival.v1.unreadable` | A backup copy, written only if a stored save could not be read |
 | `mistbound.gfx.v1` | Graphics settings |
 | `mistbound.audio.v1` | Audio settings |
+| `mistbound.saves.v1`, `mistbound.saves.undo` | The Save page's own notes and the progress kept for one Undo after a load (not part of a save file) |
 
-The game has no reset button. To start over, clear the site data for the page in your browser, or run `localStorage.removeItem('mistbound.survival.v1')` in the developer console and reload.
+The Save page also keeps the link to a save file it keeps up to date in IndexedDB (database `mistbound-saves`, store
+`kv`). It is not part of a save file.
+
+These key names never change, so every newer version of the game reads an older save. Progress can be moved between
+copies, folders and browsers with the lobby's **Save** page (see below).
+
+The game has no reset button. To start over, clear the site data for the page in your browser, or run `localStorage.removeItem('mistbound.survival.v1')` in the developer console and reload. If the Save page keeps a save file up to date, press **Stop updating the file** first, or the game offers that file's progress again after the reset.
+
+## Keeping your progress when you update the game
+
+Your progress is kept by your browser, not in the game folder. Whether a new copy of the game sees it depends on
+the browser:
+
+| Browser | Same folder after an update | New or moved folder |
+|---|---|---|
+| Edge, Chrome and other Chromium browsers (tested) | Kept | Kept: every game opened from your disk shares the same storage |
+| Firefox (from its documentation, not tested) | Kept | **Starts empty**: Firefox keeps a separate store for each file location |
+| Safari (not documented clearly, not tested) | Kept | May start empty |
+| Any browser, game opened from a web address | Kept | Kept as long as the address stays the same |
+
+Progress is also tied to the browser: another browser, or a private window, starts empty.
+
+The easy ways to keep it:
+
+1. **Update in place.** `git pull` in the same folder, or copy the new files over the old ones. A ZIP from GitHub
+   holds one folder (for example `roguelikegame-main`): copy the files from *inside* that folder into your existing
+   game folder and let them replace the old ones. Unpacking the ZIP next to the old copy, or into it, makes a new
+   folder, and Firefox and Safari treat that as a different place.
+
+   **If your copy has no Save page yet** (it is older than this version), this is the only way to keep your
+   progress in Firefox or Safari this one time: update in place, do not unpack to a new folder. From then on the
+   Save page below works too.
+2. **Save to a file.** In the lobby open **Save**, press **Save to a file** before you update, then **Load from a file**
+   in the new copy (or drop the file on the panel). You see what the file holds next to your progress now before
+   anything is replaced, and you can undo a load.
+3. **Keep a save file up to date** (Edge and Chrome). On the Save page pick a file once: the game rewrites it after
+   every save. In a new copy, choose **Use an existing save file** and pick the same file: the game sees that the file
+   holds more progress than the new, empty game and offers to load it. It never overwrites a save file it cannot read, and never one that holds
+   more progress unless you choose to. Firefox, Safari and phone browsers cannot do this, so
+   the panel is not shown there: use options 2 or 4.
+4. **Save code.** The same progress as a piece of text, for phones or to send to yourself.
+5. **Play from one web address.** Hosting the game at a single address (for example GitHub Pages) keeps progress
+   across updates without any of the above.
 
 ## Code layout
 
@@ -167,3 +210,5 @@ The scripts are loaded in order by `index.html` as classic scripts. They all sha
 | `hud.js`, `hall.js` | In-run HUD and overlays; the Sect Hall lobby and its pages |
 | `ranks.js`, `vows.js`, `ascent.js`, `terrain.js` | Renown ranks and Echoes, Vows, the Ascent, terrain and breakables |
 | `sound.js`, `music.js` | Synthesised sound effects and generative music |
+| `saves.js`, `saves.css` | The Save page: save to / load from a file, a linked save file, save codes |
+

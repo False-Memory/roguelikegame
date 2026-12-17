@@ -1,0 +1,36 @@
+/* saves.css - the Save page, its dialogs and the Courtyard chips (saves.js). */
+#hall .sav-page{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+#hall .sav-page .panel p{margin:0 0 10px;line-height:1.45;color:var(--mute)}
+#hall .sav-row{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+#hall .sav-row .btn{flex:1 1 150px}
+#hall .sav-sum{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+#hall .sav-sum dt{color:var(--mute)}
+#hall .sav-sum dd{margin:0;color:var(--text);font-weight:600}
+#hall .sav-drop{transition:border-color .15s,background .15s}
+#hall .sav-drop.over{border-color:var(--gold);background:#deb97814}
+#hall .sav-hint{font-size:13px}
+#hall .sav-undo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#hall .sav-state b{color:var(--text);word-break:break-all}
+#hall .sav-err{color:var(--danger)!important}
+#hall .sav-warn{border-color:var(--danger)}
+#hall .sav-warn h3{color:var(--danger)}
+#hall .sav-first{display:inline-flex;align-items:center;gap:4px;padding:2px 2px 2px 10px;border:1px dashed var(--line);border-radius:99px;
+ color:var(--mute);font:600 12px/1.2 var(--sans)}
+#hall .sav-x{min-width:30px;padding:4px 8px}
+#hall .sav-chip b{color:var(--gold)}
+#hallDialog .sav-cmp{width:100%;border-collapse:collapse;margin:4px 0 10px;font-size:14px}
+#hallDialog .sav-cmp th,#hallDialog .sav-cmp td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#hallDialog .sav-cmp thead th{color:var(--gold);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+#hallDialog .sav-cmp tbody th{color:var(--mute);font-weight:400}
+#hallDialog .sav-verdict{color:var(--text)}
+#hallDialog .sav-row{display:flex;gap:8px;margin:8px 0 0}
+#hallDialog .sav-code{box-sizing:border-box;width:100%;min-height:96px;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:var(--radius);
+ background:#0b1719;color:var(--text);font:12px/1.35 ui-monospace,Consolas,monospace;word-break:break-all;resize:vertical}
+@media (max-width:600px){
+ #hallDialog .sav-cmp{font-size:13px}
+ #hall .sav-row .btn{flex:1 1 100%}
+ /* phones: the Courtyard panel is full there (Begin sits over its last row), so the first-run card floats at the top
+    of the hero picture instead, at its left edge so the hero's face stays clear, away from Begin and the trial picker */
+ #hall .court-ext .sav-first{position:fixed;z-index:5;top:calc(env(safe-area-inset-top,0px) + 58px);left:8px;max-width:calc(100% - 16px);
+  background:#0b1719ee;border-style:solid;box-shadow:0 4px 14px #0008}
+}
