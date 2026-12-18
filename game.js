@@ -346,6 +346,7 @@ const runAi={
   e.x+=(p.x-e.x)/d*e.speed*dir*pace*dt;e.y+=(p.y-e.y)/d*e.speed*dir*pace*dt
   if(pace&&(e.cd-=dt)<=0&&d<560){
    e.cd=2.6
+   e.arrowAt=time
    runShoot(e.x,e.y,Math.atan2(p.y-e.y,p.x-e.x),310,(e.elite?14:8)*runTune.foeDmg,'arrow')
   }
  },

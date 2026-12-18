@@ -10,7 +10,7 @@ Sworn to the End is a wuxia-inspired survivors-like roguelike that runs in the b
 
 ## How to run
 
-The game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. It uses only classic `<script>` tags and never fetches data files, so it runs straight from the disk without a web server. Any static file server also works if you prefer one.
+The game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. Direct file opening uses the procedural hero models. To load the textured animated heroes, serve the folder with a static server such as `python3 -m http.server 8000` and open `http://localhost:8000/`.
 
 The 3D view needs WebGL2. If the browser does not support it, the game uses the Classic 2D renderer.
 

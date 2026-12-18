@@ -237,7 +237,7 @@ function r3fElite(b,L,top,o){
  }
  r3fLathe(b,g,[[H*.066,L.sh+.1],[H*.054,L.sh+2.2]],8,0,0,0,.8,1)
  r3fLathe(b,g,[[L.rw*1.17,L.wst-1.3],[L.rw*1.19,L.wst+1.3]],9,0,0,0,.78,1)
- const px=bx-1.2,ty=top+H*.3
+ const px=bx-1.2,ty=top+H*(o.banner??.3)
  r3fSeg(b,'#3a2418',px,L.wst,0,px-2,ty,0,.7,.7,.6,5)
  r3fSph(b,g,1.1,px-2,ty+.6,0,1,1,1,6,4)
  r3fBone(b,21,px-2,ty-1,0)
@@ -532,30 +532,96 @@ vec3 r3fDef(vec3 p,inout vec3 n){
  if((vis==1&&el<.5)||(vis==2&&el>.5)||(vis==3&&va>.5)||(vis==4&&va<.5)){r3fHid=1.;return aPiv.xyz;}
  if(bone==0)return p;
  if(bone==5){vec3 d=p-aPiv.xyz;float L=length(d);float w=sin(uTime*8.+aMisc.z-L*.3)*L*.09;p.z+=w;p.y+=abs(w)*.2;return p;}
- if(bone==6){p.x-=aMisc.w;return p;}
+ if(bone==6){
+  if(vis==5&&aMisc.w<0.){r3fHid=1.;return aPiv.xyz;}
+  float pull=max(0.,aMisc.w);
+  if((code&8)!=0){
+   float weight=clamp(abs(p.y-aPiv.y)/aKnee.x,0.,1.);
+   pull*=weight;
+  }
+  p.x-=pull;return p;
+ }
  float sw=bone==1?aSwing.x:bone==2?aSwing.y:bone==3?aSwing.z:aSwing.w;
  if((code&8)!=0){float kb=bone==1?aBend.x:bone==2?aBend.y:bone==3?aBend.z:aBend.w;p.xy=r3fR2(p.xy-aKnee,kb)+aKnee;n.xy=r3fR2(n.xy,kb);}
  p.xy=r3fR2(p.xy-aPiv.xy,sw)+aPiv.xy;n.xy=r3fR2(n.xy,sw);
  return p;
 }
 `
-function r3fMats(){
- const mat=new THREE.MeshToonMaterial({color:0xffffff,gradientMap:r3Ramp(),vertexColors:true})
+// Baked positions and normals share an atlas. The geometry supplies a vertex index
+// and each instance supplies the stride phase and movement blend.
+const r3fBakedGLSL=`
+attribute float aVertex;
+attribute vec2 aPose;
+uniform sampler2D uEnemyPose;
+uniform vec4 uEnemyLayout; // vertex count, cycle frame count, stationary frame, atlas width
+uniform float uEnemyAction; // Archer: 1, Rider: -1
+vec3 r3fSample(float frame,float channel){
+ int index=int((frame*uEnemyLayout.x+aVertex)*2.+channel);
+ int width=int(uEnemyLayout.w);
+ return texelFetch(uEnemyPose,ivec2(index%width,index/width),0).xyz;
+}
+vec3 r3fPose(float channel){
+ float frame=fract(aPose.x)*uEnemyLayout.y;
+ float from=floor(frame),to=mod(from+1.,uEnemyLayout.y);
+ float idle=uEnemyLayout.z,mv=aPose.y;
+ vec3 rest=r3fSample(idle,channel);
+ vec3 value=mix(rest,mix(r3fSample(from,channel),r3fSample(to,channel),fract(frame)),mv);
+ if(uEnemyAction>.5&&aMisc.w!=0.){
+  float first=uEnemyLayout.y;
+  if(aMisc.w<0.)value+=-aMisc.w*(r3fSample(first+2.,channel)-rest);
+  else{
+   float draw=clamp(aMisc.w/3.,0.,2.);
+   vec3 halfDraw=r3fSample(first,channel);
+   value+=draw<1.?mix(rest,halfDraw,draw)-rest:mix(halfDraw,r3fSample(first+1.,channel),draw-1.)-rest;
+  }
+ }
+ return value;
+}
+float r3fMountLift(float frame){
+ int index=int(frame*uEnemyLayout.x*2.),width=int(uEnemyLayout.w);
+ return texelFetch(uEnemyPose,ivec2(index%width,index/width),0).w;
+}
+vec3 r3fDef(vec3 p,inout vec3 n){
+ if(aVertex<0.){
+  p=r3fClassic(p,n);
+  if(uEnemyAction<-.5){
+   float frame=fract(aPose.x)*uEnemyLayout.y,from=floor(frame),to=mod(from+1.,uEnemyLayout.y);
+   p.y+=mix(r3fMountLift(from),r3fMountLift(to),fract(frame))*aPose.y;
+  }
+  return p;
+ }
+ n=normalize(r3fPose(1.));
+ return r3fPose(0.);
+}
+`
+function r3fMats(baked){
+ const deformation=baked?r3fGLSL.replace('r3fDef(','r3fClassic(')+r3fBakedGLSL:r3fGLSL
+ const bindBaked=sh=>{if(baked){
+  sh.uniforms.uEnemyPose={value:baked.texture}
+  sh.uniforms.uEnemyLayout={value:baked.layout}
+  sh.uniforms.uEnemyAction={value:baked.action}
+ }}
+ const mat=new THREE.MeshToonMaterial({color:0xffffff,gradientMap:r3Ramp(),vertexColors:true,side:baked?THREE.DoubleSide:THREE.FrontSide})
  mat.onBeforeCompile=sh=>{
   sh.uniforms.uTime=r3fUni.uTime;sh.uniforms.uInk=r3fUni.uInk;sh.uniforms.uRim=r3fUni.uRim;sh.uniforms.uTint=r3fUni.uTint
-  sh.vertexShader='attribute vec3 color2;\n'+r3fGLSL+sh.vertexShader
-   .replace('#include <color_vertex>',THREE.ShaderChunk.color_vertex.replace('vColor *= color;','vColor *= mix(color,color2,aMisc.x);'))
+  bindBaked(sh)
+  sh.vertexShader=(baked?'':'attribute vec3 color2;\n')+deformation+sh.vertexShader
+   .replace('#include <color_vertex>',baked?THREE.ShaderChunk.color_vertex:THREE.ShaderChunk.color_vertex.replace('vColor *= color;','vColor *= mix(color,color2,aMisc.x);'))
    .replace('#include <beginnormal_vertex>','vec3 r3fN=normal;vec3 r3fP=r3fDef(position,r3fN);vec3 objectNormal=r3fN;\n#ifdef USE_TANGENT\nvec3 objectTangent=vec3(tangent.xyz);\n#endif')
    .replace('#include <begin_vertex>','vec3 transformed=r3fP;')
   sh.fragmentShader='uniform vec3 uRim;uniform vec3 uTint;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=uTint;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float r3fF=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);vec3 r3fUpV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);totalEmissiveRadiance+=uRim*r3fF*(.2+.4*max(dot(normal,r3fUpV),0.))*diffuseColor.rgb;}')
  }
- mat.customProgramCacheKey=()=>'r3f-toon-1'
+ mat.customProgramCacheKey=()=>baked?'r3f-toon-baked':'r3f-toon-1'
  const ink=new THREE.MeshBasicMaterial({color:new THREE.Color('#0b1719'),side:THREE.BackSide})
  ink.onBeforeCompile=sh=>{
   sh.uniforms.uTime=r3fUni.uTime;sh.uniforms.uInk=r3fUni.uInk
-  sh.vertexShader=r3fGLSL+sh.vertexShader.replace('#include <begin_vertex>','vec3 r3fN=normal;vec3 transformed=r3fDef(position,r3fN);transformed+=normalize(r3fN)*uInk*(1.-r3fHid);')
+  bindBaked(sh)
+  const inkScale=baked?'(aVertex<0.?1.:.18)':'1.'
+  sh.vertexShader=deformation+sh.vertexShader.replace('#include <begin_vertex>',
+   'vec3 r3fN=normal;vec3 transformed=r3fDef(position,r3fN);transformed+=normalize(r3fN)*uInk*'+inkScale+'*(1.-r3fHid);')
  }
- ink.customProgramCacheKey=()=>'r3f-ink-1'
+ ink.customProgramCacheKey=()=>baked?'r3f-ink-baked':'r3f-ink-1'
+ if(baked)return {mat,ink}
  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking})
  depth.onBeforeCompile=sh=>{
   sh.uniforms.uTime=r3fUni.uTime;sh.uniforms.uInk=r3fUni.uInk
@@ -643,6 +709,122 @@ function r3fProxy(src,maxT){
  g.setIndex(idx)
  return g
 }
+// Each replacement switches both ordinary LODs and its elite together.
+const r3fPixalKinds=r3fKinds
+async function r3fLoadBaked(kind,lod){
+ const res=await fetch('assets/enemies/'+kind+'-'+lod+'.ef')
+ if(!res.ok)throw new Error('enemy asset HTTP '+res.status)
+ const data=await res.arrayBuffer(),v=new DataView(data)
+ if(data.byteLength<28||v.getUint32(0)!==0x45463031)throw new Error('enemy asset header')
+ const count=v.getUint32(4,true),indices=v.getUint32(8,true),frames=v.getUint32(12,true)
+ const idle=v.getUint32(16,true),width=v.getUint32(20,true),rows=v.getUint32(24,true)
+ const colorOffset=28+2*indices,atlasOffset=colorOffset+3*count
+ if(!count||!indices||indices%3||!frames||idle>=frames||!width||!rows||
+    count*2*frames>width*rows||atlasOffset+width*rows*8!==data.byteLength)throw new Error('enemy asset layout')
+ return {count,frames,idle,width,rows,atlas:new Uint16Array(data.slice(atlasOffset)),
+  index:new Uint16Array(data,28,indices),color:new Uint8Array(data,colorOffset,3*count)}
+}
+// These attachments use the baked model's coordinates and share its draw call.
+function r3fBakedBow(b){
+ const x=9.8,y=33.2,z=-4.45,R=19,A=1.04
+ r3fAdd(b,new THREE.TorusGeometry(R,.95,4,r3fLo?7:12,A*2),'#4a2a19',x-R,y,z,0,0,-A)
+ r3fCyl(b,r3fC.red,1.25,1.25,4,x,y,z,0,0,0,6)
+ const tipX=x-R+Math.cos(A)*R,dy=Math.sin(A)*R
+ // The center of each half-string follows the nock. The tip stays pinned.
+ for(const side of [-1,1]){
+  const tipY=y+side*dy
+  r3fBone(b,14,tipX,tipY,z,dy,0)
+  r3fSeg(b,'#f8e9c8',tipX,tipY,z,-.5,y,z,.26,.26,.26,4,1,0)
+ }
+ r3fBone(b,86,-.5,y,z)
+ r3fSeg(b,'#dec99a',-.5,y,z,17,y,z,.33,.33,.33,4,1,0)
+ r3fCone(b,'#fff6d0',.85,2.8,18,y,z,0,0,-Math.PI/2,4)
+ r3fBox(b,'#eee0bf',3,1.4,.45,1.5,y,z)
+ r3fBone(b,0)
+}
+function r3fBakedKit(kind,def,lod,elite){
+ const b=r3fBuf()
+ r3fLo=lod===1
+ if(kind==='archer')r3fBakedBow(b)
+ if(elite){
+  const mounted=kind==='rider',H=mounted?32:def.H,seat=mounted?36:0
+  r3fVar='e'
+  r3fElite(b,{H,sh:seat+H*.76,wst:seat+H*.57,sw:H*.17,rw:H*.098,rc:H*.14},def.H,{bx:-H*.095,banner:.18})
+  r3fVar='n'
+ }
+ r3fLo=false
+ return b
+}
+function r3fBakeTexture(baked,kind){
+ const {count,frames,idle,width,rows,atlas}=baked
+ const action=kind==='archer'?1:kind==='rider'?-1:0
+ const texture=new THREE.DataTexture(atlas,width,rows,THREE.RGBAFormat,THREE.HalfFloatType)
+ texture.needsUpdate=true
+ return {texture,action,layout:new THREE.Vector4(count,frames-(action>0?3:action<0?1:0),idle,width)}
+}
+function r3fInstallBaked(K,lod,baked,material){
+ const D=K.L[lod],elite=lod===2
+ const {count,atlas,index,color,idle}=baked
+ const kit=r3fBakedKit(K.name,K.def,lod,elite),size=count+kit.p.length/3
+ const geo=new THREE.BufferGeometry()
+ const ids=new Float32Array(size)
+ const pos=new Float32Array(size*3),nor=new Float32Array(size*3),colors=new Float32Array(size*3)
+ const piv=new Float32Array(size*4),knee=new Float32Array(size*2)
+ const tint=new THREE.Color()
+ for(let i=0;i<count;i++){
+  ids[i]=i
+  const j=i*3
+  tint.setRGB(color[j]/255,color[j+1]/255,color[j+2]/255)
+  if(elite){
+   const k=(idle*count+i)*8
+   const x=THREE.DataUtils.fromHalfFloat(atlas[k]),y=THREE.DataUtils.fromHalfFloat(atlas[k+1])
+   // Keep the face and mount readable, while moving cloth toward purple.
+   const H=K.def.H
+   if(K.name==='rider'?y>H*.63&&y<H*.9&&x<9:y>H*.24&&y<H*.84){
+    const light=.55+tint.r*.6+tint.g*.6+tint.b*.3
+    tint.lerp(r3fCol.set('#814a94').multiplyScalar(light),.7)
+   }
+  }
+  tint.toArray(colors,j)
+ }
+ ids.fill(-1,count)
+ pos.set(kit.p,count*3);nor.set(kit.n,count*3);colors.set(elite?kit.c2:kit.c,count*3)
+ piv.set(kit.a,count*4);knee.set(kit.k,count*2)
+ const combined=new Uint16Array(index.length+kit.i.length)
+ combined.set(index)
+ for(let i=0;i<kit.i.length;i++)combined[index.length+i]=kit.i[i]+count
+ geo.setAttribute('position',new THREE.BufferAttribute(pos,3))
+ geo.setAttribute('normal',new THREE.BufferAttribute(nor,3))
+ geo.setAttribute('color',new THREE.BufferAttribute(colors,3))
+ geo.setAttribute('aVertex',new THREE.BufferAttribute(ids,1))
+ geo.setAttribute('aPiv',new THREE.BufferAttribute(piv,4))
+ geo.setAttribute('aKnee',new THREE.BufferAttribute(knee,2))
+ geo.setAttribute('aMisc',D.mi)
+ geo.setAttribute('aSwing',D.sw);geo.setAttribute('aBend',D.bd)
+ D.pose=new THREE.InstancedBufferAttribute(new Float32Array(D.cap*2),2).setUsage(THREE.DynamicDrawUsage)
+ geo.setAttribute('aPose',D.pose)
+ geo.setIndex(new THREE.BufferAttribute(combined,1))
+ const previous=D.geo
+ D.body.geometry=D.ink.geometry=D.geo=geo
+ D.body.material=material.mat;D.ink.material=material.ink
+ D.tris=combined.length/3;D.verts=size
+ // Preserve the instance attributes shared with the procedural shadow proxy.
+ for(const name of ['aSwing','aBend','aMisc'])previous.deleteAttribute(name)
+ previous.dispose()
+ r3fLast.t=-1
+}
+async function r3fEnablePixal(){
+ await Promise.all(r3fPixalKinds.map(async kind=>{
+  try{
+   const [hi,lo]=await Promise.all(['hi','lo'].map(lod=>r3fLoadBaked(kind,lod)))
+   if([hi,lo].some(asset=>asset.frames!==(kind==='archer'?19:kind==='rider'?17:16)))throw new Error('enemy pose count')
+   const K=r3fK[kind],high=r3fMats(r3fBakeTexture(hi,kind))
+   r3fInstallBaked(K,0,hi,high)
+   r3fInstallBaked(K,1,lo,r3fMats(r3fBakeTexture(lo,kind)))
+   r3fInstallBaked(K,2,hi,high)
+  }catch(err){console.warn('Enemy models: retaining procedural '+kind,err)}
+ }))
+}
 function r3fInit(){
  if(r3fInited)return
  r3fInited=true
@@ -689,13 +871,14 @@ function r3fInit(){
  for(const m of r3fFx)m.userData.n=0
  for(let i=0;i<r3fCap;i++)r3fPool.push({})
  for(let i=0;i<96;i++)r3fCorpses.push({on:false,K:null,x:0,y:0,ang:0,t:0,s:1,seed:0,r:1,sp:0,col:0})
+ if(location.protocol!=='file:'&&new URLSearchParams(location.search).get('enemyModels')!=='classic')r3fEnablePixal()
 }
 function r3fRelease(){for(const s of r3fActive){s.e=null;r3fPool.push(s)}r3fActive.length=0;r3fSlots.clear();r3fLast.t=-1}
 const r3fPhaseWrap=a=>{a%=Math.PI*2;return a>Math.PI?a-Math.PI*2:a<-Math.PI?a+Math.PI*2:a}
 
 // ---------- per frame ----------
 // Writes one figure into slot n of kind K, LOD li. Pose: 4 swings, 4 bends; misc: elite, variant, phase, draw.
-function r3fEmit(K,li,x,y,z,yaw,lean,roll,sc,s0,s1,s2,s3,b0,b1,b2,b3,cr,cg,cb,sy,el,va,ph,dr){
+function r3fEmit(K,li,x,y,z,yaw,lean,roll,sc,s0,s1,s2,s3,b0,b1,b2,b3,cr,cg,cb,sy,el,va,ph,dr,cycle=0,movement=0){
  const D=K.L[el?2:li],n=D.n;if(n>=D.cap)return false
  r3fV.set(x,y,z);r3fS.set(sc,sc*(sy||1),sc)
  r3fQ.setFromEuler(r3fE.set(roll,yaw,-lean,'YZX'))
@@ -704,6 +887,7 @@ function r3fEmit(K,li,x,y,z,yaw,lean,roll,sc,s0,s1,s2,s3,b0,b1,b2,b3,cr,cg,cb,sy
  const j=n*4,sw=D.sw.array,bd=D.bd.array,mi=D.mi.array
  sw[j]=s0;sw[j+1]=s1;sw[j+2]=s2;sw[j+3]=s3
  bd[j]=b0;bd[j+1]=b1;bd[j+2]=b2;bd[j+3]=b3
+ if(D.pose){D.pose.array[n*2]=cycle;D.pose.array[n*2+1]=movement}
  mi[j]=el?1:0;mi[j+1]=va;mi[j+2]=ph;mi[j+3]=dr
  const ca=D.body.instanceColor.array,k=n*3
  ca[k]=cr;ca[k+1]=cg;ca[k+2]=cb
@@ -794,7 +978,12 @@ function r3fFrameFn(dt,t){
    s2=-a*arm+br;s3=a*arm-br
    b2=.25+.2*Math.max(0,-w)*mv;b3=.25+.2*Math.max(0,w)*mv
    if(kb>.2){s0+=kb*.4;s1+=kb*.4;b0-=kb*.8;b1-=kb*.8}
-   if(e.kind==='archer'&&e.cd<.7&&e.stun<=0){const d2=(px-e.x)*(px-e.x)+(py-e.y)*(py-e.y);if(d2<313600)dr=6*Math.min(1,1-e.cd/.7)}
+   if(e.kind==='archer'){
+    const d2=(px-e.x)**2+(py-e.y)**2
+    if(e.cd<.7&&e.stun<=0&&d2<560**2)dr=6*Math.min(1,1-e.cd/.7)
+    const release=time-(e.arrowAt??-Infinity)
+    if(K.L[e.elite?2:li].pose&&release>=0&&release<.24)dr=-Math.max(.001,1-release/.24)
+   }
   }
   // colour: variation, frost, hit flash
   let cr,cg,cb
@@ -802,7 +991,7 @@ function r3fFrameFn(dt,t){
   cr=cg=cb=v
   if(e.slow>0){cr*=.55;cg*=.85;cb*=1.45}
   if(hit){cr=cg=cb=1.8}
-  if(!r3fEmit(K,li,e.x,rise+bob*.35,e.y,s.ang,lean,roll,sc,s0,s1,s2,s3,b0,b1,b2,b3,cr,cg,cb,sy,e.elite,((e.seed*3.7)%1)>.5?1:0,e.seed*2.1,dr))continue
+  if(!r3fEmit(K,li,e.x,rise+bob*.35,e.y,s.ang,lean,roll,sc,s0,s1,s2,s3,b0,b1,b2,b3,cr,cg,cb,sy,e.elite,((e.seed*3.7)%1)>.5?1:0,e.seed*2.1,dr,s.ph/(Math.PI*2),mv))continue
   live++
   const cyH=def.H*sc
   // soft blob shadow
@@ -847,7 +1036,7 @@ function r3fFrameFn(dt,t){
    if(e.hp<=0&&!e.gone&&dt>=0&&!e.boss&&e.kind!=='rival'){
     const c=r3fCorpses[r3fCI++%r3fCorpses.length]
     c.on=true;c.K=s.K;c.x=e.x;c.y=e.y;c.ang=s.ang!==s.ang?0:s.ang;c.t=t;c.s=e.r/s.K.baseR*s.K.s;c.seed=e.seed;c.r=e.r
-    c.sp=Math.min(1,s.sp/80);c.el=e.elite?1:0;c.side=(e.seed*13%1)>.5?1:-1;c.frost=e.slow>0?1:0
+    c.cycle=s.ph/(Math.PI*2);c.sp=Math.min(1,s.sp/80);c.el=e.elite?1:0;c.side=(e.seed*13%1)>.5?1:-1;c.frost=e.slow>0?1:0
     c.k=(e.kx||0)+(e.ky||0)?Math.atan2(e.ky||0,e.kx||0):NaN
     c.li=Math.abs(e.x-cx)>lodX||Math.abs(e.y-cy)>lodY||lodX<0?1:0
    }
@@ -874,7 +1063,7 @@ function r3fFrameFn(dt,t){
   if(a>.18){const q2=Math.min(1,(a-.18)/.27);sink=-q2*K.def.H*sc*.3;sc*=Math.max(.01,1-q2*q2)}
   if(a>=.45)continue
   const col=a<.07?1.8:.6
-  r3fEmit(K,c.li||0,c.x,sink+Math.sin(f*Math.PI)*3,c.y,c.ang,-fall,c.side*.25*f,sc,.5*f,-.4*f,-.8*f,.6*f,-.7*f,-.3*f,.6*f,.4*f,col,col,col*(c.frost?1.4:1),1,c.el,0,c.seed,0)
+  r3fEmit(K,c.li||0,c.x,sink+Math.sin(f*Math.PI)*3,c.y,c.ang,-fall,c.side*.25*f,sc,.5*f,-.4*f,-.8*f,.6*f,-.7*f,-.3*f,.6*f,.4*f,col,col,col*(c.frost?1.4:1),1,c.el,0,c.seed,0,c.cycle,c.sp*(1-f))
  }
  // Paused (no sim step, same clock, camera and LOD counts as last frame): the buffers hold the same data, upload nothing.
  let still=dt<=0&&t===r3fLast.t&&cx===r3fLast.cx&&cy===r3fLast.cy&&q===r3fLast.q&&foes.length===r3fLast.nf
@@ -893,7 +1082,7 @@ function r3fFrameFn(dt,t){
   const L=r3fK[r3fKinds[k]].L
   for(let i=0;i<3;i++){
    const D=L[i],n=D.n
-   if(n>0){r3fFlush(D.body.instanceMatrix,n);r3fFlush(D.body.instanceColor,n);r3fFlush(D.sw,n);r3fFlush(D.bd,n);r3fFlush(D.mi,n)}
+   if(n>0){r3fFlush(D.body.instanceMatrix,n);r3fFlush(D.body.instanceColor,n);r3fFlush(D.sw,n);r3fFlush(D.bd,n);r3fFlush(D.mi,n);if(D.pose)r3fFlush(D.pose,n)}
   }
  }
  for(let i=0;i<r3fFx.length;i++){const m=r3fFx[i];if(m.count){r3fFlush(m.instanceMatrix,m.count);r3fFlush(m.instanceColor,m.count)}}
