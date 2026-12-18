@@ -15,7 +15,9 @@ reading them:
 
 | Document | What it is |
 |---|---|
-| [godot/speed.md](godot/speed.md) | Fight speed in Godot's language against JavaScript: the main open problem |
+| [godot/speed.md](godot/speed.md) | Fight speed in Godot's language against JavaScript: the main open problem, the ways out, the recommendation |
+| [godot/speed-gdscript.md](godot/speed-gdscript.md), [godot/speed-alternatives.md](godot/speed-alternatives.md) | The two detailed speed reports |
+| [port/phase0-determinism.md](port/phase0-determinism.md) | Phase 0: every change today's fight needs to become repeatable, in order |
 | [godot/trial-notes.md](godot/trial-notes.md) | What is installed on the owner's PC, how to run Godot without a window, recipes that work |
 | [godot/trial-skeleton.md](godot/trial-skeleton.md) | Trial step 1: a project skeleton, same results on editor, Windows and web |
 | [godot/trial-foes.md](godot/trial-foes.md) | Trial step 2: foes; the built-in trigonometry differs between builds |
@@ -51,6 +53,12 @@ The inventory has eleven parts. How complete it is, and what it must not be used
 | [studies/godot-net.md](studies/godot-net.md), [studies/js-net.md](studies/js-net.md) | Co-op networking on each road |
 | [studies/social.md](studies/social.md) | Accounts, guilds, leaderboards, events: services and duties |
 | [studies/sim.md](studies/sim.md) | The fight measured without a page |
+
+## The JavaScript game
+
+| Document | What it is |
+|---|---|
+| [js-game/frame-pacing.md](js-game/frame-pacing.md) | The frame rate limiter and the start of a run: what was fixed, what was measured, what is open |
 
 ## Saves
 

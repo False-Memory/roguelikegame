@@ -1,0 +1,99 @@
+# Frame rate limiter and cold start: state of the work
+
+> Report of one agent, 17 December 2026, kept as written. Paths under `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/` are scratch folders on the owner's PC; the sources they name are being moved into this repository.
+
+**perf2-finish report**
+
+The 15 pace failures did not come from a broken limiter. The 13 unit "drift" failures came from the fix agent's intended late-frame change, so the test expectation was out of date and I updated it in `pacer/pace.cjs`. The 2 flow failures came from the test machine: headless Edge was running at 60 Hz during that run, and the flow checks had 240 Hz values hard-coded. I made those checks depend on the measured refresh rate. I did not change any game file; the fix agent's game edits were already correct.
+
+- **Full suite:** passed, with no reruns needed.
+- **Pace checks:** 1 failure is left, "fight 22 ms: settled again after the load". It fails the same way on the code from before the fix agent's edits, so it is not new.
+- **Same results:** `eq` showed diff 0, and the 18 reviewer bot runs are now identical to the old code.
+- **Cold start:** it removed the long frames but did not make the start faster. Click to play is about 0.1–0.3 s slower than HEAD.
+
+The GPU was 70–99% busy from other programs during every timing run, so the timing numbers are noisy. The counts and the mocked-clock checks are exact.
+
+### Findings
+
+| Finding | State | Evidence |
+|---|---|---|
+| gov-blind-under-cap | Fixed | `sim4` (current code), 240 Hz Auto, work 18/20/22 ms: 59.7 fps, governor ends at 1/3/4. Display gives the same. Before: 49.3 / 48.5 / 48.7 fps, governor 0. |
+| hz-follows-framerate | Partly fixed | `sim5`, 240 Hz, GPU 7/10/13 ms: the rate stays at 240 in Auto, 60 and Display (before: 120/80/66, which switched the limiter off). The lobby's own draw now reports its cost (`r3PaceCost`). Still open: the reviewer's synthetic `real.cjs` (another rAF callback that busy-waits 22 ms) still reads "41 Hz" and recovers about 1 s after the busy loop stops. Old and new code behave the same here. The game has no such loop: besides the lobby, `requestAnimationFrame` is only used by hudWarm (one-time) and sound.js. Rejecting such readings would also block real odd rates like 200 Hz, so I left it. |
+| coldstart-not-reproduced | Measured, no edits | See the cold-start section below. |
+| prof-unpinned | Fixed | `perf-lead/prof.cjs` and `ab.cjs` now set `r3PacePin = 0` before loading (seen in the diff). |
+| gov-steady-heuristic | Fixed | `sim4`, 60 Hz, work 20/22/26 ms: 58.7–59.2 fps, governor ends at 3/4/6 (before: 30 fps, governor 0). |
+| gov-stale-in-2d | Fixed for 2D | `r3PaceAuto` ignores the governor level when 3D is off (`r3On` is false in 2D; set in r3Begin/r3End). Left on purpose: a new 3D run starts at the previous run's governor level. It is the same machine, so that is adaptive state, not a fault. |
+| drop-catchup | Fixed | `sim2` with dropped callbacks: short intervals are 0 at every rate (before: 18–19 short against 18–19 long). The updated unit test catches the old catch-up (13 FAILs, short 1, on the old code). |
+| cap-maps-below-60 | Fixed | `sim`: a saved 60 now gives 82 fps on 165 Hz and 72 on 144 Hz; 55 gives 72 on 144 Hz. Every offered rate still maps to itself. |
+| jitter-misread | Fixed | `sim2` Display with ±0.75 ms jitter reads 240 and 360 Hz correctly. The 360 Hz case is still 99.5% even, which is the jitter itself. |
+| own-clock-left | Fixed | `r3kit.js` eye blink now uses `r3PaceClock()`. |
+| zones-live-index | Fixed | Reviewer's `m.cjs zdemo`: old and new both step all 34 original zones and not the new one. Bot h5t5s2 is byte-identical to the old code (WON, t 204, kills 1787, lives 3). All 18 runs in `rev-same/bots.json` are identical to the old code. |
+| smoke-flake | Not reproduced | smoke passed in `all.cjs` (ALL CHECKS PASSED, 50 s). |
+| saves-suite | Not reproduced | saves passed in `all.cjs` (ALL SAVE CHECKS PASSED). |
+
+### The failing pace checks
+
+**13 unit "drift N ms" checks (one per capped rate).**
+- **Cause:** the fix agent's intended change for drop-catchup. A frame that arrives one or more whole refreshes late now moves the slot onto its own refresh, instead of catching up with a short interval. So after the injected 2-refresh stall, the frame grid shifts by whole refreshes. The old check measured drift against the first frame's grid, which assumed catch-up.
+- **Proof:** the old test passes on the pre-fix code and fails on the new code (14 FAIL lines).
+- **What I changed:** the drift grid now restarts at a late frame. I added a check that each late interval is a whole number of refreshes (`lateOff < 1 ms`). I removed the exemption for a short interval after a late frame, so that check is now stricter.
+- **Result:** the updated test passes on the new code, and on the old code it fails all 13 capped rows with "short 1". It still checks what it should: no short interval, even spacing, and no drift between late frames.
+
+**2 flow checks (readout "cap 60" and pause row "Auto,Display (60),30").**
+- **Cause:** the machine, not the code. In that run the "real" section showed a 16.67 ms target at every cap, so rAF was at 60 Hz. On 60 Hz, a saved 80 correctly maps to 60, and the row correctly offers only 30.
+- **Now:** the display is back at 240 Hz (WMI reports 240; headless rAF median 4.2 ms), and both checks pass unchanged.
+- **What I changed:** the flow check reads `r3Pace.hz` and uses a table of expected values for 240/165/144/120/60 Hz, which reproduces the old 240 Hz expectations exactly. It prints the rate it used.
+
+**Not one of the 15: "fight 22 ms: settled again after the load".** This check fails the same way on the pre-fix code under the same load, and in the pacer agent's own earlier runs (`pacer/pace-final.txt`, `pace-rerun.txt`). The governor raises quality back one level about every 4 s after the load ends, and the test window is too short to see it settle. With the new floor rule it goes deeper (level 7 against 4–5), so recovery takes longer. That matches Display mode, which also counts the 20.8 ms intervals of a 22 ms load as slow. I left the check unchanged.
+
+### Cold start
+
+All pairs were run alternately, with a fresh browser profile each run. "Old" is the reviewer's HEAD snapshot `rev-pace/head` (before the pacer and cold-start work). GPU load from other programs was 74–96%.
+
+| | Old (HEAD) | New |
+|---|---|---|
+| 3D click to play (rs.cjs, default settings, 4 pairs) | 1593 / 1614 / 1547 / 1484 ms | 1905 / 1718 / 1718 / 1658 ms |
+| 3D longest frame from click to play | 383 / 417 / 371 / 304 ms | 113 / 108 / 113 / 100 ms |
+| 3D cs.cjs, 2 pairs: click to play | 1548 / 1727 ms | 1888 / 1695 ms |
+| 3D cs.cjs: worst click frame | 263 / 339 ms | 105 / 100 ms |
+| 3D cs.cjs: worst frame under the veil | 260 / 294 ms | 137 / 122 ms |
+| 3D results-screen frame | 211 / 219 ms | none over 30 ms |
+| 3D reload to first lobby frame | 454 / 451 ms | 524 / 556 ms |
+| 2D click to play (3 pairs) | 200 / 213 / 159 ms | 171 / 205 / 214 ms |
+| 2D click frame | 138 / 133 / 100 ms | 113 / 125 / 108 ms |
+
+What the cold-start change bought:
+- In 3D, the worst frame from Begin to play drops from 300–420 ms to 100–137 ms, and the stall at the results screen is gone.
+- Click to play is not faster; it is about 0.1–0.3 s slower.
+- 2D is unchanged within noise.
+- The first-load lobby freeze of about 2.3 s is in both versions.
+- Reload to the first lobby frame is about 70–100 ms slower in these runs.
+- The report's 1.45–1.52 s and under-100 ms numbers were not reproduced under this load.
+
+### Verification output
+- `node all.cjs`: all 18 suites PASS, including saves (97 s), fullcheck (285 s), weapons3d (380 s) and smoke (50 s). Last line: `ALL SUITES PASSED`.
+- `node pacer/pace.cjs` (GPU 88% before and after): unit all ok; real all ok; auto all ok; flow all ok (`readout "80 fps · worst 17 ms · cap 80"`, `pause row Auto,Display (240),120,80,60`). Ends with `1 PACE CHECKS FAILED: fight 22 ms: settled again after the load (no oscillation in the last 5 s)`. The same check fails on the pre-fix code (`perf2-finish/fight-orig.txt`).
+- `node gate.cjs gate-b.json` (GPU 45–99% per scene, 70% after): no frame over 33 ms in any scene; the most over 20 ms is 0.01 (boss s2 1440p). For example, crowd s0 1080p: 228.65 fps, p95 4.3, max 70.9; boss s2 1440p: 99.27 fps, p95 16.6, max 25. All boss scenes print `NOT-OK state=over`, the same as the earlier `gate1.json`, so that is not new.
+- `stalls/hitch.cjs 1920x1080 120 3d` (GPU 80–82%): every gap over 30 ms falls between the click (4147) and running (6331), under the veil, the largest 121.8 ms. Nothing over 30 ms at level-up, pick, pause or resume. Last line: `stats {"warm":1535,"gov":0,"fps":221.7} errors []`.
+- `stalls/hitch.cjs 1920x1080 120 2d` (GPU 82–83%): one gap of 95.7 ms on the click frame, nothing after. Last line: `stats {"gov":0,"fps":0} errors []`.
+- `node simloops/meas.cjs eq 3000 777`: `eq ticks 3000 max |foe x,y,hp,kx,ky| diff 0 first mismatch none`. With the zone fix there is no difference left to explain, and `simloops/A.html` loads the `simloops/orig/` copies, the same reference the task asked for.
+
+### Files I changed
+- `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/r3/w8/pacer/pace.cjs`:
+  - the unit drift check now restarts its grid at a late frame, with the new whole-refresh check and the stricter short check;
+  - the flow check's readout and pause-row expectations follow the measured display rate;
+  - it accepts an optional `PAGE` setting so it can run against another copy of the game.
+  - The pre-edit copy is `perf2-finish/pace.before.cjs`.
+- No game files. The fix agent's edits to `r3core.js`, `r3lobby.js`, `r3kit.js`, `hall.js` and `arts.js` stay as they are; all pass `node --check`.
+- My scratch files are in `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/r3/w8/perf2-finish/`:
+  - `origproj/` is a copy of the game with the fix agent's originals swapped in;
+  - `cs-game.cjs` and `real-orig.cjs` are copies of `cs.cjs` and `real.cjs` that can load another copy of the game;
+  - `simorig/` holds the simulations, pointable at another `r3core.js`;
+  - the rest are output files.
+
+### What I did not check
+- The 60 Hz branch of the new flow expectations. The display was at 240 Hz the whole time, so only the 240 Hz entry actually ran.
+- Real 120, 144 or 165 Hz hardware; those rest on the simulations.
+- A quiet GPU for any timing. The cold-start numbers were all taken under 74–96% load from other programs.
+- Separately, the simulations show the display rate is not re-measured when a 240 Hz monitor drops to 60 Hz while every refresh renders. Old and new code behave the same, and the frames stay evenly spaced.
+- Cinematic and telegraph timing, the Summit panel, and the 2D/3D switch in the pause menu.

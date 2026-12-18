@@ -24,10 +24,13 @@ written by AI coding agents directed by the owner in plain language. **The owner
   investigate animations and the design post port". The Classic 2D view is dropped in the Godot version.
 - **The JavaScript game is frozen as the reference.** Bug fixes only, plus changes that make it comparable with the
   port (seeded randomness, portable maths). No new heroes, stages or systems until the port is done.
-- **Open problem: fight speed.** A trial measured the same fight code about 24 times slower in typed GDScript than
-  in JavaScript (2.5 ms against 0.1 ms per step, identical results). The fight therefore cannot be a line-for-line
-  translation. The ways out are being measured; see `docs/godot/` for the latest. Do not start the port's fight code
-  before that is settled.
+- **Open problem: fight speed.** The same fight code runs 19–30 times slower in typed GDScript than in JavaScript
+  (measured, identical results). With the heavy loops rewritten it is about 8–12 times slower. The fight therefore
+  cannot be a line-for-line translation. The lead recommends GDScript with rewritten loops now, built so that
+  compiled C can be added later for the loops that prove too slow. The owner has been asked and has not answered
+  yet. Numbers and options: `docs/godot/speed.md`. Do not start the port's fight code before that is settled.
+- **Next step: phase 0.** Today's fight is made repeatable (seeded random numbers, portable maths, fixed order) so
+  that the port can be compared with it step by step. The work list is `docs/port/phase0-determinism.md`.
 - Documents: `docs/README.md` is the index. The inventory of the whole JavaScript game, written for the port, is in
   `docs/port/inventory/`.
 
@@ -133,7 +136,7 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 
 ## Open questions for the owner
 
-- How the Godot fight should be made fast enough (options and numbers are in `docs/godot/`).
+- How the Godot fight should be made fast enough: the recommendation and the numbers are in `docs/godot/speed.md`.
 - Whether single-player may require an internet connection once the game is online. Until told otherwise, the
   Godot version works offline.
 - Which platforms beyond the web and Windows matter: Steam, phones, consoles.
