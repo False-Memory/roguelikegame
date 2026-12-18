@@ -1,4 +1,4 @@
-// music.js - wave 8 generative music (prefix mus). Original, synthesised in code, traditional Chinese idiom.
+// music.js - streamed ACE scores with generative transitions and fallback music (prefix mus). Original, synthesised in code, traditional Chinese idiom.
 // Instruments are rendered per pitch into small mono buffers (lazily, cached), phrases are composed from seeded motifs
 // in pentatonic modes and scheduled ahead on the audio clock. Plays into sndBus('music') of sound.js.
 // Works without sound.js / WebAudio (no-op) and loads in node for the offline tests (no DOM needed at load time).
@@ -400,11 +400,51 @@ function musSetup(ac){
  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++){const t=i/ac.sampleRate;d[i]=(r()*2-1)*Math.exp(-t/.55)*(t<.012?t/.012:1)}}
  const cv=ac.createConvolver();cv.buffer=ir;const wet=ac.createGain();wet.gain.value=.2
  musOut.connect(cv);cv.connect(wet);wet.connect(sndBus('music'));musVerb=cv
+ musPollT=-Infinity
+ musTick() // start playback inside the first user gesture
  musTimer=setInterval(musTick,90)
+}
+// One stream per active deck. Keep the same recording through a boss or level-up.
+const musMaps=['bamboo-court','ember-pass','moon-shrine','reedmist-ferry','frostbell-monastery','jade-gate-frontier']
+function musRecording(key){
+ const [kind,index]=key.split(':')
+ return kind==='lobby'?'sect-hall':/^(trial|master|ascent)$/.test(kind)?musMaps[index]:null
+}
+function musRelease(dk){
+ const a=dk.audio
+ if(!a)return
+ dk.audio=null
+ a.onerror=null
+ a.pause()
+ a.removeAttribute('src')
+ a.load()
+ if(dk.node)dk.node.disconnect()
+}
+function musStream(dk,name){
+ const a=dk.audio=new Audio()
+ a.loop=true
+ a.onerror=()=>{
+  if(dk.audio!==a)return
+  musRelease(dk)
+  dk.barT=musAC.currentTime+.08 // resume the procedural score on playback failure
+ }
+ try{
+  // file:// media can be silenced by Web Audio's cross-origin checks.
+  if(location.protocol==='file:')a.volume=0
+  else{
+   dk.node=musAC.createMediaElementSource(a)
+   dk.node.connect(dk.gain)
+  }
+  a.src='assets/music/'+name+'.mp3'
+  a.play().catch(()=>{if(dk.audio===a)a.onerror()})
+ }catch(e){a.onerror()}
 }
 function musDeckOpen(key,fade){
  const ac=musAC,t=ac.currentTime+.08,dk=musDeck(key,t)
- dk.gain=ac.createGain();dk.gain.gain.setValueAtTime(0,t);dk.gain.gain.linearRampToValueAtTime(1,t+fade);dk.gain.connect(musOut)
+ dk.gain=ac.createGain();dk.gain.gain.setValueAtTime(0,t);dk.gain.gain.linearRampToValueAtTime(1,t+fade)
+ const name=musRecording(key)
+ dk.gain.connect(name?sndBus('music'):musOut)
+ if(name&&typeof Audio!=='undefined')musStream(dk,name)
  dk.pans=[-.42,0,.42].map(x=>{const pn=ac.createStereoPanner?ac.createStereoPanner():null;if(!pn)return dk.gain;pn.pan.value=x;pn.connect(dk.gain);return pn})
  for(const o of musDecks)if(!o.dead)musDeckClose(o,fade)
  musDecks.push(dk);musStats.piece=key;musStats.switches++
@@ -455,7 +495,7 @@ function musTick(){
    let want=musTarget()
    const cur=musDecks.length?musDecks[musDecks.length-1]:null
    if(cur&&cur.P.once&&cur.done&&want===cur.key){musEndKey='results';want='results'}
-   if(!cur||cur.key!==want){
+   if(!cur||cur.dead||(cur.key!==want&&!(cur.audio&&musRecording(cur.key)===musRecording(want)))){
     const fade=silent?.05:want.startsWith('master')?1:/^(win|lose)/.test(want)?.5:want==='results'?3:2.5
     musDeckOpen(want,fade)
    }
@@ -468,12 +508,15 @@ function musTick(){
   for(let di=musDecks.length-1;di>=0;di--){
    const dk=musDecks[di]
    for(let i=dk.src.length-1;i>=0;i--)if(dk.src[i].end<now){dk.src[i]=dk.src[dk.src.length-1];dk.src.pop()}
-   if(dk.dead&&now>dk.dead){try{dk.gain.disconnect()}catch(e){};musDecks.splice(di,1);continue}
+   if(dk.dead&&now>dk.dead){musRelease(dk);try{dk.gain.disconnect()}catch(e){};musDecks.splice(di,1);continue}
+   if(dk.audio&&!dk.node){
+    dk.audio.volume=silent?0:dk.gain.gain.value*sndBus('music').gain.value*sndN.out.gain.value
+   }
    voices+=dk.src.length
   }
   musStats.voices=voices;if(voices>musStats.maxVoices)musStats.maxVoices=voices
   for(const dk of musDecks){
-   if(dk.dead)continue
+   if(dk.dead||dk.audio)continue
    if(silent||dk.barT<now-1){ // muted, hidden or the timer was throttled: skip ahead on the beat grid
     if(dk.barT<now+.1){const k=Math.ceil((now+.1-dk.barT)/(4*dk.beat));for(let j=0;j<k&&!dk.done;j++){musBar(dk)};dk.q.length=0}
     continue
