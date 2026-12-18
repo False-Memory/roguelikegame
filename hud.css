@@ -248,6 +248,7 @@
 #overlay .ov-lost .ov-none{margin-top:8px;font-size:12px}
 
 /* ---------- help ---------- */
+#overlay .ov-logo{display:block;width:min(190px,40%,22vh);aspect-ratio:19/14;margin:0 auto 10px;border-radius:8px}
 #overlay .ov-topics{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}
 #overlay .ov-topic{display:flex;align-items:flex-start;gap:12px}
 #overlay .ov-topic b{font:400 17px/1.2 var(--serif);color:var(--gold2)}
