@@ -68,7 +68,7 @@ function r3h3Canvas(w,h){const c=document.createElement('canvas');c.width=w;c.he
 function r3h3FeatherTex(K,pal,N){
  const key='feather|'+pal.jacket+'|'+N
  let T=r3h3Cache.get(key);if(T)return T
- const cv=r3h3Canvas(N,N),g=cv.getContext('2d'),hc=r3h3Canvas(N,N),h=hc.getContext('2d')
+ const cv=r3h3Canvas(N,N),g=cv.getContext('2d'),hc=r3h3Canvas(N,N),h=hc.getContext('2d',{willReadFrequently:true})
  g.fillStyle=pal.jacket;g.fillRect(0,0,N,N);h.fillStyle='#000';h.fillRect(0,0,N,N)
  const rows=4,cols=4,fw=N/cols,fh=N/rows*1.35
  const feather=(ctx,cx,cy,col,shaft,barb)=>{

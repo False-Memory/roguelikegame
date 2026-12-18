@@ -275,8 +275,11 @@ function r3lPark(){
  if(s.canvas&&s.canvas.parentNode)s.canvas.parentNode.removeChild(s.canvas)
  s.host=null;s.kind='';s.drag=null
 }
-// The lobby is hidden (a run is active): free the context and everything this module made.
-function r3lHide(){r3lRelease()}
+// The lobby is hidden (a run is active): stop drawing but KEEP the context, the models and their linked shader
+// programs (cold start, wave 8). Freeing them cost ~150 ms at the click on Begin (forceContextLoss) and ~430 ms back
+// in the lobby (a new context relinks every program one by one and rebuilds the hero). An idle context costs nothing
+// per frame; it is still freed on pagehide and when the browser takes it away (webglcontextlost).
+function r3lHide(){r3lPark()}
 function r3lRelease(){
  const s=r3lS
  r3lPark()
@@ -307,9 +310,12 @@ function r3lLoop(now){
  const s=r3lS
  s.raf=0
  if(!s.renderer||!s.host||!s.host.isConnected||!r3lVisible())return
+ // the same frame-rate cap as the main loop (r3core.js r3PaceGate): a skipped refresh only reschedules
+ if(typeof r3PaceGate==='function'&&!r3PaceGate(now)){s.raf=requestAnimationFrame(r3lLoop);return}
  const dt=Math.min(.05,Math.max(0,(now-s.last)/1000))
  s.last=now
- try{r3lDraw(dt)}catch(err){
+ const t0=performance.now()
+ try{r3lDraw(dt);if(typeof r3PaceCost==='function')r3PaceCost(performance.now()-t0)}catch(err){
   console.error('r3lobby: frame',err)
   s.failed=true
   r3lRelease()

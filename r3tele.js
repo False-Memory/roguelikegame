@@ -437,10 +437,10 @@ let r3tlLast=0
 // keeps failing, so a telegraph can never silently vanish.
 const r3tlDef={name:'telegraphs',order:30,
  init(scene){r3tlInit(scene);r3tlSet(r3tlOn)},
- begin(){if(!r3tlGeo||!r3tlWind)return;r3tlN=0;r3tlGeo.instanceCount=1;r3tlLamp.visible=false;r3tlWindA=0;r3tlWind.visible=false;r3tlLast=performance.now()},
+ begin(){if(!r3tlGeo||!r3tlWind)return;r3tlN=0;r3tlGeo.instanceCount=1;r3tlLamp.visible=false;r3tlWindA=0;r3tlWind.visible=false;r3tlLast=r3PaceClock()},
  frame(dt,t){
   if(!r3tlGeo||!r3tlWind)return
-  const now=performance.now(),real=Math.min(.1,(now-r3tlLast)/1000);r3tlLast=now
+  const now=r3PaceClock(),real=Math.min(.1,Math.max(0,now-r3tlLast)/1000);r3tlLast=now // one frame clock (r3core.js)
   if(r3tlDef.errors>2){if(r3tlOn){r3tlSet(false);r3tlGeo.instanceCount=0}return}
   r3tlGust(real)
   if(!r3tlOn||typeof hazards==='undefined'||!run){r3tlGeo.instanceCount=0;return}

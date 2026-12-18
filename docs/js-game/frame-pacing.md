@@ -1,6 +1,57 @@
 # Frame rate limiter and cold start: state of the work
 
-> Report of one agent, 17 December 2026, kept as written. Paths under `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/` are scratch folders on the owner's PC; the sources they name are being moved into this repository.
+This page has two parts: a summary by the lead, written after two independent reviews (18 December 2026), and the
+report of the agent that finished the work, kept as written.
+
+## Summary (lead, 18 December 2026)
+
+### What the change is
+
+- **A frame rate limiter** (`r3core.js`: `r3PaceGate`, `r3PaceDone`, `r3PaceClock`). The game measures the display's
+  refresh rate and draws on every Nth refresh, so frames are evenly spaced. Settings gained two rows, "Frame rate"
+  (Auto, Display, or a fixed rate that divides the display rate) and "Show frame rate" (`hud.js`, `w8.css`). The
+  choice is stored in `mistbound.gfx.v1`.
+- **The quality governor was reworked** (`r3GovTick`) so that it also works under a cap: it lowers the 3D quality
+  level when frames miss their slot and raises it again when there is room.
+- **A smoother start of a run.** The 3D warm-up (`r3WarmWait`) now works in small slices, one per frame, and the
+  lobby keeps its WebGL context between runs (`r3lobby.js`). The longest frame at the start of a run dropped from
+  300–420 ms to 100–137 ms (measured, noisy). The price: the run starts 0.1–0.5 s later.
+- **Less garbage per fight step** (`game.js`, `arts.js`): lists are filtered in place, and the foes' push-apart
+  uses a grid (`runSeparate`, `runSep*`) instead of comparing every pair.
+- 3D animation code reads one clock per frame (`r3PaceClock`) instead of calling `performance.now()` itself.
+
+### Does the fight still play the same? Yes (measured)
+
+A reviewer who did not write the change recorded 315 fights on the old and the new code: 126 plain, 42 with every
+foe, shot, zone and weapon field hashed, 63 that continue into the Ascent, 84 with Vows. All 315 are byte-identical.
+A stress test of the grid against the plain scan (120 crowded worlds) found 0 differences.
+
+**A rule for anyone changing `runMoveFoes`:** the grid is exact only while (1) nothing called inside `runMoveFoes`
+moves another foe's `x` or `y` (AI moves only its own foe; knock-back only changes `kx`/`ky`), and (2) every splice
+of `foes` does `runSep.cuts++`. Each foe carries two bookkeeping fields, `sepN` and `sepK`. The rules never read
+them; tools that hash whole foe objects must leave them out.
+
+### Known limits, found by the review
+
+| | What happens | State |
+|---|---|---|
+| Display change | If the monitor or its refresh rate changes during a session while frames are heavy, the old rate stays until the page is reloaded. The readout and the offered rates are then wrong; going from 240 or 144 Hz to 50 Hz also drops 3D quality to its lowest level. | open |
+| CPU-only load | Under load that only costs processor time, the governor lowers 3D quality although that cannot help, and needs about 25–30 s to climb back. The game itself has no such load today (the fight costs under 0.4 ms a step). | open, by design for now |
+| Start of a run on 60 Hz | About 0.3–0.5 s slower than before (measured, noisy), because the warm-up slices are per frame. | open |
+| Settings click | If the measured display rate changes while the settings panel is open, a "Frame rate" button can set a different rate than its label. | open |
+| Three textures | The mountain, kasaya and feather textures differ from before by a few colour levels at edges (they are now drawn on the CPU). Cosmetic. | accepted |
+
+### The timing tools
+
+`tests/perf/` holds `pace.cjs`, `gate.cjs` and `hitch.cjs`. They depend on the display and on a quiet PC. The check
+"fight 22 ms: settled again after the load" in `pace.cjs` fails when the governor is still climbing back when the
+test window ends; both reviewers judged that a fault of the test, not of the game.
+
+## The finishing agent's report (17 December 2026)
+
+> Kept as written. Paths under `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/` are scratch folders on the
+> owner's PC; the tools they name are now in `tests/perf/`. Its list of changed files further down leaves out
+> `game.js`, which also changed (see the summary above).
 
 **perf2-finish report**
 

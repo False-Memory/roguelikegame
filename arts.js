@@ -614,9 +614,10 @@ function artStepShot(s,dt){
  if(s.lob){if(s.life<=0)s.land(s);return}
  if(typeof terShot==='function')terShot(s)   // terrain.js: breakables the shot crosses (once each)
  for(const e of foes){
-  if(!(e.hp>0)||s.hits.has(e))continue
+  // Cheapest rejection first: most foes are out of reach; the Set lookup only for those in reach.
+  if(!(e.hp>0))continue
   const dx=e.x-s.x,dy=e.y-s.y,reach=e.r+s.r
-  if(dx*dx+dy*dy>=reach*reach)continue
+  if(dx*dx+dy*dy>=reach*reach||s.hits.has(e))continue
   s.hits.add(e)
   if(s.boom){s.boom(s,e);s.life=0;return}
   // s.crit: extra crit chance for this projectile (shadow clones roll their own crits).
@@ -820,15 +821,33 @@ function artTick(dt){
  }
  if(p.passives.goldbell)artGoldBell()
  for(const s of artRun.shots)artStepShot(s,dt)
- artRun.shots=artRun.shots.filter(s=>s.life>0)
- for(const z of artRun.zones.slice())artStepZone(z,dt)
- artRun.zones=artRun.zones.filter(z=>z.life>0)
- const due=[]
- artRun.later=artRun.later.filter(l=>(l.t-=dt)>0||!due.push(l))
- for(const l of due)l.fn()
+ artKeep(artRun.shots)
+ // Zones made while stepping wait for the next tick: a snapshot of the zones at the start is stepped (artZone may
+ // splice the live list at the cap), in a reused array instead of a new copy per tick.
+ const zs=artZoneNow;let zn=0
+ for(const z of artRun.zones)zs[zn++]=z
+ for(let i=0;i<zn;i++){const z=zs[i];zs[i]=null;artStepZone(z,dt)}
+ artKeep(artRun.zones)
+ artStepLater(dt)
  artStepSick(dt)
  for(const f of artRun.vfx)f.life-=dt
- artRun.vfx=artRun.vfx.filter(f=>f.life>0)
+ artKeep(artRun.vfx)
+}
+// In-place filter (no new array per tick): keeps, in order, the items whose life is above 0. arts.js has its own
+// (game.js has runKeep) so that this file still runs in the test harnesses that load it without game.js.
+function artKeep(list){
+ let n=0
+ for(let i=0;i<list.length;i++){const x=list[i];if(x.life>0)list[n++]=x}
+ list.length=n
+}
+// Delayed calls: the due ones leave the list first, then run in order (a call may queue new ones for later ticks).
+const artDueNow=[],artZoneNow=[]
+function artStepLater(dt){
+ const L=artRun.later,due=artDueNow
+ let n=0,d=0
+ for(let i=0;i<L.length;i++){const l=L[i];if((l.t-=dt)>0)L[n++]=l;else due[d++]=l}
+ L.length=n
+ for(let i=0;i<d;i++){const l=due[i];due[i]=null;l.fn()}
 }
 // Dancer's Rhythm: haste builds over 1.5s of movement and fades over 1s of standing still.
 function artRhythm(dt){

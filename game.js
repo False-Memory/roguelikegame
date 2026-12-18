@@ -240,7 +240,7 @@ function spawn(kind='',o={}){
  const hp=Math.max(1,Math.ceil(k.boss?runMasterHp():k.hp*(k.fixed?1:1+g/170)*diff.hp*(elite?8:1)*runTune.foeHp))
  const e={kind,elite,boss:!!k.boss,x,y,r:k.r*(elite?1.45:1),hp,max:hp,
   speed:(k.speed+g*k.growth)*(elite?.85:1)*runMod.speed*(k.boss?1:runTune.foeSpeed),
-  hit:0,stun:0,slow:0,kx:0,ky:0,dead:false,fx:{},
+  hit:0,stun:0,slow:0,kx:0,ky:0,dead:false,fx:{},sepN:0,sepK:-1,
   dmg:k.dmg*(elite?1.5:1)*(k.boss?1:runRamp()),qi:k.qi,loot:elite?'elite':kind,ev:o.ev||null,cd:1.5+Math.random()*2,seed:Math.random()*9}
  foes.push(e)
  gameEmit('spawn',e)
@@ -255,7 +255,7 @@ function runCull(){
   const d=dist(e,p);if(d>far){far=d;worst=i}
  })
  if(worst<0)return false
- runVanish(foes[worst]);foes.splice(worst,1);return true
+ runVanish(foes[worst]);foes.splice(worst,1);runSep.cuts++;return true
 }
 function runMakeRoom(n){
  for(let over=foes.length+n-runFoeCap;over>0&&runCull();over--);
@@ -449,6 +449,7 @@ function runBossCast(e,dt){
 
 function runMoveFoes(dt){
  const far=Math.hypot(W,H)*.8+160,frenzy=evMoon()?1.2:1
+ runSepStart()
  for(const e of foes){
   if(e.dead)continue
   const d=dist(e,p)||.01
@@ -468,20 +469,91 @@ function runMoveFoes(dt){
   const touch=e.duel?.phase==='dash'?26:e.dmg
   if(touch&&e.stun<=0&&dist(e,p)<e.r+14)hurt(touch*(e.boss?runTune.bossDmg:runTune.foeDmg))
  }
+ runSep.on=false
 }
 // Solid foes push apart pairwise (each pair once: only against foes earlier in the list).
-function runSeparate(e){
+// runSeparateAll is the plain scan over every earlier foe. runSeparate does the same through a grid of the solid foes
+// already moved this sub-step (runMoveFoes): it tests only the foes in the cells around e, in list order, so every
+// pair that can touch is tested in the same order with the same arithmetic and the result is identical. Whenever
+// that guarantee could break (a cull spliced the list, e was pushed further than the margin, a huge query) it
+// falls back to the plain scan, exactly.
+function runSeparateAll(e){
  for(const o of foes){
   if(o===e)break
-  if(o.dead||!runKinds[o.kind].solid)continue
-  const gap=e.r+o.r,ax=e.x-o.x,ay=e.y-o.y
-  if(Math.abs(ax)>=gap||Math.abs(ay)>=gap)continue
-  const len=Math.hypot(ax,ay)||1
-  if(len<gap){
-   const force=(gap-len)*.3/len
-   e.x+=ax*force;e.y+=ay*force;o.x-=ax*force;o.y-=ay*force
+  runSepPair(e,o)
+ }
+}
+function runSepPair(e,o){
+ if(o.dead||!runKinds[o.kind].solid)return
+ const gap=e.r+o.r,ax=e.x-o.x,ay=e.y-o.y
+ if(Math.abs(ax)>=gap||Math.abs(ay)>=gap)return
+ const len=Math.hypot(ax,ay)||1
+ if(len<gap){
+  const force=(gap-len)*.3/len
+  e.x+=ax*force;e.y+=ay*force;o.x-=ax*force;o.y-=ay*force
+  if(runSep.on&&o.sepN>=runSep.base){const k=runSepKey(o.x,o.y);if(k!==o.sepK)runSepMove(o,k)}
+ }
+}
+// The grid: one linked list of slots per cell, in typed arrays (slot = insertion order this sub-step), so nothing is
+// allocated per sub-step. It wraps around every 64 cells (a 3072-unit square): far foes may share a cell, which only
+// adds candidates that the exact test then rejects. A query spans fewer than 64 cells, so no cell is visited twice.
+const runSepCell=48,runSepMargin=12,runSepCap=1024
+const runSep={on:false,n:0,base:0,count:0,maxR:0,cuts:0,cut0:0,head:new Int32Array(4096).fill(-1),
+ next:new Int32Array(runSepCap),items:new Array(runSepCap).fill(null),near:new Int32Array(runSepCap)}
+function runSepKey(x,y){return (Math.floor(x/runSepCell)&63)*64+(Math.floor(y/runSepCell)&63)}
+function runSepPut(i,k){const S=runSep;S.next[i]=S.head[k];S.head[k]=i;S.items[i].sepK=k}
+// A pushed foe that crossed into another cell is unlinked from the old cell and linked into the new one.
+function runSepMove(o,k){
+ const S=runSep,i=o.sepN-S.base
+ let j=S.head[o.sepK]
+ if(j===i)S.head[o.sepK]=S.next[i]
+ else{while(j>=0&&S.next[j]!==i)j=S.next[j];if(j>=0)S.next[j]=S.next[i]}
+ runSepPut(i,k)
+}
+function runSepStart(){
+ const S=runSep
+ S.head.fill(-1)
+ for(let i=0;i<S.count;i++)S.items[i]=null
+ S.on=true;S.base=S.n+1;S.count=0;S.maxR=0;S.cut0=S.cuts
+}
+function runSeparate(e){
+ const S=runSep
+ if(!S.on||S.cuts!==S.cut0||S.count>=runSepCap){S.on=false;runSeparateAll(e);return}
+ const R=e.r+S.maxR+runSepMargin,x0=e.x,y0=e.y
+ const cx0=Math.floor((x0-R)/runSepCell),cx1=Math.floor((x0+R)/runSepCell)
+ const cy0=Math.floor((y0-R)/runSepCell),cy1=Math.floor((y0+R)/runSepCell)
+ if(!(cx1-cx0<63&&cy1-cy0<63)){S.on=false;runSeparateAll(e);return}
+ // Candidates: the foes of the cells around e that are within reach of e's square (only a candidate moves while e
+ // is pushed, and e stays within the margin), sorted back into list order (slot order = list order).
+ const near=S.near,reach=e.r+runSepMargin+1
+ let nn=0
+ for(let cx=cx0;cx<=cx1;cx++)for(let cy=cy0;cy<=cy1;cy++){
+  for(let i=S.head[(cx&63)*64+(cy&63)];i>=0;i=S.next[i]){
+   const o=S.items[i]
+   if(Math.abs(o.x-x0)>=reach+o.r||Math.abs(o.y-y0)>=reach+o.r)continue
+   let j=nn++
+   while(j>0&&near[j-1]>i){near[j]=near[j-1];j--}
+   near[j]=i
   }
  }
+ for(let k=0;k<nn;k++){
+  const o=S.items[near[k]]
+  runSepPair(e,o)
+  if(Math.abs(e.x-x0)>runSepMargin||Math.abs(e.y-y0)>runSepMargin){
+   // e was pushed out of the searched square: the earlier foes after o by the plain scan.
+   const last=o.sepN
+   for(const q of foes){
+    if(q===e)break
+    if(!(q.sepN>=S.base&&q.sepN<=last))runSepPair(e,q)
+   }
+   break
+  }
+ }
+ if(e.r>S.maxR)S.maxR=e.r
+ e.sepN=++S.n
+ const i=S.count++
+ S.items[i]=e
+ runSepPut(i,runSepKey(e.x,e.y))
 }
 
 // ---------- hazards: storms, quake rings and enemy missiles ----------
@@ -680,8 +752,11 @@ function nearestFoe(pos,maxDist=Infinity){
  }
  return best
 }
+// A new array each call (callers keep it), built without a closure.
 function foesWithin(pos,r){
- return foes.filter(e=>e.hp>0&&!e.dead&&dist(e,pos)-e.r<=r)
+ const out=[]
+ for(let i=0;i<foes.length;i++){const e=foes[i];if(e.hp>0&&!e.dead&&dist(e,pos)-e.r<=r)out.push(e)}
+ return out
 }
 function randomFoe(maxDist=520){
  let chosenFoe,seen=0
@@ -805,16 +880,33 @@ function runChestLoot(o){
  }
  burst(o,160,'#ffd27a')
 }
+// The list is filtered in place and the picked-up drops gathered in one reused array (its length is never cut back,
+// so it does not reallocate: no garbage per tick).
+const runGot=[]
 function runCollect(dt){
- const got=[]
- drops=drops.filter(o=>{
-  const d=dist(o,p)
-  if(d<24){got.push(o);return false}
+ const got=runGot
+ let n=0,g=0
+ for(let i=0;i<drops.length;i++){
+  const o=drops[i],d=dist(o,p)
+  if(d<24){got[g++]=o;continue}
   if(o.pull||d<p.pickup){const s=Math.min(d,460*dt);o.x+=(p.x-o.x)/d*s;o.y+=(p.y-o.y)/d*s}
-  return d<2100||o.type!=='qi'
- })
- // Applied after filtering: a thunder talisman's kills drop new loot into the fresh list.
- for(const o of got){runPickups[o.type](o);gameEmit('pickup',o.type,o)}
+  if(d<2100||o.type!=='qi')drops[n++]=o
+ }
+ drops.length=n
+ // Applied after filtering: a thunder talisman's kills drop new loot into the list.
+ for(let i=0;i<g;i++){const o=got[i];got[i]=null;runPickups[o.type](o);gameEmit('pickup',o.type,o)}
+}
+// In-place filter: keeps, in order, the items for which keep(item) is true (no new array per tick).
+function runKeep(list,keep){
+ let n=0
+ for(let i=0;i<list.length;i++){const x=list[i];if(keep(x))list[n++]=x}
+ list.length=n
+}
+function runAlive(e){return !e.dead}
+function runAgeFx(dt){
+ let n=0
+ for(let i=0;i<effects.length;i++){const f=effects[i];if((f.life-=dt)>0)effects[n++]=f}
+ effects.length=n
 }
 function runBossLoot(){
  const minimum=peril>=6?3:2
@@ -1066,7 +1158,7 @@ function tick(dt){
  if(runSolids)runSlot('runSolids',runSolids,dt)
  runHazards(dt)
  artTick(dt)
- foes=foes.filter(e=>!e.dead)
+ runKeep(foes,runAlive)
  if(boss&&boss.dead){
   // The win gate (Ascent) may keep the run going past the master; the victory is then banked when the run ends.
   if(runWinGate&&runSlot('runWinGate',runWinGate,boss)===true){run.won=true;if(boss&&boss.dead)boss=null}
@@ -1074,7 +1166,7 @@ function tick(dt){
  }
  if(p.hp<=0){end(false,true);return}
  runCollect(dt)
- effects=effects.filter(f=>(f.life-=dt)>0)
+ runAgeFx(dt)
  if(p.xp>=p.goal){p.xp-=p.goal;runLevelUp()}
  runNextChoice()
  gameEmit('tick',dt)
@@ -1729,13 +1821,19 @@ function evDrawMoon(s){
 }
 
 // ---------- main loop ----------
-let runLast=0,runHudAt=0
+// runNow: the rAF time of the frame being drawn, the one clock every animation uses (r3core.js r3PaceClock).
+let runLast=0,runHudAt=0,runNow=0
 function runFrame(now){
  // Schedule first so one faulty hook cannot stop the loop.
  requestAnimationFrame(runFrame)
+ // Frame pacing (r3core.js r3PaceGate): only every Nth display refresh renders, so frames are evenly spaced; a
+ // skipped refresh does nothing else. tick() below takes whatever real time passed since the last rendered frame.
+ if(typeof r3PaceGate==='function'&&!r3PaceGate(now))return
+ const t0=performance.now();runNow=now
  let left=Math.min(.06,Math.max(0,(now-runLast)/1000));runLast=now
  while(left>1e-6&&state==='running'){const step=Math.min(left,1/60);tick(step);left-=step}
  draw()
  if(now-runHudAt>90){runHudAt=now;hud()}
+ if(typeof r3PaceDone==='function')r3PaceDone(now,performance.now()-t0)
 }
 window.addEventListener('load',()=>{ready();runLast=performance.now();requestAnimationFrame(runFrame)})

@@ -502,6 +502,11 @@ const hudSetOpts=[
  ['Cinematics','cine',[[true,'On'],[false,'Off']]]
 ]
 for(const [,key,opts] of hudSetOpts)for(const [v] of opts)hudActions['set-'+key+'-'+v]=()=>hudGfxSet({[key]:v})
+// Frame rate cap and the corner readout (r3core.js r3Pace, saved in r3Gfx): settings rows, so they show in Classic 2D
+// too, in the pause menu and in the lobby Settings dialog. The rates offered depend on the display (r3PaceChoices).
+if(typeof r3PaceChoices==='function')hudExt.settings.push(
+ {id:'fpsCap',group:'Display',label:'Frame rate',kind:'choice',get options(){return r3PaceChoices()},get:()=>r3PaceValue(),set:v=>r3SetGfx({fps:v})},
+ {id:'fpsShow',group:'Display',label:'Show frame rate',kind:'toggle',get:()=>r3Gfx.fpsShow===true,set:on=>r3SetGfx({fpsShow:!!on})})
 function hudGfxRow(){
  const row=hudEl('div','ov-gfx'),can=typeof r3Available==='function'&&r3Available()
  const group=(label,opts,cls,key)=>{

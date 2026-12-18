@@ -794,7 +794,7 @@ function r3hBuild(){
   r3Scene.add(gh.g);ghosts.push(gh)
  }
  Object.assign(r3hH,{model,hero:hi,box,halo,haloX,blob,ward,wardMat,motes,ghosts,pop:0,wardWas:false,ghostT:0,lastHp:null,
-  flashT:0,yawSet:false,overT:0,lastReal:performance.now(),wT:null,atkT:0})
+  flashT:0,yawSet:false,overT:0,lastReal:r3PaceClock(),wT:null,atkT:0})
 }
 function r3hTear(){
  const H=r3hH
@@ -844,7 +844,7 @@ function r3hFrame(dt,t){
  const box=H.box,model=H.model,ud=model.userData
  box.visible=true
  box.position.set(p.x,0,p.y)
- const now=performance.now(),real=Math.min(.1,(now-H.lastReal)/1000);H.lastReal=now
+ const now=r3PaceClock(),real=Math.min(.1,Math.max(0,now-H.lastReal)/1000);H.lastReal=now // one frame clock (r3core.js)
  const over=state==='over'
  // facing: movement direction, smooth turn
  const moving=!!p.moving||p.dash>0

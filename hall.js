@@ -88,7 +88,7 @@ function hallHide(){
  document.body.classList.remove('home')
  if($('#hall'))$('#hall').hidden=true
  hallCloseDialog()
- if(typeof r3lHide==='function')r3lHide()      // the 3D hero showcase frees its WebGL context during a run
+ if(typeof r3lHide==='function')r3lHide()      // the 3D hero showcase pauses during a run (it keeps its WebGL context)
 }
 function hallOpen(page){
  const before=hallUi.page

@@ -174,7 +174,7 @@ function r3b0MantleTex(){
 // Shanwen ("mountain pattern") armour: interlocking Y-stars on a hex lattice -> albedo + normal map.
 function r3b0ShanTex(){
  if(r3b0Tex.shan)return r3b0Tex.shan
- const N=256,cv=r3b0Canvas(N,N),g=cv.getContext('2d'),K=r3Art.kit
+ const N=256,cv=r3b0Canvas(N,N),g=cv.getContext('2d',{willReadFrequently:true}),K=r3Art.kit // CPU canvas: read back below (cold start)
  g.fillStyle='#000';g.fillRect(0,0,N,N);g.filter='blur(1.5px)'
  g.strokeStyle='#fff';g.lineCap='round';g.lineWidth=N*.045
  const cols=4,rows=4,dx=N/cols,dy=N/rows,L=dx*.45

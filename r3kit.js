@@ -2294,7 +2294,7 @@ function r3rHeadKit(o={}){
   // blink: closed ~110 ms every 3-6 s (sometimes twice). Driven from the head's own render callback: no caller code.
   const st={mode:o.eyesClosed?'closed':'auto',ph:((o.seed||7)*.731)%5,per:3.4+(((o.seed||7)*.377)%1)*2.4}
   if(st.mode==='closed')lm.visible=true
-  head.onBeforeRender=()=>{if(st.mode!=='auto')return;const t=(performance.now()*.001+st.ph)%st.per;const c=t<.11||(st.per>4.6&&t>.3&&t<.4);if(c!==lm.visible)lm.visible=c}
+  head.onBeforeRender=()=>{if(st.mode!=='auto')return;const t=((typeof r3PaceClock==='function'?r3PaceClock():performance.now())*.001+st.ph)%st.per;const c=t<.11||(st.per>4.6&&t>.3&&t<.4);if(c!==lm.visible)lm.visible=c}
   out.setEyes=m=>{st.mode=m==='closed'||m==='open'?m:'auto';lm.visible=st.mode==='closed'}
  }
  return out

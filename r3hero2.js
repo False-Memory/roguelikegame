@@ -100,7 +100,7 @@ function r3h2SSx(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(
 function r3h2KasTex(K,lod,dark,P){
  const N=K.texSize(lod),key='kas|'+N+'|'+dark
  let T=r3h2Tex2.get(key);if(T)return T
- const cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d'),rnd=K.rng?K.rng(31):Math.random
+ const cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d',{willReadFrequently:true}),rnd=K.rng?K.rng(31):Math.random
  const C=new THREE.Color(),hsl={h:0,s:0,l:0}
  const jit=(hex,k)=>{C.set(hex).getHSL(hsl);C.setHSL(hsl.h+(rnd()-.5)*.03*k,Math.max(0,hsl.s*(1+(rnd()-.5)*.1*k)),Math.max(0,Math.min(1,hsl.l*(1+(rnd()-.5)*.06*k))));return '#'+C.getHexString()}
  g.fillStyle=P.kas;g.fillRect(0,0,N,N)

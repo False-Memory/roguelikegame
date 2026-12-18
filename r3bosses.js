@@ -1145,7 +1145,7 @@ function r3bDie(rig,dt,t){
 function r3bFrame(dt,t){
  if(!r3bGroup)return
  if(r3bPreOn){r3bPreOn=false;for(let j=0;j<r3bPre.length;j++)r3bGroup.remove(r3bPre[j].group)}
- const now=performance.now(),real=Math.min(.05,Math.max(0,(now-r3bLast)/1000))
+ const now=r3PaceClock(),real=Math.min(.05,Math.max(0,(now-r3bLast)/1000)) // one frame clock (r3core.js)
  r3bRivalStock(now)
  r3bLast=now;r3bReal=real
  for(const rig of r3bRigs)rig.seen=false
@@ -1191,7 +1191,7 @@ if(typeof r3Layer==='function'&&window.THREE){
    // built during the run-start warm-up's first slices (behind its veil), or now when there is none
    const s=stageNo|0
    if(!(typeof r3WarmTask==='function'&&r3WarmTask(()=>{if(r3bGroup)r3bPrebuild(s)})))r3bPrebuild(s)
-   r3bLast=performance.now()
+   r3bLast=r3PaceClock()
   },
   frame:r3bFrame,
   end(){r3bClear()}
