@@ -144,7 +144,8 @@ Everything is stored in the browser's `localStorage`:
 | Key | Holds |
 |---|---|
 | `mistbound.survival.v1` | The account: currencies, heroes, gear, skill tree, bounties, ranks, vows and Ascent records |
-| `mistbound.survival.v1.unreadable` | A backup copy, written only if a stored save could not be read |
+| `mistbound.survival.v1.unreadable` | A backup copy, written only if a stored save could not be read, or when you choose **Start over** on a save this version cannot read |
+| `mistbound.survival.v1.v0` | A copy of your save exactly as it was before the game first upgraded it to a newer save version (written once, never changed; see below) |
 | `mistbound.gfx.v1` | Graphics settings |
 | `mistbound.audio.v1` | Audio settings |
 | `mistbound.saves.v1`, `mistbound.saves.undo` | The Save page's own notes and the progress kept for one Undo after a load (not part of a save file) |
@@ -154,6 +155,13 @@ The Save page also keeps the link to a save file it keeps up to date in IndexedD
 
 These key names never change, so every newer version of the game reads an older save. Progress can be moved between
 copies, folders and browsers with the lobby's **Save** page (see below).
+
+The account carries a save version number, `v` (the first field; `1` now, and a save without one counts as `0`). When
+a newer copy of the game opens an older save, it upgrades it step by step to the current version, and before the
+first step it keeps the old text once under the account key plus `.v` and the old number (for example
+`mistbound.survival.v1.v0`). From this version on, an older copy of the game never writes over a save with a higher
+version number than it knows: see "If the game says it is not saving" below. Copies from before this version cannot
+tell, so do not open an old copy of the game after updating. The save stays plain JSON.
 
 The game has no reset button. To start over, clear the site data for the page in your browser, or run `localStorage.removeItem('mistbound.survival.v1')` in the developer console and reload. If the Save page keeps a save file up to date, press **Stop updating the file** first, or the game offers that file's progress again after the reset.
 
@@ -192,6 +200,24 @@ The easy ways to keep it:
 4. **Save code.** The same progress as a piece of text, for phones or to send to yourself.
 5. **Play from one web address.** Hosting the game at a single address (for example GitHub Pages) keeps progress
    across updates without any of the above.
+
+A save file holds the account with its version number. A copy of the game refuses a save file made by a newer
+version ("made by a newer version of the game"); parts of a file that it does not know are left out.
+
+### If the game says it is not saving
+
+Sometimes the game keeps playing but saves nothing, to protect your progress. A card explains why when the lobby
+opens, the Courtyard shows a red **Not saving** chip for as long as it lasts, the **Save** tab shows a red **!**, and
+the **Save** page shows the card again.
+
+| Card | What happened | Your choices |
+|---|---|---|
+| This copy of the game is older than your save | Your progress was saved by a newer version of the game (perhaps an updated copy in another folder or tab). Saving here could lose what the newer version added. The numbers this copy shows may be lower than your real progress; nothing is lost. | **Save to a file** keeps the save exactly as it is stored. **Play without saving** lets you play on; nothing is kept. Update the game to keep playing with your progress. |
+| Your progress could not be read | The save is readable text, but this version of the game failed to read it (a fault in the game). Nothing was changed. | **Save to a file**, or **Start over**: your save is first kept aside (`mistbound.survival.v1.unreadable`, which every save file includes), then the game starts fresh. |
+| Progress changed in another tab | The game is open twice, and the other tab saved. Saving here would undo that. The card shows both side by side. | **Reload: use the latest progress** carries on from the other tab's progress (what was played in this tab since is dropped). **Keep this tab's progress** saves this tab over it, unless the other tab is a newer version of the game: then this copy shows the card above instead. **Save to a file** keeps this tab's progress in a file. |
+
+Loading a save file (made by this version or an older one) from the Save page works while the game is not saving,
+as your own choice, and once it is loaded the game saves normally again.
 
 ## Code layout
 

@@ -11,7 +11,7 @@ if(typeof avatar==='function')for(let i=4;i<heroes.length;i++){
 
 // ---- Loading: every field is validated on its own, so a partial or damaged save keeps what it can ----
 function metaFresh(){
- return metaExtAll({jade:0,best:0,fame:0,wins:0,stones:0,
+ return metaExtAll({v:metaV,jade:0,best:0,fame:0,wins:0,stones:0,
   heroes:heroes.map(()=>({level:1,xp:0,stars:1,shards:0,recruited:false})),
   bag:[],equip:Object.fromEntries(slotIds.map(s=>[s,0])),pages:{},nextId:1,peril:stages.map(()=>0),daily:null,
   totals:{runs:0,kills:0,elites:0,items:0,bosses:0},tree:[],seen:{},refund:0,
@@ -22,15 +22,22 @@ function metaFresh(){
 // clean(raw) → a valid value from whatever a save holds under that key. Applied to the current account at once
 // (features call it when their file loads) and to every account made later by metaFresh or metaRestore.
 // A missing key, a clean() that throws or one that returns undefined all give fresh().
+// A clean() that throws is a code bug, not a damaged save: on the live account it puts the game on 'broken' hold, since
+// writing fresh() back would lose that field (and a fresh renown record pays every rank gift a second time).
+// metaExtFails counts the throws on any account, so metaLoad (and a file check) can tell that cleaning failed.
 const metaExts=[]
+let metaExtFails=0
 function metaExt(key,fresh,clean){
  const x={key,fresh,clean}
  metaExts.push(x)
- if(typeof account==='object'&&account)metaExtOne(account,x)
+ if(typeof account==='object'&&account)metaExtOne(account,x,true)
 }
-function metaExtOne(a,x){
+function metaExtOne(a,x,live){
  let v
- if(Object.hasOwn(a,x.key)&&typeof x.clean==='function')try{v=x.clean(a[x.key])}catch(err){console.error('metaExt '+x.key,err)}
+ if(Object.hasOwn(a,x.key)&&typeof x.clean==='function')try{v=x.clean(a[x.key])}catch(err){
+  console.error('metaExt '+x.key,err);metaExtFails++
+  if(live)metaHoldSet('broken')
+ }
  a[x.key]=v===undefined?x.fresh():v
 }
 function metaExtAll(a){
@@ -91,9 +98,30 @@ function metaRankRefund(ranks){
  })
  return jade
 }
+// ---- Save version: account.v (a whole number; a save without one, or with anything else there, is 0) ----
+// metaSteps[n] upgrades a version-n save to n+1. A save newer than metaV is never written over (metaHold 'newer').
+const metaV=1
+// Frozen once shipped. Literal values only (runs before feature files load). Never reuse a removed field or id.
+// A step works on a shallow copy: it may replace a top-level field but must not change the objects inside the old save.
+const metaSteps=[
+ // 0→1: arts a pre-wave-8 save already had stay unlocked for good (the list arts.js artArsOld keeps). Before this step
+ // arts.js decided it by whether localStorage held a save, so the same save gave another result where storage was refused.
+ o=>{if(!Array.isArray(o.arsenal?.keep))o.arsenal={v:1,keep:['spirit','ribbon','quake','shade','thread','rhythm',
+   'goldbell','mark','myriad','vermilion','pillar','eclipse'],fresh:Array.isArray(o.arsenal?.fresh)?o.arsenal.fresh:[]}},
+]
+const metaVer=o=>Number.isInteger(o?.v)&&o.v>=0?o.v:0
+// {v:0} first keeps v the first key of every save, where a person or another program reading the file sees it at once.
+function metaUp(old){const o=Object.assign({v:0},old);for(let n=metaVer(o);n<metaV;n++)metaSteps[n](o);o.v=Math.max(metaV,metaVer(old));return o}
+// The stored text of a save, kept once under saveKey+'.v'+n before its first upgrade from version n (a way back
+// if a step turns out wrong). Never written over.
+function metaKeepOld(raw,n){
+ const k=saveKey+'.v'+n
+ try{if(localStorage.getItem(k)==null)localStorage.setItem(k,raw)}catch{}
+}
 // Turns a parsed save of any version into a clean account. Fields this file does not know
-// (added by other parts of the game) pass through untouched.
+// (added by other parts of the game) pass through untouched. The version is never lowered.
 function metaRestore(old){
+ old=metaUp(old)
  const fresh=metaFresh(),a=Object.assign({},old),{bag,next}=metaBag(old.bag,old.nextId)
  for(const k of ['jade','best','fame','wins','stones'])a[k]=metaInt(old[k])
  // Records past the current roster (a hero hidden by the gate above) are kept, never dropped.
@@ -110,36 +138,82 @@ function metaRestore(old){
  const refund=Array.isArray(old.ranks)?metaRankRefund(old.ranks):0
  delete a.ranks
  a.jade+=refund;a.refund=metaInt(old.refund)+refund
+ a.v=old.v
  return metaExtAll(a)
 }
+
+// ---- Storage of the account key, and the holds ----
+// metaStore is the one place that reads and writes the account key (online it becomes the cache of the server copy).
+// set(null) removes the key. set() leaves `persistent` alone and returns false when the browser refuses, so a caller
+// with its own fallback (saves.js loading a file) can still tell "full" from "refused altogether".
+// metaLast: the exact text this page last read from or wrote to the key. Every write through set() keeps it.
+const metaStore={
+ get(){try{return localStorage.getItem(saveKey)}catch{persistent=false;return null}},
+ set(text){try{text==null?localStorage.removeItem(saveKey):localStorage.setItem(saveKey,text);metaLast=text==null?null:String(text);return true}catch{return false}},
+ aside(raw){try{localStorage.setItem(saveKey+'.unreadable',raw)}catch{}},
+}
+// The one clock for saved times and the daily date (a test or a server swaps this function).
+function metaNow(){return Date.now()}
+// metaHold: '' while saving normally; otherwise the game plays on and writes nothing to the account key:
+//  'newer'  the stored save has a higher version than this code reads (metaHoldV); writing would cut what this code
+//           does not know (heroes past the roster, items of an unknown slot, ...);
+//  'broken' the save parsed but this code's cleaning threw: a code bug, so the stored text is left as it was;
+//  'stale'  the stored text is not what this page last read or wrote: another tab (or a copy of the game) saved since.
+// The first hold raised stays. saves.js shows it and offers the ways out (it may clear metaHold itself).
+function metaHoldSet(h){
+ if(metaHold)return
+ metaHold=h;console.warn('Progress is not being saved: hold '+h+' (save version '+metaHoldV+', this code reads '+metaV+')')
+}
+// The stored text is no longer what this page last read or wrote (another tab, or another copy of the game, saved).
+// Its version is looked at first: a save of a higher version always wins over this page, so it is held 'newer' (whose
+// card has no way to keep this page's progress), replacing a 'stale' or 'broken' hold; otherwise 'stale'.
+function metaHoldChanged(text){
+ let v=0
+ try{v=metaVer(JSON.parse(text))}catch{}
+ if(v<=metaV){metaHoldSet('stale');return}
+ if(metaHold==='newer')return
+ metaHoldV=v;metaHold='';metaHoldSet('newer')
+}
+// Returns true when the account was written, false when it was not (a hold, or storage refused or full).
+// The holds are checked before savOnWrite, so neither the save stamp nor a linked save file moves while held.
 function metaWrite(data){
+ if(metaHold)return false
+ const now=metaStore.get()
+ // Not gated on `persistent`: after one failed write (storage full) or a read that failed at load, another tab's save
+ // must still stop this one. Storage refused altogether reads null, as metaLast is, so it raises no hold.
+ if(now!==metaLast){metaHoldChanged(now);return false}
  // saves.js: stamps the save (counter, time) and keeps a linked save file up to date
  if(typeof savOnWrite==='function')try{savOnWrite(data)}catch(err){console.error('savOnWrite',err)}
- try{localStorage.setItem(saveKey,JSON.stringify(data))}catch{persistent=false}
+ if(metaStore.set(JSON.stringify(data)))return true
+ persistent=false;return false
 }
 // An unreadable save is set aside under a second key before the next save() replaces it.
-function metaSetAside(raw){
- try{localStorage.setItem(saveKey+'.unreadable',raw)}catch{}
-}
+function metaSetAside(raw){metaStore.aside(raw)}
+// Reads the account. Nothing stored, or storage refused: a fresh account and no hold. Text that is not a JSON object:
+// set aside and replaced by a fresh account (a damaged save, as before). Otherwise the hold is decided here, not in
+// saves.js: ranks.js saves at load, before saves.js exists.
 function metaLoad(){
- let raw=null
- try{raw=localStorage.getItem(saveKey)}catch{persistent=false}
+ const raw=metaStore.get()
+ metaLast=raw
  if(!raw)return metaFresh()
- try{
-  const old=JSON.parse(raw)
-  if(old&&typeof old==='object'&&!Array.isArray(old)){
-   const restored=metaRestore(old)
-   // A migrated save is written back at once so the refund is banked exactly once.
-   if('ranks' in old)metaWrite(restored)
-   return restored
-  }
- }catch{}
- metaSetAside(raw)
- return metaFresh()
+ let old=null
+ try{old=JSON.parse(raw)}catch{}
+ if(!old||typeof old!=='object'||Array.isArray(old)){metaSetAside(raw);return metaFresh()}
+ const n=metaHoldV=metaVer(old),fails=metaExtFails
+ if(n>metaV)metaHoldSet('newer')
+ else if(n<metaV)metaKeepOld(raw,n)
+ let restored=null
+ try{restored=metaRestore(old)}catch(err){console.error('metaRestore',err)}
+ if(!restored||metaExtFails>fails)metaHoldSet('broken')
+ if(!restored)return metaFresh()
+ // A migrated save is written back at once so the refund is banked exactly once (never while held).
+ if('ranks' in old&&!metaHold)metaWrite(restored)
+ return restored
 }
-let persistent=true
+let persistent=true,metaLast=null,metaHold='',metaHoldV=0
 let account=metaLoad()
-function save(){metaWrite(account)}
+// Returns whether the account was written (false while held: metaHold says why, or when storage refused it).
+function save(){return metaWrite(account)}
 
 function rankIndex(){return realms.findLastIndex(r=>account.fame>=r[0])}
 // Stages past the first three also need the previous stage's master defeated once (any tribulation).
@@ -320,7 +394,7 @@ function power(p){
 
 // ---- Daily bounties ----
 function today(){
- const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()
+ const d=new Date(metaNow());return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()
 }
 // Today's three bounties, dealt from the date so they are the same all day.
 function daily(){

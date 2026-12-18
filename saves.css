@@ -18,6 +18,16 @@
  color:var(--mute);font:600 12px/1.2 var(--sans)}
 #hall .sav-x{min-width:30px;padding:4px 8px}
 #hall .sav-chip b{color:var(--gold)}
+/* a hold (meta.js metaHold): nothing is being saved, so the chip and the card read as a warning */
+/* filled, so it cannot pass for the red-bordered Vows chip */
+#hall .court-ext .sav-hold-chip{border-color:var(--danger);background:var(--danger);color:#1b0b07}
+#hall .court-ext .sav-hold-chip b{color:#1b0b07}
+#hall .court-ext .sav-hold-chip:hover{border-color:#ffd2c0;color:#000}
+#hall .sav-hold .sav-row .btn{flex:1 1 200px}
+#hall .sav-hold .sav-cmp{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:14px}
+#hall .sav-hold .sav-cmp th,#hall .sav-hold .sav-cmp td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+#hall .sav-hold .sav-cmp thead th{color:var(--gold);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+#hall .sav-hold .sav-cmp tbody th{color:var(--mute);font-weight:400}
 #hallDialog .sav-cmp{width:100%;border-collapse:collapse;margin:4px 0 10px;font-size:14px}
 #hallDialog .sav-cmp th,#hallDialog .sav-cmp td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 #hallDialog .sav-cmp thead th{color:var(--gold);font-size:12px;text-transform:uppercase;letter-spacing:.5px}

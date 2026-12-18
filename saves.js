@@ -9,7 +9,8 @@
 //          'mistbound.survival.v1.unreadable':'text'}}
 // The app id has no game title in it on purpose (the title may change; the file must stay loadable).
 // A file is untrusted: savCheck() refuses anything odd and runs the account through metaRestore(), the game's own
-// cleaning and migration path (which also runs every metaExt clean()).
+// cleaning and migration path (which also runs every metaExt clean()). Keys of data this copy does not know (a newer
+// version's) are left out, not taken as damage; an account of a newer save version (meta.js account.v) is refused.
 
 const savApp='wuxia-survivors-save',savFormat=1,savMaxBytes=2e6
 const savKeyAcc=saveKey,savKeyBad=saveKey+'.unreadable'
@@ -30,7 +31,7 @@ metaExt('sav',()=>({id:'',n:0,at:0,play:0}),raw=>({id:typeof raw?.id==='string'&
 function savOnWrite(a){
  if(!a||typeof a!=='object'||!a.sav)return
  if(!a.sav.id)a.sav.id=Math.random().toString(36).slice(2,12)
- a.sav.n++;a.sav.at=Date.now()
+ a.sav.n++;a.sav.at=metaNow()
  if(a===account)savLinkSoon()
 }
 gameOn('end',()=>{if(account.sav)account.sav.play+=Math.round(time||0)})
@@ -82,6 +83,17 @@ function savCompare(a,b){
 
 // ---- export ----
 function savReadKey(k){try{return localStorage.getItem(k)}catch{return null}}
+// While meta.js holds a 'newer' or 'broken' save, the stored text is the progress (the copy in memory is cut down or
+// fresh): it goes into a file exactly as stored and the summaries describe it. null otherwise.
+function savHeldRaw(){
+ if(metaHold!=='newer'&&metaHold!=='broken')return null
+ const raw=savReadKey(savKeyAcc)
+ try{return savPlain(JSON.parse(raw))?raw:null}catch{return null}
+}
+function savShownAcc(){
+ const raw=savHeldRaw()
+ return raw?JSON.parse(raw):account
+}
 function savPayload(){
  const data={}
  for(const k of savKeys){
@@ -90,11 +102,21 @@ function savPayload(){
   if(k===savKeyBad){data[k]=raw;continue}
   try{const v=JSON.parse(raw);if(v&&typeof v==='object')data[k]=v}catch{}
  }
- // storage refused or not written yet: the account in memory is the progress
- if(!persistent||!data[savKeyAcc])data[savKeyAcc]=JSON.parse(JSON.stringify(account))
- return {app:savApp,format:savFormat,saved:new Date().toISOString(),summary:savSummary(account),data}
+ // storage refused or not written yet: the account in memory is the progress. While 'stale' the stored copy is another
+ // tab's (it stays stored anyway), so the file holds this tab's progress, the one its summary and the Save page describe.
+ if(!persistent||!data[savKeyAcc]||metaHold==='stale')data[savKeyAcc]=JSON.parse(JSON.stringify(account))
+ let sum
+ try{sum=savSummary(savShownAcc())}catch{sum=savSummary(account)}
+ return {app:savApp,format:savFormat,saved:new Date().toISOString(),summary:sum,data}
 }
-const savText=()=>JSON.stringify(savPayload(),null,1)
+// A held save is spliced into the file text as it is stored, not parsed and written out again, so not one byte changes.
+function savText(){
+ const f=savPayload(),raw=savHeldRaw()
+ if(!raw)return JSON.stringify(f,null,1)
+ const mark='savRaw'+Math.random().toString(36).slice(2)
+ f.data[savKeyAcc]=mark
+ return JSON.stringify(f,null,1).replace(JSON.stringify(mark),()=>raw)
+}
 function savFileName(){return 'wuxia-save-'+new Date().toISOString().slice(0,10)+'.json'}
 async function savExport(){
  const text=savText()
@@ -126,6 +148,7 @@ function savSafe(v){
  return walk(v,0)
 }
 const savPlain=v=>!!v&&typeof v==='object'&&!Array.isArray(v)
+const savNewer='This save file was made by a newer version of the game. Update the game, then load it.'
 // Graphics settings: the known ones are checked here (r3core.js trusts what it reads); any other setting a newer
 // part of the game added is kept when it is a plain flag, number or short word (r3core.js checks those itself).
 function savGfxClean(g){
@@ -147,19 +170,24 @@ function savCheck(text){
  try{f=JSON.parse(text)}catch{return no('This is not a save file (it could not be read).')}
  if(!savPlain(f)||f.app!==savApp)return no('This is not a save file from this game.')
  if(!Number.isInteger(f.format)||f.format<1)return no('This save file is damaged.')
- if(f.format>savFormat)return no('This save file was made by a newer version of the game. Update the game, then load it.')
+ if(f.format>savFormat)return no(savNewer)
  if(!savSafe(f))return no('This save file holds something it should not. It was not loaded.')
  const d=f.data
- if(!savPlain(d)||Object.keys(d).some(k=>!savKeys.includes(k)))return no('This save file is damaged.')
+ if(!savPlain(d))return no('This save file is damaged.')
  const a=d[savKeyAcc]
  if(!savPlain(a))return no('This save file holds no progress.')
+ // before the type checks: a newer version may have changed a field's type, which is not damage
+ if(metaVer(a)>metaV)return no(savNewer)
  const num=['jade','best','fame','wins','stones'],arr=['heroes','bag','tree','peril'],obj=['totals','equip','pages','seen']
  if(num.some(k=>k in a&&typeof a[k]!=='number')||arr.some(k=>k in a&&!Array.isArray(a[k]))||obj.some(k=>k in a&&!savPlain(a[k])))
   return no('This save file is damaged.')
  for(const k of [savKeyGfx,savKeySnd])if(k in d&&!savPlain(d[k]))return no('This save file is damaged.')
  if(savKeyBad in d&&typeof d[savKeyBad]!=='string')return no('This save file is damaged.')
  let acc
+ const fails=metaExtFails
  try{acc=metaRestore(a)}catch{return no('This save file is damaged.')}
+ // a feature's clean() threw on it (a code bug): loading would put that feature's fresh default in its place
+ if(metaExtFails>fails)return no('This version of the game could not read part of this save file.')
  const data={[savKeyAcc]:JSON.stringify(acc)}
  if(d[savKeyGfx])data[savKeyGfx]=JSON.stringify(savGfxClean(d[savKeyGfx]))
  if(d[savKeySnd])data[savKeySnd]=JSON.stringify(d[savKeySnd])     // sound.js sndLoad() cleans it on the reload
@@ -222,10 +250,11 @@ function savApply(r){
  try{
   localStorage.setItem(savUndoKey,JSON.stringify({at:old?old.at:Date.now(),keys:old?old.keys:before,after:savAfter(r.acc)}))
   for(const k in r.data)if(k!==savKeyAcc)localStorage.setItem(k,r.data[k])
-  localStorage.setItem(savKeyAcc,r.data[savKeyAcc])      // the account last
+  // the account last, through meta.js metaStore so metaLast stays right (a stray save() before the reload is no 'stale')
+  if(!metaStore.set(r.data[savKeyAcc]))throw 0
  }catch{
   // storage full or refused part-way: put back everything as it was, so nothing is half loaded
-  for(const k of savKeys)try{before[k]==null?localStorage.removeItem(k):localStorage.setItem(k,before[k])}catch{}
+  for(const k of savKeys)try{k===savKeyAcc?metaStore.set(before[k]):before[k]==null?localStorage.removeItem(k):localStorage.setItem(k,before[k])}catch{}
   try{undoWas==null?localStorage.removeItem(savUndoKey):localStorage.setItem(savUndoKey,undoWas)}catch{}
   if(persistent){savRefuse('The browser could not store it (its storage may be full).');return}
   // storage refused altogether: use it for this visit only
@@ -259,7 +288,10 @@ function savUndo(){
    const now={}
    for(const k of savKeys)now[k]=savReadKey(k)
    try{
-    for(const k of savKeys){const v=u.keys[k];if(typeof v==='string')localStorage.setItem(k,v);else localStorage.removeItem(k)}
+    for(const k of savKeys){
+     const v=typeof u.keys[k]==='string'?u.keys[k]:null
+     if(k===savKeyAcc){if(!metaStore.set(v))throw 0}else v==null?localStorage.removeItem(k):localStorage.setItem(k,v)
+    }
     localStorage.setItem(savUndoKey,JSON.stringify({at:Date.now(),keys:now}))
    }catch{hallFlash('Could not undo: this browser is not keeping progress');return}
    account=u.acc;savSet.loaded=0;savSetSave();location.reload()
@@ -297,6 +329,9 @@ const savInRun=()=>state==='running'||state==='paused'||state==='choosing'
 async function savLinkWriteNow(force=false){
  const h=savLink.handle
  if(!h||savLink.state!=='ok'||savLink.busy)return
+ // a held save writes nothing anywhere (meta.js metaHold), the linked file included; say so (a "Replace the file" click
+ // lands here too), and the next real write clears it
+ if(metaHold){savLink.err='Nothing is written to the file while your progress is not being saved.';return}
  if(savInRun()){savLink.dirty=true;return}        // never during a run: the 'end' and 'lobby' hooks flush it
  savLink.busy=true;savLink.dirty=false
  try{
@@ -471,15 +506,97 @@ function savCodePaste(){
  if(ta)ta.focus()
 }
 
+// ---- holds: meta.js metaHold is set, so the game plays on and saves nothing ----
+// meta.js decides a hold while it loads the account, before this file exists, so nothing here waits for an event:
+// the Courtyard chip, the Save-page badge and the card read metaHold on every lobby redraw, and the card also opens
+// once per hold as a dialog (at the first redraw with the lobby free, or as soon as another dialog closes).
+const savHoldUi={told:'',timer:0}
+// Plain words for players: no version numbers on the card (the Save page lists them in small print), and the button
+// that writes a file has the Save page's own name for it. x: extra html under the text.
+function savHoldText(){
+ if(metaHold==='newer')return {title:'This copy of the game is older than your save',
+  p:'This copy of the game is older than the one that last saved your progress. To protect your progress, this copy '+
+   'saves nothing. Update the game to keep playing. The numbers shown here may be lower than your real progress: nothing is lost.',
+  acts:[['Save to a file','savHoldExport',''],['Play without saving','savHoldPlay','ghost']]}
+ if(metaHold==='broken')return {title:'Your progress could not be read',
+  p:'This version could not read your progress. Nothing was changed. Until you choose, nothing you do is saved.',
+  acts:[['Save to a file','savHoldExport',''],['Start over (your save is kept aside)','savHoldFresh','danger']]}
+ return {title:'Progress changed in another tab',
+  p:'Your progress was changed in another tab. To protect it, this tab saves nothing until you choose: '+
+   'reload to carry on from the saved progress (what was played in this tab since is dropped), or keep this tab’s progress (it replaces the saved one).',
+  x:savHoldCmp(),
+  acts:[['Reload: use the latest progress','savHoldReload','primary'],['Keep this tab’s progress','savHoldKeep','']]}
+}
+// 'stale': what each choice keeps, the saved progress beside this tab's.
+function savHoldCmp(){
+ let s
+ try{s=savSummary(metaObj(JSON.parse(savReadKey(savKeyAcc))))}catch{return ''}
+ const n=savSummary(account),row=(name,x,y)=>'<tr><th scope="row">'+name+'</th><td>'+hallEsc(x)+'</td><td>'+hallEsc(y)+'</td></tr>'
+ return '<table class="sav-cmp"><thead><tr><th></th><th scope="col">Saved (other tab)</th><th scope="col">This tab</th></tr></thead><tbody>'+
+  row('Rank',s.rank,n.rank)+row('Jade',savNum(s.jade),savNum(n.jade))+row('Runs',savNum(s.runs),savNum(n.runs))+'</tbody></table>'
+}
+// The card: on the Save page, in the warning panel (its buttons reach hallActs like every other).
+function savHoldHtml(){
+ if(!metaHold)return ''
+ const t=savHoldText()
+ return '<h3>'+t.title+'</h3><p>'+hallEsc(t.p)+'</p>'+(t.x||'')+'<div class="sav-row">'+t.acts.map(([label,act,cls])=>hallBtn(hallEsc(label),act,'','btn '+cls)).join('')+'</div>'+
+  (metaHold==='newer'?'<p class="sav-hint">Save version '+metaHoldV+'; this copy reads version '+metaV+'.</p>':'')
+}
+function savHoldNote(){
+ if(!metaHold||savHoldUi.told===metaHold||savHoldUi.timer)return
+ savHoldUi.timer=setTimeout(()=>{
+  savHoldUi.timer=0
+  const d=$('#hallDialog')
+  if(!metaHold||savHoldUi.told===metaHold||savBusy()||!d||d.open)return
+  savHoldUi.told=metaHold
+  const t=savHoldText()
+  hallDialog('Save',t.title,'<p>'+hallEsc(t.p)+'</p>'+(t.x||''),t.acts.map(([label,act,cls])=>[hallEsc(label),()=>hallActs[act](),cls]))
+ },60)
+}
+// Start over from a broken save: the stored text is set aside first (meta.js metaSetAside, kept in every save file),
+// then the account key is cleared and the page reloads as on a first visit. Nothing is cleared if setting aside failed.
+function savHoldFresh(){
+ if(metaHold!=='broken'||savBusy())return
+ const raw=savReadKey(savKeyAcc)
+ // a newer copy of the game saved since: its save wins and is not cleared (the hold turns 'newer')
+ if(raw!==metaLast){metaHoldChanged(raw);if(metaHold==='newer'){hallChanged();return}}
+ if(raw!=null){metaSetAside(raw);if(savReadKey(savKeyBad)!==raw){hallFlash('Could not keep your save aside: nothing was changed');return}}
+ if(!metaStore.set(null)){hallFlash('Could not start over: nothing was changed');return}
+ location.reload()
+}
+// Keep this tab's progress ('stale'): take the stored text as read, then save over it. The stored text is looked at
+// first (meta.js metaHoldChanged): a save of a higher version always wins, so the hold turns 'newer' and nothing is written.
+function savHoldKeep(){
+ if(metaHold!=='stale')return
+ const now=metaStore.get()
+ metaHoldChanged(now)
+ if(metaHold!=='stale'){hallChanged();return}
+ metaLast=now;metaHold='';savHoldUi.told=''
+ if(!save())hallFlash('Could not save: this browser is not keeping progress')
+ hallChanged()
+}
+// Another tab saved: hold at once, not at this tab's next save, so the card shows before more is played unsaved.
+// (The 'storage' event reaches the other pages of the same browser, pages opened from file:// included: checked in Edge.)
+addEventListener('storage',e=>{
+ // also while held 'stale' or 'broken' (a newer save turns the hold 'newer'), and after a failed write (persistent false)
+ if(e.storageArea!==localStorage||(e.key!==null&&e.key!==savKeyAcc)||metaHold==='newer')return
+ const now=savReadKey(savKeyAcc),was=metaHold
+ if(now===metaLast)return
+ metaHoldChanged(now)
+ if(metaHold!==was&&!savBusy())hallRefresh()
+})
+document.addEventListener('close',e=>{if(e.target&&e.target.id==='hallDialog')savHoldNote()},true)
+
 // ---- lobby UI ----
 function savPage(){
- const s=savSummary(account),u=savUndoRead()
- const warn=persistent?'':'<div class="panel sav-warn" role="alert"><h3>This browser is not keeping your progress</h3>'+
+ const shown=savShownAcc(),s=savSummary(shown),u=savUndoRead()
+ const warn=metaHold?'<div class="panel sav-warn sav-hold" role="alert">'+savHoldHtml()+'</div>':
+  persistent?'':'<div class="panel sav-warn" role="alert"><h3>This browser is not keeping your progress</h3>'+
   '<p>Your progress will be lost when this page closes. Use <b>Save to a file</b> before you leave, and load it next time.</p></div>'
- const now='<div class="panel"><h3>Your progress now</h3><dl class="sav-sum">'+
+ const now='<div class="panel"><h3>'+(shown===account?'Your progress now':'Your saved progress')+'</h3><dl class="sav-sum">'+
   '<dt>Rank</dt><dd>'+hallEsc(s.rank)+'</dd><dt>Renown</dt><dd>'+savNum(s.renown)+'</dd><dt>Jade</dt><dd>'+savNum(s.jade)+'</dd><dt>Heroes</dt><dd>'+s.heroes+'</dd>'+
   '<dt>Runs</dt><dd>'+savNum(s.runs)+'</dd>'+(s.play>0?'<dt>Play time</dt><dd>'+savPlay(s.play)+' <small>(since saves were added)</small></dd>':'')+
-  '<dt>Last saved</dt><dd>'+hallEsc(account.sav?.at>0?savWhen(account.sav.at):'not since this update')+'</dd></dl></div>'
+  '<dt>Last saved</dt><dd>'+hallEsc(shown.sav?.at>0?savWhen(shown.sav.at):'not since this update')+'</dd></dl></div>'
  const file='<div class="panel sav-drop" data-ref="savDrop"><h3>Save file</h3>'+
   '<p>Your progress lives in this browser. Before you update the game, move it, or switch browsers, save it to a file, then load that file in the new copy.</p>'+
   '<div class="sav-row">'+hallBtn('Save to a file','savExport','','btn primary')+hallBtn('Load from a file','savPick','','btn')+'</div>'+
@@ -505,14 +622,19 @@ function savPage(){
   '<div class="sav-row">'+hallBtn('Copy save code','savCodeCopy','','btn')+hallBtn('Paste save code','savCodePaste','','btn')+'</div></div>'
  return hallHead('Keep your progress','Save')+'<div class="sav-page">'+warn+now+file+link+code+'</div>'
 }
-hallExt.pages.push({id:'saves',name:'Save',glyph:'存',view:savPage,badge:()=>!persistent||savLink.state==='prompt'||savLink.state==='hold'||savLink.state==='error'})
-// Courtyard: a chip only when the linked file needs the player, and the first-run card for a fresh save.
+// badge() runs on every lobby redraw, which is where a hold raised by a save (or before this file loaded) first shows.
+hallExt.pages.push({id:'saves',name:'Save',glyph:'存',view:savPage,
+ // a hold shows the red "!" badge, not the green dot of "something new"
+ badge:()=>{savHoldNote();return metaHold?'!':!persistent||savLink.state==='prompt'||savLink.state==='hold'||savLink.state==='error'}})
+// Courtyard: a chip only when the linked file needs the player (or while nothing is saved: a hold, lasting until it
+// ends), and the first-run card for a fresh save.
 hallExt.court.push(()=>{
  let out=''
+ if(metaHold)out+=hallBtn('<b>存</b> Not saving','savHoldOpen','','chip sav-chip sav-hold-chip',false,' title="Your progress is not being saved: open Save to see why"')
  if(savLink.state==='prompt')out+=hallBtn('<b>存</b> Reconnect save file','savLinkReconnect','','chip sav-chip')
  else if(savLink.state==='hold')out+=hallBtn('<b>存</b> Your save file has more progress','savLinkResolve','','chip sav-chip')
  else if(savLink.state==='error')out+=hallBtn('<b>存</b> Save file problem','savLinkErrOpen','','chip sav-chip')
- if(savFirstAtLoad&&!savSet.first&&savEmpty(account))
+ if(savFirstAtLoad&&!savSet.first&&savEmpty(account)&&!metaHold)
   out+='<span class="sav-first" role="note">Played before? '+hallBtn('Load your save','savFirstOpen','','chip sav-chip')+
    hallBtn('×','savFirstNo','','chip sav-x',false,' aria-label="Dismiss" title="Dismiss"')+'</span>'
  return out
@@ -525,7 +647,10 @@ Object.assign(hallActs,{
  savLinkResolve:()=>{savLinkResolve()},savUnlink:()=>{savUnlink()},
  savCodeCopy:()=>{savCodeCopy()},savCodeCopyNow:()=>{savCodeCopyNow()},savLinkErrOpen:()=>hallOpen('saves'),savCodePaste:()=>savCodePaste(),
  savFirstOpen:()=>{savSet.first=true;savSetSave();hallOpen('saves')},
- savFirstNo:()=>{savSet.first=true;savSetSave();hallRefresh();$('#begin')?.focus()}
+ savFirstNo:()=>{savSet.first=true;savSetSave();hallRefresh();$('#begin')?.focus()},
+ savHoldOpen:()=>hallOpen('saves'),savHoldExport:()=>{savExport()},savHoldFresh:()=>savHoldFresh(),savHoldKeep:()=>savHoldKeep(),
+ savHoldReload:()=>location.reload(),
+ savHoldPlay:()=>{hallCloseDialog();if(hallUi.page==='saves')hallOpen('court')}
 })
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='savFile'&&e.target.files?.[0])savImportFile(e.target.files[0])})
 document.addEventListener('dragover',e=>{
