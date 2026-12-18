@@ -876,7 +876,12 @@ function hudHelp(){
  }
  const actions=hudEl('footer','ov-actions')
  actions.append(hudButton('Close','close','btn primary'))
- hudOpen('help',hudHead('SURVIVE '+clock(runLength)+' · DEFEAT THE MASTER','How to play'),grid,actions)
+ const head=hudHead('SURVIVE '+clock(runLength)+' · DEFEAT THE MASTER','How to play')
+ const logo=hudEl('img','ov-logo')
+ logo.src='assets/logo.png'
+ logo.alt='Sworn to the End · 生死与共'
+ head.prepend(logo)
+ hudOpen('help',head,grid,actions)
  hudEmit('ui','open','help')
 }
 
