@@ -177,7 +177,7 @@ const runMoveKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright
 window.addEventListener('keydown',e=>{
  if(state!=='running'||modal.open)return
  const k=e.key.toLowerCase()
- if(runMoveKeys.includes(k)){e.preventDefault();keys.add(k)}
+ if(runMoveKeys.includes(k)){e.preventDefault();if(!e.repeat)keys.delete(k);keys.add(k)}
  else if(k===' '){e.preventDefault();if(!e.repeat)dash()}
  else if(k==='escape'||k==='p'){e.preventDefault();pauseGame()}
 })
@@ -566,8 +566,14 @@ function runHazards(dt){
 
 // ---------- the player ----------
 function runPlayer(dt){
- let dx=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'))
- let dy=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'))
+ let dx=0,dy=0
+ // Iterate held keys in press order so opposing keys (A+D / W+S) favor the most recently pressed one.
+ for(const k of keys){
+  if(k==='a'||k==='arrowleft')dx=-1
+  else if(k==='d'||k==='arrowright')dx=1
+  else if(k==='w'||k==='arrowup')dy=-1
+  else if(k==='s'||k==='arrowdown')dy=1
+ }
  if(stick&&Math.hypot(stick.dx,stick.dy)>6){dx=stick.dx;dy=stick.dy}
  const mag=Math.hypot(dx,dy)
  if(mag&&p.dash<=0){p.dx=dx/mag;p.dy=dy/mag;if(dx)p.face=Math.sign(dx)}
