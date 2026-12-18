@@ -1,8 +1,12 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Mistbound
+# Sworn to the End (生死与共)
 
-Mistbound is a wuxia-inspired survivors-like roguelike that runs in the browser. You pick a wandering martial artist and walk into one of six trials. Your weapons strike on their own while you move and dodge. You gather qi to learn new arts, survive three minutes of foes and hazards, then defeat the trial's master. Jade, Spirit Stones, shards, manual pages and gear are kept whether you win or lose. You spend them in the Sect Hall on permanent upgrades, equipment and new heroes.
+> **Status, December 2026.** The game was called *Mistbound* until now; the code, the storage keys and parts of this
+> page still use that name. This repository holds the JavaScript game, which is frozen as the reference while the
+> game is ported to Godot. Working notes for contributors are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
+
+Sworn to the End is a wuxia-inspired survivors-like roguelike that runs in the browser. You pick a wandering martial artist and walk into one of six trials. Your weapons strike on their own while you move and dodge. You gather qi to learn new arts, survive three minutes of foes and hazards, then defeat the trial's master. Jade, Spirit Stones, shards, manual pages and gear are kept whether you win or lose. You spend them in the Sect Hall on permanent upgrades, equipment and new heroes.
 
 ## How to run
 
