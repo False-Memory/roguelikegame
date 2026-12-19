@@ -407,12 +407,18 @@ hudRefs.dash.addEventListener('pointerdown',e=>{if(!e.button)dash()})
 hudRefs.dash.addEventListener('click',e=>{hudRefs.dash.blur();if(!e.detail)dash()})
 hudRefs.chips.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()})
 hudRefs.chips.addEventListener('click',e=>{
- const b=e.target.closest('[data-act="autoOff"]')
+ const b=e.target.closest('[data-act]')
  if(!b)return
+ const act=b.dataset.act
  b.blur()
- hudSetAutoBoon('')
- toast('Auto-select off · level-ups will pause again','#deb978')
- hudEmit('ui','click','autoOff')
+ if(act==='autoOff'){
+  hudSetAutoBoon('')
+  toast('Auto-select off · level-ups will pause again','#deb978')
+  hudEmit('ui','click','autoOff')
+ }else if(hudActions[act]){
+  hudActions[act](b.dataset.arg,b,e)
+  hudEmit('ui','click',act)
+ }
 })
 
 // ---------- choice cards ----------
@@ -703,6 +709,12 @@ function hudPauseParts(){
   sec.innerHTML='<h3>Settings</h3>'+rows
   body.append(sec)
  }
+ const devRows=hudSetHtml('dev')
+ if(devRows){
+  const sec=hudEl('section','ov-sec ov-ext ov-settings ov-dev')
+  sec.innerHTML='<h3>Dev settings</h3><p class="ov-dev-note">In-run developer tools · Auto-dodge predicts oncoming hazards and steers around them like a bullet-hell player.</p>'+devRows
+  body.append(sec)
+ }
  return [hudHead(hudTrial(stage,peril)+' · '+clock(time),'Journey paused'),hudPauseAutoBar(),body]
 }
 
@@ -733,7 +745,7 @@ function hudExtRefresh(){
 // w8.css styles it. A toggle is a choice between true and false.
 const hudSetOnOff=[[true,'On'],[false,'Off']]
 const hudSetChoices=s=>s.kind==='toggle'?s.options||hudSetOnOff:s.options||[]
-const hudSetList=()=>hudExt.settings.filter(s=>s&&s.id&&typeof s.get==='function'&&typeof s.set==='function')
+const hudSetList=()=>hudExt.settings.filter(s=>s&&s.id&&typeof s.get==='function'&&typeof s.set==='function'&&(typeof s.when!=='function'||s.when()))
 function hudSetGet(s){
  try{return s.get()}catch(err){if(!hudExtBad.has(s)){hudExtBad.add(s);console.error('A setting failed',err)}}
 }
@@ -741,9 +753,10 @@ function hudSetText(s,v){
  if(s.format)return hudExtCall(s.format,v)
  return Number.isFinite(v)?(s.max>1?String(Math.round(v*100)/100):Math.round(v*100)+'%'):''
 }
-function hudSetHtml(){
+function hudSetHtml(scope){
  let html='',group=''
  for(const s of hudSetList()){
+  if(scope==='dev'?!s.dev:!!s.dev)continue
   const v=hudSetGet(s),label=s.label||s.id
   if(s.group&&s.group!==group)html+='<div class="set-head kicker">'+s.group+'</div>'
   group=s.group||''

@@ -229,6 +229,9 @@
  box-shadow:inset 0 0 0 1px #deb97866}
 #overlay .ov-settings .set-rows{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 26px}
 #overlay .ov-settings .set-head{grid-column:1/-1}
+#overlay .ov-dev{border-top:1px dashed color-mix(in srgb,var(--jade,#7ffed6) 40%,var(--line));padding-top:12px}
+#overlay .ov-dev h3{color:var(--jade,#7ffed6)}
+#overlay .ov-dev-note{margin:-2px 0 10px;font:12px/1.4 var(--sans);color:var(--mute)}
 #overlay .ov-settings .set-row[data-set-row="autoBoon"]{grid-column:1/-1}
 #hallDialog .set-row[data-set-row="autoBoon"]{grid-template-columns:1fr;gap:6px}
 #hallDialog .set-row[data-set-row="autoBoon"] .set-seg{gap:6px}
