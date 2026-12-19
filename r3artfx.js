@@ -2,6 +2,17 @@
 // Pooled vertex-colour batches for light, solid and ink, a shared brush shader for cuts,
 // and two pooled point lights for flashes.
 const r3vTau=Math.PI*2
+// Effect detail from .5 (Low) to 1 (High). It follows the quality setting. While the game has lowered quality by
+// itself on a slow computer to level 4 or further (r3core.js r3GovSteps: no multisampling of the post target from
+// there), effects draw what Low draws. They stay there until the level is back at 2 or better, so that a level that
+// swings between 3 and 4 does not switch the effects back and forth.
+let r3vThin=false
+function r3vDetail(){
+ const level=typeof r3Gov==='object'?r3Gov.level:0
+ if(level>=4)r3vThin=true
+ else if(level<=2)r3vThin=false
+ return r3vThin||r3Gfx.quality==='low'?.5:r3Gfx.quality==='medium'?.75:1
+}
 const r3vCap={add:44000,sol:30000,dark:12000}
 let r3vA=null,r3vD=null,r3vS=null,r3vAs=1,r3vDual=true,r3vLit=[],r3vQm=1
 let r3vCr=1,r3vCg=1,r3vCb=1
@@ -814,14 +825,14 @@ r3Layer({
   r3vHideAll()
  },
  begin(){
-  r3vQm=r3Gfx.quality==='low'?.5:r3Gfx.quality==='medium'?.75:1
+  r3vQm=r3vDetail()
   r3vHideAll()
  },
  frame(dt,t){
   if(!r3vA)return
   r3vHideAll()
   if(typeof artRun==='undefined'||!artRun||!artRun.vfx||!p)return
-  r3vQm=r3Gfx.quality==='low'?.5:r3Gfx.quality==='medium'?.75:1
+  r3vQm=r3vDetail()
   r3Camera.updateMatrixWorld()
   const e=r3Camera.matrixWorld.elements
   r3vRx=e[0];r3vRy=e[1];r3vRz=e[2];r3vUx=e[4];r3vUy=e[5];r3vUz=e[6]

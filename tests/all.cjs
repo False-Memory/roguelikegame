@@ -14,6 +14,7 @@ const suites = [
   ['hud', S('suites/hud/test.cjs'), ['real'], /ALL OK/i],
   ['flows', S('suites/flows/flows.cjs'), [], /ALL FLOW CHECKS PASSED/],
   ['quick3d', S('suites/quick3d/quick.cjs'), [], /errors \[\]/],
+  ['settings', S('suites/settings/settings.cjs'), [], /ALL SETTINGS CHECKS PASSED/],
   ['ranks', S('suites/ranks/test.cjs'), [], /, 0 failed/],
   ['vows', S('suites/vows/test.cjs'), [], /ALL VOW CHECKS PASSED/],
   ['ascent', S('suites/ascent/asc-fix.cjs'), [], /ALL ASCENT CHECKS PASSED/],

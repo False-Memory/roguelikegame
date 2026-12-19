@@ -125,7 +125,7 @@ settings row shows, works and survives a reload, in 3D and Classic 2D, at three 
 
 | Id | Severity | Where | What happens | Proposed fix | Status |
 |---|---|---|---|---|---|
-| F1 | low | `r3artfx.js:817,824`, `r3artx4.js:174`, `r3artx3.js:138` | The new, heavier effects follow only the quality setting. When the game lowers quality by itself on a slow PC they stay at full detail, and a few ignore Low. | Include the automatic level in the effect scale (one line). | Open |
+| F1 | low | `r3artfx.js:817,824`, `r3artx4.js:174`, `r3artx3.js:138` | The new, heavier effects follow only the quality setting. When the game lowers quality by itself on a slow PC they stay at full detail, and a few ignore Low. | Include the automatic level in the effect scale (one line). | **Partly fixed on `main`**: from automatic level 4 the effects draw what Low draws (18,540 → 12,810 vertices for three heavy effects, measured). The few that ignore Low still do: open. |
 | F2 | note | `r3artfx.js:5` | The shared effect buffer can fill up in dense builds; effects beyond it are skipped without a message. | Count the skips in the frame-rate overlay. | Open |
 | F3 | medium (process) | commits `b1924d8`, `09fe4fe` | About 1,500 lines of new visuals went into the JavaScript game, which `CLAUDE.md` declared frozen for the port. Players are not harmed and the fight is unchanged; the port has more to match. | The owner decides whether the JavaScript game is still frozen; `CLAUDE.md` is updated either way. | Owner |
 | F4 | low | `music.js:426-446` | When a track cannot load, the fallback music is about twice as loud as before and has no reverb. | Reconnect the deck to `musOut` in the error handler. | Open |

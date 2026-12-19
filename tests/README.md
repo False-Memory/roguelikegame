@@ -30,6 +30,7 @@ node tests/suites/vows/test.cjs # one suite directly
 | hud | `suites/hud/test.cjs real` | The in-run HUD (hud.js with the real CSS) at desktop, phone and landscape sizes |
 | flows | `suites/flows/flows.cjs` | The real game through clicks and keys: old save, lobby, recruit, armory, run, pause, results |
 | quick3d | `suites/quick3d/quick.cjs` | A short 3D run starts, draws and raises no error |
+| settings | `suites/settings/settings.cjs` | Settings rows: a choice, a toggle and a slider in the lobby dialog; the "Frame rate" row in the lobby dialog and the pause menu (it is drawn again when the measured display rate changes, a button sets the rate it shows wherever that rate is in the list now, a rate that is no longer offered sets nothing). The measured display rate near 48 and 72 Hz. What the automatic quality level changes: the wait at the start of a run, the detail of attack effects |
 | ranks | `suites/ranks/test.cjs` | Renown ranks: thresholds, perks, one-time gifts, Echoes, results |
 | vows | `suites/vows/test.cjs` | Vows (run modifiers): old saves, locks, tuning, rewards |
 | ascent | `suites/ascent/asc-fix.cjs` | The endless Ascent: floors, gifts, purse, descend and fall |

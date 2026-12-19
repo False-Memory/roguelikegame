@@ -758,6 +758,17 @@ function hudSetText(s,v){
  if(s.format)return hudExtCall(s.format,v)
  return Number.isFinite(v)?(s.max>1?String(Math.round(v*100)/100):Math.round(v*100)+'%'):''
 }
+// A row's options can change while its panel is open: "Frame rate" follows the measured display rate, which is not
+// known in the first moments after loading and changes when the window moves to another display. So a button carries
+// what it sets (data-v, from hudSetKey) and is matched to an option by that, not by its place in the list, and a row
+// carries a fingerprint of the options it was drawn with (data-set-sig), so that hudSetSync can tell when to draw its
+// buttons again. An option value is a short string, a number or true/false: a string with a carriage return or a NUL
+// character in it would not match its own button, because both are changed on the way through the page.
+const hudSetKey=v=>typeof v+':'+v
+const hudSetAttr=t=>String(t).replace(/[&"<>]/g,c=>'&#'+c.charCodeAt(0)+';')
+const hudSetSig=s=>hudSetChoices(s).map(o=>hudSetKey(o[0])+'\n'+o[1]).join('\n\n')
+const hudSetButtons=(s,v)=>hudSetChoices(s).map(([value,text],i)=>'<button type="button" class="set-opt" data-set="'+s.id+'" data-i="'+i+
+ '" data-v="'+hudSetAttr(hudSetKey(value))+'" aria-pressed="'+(value===v)+'">'+text+'</button>').join('')
 function hudSetHtml(scope){
  let html='',group=''
  for(const s of hudSetList()){
@@ -770,14 +781,15 @@ function hudSetHtml(scope){
    const min=s.min??0,max=s.max??1
    ctl='<input type="range" data-set="'+s.id+'" min="'+min+'" max="'+max+'" step="'+(s.step??(max-min)/20)+'" value="'+(Number.isFinite(v)?v:min)+
     '" aria-label="'+label+'"><output>'+hudSetText(s,v)+'</output>'
-  }else ctl=hudSetChoices(s).map(([value,text],i)=>'<button type="button" class="set-opt" data-set="'+s.id+'" data-i="'+i+
-   '" aria-pressed="'+(value===v)+'">'+text+'</button>').join('')
-  html+='<div class="set-row" data-set-row="'+s.id+'"><span class="kicker">'+label+'</span><div class="set-ctl'+(s.kind==='slider'?'':' set-seg')+
+  }else ctl=hudSetButtons(s,v)
+  html+='<div class="set-row" data-set-row="'+s.id+'"'+(s.kind==='slider'?'':' data-set-sig="'+hudSetAttr(hudSetSig(s))+'"')+
+   '><span class="kicker">'+label+'</span><div class="set-ctl'+(s.kind==='slider'?'':' set-seg')+
    '" role="group" aria-label="'+label+'">'+ctl+'</div></div>'
  }
  return html&&'<div class="set-rows" data-set-root>'+html+'</div>'
 }
-// Shows the current values on every settings row under root (after any set(), or when another row changed them).
+// Shows the current options and values on every settings row under root (after any set(), or when another row
+// changed them).
 function hudSetSync(root){
  if(!root)return
  for(const row of root.querySelectorAll('[data-set-row]')){
@@ -788,19 +800,31 @@ function hudSetSync(root){
    const input=row.querySelector('input'),out=row.querySelector('output')
    if(input&&document.activeElement!==input&&Number.isFinite(v))input.value=v
    if(out)out.textContent=hudSetText(s,v)
+  }else if(row.dataset.setSig!==hudSetSig(s)){
+   // the options are not the ones this row was drawn with: draw its buttons again and keep keyboard focus in the row
+   const ctl=row.querySelector('.set-ctl')
+   if(!ctl)continue
+   const had=ctl.contains(document.activeElement),at=had?document.activeElement.dataset.v:null
+   ctl.innerHTML=hudSetButtons(s,v);row.dataset.setSig=hudSetSig(s)
+   if(had)([...ctl.querySelectorAll('button')].find(b=>b.dataset.v===at)||ctl.querySelector('[aria-pressed="true"]')||ctl.querySelector('button'))?.focus()
   }else{
    const opts=hudSetChoices(s)
    row.querySelectorAll('button[data-set]').forEach((b,i)=>b.setAttribute('aria-pressed',opts[i]?.[0]===v))
   }
  }
 }
+// The same for every settings panel in the page. r3core.js calls it when the measured display rate changes.
+function hudSetRefresh(){for(const root of document.querySelectorAll('[data-set-root]'))hudSetSync(root)}
 // A press on a settings option, or a slider moved. Both return true when the target was a settings control.
 function hudSetClick(target){
  const el=target.closest?.('button[data-set]')
  if(!el||el.disabled)return false
- const s=hudSetList().find(x=>x.id===el.dataset.set),opt=s&&hudSetChoices(s)[+el.dataset.i]
- if(!opt)return false
- try{s.set(opt[0])}catch(err){console.error('A setting failed',err)}
+ const s=hudSetList().find(x=>x.id===el.dataset.set)
+ if(!s)return false
+ // The button sets the option it was drawn for, wherever that option is in the list now. An option that is no longer
+ // offered sets nothing; hudSetSync below then draws the row again with the options offered now.
+ const opt=hudSetChoices(s).find(o=>hudSetKey(o[0])===el.dataset.v)
+ if(opt){try{s.set(opt[0])}catch(err){console.error('A setting failed',err)}}
  hudSetSync(el.closest('[data-set-root]'))
  hudEmit('ui','click','setting')
  return true

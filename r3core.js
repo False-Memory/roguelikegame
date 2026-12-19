@@ -598,7 +598,7 @@ function r3GovTick(ms){
 // - r3PaceOpts.pin: -1 = the setting, 'auto', 0 = Display, N > 0 = a cap near N fps (tools force 0 to measure raw
 //   work; window.r3PacePin = 0 before load does the same from the first frame). r3PaceOpts.rec: an array that gets
 //   each rendered frame's rAF time (pace.cjs). r3Pace.log: Auto's changes.
-const r3PaceRates=[50,60,75,90,100,120,144,165,180,240,360]
+const r3PaceRates=[48,50,60,72,75,90,100,120,144,165,180,240,360]
 // window.r3PacePin set before the page loads (playwright addInitScript) is the starting pin, so the lobby obeys it too
 const r3PaceOpts={pin:typeof window.r3PacePin==='number'||window.r3PacePin==='auto'?window.r3PacePin:-1,rec:null}
 const r3Pace={hz:0,ref:0,div:1,mode:'display',autoDiv:0,pinWas:null,fpsWas:null,
@@ -611,7 +611,13 @@ function r3PaceClock(){
  const t=performance.now()
  return typeof runNow==='number'&&runNow>0&&t-runNow<250?runNow:t
 }
-function r3PaceSnap(ms){const hz=1000/ms;for(const r of r3PaceRates)if(Math.abs(hz-r)<r*.04)return r;return Math.round(hz)}
+// The common display rate nearest to a measured frame interval when one lies within 4%, else the rate rounded.
+// The nearest, not the first found: 48 and 72 Hz lie on the edge of the 4% around 50 and 75.
+function r3PaceSnap(ms){
+ const hz=1000/ms;let best=0
+ for(const r of r3PaceRates)if(Math.abs(hz-r)<r*.04&&(!best||Math.abs(hz-r)<Math.abs(hz-best)))best=r
+ return best||Math.round(hz)
+}
 function r3PaceMeasure(){
  const P=r3Pace;P.cdN=0
  P.cs.set(P.cd);P.cs.sort()
@@ -627,6 +633,8 @@ function r3PaceMeasure(){
  if(P.hz?!P.quick||!known:!known){if(P.odd!==hz){P.odd=hz;return}}
  P.quick=false;P.odd=0;P.hz=hz;P.ref=1000/hz;P.autoDiv=0;P.fpsWas=null
  r3PaceNote('display '+hz+' Hz')
+ // the "Frame rate" row of an open settings panel offers other rates now (hud.js)
+ if(typeof hudSetRefresh==='function')try{hudSetRefresh()}catch(err){console.error('Settings refresh failed',err)}
 }
 function r3PaceRemeasure(){r3Pace.cdN=0;r3Pace.quick=true}
 addEventListener('resize',r3PaceRemeasure)
@@ -872,7 +880,7 @@ function r3Begin(stageNo){
  r3Sun.color.set(s.sun);r3Sun.intensity=s.sunI
  if(p){r3Cam.x=p.x;r3Cam.y=p.y}
  r3Time=0;r3Last=r3PaceClock()
- r3Gov.settle=2;r3Gov.probeAt=0;r3Gov.win.length=0;r3Gov.wk.length=0;r3Gov.winT=0;r3Gov.bad=0;r3Gov.good=0
+ r3Gov.settle=2;r3Gov.probeAt=0;r3Gov.probeWait=10;r3Gov.win.length=0;r3Gov.wk.length=0;r3Gov.winT=0;r3Gov.bad=0;r3Gov.good=0
  r3On=true
  document.body.classList.add('r3')
  r3Warm.q.length=0

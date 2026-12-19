@@ -30,7 +30,7 @@ as well. **The owner is not a programmer.**
   `r3hero-clips.js`, `r3boss-clips.js`), a recorded soundtrack (`assets/music/`), new attack effects, auto-select
   at a level-up and a developer-only auto-dodge. They were reviewed: what was found, and what was left open, is in
   `docs/reviews/2026-12-19-cloud-saves-models-deploy.md`.
-- **The game's tests are in the repository:** `node tests/all.cjs` (18 suites, about 17 minutes), described in
+- **The game's tests are in the repository:** `node tests/all.cjs` (19 suites, about 18 minutes), described in
   `tests/README.md`.
 - **A port to Godot 4.8 (GDScript) is decided.** The owner's words: "focus on porting over the existing content
   into godot and make sure the godot version's fundamental game play matches the current build, and we can
