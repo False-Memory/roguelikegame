@@ -184,7 +184,10 @@ function metaWrite(data){
  if(now!==metaLast){metaHoldChanged(now);return false}
  // saves.js: stamps the save (counter, time) and keeps a linked save file up to date
  if(typeof savOnWrite==='function')try{savOnWrite(data)}catch(err){console.error('savOnWrite',err)}
- if(metaStore.set(JSON.stringify(data)))return true
+ if(metaStore.set(JSON.stringify(data))){
+  if(typeof cloudSaved==='function')cloudSaved(data)
+  return true
+ }
  persistent=false;return false
 }
 // An unreadable save is set aside under a second key before the next save() replaces it.
@@ -369,7 +372,7 @@ function buildHero(i){
   pickup:100+bonus('pickup'),xpMul:1+bonus('xp')/100,jadeFind:Math.min(metaJadeCap,Math.max(0,bonus('jade')/100)),luck:bonus('luck')/100,
   heroXpMul:1+bonus('heroXp')/100,
   rerolls:whole('rerolls'),banishes:whole('banishes'),
-  weaponSlots:3+whole('weaponSlots'),passiveSlots:4+whole('passiveSlots'),inscriptionSlots:2+whole('inscriptionSlots'),
+  weaponSlots:3+whole('weaponSlots')+(rank>=5),passiveSlots:4+whole('passiveSlots'),inscriptionSlots:2+whole('inscriptionSlots'),
   startLevel:whole('startLevel'),wardCd:metaWardCd(u,tree),enemyHp:Math.max(.25,1+bonus('enemyHp')/100),
   sigStart:1+(rank>=4)+(acc.stars>=2),startWith:rank>=5?['bell']:[],
   flags:new Set(),uniques:u}

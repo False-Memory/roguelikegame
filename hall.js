@@ -124,7 +124,7 @@ function hallBuild(){
  if(hallUi.built)return true
  root.innerHTML=
   '<header class="hall-top">'+
-   '<div class="hall-brand"><b aria-hidden="true">山</b><span><strong>Mistbound</strong><small class="kicker">Sect Hall</small></span></div>'+
+   '<div class="hall-brand"><img src="assets/icon.png" alt=""><span><strong>Sworn to the End</strong><small class="kicker">Sect Hall</small></span></div>'+
    '<div class="hall-purse">'+
     '<span class="pill hall-jade" data-ref="jade" title="Jade: spend it on the Meridian Chart, ascensions and enhancing"></span>'+
     '<span class="pill hall-stone" data-ref="stones" title="Spirit Stones: enhance equipment"></span>'+

@@ -24,13 +24,13 @@ const r3p={
 const r3pGrades=[
  // 0 Bamboo Court: cool jade-teal shadows, warm gold highlights.
  {shadow:[.93,1.03,1.04],high:[1.04,1.01,.95],lift:[-.004,.008,.010],gamma:[1.0,.99,.99],gain:[1.02,1.0,.98],
-  sat:1.05,contrast:1.06,ink:[.50,.66,.66],vig:.42,bloom:.65},
+  sat:1.05,contrast:1.06,ink:[.50,.66,.66],vig:.42,bloom:.42},
  // 1 Ember Pass: charcoal shadows, deep red-orange highlights.
  {shadow:[1.02,.96,.94],high:[1.05,.98,.90],lift:[.006,-.002,-.006],gamma:[.99,1.0,1.02],gain:[1.03,.99,.95],
-  sat:1.04,contrast:1.08,ink:[.62,.46,.42],vig:.42,bloom:.64},
+  sat:1.04,contrast:1.08,ink:[.62,.46,.42],vig:.42,bloom:.42},
  // 2 Moon Shrine: indigo shadows, silver highlights.
  {shadow:[.95,.97,1.07],high:[.99,1.01,1.04],lift:[-.002,.002,.014],gamma:[1.01,1.0,.98],gain:[.98,1.0,1.03],
-  sat:.95,contrast:1.06,ink:[.42,.46,.66],vig:.45,bloom:.5}
+  sat:.95,contrast:1.06,ink:[.42,.46,.66],vig:.45,bloom:.34}
 ]
 
 const r3pVert=`varying vec2 vUv;
@@ -301,7 +301,7 @@ function r3pRender(renderer,scene,camera,dt){
   if(bloom>0){
    let u=r3p.mat.pre.uniforms
    u.tSrc.value=r3p.rt.texture;u.uTexel.value.set(1/r3p.w,1/r3p.h)
-   u.uThr.value.set(r3pOpts.threshold||.9,.07,8)
+   u.uThr.value.set(r3pOpts.threshold||.96,.08,3.2)
    r3pPass(renderer,r3p.mat.pre,mips[0])
    u=r3p.mat.down.uniforms
    for(let i=1;i<mips.length;i++){

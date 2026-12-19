@@ -1,0 +1,54 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax-check game scripts
+        run: |
+          for f in *.js; do
+            node --check "$f"
+          done
+
+      - name: Run cloud backend tests
+        if: hashFiles('cloud/package.json') != ''
+        working-directory: cloud
+        run: npm ci && npm test
+
+      - name: Trigger production deploy
+        env:
+          DEPLOY_URL: https://sworntotheend.michaelyklam.me/_deploy
+          AUDIENCE: https://sworntotheend.michaelyklam.me
+        run: |
+          OIDC_TOKEN=$(curl -fsSL \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUDIENCE}" \
+            | jq -r '.value')
+          test -n "$OIDC_TOKEN" && [ "$OIDC_TOKEN" != "null" ]
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${OIDC_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --max-time 120 \
+            -w "\nHTTP %{http_code}\n" \
+            "${DEPLOY_URL}"

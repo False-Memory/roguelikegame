@@ -50,7 +50,7 @@ const treeContent={
   b3:['Executioner','+4% crit chance and +20% crit damage.',{crit:4,critDmg:20}],
   x:['Flowing Cut','+2% crit chance and +3% attack speed.',{crit:2,haste:3}],
   t5:['Master’s Edge','Projectiles pierce 1 more foe. +10% damage and +1 base damage.',{pierce:1,dmg:10,atk:1}],
-  k:['Arsenal of Heaven','Wield a fourth weapon in every run.',{weaponSlots:1},8500]
+  k:['Arsenal of Heaven','Wield one more weapon in every run.',{weaponSlots:1},8500]
  },
  wind:{
   t1:['Light Feet','+6 move speed.',{speed:6}],

@@ -177,6 +177,10 @@
 #overlay.banishing .choice:enabled{border-color:var(--danger);border-style:dashed}
 #overlay.banishing .choice:hover:enabled,#overlay.banishing .choice:focus-visible{box-shadow:0 0 0 1px var(--danger),0 24px 60px #000c,0 0 38px #df705a66}
 #overlay.banishing .ov-head h2{color:var(--danger)}
+#overlay.ov-choices .ov-auto-btn[aria-pressed=true]{border-color:var(--gold2);color:var(--gold2);background:#1d2f2b;box-shadow:0 0 18px #f4d48f33}
+#overlay.autoing .choice:enabled{border-color:var(--jade);border-style:dashed}
+#overlay.autoing .choice:hover:enabled,#overlay.autoing .choice:focus-visible{box-shadow:0 0 0 1px var(--jade),0 24px 60px #000c,0 0 38px #86dfbd66}
+#overlay.autoing .ov-head h2{color:var(--jade)}
 
 @keyframes hud-rise{from{opacity:0;transform:translateY(18px)}}
 @keyframes hud-sheen{from{background-position:130% 0}to{background-position:-130% 0}}
@@ -189,6 +193,14 @@
 #overlay.ov-pause .ov-col{gap:14px}
 #overlay.ov-pause .ov-build-col{gap:5px}
 #overlay.ov-pause .ov-body>.ov-sec:first-child{grid-column:1/-1}
+#overlay .ov-auto-bar{--c:var(--jade);display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 12px;
+ border:1px solid color-mix(in srgb,var(--c) 55%,var(--line));border-radius:var(--radius);
+ background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,#0b1719),#0b1719cc)}
+#overlay .ov-auto-g{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;
+ border:1px solid var(--c);color:var(--c);font:400 15px/1 var(--serif);background:#0b1719}
+#overlay .ov-auto-text{flex:1;min-width:0;font:13px/1.35 var(--sans);color:var(--text)}
+#overlay .ov-auto-text strong{color:var(--c);font-weight:600}
+#overlay .ov-auto-bar .btn{flex:none;min-height:30px;padding:4px 12px;font-size:12px}
 #overlay .ov-col{display:grid;gap:18px;min-width:0}
 #overlay .ov-build{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 18px}
 #overlay .ov-build-col{display:grid;gap:7px;align-content:start;min-width:0}
@@ -248,6 +260,7 @@
 #overlay .ov-lost .ov-none{margin-top:8px;font-size:12px}
 
 /* ---------- help ---------- */
+#overlay .ov-logo{display:block;width:min(190px,40%,22vh);aspect-ratio:19/14;margin:0 auto 10px;border-radius:8px}
 #overlay .ov-topics{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}
 #overlay .ov-topic{display:flex;align-items:flex-start;gap:12px}
 #overlay .ov-topic b{font:400 17px/1.2 var(--serif);color:var(--gold2)}

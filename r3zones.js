@@ -1,10 +1,10 @@
 // r3zones.js: arts.js ground zones (artRun.zones, looks from artZoneLooks) and the player auras (artDrawAuras),
 // rendered natively in 3D. Prefix r3z.
-// Zones: wine / dragonfire / samadhi burning pools, vermilion embers, sunlight scorch, ribbon petals, sun sigils.
+// Zones: wine / dragonfire / samadhi burning pools, vermilion embers, sunlight scorch, ribbon petals, sun sigils, brush strokes.
 // Auras: the fused solar pillar aura, the Golden Bell Body dome and Dancer's Rhythm petals.
 // Everything lives in a few draw calls: one instanced ground-disc shader (a slot per zone), one instanced
-// billboard particle shader drawn twice (additive fire/motes, normal-blend petals), the bell dome and the solar wall.
-// Per-slot data goes to the GPU as two small uniform arrays, so a frame costs only a loop over <= 34 zones.
+// billboard particle shader drawn twice (additive fire/motes, normal-blend petals/seals/ink), the bell dome and the solar wall.
+// Two small uniform arrays carry the per-slot data, capped at 34 zones plus three player auras.
 const r3zZoneCap=34                       // artCaps.zones
 const r3zSlotPillar=34,r3zSlotBell=35,r3zSlotRhythm=36,r3zSlots=37
 const r3zPer=16                           // particles per zone slot
@@ -24,15 +24,28 @@ function r3zV(hex){
  return 'vec3('+((n>>16&255)/255).toFixed(4)+','+((n>>8&255)/255).toFixed(4)+','+((n&255)/255).toFixed(4)+')'
 }
 
-// Glyph atlas: 8 cells of 64 px. 0 = 日 (sun sigil), 1..7 = the bell's rune band (金钟罩 不坏身 佛).
+// The bell uses cells 1..7. The sun, rising fire seal and dragon silhouette
+// are drawn by hand so their thin strokes survive even without a CJK font.
 function r3zGlyphs(){
- const cv=document.createElement('canvas');cv.width=512;cv.height=64
+ const cv=document.createElement('canvas');cv.width=512;cv.height=128
  const g=cv.getContext('2d')
  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle'
  g.font='bold 50px "Noto Serif SC","Songti SC","SimSun",serif'
  g.shadowColor='rgba(255,255,255,.9)';g.shadowBlur=4
  const chars='日金钟罩不坏身佛'
- for(let i=0;i<8;i++)g.fillText(chars[i],i*64+32,34)
+ for(let i=1;i<8;i++)g.fillText(chars[i],i*64+32,34)
+ g.shadowBlur=0
+ const fill=path=>g.fill(new Path2D(path),'evenodd')
+ // 日
+ fill('M13 5L52 6L51 59L44 59L44 55L20 55L20 60L13 60Z M20 12V27H44V12Z M20 33V49H44V33Z')
+ g.translate(0,64)
+ // 火, in four tapered strokes.
+ fill('M28 6L37 8Q30 42 6 55Q31 31 28 6 M12 15Q23 23 19 34L14 32Z M51 12Q50 22 37 29L46 11Z M32 26Q42 44 58 49L48 56Q36 45 32 26')
+ g.translate(64,0)
+ // Gilded dragon in profile, facing along the positive X axis.
+ fill('M3 44Q18 39 21 27L10 19L19 20L7 5L26 18L23 8L38 23L43 21L42 28Q48 34 58 32L61 42L45 41L46 48L39 41L27 39L50 52L55 49L54 57L23 49L10 54L14 47L3 51L12 41Z M29 25L41 32L34 34Z M52 36L56 35L58 39Z')
+ g.strokeStyle='#fff';g.lineWidth=2
+ g.stroke(new Path2D('M26 25Q18 16 3 16M19 19L12 10M56 36Q50 17 36 14Q14 8 21 3M45 39Q25 52 7 32Q3 24 11 27'))
  const tex=new THREE.CanvasTexture(cv)
  tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=4
  return tex
@@ -50,13 +63,13 @@ const r3zDiscVert=`
 attribute float aSlot;
 uniform vec4 uZ[${r3zSlots}];
 uniform vec4 uZ2[${r3zSlots}];
-varying vec2 vP;varying float vLook;varying float vA;varying float vR;varying float vSpin;varying float vPh;
+varying vec2 vP;varying float vLook;varying float vA;varying float vR;varying float vSpin;varying float vPh;varying float vSeed;
 void main(){
  int s=int(aSlot+.5);
  vec4 z=uZ[s];vec4 z2=uZ2[s];
  float look=z2.x;
  if(z.w<=.002||z.z<=0.||(look>8.5&&look<9.5)||look>12.5){gl_Position=vec4(2.,2.,2.,1.);return;}
- vLook=look;vA=z.w;vR=z.z*z2.y;vSpin=z2.z;vPh=z2.w;
+ vLook=look;vA=z.w;vR=z.z*z2.y;vSpin=z2.z;vPh=z2.w;vSeed=dot(z.xy,vec2(.024,.041));
  float ext=look>6.5&&look<7.5?1.06:1.3;
  vP=position.xz*ext;
  vec3 wp=vec3(z.x+vP.x*vR,look>6.5?.9:1.3,z.y+vP.y*vR);
@@ -64,13 +77,13 @@ void main(){
 }`
 const r3zDiscFrag=`
 uniform float uTime;uniform sampler2D uGlyph;
-varying vec2 vP;varying float vLook;varying float vA;varying float vR;varying float vSpin;varying float vPh;
+varying vec2 vP;varying float vLook;varying float vA;varying float vR;varying float vSpin;varying float vPh;varying float vSeed;
 const float TAU=6.2831853;
 ${r3zNoise}
 float line(float x,float w){return 1.-smoothstep(w*.45,w,abs(x));}
-float glyph(vec2 q,float cell){
+float glyph(vec2 q,float cell,float row){
  if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;
- return texture2D(uGlyph,vec2((cell+q.x)/8.,q.y)).a;
+ return texture2D(uGlyph,vec2((cell+q.x)/8.,(row+q.y)*.5)).a;
 }
 // distance (world units) to the nearest of n spokes rotating with angle offset rot
 float spoke(float ang,float rot,float n,float dw){
@@ -82,6 +95,7 @@ void over(inout vec4 acc,vec3 c,float a){a=clamp(a,0.,1.);acc.rgb=c*a+acc.rgb*(1
 void main(){
  int look=int(vLook+.5);
  float d=length(vP),dw=d*vR,ang=atan(vP.y,vP.x),px=1./vR;
+ if(d>1.15&&(look==1||look==6))discard;
  vec4 acc=vec4(0.);vec3 ad=vec3(0.);
  if(look<=2){
   // burning pools: wine (amber), dragonfire (gold), samadhi true fire (blue)
@@ -109,6 +123,33 @@ void main(){
   ad+=mix(mid,core,.35)*rim*.16;
   float rp=fract(t*.55+vPh);
   ad+=core*line(d-rp*.9,4.*px)*(1.-rp)*.08*body;
+  if(look==1){
+   // Two counterposed dragons chasing a pearl. Each tapered, serrated
+   // wake has a dark spine, copper scales and an incandescent belly.
+   float turn=uTime*1.36+vPh*TAU;
+   float phase=fract((turn-ang)*2./TAU);
+   float bend=.74+.095*sin(phase*9.-t*3.);
+   float spine=d-bend+(n2-.5)*.06;
+   float taper=(1.-phase)*smoothstep(.0,.1,phase);
+   float w=.175*taper+.008;
+   float wave=sin(phase*55.-spine*23.+t*2.);
+   float bodyMask=line(spine,w*(1.+.15*wave))*smoothstep(.01,.12,phase);
+   over(acc,mix(${r3zV('#67140e')},${r3zV('#ff6211')},smoothstep(-w,w,spine)),bodyMask*.91);
+   float scales=line(spine+w*(.16+.2*wave),2.3*px)*bodyMask;
+   float fire=line(spine-w*.52,3.*px)*taper;
+   float tail=line(spine+w*1.42,2.1*px)*taper;
+   ad+=core*(scales*.88+tail)+mid*(fire+bodyMask*.34);
+   vec2 outward=vec2(cos(turn),sin(turn));
+   vec2 head=vec2(dot(vP,vec2(-outward.y,outward.x)),dot(vP,outward));
+   if(head.y<0.)head=-head;
+   head.y-=.74+.095*sin(-t*3.);
+   vec2 uv=head/.55+.5;
+   float face=glyph(uv,1.,0.);
+   float heat=exp(-dot(head,head)*24.);
+   over(acc,${r3zV('#7c190a')},heat*.72);
+   over(acc,core,face);ad+=mid*(heat*.27+face*.26);
+   ad+=mid*line(d-.24-n*.08,.032)*.53+core*exp(-d*d*94.)*.94;
+  }
  }else if(look==3){
   // vermilion ember trail: a soft glow pocked with flickering ember specks
   float dd=d/1.2;
@@ -145,22 +186,32 @@ void main(){
    vec2 o=(vP-vec2(cos(pa),sin(pa))*.55)*vR-vec2(2.,3.);
    sh=max(sh,exp(-dot(o,o)/26.));
   }
+  float phase=fract((uTime*1.5+vSpin-ang)*4./TAU);
+  float thread=d-.55+.1*sin(phase*5.)*phase;
+  float silk=line(thread,.15)+line(thread+.16*phase,.035);
+  ad+=mix(${r3zV('#ff6f8e')},${r3zV('#ffd36b')},.5+.5*cos(2.*(ang-vSpin-uTime*1.5)))*silk*(1.-phase)*.6;
   over(acc,${r3zV('#1a1418')},sh*.32);
   over(acc,${r3zV('#ff8fa8')},sw);ad+=${r3zV('#ff8fa8')}*sw*.4;
  }else if(look==6){
-  // sun sigil: rings, eight rotating rays, a dotted rune ring and the glyph 日
-  // (kept quiet: 8 of them overlap in a maxed build) fill <= .12, a 3-unit ring with a soft falloff, glyph at .5
-  over(acc,${r3zV('#ffb21f')},exp(-d*d*2.5)*.11*(1.-smoothstep(1.,1.25,d)));
-  float r1=line(d-.85,2.1*px),r2=line(d-.55,1.6*px);
-  float r1s=exp(-abs(dw-.85*vR)/7.)*(1.-r1);
-  float tk=line(spoke(ang,uTime*1.6,8.,dw),1.8)*step(.6,d)*step(d,.82);
-  float m2=fract((ang+uTime*.5)/TAU*24.);
-  float dots=1.-smoothstep(1.,2.1,length(vec2(min(m2,1.-m2)*TAU/24.*dw,dw-.95*vR)));
-  float g=glyph(vec2(vP.x/.62+.5,.5-vP.y/.62),0.);
-  over(acc,${r3zV('#ffcf4a')},r1*.6);over(acc,${r3zV('#ffe9a0')},r2*.4);over(acc,${r3zV('#ffcf4a')},tk*.5);over(acc,${r3zV('#ffe9a0')},dots*.4);
-  over(acc,${r3zV('#fff1c0')},g*.5);
-  ad+=${r3zV('#ffcf4a')}*((r1+tk)*.12+r1s*.1)+${r3zV('#fff1c0')}*g*.12;
-  float rp=fract(uTime*.8+vPh);ad+=${r3zV('#ffe9a0')}*line(d-rp*.85,2.5*px)*(1.-rp)*.2;
+  // A lacquer and gold solar compass. The character stays upright as
+  // the corona turns, with eight diamond points and a second fine dial.
+  vec3 gold=${r3zV('#ffc348')},ivory=${r3zV('#fff5ac')},ember=${r3zV('#fb510e')};
+  float ray=spoke(ang,uTime*.64,8.,dw);
+  float point=.72+.047*cos(4.*(ang-uTime*.64));
+  float diamond=abs(d-point)*.48+ray*px;
+  float points=1.-smoothstep(.081,.115,diamond);
+  float ribs=line(diamond-.14,1.6*px)*smoothstep(.5,.65,d);
+  float ticks=line(spoke(ang,-uTime*.4,32.,dw),1.4)*smoothstep(.35,.40,d)*(1.-smoothstep(.42,.48,d));
+  float ring=line(d-.505,2.*px)+line(d-.34,2.2*px);
+  float corona=line(d-.92,2.2*px)+.52*line(d-.98,1.35*px);
+  float g=glyph(vec2(vP.x,-vP.y)/.59+.5,0.,1.);
+  float pulse=fract(uTime*.95+vPh);
+  over(acc,${r3zV('#511610')},.69*(1.-smoothstep(.16,.56,d))+.52*points);
+  over(acc,ember,.35*exp(-d*d*5.)+.4*line(d-.9,.11));
+  over(acc,gold,.60*(points+ring+corona)+ticks*.56);
+  over(acc,ivory,g);
+  ad+=gold*(g*.4+ring*.32+corona*.32+ribs*.76)+ivory*line(ray,1.9)*points;
+  ad+=ember*(.27*exp(-abs(d-.49)*13.)+.54*line(d-pulse*.98,3.*px)*(1.-pulse));
  }else if(look==7){
   // solar pillar aura (fused staff): breathing glow, rim, 12 rotating ticks, bagua octagon, damage pulse
   float pul=.15+.04*sin(uTime*4.);
@@ -178,18 +229,38 @@ void main(){
   float soft=exp(-abs(dw-vR)/9.)*(1.-r1);
   ad+=${r3zV('#ffcf4a')}*ray*.05+${r3zV('#ffe9a0')}*pr+${r3zV('#ffd36b')}*((r1+tk)*.18+soft*.13);
  }else if(look>=10){
-  // ink blot (brush): a dark irregular stain with a pale (or cinnabar) rim and a splash ring at each burst
-  bool heavy=look==11,fire=look==12;
-  vec2 q=vP*vec2(1./.66,1./.54);
-  float dd=length(q)+(vn(vP*4.+vPh*9.)-.5)*.34;
-  float blot=1.-smoothstep(.82,1.,dd);
-  vec3 ink=heavy?${r3zV('#120f0d')}:${r3zV('#1a1714')};
-  vec3 rim=heavy?${r3zV('#b8402c')}:(fire?${r3zV('#e0704a')}:${r3zV('#efe2c0')});
-  if(fire){over(acc,${r3zV('#b8402c')},exp(-d*d*2.2)*.22);ad+=${r3zV('#b8402c')}*exp(-d*d*2.2)*.18;}
-  over(acc,ink,blot*.82);
-  float rl=line(dd-.97,2.2*px)*(1.-blot*.4);
-  over(acc,rim,rl*.55);
-  if(vSpin>=0.){float sr=line(d-(.5+.6*vSpin),2.6*px)*(1.-vSpin);over(acc,rim,sr*.8);ad+=rim*sr*.15;}
+  // Each dab follows the tangent of the walking path. Fading ends
+  // overlap like a wet nib, while the separated bristles leave gold lines.
+  bool fire=look==12,heavy=look==11;
+  vec2 dir=vec2(cos(vPh),sin(vPh));
+  vec2 q=vec2(dot(vP,dir),dot(vP,vec2(-dir.y,dir.x)));
+  float y=q.y-.09*sin(2.*q.x+vSeed);
+  float grain=vn(vec2(q.x*2.+vSeed,y*24.));
+  float wet=vn(vP*5.+vSeed);
+  float pressure=(heavy?.62:.47)+.094*sin(1.5*vSeed+q.x)+.11*(wet-.5)+.12*(grain-.5);
+  float cap=1.-smoothstep(.37,1.09,abs(q.x));
+  float edge=abs(y)-pressure*sqrt(max(0.,1.-q.x*q.x));
+  float stain=1.-smoothstep(-.12,.055,edge);
+  vec3 gold=${r3zV('#ffcc62')},cream=${r3zV('#f9e7c0')},red=${r3zV('#f43b13')};
+  vec3 pigment=fire?${r3zV('#350f16')}:${r3zV('#0d1019')};
+  over(acc,pigment,(stain*.87+.32*(1.-smoothstep(.04,.26,edge)))*cap);
+  float stroke=line(y+.11*grain-.055,.035)+line(y-.18+.055*wet,.022);
+  float thread=line(edge-.068,.065)+line(edge-.18,.024)*grain;
+  float tip=cap*max(.0,1.-q.x*q.x);
+  over(acc,fire?red:cream,tip*(.6*thread+.22*stain*stroke));
+  ad+=(fire?red:cream)*tip*(thread*.37+stroke*stain*.22)*grain;
+  if(fire||heavy){
+   float flame=vn(vec2(q.x*4.-uTime*2.6,y*8.)+vSeed);
+   float tongue=line(edge-.4*(flame-.25),.17);
+   ad+=cap*(red*(.4*tongue+.44*thread)+gold*(.45*stroke*stain+.4*line(edge,.035)));
+  }
+  // A broken expanding wash marks each damage tick, including on dash ink.
+  if(vSpin>=0.){
+   float rim=line(d+.09*(wet-.5)-(.36+.74*vSpin),.053);
+   float burst=rim*(1.-vSpin)*smoothstep(.24,.69,grain);
+   over(acc,pigment,burst);
+   ad+=(fire?gold:cream)*burst;
+  }
  }else{
   // golden bell: the bell's mouth on the ground, a breathing gold ring and a slow ring of studs
   float r1=line(d-.97,2.4*px);
@@ -205,7 +276,7 @@ void main(){
 }`
 
 // ---------- particles (camera-facing quads) ----------
-// type 0 flame tongue (anchored at its base), 1 spark / mote, 2 bubble, 3 petal (normal blending).
+// type 0 flame, 1 spark, 2 bubble, 3 petal, 4 glow, 5 fire seal, 6 ink droplet.
 const r3zPartVert=`
 attribute float aSlot;attribute float aIdx;attribute vec4 aRnd;
 uniform vec4 uZ[${r3zSlots}];
@@ -305,7 +376,7 @@ void main(){
    if(i<4.){
     float an=z2.z+t*1.5+i*TAU/4.;
     wp+=vec3(cos(an)*R*.55,11.+3.*sin(t*3.+i*1.7),sin(an)*R*.55);
-    type=3.;sz=vec2(15.,6.5);rot=an*2.;
+    type=3.;sz=vec2(16.,8.1+2.*sin(an*3.));rot=1.57-an+.36*sin(an*2.);
     al=min(1.,A*1.2)*.95;
     c=mod(i,2.)>.5?${r3zV('#ffd36b')}:${r3zV('#ff6f8e')};
    }else if(i<11.){
@@ -313,7 +384,7 @@ void main(){
     float an=TAU*r.z+t*.8;
     float rad=R*(.3+.55*ph);
     wp+=vec3(cos(an)*rad+ph*10.,4.+ph*30.+sin(ph*9.+r.y*6.)*4.,sin(an)*rad);
-    type=3.;sz=vec2(9.,4.);rot=t*3.+r.y*6.;
+    type=3.;sz=vec2(10.,5.2);rot=t*3.+r.y*6.;
     al=sin(3.14159*ph)*.8;
     c=r.x>.66?${r3zV('#fff0f5')}:(r.x>.33?${r3zV('#ffac92')}:${r3zV('#ff6f8e')});
    }
@@ -360,12 +431,40 @@ void main(){
    float k=mod(i,5.),tr=i<5.?0.:1.;
    float an=t*3.+k*TAU/5.-tr*.42;
    wp+=vec3(cos(an)*36.,12.+4.*sin(an*2.+k)-tr*3.,sin(an)*36.);
-   type=3.;sz=tr>.5?vec2(10.,4.2):vec2(15.,6.2);rot=an+1.57+.4*sin(t*5.+k);
+   type=3.;sz=tr>.5?vec2(10.,4.2):vec2(15.,7.6);rot=an+1.57+.4*sin(t*5.+k);
    al=tr>.5?.6:1.;
    c=tr>.5?${r3zV('#ffd3df')}:${r3zV('#ff9ab8')};
+  }else if(look>=10&&look<=12){
+   float burst=z2.z;
+   bool fire=look==12;
+   if(fire&&i>14.5&&z2.w>4.){
+    // A seal on every fourth dab, where the awakened brush fires a shot.
+    type=5.;al=.97;rot=-.17;
+    float kick=burst<0.?0.:(1.-burst)*(1.-burst);
+    sz=vec2(R*(.55+.21*kick));
+    wp.y=R*(.37+.27*kick);
+   }else if(fire&&i<4.){
+    float ph=fract(t*1.52+r.y);
+    vec2 o=inDisc(floor(t*1.52+r.y),r,.54*R);
+    type=0.;al=.92*sin(ph*3.14159);
+    sz=vec2(R*.35,R*(.52+.45*ph));
+    wp+=vec3(o.x,1.+ph*4.,o.y);
+    c=${r3zV('#ffca56')};c2=${r3zV('#ff330b')};
+   }else if(i<6.||burst>=0.){
+    // Small deposits at the margins. Larger drops spray upwards at a tick.
+    float ph=i<6.?0.:burst;
+    float an=r.z*TAU,rad=R*(i<6.?.4+.57*r.w:.24+(.54+r.w*.61)*ph);
+    wp+=vec3(rad*cos(an),2.+ph*(1.-ph)*R*(1.3+3.*r.x),rad*sin(an));
+    type=mod(i,4.)>.5?6.:1.;rot=an+ph*3.;
+    al=(1.-ph)*.95;
+    sz=vec2(2.+3.*r.y,2.5+6.*r.y)*(i<6.?.52:1.);
+    c=type==1.?${r3zV('#ffde82')}:${r3zV('#111422')};
+    c2=fire?${r3zV('#ff7627')}:${r3zV('#ffeac3')};
+   }
   }
  }
- if(type<0.||al*A<=.003||((type>2.5&&type<3.5)!=(uPass>.5))){gl_Position=vec4(2.,2.,2.,1.);return;}
+ bool opaque=(type>2.5&&type<3.5)||type>4.5;
+ if(type<0.||al*A<=.003||opaque!=(uPass>.5)){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec4 mv=viewMatrix*vec4(wp,1.);
  vec2 corner=position.xy;
  vec2 off=type<.5?vec2(corner.x*sz.x,(corner.y+.5)*sz.y):corner*sz;
@@ -375,7 +474,7 @@ void main(){
  vUv=corner*2.;vCol=c;vCol2=c2;vA=al*A;vType=type;vSeed=r.y*6.28+i;
 }`
 const r3zPartFrag=`
-uniform float uTime;
+uniform float uTime;uniform sampler2D uGlyph;
 varying vec2 vUv;varying vec3 vCol;varying vec3 vCol2;varying float vA;varying float vType;varying float vSeed;
 void main(){
  vec3 col=vCol;float a;
@@ -396,19 +495,31 @@ void main(){
   float d=length(vUv);
   vec2 hl=vUv-vec2(-.32,.32);
   a=(1.-smoothstep(.06,.2,abs(d-.7)))*.75+exp(-dot(hl,hl)*40.)*.9+.1*(1.-smoothstep(.55,.75,d));
- }else{
-  // almond petal, base at -x: a deeper base, a pale tip, a faint midrib and a darker inked rim
-  float x=vUv.x,y=vUv.y;
-  float hw=sqrt(max(1.-x*x,0.))*(.78+.22*x)+.001;
-  float e=abs(y)/hw;
-  a=(1.-smoothstep(.8,1.,e))*(1.-smoothstep(.9,1.,abs(x)));
-  col=mix(vCol*.58,vCol,smoothstep(-1.,.15,x));
-  col=mix(col,vec3(1.),smoothstep(.15,1.,x)*(1.-e)*.3);
-  col*=(1.-.32*smoothstep(.55,.95,e))*(1.-.12*(1.-smoothstep(0.,.1,abs(y)))*step(-.7,x))*(.88+.12*y);
- }
- if(vType>3.5){
+ }else if(vType>3.5&&vType<4.5){
   float d=length(vUv);
-  a=exp(-d*d*3.2)*(1.-smoothstep(.7,1.,d));col=vCol;
+  a=exp(-d*d*3.2)*(1.-smoothstep(.7,1.,d));
+ }else if(vType>5.5){
+  float d=length(vUv);
+  a=1.-smoothstep(.74,1.,d);
+  col=mix(vCol,vCol2,smoothstep(.45,.81,d)*(.52+.4*vUv.y));
+ }else if(vType>4.5){
+  // Stamped cinnabar, rim and carved character 火.
+  float d=max(abs(vUv.x),abs(vUv.y));
+  float mark=texture2D(uGlyph,(vUv*.5+.5)/vec2(8.,2.)).a;
+  float rim=1.-smoothstep(.035,.095,abs(d-.80));
+  col=mix(${r3zV('#be2210')},${r3zV('#ffed92')},max(rim,mark));
+  a=1.-smoothstep(.91,1.,d);
+ }else{
+  // Plum petal with a cleft, folded midrib and translucent rose edge.
+  float x=vUv.x,y=vUv.y-.12*(1.-x*x);
+  float hw=sqrt(max(1.-x*x,0.))*(.72+.26*x)+.001;
+  float e=abs(y)/hw;
+  float cleft=smoothstep(.51,.98,x-.05-abs(y)*.86);
+  a=(1.-smoothstep(.84,1.,e))*(1.-cleft);
+  col=mix(vCol*.45,vCol,smoothstep(-.92,.2,x));
+  col=mix(col,vec3(1.,.93,.9),smoothstep(-.2,.87,x)*.62);
+  col*=.82+.24*smoothstep(-.1,.15,y)-.23*smoothstep(.74,1.,e);
+  col+=vec3(.31,.16,.1)*(1.-smoothstep(0.,.09,e))*(1.-abs(x));
  }
  a*=vA;
  if(a<.004)discard;
@@ -440,7 +551,7 @@ void main(){
  float g=0.;
  if(lv>0.&&lv<1.){
   float gi=1.+mod(cell,7.);
-  g=texture2D(uGlyph,vec2((gi+1.-lu)/8.,lv)).a;
+  g=texture2D(uGlyph,vec2((gi+1.-lu)/8.,(1.+lv)*.5)).a;
  }
  float band=step(lo-.02,vH)*step(vH,hi+.02);
  a+=band*.04+g*.5;
@@ -584,26 +695,48 @@ function r3zFrame(dt,t){
  r3zSeen.fill(0)
  if(live){
   const zs=artRun.zones
+  let lastInk=null
   for(let j=0;j<zs.length;j++){
    const z=zs[j]
    if(r3zLookId[z.look]===-1)continue   // wave 8: a look drawn by its own r3artx* layer (e.g. parasol, r3artx0.js)
+   const look=r3zLookId[z.look]??4
+   const ink=look>=10&&look<=12
    let s=r3zSlotOf.get(z)
    if(s===undefined){
     s=r3zFreeSlot()
     if(s<0)continue
     r3zSlotOf.set(z,s);r3zObj[s]=z
-    uZ2[s].w=((z.x*.0137+z.y*.0071)%1+1)%1
+    if(ink){
+     // Store the tangent once, so an expiring neighbour cannot turn a dab.
+     // Two extra turns mark the fourth dab without changing its direction.
+     const dx=lastInk?z.x-lastInk.x:0,dy=lastInk?z.y-lastInk.y:0
+     const heading=dx*dx+dy*dy<=25*25?Math.atan2(dy,dx):0
+     uZ2[s].w=heading+(z.flick?4*Math.PI:0)
+    }else uZ2[s].w=((z.x*.0137+z.y*.0071)%1+1)%1
    }
    r3zSeen[s]=1
-   const look=r3zLookId[z.look]!==undefined?r3zLookId[z.look]:4
    const k=Math.max(0,z.life/z.max),age=z.max-z.life
-   const a=r3zAlpha(look,k)
+   let a=r3zAlpha(look,k)
+   // Volleys land in clusters. Keep the youngest seal or pool legible
+   // and let each older layer recede as its neighbour opens.
+   if(look===1||look===5||look===6){
+    let coverage=0
+    for(let i=j+1;i<zs.length;i++){
+     const other=zs[i]
+     if(other.look!==z.look)continue
+     const dx=other.x-z.x,dy=other.y-z.y,reach=.83*(z.r+other.r)
+     const overlap=1-(dx*dx+dy*dy)/(reach*reach)
+     if(overlap>0)coverage+=overlap*Math.min(1,(other.max-other.life)*8,other.life*3)
+    }
+    a/=1+coverage
+   }
    const grow=look<=2?Math.min(1,age/.15+.3):Math.min(1,age/.18+.55)
    uZ[s].set(z.x,z.y,z.r,a)
-   uZ2[s].x=look;uZ2[s].y=grow;uZ2[s].z=z.spin||0
-   if(look>=10){
+   uZ2[s].x=look===11&&z.burn?12:look;uZ2[s].y=grow;uZ2[s].z=z.spin||0
+   if(ink){
     const since=age-(z.fuse||0),f=since>=0&&z.every>0?(since%z.every)/.2:2
     uZ2[s].z=f<1?f:-1
+    lastInk=z
    }
    r3zShown[s]=a
   }

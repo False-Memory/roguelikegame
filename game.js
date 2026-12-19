@@ -159,11 +159,14 @@ function resume(){
 // Choices (level-ups, chests, blessings) queue up and open one at a time, only while running.
 function runQueue(opts){run.queue.push(opts)}
 function runNextChoice(){
- if(state!=='running'||!run.queue.length)return
- const opts=run.queue.shift()
- state='choosing';keys.clear();stick=null
- hudChoices(opts)
- gameEmit('choice',opts)
+ while(state==='running'&&run.queue.length){
+  const opts=run.queue.shift()
+  if(typeof hudTryAutoChoice==='function'&&hudTryAutoChoice(opts))continue
+  state='choosing';keys.clear();stick=null
+  hudChoices(opts)
+  gameEmit('choice',opts)
+  return
+ }
 }
 function runLevelUp(){
  p.level++;p.goal+=5
@@ -177,7 +180,7 @@ const runMoveKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright
 window.addEventListener('keydown',e=>{
  if(state!=='running'||modal.open)return
  const k=e.key.toLowerCase()
- if(runMoveKeys.includes(k)){e.preventDefault();keys.add(k)}
+ if(runMoveKeys.includes(k)){e.preventDefault();if(!e.repeat)keys.delete(k);keys.add(k)}
  else if(k===' '){e.preventDefault();if(!e.repeat)dash()}
  else if(k==='escape'||k==='p'){e.preventDefault();pauseGame()}
 })
@@ -346,6 +349,7 @@ const runAi={
   e.x+=(p.x-e.x)/d*e.speed*dir*pace*dt;e.y+=(p.y-e.y)/d*e.speed*dir*pace*dt
   if(pace&&(e.cd-=dt)<=0&&d<560){
    e.cd=2.6
+   e.arrowAt=time
    runShoot(e.x,e.y,Math.atan2(p.y-e.y,p.x-e.x),310,(e.elite?14:8)*runTune.foeDmg,'arrow')
   }
  },
@@ -638,9 +642,19 @@ function runHazards(dt){
 
 // ---------- the player ----------
 function runPlayer(dt){
- let dx=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'))
- let dy=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'))
+ let dx=0,dy=0
+ // Iterate held keys in press order so opposing keys (A+D / W+S) favor the most recently pressed one.
+ for(const k of keys){
+  if(k==='a'||k==='arrowleft')dx=-1
+  else if(k==='d'||k==='arrowright')dx=1
+  else if(k==='w'||k==='arrowup')dy=-1
+  else if(k==='s'||k==='arrowdown')dy=1
+ }
  if(stick&&Math.hypot(stick.dx,stick.dy)>6){dx=stick.dx;dy=stick.dy}
+ if(typeof autoDodgeSteer==='function'){
+  const ad=autoDodgeSteer(dx,dy,dt)
+  if(ad){dx=ad.dx;dy=ad.dy}
+ }
  const mag=Math.hypot(dx,dy)
  if(mag&&p.dash<=0){p.dx=dx/mag;p.dy=dy/mag;if(dx)p.face=Math.sign(dx)}
  p.moving=mag>0
@@ -1253,6 +1267,7 @@ function draw(){
  if(typeof terDrawOver==='function')terDrawOver()
  for(const h of hazards)if(h.type==='missile')runDrawHazard.missile(h)
  artDrawOver()
+ if(typeof autoDodgeDraw2d==='function')autoDodgeDraw2d()
  runDrawEffects()
  c.restore()
  runDrawVignette()
@@ -1335,6 +1350,7 @@ function runDrawOverlay3d(){
   }
   c.globalAlpha=1
  }
+ if(typeof autoDodgeDraw3d==='function')autoDodgeDraw3d()
 }
 function runOnScreen(o,pad){return Math.abs(o.x-p.x)<W/2+pad&&Math.abs(o.y-p.y)<H/2+pad}
 function runReady(img){return !!img&&img.complete&&img.naturalWidth>0}

@@ -41,7 +41,34 @@ function r3x4Quad(n0,ax,az,bx,bz,cx,cz,steps){
  }
  return n0+steps
 }
-function r3x4Wedge(w,R,fill,edge,wind){
+// Thousand-Li Road: a pair of painted, swept-back wings folded over
+// the bow wave. Their tips flutter as strips of air shear off behind.
+function r3x4Wind(hx,hy,tip,r){
+ const A=r3vA,S=r3vS,lines=r3vQm<.6?3:5,steps=r3vQm<.6?12:20
+ const dual=r3vDual;r3vDual=false
+ for(let side=-1;side<=1;side+=2){
+  for(let j=0;j<lines;j++){
+   const v=j/(lines-1),length=tip*(1.79-.5*v),phase=time*10-v*4
+   for(let i=0;i<=steps;i++){
+    const t=i/steps,d=tip-t*length,bend=.11*t*Math.sin(phase-9*t)
+    const lat=side*r*(.06+(.98-.46*v)*Math.sin(2.12*t)+bend)
+    r3vPX[i]=p.x+hx*d-hy*lat;r3vPZ[i]=p.y+hy*d+hx*lat
+    r3vPY[i]=7+(1-v)*30*Math.sin(t*Math.PI*.83)+7*t*Math.cos(phase-t*5)
+   }
+   r3vC(j===0?'#064534':'#164840');r3vStrip(S,steps+1,16-6*v,4,false,.88,.4)
+   r3vC(j===0?'#ffac26':'#23ebb2');r3vStrip(A,steps+1,9-4*v,4,false,.76,.1)
+   r3vC('#fffdc5');r3vStrip(A,steps+1,2.4,4,false,.95,.42)
+  }
+  for(let j=0;j<7;j++){
+   const t=(time*1.55+j*.273)%1,lat=side*r*(.32+.71*t+.15*Math.cos(j*4))
+   const d=tip*(.79-1.65*t),x=p.x+hx*d-hy*lat,z=p.y+hy*d+hx*lat,h=12+5*j
+   r3vC(j%2?'#9fffe3':'#ffdb82')
+   r3vLine(A,x,h,z,x-hx*23,h+3,z-hy*23,3,2,false,Math.sin(t*Math.PI),0)
+  }
+ }
+ r3vDual=dual
+}
+function r3x4Wedge(w,R,fill,edge,wind,gallop=false){
  const m=w.m
  if(!(m>.05))return
  const A=r3vA,S=r3vS,px=p.x,pz=p.y
@@ -56,14 +83,22 @@ function r3x4Wedge(w,R,fill,edge,wind){
  r3x4Quad(1,tx,tz,px+hx*r*.6+nx*r,pz+hy*r*.6+ny*r,lx,lz,9) // 1..9 (9 = left back)
  r3x4OX[10]=rx;r3x4OZ[10]=rz                                  // 10 = right back
  const n=r3x4Quad(11,rx,rz,px+hx*r*.6-nx*r,pz+hy*r*.6-ny*r,tx,tz,9) // 11..19 (19 = tip again): n = 20, closed
- const cx=px+hx*r*.25,cz=pz+hy*r*.25,y=1.6
+ const cx=px+hx*r*.25,cz=pz+hy*r*.25,y=1.6,wings=wind&&!gallop
  // fill: a tinted (normal blend) body so it reads on snow and sand too, plus a light additive sheen
  r3vC(fill)
- for(let i=0;i<n-1;i++)r3vT(S,cx,y,cz,.05+.1*m,r3x4OX[i],y,r3x4OZ[i],.14+.26*m,r3x4OX[i+1],y,r3x4OZ[i+1],.14+.26*m)
- for(let i=0;i<n-1;i++)r3vT(A,cx,y+.1,cz,.04+.06*m,r3x4OX[i],y+.1,r3x4OZ[i],.1+.18*m,r3x4OX[i+1],y+.1,r3x4OZ[i+1],.1+.18*m)
- // bright rim (flat ribbon, closed)
- for(let i=0;i<n;i++){r3vPX[i]=r3x4OX[i];r3vPY[i]=y+.3;r3vPZ[i]=r3x4OZ[i]}
- r3vC(edge);r3vStrip(A,n,3.2,0,true,.4+.55*m,.4+.55*m)
+ for(let i=0;i<n-1;i++){
+  // Fade the back edge to the ground beneath the wings.
+  const a=wings?Math.max(0,1-Math.min(i,n-1-i)/9):1,b=wings?Math.max(0,1-Math.min(i+1,n-2-i)/9):1
+  r3vT(S,cx,y,cz,.05+.1*m,r3x4OX[i],y,r3x4OZ[i],a*(.14+.26*m),r3x4OX[i+1],y,r3x4OZ[i+1],b*(.14+.26*m))
+  r3vT(A,cx,y+.1,cz,.04+.06*m,r3x4OX[i],y+.1,r3x4OZ[i],a*(.1+.18*m),r3x4OX[i+1],y+.1,r3x4OZ[i+1],b*(.1+.18*m))
+ }
+ // Keep the base wedge closed. Start and finish the winged stroke at the tail.
+ const rim=wings?n-1:n
+ for(let i=0;i<rim;i++){
+  const j=wings?(i+10)%rim:i
+  r3vPX[i]=r3x4OX[j];r3vPY[i]=y+.3;r3vPZ[i]=r3x4OZ[j]
+ }
+ r3vC(edge);r3vStrip(A,rim,3.2,wings?4:0,true,.4+.55*m,.4+.55*m)
  // standing bow-wave along the front half (tip outward both sides), fading up
  if(m>.25){
   const h=(8+16*m)*(wind?1.5:1),aB=.45*m
@@ -76,7 +111,8 @@ function r3x4Wedge(w,R,fill,edge,wind){
   r3vC(fill);r3vGlowBill(A,tx,10,tz,18+12*m,.35*m)
  }
  // awakened wind: two curling white gusts along the sides
- if(wind){
+ if(wings)r3x4Wind(hx,hy,tip,r)
+ else if(wind){
   r3vC('#f6fbe8')
   for(let s=-1;s<=1;s+=2){
    for(let i=0;i<9;i++){
@@ -91,7 +127,15 @@ function r3x4Wedge(w,R,fill,edge,wind){
   r3vC('#eef6dc')
   for(let i=-1;i<=1;i++){
    const len=(16+38*m*(i?.75:1)+6*Math.sin(time*23+i*2))*1.4,bx=px-hx*14+nx*i*10,bz=pz-hy*14+ny*i*10,hh=24+i*i*-8+i*4
-   r3vLine(A,bx,hh,bz,bx-hx*len,hh+2,bz-hy*len,4,2,false,.8*m,0)
+   if(wings){
+    const curl=5*Math.sin(time*11+i*3)
+    for(let j=0;j<=6;j++){
+     const t=j/6,bend=i*12*t*t+curl*Math.sin(t*Math.PI)
+     r3vPX[j]=bx-hx*len*t+nx*bend;r3vPZ[j]=bz-hy*len*t+ny*bend
+     r3vPY[j]=hh+t*6
+    }
+    r3vC(i?'#5ee8b6':'#fff6bc');r3vStrip(A,7,3.7,4,false,.8,0)
+   }else r3vLine(A,bx,hh,bz,bx-hx*len,hh+2,bz-hy*len,4,2,false,.8*m,0)
   }
  }
 }
@@ -125,13 +169,47 @@ function r3x4Dust(dt){
 function r3x4DustClear(){r3x4.dage.fill(1);r3x4.dlife.fill(0)}
 
 // ---- guard arc (parry), ring-shields (gate), ring row, banner ----
+// Wall of Nine Rings. The medallions stay attached to the outermost
+// blade, stepping in as the first block is spent.
+function r3x4Wall(n,a){
+ const S=r3vS,A=r3vA,r=46+(n-1)*10
+ const gleam=(Math.sin(time*2.5)*.5+.5)*8
+ for(let i=0;i<=16;i++){
+  const t=(i-8)*.125,b=a+t*1.1
+  r3vPX[i]=p.x+Math.cos(b)*r;r3vPZ[i]=p.y+Math.sin(b)*r
+  r3vPY[i]=27+14*(1-t*t)+1.2*Math.sin(time*5+.5*i)
+ }
+ r3vC('#71441c');r3vStrip(S,17,5,0,false,.95,.95)
+ r3vC('#f3bb69');r3vStrip(S,17,2,0,false,1,1)
+ for(let i=0;i<9;i++){
+  const t=(i-4)*.25,b=a+t*1.1,c=Math.cos(b),s=Math.sin(b)
+  const h=27+14*(1-t*t)+1.2*Math.sin(time*5+i),x=p.x+c*r,z=p.y+s*r
+  const size=i===4?8.5:i%2?4.1:5.6,pulse=Math.max(0,1-Math.abs(i-gleam))
+  // Bronze inlay and jade centres with a glint passing from ring to ring.
+  r3vC('#311c11');r3x4Disc(S,x,h,z,size+2,.98,16)
+  r3vC('#b88026');r3x4BRing(S,x,h,z,size,2.8,1,16)
+  r3vC('#03755b');r3x4Disc(S,x,h,z,size*.5,1,10)
+  r3vC('#ffe9aa');r3x4BRing(A,x,h,z,size,1.3,.49+.51*pulse,16)
+  r3vC('#89ffca');r3vGlowBill(A,x,h,z,size*.65,.43+.57*pulse)
+  if(i%2===0){
+   const base=h-size,tip=base-(i===4?26:18),dx=3*Math.sin(time*6+i)
+   r3vC('#084034');r3vLine(S,x,base,z,x+dx,tip,z,7,2,false,1,.4)
+   r3vC('#97fac8');r3vLine(A,x,base,z,x+dx,tip,z,2.2,2,false,.93,.17)
+   const peak=(i===4?85:68)-t*t*9
+   r3vC('#00634b');r3vLine(S,x,h+size,z,x+c*5,peak,z+s*5,7,2,false,1,.9)
+   r3vC('#ffdd82');r3vLine(A,x,h+size,z,x+c*5,peak,z+s*5,2.5,2,false,.4,1)
+   r3vGlowBill(A,x+c*5,peak,z+s*5,6,.66)
+  }
+ }
+}
 function r3x4Guard(n){
  const A=r3vA,dx=p.dx??1,dy=p.dy??0,a=Math.atan2(dy,dx),pulse=.75+.25*Math.sin(time*6)
+ const awake=!!p.awake?.parry
  r3vC('#d9e6a8');r3vGlowBill(A,p.x+Math.cos(a)*26,26,p.y+Math.sin(a)*26,34,.3*pulse)
  for(let g=0;g<n;g++){
   const r=38+g*10,y0=4,y1=54+g*6,segs=14,a0=a-.85,a1=a+.85
   // standing curved sheet of blade light, brightest at the top edge (leans out a little)
-  r3vC('#d9e6a8')
+  r3vC(awake?'#118065':'#d9e6a8')
   let pc=Math.cos(a0),ps=Math.sin(a0)
   for(let i=1;i<=segs;i++){
    const t=a0+(a1-a0)*i/segs,cc=Math.cos(t),ss=Math.sin(t),ro=r+8
@@ -140,11 +218,16 @@ function r3x4Guard(n){
   }
   // bright blade edge along the top, and its foot on the ground
   for(let i=0;i<=segs;i++){const t=a0+(a1-a0)*i/segs;r3vPX[i]=p.x+Math.cos(t)*(r+8);r3vPY[i]=y1+Math.sin(Math.PI*i/segs)*8;r3vPZ[i]=p.y+Math.sin(t)*(r+8)}
-  r3vC('#fbfff0');r3vStrip(A,segs+1,7,1,false,pulse,pulse)
+  if(awake){
+   r3vC('#064a46');r3vStrip(r3vS,segs+1,10,1,false,.9,.9)
+   r3vC('#5ff5ba');r3vStrip(A,segs+1,6,1,false,.9,pulse)
+   r3vC('#ffee9d');r3vStrip(A,segs+1,2,1,false,pulse,1)
+  }else{r3vC('#fbfff0');r3vStrip(A,segs+1,7,1,false,pulse,pulse)}
   const dual=r3vDual;r3vDual=false
-  r3vC('#d9e6a8');r3vArc(A,p.x,p.y,1.8,r,a0,a1,7,0,.7*pulse,.7*pulse,segs)
+  r3vC(awake?'#58ecb5':'#d9e6a8');r3vArc(A,p.x,p.y,1.8,r,a0,a1,awake?3:7,0,.7*pulse,.7*pulse,segs)
   r3vDual=dual
  }
+ if(awake)r3x4Wall(n,a)
  const H=typeof r3hHand!=='undefined'&&r3hHand.ok&&r3hHand.tick>=r3hTick-1?r3hHand:null
  if(H){r3vC('#f4ffd8');r3vGlowBill(A,p.x+H.x,Math.max(8,H.h),p.y+H.z,9+2*Math.sin(time*8),.75)}
 }
@@ -259,7 +342,7 @@ function r3x4Frame(dt,t){
  let dust=false
  if(vis){
   if(ram&&typeof ax4RamR==='function')r3x4Wedge(ram,ax4RamR(ram.m,W.ram,!!p.awake.ram),'#a8c95a','#dff0b0',!!p.awake.ram&&ram.m>=.95)
-  if(gal&&typeof ax4GallopR==='function')r3x4Wedge(gal,ax4GallopR(gal.m),'#d4f07a','#f4ffd0',gal.m>=.95)
+  if(gal&&typeof ax4GallopR==='function')r3x4Wedge(gal,ax4GallopR(gal.m),'#d4f07a','#f4ffd0',gal.m>=.95,true)
   if(par)r3x4Guard(Math.max(1,par.left|0))
   if(gate){
    if(gate.g>0)r3x4Shields(Math.min(2,gate.g|0))

@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/logo.png" width="285" alt="">
 
 # Sworn to the End (生死与共)
 
@@ -10,7 +10,7 @@ Sworn to the End is a wuxia-inspired survivors-like roguelike that runs in the b
 
 ## How to run
 
-The game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. It uses only classic `<script>` tags and never fetches data files, so it runs straight from the disk without a web server. Any static file server also works if you prefer one.
+The game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. Direct file opening uses the procedural hero models. To load the textured animated heroes and bosses, serve the folder with a static server such as `python3 -m http.server 8000` and open `http://localhost:8000/`.
 
 The 3D view needs WebGL2. If the browser does not support it, the game uses the Classic 2D renderer.
 
@@ -137,7 +137,7 @@ Breakable jars and crates are not solid. They break when you walk into them or y
 - Clear Mind (+30% qi) in Moon Shrine
 - a stunning bell in Frostbell Monastery
 
-**Sound and music.** There are no audio files: every sound effect and all the music are synthesised in the browser with WebAudio. Settings has a sound on/off toggle and sliders for master volume, music and effects.
+**Sound and music.** After the first interaction, the Sect Hall plays the ACE-Step loading theme. Each trial streams its own ACE Music V1 Flash score from `assets/music/` and keeps playing through the boss fight. Web Audio synthesises effects, result cues and fallback music if a track fails to load. Settings has a sound on/off toggle and sliders for master volume, music and effects.
 
 **Graphics.** The game has two renderers, a 3D view built on three.js and Classic 2D, and you can switch between them in the pause menu or in Settings. The 3D view has High, Medium and Low quality, shadows, post effects, cinematic camera moments and three camera distances (Far, Near, Close). An automatic quality governor keeps the 3D view near 60 fps by lowering the render scale, anti-aliasing, post effects and shadow updates when frames run slow. It does this only while you play and never changes your saved quality choice.
 
@@ -239,6 +239,6 @@ The scripts are loaded in order by `index.html` as classic scripts. They all sha
 | `r3*.js` | The 3D renderer: core and quality governor, world and stages, heroes, masters, foes, effects, terrain models, weather, camera, post effects, lobby |
 | `hud.js`, `hall.js` | In-run HUD and overlays; the Sect Hall lobby and its pages |
 | `ranks.js`, `vows.js`, `ascent.js`, `terrain.js` | Renown ranks and Echoes, Vows, the Ascent, terrain and breakables |
-| `sound.js`, `music.js` | Synthesised sound effects and generative music |
+| `sound.js`, `music.js` | Sound effects, ACE soundtrack and procedural fallback |
 | `saves.js`, `saves.css` | The Save page: save to / load from a file, a linked save file, save codes |
 

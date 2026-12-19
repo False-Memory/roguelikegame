@@ -1,0 +1,418 @@
+{
+  "qing": {
+    "name": "Summit Master Qing",
+    "special": "Volley",
+    "body": "models/boss-qing.glb",
+    "props": [
+      {
+        "file": "models/prop-qing-jian.glb",
+        "role": "weapon",
+        "scale": 1.34,
+        "count": 1,
+        "grip": [
+          0.326,
+          0.071,
+          -0.021
+        ],
+        "support": null,
+        "tip": [
+          -0.453,
+          -0.138,
+          0.035
+        ],
+        "shaft": [
+          -0.9635231802177224,
+          -0.2585062190828036,
+          0.06926482425185168
+        ],
+        "meshToSocket": [
+          0.021091141487652364,
+          0.027495631498937943,
+          0.792974320701591,
+          -0.6082687569710226
+        ],
+        "span": 0.0,
+        "handleRadii": [
+          [
+            0.0261,
+            0.0329
+          ]
+        ]
+      },
+      {
+        "file": "models/prop-qing-spirit-sword.glb",
+        "role": "orbit",
+        "scale": 0.42,
+        "count": 7
+      }
+    ],
+    "hand": "WeaponGrip",
+    "support": "SupportGrip",
+    "head": "Crown",
+    "times": {
+      "Idle": 2.8,
+      "Running": 0.68,
+      "Charge Windup": 0.6,
+      "Charge": 0.45,
+      "Special Windup": 0.6,
+      "Special Release": 0.5,
+      "Defeat": 1.7,
+      "Guard": 2.8
+    },
+    "scale": 2.0751904557090315,
+    "ground": 0.9082998609913854
+  },
+  "chiyan": {
+    "name": "Ember Warlord Chiyan",
+    "special": "Quake",
+    "body": "models/boss-chiyan.glb",
+    "props": [
+      {
+        "file": "models/prop-chiyan-mace.glb",
+        "role": "weapon",
+        "scale": 1.62,
+        "count": 1,
+        "grip": [
+          0.019,
+          -0.035,
+          0.028
+        ],
+        "support": [
+          0.021,
+          -0.218,
+          0.046
+        ],
+        "tip": [
+          0.016,
+          0.454,
+          -0.013
+        ],
+        "shaft": [
+          -0.01087583116192761,
+          0.9951385513163754,
+          -0.09788248045734839
+        ],
+        "meshToSocket": [
+          0.04899936891770531,
+          0.00026774811943668884,
+          -0.005457672349910702,
+          0.9987838624893437
+        ],
+        "span": 0.29790826574635354,
+        "handleRadii": [
+          [
+            0.028,
+            0.0343
+          ],
+          [
+            0.0204,
+            0.0343
+          ]
+        ]
+      }
+    ],
+    "hand": "WeaponGrip",
+    "support": "SupportGrip",
+    "head": "Crown",
+    "times": {
+      "Idle": 2.8,
+      "Running": 0.68,
+      "Charge Windup": 0.6,
+      "Charge": 0.45,
+      "Special Windup": 0.8,
+      "Special Release": 0.5,
+      "Defeat": 1.7,
+      "Guard": 2.8
+    },
+    "scale": 2.0764353484090488,
+    "ground": 0.9024083351507862
+  },
+  "abbess": {
+    "name": "Moonveil Abbess",
+    "special": "Blink",
+    "body": "models/boss-abbess.glb",
+    "props": [
+      {
+        "file": "models/prop-abbess-staff.glb",
+        "role": "weapon",
+        "scale": 2.04,
+        "count": 1,
+        "grip": [
+          -0.022,
+          -0.155,
+          0.031
+        ],
+        "support": null,
+        "tip": [
+          0.076,
+          0.451,
+          -0.083
+        ],
+        "shaft": [
+          0.15695859575001014,
+          0.9705807043316953,
+          -0.18258448893368526
+        ],
+        "meshToSocket": [
+          0.09138391426300933,
+          -0.007341439606682638,
+          0.07974100606415296,
+          0.9925907794405251
+        ],
+        "span": 0.0,
+        "handleRadii": [
+          [
+            0.0196,
+            0.0277
+          ]
+        ]
+      },
+      {
+        "file": "models/prop-abbess-hat.glb",
+        "role": "hat",
+        "scale": 0.54,
+        "count": 1
+      },
+      {
+        "file": "models/prop-abbess-moon-bead.glb",
+        "role": "orbit",
+        "scale": 0.17,
+        "count": 8
+      }
+    ],
+    "hand": "WeaponGrip",
+    "support": "SupportGrip",
+    "head": "Crown",
+    "times": {
+      "Idle": 2.8,
+      "Running": 0.68,
+      "Charge Windup": 0.6,
+      "Charge": 0.45,
+      "Special Windup": 0.9,
+      "Special Release": 0.5,
+      "Defeat": 1.7,
+      "Guard": 2.8
+    },
+    "scale": 2.0573692895015263,
+    "ground": 0.9037941141241627
+  },
+  "wan": {
+    "name": "Lotus Tide Mistress Wan",
+    "special": "Whirl",
+    "body": "models/boss-wan.glb",
+    "props": [
+      {
+        "file": "models/prop-wan-oar.glb",
+        "role": "weapon",
+        "scale": 1.79,
+        "count": 1,
+        "grip": [
+          0.083,
+          0.033,
+          -0.012
+        ],
+        "support": [
+          0.287,
+          0.087,
+          -0.137
+        ],
+        "tip": [
+          -0.395,
+          -0.079,
+          0.33
+        ],
+        "shaft": [
+          -0.831739031575675,
+          -0.22016621424061986,
+          0.5096440144458794
+        ],
+        "meshToSocket": [
+          0.21516716821119383,
+          0.16695006672071622,
+          0.7508569749588038,
+          -0.6017013944654261
+        ],
+        "span": 0.4390319392709373,
+        "handleRadii": [
+          [
+            0.0135,
+            0.0243
+          ],
+          [
+            0.0149,
+            0.0231
+          ]
+        ]
+      },
+      {
+        "file": "models/prop-wan-hat.glb",
+        "role": "hat",
+        "scale": 0.53,
+        "count": 1
+      }
+    ],
+    "hand": "WeaponGrip",
+    "support": "SupportGrip",
+    "head": "Crown",
+    "times": {
+      "Idle": 2.8,
+      "Running": 0.68,
+      "Charge Windup": 0.6,
+      "Charge": 0.45,
+      "Special Windup": 1.0,
+      "Special Release": 0.5,
+      "Defeat": 1.7,
+      "Guard": 2.8
+    },
+    "scale": 2.0843834612591436,
+    "ground": 0.8906720987287201
+  },
+  "huiyan": {
+    "name": "Frostbell Abbot Huiyan",
+    "special": "Cross",
+    "body": "models/boss-huiyan.glb",
+    "props": [
+      {
+        "file": "models/prop-huiyan-spade.glb",
+        "role": "weapon",
+        "scale": 1.94,
+        "count": 1,
+        "grip": [
+          -0.137,
+          0.016,
+          -0.068
+        ],
+        "support": [
+          0.075,
+          -0.012,
+          0.018
+        ],
+        "tip": [
+          -0.482,
+          0.064,
+          -0.229
+        ],
+        "shaft": [
+          -0.9197937980746462,
+          0.12148219974570798,
+          -0.3731238992189602
+        ],
+        "meshToSocket": [
+          0.12711084992377414,
+          0.14318140134748836,
+          -0.6504627060476271,
+          0.7350103306627896
+        ],
+        "span": 0.44714369770801876,
+        "handleRadii": [
+          [
+            0.0222,
+            0.0403
+          ],
+          [
+            0.0199,
+            0.0383
+          ]
+        ]
+      },
+      {
+        "file": "models/prop-huiyan-bell.glb",
+        "role": "bell",
+        "scale": 1.04,
+        "count": 1
+      }
+    ],
+    "hand": "WeaponGrip",
+    "support": "SupportGrip",
+    "head": "Crown",
+    "times": {
+      "Idle": 2.8,
+      "Running": 0.68,
+      "Charge Windup": 0.6,
+      "Charge": 0.45,
+      "Special Windup": 1.1,
+      "Special Release": 0.5,
+      "Defeat": 2.3,
+      "Guard": 2.8
+    },
+    "scale": 2.0302508449280636,
+    "ground": 0.9559938118847501
+  },
+  "tieshan": {
+    "name": "Iron Banner Marshal Yan Tieshan",
+    "special": "Cavalry",
+    "body": "models/boss-tieshan.glb",
+    "props": [
+      {
+        "file": "models/prop-tieshan-glaive.glb",
+        "role": "weapon",
+        "scale": 1.93,
+        "count": 1,
+        "grip": [
+          0.024,
+          0.037,
+          -0.028
+        ],
+        "support": [
+          -0.082,
+          -0.136,
+          0.076
+        ],
+        "tip": [
+          0.175,
+          0.489,
+          -0.262
+        ],
+        "shaft": [
+          0.46492569634130476,
+          0.7587938251608087,
+          -0.45615351339146876
+        ],
+        "meshToSocket": [
+          0.17646862301854277,
+          -0.2254982036062606,
+          0.2991018430393485,
+          0.9102458309439015
+        ],
+        "span": 0.44002730244838223,
+        "handleRadii": [
+          [
+            0.0063,
+            0.0339
+          ],
+          [
+            0.013,
+            0.0233
+          ]
+        ]
+      },
+      {
+        "file": "models/prop-tieshan-banner.glb",
+        "role": "banner",
+        "scale": 1.57,
+        "count": 1
+      },
+      {
+        "file": "models/prop-tieshan-drum.glb",
+        "role": "drum",
+        "scale": 0.69,
+        "count": 1
+      }
+    ],
+    "hand": "WeaponGrip",
+    "support": "SupportGrip",
+    "head": "Crown",
+    "times": {
+      "Idle": 2.8,
+      "Running": 0.68,
+      "Charge Windup": 0.6,
+      "Charge": 0.45,
+      "Special Windup": 1.3,
+      "Special Release": 0.5,
+      "Defeat": 1.7,
+      "Guard": 2.8
+    },
+    "scale": 2.0792964631021236,
+    "ground": 0.9052985571469648
+  }
+}

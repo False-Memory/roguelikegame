@@ -14,6 +14,40 @@ const r3x2={g:null,hush:null,echo:null,uTime:{value:0},on:false}
 
 function r3x2H(i,s){const v=Math.sin(i*127.1+s*311.7)*43758.5453;return v-Math.floor(v)}
 
+// High Mountain. Each of the seven strings lifts a broken ridge from the
+// moving wavefront. The trailing echoes carry successively lower peaks.
+function r3x2Mountain(f,u,r,a){
+ const A=r3vA,S=r3vS,sp=f.x*.013,step=r3x2Tau/7
+ const lift=Math.min(1,u*6)*(1-u*u),height=Math.min(88,f.r*.32)*lift*(.35+.65*(f.c||0))
+ const n=r3vQm<.6?4:8,alpha=a*Math.min(1,u*9)
+ for(let j=0;j<7;j++){
+  const angle=sp+j*step,h=height*(.65+.45*r3x2H(j,7))
+  let px,pz,py
+  for(let i=0;i<=n;i++){
+   const t=i/n-.5,b=angle+t*step,range=r*(.94+.04*Math.cos(t*r3x2Tau))
+   const x=f.x+Math.cos(b)*range,z=f.y+Math.sin(b)*range
+   const y=4+h*(1-2*Math.abs(t))*(i===n/2?1:.55+.48*r3x2H(j*n+i,4))
+   if(i){
+    // Ink face in normal blend to keep the snow line crisp on the light stages.
+    r3vC(i<=n/2?'#173575':'#126999')
+    r3vQ(S,px,2,pz,alpha*.31,px,py,pz,alpha*1.12,x,2,z,alpha*.31,x,y,z,alpha*1.12)
+    r3vC('#3ac6ff')
+    r3vQ(A,px,2,pz,0,px,py,pz,alpha*.5,x,2,z,0,x,y,z,alpha*.5)
+   }
+   r3vPX[i]=px=x;r3vPZ[i]=pz=z;r3vPY[i]=py=y
+  }
+  r3vC('#132e65');r3vStrip(S,n+1,8.5,1,false,alpha*.69,alpha)
+  r3vC('#a0ffff');r3vStrip(A,n+1,3.3,1,false,alpha*.6,alpha)
+  const tx=r3vPX[n/2],ty=r3vPY[n/2],tz=r3vPZ[n/2]
+  r3vC('#ffda85');r3vGlowBill(A,tx,ty,tz,14,alpha*.84)
+  r3vLine(A,tx,ty-6,tz,tx,ty+12,tz,3,2,false,alpha,0)
+  // The strings bow inwards as the ridge rises.
+  const len=step*.46
+  r3vC('#75baff');r3vArc(A,f.x,f.y,4,r*.79,angle-len,angle+len,3,4,0,alpha,7)
+  r3vC('#ffcc74');r3vArc(A,f.x,f.y,3,r*1.045,angle-len,angle+len,2,0,alpha,0,7)
+ }
+}
+
 // ---- vfx looks (drawn inside r3artfx's frame) ----
 function r3x2Looks(){
  // One sharp ring racing out to r (or contracting: inv), seven radial strings standing on it, a short sound wall.
@@ -33,6 +67,7 @@ function r3x2Looks(){
    const q=Math.sin(u*40+i)*3*k
    r3vLine(A,x,2,z,x+q*sb,16+10*k,z-q*cb,2,2,false,.8*k*a,.8*k*a)
   }
+  if(!gold&&!f.inv&&p.awake?.chord)r3x2Mountain(f,u,r,k*a)
   if(!f.echo&&u<.3)r3vFlash(f.x,46,f.y,col,(gold?2.2:1.2)*(1-u/.3)*Math.min(1,f.c||1))
  }
  // The dome shatters: a fading shell, a white ring and twelve pale shards flying outward and falling.
@@ -55,6 +90,19 @@ function r3x2Looks(){
    r3vC('#ffffff')
    r3vLine(A,lx,h,lz,tx,h+hl,tz,2.2,0,false,k,k)
    r3vLine(A,tx,h+hl,tz,rx,h,rz,2.2,0,false,k,k)
+  }
+  if(!f.big&&p.awake?.hush){
+   // Eight bright seams of the canopy uncurl into the outgoing notes.
+   for(let i=0;i<8;i++){
+    const b=i*r3x2Tau/8+sp
+    for(let j=0;j<=10;j++){
+     const t=j/10,az=b+(1-t)*(.46+.38*u),d=R*(.48+.56*t+.35*u)
+     r3vPX[j]=f.x+Math.cos(az)*d;r3vPZ[j]=f.y+Math.sin(az)*d
+     r3vPY[j]=4+R*(.42-.40*t*t)*k
+    }
+    r3vC('#6148ff');r3vStrip(S,11,11,4,false,.22*k,.7*k)
+    r3vC('#82f5ff');r3vStrip(A,11,4,4,false,.2*k,k)
+   }
   }
   if(u<.25)r3vFlash(f.x,50,f.y,col,(f.big?2.4:1.8)*(1-u/.25))
  }
@@ -88,6 +136,7 @@ void main(){
  gl_Position=projectionMatrix*mv;
 }`
 const r3x2DomeFrag=`
+uniform float uThunder;
 uniform float uTime;uniform float uA;uniform float uR;uniform float uFull;uniform vec3 uCol;uniform vec3 uRim;
 varying vec3 vN;varying vec3 vV;varying vec3 vP;
 void main(){
@@ -103,9 +152,30 @@ void main(){
  float rim=1.-smoothstep(0.,.07,vP.y);
  float pulse=.5+.5*sin(uTime*5.);
  float a=uA*(.025+.035*uR+fr*(.2+.3*uR)+rp*.15*uR+base*.2*uR+rim*(.35+.4*uR))+uFull*(fr*.15+rim*.25)*pulse*uA;
- if(a<.003)discard;
- vec3 col=mix(uCol,uRim,clamp(fr*.8+rp*.5+base*.4+rim,0.,1.));
- gl_FragColor=vec4(col*a,1.);
+ vec3 col=mix(uCol,uRim,clamp(fr*.8+rp*.5+base*.4+rim,0.,1.))*a;
+ float ink=0.;
+ if(uThunder>0. && d>.22){
+  // Eight interlocking petals etched into the shell. The light chases
+  // the scalloped edge while the middle stays transparent over the hero.
+  float az=atan(vP.z,vP.x);
+  float angle=az-uTime*.19+vP.y*.52;
+  float lobe=abs(sin(4.*angle));
+  float petal=vP.y-.23-.55*lobe;
+  float inner=petal-.13*(1.-lobe);
+  float line=1.-smoothstep(.005,.043,abs(petal));
+  float stitch=1.-smoothstep(.001,.016,abs(inner));
+  float bright=pow(.5+.5*cos(2.*az-uTime*2.8),4.);
+  float jewel=1.-smoothstep(.0,.085,abs(vP.y-.23)+lobe*.24);
+  float gleam=exp(-abs(petal)*11.)*.32;
+  float vein=abs(cos(4.*angle));
+  float spine=(1.-smoothstep(.01,.045,vein))*smoothstep(.22,.69,vP.y)*(1.-smoothstep(.69,.80,vP.y));
+  vec3 etch=vec3(.09,.55,1.)*(gleam+line*.78)+vec3(.78,.64,1.)*stitch*.57;
+  etch+=vec3(1.,.74,.2)*(jewel+.58*spine)+vec3(.35,.11,.78)*base*.5;
+  ink=(.55*(1.-smoothstep(.033,.112,abs(petal)))+.17*base+.12*rp)*uThunder*uA;
+  col+=etch*(.74+.48*bright)*uThunder*uA;
+ }
+ if(a<.003&&uThunder<=0.)discard;
+ gl_FragColor=vec4(col,ink);
 }`
 // ---- aura disc under her: Quiet Mind ring, Held Chord track + charge arc (gold and pulsing when full) ----
 const r3x2AuraVert=`
@@ -168,8 +238,12 @@ function r3x2Add(mesh,order){
  return mesh
 }
 function r3x2MakeDome(geo,col,rim){
- return r3x2Add(new THREE.Mesh(geo,r3x2Mat(r3x2DomeVert,r3x2DomeFrag,{uTime:r3x2.uTime,uA:{value:0},uR:{value:0},uFull:{value:0},
-  uCol:{value:new THREE.Color(col)},uRim:{value:new THREE.Color(rim)}},THREE.DoubleSide)),6)
+ const mat=r3x2Mat(r3x2DomeVert,r3x2DomeFrag,{uTime:r3x2.uTime,uA:{value:0},uR:{value:0},uFull:{value:0},
+  uThunder:{value:0},uCol:{value:new THREE.Color(col)},uRim:{value:new THREE.Color(rim)}},THREE.DoubleSide)
+ // Zero alpha yields the original additive light. The awakened petals
+ // also absorb a little light to hold their shape over snow and sand.
+ mat.blending=THREE.NormalBlending;mat.premultipliedAlpha=true
+ return r3x2Add(new THREE.Mesh(geo,mat),6)
 }
 function r3x2Hide(){
  r3x2.on=false
@@ -195,6 +269,7 @@ function r3x2Dome(mesh,w){
  mesh.visible=true
  mesh.position.set(w.x,0,w.y);mesh.scale.set(R,R*r3x2DomeH,R)
  u.uA.value=Math.min(1,r*3);u.uR.value=r;u.uFull.value=r>=1?1:0
+ u.uThunder.value=mesh===r3x2.hush&&p.awake?.hush?r:0
 }
 function r3x2Frame(dt,t){
  if(!r3x2.g)return

@@ -194,6 +194,14 @@ function r3hFlat(g){
 function r3hModel(heroIndex,opts){
  opts=opts||{}
  const hi=Math.max(0,Math.min(r3hTop(),heroIndex|0))
+ if(!opts.dark&&r3ClipReady(hi)&&!r3hArtBad[hi]){
+  try{
+   const model=r3hAdopt(r3ClipModel(hi,opts),hi,opts,true)
+   model.userData.poseSelf(0,'idle',0)
+   if(!r3hBroken(model))return model
+   model.dispose()
+  }catch(error){r3hArtFail(hi,error)}
+ }else if(!opts.dark)r3ClipRequest(hi)
  const art=typeof r3Art!=='undefined'&&r3Art&&r3Art.heroes?r3Art.heroes[hi]:null
  if(typeof art==='function'&&!r3hArtBad[hi]){
   let m=null
@@ -672,7 +680,7 @@ function r3hFree(m){if(m&&m.userData&&m.userData.dispose)m.userData.dispose()}
 
 // ---------- in-run layer ----------
 const r3hH={model:null,hero:-1,box:null,halo:null,haloX:null,blob:null,ward:null,wardMat:null,pop:0,wardWas:false,
- motes:[],ghosts:[],ghostT:0,lastHp:null,flashT:0,yaw:0,yawSet:false,overT:0,lastReal:0,lastStage:-1,wT:null}
+ motes:[],ghosts:[],ghostT:0,lastHp:null,flashT:0,yaw:0,yawSet:false,overT:0,lastReal:0,lastStage:-1,strikeTime:0}
 
 // Generic afterimage for any non-skinned model: a single-material copy sharing the model's geometries.
 // (Object3D.clone JSON-copies userData, so every node's userData is parked while cloning.)
@@ -794,7 +802,7 @@ function r3hBuild(){
   r3Scene.add(gh.g);ghosts.push(gh)
  }
  Object.assign(r3hH,{model,hero:hi,box,halo,haloX,blob,ward,wardMat,motes,ghosts,pop:0,wardWas:false,ghostT:0,lastHp:null,
-  flashT:0,yawSet:false,overT:0,lastReal:r3PaceClock(),wT:null,atkT:0})
+  flashT:0,yawSet:false,overT:0,lastReal:r3PaceClock(),strikeTime:0,atkT:0})
 }
 function r3hTear(){
  const H=r3hH
@@ -840,7 +848,7 @@ function r3hFrame(dt,t){
  const H=r3hH
  r3hAutoPose(dt,t)
  if(!H.box||typeof p==='undefined'||!p){if(H.box)H.box.visible=false;return}
- if(H.hero!==chosen){r3hTear();r3hBuild()}
+ if(H.hero!==chosen||(!H.model.userData.clipHero&&!r3hArtBad[chosen]&&r3ClipReady(chosen))){r3hTear();r3hBuild()}
  const box=H.box,model=H.model,ud=model.userData
  box.visible=true
  box.position.set(p.x,0,p.y)
@@ -857,24 +865,20 @@ function r3hFrame(dt,t){
  model.rotation.y=H.yaw
  // hurt flash on the rising edge of damage
  // (shown for at least one rendered frame, then ~80 ms; blended onto the colours, never replacing them)
- if(H.lastHp!==null&&p.hp<H.lastHp)H.flashT=.085+(dt||0)
+ const hit=H.lastHp!==null&&p.hp<H.lastHp
+ if(hit)H.flashT=.085+(dt||0)
  H.lastHp=p.hp
  const shim=p.inv>0&&!over?(.5+.5*Math.sin(t*38))*Math.min(1,p.inv*4):0
  // pose
  let mode=p.dash>0?'dash':p.moving?'run':'idle',pt=t,pdt=dt
  if(over){H.overT+=real;mode=typeof boss!=='undefined'&&boss&&(boss.dead||boss.hp<=0)?'victory':'defeat';pt=t+H.overT;pdt=real}
  else H.overT=0
- // strike when the signature weapon fires (its cooldown timer jumps back up); models without strike()
- // get the 'attack' mode for the strike's duration instead
- const wid=heroes[H.hero]&&heroes[H.hero].weaponId,ws=typeof artRun!=='undefined'&&artRun&&artRun.ws&&wid?artRun.ws[wid]:null
- let fire=0
- if(ws&&typeof ws.t==='number'){
-  if(H.wT!==null&&ws.t>H.wT+.04&&!over&&dt>0)fire=Math.min(.34,Math.max(.18,ws.t*.6))
-  H.wT=ws.t
- }
+ const fire=!over&&p.dash<=0?H.strikeTime:0
+ H.strikeTime=0
  H.atkT=Math.max(0,H.atkT-(dt||0))
  try{
-  if(fire){if(typeof ud.strike==='function')ud.strike(fire);else H.atkT=fire}
+  if(hit&&!over&&p.dash<=0&&ud.hurt)ud.hurt()
+  else if(fire){if(typeof ud.strike==='function')ud.strike(fire,p.moving);else H.atkT=fire}
   if(H.atkT>0&&mode!=='dash'&&!over)mode='attack'
   ud.fx(H.flashT>0?Math.min(1,H.flashT/.03):0,shim)
   ud.poseSelf(pt,mode,pdt)
@@ -944,6 +948,14 @@ function r3hFrame(dt,t){
 }
 
 if(window.THREE&&typeof r3Layer==='function'){
+ gameOn('fire',id=>{
+  const H=r3hH
+  if(!H.model||state!=='running'||id!==heroes[H.hero]?.weaponId)return
+  const cooldown=artRun?.ws[id]?.t||0
+  H.strikeTime=H.model.userData.clipHero
+   ?Math.min(.56,Math.max(.36,cooldown*.65))
+   :Math.min(.34,Math.max(.18,cooldown*.6))
+ })
  r3Native.hero=true
  r3Layer({name:'heroes',order:30,
   init(){

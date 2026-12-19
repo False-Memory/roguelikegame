@@ -22,3 +22,11 @@ trials/godot/out/
 *.pck
 *.wasm
 *.exe
+
+# Local Clerk configuration and player data
+.env
+.env.*
+.clerk/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

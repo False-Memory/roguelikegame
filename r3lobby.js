@@ -232,7 +232,13 @@ function r3lDress(i){
 }
 function r3lSetHero(i){
  const s=r3lS
- if(s.cur===i&&s.model)return true
+ if(s.cur===i&&s.model){
+  if(s.model.inner.userData.clipHero||r3hArtBad[i]||!r3ClipReady(i))return true
+  s.turn.remove(s.model.obj)
+  s.model.dispose?.()
+  s.models.delete(i)
+  s.model=null
+ }
  const entry=r3lModel(i)
  if(!entry)return false
  if(s.model)s.turn.remove(s.model.obj)
@@ -352,6 +358,8 @@ function r3lSize(){
 function r3lDraw(dt){
  const s=r3lS,cfg=s.cfg
  if(!r3lSize())return
+ r3lSetHero(chosen)
+ if(!s.model)return
  s.t+=dt
  const t=s.t
  // Turntable: a slow sway (courtyard) or spin (wanderers); a drag takes over and its momentum fades out.
