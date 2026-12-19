@@ -73,12 +73,65 @@ function r3x1Burst(f,k,u){
  }
  r3vC('#e9c8ff');r3vGlowBill(A,x,18,z,16+16*k,.7*k)
 }
+// Shrike's Larder: obsidian barbs erupt outwards, then hook back over
+// the pinned target. Each barb has a violet-lit edge and a shorter spur.
+function r3x1Cage(e,grow,alpha){
+ const x=e.x,z=e.y,R=Math.max(10,e.r),n=r3vQm<.6?4:6,segments=r3vQm<.6?4:7
+ const pulse=.7+.25*Math.cos(time*7+x)
+ r3vC('#4e124a');r3vGlowFlat(r3vS,x,z,1.2,R*1.68,.66*alpha)
+ for(let i=0;i<n;i++){
+  const a=i*r3x1Tau/n+.46+x*.04,c=Math.cos(a),s=Math.sin(a)
+  const h=R*grow*(i%2?1.98:2.85),w=R*.27*grow
+  let px,py,pz,lx,ly,lz
+  for(let j=0;j<=segments;j++){
+   const u=j/segments,bend=Math.sin(u*Math.PI),d=R*(.85+.75*bend-.15*u)
+   const twist=w*(1.1*Math.sin(u*5+1.2)-.55*u)
+   const bx=x+d*c-twist*s,by=1+u*h,bz=z+d*s+twist*c
+   const thick=w*(1-u)*(.9+1.2*bend)
+   const qx=bx+s*thick,qy=by+thick*.35,qz=bz-c*thick
+   if(j){
+    r3vC('#231034')
+    r3vQ(r3vS,px,py,pz,alpha,lx,ly,lz,alpha,bx,by,bz,alpha,qx,qy,qz,alpha)
+    r3vC('#b34dde')
+    r3vT(r3vS,px,py,pz,alpha,lx,ly,lz,.15*alpha,bx,by,bz,alpha)
+    if(j===Math.ceil(segments*.57)){
+     r3vC('#591a70')
+     r3vT(r3vS,lx,ly,lz,alpha,bx,by,bz,alpha,bx+c*R*.58,by-h*.22,bz+s*R*.58,alpha)
+    }
+   }
+   r3vPX[j]=px=bx;r3vPY[j]=py=by;r3vPZ[j]=pz=bz;lx=qx;ly=qy;lz=qz
+  }
+  r3vC('#ff4992');r3vStrip(r3vA,segments+1,1.9,1,false,alpha*.25,alpha)
+  r3vC('#f764d5');r3vGlowBill(r3vA,px,py,pz,w*1.62,alpha*pulse)
+ }
+}
+// Serrated afterimage of the leaping dart, with the crossbar toward the tip.
+function r3x1Leap(s){
+ const c=Math.cos(s.a),sn=Math.sin(s.a),x=s.x,z=s.y,d=Math.min(1,s.age*18)
+ const al=Math.min(1,s.life*8)
+ for(let side=-1;side<=1;side+=2){
+  const tx=x-c*57*d-sn*side*8,tz=z-sn*57*d+c*side*8
+  const mx=x-c*16*d-sn*side*13,mz=z-sn*16*d+c*side*13
+  r3vC('#371848');r3vT(r3vS,x+c*18,24,z+sn*18,al,x-c*4,24,z-sn*4,al,mx,24,mz,al)
+  r3vC('#e371ff');r3vLine(r3vA,mx,24,mz,x+c*18,24,z+sn*18,2.7,2,true,al,al)
+  r3vC('#ff437f');r3vT(r3vA,x,24,z,al,mx,24,mz,al*.2,tx,24,tz,0)
+ }
+}
 function r3x1PinFx(f,k){
  const e=f.foe
  if(!e||!(e.hp>0)){f.life=0;return}
  f.x=e.x;f.y=e.y
  const fade=Math.min(1,f.life/.2),R=e.r,ring=R+9,rot=time*1.5,x=e.x,z=e.y
  r3vC('#07060a');r3vGlowFlat(r3vD,x,z+R*.2,1.2,R*1.15,.55*fade)
+ if(p.weapons.thorn&&p.awake?.thorn){
+  const growth=r3x1PinH(f)/Math.max(22,R*2.5)
+  r3vC('#b061ff');r3vArc(r3vA,x,z,2,R*1.25,0,r3x1Tau,2,0,.68*fade,.68*fade,20)
+  r3x1Cage(e,growth,fade)
+  r3x1PinTop(e,r3x1PinH(f))
+  r3vC('#ff4d94');r3vGlowBill(r3vA,r3x1Tx,r3x1Ty,r3x1Tz,16*growth,fade)
+  r3vC('#fff2ff');r3vGlowBill(r3vA,r3x1Tx,r3x1Ty,r3x1Tz,5*growth,fade)
+  return
+ }
  r3vC('#b9a2ff');r3vRing(r3vA,x,z,2,R*.95,2.2,.8*fade)
  r3vC('#c9b8ff')
  for(let i=0;i<4;i++){
@@ -98,15 +151,16 @@ if(typeof r3vLooks==='object'){
 // ---- beam: fan mesh whose shape comes from uniforms (angle, half, radius) ----
 const r3x1BeamVS=`
 uniform float uA,uHalf,uR;
-varying vec2 vS;varying float vD;
+varying vec2 vS,vFan;varying float vD;
 void main(){
  float an=uA+position.x*uHalf,d=position.y*uR;
  vS=position.xy;vD=d;
+ vFan=position.y*vec2(cos(position.x*uHalf),sin(position.x*uHalf));
  gl_Position=projectionMatrix*modelViewMatrix*vec4(cos(an)*d,0.,sin(an)*d,1.);
 }`
 const r3x1BeamFS=`
-uniform vec3 uIn,uMid,uEdge;uniform float uAl,uFl,uT,uHalf;
-varying vec2 vS;varying float vD;
+uniform vec3 uIn,uMid,uEdge;uniform float uAl,uFl,uT,uHalf,uSun;
+varying vec2 vS,vFan;varying float vD;
 float r3x1h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 void main(){
  float r=vS.y,e=abs(vS.x),fl=1.+2.5*uFl;
@@ -118,9 +172,38 @@ void main(){
  float rim=smoothstep(.9,.985,r)*(1.-smoothstep(.985,1.,r));
  vec2 g=vec2(vS.x*uHalf*vD/13.,vD/13.-uT*1.4);
  vec2 c=floor(g),f=fract(g)-.5,o=vec2(r3x1h(c+3.1),r3x1h(c+7.7))-.5;
- float m=step(.82,r3x1h(c))*smoothstep(.17,.03,length(f-o*.6))*(1.-r)*smoothstep(.05,.15,r);
+ float m=step(.82,r3x1h(c))*(1.-smoothstep(.03,.17,length(f-o*.6)))*(1.-r)*smoothstep(.05,.15,r);
  vec3 outc=col*body*ray*uAl*fl+uEdge*(edge*(.5+.4*uFl)+rim*(.4+.4*uFl))*min(1.,uAl*2.6)+vec3(1.,.96,.86)*m*.85;
- gl_FragColor=vec4(outc,1.);
+ // Premultiplied output. Zero coverage retains the original additive
+ // beam. Dawn's red lacquer masks bright ground under the gold details.
+ float coverage=0.;
+ if(uSun>.5){
+  float angle=atan(vFan.y,max(.0001,vFan.x));
+  vec2 p=vFan-vec2(.34,0.);
+  float d=length(p),aa=clamp(fwidth(d),.002,.018);
+  float disc=1.-smoothstep(.103-aa,.103+aa,d);
+  float ring=1.-smoothstep(.003,.003+aa,abs(d-.129));
+  float halo=exp(-16.*abs(d-.09));
+  float rayA=sin(angle*17.+uT*1.3+.3*sin(9.*r-uT));
+  float rayB=sin(angle*64.-uT*.86);
+  float gold=pow(.5+.5*rayA,5.)+.52*pow(.5+.5*rayB,12.);
+  float reach=smoothstep(.09,.46,r)*(1.-smoothstep(.5,.99,r));
+  float tide=.16+.75*fract(uT*.42);
+  float front=(1.-smoothstep(.002,.017,abs(r-tide)))*sin(3.14159*fract(uT*.42));
+  // Segmented gold filigree just inside the range limit.
+  float tooth=1.-abs(sin(angle*17.));
+  float points=1.-smoothstep(.0,.014,abs(r-.953)+.062*(1.-tooth));
+  float trim=1.-smoothstep(.002,.008,abs(r-.96+.103*tooth));
+  coverage=min(.86,.25*body+.19*reach+.61*disc+.34*rim+.18*trim);
+  vec3 sun=mix(vec3(1.,.045,.0),vec3(1.,.88,.26),smoothstep(-.07,.10,p.x));
+  float haloArc=1.-smoothstep(.001,.003+aa,abs(d-.18));
+  float feathers=sin(8.*angle+uT*.3);
+  float veil=1.-smoothstep(.003,.016,abs(r-.71+.055*feathers));
+  outc=outc*.76*(1.-disc)+disc*sun+vec3(1.,.65,.18)*(halo*.56+ring+.71*trim+.33*front+points);
+  outc+=vec3(1.,.58,.06)*(.38*haloArc+.24*veil*gold);
+  outc+=vec3(1.,.34,.032)*(reach*(.19+.48*gold)+body*.28*(1.-disc))*(1.+uFl);
+ }
+ gl_FragColor=vec4(outc,coverage);
 }`
 function r3x1BeamGeo(){
  const NA=40,NR=10,pos=new Float32Array((NA+1)*(NR+1)*3),idx=[]
@@ -135,8 +218,8 @@ function r3x1BeamGeo(){
 }
 function r3x1BeamMesh(geo,inner,mid,edge){
  const mat=new THREE.ShaderMaterial({vertexShader:r3x1BeamVS,fragmentShader:r3x1BeamFS,transparent:true,depthWrite:false,
-  blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false,
-  uniforms:{uA:{value:0},uHalf:{value:.5},uR:{value:100},uIn:{value:new THREE.Color(inner)},uMid:{value:new THREE.Color(mid)},
+  premultipliedAlpha:true,side:THREE.DoubleSide,fog:false,
+  uniforms:{uSun:{value:0},uA:{value:0},uHalf:{value:.5},uR:{value:100},uIn:{value:new THREE.Color(inner)},uMid:{value:new THREE.Color(mid)},
    uEdge:{value:new THREE.Color(edge)},uAl:{value:.3},uFl:{value:0},uT:{value:0}}})
  mat.forceSinglePass=true
  const m=new THREE.Mesh(geo,mat)
@@ -221,6 +304,7 @@ function r3x1Up(m,n){
 }
 function r3x1SetBeam(m,w,al,t){
  const u=m.material.uniforms
+ u.uSun.value=m===r3x1BeamL&&p.awake?.lantern?1:0
  u.uA.value=w.a;u.uHalf.value=w.half;u.uR.value=w.r;u.uAl.value=al;u.uT.value=t
  u.uFl.value=w.flash>0?w.flash/.3:0
  m.position.set(p.x,1.4,p.y);m.visible=true
@@ -261,6 +345,15 @@ function r3x1Frame(dt,t){
   K.m.compose(K.p,K.q,K.s);r3x1Pin.setMatrixAt(np++,K.m)
  }
  r3x1Up(r3x1Pin,np)
+ if(ar.shots&&p.awake?.thorn&&r3vA){
+  const a0=r3vA.n,s0=r3vS.n
+  for(let i=0;i<ar.shots.length;i++){
+   const s=ar.shots[i]
+   if(s.src==='thorn'&&s.fresh&&artVisible(s.x,s.y,80))r3x1Leap(s)
+  }
+  if(r3vA.n!==a0)r3vFinish(r3vA)
+  if(r3vS.n!==s0)r3vFinish(r3vS)
+ }
  // briar: one small violet thorn per stack over each riddled foe (translation + scale only: written directly)
  let nm=0
  if(p.fused.briar){

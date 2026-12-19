@@ -33,15 +33,49 @@ function r3x0Arc(f,t,h0,h1,lift){
  r3x0Ax=f.x+(f.x2-f.x)*t;r3x0Az=f.y+(f.y2-f.y)*t;r3x0Ay=h0+(h1-h0)*t+Math.sin(Math.PI*t)*lift
 }
 // A thread of sword light: wide soft glow + thin bright core (camera-facing, a faint shimmer), and its trace on the ground.
-function r3x0Thread(x0,y0,z0,x1,y1,z1,glow,core,fl,ph,t,al){
+function r3x0Thread(x0,y0,z0,x1,y1,z1,glow,core,fl,ph,t,al,stitched){
  const A=r3vA,n=6
  for(let i=0;i<n;i++){
   const u=i/(n-1),w=Math.sin(Math.PI*u)*1.3*Math.sin(t*13+ph+u*9)
   r3vPX[i]=x0+(x1-x0)*u;r3vPY[i]=y0+(y1-y0)*u+w;r3vPZ[i]=z0+(z1-z0)*u
  }
+ if(stitched){r3vC('#043e49');r3vStrip(r3vS,n,5,0,false,.92,.92)}
  r3vC(glow);r3vStrip(A,n,7+4*fl,1,false,(.32+.3*fl)*al,(.32+.3*fl)*al)
  r3vC(core);r3vStrip(r3vS,n,1.7+.9*fl,0,false,.9*al,.9*al)
  r3vC(glow);r3vLine(A,x0,1.3,z0,x1,1.3,z1,6,1,true,(.1+.1*fl)*al,(.1+.1*fl)*al)
+ if(stitched)r3x0Stitch(x0,y0,z0,x1,y1,z1,t,ph,fl)
+}
+// Heaven-Stitching Needle: a gold shuttle sews a loose helix around the taut
+// cutting line. Endpoints stay attached to the same pins as the combat test.
+function r3x0Stitch(x,y,z,tx,ty,tz,t,phase,flash){
+ const dx=tx-x,dy=ty-y,dz=tz-z,d=Math.hypot(dx,dz)
+ if(d<15)return
+ const n=r3vQm<.6?12:26,r=Math.min(8,d*.063),a=phase+t*4
+ for(let i=0;i<=n;i++){
+  const u=i/n,w=Math.sin(u*Math.PI)*r,b=u*4*Math.PI-a,bend=w*Math.sin(b)/d
+  r3vPX[i]=x+u*dx-dz*bend;r3vPY[i]=y+u*dy+w*Math.cos(b);r3vPZ[i]=z+u*dz+dx*bend
+ }
+ r3vC('#8d5118');r3vStrip(r3vS,n+1,2.6,1,false,.84,.84)
+ r3vC('#ffd989');r3vStrip(r3vA,n+1,1.55,1,false,.86,.86)
+ const u=(t*.74+phase)%1,h=y+u*dy,w=3+flash*1.7,len=Math.min(d*.15,13)
+ const px=x+u*dx,pz=z+u*dz,nx=dx/d,nz=dz/d
+ r3vC('#45fff1');r3vGlowBill(r3vA,px,h,pz,14+flash*9,.45)
+ r3vC('#ffef9e');r3vQ(r3vA,px-nx*len,h,pz-nz*len,.2,
+  px-nz*w,h+2,pz+nx*w,1,px+nz*w,h-2,pz-nx*w,1,px+nx*len,h,pz+nz*len,.8)
+}
+// A split jade-and-gold seal floats under each awakened needle.
+function r3x0Seal(x,z,alpha,t){
+ for(let i=0;i<3;i++){
+  const b=t*.92+i*r3x0Tau/3,c=Math.cos(b),s=Math.sin(b)
+  r3vC('#075253');r3vArc(r3vS,x,z,2,22,b+.14,b+1.98,5,0,alpha*.86,alpha*.86,9)
+  r3vC('#63ffdf');r3vArc(r3vA,x,z,2.3,22,b+.14,b+1.98,2.5,0,alpha,alpha*.4,9)
+  r3vC('#ffcb68');r3vQ(r3vS,x+c*16,2,z+s*16,alpha,x+c*22-s*3,3,z+s*22+c*3,alpha,
+   x+c*22+s*3,3,z+s*22-c*3,alpha,x+c*30,4,z+s*30,alpha)
+ }
+ r3vC('#69e7dc');r3vLine(r3vA,x,17,z,x,72,z,13,2,false,.61*alpha,0)
+ r3vC('#ffdc78')
+ r3vLine(r3vA,x-8,47,z,x+8,47,z,1.5,0,false,.7*alpha,.7*alpha)
+ r3vLine(r3vA,x,42,z,x,62,z,2.4,2,false,alpha,0)
 }
 // Ground mark of a standing needle: dark contact shadow, soft glow, thin ring, a glint on the pommel.
 function r3x0PinDeco(x,z,a,warm,s,t){
@@ -83,6 +117,64 @@ function r3x0Swirl(x,z,r,al,col,t){
   r3vStrip(A,n,6,4,true,.05*al,.55*al)
  }
 }
+// Two folded halves catch the light separately as each blossom turns.
+function r3x0Petal(x,y,z,a,size,tilt,alpha){
+ const dx=Math.cos(a)*size,dz=Math.sin(a)*size
+ const w=Math.cos(tilt)*.51,h=Math.sin(tilt)*size*.52
+ for(let side=-1;side<=1;side+=2){
+  r3vC(side<0?'#e63e79':'#ff9ca8')
+  r3vQ(r3vS,x-dx,y,z-dz,alpha,x+dx*.24-dz*w*side,y+h*side,z+dz*.24+dx*w*side,alpha,
+   x+dx*.56,y+size*.22,z+dz*.56,alpha,x+dx*.93-dz*w*side*.58,y+size*.26+h*side*.58,z+dz*.93+dx*w*side*.58,alpha)
+ }
+ r3vC('#ffe7bf')
+ r3vLine(r3vA,x-dx*.82,y,z-dz*.82,x+dx*.58,y+size*.22,z+dz*.58,1.7,2,false,alpha,.16*alpha)
+}
+// Blossoms After Rain. Eight curling silk streamers wind under the parasol
+// and unfurl in the eight launch directions when the canopy closes.
+function r3x0Bloom(x,z,r,alpha,rot,u){
+ const snap=u>=0,n=r3vQm<.6?8:16
+ for(let j=0;j<8;j++){
+  const base=j*Math.PI/4,turn=snap?base+(1-u)*.39:base+rot*.42
+  let px,py,pz
+  for(let i=0;i<=n;i++){
+   const s=i/n,a=turn+(s-1)*(snap?1-u*.7:1.22)
+   const d=r*(snap?.14+.56*s+u*(.27+.24*s):.45+.5*s)
+   px=x+Math.cos(a)*d;pz=z+Math.sin(a)*d
+   py=snap?9+s*55*Math.sin(u*Math.PI):12+19*(1-s)+8*Math.sin(rot+j*2+s*4)
+   r3vPX[i]=px;r3vPY[i]=py;r3vPZ[i]=pz
+  }
+  r3vC('#b5235e');r3vStrip(r3vS,n+1,snap?13:7,4,true,.08*alpha,.82*alpha)
+  r3vC(j%2?'#ffe6ab':'#ff6b9f');r3vStrip(r3vA,n+1,snap?6:2.8,1,true,.16*alpha,.94*alpha)
+  r3x0Petal(px,py,pz,turn+1.05,(snap?14:9)*(j%2?.8:1),Math.sin(j+rot)*1.24,alpha)
+  if(r3vQm>=.6){
+   const k=(n*.61)|0
+   r3x0Petal(r3vPX[k],r3vPY[k]+10,r3vPZ[k],turn+.6,6,j+rot,.91*alpha)
+  }
+ }
+}
+// Gold piping and alternating silk pendants. The canopy's own matrix
+// keeps each hanging cord on its rib while the paper spins and tilts.
+function r3x0Fringe(rot,alpha){
+ const K=r3x0K,v=K.d,A=r3vA
+ for(let i=0;i<10;i++){
+  for(let j=0;j<=4;j++){
+   const a=(i+j*.25)*r3x0Tau/10,r=1-.12*Math.sin(j*Math.PI*.25)
+   v.set(Math.cos(a)*r,-.01,Math.sin(a)*r).applyMatrix4(K.m)
+   r3vPX[j]=v.x;r3vPY[j]=v.y;r3vPZ[j]=v.z
+  }
+  r3vC('#8b381e');r3vStrip(r3vS,5,2.9,0,true,alpha,.88*alpha)
+  r3vC('#ffda79');r3vStrip(A,5,1.7,0,true,.95*alpha,.7*alpha)
+  const x=v.x,h=v.y,z=v.z,a=(i+1)*r3x0Tau/10+rot
+  const dx=6*Math.sin(a),dz=-6*Math.cos(a),l=11+Math.sin(2*rot+i)*1.5
+  r3vC('#ffdf8f');r3vGlowBill(A,x,h,z,6,alpha*.8)
+  if(i%2===0&&r3vQm>=.6){
+   r3vLine(A,x,h,z,x+dx,h-l,z+dz,1.45,0,false,alpha,.76*alpha)
+   r3vC('#ad1045');r3vLine(r3vS,x+dx,h-l,z+dz,x+2*dx,h-l-12,z+2*dz,5,3,false,alpha,.91*alpha)
+   r3vC('#ff6982');r3vLine(A,x+dx,h-l,z+dz,x+2*dx,h-l-12,z+2*dz,3.6,3,false,alpha,.68*alpha)
+   r3vC('#ffe1a7');r3vGlowBill(A,x+dx,h-l,z+dz,4,alpha)
+  }
+ }
+}
 // One parasol instance: centre (x,h,z), canopy radius rad, spin rot, fold 1 open -> 0 shut.
 function r3x0PutPar(i,x,h,z,rad,rot,fold,tilt){
  const K=r3x0K,f=Math.max(.06,fold)
@@ -122,6 +214,7 @@ function r3x0Snap(f,k,u){
  r3vC('#ff8fb5');r3vGlowFlat(A,x,z,1.5,R*1.1,.22*k);r3vRing(A,x,z,3,r1,6*k+1,k)
  r3vWall(A,x,z,0,r1,r1*1.03,26*k,.35*k,0,40)
  r3vC('#fff4f6');r3vArc(A,x,z,3.5,r2,0,r3x0Tau,2,0,k,k,40)
+ if(!f.land&&p.awake?.parasol)r3x0Bloom(x,z,f.r,k,(f.rot||0)+u*3,u)
  const d=f.r*(.3+.7*u),h=6+34*Math.sin(Math.PI*Math.min(1,u*1.2)),rot=f.rot||0
  for(let i=0;i<10;i++){
   const a=i*r3x0Tau/10+rot+u*.8,px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d,ca=Math.cos(a*3+u*9),sa=Math.sin(a*3+u*9)
@@ -283,6 +376,7 @@ function r3x0Pins(M,pins,n,warm,t){
   K.e.set(.05*Math.sin(t*5+pin.x),pin.x*.1,.05*Math.cos(t*4+pin.y));K.q.setFromEuler(K.e);K.s.set(s,s,s)
   K.m.compose(K.p,K.q,K.s);M.setMatrixAt(n++,K.m)
   r3x0PinDeco(pin.x,pin.y,a,warm,s,t)
+  if(!warm&&p.awake.needle)r3x0Seal(pin.x,pin.y,a,t)
  }
  return n
 }
@@ -293,10 +387,10 @@ function r3x0Threads(w,pins,between,warm,t){
  for(let i=0;i<pins.length;i++){
   const q=pins[i],age=q.max-q.t
   if(age<.1)continue
-  r3x0Thread(r3x0Hx,r3x0Hh,r3x0Hz,q.x,hy,q.y,glow,core,fl,i*2.1,t,al)
+  r3x0Thread(r3x0Hx,r3x0Hh,r3x0Hz,q.x,hy,q.y,glow,core,fl,i*2.1,t,al,between)
  }
  if(between)for(let i=0;i<pins.length;i++)for(let j=i+1;j<pins.length;j++)
-  r3x0Thread(pins[i].x,hy,pins[i].y,pins[j].x,hy,pins[j].y,glow,core,fl,i+j*1.7,t,al)
+  r3x0Thread(pins[i].x,hy,pins[i].y,pins[j].x,hy,pins[j].y,glow,core,fl,i+j*1.7,t,al,true)
  r3vC(glow);r3vGlowBill(r3vA,r3x0Hx,r3x0Hh,r3x0Hz,5+4*fl,.6+.3*fl)
  if(!w.sp)return
  for(let i=0;i<16;i++){
@@ -332,9 +426,14 @@ function r3x0Frame(dt,t){
   if(z.look!=='parasol'||!artVisible(z.x,z.y,z.r))continue
   const age=z.max-z.life,k=z.life/z.max,open=Math.min(1,age/.15),fa=Math.min(1,k*4)
   r3x0Swirl(z.x,z.y,z.r,fa,'#f7a8b8',t)
+  if(p.awake?.parasol)r3x0Bloom(z.x,z.y,z.r,fa*open,(z.rot||0)+age*2.4,-1)
   r3vC('#2a0f18');r3vGlowFlat(r3vD,z.x,z.y,.9,z.r*.5*(.6+.4*open),.4*fa)
   r3x0Rain(z.x,z.y,z.r*.85,50,.85*fa,'#ffe9f0',z.x*.01,(12*qm)|0)
-  if(nP<r3x0ParCap)r3x0PutPar(nP++,z.x,56,z.y,z.r*.55*(.6+.4*open),(z.rot||0)+age*2.4,1,.08)
+  if(nP<r3x0ParCap){
+   const rot=(z.rot||0)+age*2.4
+   r3x0PutPar(nP++,z.x,56,z.y,z.r*.55*(.6+.4*open),rot,1,.08)
+   if(p.awake?.parasol)r3x0Fringe(rot,fa*open)
+  }
  }
  // the waltz: two parasols that never close, a faint corridor to each
  if(ww){
