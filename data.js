@@ -66,7 +66,7 @@ const realms=[
  [225,'Adept','Ember Pass · faster enemies, +25% Jade'],
  [1200,'Guardian','Moon Shrine · tougher enemies, +50% Jade'],
  [2500,'Master','Reedmist Ferry · the signature weapon starts one level higher'],
- [4500,'Grandmaster','Frostbell Monastery · begin every run with a Jade Bell'],
+ [4500,'Grandmaster','Frostbell Monastery · begin every run with a Jade Bell in a bonus weapon slot'],
  [7000,'Sect Elder','Jade Gate Frontier · +10% Jade from every run'],
  // Wave 8 (ranks.js applies these rewards; rankPerk reads them by index).
  [10000,'Summit Seeker','The Ascent opens'],

@@ -647,6 +647,7 @@ function r3bBuildBoss(e,color,H,key){
   }
  }
  if(!rig){rig=r3bRig(e,color,H);(r3bBuilders[key]||r3bBuildGeneric)(rig)}
+ r3BossClipLoad(rig,key)
  return rig
 }
 // Makes an art-built rig safe for r3bApply/r3bDie: missing optional parts, per-material resting emissive/opacity.
@@ -799,6 +800,7 @@ function r3bBuild(e){
  return rig
 }
 function r3bFree(rig){
+ r3BossClipFree(rig)
  if(rig.ext&&rig.extObj){
   // The hero module owns its model: let it clean up if it offers a way, else just detach it.
   rig.extObj.parent&&rig.extObj.parent.remove(rig.extObj)
@@ -1060,6 +1062,7 @@ function r3bApply(rig,t,dt,dash){
   }
  }
  if(rig.art&&rig.art.update&&!rig.updBad)try{rig.art.update(rig,dt,t)}catch(err){rig.updBad=true;console.error('r3b art update',err)}
+ r3BossClipTick(rig,dt)
  // Aura.
  const pulse=.5+.5*Math.sin(t*3+rig.seed)
  rig.aura.material.opacity=((rig.boss?.3:.34)+pulse*.08)*rig.glowK+gl*.3

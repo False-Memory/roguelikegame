@@ -273,7 +273,7 @@ Rank perks 0..6 are not in this table; game.js and meta.js read them by index:
 - rank index ≥1: Shen Wu unlocked (`isUnlocked`);
 - rank index > i: stage i open (`stageUnlocked`);
 - rank index ≥4: `sigStart` +1;
-- rank index ≥5: `startWith: ['bell']`;
+- rank index ≥5: `startWith: ['bell']`, `weaponSlots` +1 (bonus slot for the Jade Bell);
 - rank index ≥6: `run.elder`, ×1.1 jade (game.js).
 
 The realm texts for ranks 2 and 3 say "+25% Jade" and "+50% Jade"; that is stage jade in `jadeReward` (`1 + stage·.25`), not a rank perk (read).
@@ -351,7 +351,7 @@ The realm texts for ranks 2 and 3 say "+25% Jade" and "+50% Jade"; that is stage
    9. `speed = (195 + bonus.speed) × (base.speed || 1)`
    10. `dashCd = hero.dash × (1 − min(60, bonus.dash) / 100) × (swallow ? .65 : 1)`; `dashCharges = 1 + whole('dashCharges')`
    11. `pickup = 100 + bonus.pickup`; `xpMul = 1 + bonus.xp / 100`; `jadeFind = min(.6, max(0, bonus.jade / 100))`; `luck = bonus.luck / 100`; `heroXpMul = 1 + bonus.heroXp / 100`
-   12. `rerolls`, `banishes` = whole; `weaponSlots = 3 + whole`; `passiveSlots = 4 + whole`; `inscriptionSlots = 2 + whole`; `startLevel = whole`
+   12. `rerolls`, `banishes` = whole; `weaponSlots = 3 + whole + (rank ≥ 5)`; `passiveSlots = 4 + whole`; `inscriptionSlots = 2 + whole`; `startLevel = whole`
    13. `wardCd = metaWardCd(u, tree)`; `enemyHp = max(.25, 1 + bonus.enemyHp / 100)`
    14. `sigStart = 1 + (rank ≥ 4) + (stars ≥ 2)`; `startWith = rank ≥ 5 ? ['bell'] : []`; `flags = new Set()`; `uniques = u`; plus `hero`, `stars`, `heroLevel`, `x:0, y:0, dx:1, dy:0, face:1`
    15. Talents in table order for each talent with level ≥ its level: `fx(p)`
@@ -598,7 +598,7 @@ Count per group: meta.js about 95 literals; ranks.js about 45; tree.js 0 outside
 | metaHeroBase | `[{}, {speed:1.12, hp:−15}, {hp:30}, {speed:1.08, hp:−10, crit:.15}, {}, {speed:1.05}, {hp:20, speed:.97}]` |
 | metaWardCd | turtle 10 |
 | metaJadeCap | .6 |
-| buildHero | max ≥10; base 100; +2/level; regen /5; damage 13 (min 1); dmgMul min .1, +.02/level, +.08/star; haste min 1; area min 1; crit .05; critDmg 1.5; speed 195; dash cap 60; swallow .65; dashCharges 1; pickup 100; slots 3/4/2; enemyHp min .25; sigStart rank ≥4 and stars ≥2; startWith rank ≥5 'bell'; lives stars ≥4; dashCd floor .4; max ×(1 + .08·(stars−1)) |
+| buildHero | max ≥10; base 100; +2/level; regen /5; damage 13 (min 1); dmgMul min .1, +.02/level, +.08/star; haste min 1; area min 1; crit .05; critDmg 1.5; speed 195; dash cap 60; swallow .65; dashCharges 1; pickup 100; slots 3(+1 at rank ≥5)/4/2; enemyHp min .25; sigStart rank ≥4 and stars ≥2; startWith rank ≥5 'bell'; lives stars ≥4; dashCd floor .4; max ×(1 + .08·(stars−1)) |
 | power | .75, .2, .05, .25, .08, .1, .05, .04, .04, 60, .4, 45, 300, .4, 20, 16.5, 1.5 |
 | daily | seed start 7, ×31, mod 2147483646, +1; multiplier 16807; mod 2147483647; 3 bounties |
 | bountyReward | jade 60, stones 20, shards 3 |
