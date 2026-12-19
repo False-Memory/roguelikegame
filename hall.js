@@ -221,7 +221,7 @@ function hallRecruit(i){
  hallSay('buy')
  selectHero(i)
  hallDialog('New wanderer recruited',heroes[i].name+' joins the sect',
-  '<div class="hd-portrait">'+avatar(i)+'</div><p>'+hallEsc(heroes[i].trait)+'</p>',[['Wonderful',null,'primary']])
+  '<div class="hd-portrait">'+heroPortrait(i)+'</div><p>'+hallEsc(heroes[i].trait)+'</p>',[['Wonderful',null,'primary']])
 }
 function hallAscend(i){
  const before={level:account.heroes[i].level,stars:account.heroes[i].stars}
@@ -232,7 +232,7 @@ function hallAscend(i){
  selectHero(i)
  hallFlash(got.length?got.map(d=>d.name).join(' and ')+(got.length>1?' join':' joins')+' the arsenal':heroes[i].name+' ascended to '+'★'.repeat(account.heroes[i].stars))
 }
-const hallPortrait=(i,cls='')=>'<div class="hall-avatar'+(cls?' '+cls:'')+(isUnlocked(i)?'':' locked')+'" aria-hidden="true">'+avatar(i)+'</div>'
+const hallPortrait=(i,cls='')=>'<div class="hall-avatar'+(cls?' '+cls:'')+(isUnlocked(i)?'':' locked')+'" aria-hidden="true">'+heroPortrait(i)+'</div>'
 // The hero's level as text plus progress towards the next level (full at the cap).
 function hallLevel(i){
  const acc=account.heroes[i],cap=levelCap(acc),capped=acc.level>=cap
