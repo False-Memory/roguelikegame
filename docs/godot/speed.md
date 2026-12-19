@@ -56,7 +56,7 @@ A frame at 60 per second is 16.7 ms and also has to draw the picture. On a PC ha
 |---|---|---|---|---|
 | 1. GDScript only, heavy loops rewritten | see above | yes | yes | nothing new |
 | 2. Crowd in Godot's 2D physics | fast for the crowd only; shots, drops and weapons stay in GDScript | no, statistics only | it was on the twin, but Godot does not promise it and an engine update will probably change results | nothing new |
-| 3. Compiled C for the heavy loops | as fast as JavaScript on Windows; web not measured | yes (same hashes) | Windows yes; web and Linux not measured | the Emscripten SDK 6.0.12 for the web build, a host that sends cross-origin isolation headers, a Linux compiler for a server |
+| 3. Compiled C for the heavy loops | about 2 times slower than JavaScript on Windows and 3–4 times faster than way 1 (measured on the twin); web not measured (estimated 0.25–0.45 ms per twin step) | yes (same hashes) | Windows yes; web and Linux not measured | the Emscripten SDK 6.0.12 for the web build, a host that sends cross-origin isolation headers, a Linux compiler for a server |
 
 Godot's C# cannot be exported to the web in Godot 4.8, so it is not an option.
 
