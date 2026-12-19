@@ -115,7 +115,7 @@ Built by meta.js `buildHero(i)` (read), with fields added by `start`, `hurt` and
 | `jadeFind` | fraction | `min(.6, max(0, bonus/100))` | |
 | `luck` | fraction | `bonus('luck')/100` | |
 | `heroXpMul` | fraction | | |
-| `rerolls`, `banishes`, `weaponSlots` (3+), `passiveSlots` (4+), `inscriptionSlots` (2+), `startLevel` | whole | | |
+| `rerolls`, `banishes`, `weaponSlots` (3+, +1 at rank ≥5), `passiveSlots` (4+), `inscriptionSlots` (2+), `startLevel` | whole | | |
 | `wardCd` | fraction | `metaWardCd(u, tree)`: min of turtle 10 and `tree.ward` | |
 | `enemyHp` | fraction | `max(.25, 1+bonus/100)` | |
 | `sigStart` | whole, **bool arithmetic** | `1+(rank>=4)+(stars>=2)` | |
