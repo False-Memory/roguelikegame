@@ -91,13 +91,14 @@ function r3sStrips(){
    }
   }
  }
- // Four-pointed glints have a hot centre and narrow, unequal rays.
+ // Four-pointed glints have a soft tinted centre and narrow, unequal rays.
  function glint(x,z,size,phase,col,wx,wz){
   const base=pos.length/3
-  point(x,.08,z,0xfffff2,1,wx,wz,phase,.26)
+  const hi=new THREE.Color(col).lerp(new THREE.Color(0xebf2f5),.45)
+  point(x,.08,z,hi,.72,wx,wz,phase,.16)
   for(let i=0;i<8;i++){
-   const a=i*Math.PI/4,d=size*(i%2 ? .25 : 1)
-   point(x+1.4*d*Math.cos(a),.08,z+d*Math.sin(a),col,i%2 ? .95 : .15,wx,wz,phase,.48)
+   const a=i*Math.PI/4,d=size*(i%2 ? .22 : .78)
+   point(x+1.3*d*Math.cos(a),.08,z+d*Math.sin(a),col,i%2 ? .62 : .08,wx,wz,phase,.22)
    indices.push(base,base+i+1,base+(i+1)%8+1)
   }
  }
@@ -114,85 +115,78 @@ function r3sStrips(){
 function r3sCrest(blade){
  const {strip,glint,finish}=r3sStrips()
  if(blade){
-  // Ink wash and two fine, wind-blown veins rooted in each horn of the blade.
-  const plume=[[-1,0x007348,0],[-.32,0x00aa74,.5],[-.12,0x47e37b,.8],
-   [0,0xf5ffae,.99],[.11,0xaaff61,.9],[1,0x14845b,0]]
+  // Yan Zhaoxue (Nine-Ring Broadsword): rich jade-gold crescent without white blowout.
+  const plume=[[-1,0x006640,0],[-.32,0x008e62,.46],[-.12,0x3cc26b,.72],
+   [0,0xd2ec96,.88],[.11,0x8cdd54,.78],[1,0x127350,0]]
   for(const side of [-1,1]){
    const length=side<0?2.46:1.96
    strip(24,plume,t=>{
-    const bend=Math.sin(Math.PI*t),w=.047*(1-t)+.28*bend
-    return [.24-length*t,0,side*(.49+.33*bend+.16*t),0,w,1-t*t,0,.12*side*t,side-9*t,.13]
+    const bend=Math.sin(Math.PI*t),w=.047*(1-t)+.26*bend
+    return [.24-length*t,0,side*(.49+.33*bend+.16*t),0,w,(1-t*t)*.9,0,.10*side*t,side-7*t,.08]
    })
-   strip(18,[[-1,0x37f5b3,0],[0,0xffec93,1],[1,0xd6fa55,0]],t=>
-    [.21-length*.87*t,.018,side*(.44+.17*Math.sin(5*t)+.12*t),0,.056*(1-t*t),1-t*t,0,.15*t,side-7*t,.15])
+   strip(18,[[-1,0x2dd49a,0],[0,0xe8d580,.82],[1,0xb9de4a,0]],t=>
+    [.21-length*.87*t,.018,side*(.44+.17*Math.sin(5*t)+.12*t),0,.048*(1-t*t),(1-t*t)*.85,0,.12*t,side-6*t,.09])
   }
-  // A broad jade bevel, dark inner knife edge and pearl cutting surface.
-  const jade=[[-1.42,0x00ef8b,0],[-1,0x064737,.86],[-.89,0x087855,.98],
-   [-.72,0x18b96c,1],[-.51,0xa3f543,1,.03],[-.4,0xe2ff7b,1,.04],
-   [-.24,0xffffdb,1,.06],[-.09,0xffffe7,1,.06],[0,0xcaff52,1,.045],
-   [.08,0x0c644b,.85,.03],[.34,0xadff68,0]]
+  const jade=[[-1.42,0x00c974,0],[-1,0x064234,.86],[-.89,0x086e4e,.96],
+   [-.72,0x16a460,.98],[-.51,0x87d83d,.96,.03],[-.4,0xbde66a,.95,.04],
+   [-.24,0xdff2a8,.94,.055],[-.09,0xe6f5b8,.94,.055],[0,0xaee04c,.94,.04],
+   [.08,0x0c5e47,.84,.03],[.34,0x8ae05a,0]]
   strip(36,jade,u=>{
    const t=2*u-1,w=1-t*t
-   return [.64-t*t-.15*t**4,0,t*1.025,.51*w,0,Math.min(1,6*w),.022*w,0,t*5,.035]
+   return [.64-t*t-.15*t**4,0,t*1.025,.48*w,0,Math.min(1,6*w),.018*w,0,t*5,.025]
   })
-  // A raised vein in the jade, and flecks of gold leaf in its wake.
-  strip(24,[[-1,0xffab21,0],[0,0xffea7c,1],[1,0xffcf38,0]],u=>{
+  strip(24,[[-1,0xe6981e,0],[0,0xeed36a,.86],[1,0xe6b830,0]],u=>{
    const t=1.43*u-.8,w=1-t*t
-   return [.64-t*t-.15*t**4-.42*w,.012,t*1.025,.029*Math.sin(Math.PI*u),0,1,.022*w,0,t*5,.16]
+   return [.64-t*t-.15*t**4-.42*w,.012,t*1.025,.025*Math.sin(Math.PI*u),0,.9,.018*w,0,t*5,.09]
   })
-  for(let i=0;i<8;i++){
-   const z=(i%2?1:-1)*(.12+.13*(i%4)),size=.019+.013*(i%3)
-   strip(2,[[-1,0xffac2a,.98],[1,0xffffca,1]],t=>
-    [t*size*4,.03,z-size*t*Math.sin(i*2),0,size*Math.sin(Math.PI*t),1,0,.1,i*.38,-1])
+  for(let i=0;i<5;i++){
+   const z=(i%2?1:-1)*(.14+.14*(i%4)),size=.016+.010*(i%3)
+   strip(2,[[-1,0xe69a24,.82],[1,0xf0e4a0,.88]],t=>
+    [t*size*4,.03,z-size*t*Math.sin(i*2),0,size*Math.sin(Math.PI*t),.85,0,.08,i*.38,-1])
   }
-  // A fine counterstroke across the hollow of the moon.
-  strip(32,[[-1,0xfad146,0],[0,0xffec8a,.96],[1,0xfff7bb,0]],u=>{
+  strip(32,[[-1,0xe0b93e,0],[0,0xecd67c,.82],[1,0xf0e6a8,0]],u=>{
    const t=2*u-1,w=1-t*t
-   return [-.13-.71*t*t+.16*t,.018,t*.87,.023*w,0,.95,.055*w,0,t*4,.23]
+   return [-.13-.71*t*t+.16*t,.018,t*.87,.02*w,0,.82,.04*w,0,t*4,.12]
   })
-  glint(-.53,-.45,.12,2.3,0xffe281,.11,.055)
-  glint(.53,-.16,.22,.58,0xffef9c,.018,0)
+  glint(-.53,-.45,.08,2.3,0xebd078,.08,.04)
+  glint(.53,-.16,.14,.58,0xe6dc8a,.014,0)
  }else{
-  // The note opens like a fan. Its strings vibrate out of phase behind
-  // the bow, separated by clear gaps all the way down to gameplay scale.
-  const string=[[-1,0x635cf9,0],[-.43,0x3736b9,.66],[-.13,0x65caff,1],
-   [0,0xf1fdff,1],[.15,0x7ffaff,.96],[1,0x1c77ff,0]]
+  // Su Wanqing (Pine-Wind Guqin): moonlit cerulean sound waves with clear blue string separation
+  // and restrained glints so overlapping fan volleys never blow out to white.
+  const string=[[-1,0x3a42c4,0],[-.43,0x27329c,.58],[-.13,0x4eaef2,.88],
+   [0,0xbee8ff,.92],[.15,0x58c8f5,.82],[1,0x1962d4,0]]
   for(let i=0;i<3;i++){
    const z=.73+.09*i
    strip(32,string,u=>{
     const t=2*u-1,w=1-t*t
-    return [-.74+(.36+.25*i)*w,.02,t*z,(.073+.024*i)*w,0,.69+.15*i,
-     .059*w,0,7*t-2.1*i,.17]
+    return [-.74+(.36+.25*i)*w,.02,t*z,(.062+.02*i)*w,0,.58+.12*i,
+     .042*w,0,7*t-2.1*i,.09]
    })
   }
-  // Fine harmonics fan out between the strings, then converge at the ends.
   for(let i=0;i<3;i++){
-   strip(28,[[-1,0x7a6eff,0],[0,0xb9faff,.86],[1,0x46c3ff,0]],u=>{
+   strip(28,[[-1,0x4f56cc,0],[0,0x8cd8f5,.62],[1,0x3596e0,0]],u=>{
     const t=2*u-1,w=1-t*t
-    return [-.74+(.47+.255*i)*w,.01,t*(.79+.09*i),.021*w,0,.84,
-     .094*w,0,5*t+2.3*i,.34]
+    return [-.74+(.47+.255*i)*w,.01,t*(.79+.09*i),.018*w,0,.64,
+     .062*w,0,5*t+2.3*i,.14]
    })
   }
-  const blue=[[-1.5,0x424aff,0],[-.96,0x2036b9,.5],[-.6,0x162978,.92],
-   [-.46,0x2866f5,.95,.01],[-.27,0x04cbfe,1,.03],[-.16,0xb1feff,1,.045],
-   [-.04,0xffffff,1,.05],[.06,0xc4ffff,1,.05],[.18,0x48dfff,.93,.03],
-   [.3,0x153995,.74],[.81,0x139aff,0]]
+  const blue=[[-1.5,0x2b3cd4,0],[-.96,0x1b2e9c,.46],[-.6,0x122266,.86],
+   [-.46,0x2155d6,.90,.01],[-.27,0x16a4e6,.92,.025],[-.16,0x7cd8f5,.92,.04],
+   [-.04,0xcceeff,.94,.045],[.06,0x8ae0f7,.90,.045],[.18,0x3ab6e8,.82,.025],
+   [.3,0x143382,.68],[.81,0x137cd4,0]]
   strip(40,blue,u=>{
    const t=2*u-1,w=1-t*t
-   return [.55-.88*t*t-.29*t**4,0,t,.29*w,0,Math.min(1,6*w),.035*w,0,t*5,.03]
+   return [.55-.88*t*t-.29*t**4,0,t,.25*w,0,Math.min(1,6*w),.024*w,0,t*5,.02]
   })
-  strip(24,[[-1,0x2bb4fa,0],[0,0xc8faff,1],[1,0x7ffaff,0]],u=>{
+  strip(24,[[-1,0x2496d8,0],[0,0x9ee2f7,.84],[1,0x5ec6eb,0]],u=>{
    const t=1.61*u-.91,w=1-t*t
-   return [.55-.88*t*t-.29*t**4+.18*w,0,t,.032*Math.sin(Math.PI*u),0,.87,.042*w,0,t*5,.18]
+   return [.55-.88*t*t-.29*t**4+.18*w,0,t,.026*Math.sin(Math.PI*u),0,.75,.03*w,0,t*5,.09]
   })
-  glint(.705,-.1,.15,-.5,0x91f6ff,.042,0)
-  for(let i=0;i<12;i++){
-   const t=Math.sin(i*1.7)*.94,w=1-t*t
-   glint(-.72+(.35+1.1*Math.abs(Math.sin(i*4)))*w,.95*t,.015+.014*(i%3),i*1.41,0x63e6ff,.07,.045)
-  }
-  for(let i=0;i<5;i++){
-   const t=(i-2)*.34,w=1-t*t,j=(i+1)%3
-   glint(-.74+(.36+.25*j)*w,t*(.73+.09*j),i===1 ? .128 : .067,7*t-2.1*j,0x89faff,.059*w,0)
+  // Just 4 quiet glints (down from 18) so overlapping waves stay crisp and un-speckled.
+  glint(.68,-.09,.09,-.5,0x7ad6f5,.028,0)
+  for(let i=0;i<3;i++){
+   const t=(i-1)*.46,w=1-t*t
+   glint(-.74+(.36+.25*i)*w,t*(.73+.09*i),i===1 ? .072 : .048,7*t-2.1*i,0x6ecff2,.04*w,0)
   }
  }
  return finish()
@@ -203,12 +197,12 @@ function r3sEdge(name){
  const {strip,glint,finish}=r3sStrips()
  const gold=name==='heaven',jian=gold||name==='blade',lotus=name==='lotus',shade=name==='shadow'
  const ink=jian?0x092733:0x180f36
- const rim=gold?0xffed91:jian?0x9effe5:lotus?0xffacd6:shade?0x978aff:0xd9bdff
- const deep=gold?0x962e09:jian?0x004f54:lotus?0x661766:shade?0x201442:0x38127e
- const mid=gold?0xff910b:jian?0x00d9ae:lotus?0xff328a:shade?0x6940df:0x9940ff
- const pearl=shade?0x9780db:0xfffced
- const brass=[[-1.2,ink,0],[-.97,ink,1],[-.72,0xb56a22,1],[-.35,0xfff5b2,1,.04],
-  [.06,0xffca50,1,.06],[.68,0xa95514,1],[.99,ink,1],[1.2,ink,0]]
+ const rim=gold?0xe8cc78:jian?0x7ee6cb:lotus?0xe894c0:shade?0x8a7ee6:0xbca0eb
+ const deep=gold?0x8c2a08:jian?0x004a4f:lotus?0x5c145c:shade?0x1e123d:0x341073
+ const mid=gold?0xe6840c:jian?0x00be98:lotus?0xe02c7c:shade?0x613bd4:0x8838e8
+ const pearl=gold?0xf2e4b0:jian?0xd8f5ec:lotus?0xf0d6e8:shade?0x8f79d4:0xd8cef0
+ const brass=[[-1.2,ink,0],[-.97,ink,1],[-.72,0xa8601e,1],[-.35,0xeed992,1,.04],
+  [.06,0xebba46,1,.06],[.68,0x9e4f12,1],[.99,ink,1],[1.2,ink,0]]
  const crystal=[[-1.2,ink,0],[-1.02,deep,.99],[-.8,pearl,1],[-.42,rim,1,.035],
   [0,mid,1,.07],[.66,deep,1],[.92,rim,1],[1.2,mid,0]]
  // A tapered curved facet or a pair of folded wings. Bend is perpendicular
@@ -311,8 +305,8 @@ function r3sEdge(name){
  }
  leaf(jian||lotus?brass:crystal,-.71,0,-.14,0,.168,0,1,2)
  leaf(crystal,-.55,0,-.23,0,.105,0,1,2)
- glint(-.405,0,.128,0,rim,0,0)
- glint(jian ? .72 : .54,-.092,.158,2.4,pearl,0,0)
+ glint(-.405,0,.085,0,rim,0,0)
+ glint(jian ? .72 : .54,-.092,.105,2.4,pearl,0,0)
  // Draw the ridge down into a single point, even in a grazing side view.
  const geo=finish(),p=geo.attributes.position,tip=edge[edge.length-1][0]
  for(let i=0;i<p.count;i++){
@@ -325,28 +319,26 @@ function r3sEdge(name){
 // tumble independently. The two halves of each petal meet at a folded keel.
 function r3sBlossom(fire){
  const {strip,glint,finish}=r3sStrips()
- const outer=fire?0xff7c17:0xf25291,inner=fire?0xffca38:0xffadbf
- const edge=fire?0xfff395:0xfff2e3,base=fire?0xc21d28:0xad1547
- const face=[[-1,edge,1,1.4],[-.82,outer,1,.8],[-.32,inner,1,.3],[0,edge,1,0],
-  [.09,base,1,0],[.77,outer,1,1],[1,edge,1,1.7]]
+ const outer=fire?0xe66b14:0xe04682,inner=fire?0xebb632:0xeb92ac
+ const edge=fire?0xf2d98c:0xf2d4d2,base=fire?0xb31a24:0x9e1240
+ const face=[[-1,edge,.96,1.4],[-.82,outer,.98,.8],[-.32,inner,.98,.3],[0,edge,.95,0],
+  [.09,base,.98,0],[.77,outer,.98,1],[1,edge,.96,1.7]]
  for(let i=0;i<5;i++){
   const a=i*Math.PI*.4,c=Math.cos(a),s=Math.sin(a)
   strip(14,face,t=>{
    const w=7.7*Math.pow(Math.sin(t*Math.PI),.62)*(.48+.83*t)
    const h=1+4*t*t,d=19*t,z=2.1*Math.sin(t*Math.PI)
-   return [c*d-s*z,h,s*d+c*z,-s*w,c*w,1,c*t,s*t,i,.035]
+   return [c*d-s*z,h,s*d+c*z,-s*w,c*w,1,c*t,s*t,i,.025]
   })
-  const x=5*c,z=5*s
-  glint(x,z,2,i,0xffda6b,.3,.3)
  }
- glint(0,0,7.2,0,0xffffb4,0,0)
+ glint(0,0,3.2,0,fire?0xf0cb6a:0xf2c6d4,0,0)
  return finish()
 }
 function r3sSilk(fire){
  const {strip,glint,finish}=r3sStrips()
- const rose=fire?0xff5315:0xf83274,peach=fire?0xffb72a:0xff89be
- const ribbon=[[-1,rose,0],[-.63,rose,.52],[-.19,peach,.9],[.1,0xffefbe,.98],[.32,peach,.7],[1,rose,0]]
- const thread=[[-1,peach,0],[0,0xffed94,1],[1,peach,0]]
+ const rose=fire?0xe04814:0xdf2e6a,peach=fire?0xeba426:0xeb78ad
+ const ribbon=[[-1,rose,0],[-.63,rose,.45],[-.19,peach,.78],[.1,fire?0xf0d29c:0xf0ced8,.85],[.32,peach,.6],[1,rose,0]]
+ const thread=[[-1,peach,0],[0,fire?0xedd27c:0xf0c2d4,.82],[1,peach,0]]
  for(const side of [-1,1]){
   const phase=side*1.4,len=side>0?95:80
   strip(28,ribbon,t=>{
@@ -378,7 +370,7 @@ function r3sSilk(fire){
 // unpainted paper keeps the black lacquer visible over dark terrain.
 function r3sInkStroke(fire){
  const {strip,glint,finish}=r3sStrips()
- const shell=fire?0xff692e:0xffe7bb,ink=0x0d101b,gold=0xffc653
+ const shell=fire?0xe65e28:0xe6cfa4,ink=0x0d101b,gold=0xe6b44a
  const wash=[[-1,shell,0],[-.76,shell,.93],[-.6,ink,1],[0,ink,1],[.33,fire?0xd92e16:0x424250,1],[.6,ink,.93],[1,shell,0]]
  strip(34,wash,t=>[-98*t,0,8*Math.sin(7*t)*t,0,(1-t)*(10+4*Math.sin(t*29)),1-t*t,0,8*t,1-6*t,.02])
  for(const side of [-1,1]){
@@ -396,7 +388,7 @@ function r3sInkStroke(fire){
   const a=t*6.6,w=(1-t*t)*6,c=Math.cos(a),s=Math.sin(a),r=5+7*t
   return [c*r,2+t,s*r,c*w,s*w,1,0,0,0,0]
  })
- glint(6,-5,3,0,gold,0,0)
+ glint(6,-5,2.0,0,gold,0,0)
  return finish()
 }
 // Azure Dragon Lunge. The scales, fins and wake use the same wave at each
@@ -498,10 +490,10 @@ function r3sBuild(){
    varying vec4 vInk;
    void main(){
     float age=instanceColor.r;
-    float wave=sin(19.0*age+flow.z);
+    float wave=sin(11.0*age+flow.z);
     vec3 p=position;
     p.xz+=wave*flow.xy;
-    float light=1.0-flow.w*(1.0-wave);
+    float light=1.0-flow.w*0.45*(1.0-wave);
     if(flow.w<0.0){
      // Gold leaf sheds continuously, fading before the next cycle.
      float u=fract(3.4*age+flow.z);
@@ -552,9 +544,11 @@ function r3sPut(g,col,k){
  g.n++
 }
 function r3sGlow(x,h,z,size,col,k){
+ // Convert display-space glow strength k to linear (ColorManagement.legacyMode=false sRGB-encodes instanceColor).
+ const lk=k!=null?k*k:1
  r3sD.quaternion.copy(r3Camera.quaternion)
  r3sD.position.set(x,h,z);r3sD.scale.set(size,size,1)
- r3sPut(r3sG.glow,col,k)
+ r3sPut(r3sG.glow,col,lk)
 }
 function r3sFlat(g,x,h,z,a,sx,sy,sz,col,k,rx,rz){
  r3sD.rotation.set(rx||0,-a,rz||0);r3sD.position.set(x,h,z);r3sD.scale.set(sx,sy,sz)
@@ -573,7 +567,7 @@ function r3sFrame(dt,t){
  if(!r3sD)return
  const ar=typeof artRun!=="undefined"?artRun:null
  if(!ar||!ar.shots||!ar.shots.length){r3sFlush();return}
- const sots=ar.shots,H=24,G=r3sG,fl=.8+.2*Math.sin(t*30),SC=r3sSC
+ const sots=ar.shots,H=24,G=r3sG,fl=.94+.06*Math.sin(t*14),SC=r3sSC
  for(let i=0;i<sots.length&&i<r3sCap;i++){
   const s=sots[i],a=s.a,ca=Math.cos(a),sa=Math.sin(a),x=s.x,z=s.y
   if(s.lob){
@@ -587,7 +581,7 @@ function r3sFrame(dt,t){
   if(L.owner&&L.owner===s.src){
    const size=L.len*SC,opacity=Math.min(1,s.life*20)
    r3sFlat(G['edge'+s.look],x,H,z,a,size,size,size,r3sTmp.setRGB(s.age,opacity,1))
-   r3sGlow(x,H+3,z,L.gs*SC,L.glow,.23*fl*opacity)
+   r3sGlow(x,H+3,z,L.gs*SC*.82,L.glow,.20*fl*opacity)
   }else if(L.t==='b'){
    r3sFlat(G.ink,x,H-.8,z,a,L.len*SC*1.12,L.w*.9,L.w*SC*1.35,r3sInk)
    r3sFlat(G.blade,x,H,z,a,L.len*SC,L.w*.7,L.w*SC,L.col)
@@ -595,9 +589,9 @@ function r3sFrame(dt,t){
     r3sFlat(G.hilt,x-ca*8.5*SC,H+1.2,z-sa*8.5*SC,a,5*SC,2.5*SC,3*SC,L.hilt)
    }
    const tl=Math.max(30,Math.min(40,L.trl))*SC
-   r3sFlat(G.trail,x-ca*3*SC,H-.5,z-sa*3*SC,a,tl,1,L.trw*SC*1.25,L.tr,1.1)
-   r3sFlat(G.core,x-ca*3*SC,H-.2,z-sa*3*SC,a,tl*.7,1,L.trw*SC*.4,r3sWhite,.85)
-   if(L.glow)r3sGlow(x,H+3,z,L.gs*SC*.8,L.glow,.4*fl)
+   r3sFlat(G.trail,x-ca*3*SC,H-.5,z-sa*3*SC,a,tl,1,L.trw*SC*1.1,L.tr,.62)
+   r3sFlat(G.core,x-ca*3*SC,H-.2,z-sa*3*SC,a,tl*.7,1,L.trw*SC*.36,r3sWhite,.48)
+   if(L.glow)r3sGlow(x,H+3,z,L.gs*SC*.72,L.glow,.26*fl)
   }else if(L.t==='p'&&(s.src==='fan'||s.src==='parasol')){
    const fire=s.look==='bloom',scale=Math.min(1.3,(s.r||11)/11)*(s.src==='parasol'?.78:1)
    const travel=s.back?s.age-(s.out||0):s.age
@@ -605,39 +599,39 @@ function r3sFrame(dt,t){
    const pulse=s.age*.75+a*.18,flutter=.35*Math.sin(pulse*13)
    r3sFlat(fire?G.phoenix:G.silk,x,H,z,a,stretch,1,scale,r3sTmp.setRGB(pulse,stretch,0))
    r3sFlat(fire?G.flame:G.blossom,x,H+3,z,a+s.age*7,scale,scale,scale,r3sTmp.setRGB(pulse,1,0),1,flutter,.25)
-   r3sGlow(x,H+3,z,fire?65:47,L.glow,(fire?.59:.33)*fl)
+   r3sGlow(x,H+3,z,fire?48:36,L.glow,(fire?.32:.22)*fl)
   }else if(L.t==='p'){
    const sp=s.age*14
    r3sD.rotation.set(.45,sp,.25)
    r3sD.position.set(x,H+4,z);r3sD.scale.set(1.5,1.5,1.5)
    r3sPut(G.petal,L.col)
-   r3sGlow(x,H+4,z,L.gs*1.4,L.glow,.7*fl)
+   r3sGlow(x,H+4,z,L.gs*1.15,L.glow,.36*fl)
   }else if(L.t==='t'){
    const roll=Math.sin(s.age*12)*.55
    r3sFlat(G.paper,x,H+3,z,a,SC,SC,SC,L.paper,1,roll,.35)
    r3sFlat(G.mark,x,H+3,z,a,SC,SC,SC,L.mark,1,roll,.35)
-   if(L.glow)r3sGlow(x,H+4,z,L.gs*1.3,L.glow,.6*fl)
+   if(L.glow)r3sGlow(x,H+4,z,L.gs*1.1,L.glow,.34*fl)
   }else if(L.t==='w'){
    const r=Math.max(12,s.r||16)*1.05,al=Math.min(1,s.life*3)
    r3sFlat(G.wave,x,H,z,a,r,r,r,r3sTmp.setRGB(s.age,al,0))
-   r3sGlow(x+ca*r*.35,H+2,z+sa*r*.35,r*1.48,L.col,.28*al)
+   r3sGlow(x+ca*r*.35,H+2,z+sa*r*.35,r*1.08,L.col,.18*al)
   }else if(L.t==='i'){
    const scale=(s.r||9)/9,alpha=Math.min(1,s.life*16)
    r3sFlat(s.burn?G.script:G.stroke,x,H,z,a,scale,scale,scale,r3sTmp.setRGB(s.age,alpha,1))
-   if(s.burn)r3sGlow(x,H+2,z,39,L.glow,.37*fl*alpha)
+   if(s.burn)r3sGlow(x,H+2,z,31,L.glow,.26*fl*alpha)
   }else if(L.t==='c'){
    const r=(s.r||22)*1.5,al=Math.min(1,s.life*8)
    r3sFlat(G.cres,x,H,z,a,r,r,r,r3sTmp.setRGB(s.age,al,0))
-   r3sGlow(x+ca*r*.35,H+3,z+sa*r*.35,r*1.56,L.glow,.34*fl*al)
+   r3sGlow(x+ca*r*.35,H+3,z+sa*r*.35,r*1.12,L.glow,.20*fl*al)
   }else if(L.t==='f'){
    const roll=Math.sin(s.age*10)*.5
    r3sFlat(G.feather,x,H+2,z,a,SC,SC,SC,r3sWhite,1,roll,0)
-   r3sGlow(x,H+3,z,L.gs*1.4,L.glow,.65*fl)
-   r3sFlat(G.trail,x-ca*8*SC,H-1,z-sa*8*SC,a,30*SC,1,7*SC,L.glow,1.0)
+   r3sGlow(x,H+3,z,L.gs*1.15,L.glow,.36*fl)
+   r3sFlat(G.trail,x-ca*8*SC,H-1,z-sa*8*SC,a,30*SC,1,7*SC,L.glow,.58)
   }else if(L.t==='d'){
    const scale=(s.r||30)/30,alpha=Math.min(1,s.life*9)
    r3sFlat(G.dragon,x,H+3,z,a,scale,scale,scale,r3sTmp.setRGB(s.age*.71,alpha,1))
-   r3sGlow(x+ca*6*scale,H+6,z+sa*6*scale,76*scale,L.glow,.37*fl*alpha)
+   r3sGlow(x+ca*6*scale,H+6,z+sa*6*scale,58*scale,L.glow,.24*fl*alpha)
   }
  }
  r3sFlush()
