@@ -201,6 +201,11 @@
 #hud .hud-chip{--c:var(--gold);display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1px solid var(--c);border-radius:99px;
  background:#0b1719cc;color:var(--c);font:600 11px/1.4 var(--sans);letter-spacing:.4px;white-space:nowrap;text-shadow:0 1px 2px #000}
 #hud .hud-chip b{font:400 13px/1 var(--serif)}
+#hud .hud-auto-chip{cursor:pointer;transition:background .12s,transform .08s}
+#hud .hud-auto-chip:hover{background:#183032e6}
+#hud .hud-auto-chip:active{transform:scale(.96)}
+#hud .hud-auto-chip .hud-auto-x{margin-left:2px;opacity:.75;font-size:13px;line-height:1}
+#hud .hud-auto-chip:hover .hud-auto-x{opacity:1}
 
 /* Pause and results: extension sections take the full width of the body grid. */
 #overlay .ov-body>.ov-ext{grid-column:1/-1}
@@ -224,8 +229,16 @@
  box-shadow:inset 0 0 0 1px #deb97866}
 #overlay .ov-settings .set-rows{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 26px}
 #overlay .ov-settings .set-head{grid-column:1/-1}
+#overlay .ov-settings .set-row[data-set-row="autoBoon"]{grid-column:1/-1}
+#hallDialog .set-row[data-set-row="autoBoon"]{grid-template-columns:1fr;gap:6px}
+#hallDialog .set-row[data-set-row="autoBoon"] .set-seg{gap:6px}
 @media (max-width:480px){
  :is(#overlay,#hallDialog) .set-row{grid-template-columns:86px minmax(0,1fr);gap:8px}
+}
+@media (max-width:600px){
+ #overlay .ov-settings .set-row[data-set-row="autoBoon"]{grid-template-columns:1fr;gap:6px}
+ :is(#overlay,#hallDialog) .set-row[data-set-row="autoBoon"] .set-seg{gap:5px}
+ :is(#overlay,#hallDialog) .set-row[data-set-row="autoBoon"] .set-opt{padding:5px 4px;font-size:12px}
 }
 
 /* === fix-ui (wave 8 review fixes) === */
