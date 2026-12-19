@@ -7,8 +7,8 @@ Most of these were written by AI agents as reports to the lead. They are kept as
 reading them:
 
 - **Paths that start with `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/`** point to scratch folders on the
-  owner's PC that are not in this repository. The test tools and recordings they mention are being moved into the
-  repository; until that is done, treat those paths as "exists on the owner's PC only".
+  owner's PC that are not in this repository. The test tools they mention are now in [tests/](../tests/README.md);
+  anything else under those paths exists on the owner's PC only.
 - **The game was called Mistbound** when they were written.
 
 ## The port to Godot
@@ -59,6 +59,12 @@ The inventory has eleven parts. How complete it is, and what it must not be used
 | Document | What it is |
 |---|---|
 | [js-game/frame-pacing.md](js-game/frame-pacing.md) | The frame rate limiter and the start of a run: what was fixed, what was measured, what is open |
+
+## Reviews
+
+| Document | What it is |
+|---|---|
+| [reviews/2026-12-19-cloud-saves-models-deploy.md](reviews/2026-12-19-cloud-saves-models-deploy.md) | The 18 December changes checked: cloud saves and sign-in, the deploy, animated models, effects, music. What was found, how serious, what was fixed and what was left |
 
 ## Saves
 

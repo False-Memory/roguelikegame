@@ -3,8 +3,8 @@
 Notes for Claude and for anyone working on this repository. They record what the owner has asked for and how the
 owner wants the work done. Read them before changing anything.
 
-The game was called **Mistbound** until 17 December 2026. Code comments, storage keys, test tools and most documents
-still say Mistbound. Storage keys keep that name for good (see Saves).
+The game was called **Mistbound** until 17 December 2026. The game itself now shows the new name. Code comments,
+storage keys, test tools and most documents still say Mistbound. Storage keys keep that name for good (see Saves).
 
 ## What this is
 
@@ -14,16 +14,32 @@ level-up, and brings Jade and other rewards back to an account that grows betwee
 breakables, gear, a skill tree (the Meridian Chart), 30 Renown ranks, Vows (run modifiers), bounties, sound and music.
 
 Today's build is plain JavaScript in the repository root: classic `<script>` files sharing one global scope, a
-three.js 3D view (the `r3*.js` files) and a Classic 2D canvas view. It runs by opening `index.html`. All of it was
-written by AI coding agents directed by the owner in plain language. **The owner is not a programmer.**
+three.js 3D view (the `r3*.js` files) and a Classic 2D canvas view. It runs by opening `index.html`. Opened from a
+folder it shows the built-in hero models; the animated models, sign-in and cloud saves need the game served over
+http (the live site, or any static server on the folder). Until 18 December 2026 all of it was written by AI coding
+agents directed by the owner in plain language; since then a collaborator (`Michaelyklam` on GitHub) commits to it
+as well. **The owner is not a programmer.**
 
-## Where the project stands (17 December 2026)
+## Where the project stands (19 December 2026)
 
+- **The game is live, and every push to `main` publishes it.** `.github/workflows/deploy.yml` sends `main` to
+  `https://sworntotheend.michaelyklam.me` on every push. Before publishing it only checks that the scripts parse
+  and runs the cloud server's own tests; it does not run the game's tests. Other branches are not published.
+- **What the collaborator added on 18 December:** sign-in and cloud saves (`cloud.js`, the server in `cloud/`), an
+  import of saves from the old site address, animated models for heroes, enemies and masters (`assets/`,
+  `r3hero-clips.js`, `r3boss-clips.js`), a recorded soundtrack (`assets/music/`), new attack effects, auto-select
+  at a level-up and a developer-only auto-dodge. They were reviewed: what was found, and what was left open, is in
+  `docs/reviews/2026-12-19-cloud-saves-models-deploy.md`.
+- **The game's tests are in the repository:** `node tests/all.cjs` (18 suites, about 17 minutes), described in
+  `tests/README.md`.
 - **A port to Godot 4.8 (GDScript) is decided.** The owner's words: "focus on porting over the existing content
   into godot and make sure the godot version's fundamental game play matches the current build, and we can
   investigate animations and the design post port". The Classic 2D view is dropped in the Godot version.
 - **The JavaScript game is frozen as the reference.** Bug fixes only, plus changes that make it comparable with the
-  port (seeded randomness, portable maths). No new heroes, stages or systems until the port is done.
+  port (seeded randomness, portable maths). No new heroes, stages or systems until the port is done. This was
+  decided before the collaborator joined, and the collaborator has since added the features listed above to the
+  JavaScript game. Whether the freeze still holds is a question for the owner (see the end). Until it is answered,
+  agents working for the owner add no features to the JavaScript game, and the port has to match what is there.
 - **Open problem: fight speed.** The same fight code runs 19–30 times slower in typed GDScript than in JavaScript
   (measured, identical results). With the heavy loops rewritten it is about 8–12 times slower. The fight therefore
   cannot be a line-for-line translation. The lead recommends GDScript with rewritten loops now, built so that
@@ -64,6 +80,8 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 - "older saves should work on newer versions". Older versions of the game will not be available once it updates.
 - The game will later run from a server "where the saves cannot be edited by the players to cheat". Do not port to
   always-online yet, "but focus on building the saves to work well when we move to always online".
+- 19 December 2026, after the review had found problems in the cloud-save code: "Keep the system of the saves the
+  way it is for now, we'll address it in the future".
 
 **Engine and port**
 - "im thinking godot is a good free choice." The owner also asked for Rust to be looked at; it was not chosen.
@@ -82,7 +100,8 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 - GitHub is the source of truth: "we have a collaburator that will also be working on this game, so we'll work off
   files that exist on github rather than this pc". Anything the work depends on must be in this repository.
 - Folders: "work on organizing the game files into a more organized folders". Held for the JavaScript game, because
-  the port replaces it; the Godot project is organised into folders from its first commit.
+  the port replaces it and because the live site serves the repository root as it is; the Godot project is
+  organised into folders from its first commit.
 
 ## Rules that follow
 
@@ -93,7 +112,11 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 
 **Saves**
 - Never rename a storage key: `mistbound.survival.v1` (the account), `mistbound.gfx.v1`, `mistbound.audio.v1`,
-  `mistbound.saves.v1`, `mistbound.saves.undo`, the IndexedDB database `mistbound-saves`.
+  `mistbound.saves.v1`, `mistbound.saves.undo`, the IndexedDB database `mistbound-saves`. The same holds for the
+  keys the collaborator's features added: `mistbound.prefs.v1` and `mistbound.cloud.only.v1`.
+- Leave the save and cloud-save code as it is (`saves.js`, `cloud.js`, `cloud/`, the save plumbing in `meta.js`)
+  until the owner brings saves up again (quoted above). A problem found there is reported, not fixed unasked. The
+  known ones are C1 to C13 in the review document.
 - A save is plain JSON with a version number `v`. Each version change gets one upgrade step, and steps are never
   edited after release. Every older save must load in every newer version: `tests` keeps fixtures of every version.
 - Heroes, stages and ranks are stored by position. Lists are append-only: never reorder or reuse a position.
@@ -112,12 +135,18 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 
 **Checking**
 - Run the tests before saying something works, and paste the real result. Browser tests run headless so that no
-  window appears on anyone's screen.
+  window appears on anyone's screen. The tests are `node tests/all.cjs`; frame-time tools, whose numbers depend on
+  the PC, are in `tests/perf/`.
 - A reviewer that did not write the change checks important work before it is committed.
 
 **Git**
 - Pull before starting. Commit small, verified steps and push them. Never force-push, and never rewrite history
   that is on GitHub.
+- **A push to `main` is published to players as soon as the deploy has run.** Run `node tests/all.cjs` on exactly
+  what is about to be pushed, and push only when it ends with `ALL SUITES PASSED`. Work that should not be live
+  yet goes on a branch and a pull request.
+- The live site is only read, with plain page requests. Never call its `/_deploy` address by hand, and never write
+  to `/api/save` on it.
 - The repository is public on purpose ("Yes the repo is meant to be public"). Folder paths from the owner's PC in
   documents are fine; secrets and tokens are not.
 - Do not commit secrets, `.claude/settings.local.json`, build output or downloaded programs.
@@ -145,3 +174,6 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
   Godot version works offline.
 - Which platforms beyond the web and Windows matter: Steam, phones, consoles.
 - Whether the in-world rank titles "Mistbound Paragon" and "Mistbound Immortal" keep the old name.
+- Whether the JavaScript game is still frozen, now that the collaborator adds features to it. If it is not, the
+  port has a moving target, and somebody has to say when the list of what is ported closes.
+- When to take up the problems the review found in the cloud-save code (held by the owner on 19 December).
