@@ -1,0 +1,22 @@
+name: sworn
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 256m
+    environment:
+      GAME_ORIGIN: ${GAME_ORIGIN:?Set GAME_ORIGIN}
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-}
+      LEGACY_SAVE_BRIDGE: ${LEGACY_SAVE_BRIDGE:-}
+    volumes:
+      - ${GAME_ROOT:?Set GAME_ROOT}:/game:ro
+      - ${GAME_DATA:?Set GAME_DATA}:/data
+    networks:
+      web:
+        aliases: [sworn-game]
+networks:
+  web:
+    external: true
+    name: ${GAME_NETWORK:?Set GAME_NETWORK}

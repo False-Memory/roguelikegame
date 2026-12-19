@@ -184,7 +184,10 @@ function metaWrite(data){
  if(now!==metaLast){metaHoldChanged(now);return false}
  // saves.js: stamps the save (counter, time) and keeps a linked save file up to date
  if(typeof savOnWrite==='function')try{savOnWrite(data)}catch(err){console.error('savOnWrite',err)}
- if(metaStore.set(JSON.stringify(data)))return true
+ if(metaStore.set(JSON.stringify(data))){
+  if(typeof cloudSaved==='function')cloudSaved(data)
+  return true
+ }
  persistent=false;return false
 }
 // An unreadable save is set aside under a second key before the next save() replaces it.

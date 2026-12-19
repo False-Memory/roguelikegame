@@ -1,0 +1,1 @@
+{"name":"sworn-cloud","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"jose":"^6.3.1","sirv":"^3.0.2"}}
