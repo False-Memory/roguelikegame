@@ -74,7 +74,7 @@ const ascGifts=[
  {id:'leaf',name:"Master's Leaf",glyph:'叶',color:'#9be37a',desc:'Two free level-ups now',ok:()=>true,
   apply(){runLevelUp();runLevelUp()}},
  {id:'peak',name:'Spirit of the Peak',glyph:'灵',color:'#86dfbd',desc:'One random shrine blessing',ok:()=>true,
-  apply(){const b=evBlessings(1)[0];if(b){b.apply();announce(b.name+': '+b.desc)}}},
+  apply(){const b=evBlessings(1)[0];if(b){b.apply();toast('<b>'+b.name+'</b> · '+b.desc,b.color)}}},
  {id:'whet',name:'Whetstone of Clouds',glyph:'砺',color:'#ffd27a',desc:'+12% damage for the rest of the run',ok:()=>true,
   apply(){p.dmgMul*=1.12}},
  {id:'iron',name:'Ironwood Core',glyph:'木',color:'#c9a46a',desc:'+40 maximum health and heal 40',ok:()=>true,
@@ -90,12 +90,19 @@ const ascGifts=[
   apply(){p.rerolls=(p.rerolls||0)+2;p.banishes=(p.banishes||0)+1}}
 ]
 const ascGiftsAlways=['leaf','whet','iron','abacus','seal','wheel']
+function ascResolveGift(g){
+ if(g.id!=='peak')return g
+ const b=evBlessings(1)[0]
+ if(!b)return g
+ return {id:g.id,name:b.name,glyph:b.glyph,color:b.color,desc:b.desc,tag:'Shrine blessing',
+  apply(){b.apply();toast('<b>'+b.name+'</b> · '+b.desc,b.color)}}
+}
 function ascDeal(){
  const pool=ascGifts.filter(g=>(ascS.picks[g.id]||0)<3&&g.ok()),n=Math.max(3,Math.min(4,+ascPerk('gifts',3)||3)),out=[]
  while(out.length<n&&pool.length)out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])
  const more=ascGifts.filter(g=>ascGiftsAlways.includes(g.id)&&!out.includes(g))
  while(out.length<n&&more.length)out.push(more.splice(Math.floor(Math.random()*more.length),1)[0])
- return out
+ return out.map(ascResolveGift)
 }
 
 // ---------- the win gate ----------
@@ -307,8 +314,9 @@ function ascRest(first){
  ascS.offer.forEach((gf,i)=>{
   const b=hudButton('','ascGift','asc-gift');b.dataset.arg=i;b.style.setProperty('--c',gf.color)
   const desc=gf.id==='iron'&&!(runTune.heal>0)?'+40 maximum health':gf.desc,tk=ascS.picks[gf.id]||0
+  const meta=[gf.tag,tk?'taken '+tk+(tk<3?'/3':''):''].filter(Boolean).join(' · ')
   b.innerHTML='<i>'+gf.glyph+'</i><b>'+gf.name+'</b><span>'+desc+'</span><small><kbd class="asc-key">'+(i+1)+'</kbd>'+
-   (tk?' · taken '+tk+(tk<3?'/3':''):'')+'</small>'
+   (meta?'<span class="asc-sep"> · </span>'+meta:'')+'</small>'
   cards.append(b)
  })
  body.append(cards)
