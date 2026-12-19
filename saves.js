@@ -242,7 +242,7 @@ function savUndoKeep(){
  const u=savUndoRead(),now=savAfter(account)
  return !!(u&&u.after&&u.after.id===now.id&&u.after.runs===now.runs&&u.after.fame===now.fame)
 }
-function savApply(r){
+function savApply(r,onStored){
  if(savBusy()){savRefuse('Finish the run first: progress can only be loaded in the Sect Hall.');return}
  const before={},undoWas=savReadKey(savUndoKey),old=savUndoKeep()?savUndoRead():null
  for(const k of savKeys)before[k]=savReadKey(k)
@@ -263,6 +263,7 @@ function savApply(r){
  }
  account=r.acc        // a stray save() before the reload writes the same thing
  savSet.loaded=Date.now();savSetSave()
+ if(typeof onStored==='function')onStored()
  location.reload()
 }
 function savUndoRead(){
@@ -620,7 +621,7 @@ function savPage(){
  }
  const code='<div class="panel"><h3>Save code</h3><p>The same progress as a piece of text, handy on phones or to send to yourself.</p>'+
   '<div class="sav-row">'+hallBtn('Copy save code','savCodeCopy','','btn')+hallBtn('Paste save code','savCodePaste','','btn')+'</div></div>'
- return hallHead('Keep your progress','Save')+'<div class="sav-page">'+warn+now+file+link+code+'</div>'
+ return hallHead('Keep your progress','Save')+'<div class="sav-page">'+warn+now+(typeof cloudPanel==='function'?cloudPanel():'')+file+link+code+'</div>'
 }
 // badge() runs on every lobby redraw, which is where a hold raised by a save (or before this file loaded) first shows.
 hallExt.pages.push({id:'saves',name:'Save',glyph:'存',view:savPage,

@@ -7,3 +7,11 @@ node_modules/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Local Clerk configuration and player data
+.env
+.env.*
+.clerk/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
