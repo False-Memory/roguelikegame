@@ -7,3 +7,18 @@ node_modules/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# test output and local copies
+tests/out/
+
+# Godot: import cache, exports and compiled files
+.godot/
+trials/godot/out/
+*.obj
+*.dll
+*.lib
+*.exp
+*.pdb
+*.pck
+*.wasm
+*.exe

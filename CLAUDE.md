@@ -118,8 +118,12 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 **Git**
 - Pull before starting. Commit small, verified steps and push them. Never force-push, and never rewrite history
   that is on GitHub.
+- The repository is public on purpose ("Yes the repo is meant to be public"). Folder paths from the owner's PC in
+  documents are fine; secrets and tokens are not.
 - Do not commit secrets, `.claude/settings.local.json`, build output or downloaded programs.
-- Commit messages say what changed for a player or a developer, in plain words.
+- Commit messages say what changed for a player or a developer, in plain words. They give the purpose of the
+  change, not where the files came from (the owner, 18 December 2026: "reflect what their purpose was rather than
+  where the files came from").
 
 **Tools and downloads**
 - On the owner's PC, ask before downloading or installing anything. So far only Godot 4.8 and its export templates
