@@ -227,18 +227,19 @@ as your own choice, and once it is loaded the game saves normally again.
 
 The scripts are loaded in order by `index.html` as classic scripts. They all share one global scope, so most files prefix their top-level names with a short name of their own (for example `art` in arts.js, `rank` in ranks.js, `ter` in terrain.js, `vow` in vows.js, `asc` in ascent.js, `snd` in sound.js, `mus` in music.js and `r3` in the 3D files). The older core files (data.js, meta.js, game.js) use plain names such as `heroes`, `stages` and `account`. Files talk to each other through a small event bus (`gameOn` / `gameEmit`), shared run multipliers (`runTune`) and extension lists for the lobby and HUD (`hallExt`, `hudExt`).
 
-| Files | Contents |
+The page is `index.html` in the top folder. The scripts are under `src/`, in folders by what they do, and the styles under `styles/`. File names are unique, so a file is found by its name.
+
+| Folder | Contents |
 |---|---|
-| `index.html`, `style.css`, `hud.css`, `w8.css` | Page, script order and styles |
-| `vendor/three.min.js` | three.js, vendored |
-| `data.js` | Heroes, trials, ranks, stats, gear tables, bounties |
-| `meta.js`, `tree.js` | Account, saving, hero levels and stars, gear, bounties; the Meridian Chart |
-| `arts.js`, `artsx0.js` to `artsx4.js` | Weapons, passives, inscriptions, awakenings, unions and unlock rules; each hero's exclusive arsenal |
-| `game.js` | The run: input, foes, masters, events, hazards, rewards, Classic 2D drawing |
-| `land.js`, `peaks.js`, `figures.js` | Classic 2D ground, scenery and character drawing |
-| `r3*.js` | The 3D renderer: core and quality governor, world and stages, heroes, masters, foes, effects, terrain models, weather, camera, post effects, lobby |
-| `hud.js`, `hall.js` | In-run HUD and overlays; the Sect Hall lobby and its pages |
-| `ranks.js`, `vows.js`, `ascent.js`, `terrain.js` | Renown ranks and Echoes, Vows, the Ascent, terrain and breakables |
-| `sound.js`, `music.js` | Sound effects, ACE soundtrack and procedural fallback |
-| `saves.js`, `saves.css` | The Save page: save to / load from a file, a linked save file, save codes |
+| `index.html` | The page: it loads the styles and then the scripts, in order |
+| `styles/` | `style.css` (lobby and shared parts), `hud.css` (in-run HUD and overlays), `w8.css` (ranks, terrain, Vows, the Ascent, sound), `saves.css` (the Save page) |
+| `vendor/` | three.js and its model loader, vendored |
+| `assets/` | Models of heroes, foes and masters, the soundtrack, the icon and the logo |
+| `src/shared/` | What everything else relies on: `data.js` (heroes, trials, ranks, stats, gear tables, bounties) and `land.js` (the play area and the 2D canvas) |
+| `src/fight/` | `game.js` (the run: input, foes, masters, events, hazards, rewards, Classic 2D drawing), `terrain.js` (terrain and breakables), `vows.js`, `ascent.js`, `autododge.js` (a developer tool) |
+| `src/weapons/` | `arts.js` (weapons, passives, inscriptions, awakenings, unions and unlock rules), `artsx0.js` to `artsx4.js` (each hero's exclusive arsenal) |
+| `src/account/` | `meta.js` (account, saving, hero levels and stars, gear, bounties), `tree.js` (the Meridian Chart), `ranks.js` (Renown ranks and Echoes), `saves.js` (the Save page: save to / load from a file, a linked save file, save codes), `cloud.js` (sign-in and cloud saves) |
+| `src/screens/` | `hud.js` (in-run HUD and overlays), `hall.js` (the Sect Hall lobby and its pages), `figures.js` (portraits and the Classic 2D figures), `peaks.js` (the lobby backdrop) |
+| `src/sound/` | `sound.js` (sound effects), `music.js` (ACE soundtrack and procedural fallback) |
+| `src/view3d/` | The 3D renderer, `r3*.js`: core and quality governor, shared model parts, camera, post effects and the lobby view, with the folders `world/` (stages, sky, weather, terrain models), `heroes/`, `foes/`, `masters/` and `effects/` (shots, zones, attack effects, danger warnings) |
 

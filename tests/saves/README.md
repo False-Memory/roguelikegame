@@ -48,8 +48,8 @@ Do all of this in **one commit**, together with the code change. Example for N =
 1. **Before touching meta.js**, keep the build that still has `metaV = N`:
    `mkdir -p tests/saves/builds/metaV1 && git archive HEAD | tar -x -C tests/saves/builds/metaV1` (from the
    repository root; read-only for git, it copies the committed files).
-   After the move to `js-game/`, archive that folder instead: `git archive HEAD:js-game | tar -x -C ...`.
-   Delete anything in it that is not part of the game (tests, docs, the Godot project) so only the game remains.
+   Delete anything in it that is not part of the game (tests, docs, tools, the Godot project) so only the game
+   remains: `index.html`, `src/`, `styles/`, `assets/` and `vendor/`.
 2. **Make a save with that build**, by playing it or through its own functions, the way `old.cjs` `makeOld` and
    `fix/make.cjs` do. Never type a fixture by hand. Store the raw text exactly as the game wrote it as
    `fix/old-metaV1.json`. (Use the `old-metaV<N>` names: `old-v1` ... `old-v5pre` are already taken by builds that

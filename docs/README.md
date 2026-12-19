@@ -3,13 +3,17 @@
 Working documents for the game. [CLAUDE.md](../CLAUDE.md) in the repository root holds the owner's preferences and
 the rules of the project; start there.
 
-Most of these were written by AI agents as reports to the lead. They are kept as written. Two things to know when
+Most of these were written by AI agents as reports to the lead. They are kept as written. Three things to know when
 reading them:
 
 - **Paths that start with `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/`** point to scratch folders on the
   owner's PC that are not in this repository. The test tools they mention are now in [tests/](../tests/README.md);
   anything else under those paths exists on the owner's PC only.
 - **The game was called Mistbound** when they were written.
+- **They name the game's files without a folder** ("hud.js", "r3core.js:684"), and some say that the files are in the
+  repository root. They were, when the documents were written. The scripts are now in folders under `src/` and the
+  styles under `styles/` (the map is in the main README, "Code layout"). File names did not change, so search for
+  the name.
 
 ## The port to Godot
 

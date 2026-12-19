@@ -27,8 +27,14 @@ jobs:
 
       - name: Syntax-check game scripts
         run: |
-          for f in *.js; do
+          scripts=$(find src -name '*.js')
+          [ -n "$scripts" ] || { echo "no game scripts found under src/"; exit 1; }
+          for f in $scripts; do
             node --check "$f"
+          done
+          # every script and stylesheet the page asks for is in the repository
+          for f in $(grep -o '\(src\|href\)="[^"]*\.\(js\|css\)' index.html | sed 's/.*="//'); do
+            [ -f "$f" ] || { echo "index.html names a file that is not there: $f"; exit 1; }
           done
 
       - name: Run cloud backend tests

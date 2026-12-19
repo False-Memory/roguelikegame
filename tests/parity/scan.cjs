@@ -8,7 +8,7 @@ const DIR = gi > 0 ? process.argv[gi + 1] : process.argv[3] || require('../lib/p
 const FILES = (process.env.FILES || 'land.js peaks.js data.js tree.js meta.js arts.js artsx0.js artsx1.js artsx2.js artsx3.js artsx4.js game.js ranks.js terrain.js vows.js ascent.js').split(' ')
 const RE = new RegExp(process.argv[2], 'g')
 function scan(file) {
-  const s = fs.readFileSync(path.join(DIR, file), 'utf8')
+  const s = fs.readFileSync(require('../lib/paths.cjs').findIn(DIR, file), 'utf8')
   // mask strings/comments/regex with spaces (keep length), keep code; tracks template ${ } nesting
   const out = s.split('')
   let i = 0, n = s.length
