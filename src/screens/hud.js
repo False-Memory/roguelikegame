@@ -251,7 +251,7 @@ function hudDash(){
 function hudStart(){
  hudUi.live=true
  hudUi.seen={};hudUi.chipN=0
- hudRefs.portrait.innerHTML=avatar(p.hero).replace(/<animate[^>]*\/>/g,'')
+ hudRefs.portrait.innerHTML=heroPortrait(p.hero)
  hudRefs.portrait.style.setProperty('--c',heroes[p.hero].color)
  hudRoot.hidden=false
  hud()
@@ -1154,7 +1154,7 @@ function hudWarmStep(){
   parts[parts.length-1].append(hudSection('Your build',row),hudSection('Loot so far',list()),hudSection('Notes',list()))
   dlg.className=cls('ov-pause')
   dlg.replaceChildren(...parts,actions)
-  const pic=ref('portrait');if(pic&&!pic.firstChild)hudWarmQuiet(()=>{pic.innerHTML=avatar(Object.keys(heroes)[0]).replace(/<animate[^>]*\/>/g,'')})
+  const pic=ref('portrait');if(pic&&!pic.firstChild)hudWarmQuiet(()=>{pic.innerHTML=heroPortrait(Object.keys(heroes)[0])})
  }else if(s.step>=4){
   hudWarmQuiet(()=>dlg.close())
   if(s.focus&&s.focus!==document.body&&document.activeElement!==s.focus&&s.focus.isConnected)s.focus.focus?.({preventScroll:true})

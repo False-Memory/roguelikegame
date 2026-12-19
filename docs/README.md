@@ -21,6 +21,8 @@ reading them:
 |---|---|
 | [godot/speed.md](godot/speed.md) | Fight speed in Godot's language against JavaScript: the main open problem, the ways out, the recommendation |
 | [godot/speed-gdscript.md](godot/speed-gdscript.md), [godot/speed-alternatives.md](godot/speed-alternatives.md) | The two detailed speed reports |
+| [port/blueprint.md](port/blueprint.md) | The plan for the port to Godot: the order of work, what can start now and what waits for the speed decision, how the two games are compared, the risks, and the questions for the owner |
+| [port/blueprint-decisions.txt](port/blueprint-decisions.txt) | What three independent critiques of that plan found, and what was changed for each finding |
 | [port/phase0-determinism.md](port/phase0-determinism.md) | Phase 0: every change today's fight needs to become repeatable, in order |
 | [godot/trial-notes.md](godot/trial-notes.md) | What is installed on the owner's PC, how to run Godot without a window, recipes that work |
 | [godot/trial-skeleton.md](godot/trial-skeleton.md) | Trial step 1: a project skeleton, same results on editor, Windows and web |
