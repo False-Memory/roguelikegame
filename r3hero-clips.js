@@ -10,7 +10,7 @@ function r3ClipRequest(i){
  if(r3ClipCache.has(i)||!r3ClipNames[i]||!window.THREE?.GLTFLoader||location.protocol==='file:')return
  const record={}
  r3ClipCache.set(i,record)
- new THREE.GLTFLoader().load('assets/heroes/'+r3ClipNames[i]+'.glb',asset=>{
+ new THREE.GLTFLoader().load('assets/heroes/'+r3ClipNames[i]+'.glb?v=2',asset=>{
   const clips=new Set(asset.animations.map(clip=>clip.name))
   if(Object.values(r3ClipModes).every(name=>clips.has(name))&&clips.has('Attacking')&&clips.has('Running Attack'))record.asset=asset
  },undefined,error=>console.warn('Mistbound hero model could not load',r3ClipNames[i],error))
