@@ -32,7 +32,9 @@ const ok=(c,m)=>{if(c)passes++;else{fails++;console.log('FAIL',m)}}
  await save(base)
  const g=()=>pg.evaluate(()=>({paid:account.renown.paid,jade:account.jade,stones:account.stones,bag:account.bag.length,rar:account.bag.map(i=>i.rarity).join(),sh:account.heroes.map(h=>h.shards).join(),dlg:document.getElementById('hallDialog').open,n:document.querySelectorAll('#hallDialog .rank-notes li').length}))
  const a=await g()
- ok(a.paid===14&&a.jade===2600&&a.stones===310&&a.bag===1&&a.rar==='3'&&a.sh==='10,10,10,10,0,0,0'&&a.dlg&&a.n===8,'60000 first load '+JSON.stringify(a))
+ // The gifted item is at least Epic (3). Its rarity is rolled (meta.js rollRarity), so 2 or 3 times in 100 it comes out
+ // Legendary (4), and this check then failed.
+ ok(a.paid===14&&a.jade===2600&&a.stones===310&&a.bag===1&&(a.rar==='3'||a.rar==='4')&&a.sh==='10,10,10,10,0,0,0'&&a.dlg&&a.n===8,'60000 first load '+JSON.stringify(a))
  await pg.screenshot({path:OUT+'dlg.png'})
  await pg.reload();await pg.waitForTimeout(500)
  const a2=await g();await pg.reload();await pg.waitForTimeout(500)

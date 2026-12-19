@@ -20,6 +20,14 @@ page.on('console',m=>m.type()==='error'&&errors.push('console: '+m.text()))
 const shot=name=>page.screenshot({path:path.join(out,mode+'-'+name+'.png')})
 // Polls a page condition for up to ms milliseconds.
 const until=async(fn,ms=2000)=>{const t0=Date.now();while(Date.now()-t0<ms){if(await page.evaluate(fn))return true;await page.waitForTimeout(50)}return !!(await page.evaluate(fn))}
+// In 3D the results panel waits up to 2.6 s for the victory or defeat pose when a run ended in play (hud.js hudResults),
+// and a press skips the wait. The runs below are simulated inside one page call, so they press too. The wait applies
+// only while the 3D view is on, which for a simulated run means that no frame was drawn since the last results screen:
+// it happens on a busy computer, and without the press this suite then failed now and then.
+await page.addInitScript(()=>{
+ window.smokeResults=()=>{if(state==='over'&&!document.querySelector('#overlay [data-act="home"]'))window.dispatchEvent(new Event('pointerdown'))}
+ window.smokeHome=()=>{smokeResults();document.querySelector('#overlay [data-act="home"]').click()}
+})
 
 for(mode of ['3d','2d']){
 console.log('\n===== Graphics mode: '+mode+' =====')
@@ -92,6 +100,7 @@ const sim=(hero,st,per,secs=200)=>page.evaluate(([hero,st,per,secs])=>{
   weapons:s.weapons.map(w=>w.id+w.level+(w.awake?'*':'')+(w.fused?'#':'')),passives:s.passives.map(w=>w.id+w.level),inscriptions:s.inscriptions.map(w=>w.id+w.level),
   loot:{items:run.loot.items.length,stones:run.loot.stones,shards:run.loot.shards,pages:run.loot.pages},dmg:run.dmg,nan:[p.hp,p.x,p.y,p.max].some(v=>!Number.isFinite(v))}
  if(state!=='over')end()
+ smokeResults()
  r.overlay=!!document.querySelector('#overlay [data-act="home"]')
  return r
 },[hero,st,per,secs])
@@ -102,7 +111,7 @@ for(const [h,st,per] of [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[0,1,0],[1,2,0],[2,0,2]
  check(!r.nan,'no NaN in player state');check(r.kills>50,'bot gets kills ('+r.kills+')');check(r.overlay,'results overlay has a home button')
  check(r.slowestTickMs<50,'slowest tick under 50ms ('+r.slowestTickMs+')')
  if(h===0&&st===0&&per===0)await shot('05-results')
- await page.evaluate(()=>document.querySelector('#overlay [data-act="home"]').click())
+ await page.evaluate(()=>smokeHome())
  check(await page.evaluate(()=>state==='ready'),'home button returns to the lobby')
 }
 
@@ -119,7 +128,7 @@ const artsOut=await page.evaluate(()=>{
  for(const hero of heroes.map((_,i)=>i)){
   for(const id of Object.keys(arts)){
    const a=arts[id];if(a.kind!=='weapon'||a.signature||(a.hero!==undefined&&a.hero!==hero)||(a.hero===undefined&&hero!==0))continue
-   if(state==='over')document.querySelector('#overlay [data-act="home"]').click();else if(state!=='ready'){end();document.querySelector('#overlay [data-act="home"]').click()}
+   if(state==='over')smokeHome();else if(state!=='ready'){end();smokeHome()}
    selectHero(hero);stage=0;peril=0;start();p.max=p.hp=99999
    // Sturdy foes within reach: a strong signature weapon can otherwise clear the sparse early spawns
    // before a short-range weapon (e.g. the bell's pulse) ever meets one, making this check flaky.
@@ -130,7 +139,7 @@ const artsOut=await page.evaluate(()=>{
    out.push({id,hero,granted,level:p.weapons[id]||0,awake:!!p.awake[id],dmg:Math.round(run.dmg[id]||0),state})
   }
  }
- if(state!=='ready'){if(state!=='over')end();document.querySelector('#overlay [data-act="home"]').click()}
+ if(state!=='ready'){if(state!=='over')end();smokeHome()}
  return out
 })
 for(const a of artsOut){console.log('  ',JSON.stringify(a));check(a.level>0&&a.dmg>0,'weapon '+a.id+' deals damage');check(a.awake,'weapon '+a.id+' awakens')}
@@ -142,7 +151,7 @@ const fus=await page.evaluate(()=>{
  if(typeof artUnlockAll!=='undefined')artUnlockAll=true
  for(const f of fusions){
   const hero=f.hero??0
-  if(state!=='ready'){if(state!=='over')end();document.querySelector('#overlay [data-act="home"]').click()}
+  if(state!=='ready'){if(state!=='over')end();smokeHome()}
   selectHero(hero);stage=0;peril=0;start();p.max=p.hp=99999;p.weaponSlots=4
   for(const w of f.needs){while(artGrant(w));if(arts[w].awaken)artGrant(arts[w].awaken.needs)}
   const offered=artChoices(3).find(ch=>ch.kind==='fusion'&&ch.id===f.id)
@@ -153,7 +162,7 @@ const fus=await page.evaluate(()=>{
    if(state==='running')tick(1/60)}
   out.push({id:f.id,hero,awake:f.needs.map(w=>!!p.awake[w]),offered:!!offered,fused:!!p.fused[f.id],dmg:Math.round(run.dmg[f.id]||0),left:f.needs.filter(w=>p.weapons[w])})
  }
- if(state!=='ready'){if(state!=='over')end();document.querySelector('#overlay [data-act="home"]').click()}
+ if(state!=='ready'){if(state!=='over')end();smokeHome()}
  if(typeof artUnlockAll!=='undefined')artUnlockAll=false
  return out
 })
@@ -194,7 +203,7 @@ await page.waitForTimeout(300);await shot('08-pause')
  check(await page.evaluate(m=>r3On===(m==='3d'),mode),'pause: switching back restores '+mode)}
 await page.keyboard.press('Escape');check(await until(()=>state==='running'),'Escape resumes')
 await page.evaluate(()=>end());await page.waitForTimeout(200)
-await page.evaluate(()=>document.querySelector('#overlay [data-act="home"]').click())
+await page.evaluate(()=>smokeHome())
 
 console.log('9. Persistence and phone layout')
 await page.reload();await page.waitForTimeout(400)
@@ -215,7 +224,7 @@ if(mode==='3d'){
   await page.evaluate(()=>{for(let k=0;k<25*60&&state!=='over';k++){if(state==='choosing')document.querySelector('#overlay button.choice').click();if(k%90===0){keys.clear();keys.add(['w','a','s','d'][k/90%4])}if(state==='running')tick(1/60)}})
   await page.waitForTimeout(500)
   const on=await page.evaluate(()=>r3On)
-  await page.evaluate(()=>{if(state!=='over')end();document.querySelector('#overlay [data-act="home"]').click()})
+  await page.evaluate(()=>{if(state!=='over')end();smokeHome()})
   await page.waitForTimeout(300)
   const m=await page.evaluate(()=>({g:r3Renderer.info.memory.geometries,t:r3Renderer.info.memory.textures}))
   mem.push(m);console.log('   run',i+1,'rendered in 3D:',on,'after home:',JSON.stringify(m))
