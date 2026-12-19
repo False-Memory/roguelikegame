@@ -41,21 +41,32 @@ function adSavePrefs(){
  }catch{}
 }
 
+// Only enabled for verified developer players (#1–10) online, or offline local dev builds without cloud auth.
+function autoDodgeAllowed(){
+ if(typeof cloud==='object'&&cloud.number!=null){
+  return Number.isInteger(cloud.number)&&cloud.number>=1&&cloud.number<=10
+ }
+ if(typeof location==='object'&&(location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  return !(typeof cloud==='object'&&cloud.ready)
+ }
+ return false
+}
+
 function autoDodgeSet(on){
- const next=!!on
+ const next=!!on&&autoDodgeAllowed()
  if(adState.on===next)return
  adState.on=next
  adState.prevDx=0;adState.prevDy=0;adState.active=false;adState.danger=0
- adSavePrefs()
+ if(autoDodgeAllowed())adSavePrefs()
  if(typeof hudUi==='object'&&hudUi.live){hudUi.chipN=0;if(typeof hudChips==='function')hudChips()}
  if(typeof hudUi==='object'&&hudUi.mode==='pause'&&typeof hudSetSync==='function')hudSetSync(modal)
 }
 
 function autoDodgePathsSet(on){
- const next=!!on
+ const next=!!on&&autoDodgeAllowed()
  if(adState.paths===next)return
  adState.paths=next
- adSavePrefs()
+ if(autoDodgeAllowed())adSavePrefs()
  if(typeof hudUi==='object'&&hudUi.mode==='pause'&&typeof hudSetSync==='function')hudSetSync(modal)
 }
 
@@ -703,6 +714,7 @@ function adTriggerEmergencyDash(useTer,inDx,inDy){
 
 // ---------- main steering entry point (called from game.js runPlayer) ----------
 function autoDodgeSteer(inDx,inDy,dt){
+ if(!autoDodgeAllowed())return null
  if(!adState.on&&!adState.paths)return null
  if(!p||state!=='running')return null
 
@@ -833,7 +845,7 @@ function adDrawLine2d(x1,y1,x2,y2,color,width,dash){
 }
 
 function autoDodgeDraw2d(){
- if(!adState.paths||!p||state!=='running')return
+ if(!autoDodgeAllowed()||!adState.paths||!p||state!=='running')return
  c.save()
  // 1. Oncoming linear trajectories (missiles, riders, dashing rivals, boss charge, predicted shots)
  for(let i=0;i<adState.moveN;i++){
@@ -861,7 +873,7 @@ function autoDodgeDraw2d(){
 }
 
 function autoDodgeDraw3d(){
- if(!adState.paths||!p||state!=='running'||typeof runOverlayAt!=='function')return
+ if(!autoDodgeAllowed()||!adState.paths||!p||state!=='running'||typeof runOverlayAt!=='function')return
  c.save()
  // 1. Project oncoming hazard trajectories onto the 3D overlay canvas
  for(let i=0;i<adState.moveN;i++){
@@ -905,12 +917,12 @@ if(typeof hudActions==='object'){
 }
 if(typeof hudExt==='object'){
  hudExt.chips.push(()=>{
-  if(!adState.on)return ''
+  if(!adState.on||!autoDodgeAllowed())return ''
   return '<button type="button" class="hud-chip hud-auto-chip" data-act="autoDodgeOff" tabindex="-1" style="--c:#7ffed6"'+
    ' title="Dev auto-dodge active · click to turn off"><b>闪</b>Auto-dodge<span class="hud-auto-x" aria-hidden="true">×</span></button>'
  })
  hudExt.settings.push(
-  {id:'devAutoDodge',dev:true,label:'Auto-dodge',kind:'toggle',get:()=>adState.on,set:v=>autoDodgeSet(v)},
-  {id:'devDodgePaths',dev:true,label:'Hazard paths',kind:'toggle',get:()=>adState.paths,set:v=>autoDodgePathsSet(v)}
+  {id:'devAutoDodge',dev:true,when:autoDodgeAllowed,label:'Auto-dodge',kind:'toggle',get:()=>adState.on,set:v=>autoDodgeSet(v)},
+  {id:'devDodgePaths',dev:true,when:autoDodgeAllowed,label:'Hazard paths',kind:'toggle',get:()=>adState.paths,set:v=>autoDodgePathsSet(v)}
  )
 }

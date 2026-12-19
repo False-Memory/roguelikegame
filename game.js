@@ -159,11 +159,14 @@ function resume(){
 // Choices (level-ups, chests, blessings) queue up and open one at a time, only while running.
 function runQueue(opts){run.queue.push(opts)}
 function runNextChoice(){
- if(state!=='running'||!run.queue.length)return
- const opts=run.queue.shift()
- state='choosing';keys.clear();stick=null
- hudChoices(opts)
- gameEmit('choice',opts)
+ while(state==='running'&&run.queue.length){
+  const opts=run.queue.shift()
+  if(typeof hudTryAutoChoice==='function'&&hudTryAutoChoice(opts))continue
+  state='choosing';keys.clear();stick=null
+  hudChoices(opts)
+  gameEmit('choice',opts)
+  return
+ }
 }
 function runLevelUp(){
  p.level++;p.goal+=5

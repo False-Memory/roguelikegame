@@ -232,8 +232,16 @@
 #overlay .ov-dev{border-top:1px dashed color-mix(in srgb,var(--jade,#7ffed6) 40%,var(--line));padding-top:12px}
 #overlay .ov-dev h3{color:var(--jade,#7ffed6)}
 #overlay .ov-dev-note{margin:-2px 0 10px;font:12px/1.4 var(--sans);color:var(--mute)}
+#overlay .ov-settings .set-row[data-set-row="autoBoon"]{grid-column:1/-1}
+#hallDialog .set-row[data-set-row="autoBoon"]{grid-template-columns:1fr;gap:6px}
+#hallDialog .set-row[data-set-row="autoBoon"] .set-seg{gap:6px}
 @media (max-width:480px){
  :is(#overlay,#hallDialog) .set-row{grid-template-columns:86px minmax(0,1fr);gap:8px}
+}
+@media (max-width:600px){
+ #overlay .ov-settings .set-row[data-set-row="autoBoon"]{grid-template-columns:1fr;gap:6px}
+ :is(#overlay,#hallDialog) .set-row[data-set-row="autoBoon"] .set-seg{gap:5px}
+ :is(#overlay,#hallDialog) .set-row[data-set-row="autoBoon"] .set-opt{padding:5px 4px;font-size:12px}
 }
 
 /* === fix-ui (wave 8 review fixes) === */

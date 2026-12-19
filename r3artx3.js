@@ -120,19 +120,52 @@ function r3x3Curtain(B,pts,h,aB,fl){
 function r3x3SealPop(t,big){return t<.15?(big?1.8-t*5.3:1.7-t*4.7):1}
 function r3x3LoopSeal(f,k,u){
  const A=r3vA,S=r3vS,pts=f.pts,a2=Math.min(1,k*2)
- if(pts&&pts.length>=6){
+ const closed=!f.ink&&!f.fire&&p.awake?.loop
+ // The awakened fire already paints the enclosure during the first stamp.
+ if(!closed&&pts&&pts.length>=6){
   if(f.ink){r3vC('#2a120c');r3x3Fill(r3vD,pts,f.x,f.y,1.2,.55*a2,.4*a2)}
   else{r3vC('#d8553a');r3x3Fill(A,pts,f.x,f.y,1.2,.1*a2,.4*a2)}
   r3vC(f.fire?'#ffb070':'#ff7a52');r3x3Edge(A,pts,1.6,3+4*k,k)
   r3x3Curtain(A,pts,30*k,.45*k,false)
  }
  r3vC('#ff6a3d');r3vGlowFlat(A,f.x,f.y,2,46,.4*k)
- const s=r3x3SealPop(u,false)*19
+ const s=r3x3SealPop(u,false)*(closed?26:19)
  r3x3Card(f.ink?3:2,f.x,2.4,f.y,s*2.2,s*2.2,a2,true,.12)
  if(u<.2)r3vFlash(f.x,30,f.y,'#ff6a3d',1.4*(1-u/.2))
 }
+// Double Docket: eight trigrams spin out from the stamped verdict.
+// The solid lacquer underneath keeps the gold leaf readable on sand.
+function r3x3Docket(x,z,r,u,k){
+ const A=r3vA,S=r3vS,angle=.12+.92*k*k,opacity=Math.min(1,2*k)
+ r3vC('#39111a')
+ r3vFan(S,x,1.8,z,1,0,0,0,0,1,r,.65*opacity,.43*opacity,32)
+ r3vC('#bf3014');r3vArc(S,x,z,2,r*.66,0,r3x3Tau,r*.23,0,opacity,opacity,32)
+ r3vC('#ffbd5f');r3vArc(A,x,z,3,r*.49,0,r3x3Tau,2,0,opacity,opacity,32)
+ for(let i=0;i<8;i++){
+  const b=angle+i*r3x3Tau/8,c=Math.cos(b),s=Math.sin(b)
+  r3vC('#ffc45e')
+  for(let j=0;j<3;j++){
+   const d=r*(.58+j*.077),w=d*.19,cx=x+c*d,cz=z+s*d
+   const gap=((i>>j)&1) ? .23 : 0
+   if(gap){
+    r3vLine(A,cx-s*w,3,cz+c*w,cx-s*w*gap,3,cz+c*w*gap,r*.035,0,true,opacity,opacity)
+    r3vLine(A,cx+s*w,3,cz-c*w,cx+s*w*gap,3,cz-c*w*gap,r*.035,0,true,opacity,opacity)
+   }else r3vLine(A,cx-s*w,3,cz+c*w,cx+s*w,3,cz-c*w,r*.035,0,true,opacity,opacity)
+  }
+  r3vC('#ff8f3d');r3vArc(A,x,z,3,r*.82,b-.31,b+.31,2.5,1,opacity,.3*opacity,6)
+  const d=r*.92,h=(38+12*Math.cos(i*4))*Math.sin(u*Math.PI),cx=x+c*d,cz=z+s*d
+  for(let j=0;j<=6;j++){
+   const t=j/6,a=b+t*t*.44,dist=d+6*Math.sin(t*4)
+   r3vPX[j]=x+Math.cos(a)*dist;r3vPZ[j]=z+Math.sin(a)*dist;r3vPY[j]=1+h*t
+  }
+  r3vC('#ff4722');r3vStrip(A,7,11,4,false,.76*opacity,.22*opacity)
+  r3vC('#ffdd76');r3vStrip(A,7,3,2,false,opacity,.25*opacity)
+  r3vGlowBill(A,cx,2,cz,11,.87*opacity)
+ }
+}
 function r3x3Verdict(f,k,u){
  const A=r3vA,S=r3vS,x=f.x,z=f.y,e=Math.min(1,u*2.5),R=f.r||130
+ if(f.glyph!=='簿'&&p.awake?.writ)r3x3Docket(x,z,R*(.25+.75*e),u,k)
  r3vC('#d8553a');r3vGlowFlat(A,x,z,2,R*.7,.3*k)
  r3vC('#e0402a');r3vRing(A,x,z,2.5,R*(.25+.75*e),1+5*k,.9*k)
  r3vWall(A,x,z,0,R*(.25+.75*e),R*(.25+.75*e),26*k,.35*k,0,r3vSeg(R))
@@ -173,22 +206,47 @@ if(typeof r3vLooks==='object'){
 
 // ---- zones ----
 function r3x3LoopFire(z,k){
- const A=r3vA,a=Math.min(1,k*3),pts=z.pts,fl=.2+.07*Math.sin(time*11)
- r3vC('#ff6a3d');r3vGlowFlat(A,z.x,z.y,1.5,z.r*1.1,.18*a)
+ const A=r3vA,a=Math.min(1,k*3),pts=z.pts,fl=.13+.045*Math.sin(time*11)
+ r3vC('#ff6a3d');r3vGlowFlat(A,z.x,z.y,1.5,z.r*1.1,.09*a)
  if(!pts||pts.length<6){r3vC('#ff8a3a');r3vRing(A,z.x,z.y,2,z.r,3,.6*a);return}
  // scorched red ground (solid) under an additive orange heat glow, a burning rim and a curtain of flame tongues
- r3vC('#8a1a0c');r3x3Fill(r3vS,pts,z.x,z.y,1.1,.3*a,.5*a)
+ r3vC('#380612');r3x3Fill(r3vS,pts,z.x,z.y,1.1,.7*a,.79*a)
  const dual=r3vDual;r3vDual=false
- r3vC('#ff4a1a');r3x3Fill(A,pts,z.x,z.y,1.3,fl*1.2*a,fl*2.2*a)
- r3vC('#ff8a3a');r3x3Curtain(A,pts,30,.55*a,true)
+ r3vC('#ff2b0f');r3x3Fill(A,pts,z.x,z.y,1.3,fl*.15*a,fl*3.4*a)
+ r3vC('#ff7218');r3x3Curtain(A,pts,34,.46*a,true)
  r3vDual=dual
- r3vC('#ffb070');r3x3Edge(A,pts,1.6,5,.9*a)
- const n=pts.length>>1
+ r3vC('#ff9230');r3x3Edge(A,pts,1.6,4,.79*a)
+ // Wind bends the flames along the actual trace, including concave turns.
+ const n=pts.length>>1,step=Math.ceil(n/(r3vQm<.6?10:20))
+ for(let i=0;i<n;i+=step){
+  const j=(i+1)%n,x=pts[2*i],q=pts[2*i+1],dx=pts[2*j]-x,dz=pts[2*j+1]-q
+  const len=Math.max(1,Math.hypot(dx,dz)),tx=dx/len,tz=dz/len
+  const phase=time*8+i*2.4,h=35+16*Math.sin(phase*.72)+8*Math.cos(i*27)
+  for(let l=0;l<=8;l++){
+   const t=l/8,sw=t*(24*t+9*Math.sin(phase-t*7))
+   r3vPX[l]=x+tx*sw;r3vPZ[l]=q+tz*sw;r3vPY[l]=1+t*h
+  }
+  r3vC('#b71607');r3vStrip(r3vS,9,14,4,false,.82*a,.36*a)
+  r3vC('#ff660f');r3vStrip(A,9,10,4,false,.95*a,.14*a)
+  r3vC('#ffe576');r3vStrip(A,7,5,2,false,a,.14*a)
+  const t=(time*1.4+i*.717)%1,bx=x+tx*(6+t*21),bz=q+tz*(6+t*21)
+  r3vLine(A,bx,12+t*43,bz,bx+tx*5,22+t*43,bz+tz*5,3,2,false,(1-t)*a,0)
+ }
+ // A moving, broken line of gilt traces the inside of the enclosure.
+ r3vC('#ffbd67')
  for(let i=0;i<n;i++){
-  const x=pts[2*i],q=pts[2*i+1],h=24+14*Math.sin(time*12+i*1.7),sw=4*Math.sin(time*9+i)
-  r3vC('#ff7a2a');r3vLine(A,x,1,q,x+sw,h,q,10,4,false,.8*a,.15*a)
-  if(i&1)continue
-  r3vC('#fff0c0');r3vLine(A,x,1,q,x+sw*.6,h*.55,q,4,4,false,.85*a,.3*a)
+  if((i+Math.floor(time*6))%4===0)continue
+  const j=(i+1)%n
+  r3vLine(A,pts[2*i]*.87+z.x*.13,2,pts[2*i+1]*.87+z.y*.13,
+   pts[2*j]*.87+z.x*.13,2,pts[2*j+1]*.87+z.y*.13,2.1,0,true,.54*a,.72*a)
+ }
+ // Swirling flecks trace the loop's second, delayed strike.
+ const r=Math.min(56,z.r*.42)
+ for(let i=0;i<4;i++){
+  const b=i*Math.PI/2+time*.95,c=Math.cos(b),s=Math.sin(b)
+  r3vC('#ff3817');r3vArc(A,z.x,z.y,2,r,b-1.4,b,7,1,.0,.65*a,10)
+  r3vC('#ffbf51');r3vArc(A,z.x,z.y,3,r+3,b-1.3,b,2,2,.03,a,10)
+  r3vGlowBill(A,z.x+c*(r+3),4,z.y+s*(r+3),7,a*.82)
  }
 }
 function r3x3InkSea(z,k){
@@ -245,6 +303,18 @@ function r3x3Cases(cases,ledger){
   if(c>0){r3vC('#f4e6b8');r3vArc(A,e.x,e.y,2.4,r+7,top,top+r3x3Tau*c,1.8,0,.7,.7,Math.max(3,(c*40)|0))}
   const ty=(e.boss?3.42:2.72)*e.r+20+Math.sin(time*4+i)*2.5
   if(f>.75){r3vC('#e0402a');r3vGlowBill(A,e.x,ty,e.y,24,.5+.3*Math.sin(time*18))}
+  if(!ledger&&p.awake?.writ){
+   // Two vermilion streamers below each charged tablet.
+   for(let side=-1;side<=1;side+=2){
+    for(let j=0;j<=5;j++){
+     const t=j*.2
+     r3vPX[j]=e.x+side*(10+10*t)+5*t*Math.sin(time*8-t*5+i)
+     r3vPY[j]=ty-3-26*t;r3vPZ[j]=e.y-t*4
+    }
+    r3vC('#c12a13');r3vStrip(S,6,7,2,false,1,.66)
+    r3vC('#ffbd52');r3vStrip(A,6,2,2,false,.95,.4)
+   }
+  }
   r3x3Card(ledger?1:0,e.x,ty+6,e.y,46,46,1,false,0)
  }
 }

@@ -1,6 +1,6 @@
 // r3artfx.js (prefix r3v): arts.js visual effects (artRun.vfx) rendered natively in 3D.
-// Everything is written into two pooled, dynamic vertex-colour batches (additive glow + solid), so the whole
-// effect list costs 2 draw calls and no per-frame allocation. Plus 2 pooled point lights for flashes.
+// Pooled vertex-colour batches for light, solid and ink, a shared brush shader for cuts,
+// and two pooled point lights for flashes.
 const r3vTau=Math.PI*2
 const r3vCap={add:44000,sol:30000,dark:12000}
 let r3vA=null,r3vD=null,r3vS=null,r3vAs=1,r3vDual=true,r3vLit=[],r3vQm=1
@@ -38,8 +38,8 @@ function r3vT(B,ax,ay,az,aa,bx,by,bz,ba,cx,cy,cz,ca){
 }
 // Ribbon through the scratch points r3vPX/Y/Z[0..n-1]. flat: lies in the XZ plane, else faces the camera.
 // prof: 0 constant, 1 soft ends, 2 wide->point, 3 point->wide, 4 leaf.
-function r3vStrip(B,n,w,prof,flat,a0,a1){
- if(B===r3vA&&r3vDual){r3vAs=.8;r3vStrip(r3vS,n,w,prof,flat,a0,a1);r3vAs=1}
+function r3vStrip(B,n,w,prof,flat,a0,a1,dual=r3vDual){
+ if(B===r3vA&&dual){r3vAs=.8;r3vStrip(r3vS,n,w,prof,flat,a0,a1);r3vAs=1}
  if(B.n+(n-1)*6>B.max)return
  for(let i=0;i<n;i++){
   const i0=i>0?i-1:0,i1=i<n-1?i+1:n-1
@@ -186,16 +186,159 @@ function r3vFlash(x,y,z,col,I){
 }
 
 // ---- looks ----
-function r3vLash(f,k,u,cols,width){
- const t=Math.min(1,u*2.2),from=f.a-f.spin*f.half,to=from+f.spin*2*f.half*t
- if(Math.abs(to-from)<.03)return
- const A=r3vA,n=Math.max(8,(Math.abs(to-from)*10*r3vQm)|0)
- for(let i=0;i<cols.length;i++){
-  r3vC(cols[i])
-  r3vArc(A,f.x,f.y,20,f.r*(.92-i*.1),from,to,width*(1-i*.12),11,.1*k,.85*k,n)
+// The blade, the torn wash behind it and the gold threads share a single
+// curved surface. Each vertex carries distance along/across, age and palette.
+let r3vCuts=null
+const r3vJade=0,r3vSun=1,r3vSilk=2,r3vAurora=3
+function r3vMakeCuts(){
+ // Tileable noise for the long dry-brush streaks. Keep it off the gameplay RNG.
+ const size=128,bytes=new Uint8Array(size*size*4)
+ for(let i=0;i<bytes.length;i++)bytes[i]=r3vH(i,3)*256
+ const noise=new THREE.DataTexture(bytes,size,size)
+ noise.wrapS=noise.wrapT=THREE.RepeatWrapping
+ noise.magFilter=noise.minFilter=THREE.LinearFilter
+ noise.needsUpdate=true
+ const mat=new THREE.ShaderMaterial({
+  uniforms:{grain:{value:noise}},transparent:true,depthWrite:false,
+  side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false,premultipliedAlpha:true,
+  vertexShader:`
+   attribute vec4 color;
+   varying vec4 brush;
+   void main(){
+    // Radius weighting keeps the filaments smooth across the diagonal
+    // of each trapezoid, especially near the inside of the arc.
+    brush=vec4(color.x*(1.-.35*color.y),color.yzw);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`
+   varying vec4 brush;
+   uniform sampler2D grain;
+   float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
+   void main(){
+    float y=brush.y,t=brush.x/(1.-.35*y),u=brush.z,style=brush.w;
+    float arc=max(0.,sin(3.141593*t));
+    float pressure=arc*(.48+1.06*t);
+    float fade=smoothstep(0.,.55,1.-u)*smoothstep(0.,.14,t)*(1.-smoothstep(.94,1.,t));
+    float aa=clamp(.66*fwidth(y),.006,.14);
+    // Flow lengthwise through the brush. Only the inner edge frays.
+    float s=t-.48*u;
+    float v=y+.11*sin(8.*t-4.*u)-.23*pressure;
+    vec3 wide=texture2D(grain,vec2(s*.087,v*.044)).rgb-.5;
+    vec3 dry=texture2D(grain,vec2(s*.18,v*.58+wide.r*.024)).rgb-.5;
+    float bristle=wide.g*.46+dry.r*.34+dry.g*.14;
+    float width=pressure*(.77+.14*sin(12.*t+u*6.)+bristle);
+    float wash=smoothstep(-aa,.10,y)*(1.-smoothstep(.33*width,width+.05,y));
+    float spill=smoothstep(.13,.5,y)*(1.-smoothstep(.54*pressure,1.38*pressure+.01,y));
+    spill*=smoothstep(-.21,.41,bristle+.12*sin(v*47.+t*8.));
+    float edge=y+(.075*sin(5.*t+u*2.)-.06)*arc;
+    float cut=line(edge,.032*pressure+.008,aa);
+    float bevel=line(edge-.078*pressure,.111*pressure,aa);
+    float halo=exp(-abs(edge)*7.)*arc*smoothstep(-.47,-.2,y);
+    float rift=y-pressure*(.35+.14*sin(9.*t-3.*u)+.08*wide.r);
+    float split=line(rift,.046*arc,aa)*smoothstep(.14,.34,t);
+    float hair=line(rift-.125*arc,.012*arc,aa)*(.54+dry.b);
+    // Two fine, independently curving strokes cross the blade.
+    float thread=y+arc*(.18+.09*cos(8.*t+u*3.))-.12*(1.-t);
+    float foil=line(thread,.016*arc,aa)+line(thread+.055*arc,.005,aa)*.46;
+    float silk=line(y-pressure*(.81+.18*cos(8.*t-4.*u)),.012*arc,aa);
+    float trace=line(y-pressure*(1.04+.21*sin(7.*t+u*3.)),.012*arc,aa);
+    float sparks=smoothstep(.20,.53,bristle)*wash;
+    vec3 ink=vec3(.016,.16,.145),body=vec3(.14,.88,.58),light=vec3(.80,1.,.39);
+    vec3 gold=vec3(1.,.74,.27);
+    if(style>.5){
+     ink=vec3(.29,.065,.024);body=vec3(1.,.34,.04);light=vec3(1.,.83,.23);
+    }
+    if(style>1.5){
+     ink=vec3(.26,.014,.12);body=vec3(1.,.09,.31);light=vec3(1.,.55,.75);
+     gold=style>2.5?vec3(.27,1.,.82):vec3(1.,.71,.36);
+    }
+    // Premultiplied ink masks bright ground. The hot edge adds light above it.
+    float pigment=clamp(wash*(.81+bristle)+bevel*.95+foil*.64+spill*.72,0.,1.);
+    vec3 rgb=ink*pigment+body*(wash*(.60+bristle)+halo*.43+sparks*.45+spill*.69+trace*.53);
+    rgb=mix(rgb,ink*.68,split*.86);
+    rgb+=light*(.54*bevel+.42*halo+.47*hair)+vec3(1.,1.,.91)*cut;
+    rgb+=gold*(foil*1.16+silk*(.57+wide.b)+.28*exp(-abs(thread)*35.));
+    if(style>2.5){
+     float band=y-pressure*(.77+.21*sin(8.*t+u*4.));
+     rgb+=vec3(.16,.96,.68)*line(band,.095*pressure,aa);
+     rgb+=vec3(1.,.65,.12)*line(rift,.078*pressure,aa);
+    }
+    float strength=fade*(.63+.46*t);
+    gl_FragColor=vec4(rgb*strength,pigment*fade);
+   }`
+ })
+ return r3vMakeBatch(8192,false,5.5,mat)
+}
+
+// Ink flecks turn into gold sparks as they peel off the edge. Each has
+// a stable launch point so the same stroke can also be played in reverse.
+function r3vFlecks(f,u,from,span,r,palette){
+ const n=r3vQm<.6?10:34,sign=Math.sign(span),silk=palette>=r3vSilk
+ for(let i=0;i<n;i++){
+  const seed=r3vH(i,1),t=.08+.90*r3vH(i,2),age=u*(1.06-.52*t)
+  const a=from+span*t+sign*age*(.1+seed*.47)
+  const c=Math.cos(a),s=Math.sin(a),d=r+(r3vH(i,5)-.35)*(26+age*75)
+  const x=f.x+c*d,z=f.y+s*d,y=20+17*(1-t)+age*(seed*48-12)
+  const long=(3+seed*seed*13)*sign,short=(silk?2.1:1.35)*(.42+seed)
+  const alpha=Math.min(1,(1-u)*2)*Math.min(1,Math.abs(span)*.9)*(.4+seed*.6)
+  r3vC(i%3===0?(silk?'#ff7296':'#091d22'):i%3===1?'#ffbd47':'#fff9bb')
+  r3vQ(i%3===0?r3vS:r3vA,x+s*long,y-1,z-c*long,0,
+   x+c*short,y+short,z+s*short,alpha,x-c*short,y-short,z-s*short,alpha,
+   x-s*long*.45,y+1,z+c*long*.45,alpha*.5)
+  if(i%5===1)r3vGlowBill(r3vA,x,y,z,4+2*seed,alpha*.6)
  }
- r3vC('#ffe6ee');r3vArc(A,f.x,f.y,24,f.r*.92,from,to,3,5,.1*k,k,n)
- r3vC(cols[0]);r3vGlowBill(A,f.x+Math.cos(to)*f.r*.92,24,f.y+Math.sin(to)*f.r*.92,26,.6*k)
+}
+// The extra attribute on a cut encodes the local brush coordinates in
+// place of vertex colour. The caller reserves all six vertices at once.
+function r3vBrushPoint(B,x,y,z,t,offset,u,palette){
+ const i=B.n++,p=i*3,q=i*4
+ B.pos[p]=x;B.pos[p+1]=y;B.pos[p+2]=z
+ B.col[q]=t;B.col[q+1]=offset;B.col[q+2]=u;B.col[q+3]=palette
+}
+function r3vCut(f,k,from,to,r,width,palette){
+ const B=r3vCuts,u=1-k,span=to-from
+ if(!B||!k||Math.abs(span)<.02)return
+ const n=Math.max(10,Math.ceil(Math.abs(span)*(9+9*r3vQm)))
+ if(B.n+6*n>B.max)return
+ // A fast release followed by a slower curl back towards the tip.
+ from+=span*u*u*u*.8
+ const radius=r*(.94+.06*Math.min(1,u*3))
+ let ox,oz,ix,iz,h
+ for(let i=0;i<=n;i++){
+  const t=i/n,a=from+(to-from)*t,c=Math.cos(a),s=Math.sin(a)
+  const d=radius*(1-.09*(1-t)*(1-t)+.022*Math.sin(t*5+u*4))
+  const y=17+21*(1-t)+7*Math.sin(t*4+u*3)
+  const outside=d+.48*width,inside=d-1.49*width
+  const x=f.x+c*outside,z=f.y+s*outside,bx=f.x+c*inside,bz=f.y+s*inside
+  if(i){
+   const prev=(i-1)/n
+   r3vBrushPoint(B,ox,h,oz,prev,-.48,u,palette)
+   r3vBrushPoint(B,ix,h-9,iz,prev,1.49,u,palette)
+   r3vBrushPoint(B,x,y,z,t,-.48,u,palette)
+   r3vBrushPoint(B,ix,h-9,iz,prev,1.49,u,palette)
+   r3vBrushPoint(B,bx,y-9,bz,t,1.49,u,palette)
+   r3vBrushPoint(B,x,y,z,t,-.48,u,palette)
+  }
+  ox=x;oz=z;ix=bx;iz=bz;h=y
+ }
+ r3vFlecks(f,u,from,to-from,radius,palette)
+ // A small, asymmetric star rides the leading edge.
+ const a=to-(to-from)*.065,x=f.x+Math.cos(a)*radius,z=f.y+Math.sin(a)*radius
+ const flash=Math.min(1,k*2)*Math.min(1,Math.abs(span))*(.42+.58*Math.sin(Math.PI*Math.min(1,u*1.5)))
+ r3vC(palette===r3vJade?'#b7ff63':palette===r3vSun?'#ffb423':'#ff7899')
+ r3vGlowBill(r3vA,x,h,z,27,.33*flash)
+ if(palette===r3vJade)r3vFlash(x,h+12,z,'#caff86',.95*flash)
+ r3vC('#fffbd5')
+ r3vGlowBill(r3vA,x,h,z,8,.88*flash)
+ for(let j=0;j<4;j++){
+  const b=a+.33+Math.PI*j*.5,len=(j%2?27:15)*flash,c=Math.cos(b),s=Math.sin(b)
+  const dx=c*r3vRx+s*r3vUx,dy=c*r3vRy+s*r3vUy,dz=c*r3vRz+s*r3vUz
+  r3vLine(r3vA,x,h,z,x+dx*len,h+dy*len,z+dz*len,2.8,2,false,flash,.1*flash)
+ }
+}
+function r3vLash(f,k,u,aurora){
+ const t=Math.min(1,u*2.2),from=f.a-f.spin*f.half,to=from+f.spin*2*f.half*t
+ r3vCut(f,k,from,to,f.r*.92,aurora?46:35,aurora?r3vAurora:r3vSilk)
 }
 function r3vQuake(f,k,u,col,crack,n){
  const A=r3vA,r=f.r*(1-k*.6)
@@ -229,6 +372,209 @@ function r3vBoltFx(f,k,glow,core,w,segs,heavy){
  r3vC(glow);r3vWall(A,f.x,f.y,0,34,40,30*k,.4*k,0,14)
  r3vFlash(f.x,70,f.y,glow,k*(heavy?2.6:2))
 }
+// Raised ornaments use the same three batches as all the other effects.
+// Four tapered rays share a point of light facing the camera.
+function r3vSpark(x,y,z,r,a){
+ const dx=r3vRx*r,dz=r3vRz*r,dy=r3vRy*r
+ const ux=r3vUx*r,uy=r3vUy*r,uz=r3vUz*r
+ for(let i=-1;i<=1;i+=2){
+  r3vT(r3vA,x+ux*.15,y+uy*.15,z+uz*.15,a,x-ux*.15,y-uy*.15,z-uz*.15,a,x+i*dx,y+i*dy,z+i*dz,0)
+  r3vT(r3vA,x+dx*.12,y+dy*.12,z+dz*.12,a,x-dx*.12,y-dy*.12,z-dz*.12,a,x+i*ux*1.4,y+i*uy*1.4,z+i*uz*1.4,0)
+ }
+}
+// Solar Wheel. Each gilt spoke curls into a tapered tongue of fire. A second
+// set of short, counter-rotating tips surrounds the central sun.
+function r3vWheel(f,k,u){
+ const A=r3vA,x=f.x,z=f.y,r=f.r*(.8+.25*u),a=Math.min(1,k*1.7)
+ const rot=f.spin+u*(4.5-1.7*u),n=r3vQm<.6?6:11
+ r3vC('#ff5a13');r3vGlowFlat(A,x,z,2,r,.26*k)
+ r3vC('#7c220c');r3vArc(r3vS,x,z,3,r*.91,0,r3vTau,r*.11,5,.72*a,.72*a,56)
+ r3vC('#ff7e17');r3vWall(A,x,z,5,r*.94,r,44*k,.89*a,0,56)
+ r3vC('#ffe98d');r3vArc(A,x,z,6,r*.95,0,r3vTau,4,2,a,a,64)
+ r3vC('#ff9828');r3vArc(A,x,z,4,r*.84,0,r3vTau,2,0,a,a,56)
+ for(let i=0;i<8;i++){
+  const b=rot+i*r3vTau/8
+  for(let j=0;j<=n;j++){
+   const t=j/n,d=r*(.23+.71*t),q=b+.9*t*t-.32*t
+   r3vPX[j]=x+Math.cos(q)*d;r3vPY[j]=5+20*t*(1-t);r3vPZ[j]=z+Math.sin(q)*d
+  }
+  r3vC('#bf3009');r3vStrip(r3vS,n+1,.145*r,4,true,.12*a,.83*a)
+  r3vC('#ff7811');r3vStrip(A,n+1,.10*r,4,true,.02*a,.94*a,false)
+  r3vC('#ffeaa3');r3vStrip(A,n+1,3.2,4,true,.22*a,a,false)
+  // A crescent of flame folds back over each spoke, then scatters.
+  for(let j=0;j<=n;j++){
+   const t=j/n,d=r*(.91+.14*t),q=b+.6-.56*t
+   r3vPX[j]=x+Math.cos(q)*d;r3vPY[j]=9+k*(44*t+11*Math.sin(6*t+4*u));r3vPZ[j]=z+Math.sin(q)*d
+  }
+  r3vC('#ff5c0e');r3vStrip(A,n+1,r*.12,4,true,.97*a,.36*a)
+  r3vC('#ffd955');r3vStrip(A,n+1,r*.038,2,true,a,.61*a)
+  r3vC('#fffbd6');r3vSpark(r3vPX[0],r3vPY[0],r3vPZ[0],r*.092,a)
+  const q=i*r3vTau/8-u*1.6,c=Math.cos(q),s=Math.sin(q)
+  r3vC('#ffbd34');r3vT(A,x+(c*.22-s*.05)*r,3,z+(s*.22+c*.05)*r,a,
+    x+(c*.22+s*.05)*r,3,z+(s*.22-c*.05)*r,a,x+c*r*.51,7,z+s*r*.51,0)
+ }
+ r3vC('#fff39b');r3vRing(A,x,z,4,r*.23,3,a)
+ r3vFlash(x,50,z,'#ff9a3c',k*2.2)
+}
+// Flowing Water. The four notes keep their original strike radii and timing.
+// A blue trough, a foaming edge and a small spray travel around each crest.
+function r3vQin(f,k,u){
+ const A=r3vA,x=f.x,z=f.y,n=r3vQm<.6?32:64
+ for(let i=0;i<4;i++){
+  const t=(4*u-i)*.4
+  if(t<0||t>=1)continue
+  const r=f.r*(i+1)/4,phase=i*1.9-t*5,a=Math.min(1,(1-t)*1.55,k*9)
+  const h=(10+20*(1-t))*Math.min(1,r/110)
+  r3vC('#397eff');r3vWall(A,x,z,2,r,r*.88,h,.50*a,0,n)
+  r3vC('#93fafa');r3vArc(A,x,z,3,r,0,r3vTau,2,0,a*.88,a*.88,n)
+  for(let j=0;j<=n;j++){
+   const b=j*r3vTau/n,w=Math.sin(4*b+phase),d=r-11+Math.min(7,r*.065)*w
+   r3vPX[j]=x+Math.cos(b)*d;r3vPZ[j]=z+Math.sin(b)*d
+   r3vPY[j]=8+h*(.53+.32*Math.cos(4*b+phase)+.15*Math.sin(8*b+phase*3))
+  }
+  r3vC('#102588');r3vStrip(r3vS,n+1,14,0,true,a*.85,a*.85)
+  r3vC('#1ea7ff');r3vStrip(A,n+1,10,0,true,a*.83,a*.83,false)
+  r3vC('#d3ffff');r3vStrip(A,n+1,3,0,true,a,a,false)
+  for(let j=0;j<4;j++){
+   const b=(j*r3vTau-phase)/4,c=Math.cos(b),s=Math.sin(b)
+   const px=x+c*(r-11),pz=z+s*(r-11),y=8+h*(.85+.15*Math.sin(phase))
+   r3vC('#6ddaff');r3vGlowBill(A,px,y,pz,19,.65*a)
+   r3vC('#fffaee');r3vSpark(px,y,pz,13,a)
+   if(r3vQm<.6)continue
+   for(let l=0;l<3;l++){
+    const d=r-6+Math.sin(j+l)*13,angle=b-.12*(1+l),q=t*2.2+l*.35
+    const spray=q-Math.floor(q),sx=x+d*Math.cos(angle),sz=z+d*Math.sin(angle)
+    r3vSpark(sx,y+33*spray,sz,6,(1-spray)*a)
+   }
+  }
+ }
+}
+// Heaven's Chime. Eight jade petals fold open as the bell pulse expands.
+// The pearl at each tip then drifts back to the caster with the gathered qi.
+function r3vChime(f,k,u){
+ const A=r3vA,r=f.r*(1-k*.85),x=f.x,z=f.y,a=Math.min(1,k*1.65)
+ const n=r3vQm<.6?6:10
+ r3vC('#f3be44');r3vGlowFlat(A,x,z,2,r,.15*k)
+ r3vC('#1c6559');r3vArc(r3vS,x,z,3,r*.94,0,r3vTau,.11*r,3,a*.78,a*.78,56)
+ r3vC('#ffd264');r3vArc(A,x,z,5,r,0,r3vTau,5,0,a,a,56)
+ r3vWall(A,x,z,5,r,r*.96,42*k,.46*a,0,56)
+ r3vC('#ffeda3');r3vArc(A,x,z,4,r*.87,0,r3vTau,1.8,0,a,a,56)
+ for(let i=0;i<8;i++){
+  const b=i*r3vTau/8+.73*u
+  for(let side=-1;side<=1;side+=2){
+   for(let j=0;j<=n;j++){
+    const t=j/n,lobe=Math.sin(t*Math.PI),d=r*(.17+.72*t)
+    const angle=b+side*lobe*(.53-.26*t)
+    r3vPX[j]=x+d*Math.cos(angle);r3vPZ[j]=z+d*Math.sin(angle)
+    r3vPY[j]=5+lobe*27*k+13*t
+   }
+   r3vC('#0a6753');r3vStrip(r3vS,n+1,r*.12,4,true,.62*a,.5*a)
+   r3vC('#19bb92');r3vStrip(A,n+1,r*.09,4,true,.10*a,.56*a,false)
+   r3vC('#aaffd5');r3vStrip(A,n+1,2.3,1,true,.27*a,a)
+  }
+  const d=r*.89*(1-Math.max(0,(u-.42)/.58)),px=x+d*Math.cos(b),pz=z+d*Math.sin(b)
+  r3vC('#fff2a7');r3vSpark(px,18,pz,15,a)
+  r3vGlowBill(A,px,18,pz,19,a*.55)
+  const q=b+Math.PI/8,c=Math.cos(q),s=Math.sin(q)
+  r3vC('#ffb74c');r3vQ(A,x+c*r*.83,12,z+s*r*.83,0,
+   x+(c*.94-s*.04)*r,11,z+(s*.94+c*.04)*r,a,
+   x+(c*.94+s*.04)*r,11,z+(s*.94-c*.04)*r,a,
+   x+c*r*1.08,18,z+s*r*1.08,a*.55)
+ }
+ r3vFlash(x,50,z,'#ffda79',k*2)
+}
+// Azure Dragon Lunge. A pair of scaled streamers winds round the shaft and
+// converges on the spearhead. The whiskers sweep backwards from the point.
+function r3vAzure(f,k,u){
+ const A=r3vA,reach=f.r*Math.min(1,u*3+.25),c=Math.cos(f.a),s=Math.sin(f.a)
+ const a=Math.min(1,1.6*k),n=r3vQm<.6?14:26
+ r3vSpear(f,k,u,'#085af6',28)
+ for(let side=-1;side<=1;side+=2){
+  for(let i=0;i<=n;i++){
+   const t=i/n,b=13*t-10*u,w=side*Math.sin(t*Math.PI)*25
+   const off=w*Math.sin(b)
+   r3vPX[i]=f.x+c*reach*t-s*off;r3vPZ[i]=f.y+s*reach*t+c*off
+   r3vPY[i]=24+w*.76*Math.cos(b)
+   if(i%3===1){
+    r3vC('#54d9ff')
+    r3vT(A,r3vPX[i],r3vPY[i],r3vPZ[i],a,r3vPX[i]-c*12,r3vPY[i],r3vPZ[i]-s*12,a*.63,
+     r3vPX[i]-c*25-s*w*.55,r3vPY[i]+7,r3vPZ[i]-s*25+c*w*.55,0)
+   }
+  }
+  r3vC('#1242ad');r3vStrip(r3vS,n+1,14,4,false,a,a)
+  r3vC('#18c6ff');r3vStrip(A,n+1,10,4,false,.18*a,a,false)
+  r3vC('#cdfafa');r3vStrip(A,n+1,3,1,false,.54*a,a,false)
+  for(let i=0;i<=9;i++){
+   const t=i/9,w=side*(4+19*Math.sin(t*4)+19*t),d=reach*(1-.43*t)
+   r3vPX[i]=f.x+c*d-s*w;r3vPZ[i]=f.y+s*d+c*w;r3vPY[i]=24+9*Math.sin(5*t+6*u)
+  }
+  r3vC('#ffcc5a');r3vStrip(A,10,4,2,true,a,0)
+ }
+ r3vC('#fff6d2');r3vSpark(f.x+c*reach,24,f.y+s*reach,22,a)
+}
+// Nine Heavens. Two charged filaments coil around the main lightning bolt.
+// A fractured corona scatters nine outward shards at the point of impact.
+function r3vHeavens(f,k,u){
+ const x=f.x,z=f.y,A=r3vA,r=48*(1.2-k*.4),a=Math.min(1,k*1.7),seed=f.seed||0
+ r3vC('#290867');r3vGlowFlat(r3vS,x,z,3,r*1.45,.98*a)
+ r3vBoltFx(f,k,f.color||'#a283ff','#ffffff',4.2,8,true)
+ if(r3vQm>=.6)for(let side=-1;side<=1;side+=2){
+  for(let i=0;i<=18;i++){
+   const t=i/18,b=t*14+seed-u*9,w=side*Math.sin(t*Math.PI)*(19+12*k)
+   r3vPX[i]=x+t*24+w*Math.cos(b);r3vPZ[i]=z+w*Math.sin(b);r3vPY[i]=2+t*386
+  }
+  r3vC('#250c63');r3vStrip(r3vS,19,13,4,false,a,.66*a)
+  r3vC(side>0?'#b84fff':'#5681ff');r3vStrip(A,19,9,4,false,a,.39*a,false)
+  r3vC('#fff4ff');r3vStrip(A,19,2,1,false,a,.33*a,false)
+ }
+ for(let i=0;i<9;i++){
+  const b=i*r3vTau/9+seed,c=Math.cos(b),s=Math.sin(b)
+  const d=r*(.98+r3vH(i,seed)*.63),h=12+Math.sin(u*3)*r3vH(i,42)*51
+  r3vC('#866aff');r3vT(A,x+(c*.61-s*.11)*r,4,z+(s*.61+c*.11)*r,a,
+   x+(c*.61+s*.11)*r,4,z+(s*.61-c*.11)*r,a,x+c*d,h,z+s*d,.15*a)
+  r3vC('#ffec99');r3vLine(A,x+c*r*.7,4,z+s*r*.7,x+c*d,h,z+s*d,2.7,2,false,a,.32*a)
+  if(i%3===1)r3vSpark(x+c*d,h,z+s*d,8,a)
+ }
+}
+// Stone lifted by the eruption travels outwards along a ballistic arc.
+function r3vShale(f,u,pal){
+ const n=r3vQm<.6?4:8
+ for(let i=0;i<n;i++){
+  const t=u*(1.1+.37*r3vH(i,6))
+  if(t>=1)continue
+  const b=i*r3vTau/n+f.x,d=f.r*(.23+.82*t)
+  const h=4*t*(1-t)*f.r*(.57+.65*r3vH(i,8)),size=2+4*r3vH(i,0)
+  const x=f.x+Math.cos(b)*d,z=f.y+Math.sin(b)*d
+  r3vSpike(r3vD,x,z,h,size,size*1.5,pal[1],4,1-t*t,b+u*5)
+  r3vSpike(r3vD,x,z,h,size,-size*.8,'#ffba45',4,1-t*t,b+u*5)
+ }
+}
+// The five outcrops are independent effects. Fractures travel up the faces
+// before the cliffs break into falling shale and sink back into the floor.
+function r3vPeak(f,k,u){
+ const pal=r3vStone[r3StageNo]||r3vStone[0],a=Math.min(1,k*4)
+ const lift=Math.sin(Math.PI*Math.min(1,u*1.31)),r=f.r,x=f.x,z=f.y
+ const S=r3vD,h=r*1.74*lift
+ r3vShale(f,u,pal)
+ r3vC('#ff6919');r3vWall(r3vA,x,z,2,r*.69,r*.35,h,.96*k,0,12)
+ r3vC('#ffe581');r3vArc(r3vA,x,z,3,r*.63,0,r3vTau,4,0,a*k,a*k,12)
+ r3vC(pal[0]);r3vArc(S,x,z,1.5,r*.50,0,r3vTau,r*.34,0,.39*a,.39*a,12)
+ for(let i=-1;i<=1;i++){
+  const px=x+i*.34*r,pz=z+Math.abs(i)*r*.12
+  const size=r*(i===0?.40:.28),height=h*(1-i*i*.33+i*.09),tilt=.57+i*.29
+  r3vSpike(S,px,pz,0,size,height,pal[i===0?2:1],5,a,tilt)
+  if(height<5)continue
+  r3vSpike(S,px,pz,height*.68,size*.32,height*.32,pal[3],5,a,tilt)
+  const split=size*(.55+.16*Math.cos(i*2.7))
+  r3vPX[0]=px+size*.25;r3vPY[0]=1;r3vPZ[0]=pz+size*.9
+  r3vPX[1]=px-split*.3;r3vPY[1]=height*.35;r3vPZ[1]=pz+size*.62
+  r3vPX[2]=px+split*.21;r3vPY[2]=height*.57;r3vPZ[2]=pz+size*.4
+  r3vPX[3]=px;r3vPY[3]=height;r3vPZ[3]=pz
+  r3vC('#e85717');r3vStrip(S,4,5,2,false,a,.44*a)
+  r3vC('#fff998');r3vStrip(S,4,2.4,2,false,a,.86*a)
+ }
+ r3vC('#ff9338');r3vGlowFlat(r3vA,x,z,2,r,.38*a)
+}
 const r3vStone=[['#2b3a3a','#5e6a64','#8a8f86','#c9cfc0'],['#24100e','#5a3428','#7a4a38','#c9a28a'],['#1a1e3a','#4a5078','#6f7594','#b9c0e0']]
 const r3vLooks={
  bell(f,k){
@@ -237,18 +583,7 @@ const r3vLooks={
   r3vWall(A,f.x,f.y,0,r,r,26*k,.4*k,0,s)
   r3vC('#effff8');r3vArc(A,f.x,f.y,4,r*.9,0,r3vTau,1.6,0,k,k,s)
  },
- chime(f,k){
-  const A=r3vA,r=f.r*(1-k*.85),s=r3vSeg(r)
-  r3vC('#ffda79');r3vGlowFlat(A,f.x,f.y,2,r,.2*k);r3vRing(A,f.x,f.y,3,r,7,k)
-  r3vWall(A,f.x,f.y,0,r,r,34*k,.5*k,0,s)
-  r3vC('#fff6d8');r3vRing(A,f.x,f.y,4,r*.86,2.4,k)
-  r3vC('#ffe9a0')
-  for(let i=0;i<12;i++){
-   const b=i*r3vTau/12+time,c0=Math.cos(b),s0=Math.sin(b)
-   r3vLine(A,f.x+c0*r*.6,10,f.y+s0*r*.6,f.x+c0*r*.8,26,f.y+s0*r*.8,3,1,false,k*.9,k*.3)
-  }
-  r3vFlash(f.x,50,f.y,'#ffda79',k*2)
- },
+ chime:r3vChime,
  tribulation(f,k){
   const A=r3vA,r=f.r*(1-k*.8),s=r3vSeg(r)
   r3vC('#8d6bff');r3vGlowFlat(A,f.x,f.y,2,r,.25*k)
@@ -262,53 +597,42 @@ const r3vLooks={
   r3vFlash(f.x,60,f.y,'#a98bff',k*2.5)
  },
  sweep(f,k,u){
-  const A=r3vA,r=f.r,lead=f.spin+u*r3vTau*1.1
-  r3vC(f.stun?'#fff1a0':'#ffda79');r3vArc(A,f.x,f.y,20,r*.88,lead-2.4,lead,15,10,0,.85*k,16)
-  r3vC('#fff6d8');r3vArc(A,f.x,f.y,24,r*.88,lead-1.2,lead,3,5,0,k,10)
+  const r=f.r,lead=f.spin+u*r3vTau*1.1
+  r3vCut(f,k,lead-2.4,lead,r*.88,f.stun?48:37,r3vSun)
   const ca=Math.cos(lead),sa=Math.sin(lead)
   r3vC('#8a5a2b');r3vLine(r3vD,f.x,22,f.y,f.x+ca*r,22,f.y+sa*r,5,0,true,k,k)
-  r3vC(f.stun?'#fff1a0':'#ffda79');r3vGlowBill(A,f.x+ca*r*.88,24,f.y+sa*r*.88,30,.6*k)
  },
- wheel(f,k){
-  const A=r3vA,r=f.r*(1.05-k*.25),rot=f.spin+time*6,s=r3vSeg(r)
-  r3vC('#ff9a3c');r3vGlowFlat(A,f.x,f.y,2,r,.34*k)
-  r3vC('#ffb347');r3vRing(A,f.x,f.y,3,r,9,k);r3vWall(A,f.x,f.y,0,r,r,30*k,.45*k,0,s)
-  r3vC('#fff1a8');r3vRing(A,f.x,f.y,4,r*.78,2.4,k)
-  r3vC('#ffd36b')
-  for(let i=0;i<8;i++){const b=rot+i*r3vTau/8,ca=Math.cos(b),sa=Math.sin(b);r3vLine(A,f.x+ca*r*.25,5,f.y+sa*r*.25,f.x+ca*r,5,f.y+sa*r,4,2,true,k,k*.7)}
-  r3vFlash(f.x,50,f.y,'#ff9a3c',k*2.2)
- },
- ribbon(f,k,u){r3vLash(f,k,u,['#ff6f8e'],16)},
- aurora(f,k,u){r3vLash(f,k,u,['#ff6f8e','#ffd36b','#86dfbd'],13)},
+ wheel:r3vWheel,
+ ribbon(f,k,u){r3vLash(f,k,u,false)},
+ aurora(f,k,u){r3vLash(f,k,u,true)},
  stomp(f,k,u){r3vQuake(f,k,u,'#d9a066','#2c2218',8)},
- collapse(f,k,u){r3vQuake(f,k,u,'#ffcf6a','#3a2a10',10)},
+ collapse(f,k,u){
+  r3vQuake(f,k,u,'#ffcf6a','#3a2a10',10)
+  const r=f.r*(1-k*.6)
+  r3vC('#ff761e');r3vWall(r3vA,f.x,f.y,0,r*.96,r*.81,56*k,.76*k,0,44)
+  for(let i=0;i<10;i++){
+   const b=f.seed+i*r3vTau/10
+   for(let j=0;j<7;j++){
+    const d=f.r*(.13+j*.13),q=b+(r3vH(i*7+j,9)-.5)*.23
+    r3vPX[j]=f.x+d*Math.cos(q);r3vPY[j]=3;r3vPZ[j]=f.y+d*Math.sin(q)
+   }
+   r3vC('#501905');r3vStrip(r3vD,7,10,4,true,k,k)
+   r3vC('#ff7923');r3vStrip(r3vD,7,6,4,true,k,k)
+   r3vC('#fffcb6');r3vStrip(r3vD,7,2.6,4,true,k,k)
+  }
+ },
  after(f,k){
   const r=f.r*(1-k*.3)
   r3vC('#d9a066');r3vRing(r3vA,f.x,f.y,3,r,5,k*.8)
   r3vC('#fff1d0');r3vRing(r3vA,f.x,f.y,4,r-6,1.8,k*.8)
  },
- peak(f,k,u){
-  const h=f.r*1.1*Math.sin(Math.PI*Math.min(1,u*1.6)),a=Math.min(1,k*3),S=r3vD
-  const pal=r3vStone[r3StageNo]||r3vStone[0]
-  r3vC(pal[0]);r3vRing(S,f.x,f.y,1.5,30,18,.35*a)
-  const set=[[-16,6,.7,pal[0],.3],[14,8,.8,pal[1],1.1],[0,0,1,pal[2],.7]]
-  for(const [ox,oz,s,col,tl] of set){
-   r3vSpike(S,f.x+ox,f.y+oz,0,17*s,h*s*1.2,col,5,a,tl)
-   if(h>8)r3vSpike(S,f.x+ox,f.y+oz,h*s*1.2*.68,17*s*.32,h*s*1.2*.32,pal[3],5,a,tl)
-  }
-  r3vC('#ffe9b0');r3vGlowFlat(r3vA,f.x,f.y,2,40,.18*a)
- },
+ peak:r3vPeak,
  thrust(f,k,u){r3vSpear(f,k,u,'#7fd4ff',26)},
- azure(f,k,u){r3vSpear(f,k,u,'#3f9dff',34)},
+ azure:r3vAzure,
  crescent(f,k,u){
-  const A=r3vA,r=f.r*(1.1-k*.2),a=f.spin+u*r3vTau,n=18
-  r3vC('#ffd36b');r3vGlowFlat(A,f.x,f.y,2,r,.2*k)
-  for(let i=0;i<n;i++){
-   const an=a-2.6+2.6*i/(n-1);r3vPX[i]=f.x+Math.cos(an)*(r-8);r3vPY[i]=24+i*.2;r3vPZ[i]=f.y+Math.sin(an)*(r-8)
-  }
-  r3vC('#ffe9a0');r3vStrip(A,n,26,4,true,.15*k,.95*k)
-  r3vC('#fff6d8');r3vArc(A,f.x,f.y,25,r,a-2.6,a,3,5,0,k,18)
-  r3vC('#ffd36b');r3vGlowBill(A,f.x+Math.cos(a)*r,26,f.y+Math.sin(a)*r,34,.6*k)
+  const r=f.r*(1.1-k*.2),a=f.spin+u*r3vTau
+  r3vC('#ffd36b');r3vGlowFlat(r3vA,f.x,f.y,2,r,.2*k)
+  r3vCut(f,k,a-2.6,a,r,51,r3vSun)
  },
  split(f,k){
   const A=r3vA,ca=Math.cos(f.a),sa=Math.sin(f.a),x1=f.x+ca*f.r,z1=f.y+sa*f.r
@@ -318,11 +642,7 @@ const r3vLooks={
   r3vFlash(f.x+ca*f.r*.5,40,f.y+sa*f.r*.5,'#ffd36b',k*2)
  },
  bolt(f,k){r3vBoltFx(f,k,'#b48cff','#ffffff',3,7,false)},
- heavens(f,k){
-  r3vBoltFx(f,k,f.color||'#b48cff','#ffffff',4.2,8,true)
-  const r=48*(1.2-k*.4);r3vC('#ffe9a0')
-  for(let i=0;i<9;i++){const b=i*r3vTau/9;r3vLine(r3vA,f.x,5,f.y,f.x+Math.cos(b)*r,5,f.y+Math.sin(b)*r*.8,3,2,true,k,0)}
- },
+ heavens:r3vHeavens,
  chain(f,k){
   const sd=f.x+Math.floor(time*28)*.41
   const dl=Math.hypot(f.x2-f.x,f.y2-f.y),jt=Math.max(5,Math.min(16,dl*.1))
@@ -347,15 +667,29 @@ const r3vLooks={
   r3vGlowBill(A,f.x,r*.22,f.y,r*.8,.6*k)
   r3vFlash(f.x,r*.4+10,f.y,col,k*1.8)
  },
+ // Phoenix Bloom opens in two beats. A hot bud unfolds into five
+ // curled petals, then the tips blow off as falling sparks.
  bloomBurst(f,k,u){
-  const A=r3vA,r=f.r*(1.1-k*.6),col=f.color||'#ff9264',rot=f.x*.1+u*2
-  r3vC(col);r3vGlowFlat(A,f.x,f.y,2,r,.42*k);r3vRing(A,f.x,f.y,3,r*.9,3,k*.7)
-  for(let i=0;i<6;i++){
-   const b=rot+i*r3vTau/6,ca=Math.cos(b),sa=Math.sin(b)
-   for(let j=0;j<6;j++){const t=j/5;r3vPX[j]=f.x+ca*r*(.08+.42*t);r3vPZ[j]=f.y+sa*r*(.08+.42*t);r3vPY[j]=4+Math.sin(t*2.2)*r*.18}
-   r3vC(col);r3vStrip(A,6,r*.34,4,true,k*.85,k*.85)
-   r3vC('#fff0e0');r3vStrip(A,6,r*.1,4,true,k*.9,k*.5)
+  const A=r3vA,r=f.r,open=1-k*k,rot=f.x*.1+open*.94
+  const a=Math.min(1,1.6*k),col=f.color||'#ff692e',n=r3vQm<.6?5:8
+  r3vC(col);r3vGlowFlat(A,f.x,f.y,2,r,.4*k)
+  r3vC('#ffb339');r3vArc(A,f.x,f.y,3,r*(.26+.74*open),0,r3vTau,3,0,.67*k,.67*k,32)
+  for(let i=0;i<5;i++){
+   const b=rot+i*r3vTau/5
+   for(let j=0;j<=n;j++){
+    const t=j/n,d=r*(.07+t*(.21+.61*open)),q=b+.55*t*t
+    r3vPX[j]=f.x+Math.cos(q)*d;r3vPZ[j]=f.y+Math.sin(q)*d
+    r3vPY[j]=4+r*(.21*Math.sin(Math.PI*t)*k+.42*t*t*open)
+   }
+   r3vC('#c21845');r3vStrip(r3vS,n+1,r*.32,4,true,.92*a,.73*a)
+   r3vC(col);r3vStrip(A,n+1,r*.285,4,true,.97*a,.82*a,false)
+   r3vC('#fff39a');r3vStrip(A,n+1,r*.068,4,true,.95*a,.48*a,false)
+   if(r3vQm>.6){
+    const d=r*(.28+.76*u)
+    r3vSpark(f.x+Math.cos(b+.55)*d,7+42*u,f.y+Math.sin(b+.55)*d,11,a)
+   }
   }
+  r3vC('#fff5c6');r3vGlowBill(A,f.x,13,f.y,r*.34,k)
   r3vFlash(f.x,30,f.y,col,k*1.8)
  },
  splash(f,k,u){
@@ -420,12 +754,9 @@ const r3vLooks={
 
 // Wave 7: broadsword cleave, nine-ring roar, guqin ring song.
 r3vLooks.cleave=function(f,k,u){
- const A=r3vA,t=Math.min(1,u*3),from=f.a-f.half,to=from+2*f.half*t
+ const t=Math.min(1,u*3),from=f.a-f.half,to=from+2*f.half*t
  if(to-from<.03)return
- const n=Math.max(8,((to-from)*10*r3vQm)|0)
- r3vC('#c3e070');r3vArc(A,f.x,f.y,18,f.r*.78,from,to,f.r*.45,8,.05*k,.5*k,n)
- r3vC('#eef3e8');r3vArc(A,f.x,f.y,24,f.r*.95,from,to,3.5,5,.1*k,k,n)
- r3vC('#c3e070');r3vGlowBill(A,f.x+Math.cos(to)*f.r*.95,24,f.y+Math.sin(to)*f.r*.95,28,.6*k)
+ r3vCut(f,k,from,to,f.r*.95,f.r*.44,r3vJade)
 }
 r3vLooks.roar=function(f,k,u){
  const A=r3vA,r=f.r*(1.05-k*.45)
@@ -440,24 +771,16 @@ r3vLooks.roar=function(f,k,u){
  }
  r3vFlash(f.x,50,f.y,'#c3e070',k*1.6)
 }
-r3vLooks.qinring=function(f,k,u){
- const el=u*.4
- r3vC('#cfe3ff')
- for(let i=0;i<4;i++){
-  const t=(el-i*.1)/.25
-  if(t<0||t>1)continue
-  r3vRing(r3vA,f.x,f.y,3+i*.2,f.r*(i+1)/4,3.5,(1-t)*.85)
- }
-}
+r3vLooks.qinring=r3vQin
 
 // ---- layer ----
-function r3vMakeBatch(max,additive,order){
+function r3vMakeBatch(max,additive,order,material){
  const geo=new THREE.BufferGeometry(),pos=new Float32Array(max*3),col=new Float32Array(max*4)
  const pa=new THREE.BufferAttribute(pos,3),ca=new THREE.BufferAttribute(col,4)
  pa.setUsage(THREE.DynamicDrawUsage);ca.setUsage(THREE.DynamicDrawUsage)
  geo.setAttribute('position',pa);geo.setAttribute('color',ca)
  geo.setDrawRange(0,0)
- const mat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
+ const mat=material||new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
   blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,fog:false,toneMapped:false})
  const mesh=new THREE.Mesh(geo,mat)
  mesh.frustumCulled=false;mesh.renderOrder=order;mesh.visible=false
@@ -472,6 +795,7 @@ function r3vFinish(B){
 }
 function r3vHideAll(){
  for(const l of r3vLit)l.intensity=0
+ if(r3vCuts){r3vCuts.n=0;r3vCuts.mesh.visible=false}
  if(r3vA){r3vA.n=0;r3vA.mesh.visible=false}
  if(r3vD){r3vD.n=0;r3vD.mesh.visible=false}
  if(r3vS){r3vS.n=0;r3vS.mesh.visible=false}
@@ -479,6 +803,7 @@ function r3vHideAll(){
 r3Layer({
  name:'artfx',order:90,
  init(){
+  r3vCuts=r3vMakeCuts()
   r3vA=r3vMakeBatch(r3vCap.add,true,6)
   r3vS=r3vMakeBatch(r3vCap.sol,false,5)
   r3vD=r3vMakeBatch(r3vCap.dark,false,8)
@@ -511,7 +836,7 @@ r3Layer({
    const k=Math.max(0,Math.min(1,f.life/f.max))
    try{fn(f,k,1-k)}catch(err){if(!r3vLooks.errs){r3vLooks.errs=1;console.error('r3v look '+f.look,err)}}
   }
-  r3vFinish(r3vA);r3vFinish(r3vS);r3vFinish(r3vD)
+  r3vFinish(r3vCuts);r3vFinish(r3vA);r3vFinish(r3vS);r3vFinish(r3vD)
  },
  end(){r3vHideAll()}
 })
