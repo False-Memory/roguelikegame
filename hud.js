@@ -26,6 +26,50 @@ function hudExtCall(fn,arg){
  }
 }
 
+// Auto-select preference for maxed-out level-ups (own-dealt hands where only boons remain).
+const hudPrefKey='mistbound.prefs.v1'
+const hudAutoBoons=[
+ ['ginseng','Ginseng','Ginseng Root','参','#ff9a8a','+30 health'],
+ ['pouch','Jade','Jade Pouch','玉','#86dfbd','+5 ◆'],
+ ['stone','Stone','Spirit Stone','◈','#8fc8ff','+1 ◈']
+]
+const hudAutoMeta=Object.fromEntries(hudAutoBoons.map(([id,short,name,glyph,color,gain])=>[id,{id,short,name,glyph,color,gain}]))
+const hudAuto=(()=>{
+ let boon=''
+ try{
+  const o=JSON.parse(localStorage.getItem(hudPrefKey)||'{}')
+  if(typeof o?.autoBoon==='string'&&hudAutoMeta[o.autoBoon])boon=o.autoBoon
+ }catch{}
+ return {boon}
+})()
+const hudAllBoons=choices=>Array.isArray(choices)&&choices.length>0&&
+ choices.every(ch=>ch&&ch.kind==='boon')&&choices.some(ch=>!!hudAutoMeta[ch.id])
+function hudSetAutoBoon(id){
+ const next=hudAutoMeta[id]?id:''
+ if(hudAuto.boon===next)return
+ hudAuto.boon=next
+ try{
+  let o={};try{o=JSON.parse(localStorage.getItem(hudPrefKey)||'{}')||{}}catch{}
+  if(!o||typeof o!=='object'||Array.isArray(o))o={}
+  o.autoBoon=next
+  localStorage.setItem(hudPrefKey,JSON.stringify(o))
+ }catch{}
+ if(hudUi.live){hudUi.chipN=0;hudChips()}
+ if(hudUi.mode==='pause')hudPauseAutoSync()
+}
+hudExt.chips.push(()=>{
+ const m=hudAutoMeta[hudAuto.boon]
+ if(!m)return ''
+ return '<button type="button" class="hud-chip hud-auto-chip" data-act="autoOff" tabindex="-1" style="--c:'+m.color+
+  '" title="Auto-selecting '+m.name+' on maxed level-ups · click to turn off"><b>'+m.glyph+'</b>Auto · '+m.short+
+  '<span class="hud-auto-x" aria-hidden="true">×</span></button>'
+})
+hudExt.settings.push({
+ id:'autoBoon',group:'Gameplay',label:'Maxed level-up',kind:'choice',
+ options:[['','Ask'],...hudAutoBoons.map(([id,short])=>[id,short])],
+ get:()=>hudAuto.boon,set:v=>hudSetAutoBoon(v)
+})
+
 hudRoot.innerHTML=`
 <div class="hud-top">
  <div class="hud-vitals">
@@ -294,13 +338,16 @@ const hudActions={
  heroes:()=>hudLeave('heroes'),
  tree:()=>hudLeave('tree'),
  reroll:()=>hudReroll(),
- banish:()=>hudToggleBanish()
+ banish:()=>hudToggleBanish(),
+ autoToggle:()=>hudToggleAuto(),
+ autoOff:()=>hudSetAutoBoon('')
 }
 // Esc (the dialog's cancel event) resumes from pause and closes help; choices and results ignore it.
 function hudDismiss(){
  if(hudUi.mode==='pause')resume()
  else if(hudUi.mode==='help')hudClose()
  else if(hudUi.pick?.banishing)hudToggleBanish()
+ else if(hudUi.pick?.autoing)hudToggleAuto()
 }
 // Listens on window in the capture phase, so it sees keys wherever focus is while an overlay is open,
 // and stops them there: the game's own key handler never sees them (P resuming must not re-pause).
@@ -358,27 +405,90 @@ hudRefs.pause.addEventListener('click',()=>{hudRefs.pause.blur();pauseGame()})
 // a scripted click() has detail 0 and dashes.
 hudRefs.dash.addEventListener('pointerdown',e=>{if(!e.button)dash()})
 hudRefs.dash.addEventListener('click',e=>{hudRefs.dash.blur();if(!e.detail)dash()})
+hudRefs.chips.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()})
+hudRefs.chips.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]')
+ if(!b)return
+ const act=b.dataset.act
+ b.blur()
+ if(act==='autoOff'){
+  hudSetAutoBoon('')
+  toast('Auto-select off · level-ups will pause again','#deb978')
+  hudEmit('ui','click','autoOff')
+ }else if(hudActions[act]){
+  hudActions[act](b.dataset.arg,b,e)
+  hudEmit('ui','click',act)
+ }
+})
 
 // ---------- choice cards ----------
+// Resolves an own-dealt hand silently when auto-select is on and only boon cards remain; returns true if handled.
+function hudTryAutoChoice(opts={}){
+ if(!hudAuto.boon||opts.choices)return false
+ const choices=hudDeal()
+ if(!hudAllBoons(choices)){opts._hand=choices;return false}
+ const ch=choices.find(c=>c.id===hudAuto.boon)||choices[0]
+ const meta=hudAutoMeta[ch.id]
+ const hpBefore=p?p.hp:0
+ try{ch.apply();hudEmit('picked',ch.id,ch.kind)}catch(err){console.error(err)}
+ if(meta){
+  let gain=meta.gain
+  if(ch.id==='ginseng'&&p){
+   const healed=Math.round(p.hp-hpBefore)
+   gain=healed>0?'+'+healed+' health':(typeof runTune==='object'&&runTune.heal<=0?'no heal':'full health')
+  }
+  if(typeof float==='function'&&p)float(p.x,p.y,gain,ch.color)
+  toast('Auto · <b>'+ch.name+'</b> ('+gain+')',ch.color)
+ }
+ return true
+}
 // Reroll and banish deal from artChoices(), so they are offered only for hands this file dealt itself
 // (no opts.choices); allowReroll:false turns them off for such a hand, e.g. a chest.
 function hudChoices(opts={}){
  const own=!opts.choices
- const choices=own?hudDeal():opts.choices.length?opts.choices.slice():[hudRest]
- hudUi.pick={choices,banishing:false,extras:own&&opts.allowReroll!==false,
+ const pre=own&&Array.isArray(opts._hand)?opts._hand:null
+ if(own&&'_hand' in opts)delete opts._hand
+ const choices=own?(pre||hudDeal()):opts.choices.length?opts.choices.slice():[hudRest]
+ const allBoons=own&&hudAllBoons(choices)
+ hudUi.pick={choices,banishing:false,autoing:false,allBoons,extras:own&&opts.allowReroll!==false,
   title:opts.title||'Choose an art',kicker:opts.kicker||'LEVEL '+p.level+' · THIS RUN ONLY'}
  hudDrawChoices()
+}
+function hudChoiceHead(s){
+ if(s.banishing)return hudHead('IT WILL NOT BE OFFERED AGAIN THIS RUN','Banish an art')
+ if(s.autoing)return hudHead('REPEATS ON FUTURE MAXED LEVEL-UPS · ESC OR HUD CHIP TO TURN OFF','Choose a boon to auto-select')
+ return hudHead(s.kicker,s.title)
+}
+function hudAutoBtn(on){
+ const b=hudButton('','autoToggle','btn ghost ov-auto-btn')
+ hudAutoBtnSync(b,on)
+ return b
+}
+function hudAutoBtnSync(b,on){
+ if(!b)return
+ b.setAttribute('aria-pressed',!!on)
+ b.replaceChildren(document.createTextNode(on?'Cancel auto-select':'Auto-select on level-up'),hudEl('kbd','','A'))
+}
+function hudToggleAuto(){
+ const s=hudUi.pick
+ if(!s?.allBoons||s.banishing)return
+ s.autoing=!s.autoing
+ modal.classList.toggle('autoing',s.autoing)
+ const head=modal.querySelector('.ov-head')
+ if(head)head.replaceWith(hudChoiceHead(s))
+ hudAutoBtnSync(modal.querySelector('.ov-auto-btn'),s.autoing)
 }
 function hudDrawChoices(){
  const s=hudUi.pick
  const cards=hudEl('div','ov-cards')
  s.choices.forEach((ch,i)=>cards.append(hudCard(ch,i,s.banishing)))
  const actions=hudEl('div','ov-actions')
- if(s.extras&&p.rerolls>0&&!s.banishing)actions.append(hudExtra('↻ Reroll',p.rerolls,'R','reroll'))
+ if(s.extras&&p.rerolls>0&&!s.banishing&&!s.allBoons)actions.append(hudExtra('↻ Reroll',p.rerolls,'R','reroll'))
  if(s.extras&&p.banishes>0&&s.choices.some(hudCanBanish))actions.append(s.banishing?hudButton('Keep them all','banish','btn ghost'):hudExtra('⊘ Banish',p.banishes,'B','banish'))
- const head=s.banishing?hudHead('IT WILL NOT BE OFFERED AGAIN THIS RUN','Banish an art'):hudHead(s.kicker,s.title)
- hudOpen('choices',head,cards,actions)
+ if(s.allBoons&&!s.banishing)actions.append(hudAutoBtn(s.autoing))
+ hudOpen('choices',hudChoiceHead(s),cards,actions)
  modal.classList.toggle('banishing',s.banishing)
+ modal.classList.toggle('autoing',!!s.autoing)
 }
 function hudExtra(label,left,key,act){
  const b=hudButton(label,act,'btn ghost')
@@ -429,7 +539,12 @@ function hudPick(i){
  const s=hudUi.pick,ch=s?.choices[i]
  if(!ch)return
  if(s.banishing){hudBanish(i);return}
+ const auto=s.autoing&&hudAutoMeta[ch.id]?ch:null
  hudUi.pick=null
+ if(auto){
+  hudSetAutoBoon(auto.id)
+  toast('Auto-select on · <b>'+auto.name+'</b> · Esc to change',auto.color)
+ }
  // Resume even if an art's apply() throws, so one bad card cannot freeze the run.
  try{ch.apply();hudEmit('picked',ch.id,ch.kind)}finally{resume()}
 }
@@ -474,6 +589,12 @@ function hudChoiceKey(k,e){
   if(!modal.querySelectorAll('.choice')[n].disabled)hudPick(n)
  }else if(k==='r')hudReroll()
  else if(k==='b')hudToggleBanish()
+ else if(k==='a'&&hudUi.pick?.allBoons){
+  e.preventDefault()
+  if(performance.now()-hudUi.openedAt<350)return
+  hudToggleAuto()
+  hudEmit('ui','click','autoToggle')
+ }
  else if(k.startsWith('arrow')){
   e.preventDefault()
   hudStepFocus(k==='arrowleft'||k==='arrowup'?-1:1)
@@ -559,6 +680,23 @@ function hudGfxSet(patch){
  const again=focus&&modal.querySelector('[data-act="'+focus+'"]')
  if(again&&(again.disabled||again.closest('[hidden]')))modal.querySelector('[data-act="resume"]')?.focus()
 }
+function hudPauseAutoBar(){
+ const m=hudAutoMeta[hudAuto.boon],bar=hudEl('div','ov-auto-bar')
+ bar.dataset.ref='pauseAuto'
+ if(!m){bar.hidden=true;return bar}
+ bar.style.setProperty('--c',m.color)
+ const text=hudEl('span','ov-auto-text')
+ text.append(document.createTextNode('Auto-selecting '),hudEl('strong','',m.name),document.createTextNode(' on maxed level-ups'))
+ bar.append(hudEl('b','ov-auto-g',m.glyph),text,hudButton('Turn off','autoOff','btn sm ghost'))
+ return bar
+}
+function hudPauseAutoSync(){
+ const old=modal.querySelector('[data-ref="pauseAuto"]')
+ const hadFocus=old&&old.contains(document.activeElement)
+ if(old)old.replaceWith(hudPauseAutoBar())
+ hudSetSync(modal)
+ if(hadFocus)modal.querySelector('[data-act="resume"]')?.focus()
+}
 function hudPauseParts(){
  const summary=artSummary()
  const body=hudEl('div','ov-body'),left=hudEl('div','ov-col')
@@ -571,7 +709,13 @@ function hudPauseParts(){
   sec.innerHTML='<h3>Settings</h3>'+rows
   body.append(sec)
  }
- return [hudHead(hudTrial(stage,peril)+' · '+clock(time),'Journey paused'),body]
+ const devRows=hudSetHtml('dev')
+ if(devRows){
+  const sec=hudEl('section','ov-sec ov-ext ov-settings ov-dev')
+  sec.innerHTML='<h3>Dev settings</h3><p class="ov-dev-note">In-run developer tools · Auto-dodge predicts oncoming hazards and steers around them like a bullet-hell player.</p>'+devRows
+  body.append(sec)
+ }
+ return [hudHead(hudTrial(stage,peril)+' · '+clock(time),'Journey paused'),hudPauseAutoBar(),body]
 }
 
 // ---------- extension sections and settings rows (hudExt, W8-SPEC.md) ----------
@@ -609,9 +753,10 @@ function hudSetText(s,v){
  if(s.format)return hudExtCall(s.format,v)
  return Number.isFinite(v)?(s.max>1?String(Math.round(v*100)/100):Math.round(v*100)+'%'):''
 }
-function hudSetHtml(){
+function hudSetHtml(scope){
  let html='',group=''
  for(const s of hudSetList()){
+  if(scope==='dev'?!s.dev:!!s.dev)continue
   const v=hudSetGet(s),label=s.label||s.id
   if(s.group&&s.group!==group)html+='<div class="set-head kicker">'+s.group+'</div>'
   group=s.group||''

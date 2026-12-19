@@ -159,11 +159,14 @@ function resume(){
 // Choices (level-ups, chests, blessings) queue up and open one at a time, only while running.
 function runQueue(opts){run.queue.push(opts)}
 function runNextChoice(){
- if(state!=='running'||!run.queue.length)return
- const opts=run.queue.shift()
- state='choosing';keys.clear();stick=null
- hudChoices(opts)
- gameEmit('choice',opts)
+ while(state==='running'&&run.queue.length){
+  const opts=run.queue.shift()
+  if(typeof hudTryAutoChoice==='function'&&hudTryAutoChoice(opts))continue
+  state='choosing';keys.clear();stick=null
+  hudChoices(opts)
+  gameEmit('choice',opts)
+  return
+ }
 }
 function runLevelUp(){
  p.level++;p.goal+=5
@@ -576,6 +579,10 @@ function runPlayer(dt){
   else if(k==='s'||k==='arrowdown')dy=1
  }
  if(stick&&Math.hypot(stick.dx,stick.dy)>6){dx=stick.dx;dy=stick.dy}
+ if(typeof autoDodgeSteer==='function'){
+  const ad=autoDodgeSteer(dx,dy,dt)
+  if(ad){dx=ad.dx;dy=ad.dy}
+ }
  const mag=Math.hypot(dx,dy)
  if(mag&&p.dash<=0){p.dx=dx/mag;p.dy=dy/mag;if(dx)p.face=Math.sign(dx)}
  p.moving=mag>0
@@ -1168,6 +1175,7 @@ function draw(){
  if(typeof terDrawOver==='function')terDrawOver()
  for(const h of hazards)if(h.type==='missile')runDrawHazard.missile(h)
  artDrawOver()
+ if(typeof autoDodgeDraw2d==='function')autoDodgeDraw2d()
  runDrawEffects()
  c.restore()
  runDrawVignette()
@@ -1250,6 +1258,7 @@ function runDrawOverlay3d(){
   }
   c.globalAlpha=1
  }
+ if(typeof autoDodgeDraw3d==='function')autoDodgeDraw3d()
 }
 function runOnScreen(o,pad){return Math.abs(o.x-p.x)<W/2+pad&&Math.abs(o.y-p.y)<H/2+pad}
 function runReady(img){return !!img&&img.complete&&img.naturalWidth>0}
