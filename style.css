@@ -127,9 +127,10 @@ body:not(.home) #hall{display:none}
 #hall .panel.framed{outline:1px solid var(--frame);outline-offset:-7px;border-color:#d4b57699}
 #hall .hall-stars{display:inline-block;color:#ffcf5a;font-size:19px;letter-spacing:3px;line-height:1.2}
 #hall .hall-stars i{font-style:normal;color:#ffffff26}
-#hall .hall-avatar{overflow:hidden;border-radius:var(--radius);background:linear-gradient(140deg,#a2b7a6,#425451)}
+#hall .hall-avatar{overflow:hidden;border-radius:var(--radius);background:linear-gradient(140deg,#1a2f32,#0d1c20)}
 #hall .hall-avatar svg{display:block;width:100%;height:auto;scale:1.6;transform-origin:50% 10%}
-#hall .hall-avatar.locked svg{filter:grayscale(1) brightness(.55)}
+#hall .hall-avatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+#hall .hall-avatar.locked svg,#hall .hall-avatar.locked img{filter:grayscale(1) brightness(.55)}
 #hall .hall-dot{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--jade);box-shadow:0 0 0 2px var(--ink),0 0 8px var(--jade)}
 
 /* Courtyard */
@@ -429,8 +430,9 @@ body:not(.home) #hall{display:none}
 #hallDialog p{margin:6px 0;font:14px/1.45 var(--sans);color:#ceded5}
 #hallDialog .hd-body{margin-bottom:16px}
 #hallDialog .hd-big{font:22px var(--serif);color:var(--jade)}
-#hallDialog .hd-portrait{width:150px;margin:0 auto 8px}
+#hallDialog .hd-portrait{width:150px;aspect-ratio:1;margin:0 auto 10px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--gold);box-shadow:0 6px 20px #0008}
 #hallDialog .hd-portrait svg{display:block;width:100%;height:auto}
+#hallDialog .hd-portrait img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
 #hallDialog footer{display:flex;flex-direction:column;gap:8px}
 #hallDialog footer .btn{width:100%;flex-direction:column;gap:1px}
 #hallDialog .hd-tile{display:flex;justify-content:center;margin:4px 0 8px}
@@ -553,7 +555,7 @@ body.r3 #gl{display:block}
 #hall .hero-big.r3l-live{position:relative;width:300px;aspect-ratio:.86;border:1px solid color-mix(in srgb,var(--c,var(--gold)) 45%,transparent);
  background:radial-gradient(ellipse 90% 60% at 50% 88%,color-mix(in srgb,var(--c,var(--gold)) 26%,transparent),transparent 70%),
   linear-gradient(180deg,#1c3a3a,#0c1b1e 78%);box-shadow:inset 0 0 26px #000a}
-#hall .hero-big.r3l-live svg{display:none}
+#hall .hero-big.r3l-live svg,#hall .hero-big.r3l-live img{display:none}
 #hall .hero-big.r3l-live.locked canvas{filter:grayscale(1) brightness(.72)}
 #hall .hero-big canvas.r3l-view{left:0;top:0;width:100%;height:100%}
 #hall .hero-big.r3l-live::after{content:"⟲ drag";position:absolute;left:0;right:0;bottom:3px;z-index:1;text-align:center;

@@ -330,3 +330,10 @@ function figDraw(h){
 function avatar(i){
  return figHero(figHeroes[i]?i:0)
 }
+// Action-shot profile portraits (1:1 WebP) for HUD, lobby cards, and recruit dialog.
+// avatar(i) remains the SVG figure for Classic 2D in-run sprites and the full-body courtyard fallback.
+const heroPortraits=['lin-yue','mei-lan','shen-wu','gu-feng','su-wanqing','lu-mo','yan-zhaoxue']
+function heroPortrait(i){
+ const slug=heroPortraits[+i]||heroPortraits[0]
+ return '<img class="hero-portrait" src="assets/heroes/portraits/'+slug+'.webp" alt="" decoding="async" draggable="false">'
+}
