@@ -358,6 +358,17 @@ hudRefs.pause.addEventListener('click',()=>{hudRefs.pause.blur();pauseGame()})
 // a scripted click() has detail 0 and dashes.
 hudRefs.dash.addEventListener('pointerdown',e=>{if(!e.button)dash()})
 hudRefs.dash.addEventListener('click',e=>{hudRefs.dash.blur();if(!e.detail)dash()})
+hudRefs.chips.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()})
+hudRefs.chips.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]')
+ if(!b)return
+ const act=b.dataset.act
+ b.blur()
+ if(hudActions[act]){
+  hudActions[act](b.dataset.arg,b,e)
+  hudEmit('ui','click',act)
+ }
+})
 
 // ---------- choice cards ----------
 // Reroll and banish deal from artChoices(), so they are offered only for hands this file dealt itself
@@ -571,6 +582,12 @@ function hudPauseParts(){
   sec.innerHTML='<h3>Settings</h3>'+rows
   body.append(sec)
  }
+ const devRows=hudSetHtml('dev')
+ if(devRows){
+  const sec=hudEl('section','ov-sec ov-ext ov-settings ov-dev')
+  sec.innerHTML='<h3>Dev settings</h3><p class="ov-dev-note">In-run developer tools · Auto-dodge predicts oncoming hazards and steers around them like a bullet-hell player.</p>'+devRows
+  body.append(sec)
+ }
  return [hudHead(hudTrial(stage,peril)+' · '+clock(time),'Journey paused'),body]
 }
 
@@ -609,9 +626,10 @@ function hudSetText(s,v){
  if(s.format)return hudExtCall(s.format,v)
  return Number.isFinite(v)?(s.max>1?String(Math.round(v*100)/100):Math.round(v*100)+'%'):''
 }
-function hudSetHtml(){
+function hudSetHtml(scope){
  let html='',group=''
  for(const s of hudSetList()){
+  if(scope==='dev'?!s.dev:!!s.dev)continue
   const v=hudSetGet(s),label=s.label||s.id
   if(s.group&&s.group!==group)html+='<div class="set-head kicker">'+s.group+'</div>'
   group=s.group||''
