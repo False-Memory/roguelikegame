@@ -29,7 +29,9 @@ as well. **The owner is not a programmer.**
   import of saves from the old site address, animated models for heroes, enemies and masters (`assets/`,
   `r3hero-clips.js`, `r3boss-clips.js`), a recorded soundtrack (`assets/music/`), new attack effects, auto-select
   at a level-up and a developer-only auto-dodge. They were reviewed: what was found, and what was left open, is in
-  `docs/reviews/2026-12-19-cloud-saves-models-deploy.md`.
+  `docs/reviews/2026-12-19-cloud-saves-models-deploy.md`. On 19 December they added hero portraits as pictures
+  (`assets/heroes/portraits/`) and made the Ascent gift card show the blessing it rolled; the lead read both
+  changes and found no problem.
 - **The game's tests are in the repository:** `node tests/all.cjs` (19 suites, about 18 minutes), described in
   `tests/README.md`.
 - **A port to Godot 4.8 (GDScript) is decided.** The owner's words: "focus on porting over the existing content
@@ -47,6 +49,8 @@ as well. **The owner is not a programmer.**
   yet. Numbers and options: `docs/godot/speed.md`. Do not start the port's fight code before that is settled.
 - **Next step: phase 0.** Today's fight is made repeatable (seeded random numbers, portable maths, fixed order) so
   that the port can be compared with it step by step. The work list is `docs/port/phase0-determinism.md`.
+  The plan for the whole port, with what can start now and what waits for the speed decision, is
+  `docs/port/blueprint.md`.
 - Documents: `docs/README.md` is the index. The inventory of the whole JavaScript game, written for the port, is in
   `docs/port/inventory/`.
 

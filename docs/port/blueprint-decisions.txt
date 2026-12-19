@@ -1,0 +1,42 @@
+Decisions on the three critiques of architect.md (applied in blueprint.md). 36 findings: 31 accept, 5 part, 0 reject.
+Format: critic | finding | decision | what changed or why not
+
+parity | F1 FoeGrid stale outside artTick (dash, parry) | accept | conv 20: grid valid only inside artTick, grid_valid flag, plain scan outside, debug assert; Fight.grid_valid; E1 exit adds parry, dash-cut and gate scenarios.
+parity | F2 closure and module-level state not hashable | part | module-level state (ax2S, ax3*, ax0*, artRun.*) added to WEAPONS; section 6 states the limit (difference shows at the firing step). Not done up front: rewriting ~60 artLater/hook sites in the live game; kept as the G4 fallback because it is a large live-game change for a tracing aid.
+parity | F3 step order wrong in items 5, 8, 11 | accept | items corrected (item 5 re-read at game.js:268-284 and confirmed); source wins over the list; callorder.cjs generates the call list and drift flags changes.
+parity | F4 bank listener order and intermediate save | accept | AcctBank order rewritten (runTrack, bank, artSummary, arsenal, ranks with its persist, vows, sav.play, final persist); persist count in M8 and G3 exit checks and recording end.
+parity | F5 deal reads localStorage and writes account | accept | AcctView takes storage_has_save; RunLedger gains arsenal_keep_init and ascent_created; rec3 header records it; E5 exit adds a pre-wave-8 fixture.
+parity | F6 spawn cd/seed are used | accept | P11 no longer removes them; only the runDrop spread draws at spread 0; removal would need its own step and the owner's yes.
+parity | F7 Godot max/min/round/int differ from JS | part | banned outside js_num.gd, randi/randf added, H1 tests -0/NaN/halves. Amended for speed (the lost critic's ground): inline compare allowed in named hot loops with a written reason and a debug assert, because a call costs 35-70 ns (speed.md).
+parity | F8 stream-C values stored in rule objects | accept | exclude list in the layout (zone.rot, w.par[].rot); noted in conv 4 and P10.
+parity | F9 Set walk order in artStepSick | accept | conv 19 and step item: insertion-ordered list with tombstones; E3 scenario with re-ignite in one pass.
+parity | F10 zones need ids | accept | P2 gives zones (and kept shots) a uid; ArtZone stays RefCounted; conv 6.
+parity | F11 recorder deals at the wrong point; JS error isolation | accept | conv 14: deal inside the step, Vow/Ascent refs only after P8; conv 13 and recording end: references valid only with errors:0 and no switch-off.
+parity | F12 inventory misses rule changes since 147edc2 | accept | H10 exit check lists them by name; merged with O10, O12, A11 and the 497a3e2 Ascent change.
+future | O1 no 'broken' hold without try/catch | accept | conv 18 and SaveStore: shape check plus round-trip check, never write on failure; M3/M4 injected-fault exits; backup key made owner question 12 (adds a storage key).
+future | O2 fight surface assumes one player | accept | conv 24; _init takes arrays per hero, summary(hi), command carries hero, step 14 loops over heroes.
+future | O3 summary cannot be checked by a server | part | new RunRecord beside RunSummary (seed from RunDriver, base, config, aids, command-log hash); ref.cjs kept as the Node twin (section 10). Not added to RunSummary itself, because RunSummary must stay byte-equal to the JS summary.
+future | O4 sav.id needs V8 toString(36) | accept | JsNum.to_radix36 in H1 with 1e6 Node cases; id from ctx.rng; randi banned.
+future | O5 one origin with the live cloud code | accept | conv 22: preview on a separate origin or local server until CL1, reads cloud.only flag and writes nothing, real key only at CL1 with the owner's yes, cloud keys read-only; M10, R1, Q7 updated.
+future | O6 user dir and non-atomic rename | accept | conv 26 and H0: custom user dir with a permanent name; M4 recovers a leftover .tmp. The atomicity claim is unmeasured, but the test covers either case.
+future | O7 no Linux run | part | L1 added as a later item needing a download (owner question 14); pass statement says "Linux server: unverified". Not placed right after G2 as a required step: no server is built now (CLAUDE.md), and "runs headless on a Linux server" is not a decision on record.
+future | O8 shared state between fights | accept | conv 25: Content read-only, kits per Fight; interleaved A/B test in C0 and section 6.
+future | O9 day key local and unpadded | accept | AcctCtx.day defined; M6 exit tests 3 time zones. Server time-zone policy left open (not written to docs/saves, which this job may not touch).
+future | O10 metaV change blocks save transfer | accept | drift/H10 flag metaV and metaSteps changes; risk 4.
+future | O11 desktop cannot use /api/save; CL1 underestimated | accept | CL1 5-8 sessions and the server-change note in section 8, 10 and Q8.
+future | O12 inventory misses cloud files and keys | accept | key list in section 4 (read-only), H10 list.
+doable | A1 usage-limit stop and shared checkout | accept | section 9 "Sessions and stops": worktrees, push per checked step, status files, restart from last passing check; godot/status/ in tree; risk 12; summary risk 5.
+doable | A2 full parity set per merge is hours | accept | three tiers in section 6 with an estimate; H5 measures replay time; integrator runs the per-merge tier.
+doable | A3 layout fixed early, owned by one person | part | layout split per part, owned by the porting milestone; per-second dumps per base derive hashes without rerunning JS. Dumps kept on disk and regenerated, not committed (size); chain hashes still need a JS rerun.
+doable | A4 goldens move under collaborator merges | accept | checks workflow is a precondition of P1 (PRE row); "goldens moved" commit rule; det suite starts with an allow-list.
+doable | A5 hidden dependencies; C0/T1/T2 are fight code | accept | C0, T1, T2 moved to B0 (wait for the owner); M6/M7/T1 re-run at PB; C1 depends on T1, has a prestart knob and owns a skeleton fight.gd.
+doable | A6 estimate leaves out reviews and catch-up | accept | summary and section 8: ~130 build + ~70 short reviews + ~10 phase 0 overhead = about 175-200 if frozen; +~12 for base moves and +1 per 2-3 rule changes if not.
+doable | A7 generated files conflict on branches | accept | not committed on package branches; GT runs the generators; fixed slot for contract changes.
+doable | A8 order.json not committed | accept | M2 exit notes it cannot fail until committed; owner question 13.
+doable | A9 exit checks that cannot fail | accept | H1 pow is a recorded decision; H2/H3 spot checks of 20 fields; G3 replays its command log against JS.
+doable | A10 ArtExt lacks hit/hurt; JS error isolation | accept | on_hit and on_hurt added to ArtExt; switch-offs recorded and make a recording invalid.
+doable | A11 Wanderers page unmapped; inventory not purely 147edc2 | accept | Wanderers page in S4; lead updates fight-core.md and screens inventory before P8.
+doable | A12 Emscripten download, twin_ext.c, committed WAVs | accept | risk 1 and section 10 flag the download; conv 8 cites twin_ext.c; AU1 bakes at build time (owner question 16).
+
+Stand-in speed check (reviser, one reviewer): see blueprint section 14. Changes: pass/warn/fail bands, a web p99 mark, hashing off in the bench, bench trend from C0, G1 web mark, a failure table, a terrain-on report run.
+Newer facts folded in: speed question still open (B0 moved, line drawn in section 2 and summary); folder sort (conv 16, tools find files by name); ascent.js 497a3e2 (conv 4, P10, H10, AS1-AS3, risk 4, summary).
