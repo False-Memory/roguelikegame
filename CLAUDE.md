@@ -42,15 +42,19 @@ as well. **The owner is not a programmer.**
   decided before the collaborator joined, and the collaborator has since added the features listed above to the
   JavaScript game. Whether the freeze still holds is a question for the owner (see the end). Until it is answered,
   agents working for the owner add no features to the JavaScript game, and the port has to match what is there.
-- **Open problem: fight speed.** The same fight code runs 19–30 times slower in typed GDScript than in JavaScript
-  (measured, identical results). With the heavy loops rewritten it is about 8–12 times slower. The fight therefore
-  cannot be a line-for-line translation. The lead recommends GDScript with rewritten loops now, built so that
-  compiled C can be added later for the loops that prove too slow. The owner has been asked and has not answered
-  yet. Numbers and options: `docs/godot/speed.md`. Do not start the port's fight code before that is settled.
-- **Next step: phase 0.** Today's fight is made repeatable (seeded random numbers, portable maths, fixed order) so
-  that the port can be compared with it step by step. The work list is `docs/port/phase0-determinism.md`.
-  The plan for the whole port, with what can start now and what waits for the speed decision, is
-  `docs/port/blueprint.md`.
+- **Fight speed: decided on 19 December 2026.** The same fight code runs 19–30 times slower in typed GDScript than
+  in JavaScript (measured, identical results). With the heavy loops rewritten it is about 8–12 times slower. The
+  fight therefore cannot be a line-for-line translation. The owner chose to keep the whole fight inside Godot:
+  GDScript with the heavy loops rewritten, no compiled C beside it, and Godot's own built-in systems wherever they
+  make it faster (quoted under "Engine and port"). Speed is measured on the real code at every fight milestone; a
+  missed mark is answered by rewriting the loop, by trying a built-in system, and by telling the owner with the
+  numbers. Numbers and options: `docs/godot/speed.md`.
+- **Next step: phase 0 and the port's tools.** Today's fight is made repeatable (seeded random numbers, portable
+  maths, fixed order) so that the port can be compared with it step by step. The work list is
+  `docs/port/phase0-determinism.md`. The plan for the whole port is `docs/port/blueprint.md`.
+- **The Godot project is built on the branch `port`** (folder `godot/`). It is not merged into `main`, because
+  `main` is the live JavaScript game. Changes to the JavaScript game that the port needs reach `main` through
+  small pull requests.
 - Documents: `docs/README.md` is the index. The inventory of the whole JavaScript game, written for the port, is in
   `docs/port/inventory/`.
 
@@ -90,6 +94,11 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 **Engine and port**
 - "im thinking godot is a good free choice." The owner also asked for Rust to be looked at; it was not chosen.
 - The port order is content first, matching gameplay, then look and animation (quoted above).
+- Fight speed, 19 December 2026, after being shown three ways (GDScript only, the engine's physics for the crowd,
+  compiled C for the heavy loops): "We'll stick to godot, dont think splitting the brain architecture is a good
+  idea personally speaking", and then: "If there are systems within godot that would improve performance we can
+  utilize them". So the fight stays inside Godot, with no compiled code beside GDScript, and Godot's built-in
+  systems may be used for speed.
 
 **Name**
 - "a name like Sworn to the End (生死与共), would fit perfectly for our future ideas of making this a coop game."
@@ -135,7 +144,10 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
   A weapon takes its owner hero as an argument.
 - In Godot: rules live in plain classes with no nodes; the view reads the fight and never writes to it; rule state
   is 64-bit (Godot's `Vector2` is 32-bit); built-in `sin`, `cos` and `atan2` differ between Windows and web builds,
-  so rules use the project's own.
+  so rules use the project's own. No compiled extension beside GDScript (the owner's decision of 19 December
+  2026). Godot's built-in systems may be used for speed when a test shows the fight's results unchanged; one that
+  changes the results (for example the physics engine moving the crowd) is put to the owner with numbers first,
+  because the port's pass mark is that the fight plays the same.
 
 **Checking**
 - Run the tests before saying something works, and paste the real result. Browser tests run headless so that no
@@ -173,7 +185,6 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 
 ## Open questions for the owner
 
-- How the Godot fight should be made fast enough: the recommendation and the numbers are in `docs/godot/speed.md`.
 - Whether single-player may require an internet connection once the game is online. Until told otherwise, the
   Godot version works offline.
 - Which platforms beyond the web and Windows matter: Steam, phones, consoles.

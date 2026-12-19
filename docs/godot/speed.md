@@ -62,12 +62,30 @@ Godot's C# cannot be exported to the web in Godot 4.8, so it is not an option.
 
 ## Where this stands
 
-The lead's recommendation to the owner is **way 1 now, built so that way 3 can be added later for exactly the loops
-that prove too slow**, with speed measured on the real code at every port milestone. Way 2 is not recommended: it
-gives up the step-by-step comparison that proves the port plays the same, and a server could not rely on it.
-The owner has been asked; the decision is theirs.
+**Decided by the owner on 19 December 2026: the fight stays inside Godot.** It is written in GDScript with the
+heavy loops rewritten (way 1). The owner's words: "We'll stick to godot, dont think splitting the brain
+architecture is a good idea personally speaking", and then: "If there are systems within godot that would improve
+performance we can utilize them". So there is no compiled C beside the rules (way 3), and Godot's own built-in
+systems may be used for speed. The lead had recommended way 1 with way 3 kept possible for later; the owner's
+answer drops the second half. Speed is measured on the real code at every port milestone. If a mark is missed, the
+loop is rewritten further or moved onto a built-in system, and the owner is told with the numbers.
 
-What this means for the port's fight code either way:
+How the lead applies "systems within godot", given that the port's pass mark is a fight that plays the same as
+today's game step by step:
+
+- **Used once a test shows the hashes unchanged** (none of these is measured yet):
+  - built-in bulk functions on packed arrays in place of GDScript loops;
+  - the fight step on its own thread (a web build would need the threaded export, which as far as the lead knows
+    from Godot's manual needs cross-origin isolation headers from the host; not checked for 4.8);
+  - MultiMesh for drawing the crowd, which is view code and cannot change the rules;
+  - the physics server used only to find what is near a shot or a hero, with the candidates checked again in
+    64-bit GDScript and put into list order.
+- **Put to the owner with numbers first:** the physics engine moving and pushing the crowd (way 2). Measured above
+  on the twin: no faster than way 1 on Windows, about a third less time per step in the web build. It changes
+  results, it covers only the pushing apart (19% of the worst scene), and an engine update will probably change
+  the results again.
+
+What this means for the port's fight code:
 
 - Fight state lives in packed arrays (64-bit), not one object per foe. Objects cost 2.6–3 times more.
 - Every loop over "all foes × all shots" or "all foes × all foes" goes through a grid.

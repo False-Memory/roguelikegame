@@ -4,20 +4,20 @@
 
 **The approach.** We rebuild the game's rules in Godot as plain code that has nothing to do with drawing. Simple shapes stand in for the art. The tables (weapons, foes, stages, gear and so on) are copied from the running JavaScript game by a script, never retyped by hand. The look comes after the port.
 
-**What can start now, and what waits.** You have not yet answered how the fight should be made fast enough, and the project rule is that the Godot fight code does not start until you have. So the plan is in two halves. Wave A can start now: making the JavaScript fight repeatable, the test and comparison tools, the copier for the game's tables, the account and save code, and the maths. Everything from wave B onwards is Godot fight code, including the shared fight interfaces and the terrain collision (moved there on review), and waits for your answer.
+**What can start now.** On 19 December 2026 you decided how the fight is made fast enough: the whole fight stays inside Godot, in its own language with the heavy loops rewritten and no compiled code beside it ("We'll stick to godot, dont think splitting the brain architecture is a good idea personally speaking"), and Godot's built-in systems may be used where they make it faster ("If there are systems within godot that would improve performance we can utilize them"). This plan was written in two halves because that answer was still open, and the halves remain as the order of work. Wave A is everything that is not Godot fight code: making the JavaScript fight repeatable, the test and comparison tools, the copier for the game's tables, the account and save code, and the maths. Wave B is the Godot fight code. Its first group (the shared fight interfaces and the terrain collision) can now start as well; the rest of wave B waits only for the JavaScript fight to be made repeatable.
 
 **The order.**
 1. Agree with the collaborator a check on pull requests that replays the 42 recorded test fights. It does not hold up publishing.
 2. Make the JavaScript fight repeatable ("phase 0"), in small reviewed changes to the live game.
-3. Build the shared test tools and the account code. Neither depends on the speed question.
-4. *Your answer on speed.* Then fix the fight interfaces, port the crowd of foes and run a speed test on it, on Windows and in the web build.
+3. Build the shared test tools and the account code.
+4. Fix the fight interfaces, port the crowd of foes and run a speed test on it, on Windows and in the web build. (This step waited for your answer on speed, which came on 19 December.)
 5. Port the weapon engine with the four weapons of the heaviest scene, then run the full speed test.
 6. Build the first playable loop: start a run, fight, level up, die or win, and get back to the lobby with the reward banked.
 7. Port the remaining weapons, events, terrain, Vows, the Ascent, screens and sound, many agents at once.
 
 **How we will know it plays the same.** We record a fight in JavaScript from a seed and the player's inputs, then replay it in Godot. After every game second we compare fingerprints of each part of the game (hero, foes, shots, weapons, world, terrain, modes). Banking a run must produce a save that is identical to the byte. A difference is traced to the exact step and field automatically, with one known blind spot: some weapon effects are scheduled up to 3 seconds ahead and keep their numbers where the comparison cannot see them, so a mistake there shows when the effect goes off, not when it was set up.
 
-**Speed, in numbers.** Measured on a cut-down test fight: Godot is 19 to 30 times slower than JavaScript when the code is translated line by line, and 8 to 12 times slower with the heavy loops rewritten. Estimated for the heaviest real scene with rewritten loops: 2–4 ms per game step on Windows and 3–7 ms in the web build, out of 16.7 ms for a whole frame at 60 frames per second, which must also draw the picture. On a PC half as fast as yours, double those (estimated). The speed tests now have a "pass", a "warn you" and a "fail" band (section 6). The web build on a slower PC is the case most likely to need compiled code, and that needs a download and your yes.
+**Speed, in numbers.** Measured on a cut-down test fight: Godot is 19 to 30 times slower than JavaScript when the code is translated line by line, and 8 to 12 times slower with the heavy loops rewritten. Estimated for the heaviest real scene with rewritten loops: 2–4 ms per game step on Windows and 3–7 ms in the web build, out of 16.7 ms for a whole frame at 60 frames per second, which must also draw the picture. On a PC half as fast as yours, double those (estimated). The speed tests now have a "pass", a "warn you" and a "fail" band (section 6). The web build on a slower PC is the case most likely to miss its marks. You decided on 19 December that the fight stays inside Godot, so a miss is answered by rewriting that part further, by trying one of Godot's built-in systems, and by telling you with the numbers, not by adding compiled code.
 
 **Size (estimated).** About 130 agent sessions of building, about 70 short review sessions (one per milestone, worth roughly 35–50 full sessions) and about 10 sessions of overhead for phase 0's pull requests: about 175 to 200 sessions if the JavaScript game stops changing. About 17 of them are phase 0. If it keeps changing, add about 3 sessions each time the port catches up (four catch-ups are planned, so about 12), plus about 1 session for every 2–3 rule changes. There were five rule changes on 18 December alone, so that part cannot be bounded until you say whether the game is frozen. The draft said 140 to 180; review found it had left out one review per milestone and the cost of catching up.
 
@@ -30,7 +30,7 @@
 
 ## 2. Conventions and decisions (one line each)
 
-**Marked paragraph: a "decided" point is not settled.** CLAUDE.md (19 December) says the owner has not answered the speed question, and "Do not start the port's fight code before that is settled." The plan is written under the lead's recommendation ("GDScript with rewritten loops now, compiled C later for loops that prove too slow"), but the line between "now" and "later" is drawn by CLAUDE.md, not by the recommendation. **Wave A (section 8) contains no Godot fight code and can start now. Wave B starts with B0 (the fight contracts C0, terrain layout T1 and collision T2, moved out of wave A on review because they are fight code), and nothing in wave B starts before the owner answers.** If the answer is a different approach (for example compiled C from the start), wave A is unchanged and the section 4 contracts are reopened before B0.
+**The speed approach is decided (19 December 2026).** The owner answered the speed question: the whole fight stays inside Godot, in GDScript with the heavy loops rewritten and no compiled code beside it ("We'll stick to godot, dont think splitting the brain architecture is a good idea personally speaking"), with Godot's built-in systems allowed where they improve performance ("If there are systems within godot that would improve performance we can utilize them"). So there is no GDExtension. A built-in system whose results are identical step by step (bulk functions on packed arrays, a thread for the fight step, MultiMesh drawing, the physics server used only to find what is near) may be used once a test shows the hashes unchanged. One that changes results (the physics engine moving the crowd, way 2 in speed.md) gives up the step-by-step comparison, so it is put to the owner with numbers before it is used. The plan's two halves remain as the order of work. **Wave A (section 8) contains no Godot fight code. Wave B starts with B0 (the fight contracts C0, terrain layout T1 and collision T2), which may now start; C1 onwards still needs PB.** Where this plan named compiled C as a fallback, the text has been amended: see the failure table in section 6.
 
 1. **Clock.** `Fight.time += DT` every step, exactly as `tick` does at game.js:1165, plus an integer `step_no`. Never `time = step_no*DT`. In Godot 4.8, 600 additions of 1/60 give 10.0000000000001, not 10 (measured). The decided phrase "its clock from its step count" means "no wall clock". (fight-core report; game.js `tick`)
 2. **Branches.** All port work lives on a long-lived `port` branch and is never pushed to `main`, because `main` deploys. `main` is merged into `port` when the base moves; nothing is rebased or force-pushed. Phase 0 changes reach `main` only through small pull requests. (CLAUDE.md Git)
@@ -429,10 +429,11 @@ class_name SaveStore extends RefCounted          # _init(kv); load()->Dictionary
   The ratio band sits between the measured 8–12× (loops rewritten) and 19–30× (line for line): above 15× means a hot loop was translated line for line, whatever the milliseconds say. A web mean of 4 ms leaves about 8.7 ms for drawing on a PC half as fast; the draft's 7 ms left about 2.7 ms.
 
   **If it fails:**
-  - G1 (foes only) over its mark: stop before E1 and profile; the push-apart and the foe grid are the first C-kernel candidates.
+  - Godot's built-in systems are allowed for speed (the owner, 19 December 2026: "If there are systems within godot that would improve performance we can utilize them"). Candidates, none measured yet: bulk functions on packed arrays, a thread for the fight step, the physics server as a finder of what is near. One is kept only if the hashes stay identical and the bench improves. They are tried when a number is in the warn or fail band, and at C7.
+  - G1 (foes only) over its mark: stop before E1 and profile; the push-apart and the foe grid are the first to be rewritten further.
   - Warn band: carry on, tell the owner, and C7 targets the three most expensive functions.
-  - Fail in the web build only: carry on with Windows (ship Windows first), and ask the owner about the Emscripten SDK download and the cross-origin headers; the web build waits.
-  - Fail on Windows: stop the kit fan-out of wave C (it multiplies slow code) and rewrite the named hot functions. If it still fails, C kernels on Windows (way 3 in speed.md, inside the lead's recommendation; the trial built one with this PC's Visual Studio compiler), and the owner is told at once.
+  - Fail in the web build only: carry on with Windows (ship Windows first) and tell the owner with the numbers. The named hot functions are rewritten further in GDScript or moved onto a built-in Godot system that keeps the hashes identical; the web build waits until it passes or the owner decides otherwise.
+  - Fail on Windows: stop the kit fan-out of wave C (it multiplies slow code) and rewrite the named hot functions, or move them onto a built-in Godot system that keeps the hashes identical. If it still fails, the owner is told at once with the numbers and the choices that are left; one of them is the physics engine for the crowd (way 2 in speed.md), which changes results. Compiled C kernels (way 3) are not a fallback: the owner decided on 19 December 2026 that the fight stays inside Godot.
   - The G2 scene has terrain and events off. One report-only run with terrain and an event on is added, because the real worst scene can have both.
 
 - **Process test.** Fights A, B and then A again in one process must give the same hashes. A second test steps fights A and B in turn in one process and must give the same hashes as each run alone. A scan refuses, under `sim/`, `account/` and `save/`: `static var`, `Vector2`, built-in `sin`/`cos`/`atan2`/`hypot`/`pow`/`exp`, `randi`/`randf`/`randomize`, and the number built-ins of convention 23 outside `core/js/js_num.gd` and its allow-listed hot loops.
@@ -483,7 +484,7 @@ The rules for every step:
 
 "Sess." is estimated agent sessions. Every exit check runs without a window. `GT` stands for `node tests/godot/run.cjs <suite>`, which ends with `GODOT SUITES PASSED`.
 
-**Wave A: does not need the owner's speed answer.**
+**Wave A: no Godot fight code.**
 
 | id | goal | JS covered | files | depends on | can run beside | exit check | sess. |
 |---|---|---|---|---|---|---|---|
@@ -508,11 +509,11 @@ The rules for every step:
 | AU1 | sound bake | sound.js (read) | tools/audio-bake, audio/sfx | — | all | 130 rows / 241 files baked at build time (manifest and hashes committed, the 13 MB of WAVs not: they are build output); hit, levelup and bossin hashes equal headless Edge | 1 |
 | P9–P13, PB | phase 0b and references | §7 | JS game; tests/parity/ref | P1–P8, H4 | M*, T*, S0 | accept.cjs PASS per step; R0 and R1 recorded at PARITY_BASE | 7 |
 
-**Wave B: the risky core with real content.** Nothing in it starts before the owner's speed answer; C1 onwards also needs PB. B0 (C0, T1, T2, moved from wave A on review because they are fight code) comes first. `tools/bench.gd` is built in C0 and run at every wave B exit check, Windows and web, as a report-only trend line (speed.md: a speed test belongs in the test set from the first fight milestone).
+**Wave B: the risky core with real content.** It waited for the owner's speed answer, which came on 19 December 2026 (the fight stays inside Godot, no compiled code), so B0 can start; C1 onwards also needs PB. B0 (C0, T1, T2, moved from wave A on review because they are fight code) comes first. `tools/bench.gd` is built in C0 and run at every wave B exit check, Windows and web, as a report-only trend line (speed.md: a speed test belongs in the test set from the first fight milestone).
 
 | id | goal | JS covered | files | depends on | can run beside | exit check | sess. |
 |---|---|---|---|---|---|---|---|
-| C0 | contracts (section 4) as stubs; FoeStore; events; modules | — | sim/fight/* shells, ArtKit, AcctResult, RunSummary | H0; the owner's speed answer | M*, T* | `GT fight_store`: appends during a walk, compaction, uid and grave lookups, the A-B-A and interleaved tests, the banned-API scan, per-hero surfaces, read-only Content; `tools/bench.gd` runs a stub scene | 2 |
+| C0 | contracts (section 4) as stubs; FoeStore; events; modules | — | sim/fight/* shells, ArtKit, AcctResult, RunSummary | H0 | M*, T* | `GT fight_store`: appends during a walk, compaction, uid and grave lookups, the A-B-A and interleaved tests, the banned-API scan, per-hero surfaces, read-only Content; `tools/bench.gd` runs a stub scene | 2 |
 | T1 | terrain hash and layout | terHash … terClearAll | sim/terrain/ter_hash.gd, ter_field.gd | H2, H1 | T2 | `TER LAYOUT n/n identical`: 6 stages × 50 seeds × 40-point path; re-run at PB (P12 changes the solid radius's `hypot`, terrain.js:27) | 1 |
 | T2 | collision | terPush … terFree | ter_collide.gd | T1 | M* | 20,000 Node push vectors bit-identical | 1 |
 | C1 | run start and spawning | start, runClear, spawn, pick kind, cull, make room, vanish, master hp, ramp, peril curves | fight_setup, foe_spawn, run_tune, fight_run, a skeleton fight.gd step that C1 owns and C6 completes | C0, T1, M5, PB | W1 | start dumps for 7 heroes × 6 stages × peril 0/5 identical to the bit, with a scenario knob that turns the vows, ranks and ascent prestart hooks off (terrain's is real, from T1) | 1 |
@@ -607,7 +608,7 @@ land.js keeps only W/H; its court drawing, figures.js and peaks.js are dropped (
   - An agent writes only the files its milestone names, plus tests under `tests/<area>/` and its own reference files.
   - Shared files have one owner each. `project.godot`, `AGENTS.md`, `layout.json` and the export presets belong to the harness owner; section 4 contracts belong to the integrator. Generated files (`data/content`, `content_ids.gd`, `kit_index.gd`, `hash_layout.gd`) are written only by their tools.
   - A kit package may call earlier packages' `shared/*.gd` but never edit them; it asks the integrator.
-  - Each agent works on `port/<area>/<milestone>`.
+  - Each agent works on a branch `port-<milestone>` (git cannot hold a branch named `port` and branches under `port/` at the same time).
 - **Sessions and stops (usage limit).**
   - Every agent works in its own git worktree at a fixed path (`../wt/<milestone>`) and runs `godot --headless --import` there first. No two agents share a folder.
   - Every milestone is cut into steps that each end with a check. After each step the agent commits and pushes its branch with `godot/status/<milestone>.md` (done, next, last check output).
@@ -642,14 +643,14 @@ land.js keeps only W/H; its court drawing, figures.js and peaks.js are dropped (
 | server-side checking of runs | not built. RunRecord is kept for every run, and `tests/port/acct/ref.cjs` is kept after the port as the JavaScript twin of the account actions, a candidate for the Node server |
 | Linux build | unverified until L1 |
 | web font for CJK and symbols | English and ASCII only in the web build until the owner approves a font; Windows uses system fonts (measured) |
-| GDExtension kernels | GDScript loops behind narrow functions (FoeGrid, Separation, `collect_scan`, `step_missiles`); for the web they need the Emscripten SDK (a download) |
+| GDExtension kernels | not planned: the owner decided on 19 December 2026 that the fight stays in GDScript. The loops still sit behind narrow functions (FoeGrid, Separation, `collect_scan`, `step_missiles`), because that is what lets one loop be rewritten without touching the rest |
 | co-op | arrays of one hero, `target_hero()` returns 0 |
 
 ## 11. Risks
 
 1. **Speed.**
    - *Shows early:* the bench trend at every wave B milestone, G1 (foes only, Windows and web) and G2 (real stress scene). The web build's 99th percentile on a PC slower than the owner's is the tightest case.
-   - *Fallback:* the failure table in section 6. A GDExtension for the named narrow functions; the C trial (`twin_ext.c`) already writes packed arrays from C and matched the JavaScript hashes. For the web, a C kernel needs the Emscripten SDK 6.0.12 (a download: the owner's yes) and possibly cross-origin isolation headers (a `cloud/` change: the owner's yes). If only the web build is too slow, ship Windows first.
+   - *Fallback:* the failure table in section 6: rewrite the named narrow functions further in GDScript, or move them onto a built-in Godot system that keeps the hashes identical, and tell the owner with the numbers. If only the web build is too slow, ship Windows first. A GDExtension is not a fallback (the owner's decision of 19 December 2026: the fight stays in GDScript). For the record, the C trial (`twin_ext.c`) matched the JavaScript hashes on Windows; for the web it would have needed the Emscripten SDK 6.0.12 and possibly cross-origin isolation headers.
 2. **Exact match does not converge.**
    - *Shows early:* C1–C5 and E1–E4 each match against stubbed references before integration. Then watch how many differences are still open at G4.
    - *Fallback:* the drill-down tools (H6) and the draw trace; the chain hash catches transient differences. A difference whose cause cannot be found within 2 sessions goes to the lead.
@@ -689,7 +690,7 @@ land.js keeps only W/H; its court drawing, figures.js and peaks.js are dropped (
 
 ## 12. Questions only the owner can answer (each with the lead's default)
 
-1. **Speed approach** (CLAUDE.md, still open): GDScript with rewritten loops now, compiled C later if needed? *Default: yes. Until you answer, only wave A runs; the fight interfaces, terrain layout and collision (B0) wait too, because they are fight code.*
+1. **Speed approach.** *Answered on 19 December 2026:* the whole fight stays inside Godot, in GDScript with the heavy loops rewritten and no compiled code beside it ("We'll stick to godot, dont think splitting the brain architecture is a good idea personally speaking"); Godot's built-in systems may be used where they improve performance ("If there are systems within godot that would improve performance we can utilize them"). B0 can start.
 2. **Should the JavaScript game be frozen, and when?** *Default: not frozen. The port follows it in batches at each gate. Once the port reaches G5, we ask again.*
 3. **May phase 0 change how fights play on the live site?** This covers the fixed arena size, fixed steps and the split random streams. Fights become statistically the same, not identical. *Default: yes, one change at a time, each announced to you first.*
 4. **May phase 0 add a random-stream argument to item rolls in meta.js and data.js?** These are rule functions, not save code. *Default: yes. If you say no, the port matches loot by seeding instead, and the step is marked "needs the owner's yes".*
@@ -703,7 +704,7 @@ land.js keeps only W/H; its court drawing, figures.js and peaks.js are dropped (
 12. **A backup copy of the save** (a new storage key; none is renamed) that Godot writes once before it first overwrites a save it did not write itself. *Default: yes, once the account work matches.*
 13. **Commit `tests/saves/fix/order.json`** (a test file that today the first test run writes) from a commit you trust, so the save-order check can fail. *Default: yes; it touches no save code.*
 14. **A Linux check** (WSL or a GitHub Linux machine, a download). *Default: after G2, only if you want the server plan kept open.*
-15. **The Emscripten SDK download**, needed only if the web build fails its speed test. *Default: ask then.*
+15. **The Emscripten SDK download.** *Not needed: no compiled code is planned (your answer to question 1).*
 16. **Baked sound files in the repository** (about 13 MB of WAV). *Default: no; they are baked at build time.*
 
 ## 13. Work the collaborator could take without colliding with the agents
@@ -744,7 +745,7 @@ Files of mine: `C:/Users/Daniel Tian/AppData/Local/Temp/mistcheck/r3/w8/port/blu
 3. **The number to watch had no mark.** Risk 1 named the web build's 99th percentile as the number to watch, but the gate had no web p99 mark. Added (8 ms pass, 12 ms fail).
 4. **Hashing inflated the bench.** Hashing costs 64–136 µs per step (measured, debug); the bench now runs with it off.
 5. **Order.** speed.md says a speed test on the worst scene belongs in the test set from the first fight milestone, but the draft's first real number (G2) came after about 15 wave B sessions, and G1 was Windows only. Now `bench.gd` is built in C0 and run at every wave B exit check on Windows and web as a trend, and G1 also has a web mark. G2 stays the gate.
-6. **Failure had one line.** "Fallback: a GDExtension" did not say what stops and who decides. Section 6 now has a table: warn means carry on and tell the owner; web-only failure means Windows goes ahead and the owner is asked about Emscripten; Windows failure stops the wave C fan-out.
+6. **Failure had one line.** "Fallback: a GDExtension" did not say what stops and who decides. Section 6 now has a table: warn means carry on and tell the owner; web-only failure means Windows goes ahead and the owner is asked about Emscripten; Windows failure stops the wave C fan-out. (Amended on 19 December 2026 after the owner's decision: compiled code is no longer a fallback, see section 6.)
 7. **The stress scene is not quite the worst scene.** G2 runs with terrain and events off, and its build was measured in a Node vm with a fresh account, while speed.md's 0.23–0.35 ms worst scene came from headless Edge with (probably) the owner's account. A report-only run with terrain and an event on is added; comparing against Node on the same recorded steps (the ratio mark) removes the account difference.
 8. **Speed against exactness.** The parity critic's ban on built-in `max`/`min` (F7) would put a function call (35–70 ns, measured) on every comparison in the hottest loops. Decided: ban, with an allow-listed inline form in the named hot loops (convention 23).
 9. **Replay time** (doable critic A2) agrees with speed.md's ratios; the tiers in section 6 follow from it.
