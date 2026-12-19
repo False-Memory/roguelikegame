@@ -31,10 +31,12 @@ static func pow2(k: int) -> float:
 \t\tif n % 2 == 1:
 \t\t\tr *= b
 \t\tb *= b
+\t\t@warning_ignore("integer_division")  # two ints on purpose: n is halved, the remainder was used above
 \t\tn = n / 2
 \treturn r
 
 static func hi_to_double(h: int) -> float:
+\t@warning_ignore("integer_division")  # two ints on purpose: the exponent bits of the high word
 \tvar e: int = h / 1048576
 \tvar frac: int = h - e * 1048576
 \treturn float(1048576 + frac) * pow2(e - 1043)
@@ -81,6 +83,7 @@ static func ilog2(a: float) -> int:
 \tif a >= POW2[hi]:
 \t\treturn 1023
 \twhile hi - lo > 1:
+\t\t@warning_ignore("integer_division")  # two ints on purpose: the middle index
 \t\tvar mid: int = (lo + hi) / 2
 \t\tif POW2[mid] <= a:
 \t\t\tlo = mid

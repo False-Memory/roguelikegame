@@ -87,10 +87,12 @@ static func pow2(k: int) -> float:
 		if n % 2 == 1:
 			r *= b
 		b *= b
+		@warning_ignore("integer_division")  # two ints on purpose: n is halved, the remainder was used above
 		n = n / 2
 	return r
 
 static func hi_to_double(h: int) -> float:
+	@warning_ignore("integer_division")  # two ints on purpose: the exponent bits of the high word
 	var e: int = h / 1048576
 	var frac: int = h - e * 1048576
 	return float(1048576 + frac) * pow2(e - 1043)
@@ -137,6 +139,7 @@ static func ilog2(a: float) -> int:
 	if a >= POW2[hi]:
 		return 1023
 	while hi - lo > 1:
+		@warning_ignore("integer_division")  # two ints on purpose: the middle index
 		var mid: int = (lo + hi) / 2
 		if POW2[mid] <= a:
 			lo = mid
