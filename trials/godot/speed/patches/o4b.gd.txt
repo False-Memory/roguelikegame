@@ -1,0 +1,163 @@
+# o4b: o4a + foes wider than BIG_R (the master) kept out of the separation grid and tested one by one, so the grid
+# search square of every other foe uses the largest SMALL radius (about 52 units across instead of 72).
+var big_slots: PackedInt32Array = PackedInt32Array()
+
+func move_foes() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var Rr: PackedFloat64Array = fr
+	var HX: PackedFloat64Array = hx
+	var HY: PackedFloat64Array = hy
+	var dead: PackedInt32Array = fdead
+	var SPD: PackedFloat64Array = fspeed
+	var H: PackedInt32Array = head
+	var NX: PackedInt32Array = next
+	var IT: PackedInt32Array = items
+	var NE: PackedInt32Array = near
+	var SK: PackedInt32Array = fsep_k
+	var SN: PackedInt32Array = fsep_n
+	H.fill(-1)
+	if big_slots.size() != 256:
+		big_slots.resize(256)
+	var BIG: PackedInt32Array = big_slots
+	var nbig: int = 0
+	var maxs: float = 0.0
+	var base: int = sep_n + 1
+	sep_base = base
+	var sn: int = sep_n
+	var count: int = 0
+	var maxr: float = 0.0
+	var nhl: int = nh
+	for i: int in NF:
+		if dead[i] == 1:
+			continue
+		var best: int = 0
+		var bd: float = 1e18
+		var x: float = X[i]
+		var y: float = Y[i]
+		for k: int in nhl:
+			var ddx: float = HX[k] - x
+			var ddy: float = HY[k] - y
+			var dd: float = ddx * ddx + ddy * ddy
+			if dd < bd:
+				bd = dd
+				best = k
+		var d: float = sqrt(bd)
+		if d > 1600.0 and i != 0:
+			dead[i] = 1
+			continue
+		if d >= 0.001:
+			var s: float = minf(d, SPD[i] * DT)
+			x = x + (HX[best] - x) / d * s
+			y = y + (HY[best] - y) / d * s
+			X[i] = x
+			Y[i] = y
+		# ---- separate(i), written out ----
+		var ri: float = Rr[i]
+		var R: float = ri + maxs + MARGIN
+		var x0: float = x
+		var y0: float = y
+		var cx0: int = floori((x0 - R) / CELL)
+		var cx1: int = floori((x0 + R) / CELL)
+		var cy0: int = floori((y0 - R) / CELL)
+		var cy1: int = floori((y0 + R) / CELL)
+		var reach: float = ri + MARGIN + 1.0
+		var nn: int = 0
+		for cx: int in range(cx0, cx1 + 1):
+			var row: int = (cx & 63) * 64
+			for cy: int in range(cy0, cy1 + 1):
+				var j: int = H[row + (cy & 63)]
+				while j >= 0:
+					var o: int = IT[j]
+					var ro: float = reach + Rr[o]
+					if not (absf(X[o] - x0) >= ro or absf(Y[o] - y0) >= ro):
+						var q: int = nn
+						nn += 1
+						while q > 0 and NE[q - 1] > j:
+							NE[q] = NE[q - 1]
+							q -= 1
+						NE[q] = j
+					j = NX[j]
+		for b: int in nbig:   # the big foes (masters) are not in the grid: tested one by one
+			var j: int = BIG[b]
+			var o: int = IT[j]
+			var ro: float = reach + Rr[o]
+			if not (absf(X[o] - x0) >= ro or absf(Y[o] - y0) >= ro):
+				var q: int = nn
+				nn += 1
+				while q > 0 and NE[q - 1] > j:
+					NE[q] = NE[q - 1]
+					q -= 1
+				NE[q] = j
+		for k2: int in nn:
+			var oi: int = IT[NE[k2]]
+			# pair(i, oi)
+			var gap: float = ri + Rr[oi]
+			var ax: float = x - X[oi]
+			var ay: float = y - Y[oi]
+			if absf(ax) >= gap or absf(ay) >= gap:
+				continue
+			var len: float = sqrt(ax * ax + ay * ay)
+			if len == 0.0:
+				len = 1.0
+			if len < gap:
+				var force: float = (gap - len) * 0.3 / len
+				x += ax * force
+				y += ay * force
+				X[i] = x
+				Y[i] = y
+				var ox: float = X[oi] - ax * force
+				var oy: float = Y[oi] - ay * force
+				X[oi] = ox
+				Y[oi] = oy
+				var kk: int = (floori(ox / CELL) & 63) * 64 + (floori(oy / CELL) & 63)
+				var ok: int = SK[oi]
+				if ok >= 0 and kk != ok:
+					# move(oi, kk) + put(slot, kk)
+					var slot: int = SN[oi] - base
+					var jj: int = H[ok]
+					if jj == slot:
+						H[ok] = NX[slot]
+					else:
+						while jj >= 0 and NX[jj] != slot:
+							jj = NX[jj]
+						if jj >= 0:
+							NX[jj] = NX[slot]
+					NX[slot] = H[kk]
+					H[kk] = slot
+					SK[IT[slot]] = kk
+			if absf(x - x0) > MARGIN or absf(y - y0) > MARGIN:
+				break
+		if ri > maxr:
+			maxr = ri
+		sn += 1
+		SN[i] = sn
+		var slot2: int = count
+		count += 1
+		IT[slot2] = i
+		if ri > BIG_R:
+			BIG[nbig] = slot2
+			nbig += 1
+			SK[i] = -1
+		else:
+			if ri > maxs:
+				maxs = ri
+			var k3: int = (floori(x / CELL) & 63) * 64 + (floori(y / CELL) & 63)
+			NX[slot2] = H[k3]
+			H[k3] = slot2
+			SK[i] = k3
+		# ---- contact ----
+		var tx: float = HX[best] - x
+		var ty: float = HY[best] - y
+		var touch: float = ri + 14.0
+		if tx * tx + ty * ty < touch * touch and hgrace[best] <= 0.0:
+			hhp[best] -= fdmg[i]
+			hgrace[best] = 0.4
+			if hhp[best] <= 0.0:
+				hhp[best] = 100.0
+				downs += 1
+	sep_n = sn
+	sep_count = count
+	sep_max_r = maxr
+
+

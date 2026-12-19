@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>twin</title><script src="twin.js"></script>
+<script>
+// Runs the JavaScript twin in the page, one configuration per timer slot, printing lines like node_bench.cjs.
+const q = new URLSearchParams(location.search), warm = +(q.get('warm') || 1000), n = +(q.get('n') || 10000), reps = +(q.get('reps') || 2)
+const jobs = []
+for (let r = 0; r < reps; r++) for (const nh of [1, 4]) for (const k of ['obj', 'soa']) jobs.push([r, nh, k])
+function next() {
+  if (!jobs.length) { console.log('ALL BENCH DONE'); return }
+  const [r, nh, k] = jobs.shift()
+  const b = bench(k === 'obj' ? FightObj : FightSoa, nh, 12345, warm, n, () => performance.now())
+  console.log(`EDGEJS rep=${r} kind=${k} heroes=${nh} mean_ms=${b.mean.toFixed(4)} median=${b.median.toFixed(4)} p95=${b.p95.toFixed(4)} worst=${b.worst.toFixed(3)} hashes=${b.hashOfHashes.toString(16)} last=${b.last.toString(16)} kills=${b.kills} shots=${b.shots.toFixed(1)} drops=${b.drops.toFixed(1)} fx=${b.fxAlive.toFixed(1)} level=${b.level} isolated=${crossOriginIsolated}`)
+  setTimeout(next, 50)
+}
+setTimeout(next, 200)
+</script>

@@ -1,0 +1,36 @@
+sin |x|<=pi/4                                N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+sin |x|<=10                                  N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+sin |x|<=4000                                N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+sin log-uniform 1e-12..8e5                   N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+sin near k*pi/2, k<=200000                   N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+cos |x|<=10                                  N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+cos |x|<=4000                                N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+cos log-uniform 1e-12..8e5                   N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+cos near k*pi/2, k<=200000                   N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+cos k*pi/4 + j*ulp exact multiples           N=200000  bit-differences=0  worst |d|=0  worst ulps=0
+sin beyond 2^19*pi/2 (1e6..1e9): expected to differ N=100000  bit-differences=96405  worst |d|=5.9604566112619883e-8  worst ulps=16492674415559  e.g. 712090551.263187, 0.8528663224983661, 0.8528663239571785
+atan2 game-like y,x in +-2000                N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+atan2 unit vectors (dy,dx of facing)         N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+atan2 log-uniform 1e-8..1e8 each             N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+atan2 extreme ratios 1e-300..1e300           N=200000  bit-differences=0  worst |d|=0  worst ulps=0
+atan2 small integers -3..3                   N=10000  bit-differences=0  worst |d|=0  worst ulps=0
+asin [-1,1]                                  N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+asin near +-1 and +-0.5                      N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+hypot game-like +-2000                       N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+hypot log-uniform 1e-200..1e200              N=1000000  bit-differences=0  worst |d|=0  worst ulps=0
+len=sqrt(x*x+y*y) vs Math.hypot +-1000       N=1000000  bit-differences=383002  worst |d|=4.547473508864641e-13  worst ulps=2  e.g. 420.31178809702396, -340.38624074310064, 540.8556111389968, 540.8556111389967
+special values (0, -0, NaN, +-Inf, subnormal, MAX, pi...): all bit-identical (sin/cos of |x|>8e5 excluded)
+time per call (ns, Node 24, 5x1e6 calls):
+  Math.sin                  17.1
+  detmath sin               61.2
+  Math.cos                  23.3
+  detmath cos               48.2
+  Math.sin |x|<pi           23.3
+  detmath sin |x|<pi        38.4
+  Math.atan2                23.8
+  detmath atan2             42.6
+  Math.asin                 17.0
+  detmath asin              22.5
+  Math.hypot                16.7
+  detmath hypot (V8 copy)   23.0
+  sqrt(x*x+y*y)             8.2

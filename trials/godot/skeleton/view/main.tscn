@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://view/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://view/follow_camera.gd" id="2_cam"]
+[ext_resource type="Shader" path="res://view/floor.gdshader" id="3_floor"]
+[ext_resource type="Script" path="res://view/foes_view.gd" id="4_foes"]
+[ext_resource type="PackedScene" path="res://assets/foe_bandit.glb" id="5_bandit"]
+
+[sub_resource type="Environment" id="Env_stage"]
+background_mode = 1
+background_color = Color(0.365, 0.541, 0.525, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.831, 0.925, 0.886, 1)
+ambient_light_energy = 0.85
+tonemap_mode = 3
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.31, 0.455, 0.447, 1)
+fog_density = 1.0
+fog_depth_begin = 900.0
+fog_depth_end = 3200.0
+
+[sub_resource type="ShaderMaterial" id="Mat_floor"]
+render_priority = 0
+shader = ExtResource("3_floor")
+shader_parameter/base_color = Color(0.133, 0.235, 0.243, 1)
+shader_parameter/cell = 120.0
+shader_parameter/line_width = 2.0
+
+[sub_resource type="PlaneMesh" id="Mesh_floor"]
+material = SubResource("Mat_floor")
+size = Vector2(24000, 24000)
+
+[sub_resource type="CapsuleMesh" id="Mesh_foe"]
+radius = 1.0
+height = 2.0
+
+[sub_resource type="MultiMesh" id="MM_bandit"]
+transform_format = 1
+mesh = SubResource("Mesh_foe")
+
+[sub_resource type="MultiMesh" id="MM_scout"]
+transform_format = 1
+mesh = SubResource("Mesh_foe")
+
+[sub_resource type="MultiMesh" id="MM_guard"]
+transform_format = 1
+mesh = SubResource("Mesh_foe")
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_stage")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 0, 0)
+light_color = Color(1, 0.914, 0.769, 1)
+light_energy = 1.35
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_floor")
+
+[node name="Heroes" type="Node3D" parent="."]
+
+[node name="Foes" type="Node3D" parent="."]
+script = ExtResource("4_foes")
+bandit_model = ExtResource("5_bandit")
+
+[node name="bandit" type="MultiMeshInstance3D" parent="Foes"]
+multimesh = SubResource("MM_bandit")
+
+[node name="scout" type="MultiMeshInstance3D" parent="Foes"]
+multimesh = SubResource("MM_scout")
+
+[node name="guard" type="MultiMeshInstance3D" parent="Foes"]
+multimesh = SubResource("MM_guard")
+
+[node name="FollowCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.598, 0.802, 0, -0.802, 0.598, 0, 960, 716)
+fov = 38.0
+near = 10.0
+far = 12000.0
+current = true
+script = ExtResource("2_cam")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Info" type="Label" parent="Hud"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 616.0
+offset_bottom = 72.0
+theme_override_colors/font_color = Color(0.94, 0.97, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.1, 0.1, 1)
+theme_override_constants/outline_size = 4
+text = "Mistbound slice"

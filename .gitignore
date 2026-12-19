@@ -14,6 +14,11 @@ tests/out/
 # Godot: import cache, exports and compiled files
 .godot/
 trials/godot/out/
+# copies that trials/godot/speed/native/build_ext.bat puts next to the project (the originals are in native/godot/)
+trials/godot/speed/proj/fight_native.gd
+trials/godot/speed/proj/fight_native.gd.uid
+trials/godot/speed/proj/twin.gdextension
+trials/godot/speed/proj/twin.gdextension.uid
 *.obj
 *.dll
 *.lib

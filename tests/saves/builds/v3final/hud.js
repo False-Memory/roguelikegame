@@ -1,0 +1,656 @@
+// In-run interface: the HUD drawn over the canvas, and the choice, pause, results and help overlays.
+const modal=$('#overlay')
+const hudRoot=$('#hud')
+const hudRefs={}                  // HUD elements by data-ref, collected once below
+const hudUi={live:false,mode:null,pick:null,seen:{},noticeTimer:0,openedAt:0}
+const hudKinds={weapon:'Weapon',passive:'Passive',inscription:'Inscription',fusion:'Union',boon:'Boon',blessing:'Blessing'}
+// summary list, slot-count field on p, mark shown in an empty slot, heading
+const hudSlotKinds=[['weapons','weaponSlots','武','Weapons'],['passives','passiveSlots','心','Passives'],['inscriptions','inscriptionSlots','符','Inscriptions']]
+// Offered when a hand would otherwise be empty, so a run can never get stuck on the choice screen.
+const hudRest={id:'rest',kind:'boon',name:'Steady Breath',glyph:'息',color:'#86dfbd',desc:'There is nothing new to learn right now. Carry on.',apply(){}}
+
+hudRoot.innerHTML=`
+<div class="hud-top">
+ <div class="hud-vitals">
+  <div class="hud-portrait" data-ref="portrait"></div>
+  <div class="hud-meters">
+   <div class="hud-line"><span class="kicker">Health</span><span class="hud-lives" data-ref="lives"></span><span class="hud-ward" data-ref="ward" hidden>盾</span><b class="hud-num" data-ref="hpText"></b></div>
+   <div class="bar hp" data-ref="hpBar"><i data-ref="hpFill"></i></div>
+   <div class="hud-line"><b class="hud-level" data-ref="level"></b><div class="bar xp"><i data-ref="xpFill"></i></div><span class="hud-num hud-sub" data-ref="xpText"></span></div>
+  </div>
+ </div>
+ <div class="hud-clock" data-ref="clock">
+  <span class="kicker" data-ref="wave"></span>
+  <strong class="hud-timer" data-ref="timer"></strong>
+  <div class="hud-progress"><i data-ref="progress"></i></div>
+  <span class="hud-peril" data-ref="peril" hidden></span>
+ </div>
+ <div class="hud-side">
+  <div class="hud-purse"><span class="pill hud-jade" data-ref="jade"></span><span class="pill" data-ref="kills"></span></div>
+  <button id="pause" class="btn sm" type="button" tabindex="-1" aria-label="Pause" data-ref="pause">Ⅱ</button>
+ </div>
+</div>
+<div class="hud-boss" data-ref="boss" hidden><span class="hud-boss-name" data-ref="bossName"></span><div class="bar hp"><i data-ref="bossFill"></i></div></div>
+<div class="hud-event" data-ref="event" hidden><b data-ref="eventName"></b><span data-ref="eventDesc"></span><div class="bar"><i data-ref="eventFill"></i></div></div>
+<div class="hud-notice" data-ref="notice" aria-live="polite"></div>
+<div class="hud-feed" data-ref="feed"></div>
+<div class="hud-bottom">
+ <div class="hud-build" data-ref="build"></div>
+ <button id="dash" type="button" tabindex="-1" aria-label="Wind Step" data-ref="dash">
+  <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle cx="20" cy="20" r="18" pathLength="100" data-ref="dashRing"/></svg>
+  <b data-ref="dashText"></b><span class="pips" data-ref="dashPips"></span><span class="kicker">Wind Step</span>
+ </button>
+</div>`
+for(const el of hudRoot.querySelectorAll('[data-ref]'))hudRefs[el.dataset.ref]=el
+
+// ---------- small DOM helpers ----------
+function hudEl(tag,cls,text){
+ const el=document.createElement(tag)
+ if(cls)el.className=cls
+ if(text!==undefined)el.textContent=text
+ return el
+}
+function hudButton(label,act,cls='btn'){
+ const b=hudEl('button',cls,label)
+ b.type='button';b.dataset.act=act
+ return b
+}
+function hudPips(on,max){
+ const pips=hudEl('span','pips')
+ for(let i=0;i<max;i++)pips.append(hudEl('i',i<on?'on':''))
+ return pips
+}
+// Choices and build entries come from other files; make sure the shared icon always gets a glyph and a colour.
+function hudGlyph(def,opts={}){
+ return artGlyph({...def,glyph:def.glyph||'✦',color:def.color||'#deb978'},opts)
+}
+const hudPct=v=>Math.round((v||0)*100)+'%'
+const hudCompact=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(n>=1e5?0:1)+'k':String(Math.round(n))
+const hudSum=list=>list.reduce((a,b)=>a+b,0)
+// The choice, pause and results overlays must always open, or the run is stuck behind an empty screen;
+// if building their contents throws, log it and use the fallback instead.
+function hudTry(build,fallback){
+ try{return build()}catch(err){console.error(err);return fallback}
+}
+
+// ---------- the HUD ----------
+// hud() runs about 11 times a second, so every write goes through these: the DOM is touched only when a value changed.
+function hudChanged(key,value){
+ if(hudUi.seen[key]===value)return false
+ hudUi.seen[key]=value
+ return true
+}
+function hudText(ref,value){
+ if(hudChanged(ref,value))hudRefs[ref].textContent=value
+}
+function hudFill(ref,ratio){
+ const pct=Math.round(Math.max(0,Math.min(1,ratio||0))*200)/2
+ if(hudChanged(ref,pct))hudRefs[ref].style.width=pct+'%'
+}
+function hudShown(ref,on){
+ if(hudChanged(ref+'.shown',!!on))hudRefs[ref].hidden=!on
+}
+function hudFlag(ref,cls,on){
+ if(hudChanged(ref+'.'+cls,!!on))hudRefs[ref].classList.toggle(cls,!!on)
+}
+
+function hud(){
+ if(!hudUi.live||state==='ready')return
+ hudVitals();hudClock();hudBanners();hudBuild();hudDash()
+}
+function hudVitals(){
+ hudText('hpText',Math.ceil(p.hp)+' / '+Math.round(p.max))
+ hudFill('hpFill',p.hp/p.max)
+ hudFlag('hpBar','low',p.hp<p.max*.3)
+ hudText('lives','♥'.repeat(Math.max(0,p.lives||0)))
+ hudShown('ward',p.wardCd>0)
+ hudFlag('ward','on',p.ward)
+ hudText('level','Lv '+p.level)
+ hudFill('xpFill',p.xp/p.goal)
+ hudText('xpText',Math.floor(p.xp)+' / '+Math.ceil(p.goal))
+}
+function hudClock(){
+ const waves=Math.max(1,Math.round(runLength/30)),final=!!boss||time>=runLength
+ hudText('timer',clock(time))
+ hudText('wave',final?'FINAL DUEL':'WAVE '+Math.min(waves,1+Math.floor(time/30))+' / '+waves)
+ hudFill('progress',time/runLength)
+ hudFlag('clock','final',final)
+ hudShown('peril',peril>0)
+ hudText('peril','TRIBULATION '+peril)
+ hudText('jade','◆ '+jadeReward())
+ hudText('kills',kills+' slain')
+}
+function hudBanners(){
+ const duel=boss&&boss.hp>0
+ hudShown('boss',duel)
+ if(duel){
+  hudText('bossName',boss.name||'Summit Master')
+  hudFill('bossFill',boss.hp/boss.max)
+ }
+ const ev=run.event
+ hudShown('event',ev)
+ if(!ev)return
+ hudText('eventName',ev.name)
+ hudText('eventDesc',ev.desc||'')
+ hudFill('eventFill',ev.t/ev.total)
+ if(hudChanged('eventColor',ev.color||''))hudRefs.event.style.setProperty('--c',ev.color||'')
+}
+// The build bar is rebuilt only when the arts held, their levels or the slot counts change.
+// The key is read straight from p, so artSummary() is not called on every refresh.
+const hudBag=o=>o?Object.entries(o).map(([id,v])=>id+'='+v).join():''
+function hudBuild(){
+ const sig=[p.weapons,p.passives,p.inscriptions,p.awake,p.fused].map(hudBag).join('|')+'|'+p.weaponSlots+p.passiveSlots+p.inscriptionSlots
+ if(!hudChanged('build',sig))return
+ const summary=artSummary()
+ const groups=hudSlotKinds.map(([list,cap,mark])=>hudSlotGroup(summary[list]||[],p[cap],mark))
+ // The slot count lets hud.css shrink the slots on narrow screens so a full bar never overflows.
+ hudRefs.build.style.setProperty('--n',groups.reduce((n,g)=>n+g.children.length,0))
+ hudRefs.build.replaceChildren(...groups)
+}
+function hudSlotGroup(entries,cap,mark){
+ const group=hudEl('div','hud-group')
+ for(let i=0;i<Math.max(cap||0,entries.length);i++)group.append(hudSlot(entries[i],mark))
+ return group
+}
+function hudSlot(entry,mark){
+ const slot=hudEl('div','hud-slot')
+ if(!entry){
+  slot.classList.add('empty')
+  slot.append(hudGlyph({glyph:mark,color:'#bda572'},{size:'sm',locked:true}))
+ }else{
+  slot.append(hudGlyph(entry,{size:'sm',awake:entry.awake,fused:entry.fused}))
+  if(!entry.fused&&entry.max>0)slot.append(hudPips(entry.level,entry.max))
+ }
+ return slot
+}
+function hudDash(){
+ const max=Math.max(1,p.dashCharges||1)
+ const have=Math.max(0,Math.min(max,p.charges??(p.cool>0?0:1)))
+ const left=Math.max(0,p.cool||0)
+ // The ring fills toward the next charge and stays full once every charge is back.
+ const ring=have>=max?50:Math.round((1-Math.min(1,left/(p.dashCd||1)))*50)
+ hudFlag('dash','ready',have>0)
+ hudText('dashText',have>0?'风':left.toFixed(1))
+ if(hudChanged('dashRing',ring))hudRefs.dashRing.style.strokeDashoffset=100-ring*2
+ if(hudChanged('dashPips',max>1?max+'/'+have:''))hudRefs.dashPips.replaceChildren(...(max>1?hudPips(have,max).children:[]))
+}
+
+function hudStart(){
+ hudUi.live=true
+ hudUi.seen={}
+ hudRefs.portrait.innerHTML=avatar(p.hero).replace(/<animate[^>]*\/>/g,'')
+ hudRefs.portrait.style.setProperty('--c',heroes[p.hero].color)
+ hudRoot.hidden=false
+ hud()
+}
+function hudReset(){
+ hudUi.live=false
+ hudRoot.hidden=true
+ hudClose()
+ hudRefs.feed.replaceChildren()
+ hudClearNotice()
+}
+function announce(msg){
+ clearTimeout(hudUi.noticeTimer)
+ // A fresh element restarts the fade animation without forcing a reflow.
+ hudRefs.notice.replaceChildren(hudEl('span','',msg))
+ hudUi.noticeTimer=setTimeout(hudClearNotice,2300)
+}
+function hudClearNotice(){
+ clearTimeout(hudUi.noticeTimer)
+ hudRefs.notice.replaceChildren()
+}
+function toast(html,color='#f6e8c9'){
+ const item=hudEl('div','hud-toast')
+ item.innerHTML=html
+ item.style.color=color
+ hudRefs.feed.prepend(item)
+ while(hudRefs.feed.children.length>5)hudRefs.feed.lastChild.remove()
+ setTimeout(()=>item.remove(),3600)
+}
+
+// ---------- overlay plumbing ----------
+function hudOpen(mode,...parts){
+ hudUi.mode=mode
+ hudUi.openedAt=performance.now()    // every deal, reroll and banish redraw restarts the grace below
+ if(mode!=='choices')hudUi.pick=null
+ modal.className='ov-'+mode
+ hudRoot.classList.add('covered')    // hides the centre notice behind the overlay
+ modal.replaceChildren(...parts)
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+ // Focus the dialog itself, never a button: a Space or Enter still held from play must not pick a card.
+ modal.focus({preventScroll:true})
+}
+function hudClose(){
+ hudUi.mode=hudUi.pick=null
+ hudRoot.classList.remove('covered')
+ if(modal.open)modal.close()
+ modal.replaceChildren()
+}
+function hudHead(kicker,title){
+ const head=hudEl('header','ov-head')
+ head.append(hudEl('span','kicker',kicker),hudEl('h2','',title))
+ return head
+}
+function hudSection(title,...children){
+ const sec=hudEl('section','ov-sec')
+ sec.append(hudEl('h3','',title),...children)
+ return sec
+}
+function hudPill(text,tone){
+ return hudEl('span','pill'+(tone?' ov-'+tone:''),text)
+}
+function hudTiles(items){
+ const grid=hudEl('div','ov-tiles')
+ for(const it of items)grid.append(itemTile(it,null))
+ return grid
+}
+function hudLeave(page){
+ ready()
+ if(page)hallOpen(page)
+}
+const hudActions={
+ resume:()=>resume(),
+ end:()=>end(),
+ close:()=>hudClose(),
+ home:()=>hudLeave(),
+ armory:()=>hudLeave('armory'),
+ heroes:()=>hudLeave('heroes'),
+ tree:()=>hudLeave('tree'),
+ reroll:()=>hudReroll(),
+ banish:()=>hudToggleBanish()
+}
+// Esc (the dialog's cancel event) resumes from pause and closes help; choices and results ignore it.
+function hudDismiss(){
+ if(hudUi.mode==='pause')resume()
+ else if(hudUi.mode==='help')hudClose()
+ else if(hudUi.pick?.banishing)hudToggleBanish()
+}
+// Listens on window in the capture phase, so it sees keys wherever focus is while an overlay is open,
+// and stops them there: the game's own key handler never sees them (P resuming must not re-pause).
+function hudKey(e){
+ if(!modal.open||!hudUi.mode)return
+ e.stopPropagation()
+ if(e.repeat){
+  if(e.key==='Escape')e.preventDefault()    // a held Esc must not flicker between pause and resume
+  return
+ }
+ const k=e.key.toLowerCase()
+ if(hudUi.mode==='choices')hudChoiceKey(k,e)
+ else if(hudUi.mode==='pause'&&k==='p')resume()
+ else if(k==='enter'&&e.target===modal){
+  // Closing hands focus back to the button that opened the overlay; without this, Enter's default
+  // action would then press that button (the lobby's "?" reopening the help).
+  e.preventDefault()
+  if(hudUi.mode==='help')hudClose()
+  else if(hudUi.mode==='results')hudLeave()
+ }
+}
+modal.tabIndex=-1
+window.addEventListener('keydown',hudKey,true)
+modal.addEventListener('cancel',e=>{e.preventDefault();hudDismiss()})
+// A real click or tap (detail>0) that lands just after a hand or the results open is the tail of a
+// double-click, a quick second tap or a Wind Step tap, aimed at the screen before: ignore it, so it cannot
+// pick a card the player has not seen or skip the results. A scripted .click() has detail 0 and always counts.
+const hudGrace={choices:350,results:500}
+modal.addEventListener('click',e=>{
+ if(e.detail>0&&performance.now()-hudUi.openedAt<(hudGrace[hudUi.mode]||0))return
+ const card=e.target.closest('.choice')
+ if(card)hudPick(+card.dataset.i)
+ else hudActions[e.target.closest('[data-act]')?.dataset.act]?.()
+})
+// Browsers may close a dialog on a repeated Esc or back gesture even though cancel was prevented.
+// hudClose() clears the mode first, so a mode that is still set here means the browser closed it.
+modal.addEventListener('close',()=>{
+ if(modal.open||!hudUi.mode)return
+ if(hudUi.mode==='pause')resume()
+ else if(hudUi.mode==='help')hudClose()
+ else{modal.showModal();modal.focus({preventScroll:true})}
+})
+
+// HUD buttons never keep keyboard focus, otherwise Space (the dash key) would also press them.
+for(const b of [hudRefs.pause,hudRefs.dash])b.addEventListener('pointerdown',e=>e.preventDefault())
+hudRefs.pause.addEventListener('click',()=>{hudRefs.pause.blur();pauseGame()})
+// Dash on press, not release. The click that follows a real press has detail>0 and is skipped;
+// a scripted click() has detail 0 and dashes.
+hudRefs.dash.addEventListener('pointerdown',e=>{if(!e.button)dash()})
+hudRefs.dash.addEventListener('click',e=>{hudRefs.dash.blur();if(!e.detail)dash()})
+
+// ---------- choice cards ----------
+// Reroll and banish deal from artChoices(), so they are offered only for hands this file dealt itself
+// (no opts.choices); allowReroll:false turns them off for such a hand, e.g. a chest.
+function hudChoices(opts={}){
+ const own=!opts.choices
+ const choices=own?hudDeal():opts.choices.length?opts.choices.slice():[hudRest]
+ hudUi.pick={choices,banishing:false,extras:own&&opts.allowReroll!==false,
+  title:opts.title||'Choose an art',kicker:opts.kicker||'LEVEL '+p.level+' · THIS RUN ONLY'}
+ hudDrawChoices()
+}
+function hudDrawChoices(){
+ const s=hudUi.pick
+ const cards=hudEl('div','ov-cards')
+ s.choices.forEach((ch,i)=>cards.append(hudCard(ch,i,s.banishing)))
+ const actions=hudEl('div','ov-actions')
+ if(s.extras&&p.rerolls>0&&!s.banishing)actions.append(hudExtra('↻ Reroll',p.rerolls,'R','reroll'))
+ if(s.extras&&p.banishes>0&&s.choices.some(hudCanBanish))actions.append(s.banishing?hudButton('Keep them all','banish','btn ghost'):hudExtra('⊘ Banish',p.banishes,'B','banish'))
+ const head=s.banishing?hudHead('IT WILL NOT BE OFFERED AGAIN THIS RUN','Banish an art'):hudHead(s.kicker,s.title)
+ hudOpen('choices',head,cards,actions)
+ modal.classList.toggle('banishing',s.banishing)
+}
+function hudExtra(label,left,key,act){
+ const b=hudButton(label,act,'btn ghost')
+ b.append(hudEl('b','',left),hudEl('kbd','',key))
+ return b
+}
+const hudCanBanish=ch=>['weapon','passive','inscription'].includes(ch.kind)
+function hudTag(ch){
+ const kind=hudKinds[ch.kind]||'',tag=ch.tag||''
+ return !tag||tag.toLowerCase()===kind.toLowerCase()?kind:kind+' · '+tag
+}
+function hudCard(ch,i,banishing){
+ const card=hudEl('button','choice')
+ card.type='button'
+ card.dataset.i=i
+ card.dataset.kind=ch.kind
+ card.disabled=banishing&&!hudCanBanish(ch)
+ card.style.setProperty('--c',ch.color||'#deb978')
+ card.style.setProperty('--i',i)
+ const icon=hudEl('span','ov-icon')
+ icon.append(hudGlyph(ch,{size:'lg',fused:ch.kind==='fusion'}))
+ card.append(hudEl('span','ov-key',i+1),hudEl('span','ov-tag',hudTag(ch)),icon,hudEl('span','ov-name',ch.name),hudCardLevel(ch),hudEl('span','ov-desc',ch.desc))
+ const hint=ch.hint||(ch.kind==='fusion'?hudUnionParts(ch.id):'')
+ if(hint)card.append(hudEl('span','ov-hint','✦ '+hint))
+ return card
+}
+function hudUnionParts(id){
+ return (fusions.find(f=>f.id===id)?.needs||[]).map(w=>arts[w]?.awaken?.name||arts[w]?.name||w).join(' + ')
+}
+// The line under a card's name: NEW and level pips for arts, the two awakened weapons it merges for a union.
+function hudCardLevel(ch){
+ const line=hudEl('span','ov-level')
+ if(ch.kind==='fusion'){
+  const parts=(fusions.find(f=>f.id===ch.id)?.needs||[]).filter(id=>arts[id])
+  parts.forEach((id,i)=>line.append(...(i?[hudEl('b','ov-plus','+')]:[]),hudGlyph(arts[id],{size:'sm',awake:true})))
+  return line
+ }
+ if(ch.isNew)line.append(hudEl('em','','NEW'))
+ if(ch.level>0&&ch.max>0){
+  const pips=hudPips(ch.level,ch.max)
+  pips.children[ch.level-1]?.classList.add('next')
+  line.append(pips)
+  if(!ch.isNew)line.append(hudEl('small','','Lv '+ch.level))
+ }
+ return line
+}
+function hudPick(i){
+ const s=hudUi.pick,ch=s?.choices[i]
+ if(!ch)return
+ if(s.banishing){hudBanish(i);return}
+ hudUi.pick=null
+ // Resume even if an art's apply() throws, so one bad card cannot freeze the run.
+ try{ch.apply()}finally{resume()}
+}
+function hudReroll(){
+ const s=hudUi.pick
+ if(!s?.extras||s.banishing||!(p.rerolls>0))return
+ p.rerolls--
+ s.choices=hudDeal()
+ hudDrawChoices()
+}
+function hudDeal(){
+ const hand=hudTry(()=>artChoices(3),[])
+ return hand.length?hand:[hudRest]
+}
+function hudToggleBanish(){
+ const s=hudUi.pick
+ if(!s?.extras||!(p.banishes>0))return
+ s.banishing=!s.banishing
+ hudDrawChoices()
+}
+// Banishing removes one card for the rest of the run and deals a single replacement; the others stay.
+function hudBanish(i){
+ const s=hudUi.pick,ch=s.choices[i]
+ if(!hudCanBanish(ch))return
+ artBanish(ch.id)
+ p.banishes--
+ s.choices.splice(i,1)
+ const held=new Set(s.choices.map(c=>c.kind+c.id))
+ const fresh=hudDeal().find(c=>!held.has(c.kind+c.id))
+ if(fresh)s.choices.splice(i,0,fresh)
+ s.banishing=false
+ hudDrawChoices()
+}
+function hudChoiceKey(k,e){
+ const n=Number(k)-1
+ if(hudUi.pick.choices[n]){
+  e.preventDefault()
+  // A quick second press would otherwise pick from the next hand before it is seen.
+  if(performance.now()-hudUi.openedAt<250)return
+  if(!modal.querySelectorAll('.choice')[n].disabled)hudPick(n)
+ }else if(k==='r')hudReroll()
+ else if(k==='b')hudToggleBanish()
+ else if(k.startsWith('arrow')){
+  e.preventDefault()
+  hudStepFocus(k==='arrowleft'||k==='arrowup'?-1:1)
+ }
+}
+function hudStepFocus(dir){
+ const cards=[...modal.querySelectorAll('.choice:enabled')],at=cards.indexOf(document.activeElement)
+ if(cards.length)cards[at<0?(dir>0?0:cards.length-1):(at+dir+cards.length)%cards.length].focus()
+}
+
+// ---------- pause ----------
+function hudPause(){
+ const actions=hudEl('footer','ov-actions')
+ // The controls reminder lives in the sticky footer, so content never scrolls up underneath it.
+ actions.append(hudButton('Resume','resume','btn primary'),hudButton('End run and bank rewards','end','btn ghost danger'),
+  hudEl('p','ov-note','Move with WASD, arrows or drag · Space or the Wind Step button dashes through foes · Esc or P resumes'))
+ hudOpen('pause',...hudTry(hudPauseParts,[hudHead('','Journey paused')]),actions)
+}
+function hudPauseParts(){
+ const summary=artSummary()
+ const body=hudEl('div','ov-body'),left=hudEl('div','ov-col')
+ if(summary.recipes?.length)left.append(hudSection('Recipes',hudRecipes(summary.recipes)))
+ left.append(hudSection('Loot so far',hudLoot()))
+ body.append(hudSection('Your build',hudBuildList(summary)),left,hudSection('Stats',hudStats()))
+ return [hudHead(hudTrial(stage,peril)+' · '+clock(time),'Journey paused'),body]
+}
+const hudTrial=(st,per)=>stages[st]+(per?' · Tribulation '+per:'')
+function hudBuildList(summary){
+ const wrap=hudEl('div','ov-build')
+ for(const [list,cap,,label] of hudSlotKinds){
+  const col=hudEl('div','ov-build-col')
+  col.append(hudEl('span','kicker',label+' '+summary[list].length+' / '+p[cap]))
+  for(const a of summary[list])col.append(hudBuildEntry(a))
+  if(!summary[list].length)col.append(hudEl('p','ov-none','None yet'))
+  wrap.append(col)
+ }
+ return wrap
+}
+function hudBuildEntry(a){
+ const row=hudEl('div','ov-art'),text=hudEl('span','ov-art-text')
+ text.append(hudEl('b','',a.name))
+ if(a.fused)text.append(hudEl('em','','Union'))
+ else{
+  text.append(hudPips(a.level,a.max))
+  if(a.awake)text.append(hudEl('em','','Awakened'))
+ }
+ row.append(hudGlyph(a,{size:'sm',awake:a.awake,fused:a.fused}),text)
+ return row
+}
+function hudRecipes(recipes){
+ const list=hudEl('ul','ov-recipes')
+ for(const r of recipes)list.append(hudEl('li',r.done?'done':'',r.text))
+ return list
+}
+function hudStats(){
+ const rows=[
+  ['Damage',Math.round(p.damage*p.dmgMul)],
+  ['Attack speed','+'+hudPct(p.haste-1)],
+  ['Crit',hudPct(Math.min(.75,p.crit))+' ×'+(p.critDmg||0).toFixed(2)],
+  ['Area','+'+hudPct(p.area-1)],
+  ['Health',Math.ceil(p.hp)+' / '+Math.round(p.max)],
+  ['Reduction',Math.round(Math.min(60,p.armor||0))+'%'],
+  ['Regen',(p.regen||0).toFixed(1)+' / s'],
+  ['Revives',p.lives||0],
+  ['Speed',Math.round(p.speed)],
+  ['Wind Step',(p.dashCd||0).toFixed(1)+'s'+(p.dashCharges>1?' ×'+p.dashCharges:'')],
+  ['Qi gain','+'+hudPct(p.xpMul-1)],
+  ['Fortune','+'+hudPct(p.luck)]]
+ const grid=hudEl('div','ov-stats')
+ for(const [label,value] of rows){
+  const cell=hudEl('div')
+  cell.append(hudEl('span','kicker',label),hudEl('b','',value))
+  grid.append(cell)
+ }
+ return grid
+}
+function hudLoot(){
+ const l=run.loot,wrap=hudEl('div','ov-loot'),pills=hudEl('div','ov-pills')
+ const shards=hudSum(l.shards),pages=hudSum(Object.values(l.pages))
+ pills.append(hudPill('◆ '+jadeReward()+' Jade','jade'),hudPill('◈ '+l.stones+' Spirit Stones','stone'))
+ if(shards)pills.append(hudPill(shards+' hero shard'+(shards>1?'s':'')))
+ if(pages)pills.append(hudPill(pages+' manual page'+(pages>1?'s':'')))
+ pills.append(hudPill(l.items.length+' equipment'))
+ wrap.append(pills)
+ if(l.items.length)wrap.append(hudTiles(l.items))
+ return wrap
+}
+
+// ---------- results ----------
+function hudResults(r){
+ const actions=hudEl('footer','ov-actions'),armory=hudButton('Equipment','armory'),{kept}=hudSplitLoot(r)
+ if(kept.length)armory.append(hudEl('b','ov-count',kept.length))
+ actions.append(hudButton('Return to the courtyard','home','btn primary'),armory,hudButton('Wanderers','heroes'),hudButton('Meridians','tree'))
+ hudOpen('results',...hudTry(()=>hudResultParts(r),[hudHead('Rewards banked',r.won?'Victory':'The journey ends')]),actions)
+}
+function hudResultParts(r){
+ const hero=heroes[r.hero]
+ const head=hudHead(hero.name+' · '+hudTrial(r.stage,r.peril),r.won?'Victory':'The journey ends')
+ head.classList.add(r.won?'won':'lost')
+ head.prepend(hudEl('span','ov-seal',r.won?'胜':'终'))
+ const gains=hudEl('div','ov-gains')
+ gains.append(hudRewards(r),hudHeroXp(r,hero),hudNews(r))
+ const {kept,lost}=hudSplitLoot(r)
+ if(kept.length)gains.append(hudSection('Equipment found',hudTiles(kept)))
+ if(lost.length)gains.append(hudSalvaged(r,lost))
+ const record=hudEl('div','ov-record')
+ record.append(hudSection('Damage dealt',hudDamage(r.dmg)),hudSection('Final build',hudFinalBuild(r.build||{})))
+ const body=hudEl('div','ov-body')
+ body.append(gains,record)
+ return [head,hudTally(r),body]
+}
+// The items that reached the bag, and those salvaged because it was full (r.salvaged holds the same objects as r.items).
+function hudSplitLoot(r){
+ const lost=Array.isArray(r.salvaged)?r.salvaged:[]
+ return {kept:(Array.isArray(r.items)?r.items:[]).filter(it=>!lost.includes(it)),lost}
+}
+function hudSalvaged(r,lost){
+ const stones=Number.isFinite(r.salvageStones)?r.salvageStones:typeof salvageValue==='function'?hudSum(lost.map(it=>salvageValue(it))):0
+ // Copies without the NEW marker: these never reached the bag.
+ const sec=hudSection('Salvaged · bag full',hudTiles(lost.map(it=>({...it,fresh:false}))))
+ sec.classList.add('ov-lost')
+ sec.append(hudEl('p','ov-none',(stones?'Broken down for ◈ '+stones+' Spirit Stones · ':'')+'free space in the Armory to keep future finds'))
+ return sec
+}
+function hudTally(r){
+ const row=hudEl('div','ov-tally')
+ for(const [label,value] of [['Time',clock(r.time)],['Defeated',r.kills],['Elites',r.elites||0],['Events',r.events||0]]){
+  const cell=hudEl('div')
+  cell.append(hudEl('b','',value),hudEl('span','kicker',label))
+  row.append(cell)
+ }
+ return row
+}
+function hudRewards(r){
+ const pills=hudEl('div','ov-pills')
+ pills.append(hudPill('◆ +'+r.jade+' Jade','jade'),hudPill('✦ +'+r.fame+' Renown','gold'),hudPill('◈ +'+r.stones+' Spirit Stones','stone'))
+ ;(r.shards||[]).forEach((n,i)=>{if(n)pills.append(hudPill('+'+n+' '+heroes[i].name+' shard'+(n>1?'s':'')))})
+ for(const [id,n] of Object.entries(r.pages||{})){
+  const have=Math.min(pagesPerManual,account.pages[id]||0)
+  pills.append(hudPill('+'+n+' '+(arts[id]?.name||id)+' page'+(n>1?'s':'')+' · '+have+'/'+pagesPerManual))
+ }
+ return pills
+}
+function hudHeroXp(r,hero){
+ const acc=account.heroes[r.hero],atCap=acc.level>=levelCap(acc),ups=r.levelAfter-r.levelBefore
+ const box=hudEl('div','ov-xp'),line=hudEl('div','ov-xp-line'),bar=hudEl('div','bar gold'),fill=hudEl('i')
+ line.append(hudEl('b','',hero.name),hudEl('span','',ups>0?'Level '+r.levelBefore+' → '+r.levelAfter:'Level '+r.levelAfter))
+ if(ups>0)line.append(hudEl('em','','Level up'+(ups>1?' ×'+ups:'')))
+ line.append(hudEl('span','ov-xp-gain','+'+r.xp+' XP'))
+ fill.style.width=(atCap?100:Math.min(100,acc.xp/xpNeed(acc.level)*100))+'%'
+ bar.append(fill)
+ box.append(line,bar)
+ if(r.capped)box.append(hudEl('p','ov-none','Level cap reached · ascend in Wanderers to keep growing'))
+ return box
+}
+// Unlocks and other one-off news from the run.
+function hudNews(r){
+ // A salvaged list gets its own section with the tiles (hudSalvaged); only a bare count is reported here.
+ const list=hudEl('ul','ov-news'),lost=Array.isArray(r.salvaged)?0:r.salvaged||0
+ if(r.perilUnlocked)list.append(hudEl('li','','Tribulation '+(r.peril+1)+' unlocked for '+stages[r.stage]))
+ if(r.rankUp){
+  const realm=realms[rankIndex()]
+  list.append(hudEl('li','','New rank · '+realm[1]+' — '+realm[2]))
+ }
+ for(const name of r.learned||[])list.append(hudEl('li','','Manual learned · '+name+' now appears in level-ups'))
+ if(lost)list.append(hudEl('li','plain','Bag full · '+lost+' item'+(lost>1?'s':'')+' salvaged into Spirit Stones'))
+ return list
+}
+function hudSource(id){
+ return arts[id]||fusions.find(f=>f.id===id)||
+  (id==='gear'?{name:'Equipment',glyph:'器',color:'#deb978'}:{name:'Other',glyph:'✦',color:'#a9bdb5'})
+}
+// Ranked horizontal bars, one hue for magnitude; the coloured glyph beside each bar carries identity.
+function hudDamage(dmg){
+ const all=Object.entries(dmg||{}).filter(([,n])=>n>0).map(([id,n])=>({...hudSource(id),n})).sort((a,b)=>b.n-a.n)
+ const rows=all.slice(0,8),rest=hudSum(all.slice(8).map(row=>row.n)),total=hudSum(all.map(row=>row.n))
+ if(rest)rows.push({name:'Everything else',glyph:'余',color:'#a9bdb5',n:rest})
+ const chart=hudEl('div','ov-dmg')
+ if(!rows.length)chart.append(hudEl('p','ov-none','No damage dealt'))
+ for(const row of rows){
+  const line=hudEl('div','ov-dmg-row'),track=hudEl('span','ov-dmg-track'),fill=hudEl('i')
+  fill.style.width=Math.max(1,row.n/rows[0].n*100)+'%'
+  track.append(fill)
+  line.title=row.name+' · '+Math.round(row.n).toLocaleString('en')+' damage · '+hudPct(row.n/total)+' of the total'
+  const value=hudEl('span','ov-dmg-value',hudCompact(row.n))
+  const share=row.n/total
+  value.append(hudEl('small','',share<.005?'<1%':hudPct(share)))
+  line.append(hudGlyph(row,{size:'sm'}),hudEl('span','ov-dmg-name',row.name),track,value)
+  chart.append(line)
+ }
+ return chart
+}
+function hudFinalBuild(summary){
+ const row=hudEl('div','ov-final')
+ for(const [list] of hudSlotKinds)for(const a of summary[list]||[]){
+  const icon=hudGlyph(a,{size:'sm',awake:a.awake,fused:a.fused})
+  icon.title=a.name+(a.fused?' · Union':' · Level '+a.level+(a.awake?' · Awakened':''))
+  row.append(icon)
+ }
+ if(!row.children.length)row.append(hudEl('p','ov-none','No arts learned'))
+ return row
+}
+
+// ---------- help ----------
+const hudHelpTopics=[
+ ['行','#86dfbd','Move','WASD or the arrow keys, or drag anywhere on the courtyard. Your weapons strike on their own.'],
+ ['风','#f4d48f','Wind Step','Space or the Wind Step button dashes straight through foes unharmed, then recharges.'],
+ ['气','#58dfb3','Qi and arts','Gather green qi to level up and choose an art. Weapons fight for you, passives strengthen you, and inscriptions add an effect to every weapon.'],
+ ['醒','#ffd27a','Awakening','Raise a weapon to its highest level while holding its catalyst passive and it awakens. Two awakened weapons can merge into a union.'],
+ ['劫','#df705a','Trials','Ambushes, stampedes, shrines and thieves arrive at set moments, and golden elites drop treasure chests. Outlast the waves, then defeat the master.'],
+ ['宝','#8fc8ff','Spoils','Jade, Spirit Stones, shards, manual pages and gear are banked win or lose. Spend them in the Sect Hall on meridians, equipment and your wanderers.']]
+function hudHelp(){
+ if(hudUi.mode&&hudUi.mode!=='help')return    // never replace an overlay the run is waiting on
+ const grid=hudEl('div','ov-topics')
+ for(const [glyph,color,title,text] of hudHelpTopics){
+  const item=hudEl('div','ov-topic'),copy=hudEl('div')
+  copy.append(hudEl('b','',title),hudEl('p','',text))
+  item.append(hudGlyph({glyph,color}),copy)
+  grid.append(item)
+ }
+ const actions=hudEl('footer','ov-actions')
+ actions.append(hudButton('Close','close','btn primary'))
+ hudOpen('help',hudHead('SURVIVE '+clock(runLength)+' · DEFEAT THE MASTER','How to play'),grid,actions)
+}

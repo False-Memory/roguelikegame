@@ -1,0 +1,105 @@
+# o3: o2 + shots test only the foes in the grid cells around them (a grid of the living foes built once per
+# step_shots, cells of 64 wrapping every 64), the foes in reach are sorted back into index order, so the hits are
+# exactly those of the full scan.
+var g_head: PackedInt32Array = PackedInt32Array()
+var g_next: PackedInt32Array = PackedInt32Array()
+var g_hits: PackedInt32Array = PackedInt32Array()
+
+func step_shots() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var Rr: PackedFloat64Array = fr
+	var dead: PackedInt32Array = fdead
+	var SX: PackedFloat64Array = sx
+	var SY: PackedFloat64Array = sy
+	var SVX: PackedFloat64Array = svx
+	var SVY: PackedFloat64Array = svy
+	var SL: PackedFloat64Array = slife
+	var SR: PackedFloat64Array = sr
+	var SD: PackedFloat64Array = sdmg
+	var SP: PackedInt32Array = spierce
+	var SLA: PackedInt32Array = slast
+	var SO: PackedInt32Array = sowner
+	if g_head.size() != 4096:
+		g_head.resize(4096)
+		g_next.resize(NF)
+		g_hits.resize(NF)
+	var GH: PackedInt32Array = g_head
+	var GN: PackedInt32Array = g_next
+	var HIT: PackedInt32Array = g_hits
+	GH.fill(-1)
+	var maxr: float = 0.0
+	var i: int = NF - 1
+	while i >= 0:   # backwards, so each cell lists its foes in rising index order
+		if dead[i] == 0:
+			var c: int = (floori(X[i] / 64.0) & 63) * 64 + (floori(Y[i] / 64.0) & 63)
+			GN[i] = GH[c]
+			GH[c] = i
+			if Rr[i] > maxr:
+				maxr = Rr[i]
+		i -= 1
+	for s: int in ns:
+		var life: float = SL[s] - DT
+		SL[s] = life
+		if life <= 0.0:
+			continue
+		var px: float = SX[s] + SVX[s] * DT
+		var py: float = SY[s] + SVY[s] * DT
+		SX[s] = px
+		SY[s] = py
+		var pr: float = SR[s]
+		var q: float = pr + maxr
+		var cx: int = floori((px - q) / 64.0)
+		var cx1: int = floori((px + q) / 64.0)
+		var cy0: int = floori((py - q) / 64.0)
+		var cy1: int = floori((py + q) / 64.0)
+		var nh_: int = 0
+		while cx <= cx1:
+			var row: int = (cx & 63) * 64
+			var cy: int = cy0
+			while cy <= cy1:
+				var e: int = GH[row + (cy & 63)]
+				while e >= 0:
+					if dead[e] == 0:
+						var ddx: float = X[e] - px
+						var ddy: float = Y[e] - py
+						var reach: float = Rr[e] + pr
+						if ddx * ddx + ddy * ddy < reach * reach:
+							var k: int = nh_
+							nh_ += 1
+							while k > 0 and HIT[k - 1] > e:
+								HIT[k] = HIT[k - 1]
+								k -= 1
+							HIT[k] = e
+					e = GN[e]
+				cy += 1
+			cx += 1
+		if nh_ == 0:
+			continue
+		var last: int = SLA[s]
+		for k: int in nh_:
+			var e: int = HIT[k]
+			if last == e:
+				continue
+			last = e
+			SLA[s] = e
+			damage(e, SD[s], SO[s])
+			SP[s] -= 1
+			if SP[s] < 0:
+				SL[s] = 0.0
+				break
+	var n: int = 0
+	for s: int in ns:
+		if SL[s] > 0.0:
+			SX[n] = SX[s]
+			SY[n] = SY[s]
+			SVX[n] = SVX[s]
+			SVY[n] = SVY[s]
+			SL[n] = SL[s]
+			SR[n] = SR[s]
+			SD[n] = SD[s]
+			SP[n] = SP[s]
+			SLA[n] = SLA[s]
+			SO[n] = SO[s]
+			n += 1
+	ns = n

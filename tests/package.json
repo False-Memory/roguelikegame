@@ -1,0 +1,11 @@
+{
+  "name": "sworn-to-the-end-tests",
+  "private": true,
+  "description": "Test suites of the JavaScript game (Sworn to the End, formerly Mistbound). See README.md.",
+  "scripts": {
+    "test": "node all.cjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

@@ -1,0 +1,686 @@
+[
+ {
+  "name": "crowd s0 1080p",
+  "args": "--stage 0 --hero 0 --foes 220 --maxed --size 1920x1080 --seconds 14",
+  "frames": {
+   "count": 2735,
+   "nonRunningSkipped": 481,
+   "avgMs": 4.37,
+   "fpsAvg": 228.65,
+   "p95Ms": 4.3,
+   "maxMs": 70.9,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.18,
+    "draw": 1.96,
+    "hud": 0,
+    "untimedBetweenFrames": 2.23,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 219.88,
+   "frameMsAvg": 1.74,
+   "frameMsMax": 3.57,
+   "callsAvg": 115.44,
+   "callsMax": 125,
+   "trisAvg": 525107,
+   "trisMax": 623298
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 220,
+   "foesLiveAvg": 218.74,
+   "installed": {
+    "layers": 22
+   },
+   "state": "running",
+   "time": 11.61,
+   "foesLive": 185,
+   "boss": false,
+   "bossName": null,
+   "event": null,
+   "level": 4,
+   "kills": 905,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 9,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": true
+ },
+ {
+  "name": "crowd s3 1080p",
+  "args": "--stage 3 --hero 4 --foes 220 --maxed --size 1920x1080 --seconds 14",
+  "frames": {
+   "count": 3095,
+   "nonRunningSkipped": 5,
+   "avgMs": 4.52,
+   "fpsAvg": 221.48,
+   "p95Ms": 8.3,
+   "maxMs": 33.4,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.18,
+    "draw": 2.03,
+    "hud": 0,
+    "untimedBetweenFrames": 2.31,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 228.84,
+   "frameMsAvg": 1.73,
+   "frameMsMax": 2.21,
+   "callsAvg": 119.07,
+   "callsMax": 126,
+   "trisAvg": 760984,
+   "trisMax": 861620
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 220,
+   "foesLiveAvg": 187.96,
+   "installed": {
+    "layers": 22
+   },
+   "state": "running",
+   "time": 14.11,
+   "foesLive": 149,
+   "boss": false,
+   "bossName": null,
+   "event": null,
+   "level": 1,
+   "kills": 2116,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 8,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": true
+ },
+ {
+  "name": "crowd s5 1080p",
+  "args": "--stage 5 --hero 6 --foes 220 --maxed --size 1920x1080 --seconds 14",
+  "frames": {
+   "count": 2733,
+   "nonRunningSkipped": 579,
+   "avgMs": 4.23,
+   "fpsAvg": 236.54,
+   "p95Ms": 4.3,
+   "maxMs": 12.5,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.17,
+    "draw": 1.87,
+    "hud": 0,
+    "untimedBetweenFrames": 2.19,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 239.22,
+   "frameMsAvg": 1.68,
+   "frameMsMax": 2.54,
+   "callsAvg": 117.93,
+   "callsMax": 125,
+   "trisAvg": 507270,
+   "trisMax": 604350
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 220,
+   "foesLiveAvg": 219.04,
+   "installed": {
+    "layers": 22
+   },
+   "state": "running",
+   "time": 11.98,
+   "foesLive": 213,
+   "boss": false,
+   "bossName": null,
+   "event": null,
+   "level": 5,
+   "kills": 691,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 0,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": true
+ },
+ {
+  "name": "boss s0 1080p",
+  "args": "--stage 0 --hero 1 --boss --foes 80 --maxed --size 1920x1080 --seconds 16",
+  "frames": {
+   "count": 1698,
+   "nonRunningSkipped": 2149,
+   "avgMs": 4.19,
+   "fpsAvg": 238.47,
+   "p95Ms": 4.3,
+   "maxMs": 12.5,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.09,
+    "draw": 2.27,
+    "hud": 0,
+    "untimedBetweenFrames": 1.83,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 239.38,
+   "frameMsAvg": 1.8,
+   "frameMsMax": 3.3,
+   "callsAvg": 147.65,
+   "callsMax": 196,
+   "trisAvg": 325111,
+   "trisMax": 382518
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 80,
+   "foesLiveAvg": 72.32,
+   "installed": {
+    "layers": 22
+   },
+   "state": "over",
+   "time": 7.48,
+   "foesLive": 66,
+   "boss": true,
+   "bossName": "Summit Master Qing",
+   "event": null,
+   "level": 1,
+   "kills": 293,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 16,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": false
+ },
+ {
+  "name": "boss s1 1080p",
+  "args": "--stage 1 --hero 2 --boss --foes 80 --maxed --size 1920x1080 --seconds 16",
+  "frames": {
+   "count": 1929,
+   "nonRunningSkipped": 998,
+   "avgMs": 5.28,
+   "fpsAvg": 189.44,
+   "p95Ms": 12.4,
+   "maxMs": 16.6,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.08,
+    "draw": 1.8,
+    "hud": 0,
+    "untimedBetweenFrames": 3.4,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 203.39,
+   "frameMsAvg": 1.59,
+   "frameMsMax": 2.07,
+   "callsAvg": 162,
+   "callsMax": 188,
+   "trisAvg": 321984,
+   "trisMax": 392552
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 80,
+   "foesLiveAvg": 78.23,
+   "installed": {
+    "layers": 22
+   },
+   "state": "over",
+   "time": 10.98,
+   "foesLive": 75,
+   "boss": true,
+   "bossName": "Ember Warlord Chiyan",
+   "event": null,
+   "level": 1,
+   "kills": 376,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 1,
+    "unions": 0,
+    "shots": 0,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": false
+ },
+ {
+  "name": "boss s2 1080p",
+  "args": "--stage 2 --hero 3 --boss --foes 80 --maxed --size 1920x1080 --seconds 16",
+  "frames": {
+   "count": 853,
+   "nonRunningSkipped": 1591,
+   "avgMs": 7.37,
+   "fpsAvg": 135.77,
+   "p95Ms": 12.5,
+   "maxMs": 20.7,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.11,
+    "draw": 2.67,
+    "hud": 0,
+    "untimedBetweenFrames": 4.59,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 176.71,
+   "frameMsAvg": 2.13,
+   "frameMsMax": 2.79,
+   "callsAvg": 153.55,
+   "callsMax": 209,
+   "trisAvg": 252917,
+   "trisMax": 361892
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 80,
+   "foesLiveAvg": 79.39,
+   "installed": {
+    "layers": 22
+   },
+   "state": "over",
+   "time": 6.26,
+   "foesLive": 79,
+   "boss": true,
+   "bossName": "Moonveil Abbess",
+   "event": null,
+   "level": 1,
+   "kills": 229,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 1,
+    "unions": 0,
+    "shots": 1,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": false
+ },
+ {
+  "name": "boss s3 1080p",
+  "args": "--stage 3 --hero 4 --boss --foes 80 --maxed --size 1920x1080 --seconds 16",
+  "frames": {
+   "count": 1200,
+   "nonRunningSkipped": 1236,
+   "avgMs": 7.48,
+   "fpsAvg": 133.72,
+   "p95Ms": 12.6,
+   "maxMs": 29.1,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.14,
+    "draw": 2.47,
+    "hud": 0,
+    "untimedBetweenFrames": 4.87,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 175.7,
+   "frameMsAvg": 2.05,
+   "frameMsMax": 2.82,
+   "callsAvg": 155.19,
+   "callsMax": 184,
+   "trisAvg": 518192,
+   "trisMax": 581467
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 80,
+   "foesLiveAvg": 71.81,
+   "installed": {
+    "layers": 22
+   },
+   "state": "over",
+   "time": 9.21,
+   "foesLive": 59,
+   "boss": true,
+   "bossName": "Lotus Tide Mistress Wan",
+   "event": null,
+   "level": 3,
+   "kills": 526,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 12,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": false
+ },
+ {
+  "name": "boss s4 1080p",
+  "args": "--stage 4 --hero 5 --boss --foes 80 --maxed --size 1920x1080 --seconds 16",
+  "frames": {
+   "count": 1375,
+   "nonRunningSkipped": 1606,
+   "avgMs": 5.63,
+   "fpsAvg": 177.72,
+   "p95Ms": 8.4,
+   "maxMs": 16.7,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.1,
+    "draw": 2.21,
+    "hud": 0,
+    "untimedBetweenFrames": 3.32,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 204.42,
+   "frameMsAvg": 1.82,
+   "frameMsMax": 2.72,
+   "callsAvg": 155.19,
+   "callsMax": 190,
+   "trisAvg": 304190,
+   "trisMax": 375968
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 80,
+   "foesLiveAvg": 72.77,
+   "installed": {
+    "layers": 22
+   },
+   "state": "over",
+   "time": 8.1,
+   "foesLive": 66,
+   "boss": true,
+   "bossName": "Frostbell Abbot Huiyan",
+   "event": null,
+   "level": 2,
+   "kills": 255,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 11,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": false
+ },
+ {
+  "name": "boss s5 1080p",
+  "args": "--stage 5 --hero 6 --boss --foes 80 --maxed --size 1920x1080 --seconds 16",
+  "frames": {
+   "count": 1747,
+   "nonRunningSkipped": 834,
+   "avgMs": 6.75,
+   "fpsAvg": 148.22,
+   "p95Ms": 12.5,
+   "maxMs": 20.8,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.11,
+    "draw": 2.62,
+    "hud": 0,
+    "untimedBetweenFrames": 4.02,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 177.27,
+   "frameMsAvg": 2.42,
+   "frameMsMax": 3.57,
+   "callsAvg": 176.61,
+   "callsMax": 216,
+   "trisAvg": 317402,
+   "trisMax": 417394
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 80,
+   "foesLiveAvg": 79.48,
+   "installed": {
+    "layers": 22
+   },
+   "state": "over",
+   "time": 12.08,
+   "foesLive": 78,
+   "boss": true,
+   "bossName": "Iron Banner Marshal Yan Tieshan",
+   "event": null,
+   "level": 3,
+   "kills": 254,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 0,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": false
+ },
+ {
+  "name": "crowd s5 1440p",
+  "args": "--stage 5 --hero 6 --foes 220 --maxed --size 2560x1440 --seconds 14",
+  "frames": {
+   "count": 1333,
+   "nonRunningSkipped": 186,
+   "avgMs": 9.46,
+   "fpsAvg": 105.76,
+   "p95Ms": 12.7,
+   "maxMs": 25,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.16,
+    "draw": 1.91,
+    "hud": 0,
+    "untimedBetweenFrames": 7.39,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 128.05,
+   "frameMsAvg": 1.78,
+   "frameMsMax": 2.33,
+   "callsAvg": 118.93,
+   "callsMax": 124,
+   "trisAvg": 516692,
+   "trisMax": 606117
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 220,
+   "foesLiveAvg": 218.48,
+   "installed": {
+    "layers": 22
+   },
+   "state": "running",
+   "time": 13.04,
+   "foesLive": 210,
+   "boss": false,
+   "bossName": null,
+   "event": null,
+   "level": 5,
+   "kills": 738,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 4,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": true
+ },
+ {
+  "name": "boss s2 1440p",
+  "args": "--stage 2 --hero 0 --boss --foes 80 --maxed --size 2560x1440 --seconds 16",
+  "frames": {
+   "count": 974,
+   "nonRunningSkipped": 809,
+   "avgMs": 10.07,
+   "fpsAvg": 99.27,
+   "p95Ms": 16.6,
+   "maxMs": 25,
+   "over20ms": 0.01,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.11,
+    "draw": 2.09,
+    "hud": 0,
+    "untimedBetweenFrames": 7.87,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 131.62,
+   "frameMsAvg": 1.87,
+   "frameMsMax": 3.04,
+   "callsAvg": 163.16,
+   "callsMax": 205,
+   "trisAvg": 318246,
+   "trisMax": 408730
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 80,
+   "foesLiveAvg": 74.94,
+   "installed": {
+    "layers": 22
+   },
+   "state": "over",
+   "time": 10.35,
+   "foesLive": 67,
+   "boss": true,
+   "bossName": "Moonveil Abbess",
+   "event": null,
+   "level": 2,
+   "kills": 314,
+   "build": {
+    "weapons": 3,
+    "passives": 4,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 19,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": false
+ },
+ {
+  "name": "light s0 1080p",
+  "args": "--stage 0 --hero 0 --size 1920x1080 --seconds 10",
+  "frames": {
+   "count": 2390,
+   "nonRunningSkipped": 0,
+   "avgMs": 4.19,
+   "fpsAvg": 238.71,
+   "p95Ms": 4.3,
+   "maxMs": 12.5,
+   "over20ms": 0,
+   "over33ms": 0,
+   "breakdownMs": {
+    "sim": 0.03,
+    "draw": 1.08,
+    "hud": 0,
+    "untimedBetweenFrames": 3.08,
+    "note": "untimed = rAF interval minus timed JS: GPU work, compositing and the browser itself"
+   }
+  },
+  "engine": {
+   "fpsAvg": 239.52,
+   "frameMsAvg": 1.08,
+   "frameMsMax": 1.53,
+   "callsAvg": 76.11,
+   "callsMax": 79,
+   "trisAvg": 93359,
+   "trisMax": 100092
+  },
+  "errors": [],
+  "scene": {
+   "foesTarget": 0,
+   "foesLiveAvg": 6.11,
+   "installed": {
+    "layers": 22
+   },
+   "state": "running",
+   "time": 10.23,
+   "foesLive": 7,
+   "boss": false,
+   "bossName": null,
+   "event": null,
+   "level": 1,
+   "kills": 12,
+   "build": {
+    "weapons": 1,
+    "passives": 0,
+    "awakened": 0,
+    "unions": 0,
+    "shots": 3,
+    "zones": 0
+   },
+   "r3On": true,
+   "keptAlive": true
+  },
+  "ok": true
+ }
+]

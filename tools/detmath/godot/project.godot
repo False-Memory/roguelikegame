@@ -1,0 +1,6 @@
+; Engine configuration file (hand-written, headless tests only)
+config_version=5
+
+[application]
+config/name="detmath-check"
+config/features=PackedStringArray("4.8")

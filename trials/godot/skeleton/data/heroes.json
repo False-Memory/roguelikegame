@@ -1,0 +1,19 @@
+{
+ "_about": "Hero movement numbers for the slice. 'heroes' (name, weapon_id, color, dash_cd, speed_mul) comes from the content dump coop/content/json/heroes.json (tables 'heroes' and 'metaHeroBase'). 'base' was copied by hand from the JavaScript game on 17 Dec 2026, because these are literals inside functions, not tables: speed 195 = meta.js buildHero 'speed:(195+bonus('speed'))*(base.speed||1)'; radius 14 = game.js runFoes touch test 'dist(e,p)<e.r+14'; dash_speed 820 and dash_time 0.17 = game.js runPlayer and dash(); hp 100 = meta.js buildHero 'max:100+(base.hp||0)+...' (a fresh level-1, 1-star hero without gear). 'hp_bonus' per hero = metaHeroBase[i].hp from the same dump. World units are the JS game's units (2D pixels at scale 1; 1 unit = 1 three.js unit).",
+ "base": {
+  "speed": 195.0,
+  "radius": 14.0,
+  "dash_speed": 820.0,
+  "dash_time": 0.17,
+  "hp": 100.0
+ },
+ "heroes": [
+  {"id": "lin_yue", "name": "Lin Yue", "weapon_id": "sword", "color": "#81ffe1", "dash_cd": 1.82, "speed_mul": 1.0, "hp_bonus": 0},
+  {"id": "mei_lan", "name": "Mei Lan", "weapon_id": "fan", "color": "#ffac92", "dash_cd": 2.6, "speed_mul": 1.12, "hp_bonus": -15},
+  {"id": "shen_wu", "name": "Shen Wu", "weapon_id": "staff", "color": "#ffda79", "dash_cd": 2.6, "speed_mul": 1.0, "hp_bonus": 30},
+  {"id": "gu_feng", "name": "Gu Feng", "weapon_id": "daggers", "color": "#c7a6ff", "dash_cd": 2.2, "speed_mul": 1.08, "hp_bonus": -10},
+  {"id": "su_wanqing", "name": "Su Wanqing", "weapon_id": "guqin", "color": "#9cc4ff", "dash_cd": 2.5, "speed_mul": 1.0, "hp_bonus": 0},
+  {"id": "lu_mo", "name": "Lu Mo", "weapon_id": "brush", "color": "#efe2c0", "dash_cd": 1.9, "speed_mul": 1.05, "hp_bonus": 0},
+  {"id": "yan_zhaoxue", "name": "Yan Zhaoxue", "weapon_id": "ringdao", "color": "#c3e070", "dash_cd": 2.0, "speed_mul": 0.97, "hp_bonus": 20}
+ ]
+}

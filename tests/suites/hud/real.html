@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Template: test.cjs points the GAME placeholders at the game folder and the HERE placeholders at this folder,
+     and writes the result to tests/out/hud/real.html. land.js is the lobby canvas code of an older game version. -->
+<html lang="en">
+<meta charset="utf-8">
+<!-- Pictures that hud.js asks for by a relative path (assets/logo.png) are looked up in the game folder. -->
+<base href="{GAME}/index.html">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HUD self-test</title>
+<link rel="stylesheet" href="{GAME}/style.css" id="base">
+<link rel="stylesheet" href="{GAME}/hud.css">
+<body>
+<canvas></canvas>
+<div id="hall"></div>
+<div id="hud" hidden></div>
+<dialog id="overlay"></dialog>
+<dialog id="hallDialog"></dialog>
+<script src="{HERE}/land.js"></script>
+<script src="{HERE}/stubs.js"></script>
+<script src="{GAME}/figures.js"></script>
+<script src="{GAME}/hud.js"></script>
+<script src="{HERE}/hallstub.js"></script>
+</body>
+</html>

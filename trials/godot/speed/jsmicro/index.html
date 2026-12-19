@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>micro</title><script src="micro.js"></script>
+<script>
+setTimeout(() => { for (let r = 0; r < 2; r++) for (const l of microRun('EDGEJS rep=' + r, () => performance.now()).trim().split('\n')) console.log(l); console.log('ALL MICRO DONE') }, 200)
+</script>

@@ -1,0 +1,37 @@
+{
+ "_about": "Foe numbers for the slice. 'kinds' (hp, r, speed, growth, dmg, qi, solid) come unchanged from the content dump coop/content/json/foes.json table 'runKinds' (= game.js runKinds) for bandit, scout and guard; 'color' and 'height' are slice placeholders for drawing, not from the JS game. 'rules' were copied by hand from the JavaScript game on 17 Dec 2026 because they are literals inside functions: foe_cap 220 = game.js runFoeCap; spawn_cap 160 = runSpawnCap; spawn_every_* = runDirector 'Math.max(.16,.85-time*.0045)'; second_spawn_from/full = runDirector '(time>45&&(time>=105||Math.random()<(time-45)/60))'; mix, scout_after 15, guard_after 40, archer_after 65 = runPickKind with stageMods[0].mix (data.js); spawn_margin 45 and near_share 0.75 = spawn(); opening_angles = start() (six bandits, 'near'); hp_growth_time 170 and growth_clock_max 180 (runLength) = spawn(); ramp_start 0.5 and ramp_time 90 = runRamp(); hero_touch 14 = runMoveFoes touch test 'e.r+14'; despawn_share 0.8 and despawn_extra 160 = runMoveFoes 'Math.hypot(W,H)*.8+160'; sep_cell 48, sep_margin 12, sep_push 0.3 = runSepCell, runSepMargin, runSepPair '(gap-len)*.3/len'; hurt_inv 0.62 = hurt(); view_w/view_h = the JS view in world units at 1280x720 (land.js resize: scale = 1280/1250, W = 1250, H = 703).",
+ "kinds": [
+  {"id": "bandit", "name": "Bandit", "hp": 13, "r": 18, "speed": 74, "growth": 0.36, "dmg": 10, "qi": 1, "solid": true, "color": "#b8694a", "height": 46},
+  {"id": "scout", "name": "Scout", "hp": 9, "r": 14, "speed": 166, "growth": 0.32, "dmg": 10, "qi": 1, "solid": true, "color": "#d9c05a", "height": 38},
+  {"id": "guard", "name": "Guard", "hp": 45, "r": 24, "speed": 53, "growth": 0.23, "dmg": 16, "qi": 3, "solid": true, "color": "#6f7f9a", "height": 58}
+ ],
+ "rules": {
+  "foe_cap": 220,
+  "spawn_cap": 160,
+  "spawn_every_max": 0.85,
+  "spawn_every_min": 0.16,
+  "spawn_every_drop": 0.0045,
+  "second_spawn_from": 45.0,
+  "second_spawn_full": 105.0,
+  "mix": [0.16, 0.11, 0.26],
+  "scout_after": 15.0,
+  "guard_after": 40.0,
+  "archer_after": 65.0,
+  "spawn_margin": 45.0,
+  "near_share": 0.75,
+  "opening_angles": [-0.48, 0.0, 0.48],
+  "hp_growth_time": 170.0,
+  "growth_clock_max": 180.0,
+  "ramp_start": 0.5,
+  "ramp_time": 90.0,
+  "hero_touch": 14.0,
+  "despawn_share": 0.8,
+  "despawn_extra": 160.0,
+  "sep_cell": 48.0,
+  "sep_margin": 12.0,
+  "sep_push": 0.3,
+  "hurt_inv": 0.62,
+  "view_w": 1250.0,
+  "view_h": 703.0
+ }
+}

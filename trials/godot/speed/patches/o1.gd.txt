@@ -1,0 +1,276 @@
+# o1: member packed arrays read and written through typed local variables in the hot functions (Godot 4.8 packed
+# arrays assigned to a local SHARE the data: checked by cowtest/t/cow.gd), calls kept as they are.
+
+func pair(ei: int, oi: int) -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var gap: float = fr[ei] + fr[oi]
+	var ax: float = X[ei] - X[oi]
+	var ay: float = Y[ei] - Y[oi]
+	if absf(ax) >= gap or absf(ay) >= gap:
+		return
+	var len: float = sqrt(ax * ax + ay * ay)
+	if len == 0.0:
+		len = 1.0
+	if len < gap:
+		var force: float = (gap - len) * 0.3 / len
+		X[ei] += ax * force
+		Y[ei] += ay * force
+		X[oi] -= ax * force
+		Y[oi] -= ay * force
+		var k: int = key(X[oi], Y[oi])
+		if k != fsep_k[oi]:
+			move(oi, k)
+
+
+func separate(ei: int) -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var Rr: PackedFloat64Array = fr
+	var H: PackedInt32Array = head
+	var NX: PackedInt32Array = next
+	var IT: PackedInt32Array = items
+	var NE: PackedInt32Array = near
+	var R: float = Rr[ei] + sep_max_r + MARGIN
+	var x0: float = X[ei]
+	var y0: float = Y[ei]
+	var cx0: int = floori((x0 - R) / CELL)
+	var cx1: int = floori((x0 + R) / CELL)
+	var cy0: int = floori((y0 - R) / CELL)
+	var cy1: int = floori((y0 + R) / CELL)
+	var reach: float = Rr[ei] + MARGIN + 1.0
+	var nn: int = 0
+	for cx: int in range(cx0, cx1 + 1):
+		for cy: int in range(cy0, cy1 + 1):
+			var i: int = H[(cx & 63) * 64 + (cy & 63)]
+			while i >= 0:
+				var o: int = IT[i]
+				if not (absf(X[o] - x0) >= reach + Rr[o] or absf(Y[o] - y0) >= reach + Rr[o]):
+					var j: int = nn
+					nn += 1
+					while j > 0 and NE[j - 1] > i:
+						NE[j] = NE[j - 1]
+						j -= 1
+					NE[j] = i
+				i = NX[i]
+	for k: int in nn:
+		pair(ei, IT[NE[k]])
+		if absf(X[ei] - x0) > MARGIN or absf(Y[ei] - y0) > MARGIN:
+			break
+	if Rr[ei] > sep_max_r:
+		sep_max_r = Rr[ei]
+	sep_n += 1
+	fsep_n[ei] = sep_n
+	var slot: int = sep_count
+	sep_count += 1
+	IT[slot] = ei
+	put(slot, key(X[ei], Y[ei]))
+
+
+func move_foes() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var HX: PackedFloat64Array = hx
+	var HY: PackedFloat64Array = hy
+	var dead: PackedInt32Array = fdead
+	head.fill(-1)
+	sep_base = sep_n + 1
+	sep_count = 0
+	sep_max_r = 0.0
+	for i: int in NF:
+		if dead[i] == 1:
+			continue
+		var best: int = 0
+		var bd: float = 1e18
+		var x: float = X[i]
+		var y: float = Y[i]
+		for k: int in nh:
+			var ddx: float = HX[k] - x
+			var ddy: float = HY[k] - y
+			var dd: float = ddx * ddx + ddy * ddy
+			if dd < bd:
+				bd = dd
+				best = k
+		var d: float = sqrt(bd)
+		if d > 1600.0 and i != 0:
+			dead[i] = 1
+			continue
+		if d >= 0.001:
+			var s: float = minf(d, fspeed[i] * DT)
+			X[i] = x + (HX[best] - x) / d * s
+			Y[i] = y + (HY[best] - y) / d * s
+		separate(i)
+		var tx: float = HX[best] - X[i]
+		var ty: float = HY[best] - Y[i]
+		var touch: float = fr[i] + 14.0
+		if tx * tx + ty * ty < touch * touch and hgrace[best] <= 0.0:
+			hhp[best] -= fdmg[i]
+			hgrace[best] = 0.4
+			if hhp[best] <= 0.0:
+				hhp[best] = 100.0
+				downs += 1
+
+
+func weapons() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var dead: PackedInt32Array = fdead
+	var Rr: PackedFloat64Array = fr
+	for hi: int in nh:
+		var px: float = hx[hi]
+		var py: float = hy[hi]
+		if hcd[hi] <= 0.0:
+			hcd[hi] += 0.1
+			var best: int = -1
+			var bd: float = 600.0 * 600.0
+			for i: int in NF:
+				if dead[i] == 1:
+					continue
+				var ddx: float = X[i] - px
+				var ddy: float = Y[i] - py
+				var dd: float = ddx * ddx + ddy * ddy
+				if dd < bd:
+					bd = dd
+					best = i
+			if best >= 0:
+				var ddx: float = X[best] - px
+				var ddy: float = Y[best] - py
+				var d: float = sqrt(ddx * ddx + ddy * ddy)
+				if d == 0.0:
+					d = 1.0
+				for v: int in 8:
+					if ns >= SHOTS_PER_HERO * nh:
+						break
+					var vx: float = ddx / d * 500.0 + (rnd() - 0.5) * 120.0
+					var vy: float = ddy / d * 500.0 + (rnd() - 0.5) * 120.0
+					var s: int = ns
+					sx[s] = px
+					sy[s] = py
+					svx[s] = vx
+					svy[s] = vy
+					slife[s] = 0.75
+					sr[s] = 10.0
+					sdmg[s] = 12.0
+					spierce[s] = 1
+					slast[s] = -1
+					sowner[s] = hi
+					ns += 1
+		if haura[hi] <= 0.0:
+			haura[hi] += 0.5
+			for i: int in NF:
+				if dead[i] == 1:
+					continue
+				var ddx: float = X[i] - px
+				var ddy: float = Y[i] - py
+				var reach: float = 90.0 + Rr[i]
+				if ddx * ddx + ddy * ddy < reach * reach:
+					damage(i, 8.0, hi)
+
+
+func step_shots() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var Rr: PackedFloat64Array = fr
+	var dead: PackedInt32Array = fdead
+	var SX: PackedFloat64Array = sx
+	var SY: PackedFloat64Array = sy
+	var SVX: PackedFloat64Array = svx
+	var SVY: PackedFloat64Array = svy
+	var SL: PackedFloat64Array = slife
+	var SR: PackedFloat64Array = sr
+	var SD: PackedFloat64Array = sdmg
+	var SP: PackedInt32Array = spierce
+	var SLA: PackedInt32Array = slast
+	var SO: PackedInt32Array = sowner
+	for s: int in ns:
+		var life: float = SL[s] - DT
+		SL[s] = life
+		if life <= 0.0:
+			continue
+		var px: float = SX[s] + SVX[s] * DT
+		var py: float = SY[s] + SVY[s] * DT
+		SX[s] = px
+		SY[s] = py
+		var pr: float = SR[s]
+		var last: int = SLA[s]
+		for i: int in NF:
+			if dead[i] == 1:
+				continue
+			var ddx: float = X[i] - px
+			var ddy: float = Y[i] - py
+			var reach: float = Rr[i] + pr
+			if ddx * ddx + ddy * ddy >= reach * reach or last == i:
+				continue
+			last = i
+			SLA[s] = i
+			damage(i, SD[s], SO[s])
+			SP[s] -= 1
+			if SP[s] < 0:
+				SL[s] = 0.0
+				break
+	var n: int = 0
+	for s: int in ns:
+		if SL[s] > 0.0:
+			SX[n] = SX[s]
+			SY[n] = SY[s]
+			SVX[n] = SVX[s]
+			SVY[n] = SVY[s]
+			SL[n] = SL[s]
+			SR[n] = SR[s]
+			SD[n] = SD[s]
+			SP[n] = SP[s]
+			SLA[n] = SLA[s]
+			SO[n] = SO[s]
+			n += 1
+	ns = n
+
+
+func collect() -> void:
+	var DX: PackedFloat64Array = dx
+	var DY: PackedFloat64Array = dy
+	var DV: PackedFloat64Array = dval
+	var HX: PackedFloat64Array = hx
+	var HY: PackedFloat64Array = hy
+	var n: int = 0
+	for i: int in nd:
+		var ox: float = DX[i]
+		var oy: float = DY[i]
+		var best: int = 0
+		var bd: float = 1e18
+		for k: int in nh:
+			var ddx: float = HX[k] - ox
+			var ddy: float = HY[k] - oy
+			var dd: float = ddx * ddx + ddy * ddy
+			if dd < bd:
+				bd = dd
+				best = k
+		var d: float = sqrt(bd)
+		if d < 24.0:
+			hxp[best] += DV[i]
+			continue
+		var nx: float = ox
+		var ny: float = oy
+		if d < hpick[best]:
+			var s: float = minf(d, 460.0 * DT)
+			nx = ox + (HX[best] - ox) / d * s
+			ny = oy + (HY[best] - oy) / d * s
+		if d < 2100.0:
+			DX[n] = nx
+			DY[n] = ny
+			DV[n] = DV[i]
+			n += 1
+	nd = n
+
+
+func age_fx() -> void:
+	var L: PackedFloat64Array = elife
+	var EX: PackedFloat64Array = ex
+	var EY: PackedFloat64Array = ey
+	var VX: PackedFloat64Array = evx
+	var VY: PackedFloat64Array = evy
+	for i: int in NFX:
+		var l: float = L[i]
+		if l > 0.0:
+			L[i] = l - DT
+			EX[i] += VX[i] * DT
+			EY[i] += VY[i] * DT

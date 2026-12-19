@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://view/hero_view.gd" id="1_hero"]
+
+[sub_resource type="CapsuleMesh" id="Mesh_body"]
+radius = 14.0
+height = 56.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_nose"]
+albedo_color = Color(0.95, 0.9, 0.75, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_nose"]
+material = SubResource("Mat_nose")
+size = Vector3(12, 8, 8)
+
+[node name="HeroPlaceholder" type="Node3D"]
+script = ExtResource("1_hero")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 28, 0)
+mesh = SubResource("Mesh_body")
+
+[node name="Nose" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 40, 0)
+mesh = SubResource("Mesh_nose")

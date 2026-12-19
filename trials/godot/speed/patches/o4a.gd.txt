@@ -1,0 +1,233 @@
+# o4a: o3 with for-range loops over the grid cells instead of while loops.
+
+func move_foes() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var Rr: PackedFloat64Array = fr
+	var HX: PackedFloat64Array = hx
+	var HY: PackedFloat64Array = hy
+	var dead: PackedInt32Array = fdead
+	var SPD: PackedFloat64Array = fspeed
+	var H: PackedInt32Array = head
+	var NX: PackedInt32Array = next
+	var IT: PackedInt32Array = items
+	var NE: PackedInt32Array = near
+	var SK: PackedInt32Array = fsep_k
+	var SN: PackedInt32Array = fsep_n
+	H.fill(-1)
+	var base: int = sep_n + 1
+	sep_base = base
+	var sn: int = sep_n
+	var count: int = 0
+	var maxr: float = 0.0
+	var nhl: int = nh
+	for i: int in NF:
+		if dead[i] == 1:
+			continue
+		var best: int = 0
+		var bd: float = 1e18
+		var x: float = X[i]
+		var y: float = Y[i]
+		for k: int in nhl:
+			var ddx: float = HX[k] - x
+			var ddy: float = HY[k] - y
+			var dd: float = ddx * ddx + ddy * ddy
+			if dd < bd:
+				bd = dd
+				best = k
+		var d: float = sqrt(bd)
+		if d > 1600.0 and i != 0:
+			dead[i] = 1
+			continue
+		if d >= 0.001:
+			var s: float = minf(d, SPD[i] * DT)
+			x = x + (HX[best] - x) / d * s
+			y = y + (HY[best] - y) / d * s
+			X[i] = x
+			Y[i] = y
+		# ---- separate(i), written out ----
+		var ri: float = Rr[i]
+		var R: float = ri + maxr + MARGIN
+		var x0: float = x
+		var y0: float = y
+		var cx0: int = floori((x0 - R) / CELL)
+		var cx1: int = floori((x0 + R) / CELL)
+		var cy0: int = floori((y0 - R) / CELL)
+		var cy1: int = floori((y0 + R) / CELL)
+		var reach: float = ri + MARGIN + 1.0
+		var nn: int = 0
+		for cx: int in range(cx0, cx1 + 1):
+			var row: int = (cx & 63) * 64
+			for cy: int in range(cy0, cy1 + 1):
+				var j: int = H[row + (cy & 63)]
+				while j >= 0:
+					var o: int = IT[j]
+					var ro: float = reach + Rr[o]
+					if not (absf(X[o] - x0) >= ro or absf(Y[o] - y0) >= ro):
+						var q: int = nn
+						nn += 1
+						while q > 0 and NE[q - 1] > j:
+							NE[q] = NE[q - 1]
+							q -= 1
+						NE[q] = j
+					j = NX[j]
+		for k2: int in nn:
+			var oi: int = IT[NE[k2]]
+			# pair(i, oi)
+			var gap: float = ri + Rr[oi]
+			var ax: float = x - X[oi]
+			var ay: float = y - Y[oi]
+			if absf(ax) >= gap or absf(ay) >= gap:
+				continue
+			var len: float = sqrt(ax * ax + ay * ay)
+			if len == 0.0:
+				len = 1.0
+			if len < gap:
+				var force: float = (gap - len) * 0.3 / len
+				x += ax * force
+				y += ay * force
+				X[i] = x
+				Y[i] = y
+				var ox: float = X[oi] - ax * force
+				var oy: float = Y[oi] - ay * force
+				X[oi] = ox
+				Y[oi] = oy
+				var kk: int = (floori(ox / CELL) & 63) * 64 + (floori(oy / CELL) & 63)
+				var ok: int = SK[oi]
+				if kk != ok:
+					# move(oi, kk) + put(slot, kk)
+					var slot: int = SN[oi] - base
+					var jj: int = H[ok]
+					if jj == slot:
+						H[ok] = NX[slot]
+					else:
+						while jj >= 0 and NX[jj] != slot:
+							jj = NX[jj]
+						if jj >= 0:
+							NX[jj] = NX[slot]
+					NX[slot] = H[kk]
+					H[kk] = slot
+					SK[IT[slot]] = kk
+			if absf(x - x0) > MARGIN or absf(y - y0) > MARGIN:
+				break
+		if ri > maxr:
+			maxr = ri
+		sn += 1
+		SN[i] = sn
+		var slot2: int = count
+		count += 1
+		IT[slot2] = i
+		var k3: int = (floori(x / CELL) & 63) * 64 + (floori(y / CELL) & 63)
+		NX[slot2] = H[k3]
+		H[k3] = slot2
+		SK[i] = k3
+		# ---- contact ----
+		var tx: float = HX[best] - x
+		var ty: float = HY[best] - y
+		var touch: float = ri + 14.0
+		if tx * tx + ty * ty < touch * touch and hgrace[best] <= 0.0:
+			hhp[best] -= fdmg[i]
+			hgrace[best] = 0.4
+			if hhp[best] <= 0.0:
+				hhp[best] = 100.0
+				downs += 1
+	sep_n = sn
+	sep_count = count
+	sep_max_r = maxr
+
+
+func step_shots() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var Rr: PackedFloat64Array = fr
+	var dead: PackedInt32Array = fdead
+	var SX: PackedFloat64Array = sx
+	var SY: PackedFloat64Array = sy
+	var SVX: PackedFloat64Array = svx
+	var SVY: PackedFloat64Array = svy
+	var SL: PackedFloat64Array = slife
+	var SR: PackedFloat64Array = sr
+	var SD: PackedFloat64Array = sdmg
+	var SP: PackedInt32Array = spierce
+	var SLA: PackedInt32Array = slast
+	var SO: PackedInt32Array = sowner
+	if g_head.size() != 4096:
+		g_head.resize(4096)
+		g_next.resize(NF)
+		g_hits.resize(NF)
+	var GH: PackedInt32Array = g_head
+	var GN: PackedInt32Array = g_next
+	var HIT: PackedInt32Array = g_hits
+	GH.fill(-1)
+	var maxr: float = 0.0
+	var i: int = NF - 1
+	while i >= 0:   # backwards, so each cell lists its foes in rising index order
+		if dead[i] == 0:
+			var c: int = (floori(X[i] / 64.0) & 63) * 64 + (floori(Y[i] / 64.0) & 63)
+			GN[i] = GH[c]
+			GH[c] = i
+			if Rr[i] > maxr:
+				maxr = Rr[i]
+		i -= 1
+	for s: int in ns:
+		var life: float = SL[s] - DT
+		SL[s] = life
+		if life <= 0.0:
+			continue
+		var px: float = SX[s] + SVX[s] * DT
+		var py: float = SY[s] + SVY[s] * DT
+		SX[s] = px
+		SY[s] = py
+		var pr: float = SR[s]
+		var q: float = pr + maxr
+		var cx0: int = floori((px - q) / 64.0)
+		var cx1: int = floori((px + q) / 64.0)
+		var cy0: int = floori((py - q) / 64.0)
+		var cy1: int = floori((py + q) / 64.0)
+		var nh_: int = 0
+		for cx: int in range(cx0, cx1 + 1):
+			var row: int = (cx & 63) * 64
+			for cy: int in range(cy0, cy1 + 1):
+				var e: int = GH[row + (cy & 63)]
+				while e >= 0:
+					if dead[e] == 0:
+						var ddx: float = X[e] - px
+						var ddy: float = Y[e] - py
+						var reach: float = Rr[e] + pr
+						if ddx * ddx + ddy * ddy < reach * reach:
+							var k: int = nh_
+							nh_ += 1
+							while k > 0 and HIT[k - 1] > e:
+								HIT[k] = HIT[k - 1]
+								k -= 1
+							HIT[k] = e
+					e = GN[e]
+		if nh_ == 0:
+			continue
+		var last: int = SLA[s]
+		for k: int in nh_:
+			var e: int = HIT[k]
+			if last == e:
+				continue
+			last = e
+			SLA[s] = e
+			damage(e, SD[s], SO[s])
+			SP[s] -= 1
+			if SP[s] < 0:
+				SL[s] = 0.0
+				break
+	var n: int = 0
+	for s: int in ns:
+		if SL[s] > 0.0:
+			SX[n] = SX[s]
+			SY[n] = SY[s]
+			SVX[n] = SVX[s]
+			SVY[n] = SVY[s]
+			SL[n] = SL[s]
+			SR[n] = SR[s]
+			SD[n] = SD[s]
+			SP[n] = SP[s]
+			SLA[n] = SLA[s]
+			SO[n] = SO[s]
+			n += 1
+	ns = n

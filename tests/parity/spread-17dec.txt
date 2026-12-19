@@ -1,0 +1,102 @@
+
+hero0-stage0  (120 runs)
+  kills@60s            n=120 mean     70.0 sd     6.7  5%-95% 61.0 .. 81.0
+  dealt@60s            n=120 mean   1245.7 sd   105.1  5%-95% 1106.0 .. 1476.0
+  taken@60s            n=120 mean     16.4 sd    13.2  5%-95% 0.0 .. 45.0
+  kills@120s           n=120 mean    181.6 sd    30.5  5%-95% 141.0 .. 228.0
+  dealt@120s           n=120 mean   4194.3 sd   703.2  5%-95% 3296.0 .. 5370.0
+  taken@120s           n=120 mean     39.0 sd    23.4  5%-95% 8.0 .. 86.0
+  kills@180s           n=120 mean    339.2 sd   122.6  5%-95% 185.0 .. 550.0
+  dealt@180s           n=120 mean   9306.5 sd  3781.9  5%-95% 4676.0 .. 15947.0
+  taken@180s           n=120 mean    138.5 sd    40.9  5%-95% 65.0 .. 207.0
+  timeToLevel2         n=120 mean     26.4 sd    14.2  5%-95% 5.8 .. 51.3
+  timeToLevel3         n=120 mean     52.6 sd    17.8  5%-95% 26.7 .. 84.3
+  timeToLevel4         n=120 mean     78.8 sd    20.4  5%-95% 46.5 .. 112.6
+  timeToLevel5         n=116 mean    103.8 sd    22.3  5%-95% 59.6 .. 137.0
+  timeToLevel6         n=103 mean    124.1 sd    20.5  5%-95% 93.8 .. 156.3
+  masterTimeToKill     n= 19 mean    123.1 sd    44.2  5%-95% 56.4 .. 231.8
+  masterArrivalTime    n= 52 mean    180.0 sd     0.0  5%-95% 180.0 .. 180.0
+  endTime              n=120 mean    197.5 sd    63.6  5%-95% 138.6 .. 332.3
+  endKills             n=120 mean    458.0 sd   278.5  5%-95% 185.0 .. 998.0
+  endLevel             n=120 mean      8.3 sd     2.9  5%-95% 5.0 .. 15.0
+  endTaken             n=120 mean    185.0 sd    64.6  5%-95% 121.0 .. 301.0
+  bankFame             n=120 mean    466.6 sd   292.8  5%-95% 185.0 .. 1048.0
+  bankHeroXp           n=120 mean    397.7 sd   200.6  5%-95% 219.0 .. 819.0
+  alive@60s             100%
+  alive@120s            100%
+  alive@180s             43%
+  reachedLevel2         100%
+  reachedLevel3         100%
+  reachedLevel4         100%
+  reachedLevel5          97%
+  reachedLevel6          86%
+  masterArrived          43%
+  won                    16%
+
+hero1-stage0  (120 runs)
+  kills@60s            n=120 mean     33.1 sd     8.2  5%-95% 22.0 .. 48.0
+  dealt@60s            n=120 mean    584.5 sd   174.2  5%-95% 349.0 .. 969.0
+  taken@60s            n=120 mean      6.0 sd     8.3  5%-95% 0.0 .. 15.0
+  kills@120s           n=120 mean    131.3 sd    21.2  5%-95% 103.0 .. 173.0
+  dealt@120s           n=120 mean   2908.1 sd   586.7  5%-95% 2198.0 .. 4188.0
+  taken@120s           n=120 mean     16.3 sd    15.8  5%-95% 0.0 .. 50.0
+  kills@180s           n=120 mean    351.9 sd    65.1  5%-95% 251.0 .. 484.0
+  dealt@180s           n=120 mean   9509.1 sd  2061.1  5%-95% 6500.0 .. 13627.0
+  taken@180s           n=120 mean     98.7 sd    43.5  5%-95% 36.0 .. 181.0
+  timeToLevel2         n=120 mean     23.7 sd    14.3  5%-95% 4.2 .. 53.1
+  timeToLevel3         n=120 mean     48.1 sd    17.1  5%-95% 18.4 .. 74.0
+  timeToLevel4         n=120 mean     74.7 sd    18.2  5%-95% 44.9 .. 101.3
+  timeToLevel5         n=120 mean     99.8 sd    18.0  5%-95% 67.1 .. 125.3
+  timeToLevel6         n=119 mean    122.3 sd    18.6  5%-95% 87.8 .. 149.3
+  masterTimeToKill     n= 56 mean    108.1 sd    32.1  5%-95% 62.0 .. 158.2
+  masterArrivalTime    n= 96 mean    180.0 sd     0.0  5%-95% 180.0 .. 180.0
+  endTime              n=120 mean    246.1 sd    56.7  5%-95% 161.6 .. 334.6
+  endKills             n=120 mean    546.0 sd   173.9  5%-95% 262.0 .. 791.0
+  endLevel             n=120 mean     10.7 sd     2.6  5%-95% 7.0 .. 16.0
+  endTaken             n=120 mean    163.6 sd    51.2  5%-95% 89.0 .. 266.0
+  bankFame             n=120 mean    570.5 sd   188.0  5%-95% 262.0 .. 841.0
+  bankHeroXp           n=120 mean    528.7 sd   174.1  5%-95% 271.0 .. 774.0
+  alive@60s             100%
+  alive@120s            100%
+  alive@180s             80%
+  reachedLevel2         100%
+  reachedLevel3         100%
+  reachedLevel4         100%
+  reachedLevel5         100%
+  reachedLevel6          99%
+  masterArrived          80%
+  won                    47%
+
+hero2-stage0  (120 runs)
+  kills@60s            n=120 mean     19.0 sd     7.0  5%-95% 11.0 .. 34.0
+  dealt@60s            n=120 mean    360.3 sd   153.0  5%-95% 176.0 .. 665.0
+  taken@60s            n=120 mean      2.9 sd     6.9  5%-95% 0.0 .. 16.0
+  kills@120s           n=120 mean     95.9 sd    27.2  5%-95% 61.0 .. 145.0
+  dealt@120s           n=120 mean   2201.4 sd   658.6  5%-95% 1369.0 .. 3441.0
+  taken@120s           n=120 mean     14.7 sd    14.9  5%-95% 0.0 .. 46.0
+  kills@180s           n=120 mean    299.9 sd    73.6  5%-95% 202.0 .. 429.0
+  dealt@180s           n=120 mean   8326.7 sd  2113.4  5%-95% 5687.0 .. 12832.0
+  taken@180s           n=120 mean    111.4 sd    46.5  5%-95% 38.0 .. 186.0
+  timeToLevel2         n=120 mean     28.9 sd    15.9  5%-95% 6.7 .. 58.0
+  timeToLevel3         n=120 mean     56.1 sd    16.3  5%-95% 26.5 .. 86.3
+  timeToLevel4         n=120 mean     81.3 sd    18.6  5%-95% 52.0 .. 113.2
+  timeToLevel5         n=120 mean    102.5 sd    17.9  5%-95% 70.2 .. 135.4
+  timeToLevel6         n=120 mean    121.0 sd    18.2  5%-95% 89.7 .. 145.3
+  masterTimeToKill     n= 43 mean    190.9 sd    93.5  5%-95% 63.4 .. 361.6
+  masterArrivalTime    n=108 mean    180.0 sd     0.0  5%-95% 180.0 .. 180.0
+  endTime              n=120 mean    303.4 sd   114.3  5%-95% 171.9 .. 551.5
+  endKills             n=120 mean    638.0 sd   318.6  5%-95% 232.0 .. 1338.0
+  endLevel             n=120 mean     13.1 sd     4.6  5%-95% 7.0 .. 23.0
+  endTaken             n=120 mean    281.2 sd   123.6  5%-95% 140.0 .. 550.0
+  bankFame             n=116 mean    634.0 sd   311.6  5%-95% 221.0 .. 1217.0
+  bankHeroXp           n=116 mean    591.5 sd   257.3  5%-95% 276.0 .. 1120.0
+  alive@60s             100%
+  alive@120s            100%
+  alive@180s             90%
+  reachedLevel2         100%
+  reachedLevel3         100%
+  reachedLevel4         100%
+  reachedLevel5         100%
+  reachedLevel6         100%
+  masterArrived          90%
+  won                    36%

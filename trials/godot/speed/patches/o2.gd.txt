@@ -1,0 +1,142 @@
+# o2: o1 + separate/pair/key/move/put written out inside move_foes (no function call in the foe loop), grid
+# counters kept in locals and written back at the end.
+
+func move_foes() -> void:
+	var X: PackedFloat64Array = fx_
+	var Y: PackedFloat64Array = fy
+	var Rr: PackedFloat64Array = fr
+	var HX: PackedFloat64Array = hx
+	var HY: PackedFloat64Array = hy
+	var dead: PackedInt32Array = fdead
+	var SPD: PackedFloat64Array = fspeed
+	var H: PackedInt32Array = head
+	var NX: PackedInt32Array = next
+	var IT: PackedInt32Array = items
+	var NE: PackedInt32Array = near
+	var SK: PackedInt32Array = fsep_k
+	var SN: PackedInt32Array = fsep_n
+	H.fill(-1)
+	var base: int = sep_n + 1
+	sep_base = base
+	var sn: int = sep_n
+	var count: int = 0
+	var maxr: float = 0.0
+	var nhl: int = nh
+	for i: int in NF:
+		if dead[i] == 1:
+			continue
+		var best: int = 0
+		var bd: float = 1e18
+		var x: float = X[i]
+		var y: float = Y[i]
+		for k: int in nhl:
+			var ddx: float = HX[k] - x
+			var ddy: float = HY[k] - y
+			var dd: float = ddx * ddx + ddy * ddy
+			if dd < bd:
+				bd = dd
+				best = k
+		var d: float = sqrt(bd)
+		if d > 1600.0 and i != 0:
+			dead[i] = 1
+			continue
+		if d >= 0.001:
+			var s: float = minf(d, SPD[i] * DT)
+			x = x + (HX[best] - x) / d * s
+			y = y + (HY[best] - y) / d * s
+			X[i] = x
+			Y[i] = y
+		# ---- separate(i), written out ----
+		var ri: float = Rr[i]
+		var R: float = ri + maxr + MARGIN
+		var x0: float = x
+		var y0: float = y
+		var cx: int = floori((x0 - R) / CELL)
+		var cx1: int = floori((x0 + R) / CELL)
+		var cy0: int = floori((y0 - R) / CELL)
+		var cy1: int = floori((y0 + R) / CELL)
+		var reach: float = ri + MARGIN + 1.0
+		var nn: int = 0
+		while cx <= cx1:
+			var row: int = (cx & 63) * 64
+			var cy: int = cy0
+			while cy <= cy1:
+				var j: int = H[row + (cy & 63)]
+				while j >= 0:
+					var o: int = IT[j]
+					var ro: float = reach + Rr[o]
+					if not (absf(X[o] - x0) >= ro or absf(Y[o] - y0) >= ro):
+						var q: int = nn
+						nn += 1
+						while q > 0 and NE[q - 1] > j:
+							NE[q] = NE[q - 1]
+							q -= 1
+						NE[q] = j
+					j = NX[j]
+				cy += 1
+			cx += 1
+		var k2: int = 0
+		while k2 < nn:
+			var oi: int = IT[NE[k2]]
+			k2 += 1
+			# pair(i, oi)
+			var gap: float = ri + Rr[oi]
+			var ax: float = x - X[oi]
+			var ay: float = y - Y[oi]
+			if absf(ax) >= gap or absf(ay) >= gap:
+				continue
+			var len: float = sqrt(ax * ax + ay * ay)
+			if len == 0.0:
+				len = 1.0
+			if len < gap:
+				var force: float = (gap - len) * 0.3 / len
+				x += ax * force
+				y += ay * force
+				X[i] = x
+				Y[i] = y
+				var ox: float = X[oi] - ax * force
+				var oy: float = Y[oi] - ay * force
+				X[oi] = ox
+				Y[oi] = oy
+				var kk: int = (floori(ox / CELL) & 63) * 64 + (floori(oy / CELL) & 63)
+				var ok: int = SK[oi]
+				if kk != ok:
+					# move(oi, kk) + put(slot, kk)
+					var slot: int = SN[oi] - base
+					var jj: int = H[ok]
+					if jj == slot:
+						H[ok] = NX[slot]
+					else:
+						while jj >= 0 and NX[jj] != slot:
+							jj = NX[jj]
+						if jj >= 0:
+							NX[jj] = NX[slot]
+					NX[slot] = H[kk]
+					H[kk] = slot
+					SK[IT[slot]] = kk
+			if absf(x - x0) > MARGIN or absf(y - y0) > MARGIN:
+				break
+		if ri > maxr:
+			maxr = ri
+		sn += 1
+		SN[i] = sn
+		var slot2: int = count
+		count += 1
+		IT[slot2] = i
+		var k3: int = (floori(x / CELL) & 63) * 64 + (floori(y / CELL) & 63)
+		NX[slot2] = H[k3]
+		H[k3] = slot2
+		SK[i] = k3
+		# ---- contact ----
+		var tx: float = HX[best] - x
+		var ty: float = HY[best] - y
+		var touch: float = ri + 14.0
+		if tx * tx + ty * ty < touch * touch and hgrace[best] <= 0.0:
+			hhp[best] -= fdmg[i]
+			hgrace[best] = 0.4
+			if hhp[best] <= 0.0:
+				hhp[best] = 100.0
+				downs += 1
+	sep_n = sn
+	sep_count = count
+	sep_max_r = maxr

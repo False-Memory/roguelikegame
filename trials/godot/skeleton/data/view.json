@@ -1,0 +1,32 @@
+{
+ "_about": "Camera and stage look for the 3D view, copied by hand from r3core.js on 17 Dec 2026 (r3Cam, r3CamFit 'Far' step, r3UpdateCamera, r3Stages[0] Bamboo Court) and land.js resize() (how many world units the screen is wide). Only the Far camera step is used in the slice.",
+ "camera": {
+  "fov_deg": 38.0,
+  "pitch": 0.93,
+  "near": 10.0,
+  "far": 12000.0,
+  "look_height": 18.0,
+  "follow_rate": 9.0,
+  "dist_min": 650.0,
+  "dist_max": 2200.0,
+  "width_share": 0.92
+ },
+ "screen": {
+  "ref_width_px": 1250.0,
+  "scale_min": 0.62,
+  "scale_max": 1.25
+ },
+ "stage": {
+  "sky": "#5d8a86",
+  "fog": "#4f7472",
+  "fog_near": 900.0,
+  "fog_far": 3200.0,
+  "hemi_sky": "#d4ece2",
+  "hemi_ground": "#1c2d2b",
+  "hemi": 0.85,
+  "sun": "#ffe9c4",
+  "sun_energy": 1.35,
+  "sun_dir": [-0.55, 1.0, 0.35],
+  "floor": "#223c3e"
+ }
+}
