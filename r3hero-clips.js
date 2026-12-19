@@ -15,6 +15,24 @@ function r3ClipRequest(i){
   if(Object.values(r3ClipModes).every(name=>clips.has(name))&&clips.has('Attacking')&&clips.has('Running Attack'))record.asset=asset
  },undefined,error=>console.warn('Mistbound hero model could not load',r3ClipNames[i],error))
 }
+// Frees the graphics-memory copies of hero i's shared geometry and textures in every renderer that uploaded them.
+// The data itself stays in r3ClipCache: three.js uploads it again the next time a renderer draws that hero, so this
+// is safe to call for a hero that is still on show somewhere (it only costs that renderer one re-upload).
+function r3ClipRest(i){
+ const asset=r3ClipCache.get(i)?.asset
+ if(!asset)return
+ const done=new Set()
+ asset.scene.traverse(node=>{
+  if(!node.isMesh)return
+  if(!done.has(node.geometry)){done.add(node.geometry);node.geometry.dispose()}
+  for(const mat of [].concat(node.material)){
+   for(const key in mat){
+    const tex=mat[key]
+    if(tex&&tex.isTexture&&!done.has(tex)){done.add(tex);tex.dispose()}
+   }
+  }
+ })
+}
 function r3ClipClone(source){
  const copy=source.clone(true),copies=new Map(),sourceNodes=[],copyNodes=[]
  source.traverse(node=>sourceNodes.push(node))

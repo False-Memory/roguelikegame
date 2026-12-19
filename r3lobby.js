@@ -243,7 +243,9 @@ function r3lSetHero(i){
  if(!entry)return false
  if(s.model)s.turn.remove(s.model.obj)
  s.model=entry;s.cur=i
+ s.models.delete(i);s.models.set(i,entry)     // most recently shown last (r3lTrim drops from the front)
  s.turn.add(entry.obj)
+ r3lTrim(r3lBrowseKeep)
  s.pop=0
  r3lDress(i)
  return true
@@ -285,7 +287,28 @@ function r3lPark(){
 // programs (cold start, wave 8). Freeing them cost ~150 ms at the click on Begin (forceContextLoss) and ~430 ms back
 // in the lobby (a new context relinks every program one by one and rebuilds the hero). An idle context costs nothing
 // per frame; it is still freed on pagehide and when the browser takes it away (webglcontextlost).
-function r3lHide(){r3lPark()}
+// Only the hero on show stays: the other heroes the player browsed are let go (r3lTrim), because a textured hero
+// holds about 35 MB of textures in graphics memory and the run draws its own copy in its own context (measured: the
+// lobby held 222 MB through a run after all seven heroes were looked at, and holds 35 MB now).
+function r3lHide(){r3lPark();r3lTrim(1)}
+// Keeps the `keep` most recently shown heroes and lets the others go: the model is dropped and, for a textured
+// (GLB) hero, the graphics-memory copy of its shared textures and geometry is freed (r3ClipRest); coming back to
+// such a hero rebuilds it. The hero on show is always the newest entry, so it is never dropped.
+const r3lBrowseKeep=3
+function r3lTrim(keep){
+ const s=r3lS
+ if(!s.renderer)return
+ for(const [i,m] of s.models){
+  if(s.models.size<=keep)break
+  if(m===s.model)continue
+  s.models.delete(i)
+  if(!m)continue
+  if(m.obj.parent)m.obj.parent.remove(m.obj)
+  const clip=!!m.inner.userData.clipHero
+  if(m.dispose)try{m.dispose()}catch(err){console.error('r3lobby: model dispose',err)}
+  if(clip&&typeof r3ClipRest==='function')r3ClipRest(i)
+ }
+}
 function r3lRelease(){
  const s=r3lS
  r3lPark()
