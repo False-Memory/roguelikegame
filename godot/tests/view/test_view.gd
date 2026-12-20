@@ -425,6 +425,9 @@ func test_a_climb_from_the_game() -> void:
 			m.choose(0)
 		guard += 1
 	eq(m.choice.get("kind", ""), "summit", "the summit is offered")
+	m.hud.update(m.fight, 0.0)
+	var gate: Dictionary = RunBank.sealed_now(m.account, _ctx(), RunBank.summary(m.fight, 0, m.run_start))
+	eq(m.hud.jade_label.text, "◆ %d" % int(AccountNum.f(gate["trial_jade"])), "with the master down the HUD's Jade is the trial's as the bank pays it (the win's +40 in)")
 	eq(m.hud.card_names[0].text, "Bank the trial", "card 1 banks")
 	eq(m.hud.card_names[1].text, "Ascend", "card 2 climbs")
 	ok(m.hud.reroll_button.disabled, "no reroll")
@@ -439,6 +442,11 @@ func test_a_climb_from_the_game() -> void:
 	var wave: float = FightData.num(m.fight.data.ascent, "wave")
 	eq(m.hud.time_label.text, FightHud.clock_text(wave - m.fight.asc.t), "and the floor's time left")
 	ok(m.hud.chips_label.text.contains("◆ 0 · ★ 0"), "the purse chip, empty before a floor is cleared: " + m.hud.chips_label.text)
+	var shown: String = m.hud.jade_label.text
+	m.fight.jade += 500.0
+	m.frame(FRAME_US)
+	eq(m.hud.jade_label.text, shown, "Jade picked up on the climb does not raise the trial's Jade")
+	m.fight.jade -= 500.0
 	# A floor cleared (as the fight records it): the chip counts the purse as the bank would pay it.
 	m.fight.asc.pay.append([1.0, 0.0, 0.0])
 	m.frame(FRAME_US)
@@ -459,6 +467,8 @@ func test_a_climb_from_the_game() -> void:
 	m._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	ok(not m.run_open, "closing the program banks the climb")
 	eq(m.banked["won"], true, "as a win")
+	var kept_j: float = AccountNum.f(((m.banked["ascent"] as Dictionary)["kept"] as Dictionary)["jade"])
+	eq("◆ %d" % int(AccountNum.f(m.banked["jade"]) - kept_j), shown, "the HUD showed the trial Jade the bank paid")
 	eq(m.fight.result, "won", "the run ended as a win")
 	ok((m.banked["items"] as Array).size() >= 2, "the master's loot is banked: at least its 2 gear pieces (got %d)" % (m.banked["items"] as Array).size())
 	ok((m.account["bag"] as Array).size() > items_before, "and they reach the account")

@@ -318,9 +318,18 @@ static func jade_now(st: Dictionary, stage: int, peril: int, jade: float, jade_f
 static func purse_now(acc: Dictionary, ctx: AccountCtx, run: Dictionary) -> Dictionary:
 	if not run.has("ascent"):
 		return {}
+	return sealed_now(acc, ctx, run)["ascent"]
+
+
+## Once the Ascent began (the run has "sealed"): what RunBank.bank would pay if the run ended now, from a bank of a
+## copy (same rules as purse_now): {trial_jade (the trial's Jade, game.js jadeReward: the sealed Jade with its pages
+## and the win's +40, and the Jade find frozen at the summit once the climb is on), ascent (the purse, or {})}.
+static func sealed_now(acc: Dictionary, ctx: AccountCtx, run: Dictionary) -> Dictionary:
 	var r: AccountActions.Result = bank(acc, ctx, run)
 	var v: Dictionary = r.value
-	return v.get("ascent", {})
+	var asc: Dictionary = v.get("ascent", {})
+	var kept: float = AccountNum.f(AccountNum.at(asc.get("kept", null), "jade")) if not asc.is_empty() else 0.0
+	return {"trial_jade": AccountNum.f(v["jade"]) - kept, "ascent": asc}
 
 
 ## ascent.js ascShare(n): the share of the trial's reward floor n adds to the purse.

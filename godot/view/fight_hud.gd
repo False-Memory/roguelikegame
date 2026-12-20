@@ -71,6 +71,8 @@ var chips_label: Label
 var run_start: Dictionary = {}
 ## The climb's purse so far (RunBank.purse_now; GameMain keeps it), {} off the climb.
 var purse: Dictionary = {}
+## Once the Ascent began, the trial's Jade as the bank will pay it (RunBank.sealed_now; GameMain keeps it), else -1.
+var trial_jade: float = -1.0
 
 var _notes: Array[Label] = []
 var _note_t: Array[float] = []
@@ -619,6 +621,8 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}) -> voi
 
 ## The Jade the run would bank now (game.js jadeReward), or the fight's own count with no run start.
 func jade_shown(f: Fight) -> float:
+	if f.asc != null and f.asc.began and trial_jade >= 0.0:
+		return trial_jade
 	if run_start.is_empty():
 		return floorf(f.jade)
 	var h: FightHero = f.heroes[0]

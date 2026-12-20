@@ -45,7 +45,7 @@ var script_move: Vector2 = Vector2.ZERO
 
 var _last_us: int = 0
 ## The floors the purse on the HUD was counted for (-1: not counted).
-var _purse_n: int = -1
+var _purse_n: String = ""
 ## saves.js's Undo for this session: {path (the copy the store kept), at (ms), after ({id, runs, fame} of the
 ## progress the load put in place, or {} after an Undo)}; {} when nothing was loaded.
 var undo: Dictionary = {}
@@ -263,7 +263,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	world.visible = true
 	hud.reset()
 	hud.run_start = run_start
-	_purse_n = -1
+	_purse_n = "-"
 	_keep_purse()
 	hud.visible = true
 	menu.visible = false
@@ -394,16 +394,24 @@ func handle_key(code: Key) -> bool:
 ## The climb's purse for the HUD and the pause (ascent.js's chip and pause line): counted again only when a floor
 ## is cleared, by banking a copy of the account (RunBank.purse_now) with a stream of its own, so the account and its
 ## stream are untouched.
+## Once the Ascent began: the trial's Jade and the climb's purse as the bank would pay them now (a bank of a copy,
+## redone only when the gate opens, the climb starts, a floor pays, or the hero's Jade find changes).
 func _keep_purse() -> void:
-	var n: int = fight.asc.pay.size() if fight.asc != null and fight.asc.on else -1
-	if n == _purse_n:
+	var began: bool = fight.asc != null and fight.asc.began and run_open
+	var key: String = ""
+	if began:
+		key = "%s|%d|%s" % [fight.asc.on, fight.asc.pay.size(), fight.heroes[0].stats.get_stat("jade_find")]
+	if key == _purse_n:
 		return
-	_purse_n = n
-	if n < 0 or not run_open:
+	_purse_n = key
+	if not began:
 		hud.purse = {}
+		hud.trial_jade = -1.0
 		return
 	var ctx: AccountCtx = AccountCtx.new(RngStream.new(1), SaveStore.today(), SaveStore.now_ms(), store != null and store.stored)
-	hud.purse = RunBank.purse_now(account, ctx, RunBank.summary(fight, hero_i, run_start))
+	var now: Dictionary = RunBank.sealed_now(account, ctx, RunBank.summary(fight, hero_i, run_start))
+	hud.purse = now["ascent"] if fight.asc.on else {}
+	hud.trial_jade = AccountNum.f(now["trial_jade"])
 
 
 func pause() -> void:
