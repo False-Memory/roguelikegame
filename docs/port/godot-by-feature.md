@@ -50,7 +50,11 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    Parasol and Blossom Rain Waltz, with the needle's Wind Step hook (`godot/fight/arms_hero0.gd`; 0.49 ms a step with
    all four on one hero among up to 79 tough foes, measured). Second group: Shen Wu's Iron Lantern and Daybreak
    Vanguard, Gu Feng's Shrike's Thorns and Night of Thorns, with their kill hook (`godot/fight/arms_hero1.gd`;
-   0.87 ms a step with all four on one hero among up to 161 tough foes, measured). Next: the other hero-only weapons.
+   0.87 ms a step with all four on one hero among up to 161 tough foes, measured). Third group: Su Wanqing's Held
+   Chord and Dome of Silence, her passive Quiet Mind, her unions High Mountain, Flowing Water and Hall of Echoes, with
+   her movement tracker and the start, step and Wind Step hooks (`godot/fight/arms_hero2.gd`; 0.45 ms a step with all
+   five on one hero among up to 103 tough foes, measured). Waiting for the storms: the domes catching falling mortars
+   and storm blasts. Next: the other hero-only weapons.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -95,3 +99,10 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   fight's stream; the pin and Exposed times are the statuses "pinned" and "exposed" counted down by the foe's clock
   instead of time stamps; the list of foes carrying thorns (it only drew their marks) is not kept, the view reads
   `Foe.thorns`; the dawn sweep's terrain strike waits for terrain.
+- The third hero-only weapons (`godot/fight/arms_hero2.gd`): Su Wanqing's movement tracker and Quiet Mind's
+  lingering stillness are kept on each hero, not in one global; Quiet Mind changes the hero's `dmg_mul` in place
+  without a line in the stat history (it comes and goes many times a run); a shattering dome's wave turn and a note
+  burst's aim with no foe near take their random numbers from the fight's stream, the pictures' spins take none; the
+  domes dissolve foe shots and keep no count of the puffs they draw; Hall of Echoes' break stops the rebounds of its
+  own hero's waves only. Waiting for the storms: a dome catching a falling mortar or a storm blast instead of the hero
+  (the JavaScript game's ax2InterceptMortar and ax2CatchStorm) comes with the storms.
