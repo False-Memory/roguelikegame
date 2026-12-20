@@ -664,3 +664,287 @@ func test_vows_dialog_and_ascent_info() -> void:
 	eq(l.dialog_title.text, "The Ascent", "the Ascent's dialog")
 	ok(l.dialog_body.text.contains("none yet"), "no climb yet")
 	_done(m)
+
+
+## The Records page's Vows and Ascent panels (vows.js and ascent.js hallExt.records) and the hero page's best floor.
+func test_records_vows_and_ascent() -> void:
+	var low: GameMain = _main(_fresh())
+	_key(low, KEY_7)
+	var t0: String = low.menu.page_text()
+	ok(not t0.contains("Highest points"), "no Vows panel before rank 9 and before any record")
+	ok(t0.contains("Opens at the rank Summit Seeker"), "the Ascent panel says where it opens")
+	_done(low)
+	var acc: Dictionary = _fresh()
+	acc["fame"] = 2000000.0
+	(acc["peril"] as Array)[0] = 1.0
+	var v: Dictionary = acc["vows"]
+	(v["best"] as Array)[0] = 7.0
+	var first: Dictionary = AccountContent.shared().vow_defs[0]
+	(v["seals"] as Dictionary)[str(first["id"])] = 2.0
+	var r: Dictionary = acc["ascent"]
+	r["climbs"] = 3.0
+	r["floors"] = 8.0
+	(r["best"] as Array)[0] = 5.0
+	(r["hero"] as Array)[0] = 5.0
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_key(m, KEY_7)
+	var t: String = l.page_text()
+	ok(t.contains("Highest points with which each master fell"), "the Vows panel")
+	ok(t.contains(TestAccount.stage_name(0) + " 7"), "the trial's best points")
+	ok(t.contains("%s %s %s" % [first["glyph"], first["name"], FightText.pips(2, (first["pts"] as Array).size())]), "the first vow's seals")
+	ok(t.contains("3 climbs · 8 floors cleared"), "the climbs and floors")
+	ok(t.contains(TestAccount.stage_name(0) + "  floor 5"), "the trial's best floor")
+	ok(t.contains(TestAccount.stage_name(1) + "  —"), "a trial with no climb")
+	ok(t.contains("Best floor per wanderer") and t.contains(TestAccount.hero_name(0) + "  floor 5"), "the best floor per wanderer")
+	_key(m, KEY_2)
+	ok(l.page_text().contains("Best Ascent: floor 5"), "the hero page shows the best floor")
+	l.select_hero(1)
+	ok(not l.page_text().contains("Best Ascent"), "not for a hero who never climbed")
+	_done(m)
+
+
+func test_meridians_zoom_and_pan() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	ok(st != null, "the chart has its window")
+	eq(st.view.scale.x, 1.0, "the whole chart shows at first")
+	eq(st.view.position, Vector2.ZERO, "centred")
+	_press(l.find_button("+"), "zoom in")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.STEP), "+ zooms in by 1.35")
+	_press(l.find_button("−"), "zoom out")
+	ok(is_equal_approx(st.view.scale.x, 1.0), "− zooms back out")
+	for i: int in 3:
+		_press(l.find_button("−"), "zoom out more")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MIN), "no further out than 0.8")
+	for i: int in 12:
+		_key(m, KEY_EQUAL)
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than 4")
+	var before: Vector2 = st.view.position
+	_key(m, KEY_LEFT)
+	eq(st.view.position, before + Vector2(LobbyChart.KEY_PAN, 0.0), "the left arrow moves the chart 60 pixels right")
+	_key(m, KEY_MINUS)
+	ok(st.view.scale.x < LobbyChart.K_MAX, "- zooms out")
+	_press(l.find_button("Fit"), "fit")
+	eq(st.view.scale.x, 1.0, "Fit shows the whole chart")
+	eq(st.view.position, Vector2.ZERO, "and centres it")
+	# The wheel zooms about the pointer: the chart point under it stays put.
+	var at: Vector2 = Vector2(150.0, 200.0)
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	ok(st.handle(wheel, at), "the wheel is used")
+	ok(st.view.scale.x > 1.0, "the wheel up zooms in")
+	var p0: Vector2 = at
+	ok(p0.distance_to(st.view.get_transform() * p0) < 0.001, "the point under the pointer stays")
+	# A drag pans, and a press that moved picks no point.
+	_press(l.find_button("Fit"), "fit again")
+	var down: InputEventMouseButton = InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	st.handle(down, at)
+	var move: InputEventMouseMotion = InputEventMouseMotion.new()
+	move.relative = Vector2(-30.0, 0.0)
+	st.handle(move, at)
+	eq(st.view.position, Vector2(-30.0, 0.0), "a drag of 30 pixels moves the chart 30 pixels")
+	LobbyChart._pick(l, st, "blade_t1")
+	eq(l.node_id, "", "a drag picks no point")
+	st.handle(down, at)
+	LobbyChart._pick(l, st, "blade_t1")
+	eq(l.node_id, "blade_t1", "a plain press picks it")
+	# The view stays when the page is built again; a branch chip centres on its branch.
+	st = l.chart_stage as LobbyChart.Stage
+	eq(st.view.position, Vector2(-30.0, 0.0), "the view is kept across a refresh")
+	var br: Dictionary = AccountContent.shared().chart_branches[0]
+	_press(l.find_button("%s %s" % [br["glyph"], br["name"]]), "branch chip")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.FOCUS_K), "a branch chip zooms to 1.9")
+	_key(m, KEY_ESCAPE)
+	eq(l.node_id, "", "Esc still lets go of the point")
+	_done(m)
+
+
+## The folder's files and their text, to show that nothing was written.
+func _files(dir: String) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for name: String in DirAccess.get_files_at(dir):
+		out.append(name + "=" + FileAccess.get_file_as_string(dir.path_join(name)))
+	return "\n".join(out)
+
+
+func _load_file(m: GameMain, dir: String, jade: float) -> void:
+	var l: Lobby = m.menu
+	var acc: Dictionary = _fresh()
+	acc["jade"] = jade
+	acc["fame"] = 2000.0
+	FileAccess.open(dir.path_join("other.json"), FileAccess.WRITE).store_string(SaveImport.file_text(acc, SaveImport.iso_text(1766200000000.0)))
+	l.import_path = ProjectSettings.globalize_path(dir).path_join("other.json")
+	OS.delay_msec(3)
+	_press(l.find_button("Load from a file"), "load a save file")
+	_press(l.dialog_button("Load it"), "load it")
+
+
+func test_save_page_undo() -> void:
+	var dir: String = GEN + "save_undo"
+	var start: Dictionary = _fresh()
+	start["jade"] = 5.0
+	var m: GameMain = _main(start, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(l.find_button("Undo") == null, "no Undo before a load")
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var first: String = _stored(m)
+	_load_file(m, dir, 777.0)
+	eq(AccountNum.f(m.account["jade"]), 777.0, "loaded")
+	eq(l.dialog_title.text, "Progress loaded", "the load says so, with an Undo")
+	_press(l.dialog_button("Undo"), "Undo from the notice")
+	eq(l.dialog_title.text, "Undo the last load?", "the Undo asks first")
+	ok(l.dialog_body.text.contains("Before the load") and l.dialog_body.text.contains("This puts back the progress"), "with the comparison")
+	_press(l.dialog_button("Cancel"), "cancel")
+	eq(AccountNum.f(m.account["jade"]), 777.0, "Cancel changes nothing")
+	ok(l.page_text().contains("You loaded a save on "), "the Save page offers the Undo")
+	# A second load before playing keeps the first Undo.
+	_load_file(m, dir, 888.0)
+	_press(l.dialog_button("OK"), "OK")
+	eq(AccountNum.f(m.account["jade"]), 888.0, "the second load is played")
+	var loaded: String = _stored(m)
+	OS.delay_msec(3)
+	_press(l.find_button("Undo"), "Undo on the page")
+	_press(l.dialog_button("Undo"), "Undo")
+	eq(AccountNum.f(m.account["jade"]), 5.0, "the progress from before the first load is back")
+	eq(_stored(m), first, "the save holds it byte for byte")
+	eq(l.account, m.account, "and the page shows it")
+	# The Undo can itself be undone.
+	OS.delay_msec(3)
+	_press(l.find_button("Undo"), "undo the Undo")
+	_press(l.dialog_button("Undo"), "Undo again")
+	eq(_stored(m), loaded, "the progress the Undo replaced is back")
+	# A held store writes nothing.
+	var files: String = _files(dir)
+	m.store.writable = false
+	m.store.held = "newer"
+	_press(l.find_button("Undo"), "Undo while held")
+	_press(l.dialog_button("Undo"), "Undo")
+	ok(l.flash_label.text.begins_with("Could not undo"), "a held save refuses the Undo")
+	eq(_files(dir), files, "and nothing was written")
+	m.store.writable = true
+	m.store.held = ""
+	# A run played since a load ends the offer (an Undo's own Undo stays for the week, as in saves.js).
+	_load_file(m, dir, 999.0)
+	_press(l.dialog_button("OK"), "OK")
+	ok(l.find_button("Undo") != null, "a fresh load offers its Undo")
+	var totals: Dictionary = m.account["totals"]
+	totals["runs"] = AccountNum.f(totals.get("runs", 0.0)) + 1.0
+	l.refresh()
+	ok(l.find_button("Undo") == null, "after a run no Undo is offered")
+	_done(m, dir)
+
+
+func test_rank_rewards_notice() -> void:
+	var dir: String = GEN + "rank_notice"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	var acc: Dictionary = _fresh()
+	acc["fame"] = 60000.0
+	FileAccess.open(dir.path_join("account.json"), FileAccess.WRITE).store_string(JsJson.write(acc))
+	m.store = SaveStore.new(dir)
+	m.account = m.store.load_account(_ctx())
+	ok(not m.store.rank_notes.is_empty(), "reading the save paid rank gifts")
+	m.show_menu()
+	eq(l.dialog_title.text, "Rewards of your Renown", "the lobby tells them")
+	ok(l.dialog_body.text.contains("Your Renown has earned these ranks and gifts:") and l.dialog_body.text.contains("Rank "), "listing each rank: " + l.dialog_body.text)
+	_press(l.dialog_button("View ranks"), "view ranks")
+	eq(l.page, "ranks", "the notice leads to the ranks")
+	m.show_menu()
+	ok(not l.dialog_open(), "the notice shows once")
+	_done(m, dir)
+
+
+func test_how_to_play() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	l.help()
+	eq(l.dialog_title.text, "How to play", "the ? button opens How to play")
+	eq(l.dialog_kicker.text, "SURVIVE 3:00 · DEFEAT THE MASTER", "with the run's length")
+	for t: Variant in Lobby.HELP_TOPICS:
+		var a: Array = t
+		ok(l.dialog_body.text.contains(str(a[2])) and l.dialog_body.text.contains(str(a[3])), "topic " + str(a[2]))
+	_press(l.dialog_button("Close"), "close")
+	ok(not l.dialog_open(), "Close shuts it")
+	_done(m)
+
+
+func test_load_wording_on_the_web_store() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	var mem: WebStorage = WebStorage.new()
+	var browser: Dictionary = _fresh()
+	browser["jade"] = 3.0
+	mem.items[WebSaveStore.BROWSER_KEY] = JsJson.write(browser)
+	m.store = WebSaveStore.new(mem)
+	m.account = m.store.load_account(_ctx())
+	l.set_account(m.account)
+	_key(m, KEY_9)
+	var other: Dictionary = _fresh()
+	other["jade"] = 777.0
+	l.code_in = SaveImport.code(SaveImport.file_text(other, SaveImport.iso_text(1766200000000.0)))
+	_press(l.find_button("Load this code"), "load a code over the browser game's save")
+	eq(l.dialog_title.text, "Load this progress?", "asked")
+	ok(not l.dialog_body.text.contains("undo") and not l.dialog_body.text.contains("before-load"),
+			"no Undo or copy is promised when only the browser game's save is there: " + l.dialog_body.text)
+	_press(l.dialog_button("Load it"), "load it")
+	ok(l.find_button("Undo") == null, "and none is offered")
+	eq(str(mem.items[WebSaveStore.BROWSER_KEY]), JsJson.write(browser), "the browser game's save is untouched")
+	l.close_dialog()
+	l.code_in = SaveImport.code(SaveImport.file_text(browser, SaveImport.iso_text(1766200000000.0)))
+	_press(l.find_button("Load this code"), "load again, over this build's own save")
+	ok(l.dialog_body.text.contains("You can undo it afterwards.") and l.dialog_body.text.contains(WebSaveStore.KEY + ".before-load-<time>"),
+			"now a copy is kept, and the dialog says so: " + l.dialog_body.text)
+	l.close_dialog()
+	_done(m)
+
+
+func test_rank_notice_after_a_load_and_an_undo() -> void:
+	var dir: String = GEN + "rank_load"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var rich: Dictionary = _fresh()
+	rich["fame"] = 60000.0
+	FileAccess.open(dir.path_join("rich.json"), FileAccess.WRITE).store_string(SaveImport.file_text(rich, SaveImport.iso_text(1766200000000.0)))
+	l.import_path = ProjectSettings.globalize_path(dir).path_join("rich.json")
+	_press(l.find_button("Load from a file"), "load a save with rank gifts owed")
+	_press(l.dialog_button("Load it"), "load it")
+	eq(l.dialog_title.text, "Progress loaded", "the load says so first")
+	_press(l.dialog_button("OK"), "OK")
+	eq(l.dialog_title.text, "Rewards of your Renown", "then the rank gifts the loaded save paid")
+	ok(m.store.rank_notes.is_empty(), "told once")
+	l.close_dialog()
+	m.show_menu()
+	ok(not l.dialog_open(), "not again at the next lobby")
+	_done(m, dir)
+
+
+func test_chart_ignores_the_mouse_under_a_dialog() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	l.help()
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	ok(not st.handle(wheel, Vector2(100.0, 100.0)), "the wheel is left to the dialog")
+	var down: InputEventMouseButton = InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	st.handle(down, Vector2(100.0, 100.0))
+	var move: InputEventMouseMotion = InputEventMouseMotion.new()
+	move.relative = Vector2(-40.0, 0.0)
+	st.handle(move, Vector2.ZERO)
+	_key(m, KEY_EQUAL)
+	eq(st.view.scale.x, 1.0, "no zoom under a dialog")
+	eq(st.view.position, Vector2.ZERO, "and no pan")
+	_done(m)

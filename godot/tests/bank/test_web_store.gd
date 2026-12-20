@@ -113,6 +113,8 @@ func test_b_cloud_only_and_holds() -> void:
 	ok(s6.replace_with(text.replace("\"jade\":", "\"jade\": "), ctx), "a load")
 	eq(str(mem6.items[s6.backup_path]), text, "the replaced save is kept under before-load-<time>")
 	ok(s6.backup_path.begins_with(K + ".before-load-"), "named after the preview key")
+	eq(s6.kept_text(s6.backup_path), text, "the Undo reads the kept copy back")
+	eq(s6.kept_text(WebSaveStore.BROWSER_KEY), "", "and never any other key")
 	var re: SaveStore = s6.reopened()
 	ok(re is WebSaveStore and (re as WebSaveStore).storage == mem6, "reopened over the same storage")
 	mem6.fail_writes = true

@@ -194,11 +194,18 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    save is held (newer or unreadable), saves a format-1 file to a path the player types (beside the save by
    default; a held newer save is exported byte for byte, as savShownAcc does), shows the save code, and loads a
    file or a pasted code through `SaveImport.check` with the JavaScript game's comparison and "Load this
-   progress?" question. A load keeps the save it replaces as `account.json.before-load-<time>` in place of the
-   browser's Undo button, then reads the new save as at start. The suite `view` presses the lobby's buttons and
-   keys headless and checks each change against the same action played on a copy, and that refusals write nothing.
-   Waits: zoom and pan on the Meridian Chart, the look of the lobby, an Undo button for a loaded save, the cloud
-   saves, and a hold
+   progress?" question. A load keeps the save it replaces as `account.json.before-load-<time>` (in the browser
+   `mistbound.godot.preview.v1.before-load-<time>`), then reads the new save as at start; a "Progress loaded" notice
+   and an Undo line on the Save page (for a week, until a run is played, as saves.js savUndoShown) put that copy back
+   through the store, which keeps the progress it replaces as the next Undo; a held store writes nothing. The Undo
+   lasts for the session: the browser game's `mistbound.saves.undo` record has no counterpart. The Meridian Chart
+   zooms and pans as hall.js's (+, −, Fit, the wheel about the pointer, a drag of 7 pixels or more, the arrow keys
+   and + / −, branch chips that centre on a branch; two-finger pinch is not ported). The lobby tells the rank gifts
+   paid when the save was read ("Rewards of your Renown") and has How to play behind a ? button. The suite `view`
+   presses the lobby's buttons and keys headless and checks each change against the same action played on a copy,
+   and that refusals write nothing.
+   Waits: the look of the lobby, the cloud saves, the Settings dialog (graphics, frame rate, sound and auto-select
+   have nothing to set in this build yet), and a hold
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
    program at a time is assumed). The fight takes buildHero's foe health
    (`enemyHp`, as the hero stat `enemy_hp`, the first hero's, applied to every foe and to the master's base before
@@ -253,9 +260,13 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    summit, a floor and its rest, descent and fall, echoes, the same seed giving the same climb, and a speed line:
    measured 1.06 ms a step on floor 3 with six vows, up to 161 foes, on the owner's PC). View: Vows and Ascent chips
    and dialogs in the Courtyard (`view/lobby/lobby_vows.gd`), the summit and gifts as cards, D to descend at a
-   rest, the vow points and the floor on the HUD; the suite `view` presses them.
-   Waits: the HUD's Ascent clock and purse line, the pause screen's list of vows, the result screen's vow and climb
-   lines, the Records page's Vows bests and seals and Ascent records, the hero page's best floor, and the look.
+   rest, the vow points and the floor on the HUD; the suite `view` presses them. The HUD shows the floor clock
+   (ascent.js ascHudClock) and the purse so far (a copy of the run banked, `RunBank.purse_now`), the vow chip; the
+   pause lists the vows sworn and warns that ending the climb counts as a fall; the results show the vow lines
+   (points, bonus, records, seals) and the climb lines (floor, purse earned and kept, records), as hud.js's result
+   parts in their order; the Records page has the Vows panel (best points per master, seals) and the Ascent panel
+   (climbs, floors cleared, best floor per trial and per wanderer); the hero page shows the best floor.
+   Waits: the look.
 
 ## Known shifts from the JavaScript game (allowed, listed so they are chosen and not accidents)
 
@@ -375,3 +386,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   (the JavaScript game's once per tick by time stamp); fire pools burn with the first hero's damage; the per-cell
   list of breakables (only drawn) is not kept; floating texts, debris and shakes are the view's (events
   `ter_break` and `ter_shatter`).
+- The share of the climb's purse kept on a fall (the rank perk `fallKeep`) is read in `RunBank.bank` after the
+  trial's Renown has been added to the account. When that Renown carries the account across the rank that raises
+  the share, the port may keep a different share than the JavaScript game does for the same run. Found in review
+  and left as it is for now; it only matters on a fall whose own trial Renown crosses that rank.

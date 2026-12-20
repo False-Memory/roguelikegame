@@ -96,6 +96,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	AccountArsenal.keep(acc, stored)
 	var settled: AccountActions.Result = AccountActions.rank_settle(acc, ctx, 0)
 	acc = settled.account
+	rank_notes = settled.value as Array if settled.value is Array else []
 	if settled.writes > 0:
 		write(acc, ctx, settled.writes)
 	return acc
@@ -121,6 +122,15 @@ func replace_with(text: String, ctx: AccountCtx) -> bool:
 			return false
 		backup_path = keep
 	return _write_text(text)
+
+
+## Only this build's own key is kept: a browser-game save read in its place is never copied (nor touched).
+func keeps_copy() -> bool:
+	return _text_at(KEY) != ""
+
+
+func kept_text(at: String) -> String:
+	return _text_at(at) if at.begins_with(KEY + ".before-load-") else ""
 
 
 func stored_text() -> String:

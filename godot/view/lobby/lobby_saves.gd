@@ -4,7 +4,9 @@ extends RefCounted
 ## when the store holds it (a newer or unreadable save), saving it to a file (format 1, the JavaScript game's
 ## format) at a path the player types, its save code, and loading a file or a pasted code through SaveImport.check
 ## with the JavaScript game's comparison and question. A load replaces the save through GameMain.load_save, which
-## keeps the save it replaces beside it (account.json.before-load-<time>) in place of the JavaScript game's Undo.
+## keeps the save it replaces beside it (account.json.before-load-<time>); the Undo line and button (saves.js
+## savUndo) put that copy back through the store for the rest of the session (the JavaScript game remembers its
+## Undo across visits under mistbound.saves.undo; this build keeps no such key).
 ## The page writes nothing but the exported file the player asked for; the browser's linked file and cloud parts of
 ## the JavaScript page have no counterpart here.
 
@@ -32,6 +34,10 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	_grid(l, now, rows)
 	if store != null:
 		l.para(now, "The save is kept in " + store.where(), 13, Lobby.DIM)
+	if l.main != null and l.main.undo_shown():
+		var ur: HBoxContainer = l.row(now, 8)
+		l.label(ur, "You loaded a save on %s." % when(AccountNum.f(l.main.undo.get("at", 0.0))), 14)
+		l.button(ur, "Undo", func() -> void: undo_dialog(l))
 	var file: VBoxContainer = l.panel(body, "Save file")
 	l.para(file, "Before you update the game, move it, or switch computers, save your progress to a file, then load that file in the new copy.", 14)
 	if WebFiles.available():
@@ -268,9 +274,15 @@ static func import_text(l: Lobby, text: String, label: String) -> void:
 		return
 	var keep: String = ""
 	if l.main != null and l.main.store != null:
-		keep = "\nYour progress now is kept beside the save as account.json.before-load-<time>, so it can be put back by hand."
-		if l.main.store is WebSaveStore:
-			keep = "\nYour progress now is kept in this browser under %s.before-load-<time>." % WebSaveStore.KEY
+		var copy: bool = l.main.store.keeps_copy()
+		if l.main.undo_keeps():
+			keep = " Undo will go back to the progress you had before your last load, not to what you have now."
+		elif copy:
+			keep = " You can undo it afterwards."
+		if copy and l.main.store is WebSaveStore:
+			keep += "\nYour progress now is kept in this browser under %s.before-load-<time>." % WebSaveStore.KEY
+		elif copy:
+			keep += "\nYour progress now is kept beside the save as account.json.before-load-<time>, so it can be put back by hand."
 	l.open_dialog("Save", "Load this progress?", compare_text(l, r, label) + "\n\nLoading replaces your progress now." + keep,
 			[["Load it", func() -> void: apply(l, r)], ["Cancel", null]])
 
@@ -314,3 +326,46 @@ static func apply(l: Lobby, r: SaveImport.Checked) -> void:
 	l.set_account(l.main.account)
 	l.set_notice(l.main.store.notice() if l.main.store != null else "")
 	l.flash("Progress loaded")
+	if l.main.undo_shown():
+		# The rank gifts the loaded save paid are told when this notice is closed with OK.
+		l.open_dialog("Save", "Progress loaded", "Your progress was loaded from the save.",
+				[["OK", func() -> void: _rank_notice(l)], ["Undo", func() -> void: undo_dialog(l)]])
+	else:
+		_rank_notice(l)
+
+
+## The rank gifts paid when the loaded save was read (as show_menu tells them at the lobby): shown now unless
+## another notice is up, then at the next lobby.
+static func _rank_notice(l: Lobby) -> void:
+	var st: SaveStore = l.main.store
+	if st != null and not st.rank_notes.is_empty() and l.rank_notice(st.rank_notes):
+		st.rank_notes = []
+
+
+## saves.js savUndo: the progress from before the load against the progress now, then asked.
+static func undo_dialog(l: Lobby) -> void:
+	if l.main == null:
+		return
+	var text: String = l.main.undo_text()
+	if text == "" or l.main.state != GameMain.State.MENU:
+		l.flash("Could not undo: " + ("finish the run first" if text != "" else "the progress from before the load is no longer there"))
+		return
+	var r: SaveImport.Checked = SaveImport.Checked.new()
+	r.ok = true
+	r.account = SaveClean.new().read(text).account
+	r.saved = AccountNum.f(AccountNum.at(r.account.get("sav", null), "at"))
+	l.open_dialog("Save", "Undo the last load?", compare_text(l, r, "Before the load") + "\n\nThis puts back the progress you had before you loaded a save.",
+			[["Undo", func() -> void: undo(l)], ["Cancel", null]])
+
+
+static func undo(l: Lobby) -> void:
+	var err: String = l.main.undo_load()
+	if err != "":
+		l.flash("Could not undo: " + err)
+		return
+	l.code_out = ""
+	l.code_in = ""
+	l.set_account(l.main.account)
+	l.set_notice(l.main.store.notice() if l.main.store != null else "")
+	l.flash("Progress put back")
+	_rank_notice(l)

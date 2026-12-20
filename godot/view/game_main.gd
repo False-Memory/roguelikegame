@@ -44,6 +44,11 @@ var scripted: bool = false
 var script_move: Vector2 = Vector2.ZERO
 
 var _last_us: int = 0
+## The floors the purse on the HUD was counted for (-1: not counted).
+var _purse_n: String = ""
+## saves.js's Undo for this session: {path (the copy the store kept), at (ms), after ({id, runs, fame} of the
+## progress the load put in place, or {} after an Undo)}; {} when nothing was loaded.
+var undo: Dictionary = {}
 var _smoke: bool = false
 
 
@@ -142,11 +147,67 @@ func load_save(acc: Dictionary, text: String) -> String:
 	if not store.replace_with(text, ctx):
 		return "The save could not be written: " + "; ".join(store.notes.slice(seen))
 	var kept: String = store.backup_path
+	var keep_old: bool = undo_keeps()
 	store = store.reopened()
 	store.backup_path = kept
 	account = store.load_account(account_ctx())
 	for n: String in store.notes:
 		print("SAVE " + n)
+	if keep_old:
+		undo["after"] = undo_after(account)
+	elif kept != "":
+		undo = {"path": kept, "at": ctx.now_ms, "after": undo_after(account)}
+	else:
+		undo = {}
+	return ""
+
+
+## saves.js savUndoKeep: a second load before anything was played keeps the first Undo.
+func undo_keeps() -> bool:
+	return not undo.is_empty() and JsJson.write(undo.get("after", {})) == JsJson.write(undo_after(account))
+
+
+## saves.js savAfter: what tells the progress a load put in place.
+static func undo_after(a: Dictionary) -> Dictionary:
+	return {"id": str(AccountNum.at(a.get("sav", null), "id")) if AccountNum.at(a.get("sav", null), "id") is String else "",
+		"runs": AccountNum.meta_int(AccountNum.at(a.get("totals", null), "runs")), "fame": AccountNum.meta_int(a.get("fame", null))}
+
+
+## saves.js savUndoShown: the Undo is offered for a week, and only until a run has been played since the load.
+func undo_shown() -> bool:
+	if undo.is_empty() or SaveStore.now_ms() - AccountNum.f(undo.get("at", 0.0)) >= 7.0 * 864e5:
+		return false
+	var after: Dictionary = undo.get("after", {})
+	return after.is_empty() or AccountNum.meta_int(AccountNum.at(account.get("totals", null), "runs")) <= AccountNum.f(after.get("runs", 0.0))
+
+
+## The progress from before the load (its stored text), "" when the copy is gone.
+func undo_text() -> String:
+	return store.kept_text(str(undo.get("path", ""))) if store != null and not undo.is_empty() else ""
+
+
+## saves.js savUndo: puts back the progress from before the load through the store, which keeps the progress it
+## replaces as the next Undo (an Undo can itself be undone). A held store writes nothing. "" when done, else why not.
+func undo_load() -> String:
+	var text: String = undo_text()
+	if text == "":
+		return "the progress from before the load is no longer there"
+	if state != State.MENU:
+		return "finish the run first"
+	var ctx: AccountCtx = account_ctx()
+	var seen: int = store.notes.size()
+	var was: String = store.backup_path
+	store.backup_path = ""
+	if not store.replace_with(text, ctx):
+		store.backup_path = was
+		return "; ".join(store.notes.slice(seen))
+	var kept: String = store.backup_path
+	store = store.reopened()
+	store.backup_path = kept
+	account = store.load_account(account_ctx())
+	for n: String in store.notes:
+		print("SAVE " + n)
+	undo = {"path": kept, "at": ctx.now_ms, "after": {}} if kept != "" else {}
 	return ""
 
 
@@ -165,6 +226,8 @@ func show_menu() -> void:
 	menu.set_account(account)
 	menu.visible = true
 	menu.refund_notice()
+	if store != null and not store.rank_notes.is_empty() and menu.rank_notice(store.rank_notes):
+		store.rank_notes = []
 	hud.visible = false
 	hud.reset()
 	world.visible = false
@@ -199,6 +262,9 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.visible = true
 	hud.reset()
+	hud.run_start = run_start
+	_purse_n = "-"
+	_keep_purse()
 	hud.visible = true
 	menu.visible = false
 	state = State.RUNNING
@@ -246,6 +312,7 @@ func frame(usec: int) -> void:
 			_show_result()
 		elif driver.waiting():
 			_open_choice()
+	_keep_purse()
 	world.update(fight, dt)
 	hud.update(fight, dt if state == State.RUNNING else 0.0)
 	if driver.slow_frames > 0:
@@ -324,11 +391,34 @@ func handle_key(code: Key) -> bool:
 	return false
 
 
+## The climb's purse for the HUD and the pause (ascent.js's chip and pause line): counted again only when a floor
+## is cleared, by banking a copy of the account (RunBank.purse_now) with a stream of its own, so the account and its
+## stream are untouched.
+## Once the Ascent began: the trial's Jade and the climb's purse as the bank would pay them now (a bank of a copy,
+## redone only when the gate opens, the climb starts, a floor pays, or the hero's Jade find changes).
+func _keep_purse() -> void:
+	var began: bool = fight.asc != null and fight.asc.began and run_open
+	var key: String = ""
+	if began:
+		key = "%s|%d|%s" % [fight.asc.on, fight.asc.pay.size(), fight.heroes[0].stats.get_stat("jade_find")]
+	if key == _purse_n:
+		return
+	_purse_n = key
+	if not began:
+		hud.purse = {}
+		hud.trial_jade = -1.0
+		return
+	var ctx: AccountCtx = AccountCtx.new(RngStream.new(1), SaveStore.today(), SaveStore.now_ms(), store != null and store.stored)
+	var now: Dictionary = RunBank.sealed_now(account, ctx, RunBank.summary(fight, hero_i, run_start))
+	hud.purse = now["ascent"] if fight.asc.on else {}
+	hud.trial_jade = AccountNum.f(now["trial_jade"])
+
+
 func pause() -> void:
 	if state != State.RUNNING:
 		return
 	state = State.PAUSED
-	hud.show_pause(fight, fight_seed, TestAccount.hero_name(hero_i), TestAccount.stage_name(stage_i))
+	hud.show_pause(fight, fight_seed)
 
 
 func resume() -> void:
@@ -432,7 +522,7 @@ func _show_result() -> void:
 	state = State.RESULT
 	hud.hide_cards()
 	_bank()
-	hud.show_result(fight, banked)
+	hud.show_result(fight, banked, account)
 
 
 ## The run into the account (RunBank.bank), then the save written when there is a store.

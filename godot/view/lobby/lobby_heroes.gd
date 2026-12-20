@@ -41,6 +41,10 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	var cols2: HBoxContainer = l.row(body, 10)
 	_stars(l, l.panel(cols2, "Star track"), i)
 	_arts(l, l.panel(cols2, "Arsenal"), i)
+	# ascent.js hallExt.hero: the hero's best floor, once there is one.
+	var best: float = AccountNum.or0(AccountNum.item(AccountNum.meta_obj(acc.get("ascent", null)).get("hero", []) as Array, i))
+	if best > 0.0:
+		l.label(l.panel(body, "Ascent"), "Best Ascent: floor %d" % int(best), 15)
 
 
 static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:

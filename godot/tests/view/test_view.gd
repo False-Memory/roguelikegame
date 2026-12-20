@@ -121,7 +121,12 @@ func test_bank_after_a_run() -> void:
 	eq(AccountNum.f(m.account["jade"]), jade0 + AccountNum.f(m.banked["jade"]), "the Jade banked is on the account")
 	var totals: Dictionary = m.account["totals"]
 	eq(AccountNum.f(totals["runs"]), 1.0, "one run counted")
-	ok(m.hud.result_info.text.contains("Banked:"), "the result shows what was banked")
+	var res: String = FightHud.panel_text(m.hud.result_panel)
+	ok(res.contains("+%s Jade" % LobbyText.num(AccountNum.f(m.banked["jade"]))), "the result shows the Jade banked")
+	ok(res.contains("+%s Renown" % LobbyText.num(AccountNum.f(m.banked["fame"]))), "and the Renown")
+	ok(res.contains("+%s XP" % LobbyText.num(AccountNum.f(m.banked["xp"]))), "and the hero's experience")
+	ok(m.hud.result_info.text.contains("Defeated %d" % m.fight.kills), "the tally shows the foes defeated")
+	ok(res.contains("Damage dealt") and res.contains("Final build"), "the damage and the final build")
 	eq(AccountNum.f((m.account["sav"] as Dictionary)["n"]), 0.0, "no store: the save is never stamped")
 	_done(m)
 
@@ -228,6 +233,16 @@ func test_runs_pick_cards_and_pause() -> void:
 			if i == 400 and m.state == GameMain.State.RUNNING:
 				_key(m, KEY_P)
 				eq(m.state, GameMain.State.PAUSED, what + ": P pauses")
+				var pt: String = FightHud.panel_text(m.hud.pause_panel)
+				ok(pt.contains("Journey paused") and pt.contains("Weapons %d / %d" % [
+						m.fight.heroes[0].armory.slots_used("weapon"), m.fight.heroes[0].armory.slot_cap("weapon")]),
+						what + ": the pause shows the build with its slots")
+				ok(pt.contains("Loot so far") and pt.contains("Stats") and pt.contains("Attack speed"), what + ": the loot and the stats")
+				ok(m.hud.pause_kicker.text.begins_with(TestAccount.stage_name(stage)), what + ": the trial")
+				var bar: String = m.hud.build_label.text
+				ok(bar.begins_with("武  ") and bar.contains("心  ") and bar.contains("符  "), what + ": the HUD's build bar has its three groups: " + bar)
+				for id: Variant in m.fight.heroes[0].armory.weapons:
+					ok(bar.contains(FightText.glyph(m.fight, str(id)) + str(m.fight.heroes[0].armory.weapons[id])), what + ": each weapon's glyph and level")
 				var at: int = m.fight.steps
 				m.frame(FRAME_US)
 				m.frame(FRAME_US)
@@ -305,8 +320,8 @@ func test_loss_shows_the_result() -> void:
 	eq(m.state, GameMain.State.RESULT, "the hero falls")
 	eq(m.fight.result, "lost", "the fight is lost")
 	ok(m.hud.result_panel.visible, "result screen shown")
-	eq(m.hud.result_title.text, "Fallen", "result says fallen")
-	ok(m.hud.result_info.text.contains("Kills"), "result shows kills")
+	eq(m.hud.result_title.text, "The journey ends", "result says the journey ends")
+	ok(m.hud.result_info.text.contains("Defeated"), "result shows the foes defeated")
 	var at: int = m.fight.steps
 	m.frame(FRAME_US)
 	eq(m.fight.steps, at, "no step after the end")
@@ -388,7 +403,13 @@ func test_a_climb_from_the_game() -> void:
 	var m: GameMain = _main(acc)
 	m.extra_mods = [["max", "=", 1000000000.0]]
 	m.start_fight(0, 0, 0, 71)
-	ok(m.fight.vows != null and m.hud.extra_label.text.contains("Vows"), "the vows sworn are in the fight and on the HUD")
+	ok(m.fight.vows != null and m.hud.chips_label.text.begins_with("誓 "), "the vows sworn are in the fight and on the HUD")
+	while m.state == GameMain.State.CHOOSING:
+		m.choose(0)
+	_key(m, KEY_ESCAPE)
+	var vp: String = FightHud.panel_text(m.hud.pause_panel)
+	ok(vp.contains("Vows · ") and vp.contains("If the master falls: Jade +"), "the pause lists the vows sworn and their bonus: " + vp)
+	_key(m, KEY_ESCAPE)
 	m.fight.set_master_at(1.0)
 	var guard: int = 0
 	while m.fight.master == null and guard < 600:
@@ -404,6 +425,9 @@ func test_a_climb_from_the_game() -> void:
 			m.choose(0)
 		guard += 1
 	eq(m.choice.get("kind", ""), "summit", "the summit is offered")
+	m.hud.update(m.fight, 0.0)
+	var gate: Dictionary = RunBank.sealed_now(m.account, _ctx(), RunBank.summary(m.fight, 0, m.run_start))
+	eq(m.hud.jade_label.text, "◆ %d" % int(AccountNum.f(gate["trial_jade"])), "with the master down the HUD's Jade is the trial's as the bank pays it (the win's +40 in)")
 	eq(m.hud.card_names[0].text, "Bank the trial", "card 1 banks")
 	eq(m.hud.card_names[1].text, "Ascend", "card 2 climbs")
 	ok(m.hud.reroll_button.disabled, "no reroll")
@@ -414,16 +438,50 @@ func test_a_climb_from_the_game() -> void:
 			m.choose(0)
 		m.frame(FRAME_US)
 	eq(m.state, GameMain.State.RUNNING, "the climb runs")
-	ok(m.hud.extra_label.text.contains("Ascent floor 1"), "the HUD shows the floor")
+	eq(m.hud.wave_label.text, "FLOOR 1 · ASCENT", "the HUD's clock shows the floor")
+	var wave: float = FightData.num(m.fight.data.ascent, "wave")
+	eq(m.hud.time_label.text, FightHud.clock_text(wave - m.fight.asc.t), "and the floor's time left")
+	ok(m.hud.chips_label.text.contains("◆ 0 · ★ 0"), "the purse chip, empty before a floor is cleared: " + m.hud.chips_label.text)
+	var shown: String = m.hud.jade_label.text
+	m.fight.jade += 500.0
+	m.frame(FRAME_US)
+	eq(m.hud.jade_label.text, shown, "Jade picked up on the climb does not raise the trial's Jade")
+	m.fight.jade -= 500.0
+	# A floor cleared (as the fight records it): the chip counts the purse as the bank would pay it.
+	m.fight.asc.pay.append([1.0, 0.0, 0.0])
+	m.frame(FRAME_US)
+	var want: Dictionary = RunBank.purse_now(m.account, _ctx(), RunBank.summary(m.fight, 0, m.run_start))
+	var wp: Dictionary = want["purse"]
+	ok(AccountNum.f(wp["jade"]) > 0.0, "a floor's share is in the purse")
+	ok(m.hud.chips_label.text.contains("◆ %s · ★ %s" % [FightText.asc_num(AccountNum.f(wp["jade"])),
+			FightText.asc_num(AccountNum.f(wp["fame"]))]), "the purse chip counts it: " + m.hud.chips_label.text)
+	m.fight.asc.pay.clear()
+	m.frame(FRAME_US)
+	_key(m, KEY_ESCAPE)
+	var ap: String = FightHud.panel_text(m.hud.pause_panel)
+	ok(ap.contains("Ascent · floor 1") and ap.contains("Ending the run here counts as a fall"), "the pause warns of a fall")
+	_key(m, KEY_ESCAPE)
 	ok(m.climbing(), "a climb is live")
 	eq(m.fight.result, "", "the run is still going")
 	var items_before: int = (m.account["bag"] as Array).size()
 	m._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	ok(not m.run_open, "closing the program banks the climb")
 	eq(m.banked["won"], true, "as a win")
+	var kept_j: float = AccountNum.f(((m.banked["ascent"] as Dictionary)["kept"] as Dictionary)["jade"])
+	eq("◆ %d" % int(AccountNum.f(m.banked["jade"]) - kept_j), shown, "the HUD showed the trial Jade the bank paid")
 	eq(m.fight.result, "won", "the run ended as a win")
 	ok((m.banked["items"] as Array).size() >= 2, "the master's loot is banked: at least its 2 gear pieces (got %d)" % (m.banked["items"] as Array).size())
 	ok((m.account["bag"] as Array).size() > items_before, "and they reach the account")
 	var rec: Dictionary = m.account["ascent"]
 	eq(AccountNum.f(rec["climbs"]), 1.0, "one climb on the account")
+	m.hud.show_result(m.fight, m.banked, m.account)
+	var rt: String = FightHud.panel_text(m.hud.result_panel)
+	ok(rt.contains("Fell on floor 1 · 0 cleared"), "the results show the climb: " + rt)
+	ok(rt.contains("Purse kept (fall): ◆ 0 · ★ 0 · 0 XP"), "and the purse kept")
+	ok(rt.contains("Vows kept: ") and rt.contains("Bonus applied: Jade +"), "and the vows kept with their bonus")
+	ok(rt.contains("New record for " + TestAccount.stage_name(0)), "and the vows' record for the trial")
 	_done(m)
+
+
+func _ctx() -> AccountCtx:
+	return AccountCtx.new(RngStream.new(1), "2026-12-20", 1766200000000.0)

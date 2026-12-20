@@ -27,6 +27,8 @@ var next_label: Label
 var jade_label: Label
 var dash_label: Label
 var extra_label: Label
+## The arts held (FightText.build_bar), under health.
+var build_label: Label
 var master_box: VBoxContainer
 var master_label: Label
 var master_fill: ColorRect
@@ -50,10 +52,27 @@ var banish_button: Button
 var descend_button: Button
 var cards_hint: Label
 var pause_panel: Control
+var pause_kicker: Label
+## The pause's three columns of sections (FightText.pause_sections), and the keys and the seed under them.
+var pause_cols: Array[VBoxContainer] = []
 var pause_info: Label
 var result_panel: Control
+var result_kicker: Label
 var result_title: Label
+## The tally under the title (time, foes, elites, events).
 var result_info: Label
+## The results' two columns: what was gained (rewards, news, ranks, vows, the climb, gear) and the record (damage,
+## the final build).
+var result_cols: Array[VBoxContainer] = []
+var wave_label: Label
+var peril_label: Label
+var chips_label: Label
+## The run's start (RunBank.start's value; GameMain sets it): the Vows in force and what the Jade shown is worth.
+var run_start: Dictionary = {}
+## The climb's purse so far (RunBank.purse_now; GameMain keeps it), {} off the climb.
+var purse: Dictionary = {}
+## Once the Ascent began, the trial's Jade as the bank will pay it (RunBank.sealed_now; GameMain keeps it), else -1.
+var trial_jade: float = -1.0
 
 var _notes: Array[Label] = []
 var _note_t: Array[float] = []
@@ -80,7 +99,7 @@ func _init() -> void:
 	xp_back.offset_bottom = 10.0
 	xp_fill = _rect(xp_back, Color(0.35, 0.85, 1.0))
 	xp_fill.size = Vector2(0.0, 10.0)
-	# Top left: health, level, lives and ward.
+	# Top left: health, level, lives and ward, and the arts held.
 	var tl: VBoxContainer = VBoxContainer.new()
 	tl.position = Vector2(16.0, 18.0)
 	root.add_child(tl)
@@ -92,6 +111,7 @@ func _init() -> void:
 	hp_label = _label(hp_back, "", 14)
 	hp_label.position = Vector2(8.0, -1.0)
 	extra_label = _label(tl, "", 15)
+	build_label = _label(tl, "", 16)
 	# Top centre: time, kills, the master's clock; the stage event's banner under it.
 	var tc: VBoxContainer = VBoxContainer.new()
 	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -102,6 +122,11 @@ func _init() -> void:
 	root.add_child(tc)
 	time_label = _label(tc, "0:00", 30)
 	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wave_label = _label(tc, "", 14)
+	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	peril_label = _label(tc, "", 13)
+	peril_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	peril_label.modulate = Color(1.0, 0.6, 0.5)
 	kills_label = _label(tc, "", 16)
 	kills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next_label = _label(tc, "", 14)
@@ -129,6 +154,8 @@ func _init() -> void:
 	jade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	dash_label = _label(tr, "", 18)
 	dash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	chips_label = _label(tr, "", 16)
+	chips_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# Bottom centre: the master's health.
 	master_box = VBoxContainer.new()
 	master_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -267,10 +294,13 @@ func _build_pause() -> void:
 	var o: Array = _overlay(0.55)
 	pause_panel = o[0]
 	var col: VBoxContainer = o[1]
-	var t: Label = _label(col, "Paused", 34)
+	pause_kicker = _label(col, "", 15)
+	pause_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var t: Label = _label(col, "Journey paused", 34)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_info = _label(col, "", 16)
-	pause_info.custom_minimum_size = Vector2(560.0, 0.0)
+	pause_cols = _columns(col, 3, Vector2(1040.0, 440.0))
+	pause_info = _label(col, "", 14)
+	pause_info.custom_minimum_size = Vector2(1040.0, 0.0)
 	pause_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -281,15 +311,67 @@ func _build_pause() -> void:
 	_button(row, "End run and bank, then menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
 
 
+## n columns side by side in a scrolling box of the given size.
+func _columns(parent: Control, n: int, box: Vector2) -> Array[VBoxContainer]:
+	var sc: ScrollContainer = ScrollContainer.new()
+	sc.custom_minimum_size = box
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(sc)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 24)
+	sc.add_child(row)
+	var out: Array[VBoxContainer] = []
+	for i: int in n:
+		var c: VBoxContainer = VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override("separation", 6)
+		row.add_child(c)
+		out.append(c)
+	return out
+
+
+## Puts sections ([title, text]) in a column in place of what it held.
+func _fill(col: VBoxContainer, sections: Array) -> void:
+	for n: Node in col.get_children():
+		col.remove_child(n)
+		n.free()
+	for sec: Variant in sections:
+		var pair: Array = sec
+		if str(pair[0]) != "":
+			var h: Label = _label(col, str(pair[0]), 18)
+			h.modulate = Color(0.95, 0.82, 0.55)
+		var body: Label = _label(col, str(pair[1]), 15)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## Every text in a panel, one per line (tests read what the pause or the results say).
+static func panel_text(n: Node) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	_texts(n, out)
+	return "\n".join(out)
+
+
+static func _texts(n: Node, out: PackedStringArray) -> void:
+	if n is Label:
+		out.append((n as Label).text)
+	elif n is Button:
+		out.append((n as Button).text)
+	for c: Node in n.get_children():
+		_texts(c, out)
+
+
 func _build_result() -> void:
 	var o: Array = _overlay(0.6)
 	result_panel = o[0]
 	var col: VBoxContainer = o[1]
+	result_kicker = _label(col, "", 15)
+	result_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_title = _label(col, "", 40)
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_info = _label(col, "", 17)
-	result_info.custom_minimum_size = Vector2(520.0, 0.0)
-	result_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_cols = _columns(col, 2, Vector2(1040.0, 430.0))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -462,17 +544,6 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 	return out
 
 
-## The Ascent's line on the HUD: the floor and its part, or "" off the climb.
-static func ascent_text(f: Fight) -> String:
-	var a: FightAscent = f.asc
-	if a == null or not a.on:
-		return ""
-	var wave: float = f.data.ascent.get("wave", 0.0)
-	var part: String = {"wave": "wave %.0fs" % maxf(wave - a.t, 0.0),
-		"guardian": "guardian", "cleared": "cleared", "rest": "rest"}.get(a.phase, "")
-	return "Ascent floor %d  ·  %s  ·  %d cleared" % [a.n, part, a.cleared]
-
-
 ## Shows the hand of hero 0 with the choice's title. banishing: the next card chosen is banished.
 func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 	var h: FightHero = f.heroes[0]
@@ -512,60 +583,50 @@ func hide_cards() -> void:
 	cards_panel.visible = false
 
 
-func show_pause(f: Fight, fight_seed: int, hero_name: String, stage_name: String) -> void:
+func show_pause(f: Fight, fight_seed: int, _hero_name: String = "", _stage_name: String = "") -> void:
 	pause_panel.visible = true
-	pause_info.text = "%s  ·  %s  ·  Tribulation %d\nTime %s  ·  Kills %d  ·  Level %d\n\n%s\n\nKeys: WASD or arrows move, Space Wind Step, Esc or P pause, 1-4 cards, R reroll, B banish.\nFight seed %d (tell it when you report a problem)." % [
-		hero_name, stage_name, f.peril, clock_text(f.time()), f.kills, f.heroes[0].level, build_text(f), fight_seed]
+	pause_kicker.text = FightText.trial(f.stage_index, f.peril) + " · " + clock_text(f.time())
+	var all: Array = FightText.pause_sections(f, run_start, purse, jade_shown(f))
+	# Your build and the recipes; the loot and the stats; the Vows and the climb (hud.js's order, in columns).
+	var cols: Array = [[], [], []]
+	for sec: Variant in all:
+		var title: String = (sec as Array)[0]
+		var at: int = 0 if title == "Your build" or title == "Recipes" else 1 if title == "Loot so far" or title == "Stats" else 2
+		(cols[at] as Array).append(sec)
+	for i: int in 3:
+		_fill(pause_cols[i], cols[i] as Array)
+	pause_info.text = "Move with WASD or arrows · Space: Wind Step · 1-4 cards, R reroll, B banish · Esc or P resumes.\nFight seed %d (tell it when you report a problem)." % fight_seed
 
 
 func hide_pause() -> void:
 	pause_panel.visible = false
 
 
-## The arts the hero holds, with their levels.
-static func build_text(f: Fight) -> String:
-	var ar: Armory = f.heroes[0].armory
-	var parts: PackedStringArray = PackedStringArray()
-	for group: Dictionary in [ar.weapons, ar.passives, ar.inscriptions]:
-		for id: Variant in group:
-			var lv: int = group[id]
-			parts.append("%s %d" % [art_name(f, str(id)), lv])
-	for id: Variant in ar.fused:
-		parts.append(art_name(f, str(id)))
-	return "Arts: " + (", ".join(parts) if not parts.is_empty() else "none")
-
-
-## The run's end. banked: what the run brought the account (RunBank.bank's value), shown when given.
-func show_result(f: Fight, banked: Dictionary = {}) -> void:
+## The run's end (hud.js hudResultParts). banked: what the run brought the account (RunBank.bank's value); without it
+## (a fight with no account) only the fight's own numbers show. acc: the account after the bank.
+func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}) -> void:
 	result_panel.visible = true
 	var won: bool = f.result == "won"
-	result_title.text = "Victory" if won else "Fallen"
+	result_title.text = "Victory" if won else "The journey ends"
 	result_title.modulate = Color(1.0, 0.85, 0.4) if won else Color(1.0, 0.45, 0.4)
-	var top: Array = []
-	for k: Variant in f.damage_by:
-		var v: float = f.damage_by[k]
-		top.append([v, str(k)])
-	top.sort_custom(_more_damage)
-	var dmg: PackedStringArray = PackedStringArray()
-	for i: int in mini(5, top.size()):
-		var row: Array = top[i]
-		var amount: float = row[0]
-		dmg.append("  %s: %d" % [art_name(f, str(row[1])), roundi(amount)])
-	result_info.text = "Time %s  ·  Kills %d  ·  Level %d\nJade %d  ·  Spirit stones %d  ·  Loot %d\n\n%s\n\nDamage by source:\n%s" % [
-		clock_text(f.time()), f.kills, f.heroes[0].level, floori(f.jade), f.stones, f.loot.size(), build_text(f),
-		"\n".join(dmg)]
-	if not banked.is_empty():
-		var items: Array = banked.get("items", [])
-		result_info.text += "\n\nBanked: +%d Jade  ·  +%d fame  ·  +%d hero XP (level %d)  ·  %d gear%s" % [
-				int(AccountNum.f(banked.get("jade", 0.0))), int(AccountNum.f(banked.get("fame", 0.0))),
-				int(AccountNum.f(banked.get("xp", 0.0))), int(AccountNum.f(banked.get("levelAfter", 0.0))), items.size(),
-				"  ·  a new rank!" if banked.get("rankUp", false) == true else ""]
+	result_kicker.text = TestAccount.hero_name(f.heroes[0].index) + " · " + FightText.trial(f.stage_index, f.peril)
+	var r: Dictionary = banked
+	if r.is_empty():
+		r = {"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run)}
+	result_info.text = FightText.tally(r)
+	var gains: Array = [["Banked", "Nothing banked (no account)"]] if banked.is_empty() else FightText.result_gains(banked, acc)
+	_fill(result_cols[0], gains)
+	_fill(result_cols[1], [["Damage dealt", FightText.damage(f)], ["Final build", FightText.final_build(f)]])
 
 
-static func _more_damage(a: Array, b: Array) -> bool:
-	var x: float = a[0]
-	var y: float = b[0]
-	return x > y
+## The Jade the run would bank now (game.js jadeReward), or the fight's own count with no run start.
+func jade_shown(f: Fight) -> float:
+	if f.asc != null and f.asc.began and trial_jade >= 0.0:
+		return trial_jade
+	if run_start.is_empty():
+		return floorf(f.jade)
+	var h: FightHero = f.heroes[0]
+	return RunBank.jade_now(run_start, f.stage_index, f.peril, f.jade, h.stats.get_stat("jade_find"), f.master_fell)
 
 
 func hide_result() -> void:
@@ -591,17 +652,18 @@ func update(f: Fight, real_dt: float) -> void:
 		extra.append("Borrowed Steel %.0fs" % f.terrain.steel_t)
 	if f.terrain.mind_t > 0.0:
 		extra.append("Clear Mind %.0fs" % f.terrain.mind_t)
-	if f.vows != null:
-		extra.append("Vows %d" % roundi(f.vows.pts))
-	var climb: String = ascent_text(f)
-	if climb != "":
-		extra.append(climb)
 	extra_label.text = "   ".join(extra)
-	time_label.text = clock_text(f.time())
-	kills_label.text = "Kills %d" % f.kills
+	var c: Dictionary = FightText.clock(f)
+	time_label.text = str(c["timer"])
+	wave_label.text = str(c["wave"])
+	wave_label.modulate = Color(1.0, 0.55, 0.45) if c["final"] == true else Color(0.92, 0.88, 0.75)
+	peril_label.text = "TRIBULATION %d" % f.peril if f.peril > 0 else ""
+	kills_label.text = "%d slain" % f.kills
 	var until: float = f.master_at() - f.time()
-	next_label.text = ("Master in " + clock_text(until)) if f.master == null and until > 0.0 and until < INF else ""
-	jade_label.text = "Jade %d" % floori(f.jade)
+	next_label.text = ("Master in " + clock_text(until)) if f.master == null and until > 0.0 and until < INF and (f.asc == null or f.asc.phase == "") else ""
+	jade_label.text = "◆ %d" % int(jade_shown(f))
+	chips_label.text = FightText.chips(f, run_start, purse)
+	build_label.text = FightText.build_bar(f)
 	var full: int = int(h.stats.get_stat("dash_charges"))
 	var marks: String = ""
 	for i: int in full:

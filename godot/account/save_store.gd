@@ -41,6 +41,8 @@ var held: String = ""
 var notes: PackedStringArray = PackedStringArray()
 ## Where replace_with kept the save it replaced ("" when there was none).
 var backup_path: String = ""
+## The rank gifts load_account paid (Ranks.settle notes), for the lobby's notice; the lobby empties it once shown.
+var rank_notes: Array = []
 
 
 func _init(dir: String = "user://", read_only: bool = false) -> void:
@@ -109,6 +111,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	AccountArsenal.keep(acc, stored)
 	var settled: AccountActions.Result = AccountActions.rank_settle(acc, ctx, 0)
 	acc = settled.account
+	rank_notes = settled.value as Array if settled.value is Array else []
 	if settled.writes > 0:
 		write(acc, ctx, settled.writes)
 	return acc
@@ -186,6 +189,16 @@ func _write_text(text: String) -> bool:
 		notes.append("could not move %s over %s: not saved" % [tmp, path()])
 		return false
 	return true
+
+
+## Whether replace_with would keep a copy of the save it replaces (there is a save of this store's own to keep).
+func keeps_copy() -> bool:
+	return FileAccess.file_exists(path())
+
+
+## The text of a copy the store kept (a backup_path), "" when it is gone. Reads only.
+func kept_text(at: String) -> String:
+	return FileAccess.get_file_as_string(at) if at != "" and FileAccess.file_exists(at) else ""
 
 
 ## The stored text of the save (what an export of a held save carries byte for byte), "" when there is none.
