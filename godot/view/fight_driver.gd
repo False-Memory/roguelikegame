@@ -19,6 +19,9 @@ var fight: Fight
 var frame_events: Array[Dictionary] = []
 var steps_run: int = 0
 var slow_frames: int = 0
+## Real time spent inside fight.step(), in microseconds: the sum and the longest one (read by WebProbe).
+var step_us: int = 0
+var step_us_max: int = 0
 var _acc: int = HALF_STEP
 var _dash: bool = false
 
@@ -62,7 +65,12 @@ func advance(usec: int, mx: float, my: float) -> int:
 		if _dash:
 			_dash = false
 			fight.dash(0)
+		var t0: int = Time.get_ticks_usec()
 		fight.step()
+		var took: int = Time.get_ticks_usec() - t0
+		step_us += took
+		if took > step_us_max:
+			step_us_max = took
 		frame_events.append_array(fight.events)
 		n += 1
 		steps_run += 1
