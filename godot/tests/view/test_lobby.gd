@@ -626,3 +626,41 @@ func test_bulk_salvage_keeps_locked() -> void:
 	ok(AccountGear.item_by_id(m.account, ids[2]).is_empty(), "the Rare item is gone")
 	ok(not AccountGear.item_by_id(m.account, ids[3]).is_empty(), "finer ones are kept")
 	_done(m, dir)
+
+
+# ---------------------------------------------------------------- Vows and the Ascent
+
+func _extra_button(l: Lobby, prefix: String) -> Button:
+	return l._find(l.dialog_extra, prefix)
+
+
+func test_vows_dialog_and_ascent_info() -> void:
+	var low: GameMain = _main(_fresh())
+	var ll: Lobby = low.menu
+	_press(ll.find_button("誓 Vows: reach"), "the Vows chip before rank 9")
+	ok(ll.dialog_open() and ll.dialog_body.text.contains("Vows open at rank 9"), "the dialog says where Vows open")
+	ll.close_dialog()
+	_press(ll.find_button("登 Ascent: reach"), "the Ascent chip before Summit Seeker")
+	ok(ll.dialog_body.text.contains("Summit Seeker"), "the dialog says where the Ascent opens")
+	_done(low)
+	var acc: Dictionary = _fresh()
+	acc["fame"] = 2000000.0
+	(acc["peril"] as Array)[0] = 1.0
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_press(l.find_button("誓 Vows ·"), "the Vows chip")
+	eq(l.dialog_title.text, "Vows", "the Vows dialog")
+	ok(l.dialog_body.text.begins_with("0 of "), "no points yet")
+	var first: String = (AccountContent.shared().vow_defs[0] as Dictionary)["id"]
+	var want: AccountActions.Result = Vows.vow_step(m.account, _ctx(), l.hero, first, 1.0)
+	_press(_extra_button(l, "+"), "raise the first vow")
+	eq(_text(m.account), _text(want.account), "the account is as vow_step() makes it")
+	ok(l.dialog_open() and not l.dialog_body.text.begins_with("0 of "), "the dialog shows the points")
+	ok(l.find_button("誓 Vows ·").text.contains("pts"), "the chip too")
+	_press(_extra_button(l, "Clear all"), "Clear all")
+	eq((m.account["vows"] as Dictionary)["on"], {}, "every vow unsworn")
+	l.close_dialog()
+	_press(l.find_button("登 Ascent ·"), "the Ascent chip")
+	eq(l.dialog_title.text, "The Ascent", "the Ascent's dialog")
+	ok(l.dialog_body.text.contains("none yet"), "no climb yet")
+	_done(m)

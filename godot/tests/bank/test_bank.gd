@@ -73,8 +73,14 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 		"bank":
 			var run: Dictionary = (arg as Dictionary).duplicate(true)
 			var hero: int = _num(run["hero"])
-			RunBank.fill(run, RunBank.start(acc, hero))
+			RunBank.fill(run, RunBank.start(acc, hero, _num(run["stage"])))
+			if run.has("asc"):
+				run["ascent"] = run["asc"]
 			return RunBank.bank(acc, ctx, run)
+		"vow_step":
+			return Vows.vow_step(acc, ctx, _num(arg), str(s[2]), AccountNum.f(s[3]))
+		"vow_clear":
+			return Vows.vow_clear(acc, ctx)
 	ok(false, "unknown step " + kind)
 	return AccountActions._no(acc, "unknown")
 
@@ -223,7 +229,7 @@ func test_c_save_store() -> void:
 func test_e_run_summary() -> void:
 	var acc: Dictionary = SaveClean.new().fresh()
 	AccountArsenal.keep(acc, false)
-	var st: Dictionary = RunBank.start(acc, 0)
+	var st: Dictionary = RunBank.start(acc, 0, 0)
 	var f: Fight = Fight.new(5, 0, 0, HeroBuild.fight_mods(st["p"] as Dictionary), [], 0, 1)
 	for i: int in 600:
 		f.step()

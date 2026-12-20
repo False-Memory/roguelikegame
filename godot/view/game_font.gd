@@ -7,7 +7,7 @@ extends RefCounted
 const PATH: String = "res://fonts/noto_sans_sc_game.ttf"
 
 ## Marks in the shared content (taken from the JavaScript game) that neither font has, and what is drawn instead.
-const SUBS: Dictionary = {"◈": "◇", "✦": "★", "✕": "×"}
+const SUBS: Dictionary = {"◈": "◇", "✦": "★", "✕": "×", "▸": "→"}
 
 static var _noto: Font = null
 

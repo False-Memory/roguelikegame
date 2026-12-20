@@ -90,6 +90,11 @@ var seen: PackedStringArray = PackedStringArray()
 var events: Array[Dictionary] = []
 ## The stage's solids and breakables (Terrain). Tests of an empty field call terrain.set_on(false) before the first step.
 var terrain: Terrain
+## The Vows in force (FightVows; null without: set_vows), the Ascent (FightAscent; null unless its rank was reached:
+## ascent_rules), and whether a master has fallen this run (the Vows' rewards and the Ascent read it).
+var vows: FightVows = null
+var asc: FightAscent = null
+var master_fell: bool = false
 
 var _hz: float = 60.0
 var _alive: int = 0
@@ -208,6 +213,60 @@ func account_arts(hero_i: int, level: int, keep: PackedStringArray, learned: Pac
 	a.learned = learned
 
 
+## vows.js 'prestart': the Vows in force (deg: {id: degree}, pts: their points; Vows.apply_start on the account
+## made their run tunes and hero changes already). Called once, right after the fight is made and before its first
+## step; nothing when deg is empty.
+func set_vows(deg: Dictionary, pts: float) -> void:
+	if deg.is_empty():
+		return
+	vows = FightVows.new(self, deg, pts)
+
+
+## The Ascent for this fight, with the account's rank perks (ranks.js rankPerk): open (rank 8: the climb is offered
+## when the master falls), gifts at a rest, the rest's heal, a gift before floor 1, a revive once per climb. Called
+## once before the first step; a fight without it ends when the master falls.
+func ascent_rules(open: bool, gifts: float, rest_heal: float, start_gift: bool, life: bool) -> void:
+	asc = FightAscent.new(self)
+	asc.open = open
+	asc.gifts_n = gifts
+	asc.rest_heal = rest_heal
+	asc.start_gift = start_gift
+	asc.life_perk = life
+
+
+## The Ascent's buttons at the summit and the rests: "bank", "ascend", "descend" (FightAscent.act).
+func ascent_act(what: String) -> bool:
+	return asc != null and asc.act(self, what)
+
+
+## Moves the master's arrival (Burning Incense; the Ascent: never).
+func set_master_at(t: float) -> void:
+	_master_at = t
+
+
+## The field cleared for the Ascent (ascClearField): every foe leaves, the foes' attacks and storms end, and the
+## next foes, elite and storm wait at least spawn_wait, elite_wait and storm_wait seconds.
+func clear_field(spawn_wait: float, elite_wait: float, storm_wait: float) -> void:
+	for e: Foe in foes:
+		if not e.dead:
+			vanish(e)
+	for a: Attack in attacks:
+		a.ended = true
+	var t: float = time()
+	_spawn_in = maxf(_spawn_in, spawn_wait)
+	_next_elite = maxf(_next_elite, t + elite_wait)
+	storm_next = maxf(storm_next, t + storm_wait)
+
+
+## The run ends as a win now (the Ascent's bank or descent, or a fall after the master fell): the master's loot.
+func end_won() -> void:
+	if result != "":
+		return
+	result = "won"
+	_emit("won")
+	Loot.win(self)
+
+
 func time() -> float:
 	return float(steps) / _hz
 
@@ -290,6 +349,12 @@ func pick(hero_i: int, i: int) -> bool:
 		return false
 	var card: Dictionary = h.hand[i]
 	h.hand = []
+	if str(card["kind"]) == "ascent":
+		_emit("picked", null, h, 0.0, str(card["id"]))
+		return asc != null and asc.act(self, str(card["act"]))
+	if str(card["kind"]) == "gift":
+		_emit("picked", null, h, 0.0, str(card["id"]))
+		return asc != null and asc.pick_gift(self, h, card)
 	if str(card["kind"]) == "blessing":
 		var blessed: bool = StageEvents.bless(self, h, str(card["boon"]))
 		_emit("picked", null, h, 0.0, str(card["id"]))
@@ -303,7 +368,7 @@ func pick(hero_i: int, i: int) -> bool:
 ## A whole new hand, for one reroll.
 func reroll(hero_i: int) -> bool:
 	var h: FightHero = heroes[hero_i]
-	if h.hand.is_empty() or h.rerolls <= 0 or str(h.hand[0]["kind"]) == "blessing":
+	if h.hand.is_empty() or h.rerolls <= 0 or ["blessing", "ascent", "gift"].has(str(h.hand[0]["kind"])):
 		return false
 	h.rerolls -= 1
 	offer(hero_i)
@@ -389,16 +454,26 @@ func step() -> void:
 	_step_attacks()
 	Arms.step(self)
 	_sweep()
+	# The win gate (the Ascent) may keep the run going past the master; the victory is banked when the run ends.
+	if master != null and master.dead and not master.gone and asc != null and asc.gate(self, master):
+		if master != null and master.dead:
+			master = null
 	if master != null and master.dead and not master.gone:
-		result = "won"
-		_emit("won")
-		Loot.win(self)
+		end_won()
 	elif not _any_hero_alive():
-		result = "lost"
-		_emit("lost")
+		# A fall after the master fell is still a won trial.
+		if asc != null and asc.began:
+			end_won()
+		else:
+			result = "lost"
+			_emit("lost")
 	else:
 		Loot.collect(self)
 		Loot.check_levels(self)
+		if vows != null:
+			vows.tick(self, t)
+		if asc != null and asc.phase != "":
+			asc.tick(self, t)
 
 
 # ---------- damage ----------
@@ -527,6 +602,8 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 	e.hp = minf(0.0, e.hp)
 	_alive -= 1
 	kills += 1
+	if e.boss:
+		master_fell = true
 	Loot.on_kill(self, e, by)
 	if by != null:
 		Afflict.on_kill(self, by, e, crit)
@@ -591,6 +668,8 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	_emit("spawn", e)
 	if elite:
 		_emit("elite", e)
+		if vows != null:
+			vows.on_elite(self, e)
 	return e
 
 
@@ -636,6 +715,8 @@ func _direct(t: float) -> void:
 		master = spawn("master", false, 0.0)
 		if master != null:
 			Storms.on_master(self, t)
+			if vows != null:
+				vows.on_master(master)
 			_emit("master", master)
 	# An elite never arrives while an event is announced, so the two announcements do not collide.
 	if master == null and t >= _next_elite and not StageEvents.warning(self):

@@ -47,6 +47,9 @@ var storms: Dictionary = {}
 var events: Dictionary = {}
 ## The terrain's numbers and each stage's solids and breakables (terrain.json; Terrain reads it).
 var terrain: Dictionary = {}
+## The Vows' and the Ascent's fight numbers and texts (vows.json, ascent.json; FightVows and FightAscent read them).
+var vows: Dictionary = {}
+var ascent: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -242,6 +245,12 @@ func _load(dir: String) -> void:
 	var tr: Variant = _read("terrain.json")
 	if tr is Dictionary:
 		terrain = tr
+	var vw: Variant = _read("vows.json")
+	if vw is Dictionary:
+		vows = vw
+	var asc: Variant = _read("ascent.json")
+	if asc is Dictionary:
+		ascent = asc
 	var wp: Variant = _read("weapons.json")
 	if wp is Dictionary:
 		weapons = wp

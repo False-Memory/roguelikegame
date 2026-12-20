@@ -10,6 +10,10 @@ var ev: bool = false
 ## Which drop table it rolls when it dies (data/fight/loot.json): "elite" for an elite, else its kind's name. Vows
 ## and the Ascent change it later.
 var loot: String = ""
+## A name the view shows over it ("" for none): a Vow's hunter, the Ascent's echoes. look: the hero whose rival
+## figure it wears (-1: its kind's own), and for an echo of a master, which stage's master.
+var name: String = ""
+var look: int = -1
 var x: float = 0.0
 var y: float = 0.0
 var r: float = 0.0

@@ -188,6 +188,8 @@ static func _fire(f: Fight, s: StageEvent) -> void:
 			if s.rival != null:
 				s.rival.ev = true
 				s.rival.elite = true
+				if f.vows != null:
+					f.vows.on_rival(s.rival)
 	f._emit("event_begin", null, null, 0.0, s.id)
 	f.terrain.free_spot(s)
 

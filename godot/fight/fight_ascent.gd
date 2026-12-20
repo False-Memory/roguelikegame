@@ -1,0 +1,469 @@
+class_name FightAscent
+extends RefCounted
+## The Ascent (ascent.js), the endless climb after a trial's master falls, as the fight runs it. Only a fight whose
+## account has the rank for it (Fight.ascent_rules) has one. The master's fall goes through gate(): the trial is
+## sealed and, after an interlude, the hero is offered the summit (a choice of kind "summit": bank the trial, or
+## ascend). Each floor is a wave (wave seconds) and a guardian: Gate Wardens, echoes of rival duelists or the echo of
+## a master, in turn. A floor cleared pays a share of the trial's reward into the purse (recorded in pay; the
+## account pays it, account/run_bank.gd) and gives loot; then a rest offers gifts (a choice of kind "gift") or a
+## descent (Fight.ascent_act "descend"). The climb ends when the hero falls (a win that keeps part of the purse),
+## descends or banks at the summit. Floors raise the world's foe health, damage, speed, numbers, elites and storms.
+## Gifts are dealt when the rest opens, from the fight's stream; the Spirit of the Peak draws its blessing then.
+## Numbers and texts: data/fight/ascent.json.
+
+## "" until the master falls; then interlude, summit, wave, guardian, cleared, rest.
+var phase: String = ""
+## The rank perks: the Ascent is open, gifts per rest, the rest's heal, a gift before floor 1, a revive once.
+var open: bool = false
+var gifts_n: float = 3.0
+var rest_heal: float = 0.0
+var start_gift: bool = false
+var life_perk: bool = false
+## The trial's master fell and the gate opened (the trial is sealed); the climb began at the summit.
+var began: bool = false
+var on: bool = false
+## The trial as the master fell: {kills, elites, jade (the win's included), time}.
+var sealed: Dictionary = {}
+## The floor reached, the last floor cleared, the phase's clock.
+var n: int = 0
+var cleared: int = 0
+var t: float = 0.0
+## The guardians of the floor (Gate Wardens, echoes) and the master's echo.
+var guards: Array[Foe] = []
+var echo: Foe = null
+## Times each gift was taken; the Jade Abacus's and Chronicle Seal's bonus shares; the floor Borrowed Breath was
+## last taken on; the rest is the first one (before floor 1: no descent); the revive perk was used; descended.
+var picks: Dictionary = {}
+var bonus_j: float = 0.0
+var bonus_f: float = 0.0
+var breath_at: int = -9
+var first_rest: bool = false
+var life_used: bool = false
+var descended: bool = false
+## Per floor cleared: [floor, bonus_j, bonus_f] as it was cleared (the purse is paid from it).
+var pay: Array = []
+## The hero's Jade find and hero experience factor at the summit (the trial's reward is fixed there).
+var jade_find: float = 0.0
+var hero_xp_mul: float = 1.0
+## The gifts on offer at the rest (cards).
+var offer: Array[Dictionary] = []
+## The world changes made by the floor now: world stat -> factor.
+var _tune: Dictionary = {}
+var _g: Dictionary = {}
+
+
+func _init(f: Fight) -> void:
+	_g = f.data.ascent
+
+
+func _n(key: String) -> float:
+	return FightData.num(_g, key)
+
+
+func _text(key: String) -> String:
+	return str(_g[key])
+
+
+func _vow(f: Fight, id: String) -> int:
+	return f.vows.degree(id) if f.vows != null else 0
+
+
+## What the bank reads of the climb (the run summary's "ascent", account/run_bank.gd).
+func record() -> Dictionary:
+	return {"cleared": float(cleared), "at": float(n), "descended": descended, "pay": pay.duplicate(true),
+		"jade_find": jade_find, "hero_xp_mul": hero_xp_mul}
+
+
+## How often a gift was taken this climb.
+func picked(id: String) -> int:
+	var k: int = picks.get(id, 0)
+	return k
+
+
+## The world factors of floor k (ascTuneAt): foe health, damage and the master's by powers, the rest by steps up
+## to a cap.
+func tune_at(k: int) -> Dictionary:
+	var out: Dictionary = {}
+	var rules: Dictionary = _g["tune"]
+	for stat: Variant in rules:
+		var r: Dictionary = rules[stat]
+		if r.has("pow"):
+			out[stat] = Fight._power(FightData.num(r, "pow"), k)
+		else:
+			out[stat] = minf(FightData.num(r, "max"), 1.0 + FightData.num(r, "step") * k)
+	return out
+
+
+## runWinGate: a fallen master (or echo). Returns true when the run goes on.
+func gate(f: Fight, fallen: Foe) -> bool:
+	if phase != "":
+		if phase == "guardian" and fallen == echo:
+			_floor_clear(f)
+		return true
+	if not open:
+		return false
+	_begin(f)
+	return true
+
+
+func _begin(f: Fight) -> void:
+	phase = "interlude"
+	t = _n("interlude")
+	began = true
+	f.set_master_at(INF)
+	sealed = {"kills": float(f.kills), "elites": float(f.elites), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
+		"time": f.time(), "loot_n": float(f.loot.size())}
+	StageEvents.wind_up(f)
+	_clear(f)
+	for h: FightHero in f.heroes:
+		h.inv = maxf(h.inv, _n("inv_begin"))
+
+
+func _clear(f: Fight) -> void:
+	f.clear_field(_n("calm_spawn"), _n("calm_elite"), _n("calm_storm"))
+
+
+# The hero's choices are all made (the JavaScript game's state 'running').
+static func _free(f: Fight) -> bool:
+	var h: FightHero = f.heroes[0]
+	return h.choices.is_empty() and h.hand.is_empty()
+
+
+## After the step's own work and the Vows' (the 'tick' listener).
+func tick(f: Fight, _now: float) -> void:
+	match phase:
+		"interlude":
+			t -= f.dt
+			if t <= 0.0 and _free(f):
+				_clear(f)
+				_summit(f)
+		"wave":
+			t += f.dt
+			if t >= _n("wave"):
+				_guardian(f)
+		"guardian":
+			if not guards.is_empty():
+				var left: int = 0
+				for e: Foe in guards:
+					if not e.dead:
+						left += 1
+				if left == 0:
+					_floor_clear(f)
+		"cleared":
+			t -= f.dt
+			if t <= 0.0 and _free(f):
+				_clear(f)
+				_rest(f, false)
+
+
+func _summit(f: Fight) -> void:
+	phase = "summit"
+	var h: FightHero = f.heroes[0]
+	h.choices.append({"kind": "summit", "title": "The master has fallen", "kicker": "The summit path opens",
+		"hand": [{"id": "asc-bank", "kind": "ascent", "act": "bank"}, {"id": "asc-ascend", "kind": "ascent", "act": "ascend"}]})
+
+
+## ascGo: the climb begins (the trial's reward is fixed now; qi is worth less from here).
+func _go(f: Fight) -> void:
+	var h: FightHero = f.heroes[0]
+	jade_find = h.stats.get_stat("jade_find")
+	var hxm: float = h.stats.get_stat("hero_xp_mul")
+	hero_xp_mul = hxm if hxm != 0.0 and not is_nan(hxm) else 1.0
+	on = true
+	f.world.apply([["qi", "*", _n("qi_climb")]], "ascent")
+	if start_gift:
+		_rest(f, true)
+	else:
+		_next_floor(f)
+
+
+func _next_floor(f: Fight) -> void:
+	n += 1
+	var tn: Dictionary = tune_at(n)
+	for stat: Variant in tn:
+		var was: float = _tune.get(stat, 1.0)
+		var now: float = tn[stat]
+		f.world.apply([[stat, "/", was], [stat, "*", now]], "ascent")
+		_tune[stat] = tn[stat]
+	phase = "wave"
+	t = 0.0
+	guards = []
+	echo = null
+	f.ev_slots = PackedFloat64Array([f.time() + _n("event_after")])
+	var all_seen: bool = true
+	for id: Variant in f.data.events["defs"]:
+		if not f.ev_seen.has(id):
+			all_seen = false
+	if all_seen:
+		f.ev_seen = {}
+	var texts: Array = _g["floor_texts"]
+	@warning_ignore("integer_division")
+	StageEvents.announce(f, str(texts[(n - 1) % 3]).replace("{n}", str(n)))
+
+
+func _guardian(f: Fight) -> void:
+	var g: int = (n - 1) % 3
+	StageEvents.wind_up(f)
+	phase = "guardian"
+	guards = []
+	var h: FightHero = f.heroes[0]
+	if g == 0:
+		@warning_ignore("integer_division")
+		var count: int = mini(int(_n("wardens_most")), int(_n("wardens_least")) + n / int(_n("wardens_per")))
+		var off: float = f.rng.next() * TAU
+		f.make_room(count)
+		var away: float = _n("wardens_away")
+		for i: int in count:
+			var a: float = off + float(i) / count * TAU
+			var e: Foe = f.spawn("guard", true, NAN, false, h.x + DetMathV8.cos_v8(a) * away, h.y + DetMathV8.sin_v8(a) * away)
+			if e == null:
+				continue
+			e.max_hp = e.max_hp * _n("guard_hp")
+			e.hp = e.max_hp
+			e.ev = true
+			if i < count - 1:
+				e.loot = "guard"
+			guards.append(e)
+		StageEvents.announce(f, _text("wardens_text"))
+	elif g == 1:
+		var count: int = int(_n("echoes_more")) if n >= int(_n("echoes_from")) else int(_n("echoes"))
+		var pool: Array[Dictionary] = []
+		for v: Variant in f.data.events["rivals"]:
+			var r: Dictionary = v
+			if int(FightData.num(r, "hero")) != h.index:
+				pool.append(r)
+		var off: float = f.rng.next() * TAU
+		f.make_room(count)
+		var away: float = _n("echoes_away")
+		var i: int = 0
+		while i < count and not pool.is_empty():
+			var who: Dictionary = pool.pop_at(int(f.rng.next() * pool.size()))
+			var a: float = off + float(i) / count * TAU
+			var e: Foe = f.spawn("rival", false, NAN, false, h.x + DetMathV8.cos_v8(a) * away, h.y + DetMathV8.sin_v8(a) * away)
+			if e != null:
+				e.ev = true
+				e.elite = true
+				e.name = _text("echo_name").replace("{name}", str(who["name"]))
+				e.look = int(FightData.num(who, "hero"))
+				e.phase = Foe.Duel.CHASE
+				e.phase_t = _n("echo_chase") + i * _n("echo_chase_step")
+				e.max_hp = e.max_hp * _n("guard_hp")
+				e.hp = e.max_hp
+				if i > 0:
+					e.loot = "guard"
+				guards.append(e)
+			i += 1
+		StageEvents.announce(f, _text("echoes_text"))
+	else:
+		var masters: Array[Dictionary] = f.data.masters
+		@warning_ignore("integer_division")
+		var which: int = (f.stage_index + n / 3) % masters.size()
+		var spec: Dictionary = masters[which]
+		f.make_room(3)
+		var e: Foe = f.spawn("master", false, f.rng.next() * TAU)
+		if e != null:
+			e.spec = spec.duplicate()
+			e.name = _text("echo_name").replace("{name}", str(spec["name"]))
+			e.look = which
+			e.charge = _n("master_charge")
+			e.cast = FightData.num(spec, "every") * _n("master_cast")
+			e.wind = 0.0
+			echo = e
+			f.master = e
+			f.storm_next = f.time() + _n("master_storm")
+			if n >= int(_n("master_guards_from")):
+				var turn: float = _n("master_guards_turn")
+				var away: float = _n("master_guards_away")
+				for a: float in [-turn, turn]:
+					var g2: Foe = f.spawn("guard", true, NAN, false, e.x + DetMathV8.cos_v8(a) * away, e.y + DetMathV8.sin_v8(a) * away)
+					if g2 != null:
+						g2.ev = true
+						g2.loot = "guard"
+			StageEvents.announce(f, _text("echo_text").replace("{name}", str(spec["name"])))
+			if f.vows != null:
+				f.vows.on_master(e)
+	# A guardian the foe cap could not place comes back on the next step.
+	if (g < 2 and guards.is_empty()) or (g == 2 and echo == null):
+		phase = "wave"
+		t = _n("retry_at")
+
+
+func _floor_clear(f: Fight) -> void:
+	cleared = n
+	phase = "cleared"
+	t = _n("cleared")
+	guards = []
+	echo = null
+	_clear(f)
+	for o: Drop in f.drops:
+		o.pull = true
+	var h: FightHero = f.heroes[0]
+	h.inv = maxf(h.inv, _n("inv_clear"))
+	f.heal(h, h.stats.get_stat("max") * maxf(_n("rest_heal_least"), rest_heal))
+	@warning_ignore("integer_division")
+	var tier: float = float(Loot.tier(f)) + minf(_n("item_tier_most"), float(n / 2))
+	f.loot.append({"type": "gear", "tier": tier, "luck": h.stats.get_stat("luck"),
+		"min": _n("item_min_high") if n >= int(_n("item_luck_from")) else _n("item_min")})
+	@warning_ignore("integer_division")
+	f.loot.append({"type": "shard", "n": _n("shards") + float(n / int(_n("shards_per"))), "own": true})
+	f.stones += int(_n("stones")) + int(_n("stones_per")) * n
+	if n % int(_n("page_every")) == 0:
+		f.loot.append({"type": "page"})
+	pay.append([float(n), bonus_j, bonus_f])
+	StageEvents.announce(f, _text("cleared_text").replace("{n}", str(n)))
+
+
+func _rest(f: Fight, first: bool) -> void:
+	phase = "rest"
+	first_rest = first
+	var h: FightHero = f.heroes[0]
+	if not first and not life_used and life_perk and _vow(f, "breath") == 0:
+		life_used = true
+		h.lives += 1
+		StageEvents.announce(f, _text("life_text"))
+	offer = _deal(f)
+	var hand: Array = []
+	for c: Dictionary in offer:
+		hand.append(c)
+	h.choices.append({"kind": "gift", "title": "The climb begins" if first else "Floor %d cleared" % n,
+		"kicker": "A gift for the climb" if first else "Ascent", "hand": hand, "first": first})
+
+
+func _ok(f: Fight, id: String) -> bool:
+	var h: FightHero = f.heroes[0]
+	match id:
+		"spring":
+			return f.world.get_stat("heal") > 0.0 and _vow(f, "bowl") < 2
+		"breath":
+			return h.lives <= 0 and n - breath_at >= int(_n("breath_gap")) and _vow(f, "breath") == 0
+		"wind":
+			return h.stats.get_stat("dash_charges") > 0.0 and _vow(f, "pond") < 2
+	return true
+
+
+## ascDeal: gifts taken fewer than 3 times whose condition holds, at random, filled up from the gifts always on
+## offer; the Spirit of the Peak draws its shrine blessing now.
+func _deal(f: Fight) -> Array[Dictionary]:
+	var all: Array = _g["gifts"]
+	var pool: Array[String] = []
+	for v: Variant in all:
+		var id: String = (v as Dictionary)["id"]
+		if picked(id) < int(_n("gift_picks")) and _ok(f, id):
+			pool.append(id)
+	var count: float = gifts_n if gifts_n != 0.0 and not is_nan(gifts_n) else _n("gifts_least")
+	var want: int = int(maxf(_n("gifts_least"), minf(_n("gifts_most"), count)))
+	var out: Array[String] = []
+	while out.size() < want and not pool.is_empty():
+		out.append(pool.pop_at(int(f.rng.next() * pool.size())))
+	var more: Array[String] = []
+	var always: Array = _g["always"]
+	for v: Variant in all:
+		var id: String = (v as Dictionary)["id"]
+		if always.has(id) and not out.has(id):
+			more.append(id)
+	while out.size() < want and not more.is_empty():
+		out.append(more.pop_at(int(f.rng.next() * more.size())))
+	var cards: Array[Dictionary] = []
+	for id: String in out:
+		var card: Dictionary = {"id": "asc-" + id, "kind": "gift", "gift": id, "boon": ""}
+		if id == "peak":
+			var b: Array[Dictionary] = StageEvents.blessings(f, 1)
+			if not b.is_empty():
+				card["boon"] = b[0]["boon"]
+		cards.append(card)
+	return cards
+
+
+func _gift_def(id: String) -> Dictionary:
+	for v: Variant in _g["gifts"]:
+		if str((v as Dictionary)["id"]) == id:
+			return v
+	return {}
+
+
+## A gift picked at the rest: its stat changes, then what it does beyond them; then the next floor.
+func pick_gift(f: Fight, h: FightHero, card: Dictionary) -> bool:
+	if phase != "rest":
+		return false
+	var id: String = card["gift"]
+	var def: Dictionary = _gift_def(id)
+	var src: String = "ascent:" + id
+	if def.has("mods"):
+		h.stats.apply(def["mods"] as Array, src)
+	match id:
+		"spring":
+			h.hp = h.stats.get_stat("max")
+		"breath":
+			h.lives += 1
+			breath_at = n
+		"leaf":
+			for i: int in int(_n("leaf_levels")):
+				Loot.level_up(f, h)
+		"peak":
+			var boon: String = card["boon"]
+			if boon != "":
+				StageEvents.bless(f, h, boon)
+		"iron":
+			f.heal(h, _n("iron_heal"))
+		"wind":
+			if picked(id) == 0:
+				h.stats.apply(def["first"] as Array, "ascent:wind first pick")
+				h.charges += 1
+		"abacus":
+			bonus_j += _n("abacus")
+		"seal":
+			bonus_f += _n("seal")
+		"wheel":
+			h.rerolls += int(_n("wheel_rerolls"))
+			h.banishes += int(_n("wheel_banishes"))
+	picks[id] = picked(id) + 1
+	offer = []
+	_next_floor(f)
+	return true
+
+
+## The summit's and the rest's own buttons: "bank" (at the summit: end as an ordinary victory), "ascend" (at the
+## summit), "descend" (at a rest after a floor: end and keep the whole purse). Returns whether it was done.
+func act(f: Fight, what: String) -> bool:
+	if f.result != "":
+		return false
+	match what:
+		"bank":
+			if phase != "summit":
+				return false
+			_drop_choice(f)
+			_finish(f, false)
+		"ascend":
+			if phase != "summit":
+				return false
+			_drop_choice(f)
+			_go(f)
+		"descend":
+			if phase != "rest" or first_rest:
+				return false
+			_drop_choice(f)
+			_finish(f, true)
+		_:
+			return false
+	return true
+
+
+# The summit's or the rest's choice is answered (by a card or by a button): its hand, or its choice still waiting
+# in the queue, goes.
+func _drop_choice(f: Fight) -> void:
+	var h: FightHero = f.heroes[0]
+	if not h.hand.is_empty() and ["ascent", "gift"].has(str(h.hand[0]["kind"])):
+		h.hand = []
+	for i: int in range(h.choices.size() - 1, -1, -1):
+		if ["summit", "gift"].has(str(h.choices[i]["kind"])):
+			h.choices.remove_at(i)
+
+
+func _finish(f: Fight, descend: bool) -> void:
+	if descend:
+		descended = true
+	phase = ""
+	var h: FightHero = f.heroes[0]
+	h.hand = []
+	h.choices.clear()
+	f.end_won()

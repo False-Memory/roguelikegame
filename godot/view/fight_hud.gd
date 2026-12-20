@@ -9,6 +9,7 @@ extends CanvasLayer
 signal card_clicked(i: int)
 signal reroll_clicked
 signal banish_clicked
+signal descend_clicked
 signal resume_clicked
 signal restart_clicked
 signal menu_clicked
@@ -46,6 +47,7 @@ var card_kinds: Array[Label] = []
 var card_descs: Array[Label] = []
 var reroll_button: Button
 var banish_button: Button
+var descend_button: Button
 var cards_hint: Label
 var pause_panel: Control
 var pause_info: Label
@@ -251,6 +253,8 @@ func _build_cards() -> void:
 	reroll_button.pressed.connect(func() -> void: reroll_clicked.emit())
 	banish_button = _button(row, "Banish")
 	banish_button.pressed.connect(func() -> void: banish_clicked.emit())
+	descend_button = _button(row, "Descend (D)")
+	descend_button.pressed.connect(func() -> void: descend_clicked.emit())
 	cards_hint = _label(col, "", 14)
 	cards_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -429,7 +433,44 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 					out["desc"] = str(b.get("desc", ""))
 					if b.has("color"):
 						out["color"] = Color.html(str(b["color"]))
+		"ascent":
+			# The summit (ascent.js ascSummit): bank the trial now, or climb.
+			if str(card.get("act", "")) == "bank":
+				out["kind"] = "End the run"
+				out["name"] = "Bank the trial"
+				out["desc"] = str(f.data.ascent.get("bank_desc", ""))
+				out["color"] = Color(0.95, 0.85, 0.5)
+			else:
+				out["kind"] = "The Ascent"
+				out["name"] = "Ascend"
+				out["desc"] = str(f.data.ascent.get("ascend_desc", ""))
+				out["color"] = Color(0.6, 0.85, 1.0)
+		"gift":
+			var gifts: Array = f.data.ascent.get("gifts", [])
+			for v: Variant in gifts:
+				var g: Dictionary = v
+				if str(g.get("id")) == str(card.get("gift", "")):
+					out["kind"] = "Gift  " + str(g.get("glyph", ""))
+					out["name"] = str(g.get("name", id))
+					var heals: bool = f.world.get_stat("heal") > 0.0
+					out["desc"] = str(g.get("desc" if heals or not g.has("desc_no_heal") else "desc_no_heal", ""))
+					if g.has("color"):
+						out["color"] = Color.html(str(g["color"]))
+			if str(card.get("boon", "")) != "":
+				out["desc"] = str(out["desc"]) + "\n" + str(card_text(f, {"kind": "blessing", "id": id,
+						"boon": card["boon"]})["name"])
 	return out
+
+
+## The Ascent's line on the HUD: the floor and its part, or "" off the climb.
+static func ascent_text(f: Fight) -> String:
+	var a: FightAscent = f.asc
+	if a == null or not a.on:
+		return ""
+	var wave: float = f.data.ascent.get("wave", 0.0)
+	var part: String = {"wave": "wave %.0fs" % maxf(wave - a.t, 0.0),
+		"guardian": "guardian", "cleared": "cleared", "rest": "rest"}.get(a.phase, "")
+	return "Ascent floor %d  ·  %s  ·  %d cleared" % [a.n, part, a.cleared]
 
 
 ## Shows the hand of hero 0 with the choice's title. banishing: the next card chosen is banished.
@@ -438,9 +479,10 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 	cards_panel.visible = true
 	var kind: String = str(c.get("kind", "level"))
 	var titles: Dictionary = f.data.loot.get("choices", {})
-	var tk: Dictionary = titles.get("blessing" if c.has("hand") else kind, {})
+	var climb: bool = kind == "summit" or kind == "gift"
+	var tk: Dictionary = titles.get("blessing" if c.has("hand") and not climb else kind, {})
 	cards_title.text = str(c.get("title", tk.get("title", "Choose")))
-	if c.has("hand"):
+	if c.has("hand") and not climb:
 		cards_title.text = str(tk.get("title", "Spirit Shrine"))
 	cards_kicker.text = str(c.get("kicker", tk.get("kicker", "")))
 	for i: int in card_buttons.size():
@@ -455,7 +497,9 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 		var col: Color = t["color"]
 		card_names[i].modulate = col
 		card_descs[i].text = str(t["desc"])
-	var blessing: bool = not h.hand.is_empty() and str(h.hand[0].get("kind", "")) == "blessing"
+	var blessing: bool = not h.hand.is_empty() and ["blessing", "ascent", "gift"].has(str(h.hand[0].get("kind", "")))
+	# A rest after a floor offers the descent too (not the rest before floor 1).
+	descend_button.visible = kind == "gift" and f.asc != null and f.asc.phase == "rest" and not f.asc.first_rest
 	reroll_button.text = "Reroll (R)  ·  %d left" % h.rerolls
 	reroll_button.disabled = h.rerolls <= 0 or blessing
 	banish_button.text = ("Cancel banish (B)" if banishing else "Banish (B)") + "  ·  %d left" % h.banishes
@@ -547,11 +591,16 @@ func update(f: Fight, real_dt: float) -> void:
 		extra.append("Borrowed Steel %.0fs" % f.terrain.steel_t)
 	if f.terrain.mind_t > 0.0:
 		extra.append("Clear Mind %.0fs" % f.terrain.mind_t)
+	if f.vows != null:
+		extra.append("Vows %d" % roundi(f.vows.pts))
+	var climb: String = ascent_text(f)
+	if climb != "":
+		extra.append(climb)
 	extra_label.text = "   ".join(extra)
 	time_label.text = clock_text(f.time())
 	kills_label.text = "Kills %d" % f.kills
 	var until: float = f.master_at() - f.time()
-	next_label.text = ("Master in " + clock_text(until)) if f.master == null and until > 0.0 else ""
+	next_label.text = ("Master in " + clock_text(until)) if f.master == null and until > 0.0 and until < INF else ""
 	jade_label.text = "Jade %d" % floori(f.jade)
 	var full: int = int(h.stats.get_stat("dash_charges"))
 	var marks: String = ""

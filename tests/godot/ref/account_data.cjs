@@ -44,7 +44,7 @@ const data = {
   old_ranks: J('metaOldRanks.map(([top,price])=>({top,prices:Array.from({length:top},(_,r)=>price(r))}))'),
   keep_arts: J('(()=>{const o={};metaSteps[0](o);return o.arsenal.keep})()'),
   renown_first_paid: J('rankFirstPaid'),
-  vows: J('vowIds.map(id=>({id,pts:vowDefs[id].pts}))'),
+  vows: J('vowIds.map(id=>({id,set:vowDefs[id].set,name:vowDefs[id].name,full:vowFull(id),glyph:vowDefs[id].glyph,deg:vowDefs[id].deg,pts:vowDefs[id].pts}))'),
   tier_mul: J(`Array.from({length:${TIER_TOP}},(_,i)=>tierMul(i+1))`),
   // The manuals (arts.js manualIds, the order nextPage picks from) and each hero's arts and unions in the order of
   // artArsenal (what an unlock rule a row has, and the passives that awaken a union's parts).
@@ -88,7 +88,22 @@ const data = {
     daily: { seed_start: 7, seed_mul: 31, seed_mod: 2147483646, lcg_mul: 16807, lcg_mod: 2147483647, count: 3 },
     // game.js runBank, jadeReward, the page found when every manual is complete (5 Jade).
     bank: { win_fame: 50, elite_fame: 5, jade_stage: 0.25, jade_peril: 0.15, toad: 1.4, elder: 1.1, elder_rank: 6,
-      xp_time: 1.2, xp_kill: 0.3, xp_win: 150, xp_peril: 0.1, peril_max: 10, page_jade: 5 }
+      xp_time: 1.2, xp_kill: 0.3, xp_win: 150, xp_peril: 0.1, peril_max: 10, page_jade: 5, win_jade: 40 },
+    // vows.js: vowBonus (per point: Jade, Renown, hero XP, loot; points counted up to bonus_cap), the ranks that open
+    // each set (vowSetRank), and the 'prestart' changes by vow and degree, in the order vows.js makes them: the run
+    // tunes multiplied (runTune keys) and the hero's stat changes (statApply lists). The suite "bank" banks runs
+    // with vows against vows.js itself, so a change there shows.
+    vows: { bonus: [0.04, 0.04, 0.03, 0.02], bonus_cap: 30, set_rank: [0, 9, 11, 14, 17],
+      tune: { iron: [{ foeHp: 1.25, bossHp: 1.15 }, { foeHp: 1.5, bossHp: 1.3 }, { foeHp: 2, bossHp: 1.5 }],
+        silk: [{ foeDmg: 1.25, bossDmg: 1.25 }, { foeDmg: 1.5, bossDmg: 1.5 }, { foeDmg: 2, bossDmg: 2 }],
+        thunder: [{ storm: 1.6 }, { storm: 2.5 }], swift: [{ foeSpeed: 1.12 }, { foeSpeed: 1.25 }],
+        beggar: [{}, { qi: 0.7 }], bowl: [{ heal: 0.5 }, { heal: 0 }], wrath: [{}, { bossHp: 1.5, bossDmg: 1.25 }],
+        incense: [{ bossHp: 1.25, fame: 1.3, jade: 1.3, heroXp: 1.2 }, { bossHp: 1.5, fame: 1.8, jade: 1.8, heroXp: 1.5 }] },
+      hero: { pond: [[['dashCharges', '+', -1], ['dashCharges', 'max', 1], ['dashCd', '*', 1.5]], [['dashCharges', '=', 0]]],
+        blade: [[['weaponSlots', '+', -1], ['weaponSlots', 'max', 1]], [['weaponSlots', '=', 1], ['startWith', '=', []]]],
+        breath: [[['lives', '=', 0], ['wardCd', '=', 0], ['ward', '=', false]]] } },
+    // ascent.js: ascShare (min(share_max, share_base + share_step * floor)), ascKeep's least, the purse's floors.
+    ascent: { share_base: 0.5, share_step: 0.05, share_max: 1.25, keep_least: 0.5, keep_fallback: 0.5 }
   }
 }
 const text = JSON.stringify(data, null, 1) + '\n'

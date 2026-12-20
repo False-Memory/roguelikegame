@@ -197,8 +197,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    progress?" question. A load keeps the save it replaces as `account.json.before-load-<time>` in place of the
    browser's Undo button, then reads the new save as at start. The suite `view` presses the lobby's buttons and
    keys headless and checks each change against the same action played on a copy, and that refusals write nothing.
-   Waits: setting and clearing Vows (the Vows slice), the Ascent's start and its purse at the bank, zoom and pan
-   on the Meridian Chart, the look of the lobby, an Undo button for a loaded save, the cloud
+   Waits: zoom and pan on the Meridian Chart, the look of the lobby, an Undo button for a loaded save, the cloud
    saves, and a hold
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
    program at a time is assumed). The fight takes buildHero's foe health
@@ -236,7 +235,27 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    load back through the file picker, and the cloud-only hold). That check is not in `tests/all.cjs`, which checks
    the JavaScript game. Not checked on web: pasting a save code with Ctrl+V (the file picker covers loading), the
    clipboard copy, sound (there is none yet), phones and touch.
-8. **The Ascent and the Vows** as director rules and modifiers.
+8. **The Ascent and the Vows** as director rules and modifiers. Done (20 December 2026, branch
+   `godot-vows-ascent`). Account side: the Vows' list and numbers are in `godot/data/account/account.json` (from
+   the JavaScript files by `tests/godot/ref/account_data.cjs`); `account/vows.gd` has the named actions `vow_step`
+   and `vow_clear` (hall.js hallActs.vowStep and vowClear), what is sworn at a run's start (the run tunes, the
+   hero's changes from Still Pond, One Blade and Single Breath, the loss bonus), the bonus when the master falls,
+   and the records and seals at the end. `RunBank.start` gives the fight the hero, the tunes as world changes, the
+   vows and the rank's Ascent perks; `RunBank.bank` pays a climb as game.js and ascent.js do (the sealed trial's
+   Renown, Jade and experience; the purse kept in full on a descent, by the rank's share on a fall; the climb's
+   records). The suite `bank` plays random vow steps and runs with sealed trials and climbs against the real
+   JavaScript files in Node, bit for bit. Fight side: `fight/fight_vows.gd` (Burning Incense, Twin Shadows,
+   Beggar's Road, Wrathful Master, Single Breath, Still Pond II, Night Rain, The Hunted) and `fight/fight_ascent.gd`
+   (the gate when the master falls, the summit, floors with their tunes, Gate Wardens, a Duel of Echoes and the
+   master's echo, the cleared floor's loot and purse share, rests with gifts dealt from the fight's stream, the
+   Spirit of the Peak's blessing drawn when dealt, banking, descending and falling); numbers and texts in
+   `godot/data/fight/vows.json` and `ascent.json`. Tests: `godot/tests/fight/test_vows_ascent.gd` (each vow, the
+   summit, a floor and its rest, descent and fall, echoes, the same seed giving the same climb, and a speed line:
+   measured 1.06 ms a step on floor 3 with six vows, up to 161 foes, on the owner's PC). View: Vows and Ascent chips
+   and dialogs in the Courtyard (`view/lobby/lobby_vows.gd`), the summit and gifts as cards, D to descend at a
+   rest, the vow points and the floor on the HUD; the suite `view` presses them.
+   Waits: the HUD's Ascent clock and purse line, the pause screen's list of vows, the result screen's vow and climb
+   lines, the Records page's Vows bests and seals and Ascent records, the hero page's best floor, and the look.
 
 ## Known shifts from the JavaScript game (allowed, listed so they are chosen and not accidents)
 
@@ -275,9 +294,22 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   at a time is assumed (no "stale" hold).
 - The account's tier multiplier (meta.js tierMul, a `Math.log`) is read from a table the JavaScript engine wrote
   (`tier_mul` in `godot/data/account/account.json`, tiers 1 to 999), so it is bit for bit the browser's.
-- A fight in the test build starts from buildHero and the rank perks; Vows and the Ascent are not applied yet.
-  Closing the program during a run banks nothing, as closing the JavaScript game's page (only an Ascent climb is
-  banked on pagehide there; the Ascent is not ported yet).
+- A fight in the test build starts from buildHero, the rank perks and the sworn Vows. Closing the program during
+  a run banks nothing, as closing the JavaScript game's page, except on the Ascent: a run whose master fell is
+  banked as a fall when the program is asked to close (`GameMain`, NOTIFICATION_WM_CLOSE_REQUEST), as ascent.js
+  banks it on pagehide. A program killed without that request (a crash, the task manager) banks nothing.
+- The Ascent's summit and rests are card choices in the fight's choice queue (kinds "summit" and "gift"), not
+  page dialogs; the descent is a button and the key D beside the gifts. The climb waits for the hero's choices to
+  be made, where the JavaScript game waits for its state 'running'.
+- The hunters of The Hunted (1.25 to the power of those beaten) and the floors' tunes (1.2, 1.1 and 1.15 to the
+  power of the floor) use `Fight._power` (repeated multiplication) instead of `Math.pow`; equal or one rounding
+  apart.
+- A new floor's tune is put on the world as "divide by the last floor's factor, multiply by this one's" (the
+  world's stats are products), where ascent.js sets the run's tune factors directly; equal within a rounding.
+- The purse is paid by the account at the bank from the fight's record of each floor cleared (floor, Jade and
+  Renown bonus picked by then); the Jade-find and experience factors are those of the hero at the summit. The
+  floor's items are made at the bank from the account's stream, as other loot (the shift above).
+- A run left from the pause after its master fell banks as a win (game.js end: `won || run.won`).
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; venom and frost set
   `vuln` (Afflict.vuln); terrain's weapon racks (steel) tune the world's `hero_dmg`.
 - The weapons' shifts are listed at the top of `godot/fight/arms.gd`: no picture randomness (the staff sweep's picture draws one in the JavaScript
