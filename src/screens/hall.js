@@ -124,7 +124,7 @@ function hallBuild(){
  if(hallUi.built)return true
  root.innerHTML=
   '<header class="hall-top">'+
-   '<div class="hall-brand"><img src="assets/icon.png" alt=""><span><strong>Sworn to the End</strong><small class="kicker">Sect Hall</small></span></div>'+
+   '<div class="hall-brand"><img src="assets/icon.png" alt=""><span><strong>Sworn to the End</strong><span class="hall-sub"><small class="kicker">Sect Hall</small><span class="hall-build" data-ref="build"></span></span></span></div>'+
    '<div class="hall-purse">'+
     '<span class="pill hall-jade" data-ref="jade" title="Jade: spend it on the Meridian Chart, ascensions and enhancing"></span>'+
     '<span class="pill hall-stone" data-ref="stones" title="Spirit Stones: enhance equipment"></span>'+
@@ -153,6 +153,21 @@ function hallBuild(){
  return true
 }
 const hallRef=name=>$('#hall [data-ref="'+name+'"]')
+// Formats BUILD (src/shared/build.js) for the Sect Hall badge: {text, title}.
+function hallBuildInfo(){
+ const b=typeof BUILD==='object'&&BUILD?BUILD:null
+ if(!b)return {text:'',title:''}
+ const sha=typeof b.sha==='string'&&b.sha?b.sha:''
+ const suffix=b.dirty?'-dirty':''
+ const hasNum=Number.isInteger(b.number)&&b.number>0
+ const text=hasNum?'b'+b.number+(sha?' · '+sha:'')+suffix:(sha?sha+suffix:'local')
+ const parts=[]
+ if(hasNum)parts.push('Build '+b.number)
+ if(sha&&sha!=='local')parts.push('commit '+sha+suffix)
+ else if(!hasNum)parts.push('Local build'+(b.dirty?' (dirty)':''))
+ if(typeof b.builtAt==='string'&&b.builtAt)parts.push('built '+b.builtAt)
+ return {text,title:parts.join(' · ')}
+}
 // (Re)builds the navigation when the list of pages changed: a feature may register its page at any time.
 // More than seven pages switch on the compact layout (.many, w8.css): a tighter rail, a scrolling bar on phones.
 function hallNav(pages){
@@ -175,6 +190,8 @@ function hallChrome(){
  hallRef('rank').textContent='✦ '+realms[rankIndex()][1]
  // The rank pill opens the Ranks page once ranks.js has registered it (Records otherwise).
  hallRef('rank').dataset.arg=pages.some(pg=>pg.id==='ranks')?'ranks':'records'
+ const bEl=hallRef('build')
+ if(bEl){const bi=hallBuildInfo();bEl.textContent=bi.text;if(bi.title)bEl.title=bi.title;else bEl.removeAttribute('title')}
  const badges=hallBadges()
  for(const pg of pages){
   const tab=root.querySelector('.hall-nav [data-arg="'+pg.id+'"]'),badge=tab.querySelector('em')
