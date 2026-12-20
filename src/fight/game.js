@@ -232,6 +232,10 @@ function runPickKind(){
 }
 // spawn(kind, {angle, near, spread, x, y, elite, ev}) → enemy, or null when the cap cannot make room.
 // Without x/y the foe appears just outside the view along angle (near: inside the view edge).
+// The fight's own view, in world units: where foes enter, how far they may stray, what a screen-wide item reaches.
+// Fixed, so that every window size plays the same fight (the screen size W, H is only for drawing). 1280 x 720 is
+// the size the recorded fights were played at.
+const runViewW=1280,runViewH=720
 function spawn(kind='',o={}){
  if(foes.length>=runFoeCap&&!runCull())return null
  kind=kind||runPickKind()
@@ -239,7 +243,7 @@ function spawn(kind='',o={}){
  let x=o.x,y=o.y
  if(x===undefined||y===undefined){
   const a=o.angle??Math.random()*Math.PI*2,dx=Math.cos(a),dy=Math.sin(a)
-  const edge=Math.min(W/2/Math.abs(dx),H/2/Math.abs(dy))
+  const edge=Math.min(runViewW/2/Math.abs(dx),runViewH/2/Math.abs(dy))
   const d=o.near?edge*.75:edge+45+Math.random()*(o.spread||0)
   x=p.x+dx*d;y=p.y+dy*d
  }
@@ -449,7 +453,7 @@ const runAi={
   }else if(u.t<=0){u.phase='chase';u.t=2.2+Math.random()}
  },
  master(e,d,dt,pace){
-  e.speed=(d>Math.min(W,H)*.47?p.speed*runTune.heroSpeed+85:106)*runMod.speed
+  e.speed=(d>Math.min(runViewW,runViewH)*.47?p.speed*runTune.heroSpeed+85:106)*runMod.speed
   if(e.wind>0){runBossCast(e,dt);return}
   e.charge-=dt
   if(e.charge<=0){e.charge=3;e.vx=(p.x-e.x)/d;e.vy=(p.y-e.y)/d}
@@ -515,7 +519,7 @@ function runBossCast(e,dt){
 }
 
 function runMoveFoes(dt){
- const far=Math.hypot(W,H)*.8+160,frenzy=evMoon()?1.2:1
+ const far=Math.hypot(runViewW,runViewH)*.8+160,frenzy=evMoon()?1.2:1
  runSepStart()
  for(const e of foes){
   if(e.dead)continue
@@ -939,7 +943,7 @@ const runPickups={
  },
  talisman(){
   burst(p,Math.max(W,H)*.6,'#ff6b4a');runShake(.3)
-  for(const e of foes)if(Math.abs(e.x-p.x)<W/2&&Math.abs(e.y-p.y)<H/2)hit(e,40+p.damage*2,{proc:false,src:'item'})
+  for(const e of foes)if(Math.abs(e.x-p.x)<runViewW/2&&Math.abs(e.y-p.y)<runViewH/2)hit(e,40+p.damage*2,{proc:false,src:'item'})
  },
  chest(o){runOpenChest(o)}
 }
@@ -1218,7 +1222,7 @@ function evLanes(){
 }
 // Lanes along angle a, offset sideways from you by offsets[i]*120.
 function evLanesAt(a,offsets){
- const dx=Math.cos(a),dy=Math.sin(a),len=Math.hypot(W,H)+400
+ const dx=Math.cos(a),dy=Math.sin(a),len=Math.hypot(runViewW,runViewH)+400
  return offsets.map(o=>({x:p.x-dx*len/2-dy*o*120,y:p.y-dy*len/2+dx*o*120,dx,dy,len}))
 }
 function evVolley(s){

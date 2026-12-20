@@ -3,7 +3,9 @@ const canvas=document.querySelector('canvas:not(#gl)')
 let c=canvas.getContext('2d')
 let W,H,scale
 function resize(){
- scale=Math.min(1.25,Math.max(.62,canvas.clientWidth/1250))
+ // The world shown is never more than the fight's fixed view of 1280 x 720 units (runViewW/H in game.js), so foes
+ // that enter at its edge enter at the edge of every screen, and a bigger window shows the same fight, larger.
+ scale=Math.max(.62,canvas.clientWidth/1280,canvas.clientHeight/720)
  W=canvas.clientWidth/scale;H=canvas.clientHeight/scale
  canvas.width=canvas.clientWidth*devicePixelRatio;canvas.height=canvas.clientHeight*devicePixelRatio
  c.setTransform(scale*devicePixelRatio,0,0,scale*devicePixelRatio,0,0)
