@@ -88,6 +88,32 @@ var wait: float = 0.0
 var streak: int = 0
 var waits: PackedFloat64Array = PackedFloat64Array()
 var tally: int = 0
+## Yan Zhaoxue's weapons (ArmsHero4). Started: the first step ran (the JavaScript game's w.hx / w.rings / w.up still
+## undefined before it). Momentum (Road-Opening Charge, Nine Rings Open the Road; hold and beat are shared with the
+## fields above): 0..1, the heading, where she was last step and how far she really moved, foes trampled in this full
+## charge and whether it lit a ring; dist and surge: distance at full speed toward the next ring and seconds of the
+## roar's surge. Road-Barring Guard: whether the guard is up and the blocks it has left. One Blade Holds the Pass: the
+## guards (g), the rings lit in all (lit_n), seconds of fury and to the echo cleave, and the echo's angle. ring_crit:
+## a cleave was critical (the JavaScript game's artRun.ringCrit).
+var started: bool = false
+var mom: float = 0.0
+var hx: float = 1.0
+var hy: float = 0.0
+var lx: float = 0.0
+var ly: float = 0.0
+var mv: float = 0.0
+var hits: int = 0
+var lit: bool = false
+var dist: float = 0.0
+var surge: float = 0.0
+var up: bool = false
+var left: int = 0
+var g: int = 0
+var lit_n: int = 0
+var fury: float = 0.0
+var echo: float = 0.0
+var ea: float = 0.0
+var ring_crit: bool = false
 
 
 ## One orbiting thing: mode 0 in orbit (or following), 1 flying out to (tx, ty), 2 coming back.

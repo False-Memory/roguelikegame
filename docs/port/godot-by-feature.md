@@ -56,8 +56,11 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    five on one hero among up to 103 tough foes, measured). Waiting for the storms: the domes catching falling mortars
    and storm blasts. Fourth group: Lu Mo's Cinnabar Circle and Writ of Judgment, his passive Never-Dry Inkstone, his
    unions Encircling Sea of Ink and Ledger of Life and Death, with the damage, hit and Wind Step hooks
-   (`godot/fight/arms_hero3.gd`; 0.33 ms a step with all five on one hero among up to 46 tough foes, measured). Next:
-   the other hero-only weapons.
+   (`godot/fight/arms_hero3.gd`; 0.33 ms a step with all five on one hero among up to 46 tough foes, measured). Fifth
+   group: Yan Zhaoxue's Road-Opening Charge and Road-Barring Guard, her passive Escort Banner, her unions Nine Rings
+   Open the Road and One Blade Holds the Pass, with the start, step, ward and Wind Step hooks (the ward hook runs in
+   `Fight.hurt` when the ward takes a hit; `godot/fight/arms_hero4.gd`; 0.31 ms a step with all five on one hero among
+   up to 84 tough foes, measured). Next: the other hero-only weapons.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -115,3 +118,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   down by the foe's clock instead of a time stamp; the foes in a verdict's blast or under the closing book are
   gathered first and then struck; a round sea's corners (for the view) use the project's own cos and sin; the
   pictures are the view's. The circle's and the verdicts' blasts strike no breakables until terrain comes.
+- The fifth hero-only weapons (`godot/fight/arms_hero4.gd`): the speed each piece adds, Escort Banner's damage and
+  when the last roar sounded are kept on each hero, and the speed and damage change the hero's numbers in place
+  without a line in the stat history (as Quiet Mind's damage); the foes in a trample, a blast or a Wind Step cut are
+  gathered first and then struck, and a trampled foe that fell meanwhile is skipped; a weapon's state is made when
+  Wind Step finds it missing; the pictures are the view's. The riposte's and the roars' blasts strike no breakables
+  until terrain comes.
