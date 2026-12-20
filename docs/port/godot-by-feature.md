@@ -48,7 +48,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    The eight unions (`godot/fight/arms_union.gd`; 0.74 ms a step with all eight among up to 48 tough foes,
    measured). The hero-only weapons, first group: Lin Yue's Heron's Needle and Heaven's Loom, Mei Lan's Plum-Rain
    Parasol and Blossom Rain Waltz, with the needle's Wind Step hook (`godot/fight/arms_hero0.gd`; 0.49 ms a step with
-   all four on one hero among up to 79 tough foes, measured). Next: the other hero-only weapons.
+   all four on one hero among up to 79 tough foes, measured). Second group: Shen Wu's Iron Lantern and Daybreak
+   Vanguard, Gu Feng's Shrike's Thorns and Night of Thorns, with their kill hook (`godot/fight/arms_hero1.gd`;
+   0.87 ms a step with all four on one hero among up to 161 tough foes, measured). Next: the other hero-only weapons.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -89,3 +91,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 - The first hero-only weapons (`godot/fight/arms_hero0.gd`): the parasols' crowd picker draws its random foes from
   the fight's stream; a parasol's spin is only drawn, so it takes no random number (the JavaScript game draws one
   per opened parasol and two when the waltz begins); the threads' cut sparks are left to the view.
+- The second hero-only weapons (`godot/fight/arms_hero1.gd`): Night of Thorns' burst takes its random turn from the
+  fight's stream; the pin and Exposed times are the statuses "pinned" and "exposed" counted down by the foe's clock
+  instead of time stamps; the list of foes carrying thorns (it only drew their marks) is not kept, the view reads
+  `Foe.thorns`; the dawn sweep's terrain strike waits for terrain.

@@ -35,6 +35,15 @@ var thaw: float = 0.0
 var burn_src: String = ""
 var spread: String = ""
 var sick_by: int = 0
+## The hero-only weapons (ArmsHero1): beam ticks in a row in a lantern's light and the last one's time; when it may
+## be pinned again; the thorn that leaps on when it dies (leaps left, damage, pin seconds); Night of Thorns' thorns.
+var lit_n: int = 0
+var lit_t: float = -INF
+var pin_no: float = -INF
+var thorn_l: int = 0
+var thorn_d: float = 0.0
+var thorn_dur: float = 0.0
+var thorns: int = 0
 ## Spawn number in this fight, for the view and for tests.
 var id: int = 0
 ## Knockback velocity; fades.

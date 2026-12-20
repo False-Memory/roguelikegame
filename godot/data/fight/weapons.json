@@ -111,5 +111,21 @@
   "toss": 0.35, "land_r": 110, "land_mul": 3, "land_stun": 0.5, "pull_every": 0.2, "pull": 24, "rain_every": 0.25,
   "rain_mul": 0.5, "rain_cd": 0.22, "slow": 0.5, "slow_star": 1.5, "beat": 1, "n": 4, "near": 30, "lane": 0.16,
   "lane_px": 60, "gap": 0.16, "v": 580, "life": 2.4, "out_life": 0.15, "r": 11, "mul": 1.7, "bursts": 2,
-  "return_mul": 1.3, "hop_range": 420, "apart": 120, "far": 500, "cd": 2.6}
+  "return_mul": 1.3, "hop_range": 420, "apart": 120, "far": 500, "cd": 2.6},
+ "lantern": {"about": "Iron Lantern, Shen Wu's own (ArmsHero1). half, half3: degrees. lit_gap: a longer gap in the light starts the count again.",
+  "steps": [0, 1, 1.25, 1.25, 1.25, 1.5], "turn": 5, "r": 230, "r3": 265, "half": 32, "half3": 38, "awake_wide": 2,
+  "flares": 6, "every": 0.3, "mul": 0.34, "per_count": 0.1, "flash_every": 9, "slow": 0.4, "stun": 0.5, "lit_gap": 0.45,
+  "burn_lit": 4, "burn_mul": 0.45, "burn_secs": 2, "heal": 1, "beat": 1.2, "lit_kill": 0.45, "flare_r": 70,
+  "flare_mul": 1.2},
+ "dawn": {"about": "Staff + lantern, Shen Wu's union (ArmsHero1). half, sweep_half: degrees.", "turn": 5, "half": 55,
+  "r": 320, "sweep_r": 190, "sweep_half": 100, "flares": 8, "every": 0.25, "flat": 8, "per_count": 3, "mul": 0.9,
+  "slow": 0.5, "burn_mul": 0.6, "burn_secs": 2, "cd": 0.62, "stun_every": 3, "sweep_mul": 2.4, "push": 90, "stun": 0.8,
+  "heal": 1, "lit_kill": 0.3, "flare_r": 80, "flare_mul": 2},
+ "thorn": {"about": "Shrike's Thorns, Gu Feng's own (ArmsHero1). unpinned: added to the distance of a foe still safe from pins.",
+  "steps": [0, 1, 1.25, 1.25, 1.25, 1.5], "n": 2, "range": 300, "unpinned": 1000000000, "cd": 2.6, "cd4": 2.26,
+  "mul": 1.2, "pin": 1.2, "pin4": 1.8, "leaps": 2, "v": 900, "life": 0.45, "r": 9, "turn": 12, "open": 0.6,
+  "pin_wait": 2.5, "leap_reach": 200, "leap_mul": 0.6},
+ "briar": {"about": "Daggers + thorn, Gu Feng's union (ArmsHero1).", "flares": 36, "range": 420, "cd": 0.26, "n": 4,
+  "gap": 0.14, "v": 680, "life": 0.7, "r": 10, "most": 6, "at": 3, "open": 2, "pin": 1.2, "burst_most": 12,
+  "per_thorn": 2, "burst_v": 620, "burst_life": 0.45, "burst_r": 10, "burst_mul": 1.3, "burst_pierce": 1, "burst_crit": 1}
 }
