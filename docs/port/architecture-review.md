@@ -88,6 +88,9 @@ timeline, plus a single delayed-action queue.
 `hallHeroAction` repeats the recruit and ascend rules; `savCompare` repeats `isUnlocked`. The fight also asks
 the screen what is visible (`runOnScreen`, identical to `terVisible`). **Core part:** menus only ask the
 account rules; rules never ask the screen.
+**Status, 20 December 2026: done except saves.** The menus ask `stageUnlocked`, `canRecruit` and `canAscend`
+(meta.js), which `recruit` and `ascend` use too; `hallStageOpen` and `terVisible` are gone. Both screen checks were
+only ever used for drawing the Classic 2D view, not by a rule. `savCompare` stays, because the save code is on hold.
 
 **D7. Hero weapons as mini-systems.** The 18 base weapons are short (median 12 lines, measured) and built from
 about 12 shared engine calls (shoot, volley, lob, zone, blast, chain, ignite, later...). The 10 hero weapons and

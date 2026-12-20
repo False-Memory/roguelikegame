@@ -207,13 +207,13 @@ function hallBadges(){
 function hallHeroAction(i){
  const acc=account.heroes[i],h=heroes[i]
  if(!isUnlocked(i)){
-  // Shen Wu joins with rank (meta.js isUnlocked); every other locked hero is recruited with shards.
-  if(i===2)return {kind:'locked',ready:false,label:'Reach '+realms[1][1]+' rank · '+realms[1][0]+' Renown'}
-  return {kind:'recruit',ready:acc.shards>=recruitCost,label:'Recruit '+h.name,note:acc.shards+' / '+recruitCost+' shards'}
+  // Shen Wu joins with rank (meta.js heroJoinsByRank); every other locked hero is recruited with shards.
+  if(heroJoinsByRank(i))return {kind:'locked',ready:false,label:'Reach '+realms[1][1]+' rank · '+realms[1][0]+' Renown'}
+  return {kind:'recruit',ready:canRecruit(i),label:'Recruit '+h.name,note:acc.shards+' / '+recruitCost+' shards'}
  }
  if(acc.stars>=5)return {kind:'max',ready:false,label:'Fully ascended'}
  const cost=starCost(acc.stars)
- return {kind:'ascend',ready:acc.shards>=cost.shards&&account.jade>=cost.jade,cost,
+ return {kind:'ascend',ready:canAscend(i),cost,
   label:'Ascend to '+'★'.repeat(acc.stars+1),note:acc.shards+' / '+cost.shards+' shards · ◆ '+cost.jade}
 }
 function hallRecruit(i){
@@ -243,11 +243,10 @@ function hallLevel(i){
 // ---------- Courtyard ----------
 const hallStageLook=[['道','#86dfbd'],['火','#ff9b5e'],['月','#8fc8ff'],['渡','#f4a6c8'],['雪','#c9b8ff'],['关','#f0cf72']]
 // A trial opens at its rank; from the fourth trial on, the previous trial's master must also have fallen once
-// (meta.js stageUnlocked holds the rule; the check here only guards the picker).
-function hallStageOpen(i){return stageUnlocked(i)&&(i<3||(account.peril[i-1]||0)>=1)}
+// (meta.js stageUnlocked holds the rule; the menus ask it).
 // What still keeps trial i closed: {short} fits a card, {full} is the whole rule ('' when open).
 function hallStageLock(i){
- if(hallStageOpen(i))return {short:'',full:''}
+ if(stageUnlocked(i))return {short:'',full:''}
  const rank=rankIndex()>i,beat=i>=3&&!((account.peril[i-1]||0)>=1)
  const reach='Reach '+(realms[i+1]?realms[i+1][1]:'a higher rank'),foe=(runBosses[i-1]?.name||'the previous master')+' in '+stages[i-1]
  const short=(runBosses[i-1]?.name||'the previous master').split(' ').slice(-2).join(' ')
@@ -293,7 +292,7 @@ function hallTrial(){
  // Six trials: two rows of compact cards (hud.css .court-stages.many); the chosen trial's modifiers show below them.
  const many=stages.length>3
  const cards=stages.map((name,i)=>{
-  const open=hallStageOpen(i),lock=hallStageLock(i),look=hallStageLook[i]||['道','#deb978'],best=account.peril[i]||0
+  const open=stageUnlocked(i),lock=hallStageLock(i),look=hallStageLook[i]||['道','#deb978'],best=account.peril[i]||0
   const sub=open?(best?'Tribulation '+best+' open':many?'Master undefeated':stageInfo[i]):lock.short
   return '<button type="button" class="court-stage" data-act="stage" data-arg="'+i+'" aria-pressed="'+(i===stage)+'"'+(open?'':' disabled')+
    ' style="--c:'+look[1]+'" title="'+hallEsc(name+' · '+(open?stageInfo[i]:lock.full))+'"><b>'+(open?look[0]:'锁')+'</b><span>'+name+'</span><small>'+hallEsc(sub)+'</small></button>'
@@ -868,7 +867,7 @@ function hallRecords(){
  const cells=[['Renown',account.fame],['Runs',t.runs],['Victories',account.wins],['Best time',clock(account.best||0)],
   ['Foes defeated',t.kills],['Elites',t.elites],['Masters slain',t.bosses],['Gear found',t.items]]
  const trials=stages.map((name,k)=>{
-  const look=hallStageLook[k]||['道','#deb978'],open=hallStageOpen(k),best=account.peril[k]||0
+  const look=hallStageLook[k]||['道','#deb978'],open=stageUnlocked(k),best=account.peril[k]||0
   return '<li style="--c:'+look[1]+'">'+hallGlyphHtml({glyph:look[0],color:look[1]},{locked:!open})+'<div><b>'+name+'</b><p>'+
    hallEsc(open?stageInfo[k]:'Opens when you '+hallStageLock(k).full.replace(/^./,ch=>ch.toLowerCase()))+'</p></div>'+
    '<span class="kicker">'+(open?(best?'Tribulation '+best+' open':'Master undefeated'):'Locked')+'</span>'+hallPips(best,Math.max(best,3))+'</li>'
@@ -925,7 +924,7 @@ const hallActs={
  help:()=>{hallUi.ui='';hudHelp()},        // the help overlay says 'open' itself (hud.js)
  gfx:()=>hallSettings(),
  hero:i=>selectHero(+i),
- stage:i=>{if(!hallStageOpen(+i))return;stage=+i;peril=Math.min(peril,account.peril[stage]||0);hallRefresh()},
+ stage:i=>{if(!stageUnlocked(+i))return;stage=+i;peril=Math.min(peril,account.peril[stage]||0);hallRefresh()},
  peril:d=>{peril=Math.max(0,Math.min(account.peril[stage]||0,peril+ +d));hallRefresh()},
  // On phones #begin sits where the results' "Return to the courtyard" was: the second tap of a double-tap
  // there must not start a run. Only real pointer clicks (detail>0) wait; keys and scripted clicks never do.
