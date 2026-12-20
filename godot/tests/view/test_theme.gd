@@ -176,3 +176,19 @@ func test_longest_cards_fit() -> void:
 				+ _h(h.card_descs[i], h.card_descs[i].text, w, h.card_descs[i].max_lines_visible)
 		ok(need <= card_h, "card %d's text (%.0f) fits inside it (%.0f)" % [i, need, card_h])
 	h.free()
+
+
+## Headings use the Noto Serif SC cut (the browser game's headings are a serif), and what it lacks comes from the
+## default font and the Noto Sans cut behind it.
+func test_headings_are_serif() -> void:
+	GameFont.install()
+	var f: Font = GameTheme.font("heading")
+	ok(f != null, "the heading font loads")
+	if f == null:
+		return
+	eq(f.resource_path, "res://fonts/noto_serif_sc_game.ttf", "the heading font is the serif cut")
+	ok(f.get_font_name().contains("Serif"), "named as a serif (got %s)" % f.get_font_name())
+	ok(f.fallbacks.has(ThemeDB.fallback_font), "the default font sits behind it")
+	for c: String in ["S", "生", "死", "与", "共"]:
+		ok(f.has_char(c.unicode_at(0)), "the serif has %s" % c)
+	eq(GameTheme.theme().get_font("font", "TitleLabel"), f, "titles use it")
