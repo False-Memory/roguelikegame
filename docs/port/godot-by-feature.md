@@ -46,7 +46,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    (`godot/fight/afflict.gd`: flame, frost, venom, gale, volt, Viper Venom, Blood Lotus, spreading dragon fire;
    0.50 ms a step with all five inscriptions at 3 and four awakened weapons among up to 101 tough foes, measured).
    The eight unions (`godot/fight/arms_union.gd`; 0.74 ms a step with all eight among up to 48 tough foes,
-   measured). Next: the hero-only weapons.
+   measured). The hero-only weapons, first group: Lin Yue's Heron's Needle and Heaven's Loom, Mei Lan's Plum-Rain
+   Parasol and Blossom Rain Waltz, with the needle's Wind Step hook (`godot/fight/arms_hero0.gd`; 0.49 ms a step with
+   all four on one hero among up to 79 tough foes, measured). Next: the other hero-only weapons.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -84,3 +86,6 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   critical (unless damage over time or an arc); nothing exposes foes until the hero-only weapons.
 - The unions (`godot/fight/arms_union.gd`) take their random draws from the fight's stream, draw none for
   pictures, and leave the Heavenly Tribulation's pull on loose qi to the pick-ups slice.
+- The first hero-only weapons (`godot/fight/arms_hero0.gd`): the parasols' crowd picker draws its random foes from
+  the fight's stream; a parasol's spin is only drawn, so it takes no random number (the JavaScript game draws one
+  per opened parasol and two when the waltz begins); the threads' cut sparks are left to the view.

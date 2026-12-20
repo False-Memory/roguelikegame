@@ -30,6 +30,18 @@ var fling: float = 0.0
 ## (Myriad Swords' spirit swords).
 var t2: float = 0.0
 var sub: WeaponState = null
+## Heron's Needle and Heaven's Loom: the needles standing in the ground, seconds with no needle standing, and when a
+## tossed needle lands (-INF: none on its way).
+var pins: Array[Pin] = []
+var idle: float = 0.0
+var toss_t: float = -INF
+## Blossom Rain Waltz (its two parasols are orbs): seconds to the next petal exchange, pull and rain; which parasol
+## hops next; whether the last exchange flew home.
+var beat: float = 0.0
+var pull_t: float = 0.0
+var rain_t: float = 0.0
+var turn: int = 0
+var odd: bool = false
 
 
 ## One orbiting thing: mode 0 in orbit (or following), 1 flying out to (tx, ty), 2 coming back.
@@ -42,5 +54,17 @@ class Orb:
 	var tx: float = 0.0
 	var ty: float = 0.0
 	var flash: float = 0.0
+	## A tossed parasol (Blossom Rain Waltz): where its flight began and the seconds of it left.
+	var fx: float = 0.0
+	var fy: float = 0.0
+	var toss: float = 0.0
 	## Foes struck on this flight (foe id -> true).
 	var hits: Dictionary = {}
+
+
+## A needle standing in the ground: where, seconds left, and its whole life.
+class Pin:
+	var x: float = 0.0
+	var y: float = 0.0
+	var t: float = 0.0
+	var max_t: float = 0.0
