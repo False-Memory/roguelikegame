@@ -45,7 +45,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    147 tough foes, measured); the inscriptions on hits, damage over time and what a kill sets off
    (`godot/fight/afflict.gd`: flame, frost, venom, gale, volt, Viper Venom, Blood Lotus, spreading dragon fire;
    0.50 ms a step with all five inscriptions at 3 and four awakened weapons among up to 101 tough foes, measured).
-   Next: unions and the hero-only weapons.
+   The eight unions (`godot/fight/arms_union.gd`; 0.74 ms a step with all eight among up to 48 tough foes,
+   measured). Next: the hero-only weapons.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -81,3 +82,5 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   freeze, arc and Blood Lotus draws come from the fight's stream (Math.random in the JavaScript game). With more
   than one hero, damage over time is counted with the hero who last afflicted the foe. Hits on an Exposed foe are
   critical (unless damage over time or an arc); nothing exposes foes until the hero-only weapons.
+- The unions (`godot/fight/arms_union.gd`) take their random draws from the fight's stream, draw none for
+  pictures, and leave the Heavenly Tribulation's pull on loose qi to the pick-ups slice.

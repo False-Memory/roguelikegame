@@ -102,8 +102,8 @@ static func on_hit(f: Fight, h: FightHero, e: Foe, base: float, crit: bool) -> v
 
 
 ## Lightning that leaps from foe to foe, n times, to the nearest foe not yet struck within chain_reach. The arcs
-## set nothing off and are never critical.
-static func chain(f: Fight, h: FightHero, from: Foe, n: int, dmg: float, source: String) -> void:
+## set nothing off and are never critical (crit -1: they roll, as the Tribulation union's do).
+static func chain(f: Fight, h: FightHero, from: Foe, n: int, dmg: float, source: String, crit: int = 0) -> void:
 	var struck: Dictionary = {from.id: true}
 	var at: Foe = from
 	for i: int in n:
@@ -111,12 +111,12 @@ static func chain(f: Fight, h: FightHero, from: Foe, n: int, dmg: float, source:
 		if next == null:
 			break
 		struck[next.id] = true
-		Arms.hit(f, h, next, dmg, source, 0, false)
+		Arms.hit(f, h, next, dmg, source, crit, false)
 		at = next
 
 
 ## A hero's hit killed a foe: Ghost Step's quicker dash on a critical kill, Lotus Heart's chance to heal, and the
-## fire a burning foe spreads when it falls (Dragon's Breath Wine).
+## fire a burning foe spreads when it falls (Dragon's Breath Wine; true fire from Samadhi Wildfire).
 static func on_kill(f: Fight, h: FightHero, e: Foe, crit: bool) -> void:
 	if crit and Arms._flag(h, "ghost"):
 		h.cool -= _n(f, "ghost")
@@ -124,15 +124,16 @@ static func on_kill(f: Fight, h: FightHero, e: Foe, crit: bool) -> void:
 	if lotus > 0 and f.rng.next() < _n(f, "lotus") * lotus:
 		f.heal(h, _n(f, "lotus_heal"))
 	if e.spread != "" and e.statuses.has("burn"):
-		spread_fire(f, h, e)
+		spread_fire(f, h, e, e.spread)
 
 
-static func spread_fire(f: Fight, h: FightHero, e: Foe) -> void:
+static func spread_fire(f: Fight, h: FightHero, e: Foe, kind: String) -> void:
 	if f.hero_zones.size() > int(Arms._sh(f, "max_zones") - _n(f, "fire_room")):
 		return
-	var dmg: float = h.stats.get_stat("damage") * _n(f, "fire_mul")
-	var z: Attack = Arms.zone(f, h, e.x, e.y, _n(f, "fire_r") * h.stats.get_stat("area"), _n(f, "fire_life"),
-		_n(f, "fire_every"), dmg, "gourd", "dragonfire")
+	var wild: bool = kind == "samadhi"
+	var dmg: float = h.stats.get_stat("damage") * (_n(f, "wild_mul") if wild else _n(f, "fire_mul"))
+	var z: Attack = Arms.zone(f, h, e.x, e.y, (_n(f, "wild_r") if wild else _n(f, "fire_r")) * h.stats.get_stat("area"),
+		_n(f, "fire_life"), _n(f, "fire_every"), dmg, "wildfire" if wild else "gourd", "samadhi" if wild else "dragonfire")
 	z.burn = dmg * _n(f, "fire_burn")
 
 
