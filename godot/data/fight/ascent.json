@@ -1,5 +1,7 @@
 {
  "about": "The Ascent in a fight (FightAscent). From src/fight/ascent.js: the win gate, the floors (ascTuneAt, ascNextFloor, ascGuardian, ascEchoBoss, ascFloorClear), the rests and their gifts (ascRest, ascDeal, ascGifts) and the summit (ascGo). The purse is paid by the account (account/run_bank.gd).",
+ "bank_desc": "End the run now as an ordinary victory.",
+ "ascend_desc": "Endless floors: a 50 s wave, then a guardian. Each floor cleared adds 55% or more of this reward to a purse. Descend at a rest and keep everything. Fall, and you keep the trial and half of what the floors paid.",
  "wave": 50, "interlude": 1.6, "cleared": 1.4, "retry_at": 49.5,
  "calm_spawn": 1.8, "calm_elite": 4, "calm_storm": 4,
  "inv_begin": 3, "inv_clear": 2, "event_after": 12,

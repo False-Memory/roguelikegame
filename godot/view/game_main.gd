@@ -81,6 +81,7 @@ func setup() -> void:
 	hud.card_clicked.connect(choose)
 	hud.reroll_clicked.connect(reroll)
 	hud.banish_clicked.connect(toggle_banish)
+	hud.descend_clicked.connect(descend)
 	hud.resume_clicked.connect(resume)
 	hud.restart_clicked.connect(restart)
 	hud.menu_clicked.connect(show_menu)
@@ -176,8 +177,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	stage_i = stage
 	peril_n = peril
 	fight_seed = seed_in if seed_in >= 0 else clock_seed()
-	# The hero as the account builds it (meta.js buildHero) with the rank perks (ranks.js prestart and start). Vows
-	# and the Ascent's blessings are not applied yet: they come with the slices that port them.
+	# The hero as the account builds it (meta.js buildHero) with the rank perks (ranks.js prestart and start) and the
+	# sworn Vows (vows.js prestart); the Vows' fight rules and the Ascent's rank perks go to the fight.
 	run_start = RunBank.start(account, hero, stage)
 	banked = {}
 	run_open = true
@@ -185,6 +186,12 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	var start_with: PackedStringArray = built["startWith"]
 	fight = Fight.new(fight_seed, stage, peril, HeroBuild.fight_mods(built) + extra_mods,
 			RunBank.world_mods(run_start["tune"] as Dictionary), hero, int(AccountNum.f(built["stars"])), start_with)
+	var vows: Dictionary = run_start["vows"]
+	if not vows.is_empty():
+		fight.set_vows(vows["deg"] as Dictionary, AccountNum.f(vows["pts"]))
+	var asc: Dictionary = run_start["ascent"]
+	fight.ascent_rules(AccountNum.truthy(asc["open"]), AccountNum.f(asc["gifts"]), AccountNum.f(asc["rest_heal"]),
+			AccountNum.truthy(asc["start_gift"]), AccountNum.truthy(asc["life"]))
 	if run_start["ward"] == true:
 		fight.start_ward()
 	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), _kept_arts(), _learned_manuals())
@@ -294,6 +301,9 @@ func handle_key(code: Key) -> bool:
 			if code == KEY_B:
 				toggle_banish()
 				return true
+			if code == KEY_D:
+				descend()
+				return true
 		State.PAUSED:
 			if code == KEY_ESCAPE or code == KEY_P:
 				resume()
@@ -332,6 +342,15 @@ func resume() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.RUNNING:
 		pause()
+	# Closing the program on the Ascent (ascent.js pagehide): the climb is banked as a fall, so the sealed trial and
+	# the floors cleared are kept. Any other run left open is not banked, as in the JavaScript game.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and climbing():
+		end_run()
+
+
+## Whether a run on screen is past its master's fall (the Ascent's gate) and not banked yet.
+func climbing() -> bool:
+	return run_open and fight != null and fight.asc != null and fight.asc.began and fight.result == ""
 
 
 ## Opens the next waiting choice (deals its hand), or goes back to the fight when none waits.
@@ -372,7 +391,17 @@ func choose(i: int) -> void:
 		return
 	fight.pick(0, i)
 	_take_loose_events(before)
+	if fight.result != "":
+		_show_result()
+		return
 	_open_choice()
+
+
+## The Ascent's descent at a rest: the climb ends as a victory and is banked.
+func descend() -> void:
+	if state != State.CHOOSING or not fight.ascent_act("descend"):
+		return
+	_show_result()
 
 
 func reroll() -> void:

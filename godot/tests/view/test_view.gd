@@ -375,3 +375,50 @@ func _missing_in(dir: String) -> String:
 		if not sub.begins_with(".") and sub != "build":
 			out += _missing_in(dir.path_join(sub))
 	return out
+
+
+## A master that fell with the Ascent open: the summit's cards, a climb on the HUD, and the climb banked as a win when
+## the run is left or the program closed.
+func test_a_climb_from_the_game() -> void:
+	var acc: Dictionary = SaveClean.new().fresh()
+	AccountArsenal.keep(acc, false)
+	acc["fame"] = 2000000.0
+	(acc["peril"] as Array)[0] = 1.0
+	(acc["vows"] as Dictionary)["on"] = {"iron": 1.0}
+	var m: GameMain = _main(acc)
+	m.extra_mods = [["max", "=", 1000000000.0]]
+	m.start_fight(0, 0, 0, 71)
+	ok(m.fight.vows != null and m.hud.extra_label.text.contains("Vows"), "the vows sworn are in the fight and on the HUD")
+	m.fight.set_master_at(1.0)
+	var guard: int = 0
+	while m.fight.master == null and guard < 600:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+		guard += 1
+	m.fight.strike(m.fight.master, m.fight.master.hp, "test")
+	guard = 0
+	while (m.state != GameMain.State.CHOOSING or m.choice.get("kind", "") != "summit") and guard < 600:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING and m.choice.get("kind", "") != "summit":
+			m.choose(0)
+		guard += 1
+	eq(m.choice.get("kind", ""), "summit", "the summit is offered")
+	eq(m.hud.card_names[0].text, "Bank the trial", "card 1 banks")
+	eq(m.hud.card_names[1].text, "Ascend", "card 2 climbs")
+	ok(m.hud.reroll_button.disabled, "no reroll")
+	_key(m, KEY_2)
+	ok(m.fight.asc.on, "the climb began")
+	for i: int in 60:
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+		m.frame(FRAME_US)
+	eq(m.state, GameMain.State.RUNNING, "the climb runs")
+	ok(m.hud.extra_label.text.contains("Ascent floor 1"), "the HUD shows the floor")
+	ok(m.climbing(), "a climb is live")
+	m._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	ok(not m.run_open, "closing the program banks the climb")
+	eq(m.banked["won"], true, "as a win")
+	var rec: Dictionary = m.account["ascent"]
+	eq(AccountNum.f(rec["climbs"]), 1.0, "one climb on the account")
+	_done(m)

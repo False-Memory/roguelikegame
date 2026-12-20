@@ -64,7 +64,7 @@ static func start(acc: Dictionary, hero: int, stage: int) -> Dictionary:
 	if vows.has("deg") and AccountNum.truthy((vows["deg"] as Dictionary).get("breath", null)):
 		ward = false
 	var asc: Dictionary = {"open": AccountNum.truthy(Ranks.perk(acc, "ascent")),
-		"gifts": AccountNum.f(Ranks.perk(acc, "gifts")), "rest_heal": AccountNum.f(Ranks.perk(acc, "restHeal")),
+		"gifts": AccountNum.or0(Ranks.perk(acc, "gifts")), "rest_heal": AccountNum.or0(Ranks.perk(acc, "restHeal")),
 		"start_gift": AccountNum.truthy(Ranks.perk(acc, "startGift")),
 		"life": AccountNum.truthy(Ranks.perk(acc, "ascLife"))}
 	return {"p": p, "tune": tune, "rank_start": AccountProgress.rank_index(acc), "ward": ward, "vows": vows,
@@ -91,7 +91,9 @@ static func world_mods(tune: Dictionary) -> Array:
 ## The run summary of a finished fight (one hero), with st = start(acc, hero) as the run began.
 static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 	var h: FightHero = f.heroes[0]
-	var run: Dictionary = {"hero": hero, "stage": f.stage_index, "peril": f.peril, "won": f.result == "won",
+	# game.js end(): a run ended while the Ascent's gate is open (the master fell) is won, however it ends.
+	var won: bool = f.result == "won" or (f.asc != null and f.asc.began)
+	var run: Dictionary = {"hero": hero, "stage": f.stage_index, "peril": f.peril, "won": won,
 		"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run),
 		"jade": f.jade, "stones": float(f.stones), "loot": f.loot.duplicate(true), "level": float(h.level),
 		"awakens": float(h.armory.awake.size()), "unions": float(h.armory.fused.size()), "seen": Array(f.seen)}
