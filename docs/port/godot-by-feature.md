@@ -116,7 +116,31 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    12 s) or the bell (a 1.2 s stun within 220). The layouts match the JavaScript game to the bit for six seeds and
    stages (`tests/godot/ref/terrain_ref.cjs`). Measured: 180 s of stage 1 with the starting weapon, about 0.97 ms
    a step with terrain and 0.91 without.
-6. **The 3D view and the HUD**, reading the fight.
+6. **The 3D view and the HUD**, reading the fight. First playable view done (folder `godot/view/`, main scene
+   `res://view/main.tscn`; how to play it: `docs/godot/how-to-play-the-test-build.md`). A start menu (all 7 heroes,
+   6 stages, Tribulation 0 to 10, everything open; each hero starts as a fresh account's would, from
+   `godot/data/account/roster.json` and `TestAccount`); `FightDriver` steps the fight at exactly 60 steps a
+   second of real time (an accumulator in microseconds x 60, at most 4 steps a frame), stops while a hand is out and
+   keeps every step's events; `GameMain` reads the keyboard (WASD/arrows, Space, Esc/P, 1-4, R, B) and the clock (the
+   seed) and calls only the fight's input and choice API. `WorldView` draws with plain shapes through six
+   multimeshes (`ViewBatch`, refilled every frame, nothing allocated once the fight has its size): the hero (capsule
+   with a facing marker, flicker while safe), foes by kind (elites gold-ringed, the master bigger with a red ring;
+   hit flash, ice/stun/burn/venom tints), foe shots, quake rings, whirlpools, cross spokes (faint while delayed),
+   the master's wind-up for each of his six moves, storm shells in flight with their landing marks, hero shots
+   and zones in their weapon's colour, drops by type, terrain solids (cylinder or box by shape) and breakables (by
+   size and effect), fire pools, stampede lanes, the encirclement ring, the shrine circle with its progress, a
+   pointer to the thief and the rival, and a red light in the Blood Moon. The camera is the JavaScript game's far
+   view (38 degree lens, 0.93 rad pitch, distance fitted to show the 1280-unit view across). `FightHud`: health,
+   qi bar and level, lives and ward, time, kills, the master's clock and bar, Jade, Wind Step charges, the terrain's
+   boosts, the stage event's warning and banner with its time bar, announcements, the card panel (level-up, chest,
+   shrine blessing; names, level and text from `arts.json`; reroll and banish with their counts), pause (build and
+   seed) and the result screen (time, kills, level, Jade, stones, loot, damage by source). Tests:
+   `godot/tests/view/` (menu keys, four hero/stage runs with picks by key and by click, pause, reroll and banish,
+   a loss and restart, the drawn counts against the fight). Measured headless (no GPU work): about 0.4 ms a frame
+   for the world update with 200 foes. A Windows export preset is in `godot/export_presets.cfg` (output
+   `godot/build/`, not in git). Waits for the look phase: models and animation, effects for instant swings and
+   sweeps (only their damage shows, as hit flashes), damage numbers, floating texts, debris and shakes, sound and
+   music, stage props and the real ground art, the HUD's design, the auto-choice, touch controls.
 7. **Account, saves (reading the existing save files), menus.**
 8. **The Ascent and the Vows** as director rules and modifiers.
 
