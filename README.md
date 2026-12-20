@@ -1,16 +1,12 @@
-<img src="assets/logo.png" width="285" alt="">
+<img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Sworn to the End (生死与共)
+# Mistbound
 
-> **Status, December 2026.** The game was called *Mistbound* until now; the code, the storage keys and parts of this
-> page still use that name. This repository holds the JavaScript game, which is frozen as the reference while the
-> game is ported to Godot. Working notes for contributors are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
-
-Sworn to the End is a wuxia-inspired survivors-like roguelike that runs in the browser. You pick a wandering martial artist and walk into one of six trials. Your weapons strike on their own while you move and dodge. You gather qi to learn new arts, survive three minutes of foes and hazards, then defeat the trial's master. Jade, Spirit Stones, shards, manual pages and gear are kept whether you win or lose. You spend them in the Sect Hall on permanent upgrades, equipment and new heroes.
+Mistbound is a wuxia-inspired survivors-like roguelike that runs in the browser. You pick a wandering martial artist and walk into one of six trials. Your weapons strike on their own while you move and dodge. You gather qi to learn new arts, survive three minutes of foes and hazards, then defeat the trial's master. Jade, Spirit Stones, shards, manual pages and gear are kept whether you win or lose. You spend them in the Sect Hall on permanent upgrades, equipment and new heroes.
 
 ## How to run
 
-The game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. Direct file opening uses the procedural hero models. To load the textured animated heroes and bosses, serve the folder with a static server such as `python3 -m http.server 8000` and open `http://localhost:8000/`.
+The game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. It uses only classic `<script>` tags and never fetches data files, so it runs straight from the disk without a web server. Any static file server also works if you prefer one.
 
 The 3D view needs WebGL2. If the browser does not support it, the game uses the Classic 2D renderer.
 
@@ -137,7 +133,7 @@ Breakable jars and crates are not solid. They break when you walk into them or y
 - Clear Mind (+30% qi) in Moon Shrine
 - a stunning bell in Frostbell Monastery
 
-**Sound and music.** After the first interaction, the Sect Hall plays the ACE-Step loading theme. Each trial streams its own ACE Music V1 Flash score from `assets/music/` and keeps playing through the boss fight. Web Audio synthesises effects, result cues and fallback music if a track fails to load. Settings has a sound on/off toggle and sliders for master volume, music and effects.
+**Sound and music.** There are no audio files: every sound effect and all the music are synthesised in the browser with WebAudio. Settings has a sound on/off toggle and sliders for master volume, music and effects.
 
 **Graphics.** The game has two renderers, a 3D view built on three.js and Classic 2D, and you can switch between them in the pause menu or in Settings. The 3D view has High, Medium and Low quality, shadows, post effects, cinematic camera moments and three camera distances (Far, Near, Close). An automatic quality governor keeps the 3D view near 60 fps by lowering the render scale, anti-aliasing, post effects and shadow updates when frames run slow. It does this only while you play and never changes your saved quality choice.
 
@@ -148,98 +144,26 @@ Everything is stored in the browser's `localStorage`:
 | Key | Holds |
 |---|---|
 | `mistbound.survival.v1` | The account: currencies, heroes, gear, skill tree, bounties, ranks, vows and Ascent records |
-| `mistbound.survival.v1.unreadable` | A backup copy, written only if a stored save could not be read, or when you choose **Start over** on a save this version cannot read |
-| `mistbound.survival.v1.v0` | A copy of your save exactly as it was before the game first upgraded it to a newer save version (written once, never changed; see below) |
+| `mistbound.survival.v1.unreadable` | A backup copy, written only if a stored save could not be read |
 | `mistbound.gfx.v1` | Graphics settings |
 | `mistbound.audio.v1` | Audio settings |
-| `mistbound.saves.v1`, `mistbound.saves.undo` | The Save page's own notes and the progress kept for one Undo after a load (not part of a save file) |
 
-The Save page also keeps the link to a save file it keeps up to date in IndexedDB (database `mistbound-saves`, store
-`kv`). It is not part of a save file.
-
-These key names never change, so every newer version of the game reads an older save. Progress can be moved between
-copies, folders and browsers with the lobby's **Save** page (see below).
-
-The account carries a save version number, `v` (the first field; `1` now, and a save without one counts as `0`). When
-a newer copy of the game opens an older save, it upgrades it step by step to the current version, and before the
-first step it keeps the old text once under the account key plus `.v` and the old number (for example
-`mistbound.survival.v1.v0`). From this version on, an older copy of the game never writes over a save with a higher
-version number than it knows: see "If the game says it is not saving" below. Copies from before this version cannot
-tell, so do not open an old copy of the game after updating. The save stays plain JSON.
-
-The game has no reset button. To start over, clear the site data for the page in your browser, or run `localStorage.removeItem('mistbound.survival.v1')` in the developer console and reload. If the Save page keeps a save file up to date, press **Stop updating the file** first, or the game offers that file's progress again after the reset.
-
-## Keeping your progress when you update the game
-
-Your progress is kept by your browser, not in the game folder. Whether a new copy of the game sees it depends on
-the browser:
-
-| Browser | Same folder after an update | New or moved folder |
-|---|---|---|
-| Edge, Chrome and other Chromium browsers (tested) | Kept | Kept: every game opened from your disk shares the same storage |
-| Firefox (from its documentation, not tested) | Kept | **Starts empty**: Firefox keeps a separate store for each file location |
-| Safari (not documented clearly, not tested) | Kept | May start empty |
-| Any browser, game opened from a web address | Kept | Kept as long as the address stays the same |
-
-Progress is also tied to the browser: another browser, or a private window, starts empty.
-
-The easy ways to keep it:
-
-1. **Update in place.** `git pull` in the same folder, or copy the new files over the old ones. A ZIP from GitHub
-   holds one folder (for example `roguelikegame-main`): copy the files from *inside* that folder into your existing
-   game folder and let them replace the old ones. Unpacking the ZIP next to the old copy, or into it, makes a new
-   folder, and Firefox and Safari treat that as a different place.
-
-   **If your copy has no Save page yet** (it is older than this version), this is the only way to keep your
-   progress in Firefox or Safari this one time: update in place, do not unpack to a new folder. From then on the
-   Save page below works too.
-2. **Save to a file.** In the lobby open **Save**, press **Save to a file** before you update, then **Load from a file**
-   in the new copy (or drop the file on the panel). You see what the file holds next to your progress now before
-   anything is replaced, and you can undo a load.
-3. **Keep a save file up to date** (Edge and Chrome). On the Save page pick a file once: the game rewrites it after
-   every save. In a new copy, choose **Use an existing save file** and pick the same file: the game sees that the file
-   holds more progress than the new, empty game and offers to load it. It never overwrites a save file it cannot read, and never one that holds
-   more progress unless you choose to. Firefox, Safari and phone browsers cannot do this, so
-   the panel is not shown there: use options 2 or 4.
-4. **Save code.** The same progress as a piece of text, for phones or to send to yourself.
-5. **Play from one web address.** Hosting the game at a single address (for example GitHub Pages) keeps progress
-   across updates without any of the above.
-
-A save file holds the account with its version number. A copy of the game refuses a save file made by a newer
-version ("made by a newer version of the game"); parts of a file that it does not know are left out.
-
-### If the game says it is not saving
-
-Sometimes the game keeps playing but saves nothing, to protect your progress. A card explains why when the lobby
-opens, the Courtyard shows a red **Not saving** chip for as long as it lasts, the **Save** tab shows a red **!**, and
-the **Save** page shows the card again.
-
-| Card | What happened | Your choices |
-|---|---|---|
-| This copy of the game is older than your save | Your progress was saved by a newer version of the game (perhaps an updated copy in another folder or tab). Saving here could lose what the newer version added. The numbers this copy shows may be lower than your real progress; nothing is lost. | **Save to a file** keeps the save exactly as it is stored. **Play without saving** lets you play on; nothing is kept. Update the game to keep playing with your progress. |
-| Your progress could not be read | The save is readable text, but this version of the game failed to read it (a fault in the game). Nothing was changed. | **Save to a file**, or **Start over**: your save is first kept aside (`mistbound.survival.v1.unreadable`, which every save file includes), then the game starts fresh. |
-| Progress changed in another tab | The game is open twice, and the other tab saved. Saving here would undo that. The card shows both side by side. | **Reload: use the latest progress** carries on from the other tab's progress (what was played in this tab since is dropped). **Keep this tab's progress** saves this tab over it, unless the other tab is a newer version of the game: then this copy shows the card above instead. **Save to a file** keeps this tab's progress in a file. |
-
-Loading a save file (made by this version or an older one) from the Save page works while the game is not saving,
-as your own choice, and once it is loaded the game saves normally again.
+The game has no reset button. To start over, clear the site data for the page in your browser, or run `localStorage.removeItem('mistbound.survival.v1')` in the developer console and reload.
 
 ## Code layout
 
 The scripts are loaded in order by `index.html` as classic scripts. They all share one global scope, so most files prefix their top-level names with a short name of their own (for example `art` in arts.js, `rank` in ranks.js, `ter` in terrain.js, `vow` in vows.js, `asc` in ascent.js, `snd` in sound.js, `mus` in music.js and `r3` in the 3D files). The older core files (data.js, meta.js, game.js) use plain names such as `heroes`, `stages` and `account`. Files talk to each other through a small event bus (`gameOn` / `gameEmit`), shared run multipliers (`runTune`) and extension lists for the lobby and HUD (`hallExt`, `hudExt`).
 
-The page is `index.html` in the top folder. The scripts are under `src/`, in folders by what they do, and the styles under `styles/`. File names are unique, so a file is found by its name.
-
-| Folder | Contents |
+| Files | Contents |
 |---|---|
-| `index.html` | The page: it loads the styles and then the scripts, in order |
-| `styles/` | `style.css` (lobby and shared parts), `hud.css` (in-run HUD and overlays), `w8.css` (ranks, terrain, Vows, the Ascent, sound), `saves.css` (the Save page) |
-| `vendor/` | three.js and its model loader, vendored |
-| `assets/` | Models of heroes, foes and masters, the soundtrack, the icon and the logo |
-| `src/shared/` | What everything else relies on: `data.js` (heroes, trials, ranks, stats, gear tables, bounties) and `land.js` (the play area and the 2D canvas) |
-| `src/fight/` | `game.js` (the run: input, foes, masters, events, hazards, rewards, Classic 2D drawing), `terrain.js` (terrain and breakables), `vows.js`, `ascent.js`, `autododge.js` (a developer tool) |
-| `src/weapons/` | `arts.js` (weapons, passives, inscriptions, awakenings, unions and unlock rules), `artsx0.js` to `artsx4.js` (each hero's exclusive arsenal) |
-| `src/account/` | `meta.js` (account, saving, hero levels and stars, gear, bounties), `tree.js` (the Meridian Chart), `ranks.js` (Renown ranks and Echoes), `saves.js` (the Save page: save to / load from a file, a linked save file, save codes), `cloud.js` (sign-in and cloud saves) |
-| `src/screens/` | `hud.js` (in-run HUD and overlays), `hall.js` (the Sect Hall lobby and its pages), `figures.js` (portraits and the Classic 2D figures), `peaks.js` (the lobby backdrop) |
-| `src/sound/` | `sound.js` (sound effects), `music.js` (ACE soundtrack and procedural fallback) |
-| `src/view3d/` | The 3D renderer, `r3*.js`: core and quality governor, shared model parts, camera, post effects and the lobby view, with the folders `world/` (stages, sky, weather, terrain models), `heroes/`, `foes/`, `masters/` and `effects/` (shots, zones, attack effects, danger warnings) |
-
+| `index.html`, `style.css`, `hud.css`, `w8.css` | Page, script order and styles |
+| `vendor/three.min.js` | three.js, vendored |
+| `data.js` | Heroes, trials, ranks, stats, gear tables, bounties |
+| `meta.js`, `tree.js` | Account, saving, hero levels and stars, gear, bounties; the Meridian Chart |
+| `arts.js`, `artsx0.js` to `artsx4.js` | Weapons, passives, inscriptions, awakenings, unions and unlock rules; each hero's exclusive arsenal |
+| `game.js` | The run: input, foes, masters, events, hazards, rewards, Classic 2D drawing |
+| `land.js`, `peaks.js`, `figures.js` | Classic 2D ground, scenery and character drawing |
+| `r3*.js` | The 3D renderer: core and quality governor, world and stages, heroes, masters, foes, effects, terrain models, weather, camera, post effects, lobby |
+| `hud.js`, `hall.js` | In-run HUD and overlays; the Sect Hall lobby and its pages |
+| `ranks.js`, `vows.js`, `ascent.js`, `terrain.js` | Renown ranks and Echoes, Vows, the Ascent, terrain and breakables |
+| `sound.js`, `music.js` | Synthesised sound effects and generative music |
