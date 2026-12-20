@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## Shifts from the JavaScript game, on purpose: random draws (which foes, the wildfire talismans' spread) come from
 ## the fight's stream; pictures draw none (the Tribulation's lightning picture does in the JavaScript game); the
-## Tribulation's pull on loose qi comes with the pick-ups slice; Eclipse's marks are ordered by health with ties
+## Tribulation pulls loose qi (Loot.pull_qi); Eclipse's marks are ordered by health with ties
 ## kept in the order they were drawn (the JavaScript sort is stable too).
 
 
@@ -107,6 +107,7 @@ static func _tribulation(f: Fight, h: FightHero, w: WeaponState) -> void:
 	var d: float = _dmg(h)
 	Arms.blast(f, h, h.x, h.y, _n(f, "tribulation", "r") * _area(h), d * _n(f, "tribulation", "mul"), "tribulation")
 	f.heal(h, _n(f, "tribulation", "heal"))
+	Loot.pull_qi(f, h, _n(f, "tribulation", "pull"))
 	for e: Foe in ArmsCommon.random_foes(f, h.x, h.y, _n(f, "tribulation", "range"), int(_n(f, "tribulation", "n")) + _count(h)):
 		Arms.hit(f, h, e, d * _n(f, "tribulation", "strike_mul"), "tribulation")
 		Afflict.chain(f, h, e, int(_n(f, "tribulation", "chain_n")), d * _n(f, "tribulation", "chain_mul"), "tribulation", -1)

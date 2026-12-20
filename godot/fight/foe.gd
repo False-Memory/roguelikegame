@@ -7,6 +7,9 @@ var elite: bool = false
 var boss: bool = false
 ## Brought by an event or a master's move (riders): never culled, never vanishes for being far.
 var ev: bool = false
+## Which drop table it rolls when it dies (data/fight/loot.json): "elite" for an elite, else its kind's name. Vows
+## and the Ascent change it later.
+var loot: String = ""
 var x: float = 0.0
 var y: float = 0.0
 var r: float = 0.0

@@ -9,7 +9,9 @@ extends RefCounted
 ## same on every screen), move in their kind's way (FoeAi), push each other apart and hurt by touch; archers and the
 ## six masters attack through Attack; one damage call for heroes' hits (deal); the spawn director sends ordinary
 ## foes, elites and the master; each hero's Armory (weapons, passives, inscriptions, unions) and the card deal
-## (offer, pick, reroll, banish_card); the seven signature weapons firing (Arms). Not yet: the other weapons, drops and XP, events, storms, terrain.
+## (offer, pick, reroll, banish_card); every weapon, union and passive firing (Arms); drops, pick-ups, XP, level-ups
+## and the loot of a win (Loot). Not yet: events (the Blood Moon is the flag moon), storms, terrain, the gear uniques,
+## the account (gear, shards and pages are recorded in loot, not made).
 ## The numbers are in data/fight/; the JavaScript original is src/fight/game.js on main.
 
 var data: FightData
@@ -40,16 +42,26 @@ var mark_now: float = 1.0
 ## The stage's master once it has arrived, else null.
 var master: Foe = null
 ## Rules of this fight that modes and vows change through modifiers: foe_hp, foe_speed, foe_dmg, master_hp,
-## master_dmg, spawn_rate, elite_rate (all 1 at first) and hurt (what damage to a hero is multiplied by).
+## master_dmg, hero_dmg, heal, qi (XP from qi), loot (odds of gear, chests, shards and pages), spawn_rate,
+## elite_rate (all 1 at first) and hurt (what damage to a hero is multiplied by).
 var world: StatSheet
 var kills: int = 0
 var spawned: int = 0
 ## Damage the heroes dealt, by source, and in all.
 var damage_by: Dictionary = {}
 var damage_total: float = 0.0
-## Loot found this run that is not a drop on the ground: jade and spirit stones from boons.
+## Loot found this run that is not a drop on the ground: Jade and spirit stones (kills, pick-ups, boons, the win).
 var jade: float = 0.0
 var stones: int = 0
+## Drops on the ground (Loot moves and picks them up), and the run-loot entries for the account to make into items
+## later: {type: "gear", tier, luck, min}, {type: "shard", n, own (the hero played, else a random one)}, {type: "page"}.
+var drops: Array[Drop] = []
+var loot: Array[Dictionary] = []
+var elites: int = 0
+## The Blood Moon is up (double qi, triple drop odds). Nothing sets it until the events slice.
+var moon: bool = false
+## When the last mercy bun dropped.
+var mercy_t: float = 0.0
 ## "" while it goes on, then "won" or "lost".
 var result: String = ""
 ## What happened in the last step, for the view and sound: {type, foe, hero, amount, source}. Cleared at each step.
@@ -88,9 +100,10 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	_hero_r = data.hero.get("r", 14.0)
 	_knock_keep = DetMathV8.exp_v8(-data.rule("knock_fade") * dt)
 	_dps_ring.resize(32)
-	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0, "heal": 1.0,
+	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0, "heal": 1.0, "qi": 1.0, "loot": 1.0,
 		"spawn_rate": 1.0, "elite_rate": 1.0, "hurt": stage.dmg * _power(data.rule("peril_dmg"), peril)})
 	world.apply(world_mods, "start")
+	mercy_t = FightData.num(data.loot, "mercy_first")
 	var h: FightHero = FightHero.new()
 	h.stats = StatSheet.new(data.hero)
 	h.stats.apply(hero_mods, "start")
@@ -104,6 +117,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.banishes = int(h.stats.get_stat("banishes"))
 	h.ward_t = h.stats.get_stat("ward_cd")
 	h.ward = h.ward_t > 0.0
+	h.goal = FightData.num(data.loot, "goal")
 	heroes.append(h)
 	h.armory = Armory.new(data, h.stats, hero_i, stars)
 	h.armory.start()
@@ -111,6 +125,9 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
 	ArmsHero2.init(h)
 	ArmsHero4.init(h)
+	# Levels a hero starts with (start_level, from outside the fight), each queuing its choice.
+	for i: int in int(h.stats.get_stat("start_level")):
+		Loot.level_up(self, h)
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	_master_at = data.rule("run_length")
 	_vanish_at = sqrt(_view_w * _view_w + _view_h * _view_h) * data.rule("vanish_view") + data.rule("vanish_extra")
@@ -170,6 +187,17 @@ func offer(hero_i: int) -> Array[Dictionary]:
 	h.hand = h.armory.choices(rng, int(FightData.num(data.deal, "hand")))
 	_emit("offer", null, h)
 	return h.hand
+
+
+## Takes the oldest choice waiting for the hero (a level-up or a chest) and deals its hand; {} when none waits.
+## The fight does not pause itself: the caller stops stepping while a hand is out, as the JavaScript game does.
+func next_choice(hero_i: int) -> Dictionary:
+	var h: FightHero = heroes[hero_i]
+	if h.choices.is_empty():
+		return {}
+	var c: Dictionary = h.choices.pop_front()
+	offer(hero_i)
+	return c
 
 
 ## Takes card i of the hand.
@@ -271,9 +299,13 @@ func step() -> void:
 	if master != null and master.dead and not master.gone:
 		result = "won"
 		_emit("won")
+		Loot.win(self)
 	elif not _any_hero_alive():
 		result = "lost"
 		_emit("lost")
+	else:
+		Loot.collect(self)
+		Loot.check_levels(self)
 
 
 # ---------- damage ----------
@@ -399,6 +431,7 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 	e.hp = minf(0.0, e.hp)
 	_alive -= 1
 	kills += 1
+	Loot.on_kill(self, e, by)
 	if by != null:
 		Afflict.on_kill(self, by, e, crit)
 	_emit("kill", e, by, 0.0, source)
@@ -440,6 +473,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	e.kind = k
 	e.elite = elite
 	e.boss = k.boss
+	e.loot = "elite" if elite else k.name
 	e.x = x
 	e.y = y
 	e.r = k.r * (data.rule("elite_r") if elite else 1.0)

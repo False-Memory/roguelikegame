@@ -17,6 +17,13 @@ var stars: int = 1
 var armory: Armory
 ## The cards offered at a level-up, empty when none is.
 var hand: Array[Dictionary] = []
+## Choices waiting for this hero, oldest first: {kind: "level" | "chest", title, kicker} (Loot.queue_choice).
+## The fight does not pause for them; the caller takes one with Fight.next_choice and answers it with pick.
+var choices: Array[Dictionary] = []
+## Qi gathered toward the next level, the level, and the qi the next level needs (Loot).
+var xp: float = 0.0
+var level: int = 1
+var goal: float = 0.0
 var rerolls: int = 0
 var banishes: int = 0
 ## The one-hit ward (ward_cd seconds to come back; 0: none): ready, and seconds until it is.
