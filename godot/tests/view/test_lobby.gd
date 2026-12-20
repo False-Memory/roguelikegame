@@ -664,3 +664,41 @@ func test_vows_dialog_and_ascent_info() -> void:
 	eq(l.dialog_title.text, "The Ascent", "the Ascent's dialog")
 	ok(l.dialog_body.text.contains("none yet"), "no climb yet")
 	_done(m)
+
+
+## The Records page's Vows and Ascent panels (vows.js and ascent.js hallExt.records) and the hero page's best floor.
+func test_records_vows_and_ascent() -> void:
+	var low: GameMain = _main(_fresh())
+	_key(low, KEY_7)
+	var t0: String = low.menu.page_text()
+	ok(not t0.contains("Highest points"), "no Vows panel before rank 9 and before any record")
+	ok(t0.contains("Opens at the rank Summit Seeker"), "the Ascent panel says where it opens")
+	_done(low)
+	var acc: Dictionary = _fresh()
+	acc["fame"] = 2000000.0
+	(acc["peril"] as Array)[0] = 1.0
+	var v: Dictionary = acc["vows"]
+	(v["best"] as Array)[0] = 7.0
+	var first: Dictionary = AccountContent.shared().vow_defs[0]
+	(v["seals"] as Dictionary)[str(first["id"])] = 2.0
+	var r: Dictionary = acc["ascent"]
+	r["climbs"] = 3.0
+	r["floors"] = 8.0
+	(r["best"] as Array)[0] = 5.0
+	(r["hero"] as Array)[0] = 5.0
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_key(m, KEY_7)
+	var t: String = l.page_text()
+	ok(t.contains("Highest points with which each master fell"), "the Vows panel")
+	ok(t.contains(TestAccount.stage_name(0) + " 7"), "the trial's best points")
+	ok(t.contains("%s %s %s" % [first["glyph"], first["name"], FightText.pips(2, (first["pts"] as Array).size())]), "the first vow's seals")
+	ok(t.contains("3 climbs · 8 floors cleared"), "the climbs and floors")
+	ok(t.contains(TestAccount.stage_name(0) + "  floor 5"), "the trial's best floor")
+	ok(t.contains(TestAccount.stage_name(1) + "  —"), "a trial with no climb")
+	ok(t.contains("Best floor per wanderer") and t.contains(TestAccount.hero_name(0) + "  floor 5"), "the best floor per wanderer")
+	_key(m, KEY_2)
+	ok(l.page_text().contains("Best Ascent: floor 5"), "the hero page shows the best floor")
+	l.select_hero(1)
+	ok(not l.page_text().contains("Best Ascent"), "not for a hero who never climbed")
+	_done(m)

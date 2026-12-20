@@ -367,8 +367,64 @@ static func records(l: Lobby, body: VBoxContainer) -> void:
 				else "Opens when you " + LobbyText.stage_lock(acc, k, true).left(1).to_lower() + LobbyText.stage_lock(acc, k, true).substr(1)],
 				14, Color(0.92, 0.92, 0.9) if open else Lobby.DIM)
 	l.para(trials, "Defeat a trial’s master to open its next tribulation: tougher foes, better gear, more Jade.", 13, Lobby.DIM)
+	_vow_records(l, right)
+	_ascent_records(l, right)
 	if l.main != null and l.main.store != null and not l.main.store.writable:
 		l.para(right, "Saving is unavailable: progress lasts only for this session.", 14, Lobby.BAD)
+
+
+## vows.js hallExt.records: the highest points with which each master fell, and the seals of each vow.
+static func _vow_records(l: Lobby, parent: VBoxContainer) -> void:
+	var acc: Dictionary = l.account
+	var a: Dictionary = AccountNum.meta_obj(acc.get("vows", null))
+	var best: Array = a.get("best", []) if a.get("best", null) is Array else []
+	var any: bool = false
+	for v: Variant in best:
+		any = any or AccountNum.truthy(v)
+	if Vows.perk(acc, "vows") == 0.0 and not any:
+		return
+	var col: VBoxContainer = l.panel(parent, "Vows")
+	l.label(col, "Highest points with which each master fell", 13, Lobby.DIM)
+	var bests: PackedStringArray = PackedStringArray()
+	for k: int in TestAccount.stages().size():
+		bests.append("%s %s" % [TestAccount.stage_name(k), LobbyText.num(AccountNum.or0(AccountNum.item(best, k)))])
+	l.para(col, "   ·   ".join(bests), 14)
+	l.label(col, "Seals", 13, Lobby.DIM)
+	var seals: Dictionary = AccountNum.meta_obj(a.get("seals", null))
+	var marks: PackedStringArray = PackedStringArray()
+	for v: Variant in _c().vow_defs:
+		var def: Dictionary = v
+		var s: int = int(AccountNum.or0(seals.get(def["id"], null)))
+		marks.append("%s %s %s" % [def["glyph"], def["name"], FightText.pips(s, (def["pts"] as Array).size())])
+	l.para(col, "   ".join(marks), 14)
+
+
+## ascent.js hallExt.records: the climbs, the floors, the best floor per trial and per wanderer.
+static func _ascent_records(l: Lobby, parent: VBoxContainer) -> void:
+	var acc: Dictionary = l.account
+	var r: Dictionary = AccountNum.meta_obj(acc.get("ascent", null))
+	var climbs: float = AccountNum.or0(r.get("climbs", null))
+	var col: VBoxContainer = l.panel(parent, "Ascent")
+	if not AccountNum.truthy(Ranks.perk(acc, "ascent")) and climbs == 0.0:
+		l.para(col, "Opens at the rank Summit Seeker (10,000 Renown).", 14, Lobby.DIM)
+		return
+	l.label(col, "%s climb%s · %s floors cleared" % [LobbyText.num(climbs), "" if climbs == 1.0 else "s",
+			LobbyText.num(AccountNum.or0(r.get("floors", null)))], 14)
+	var best: Array = r.get("best", []) if r.get("best", null) is Array else []
+	var trials: PackedStringArray = PackedStringArray()
+	for k: int in TestAccount.stages().size():
+		var b: float = AccountNum.or0(AccountNum.item(best, k))
+		trials.append("%s  %s" % [TestAccount.stage_name(k), "floor %d" % int(b) if b > 0.0 else "—"])
+	l.para(col, "\n".join(trials), 14)
+	var hero: Array = r.get("hero", []) if r.get("hero", null) is Array else []
+	var hs: PackedStringArray = PackedStringArray()
+	for i: int in TestAccount.heroes().size():
+		var b: float = AccountNum.or0(AccountNum.item(hero, i))
+		if b > 0.0:
+			hs.append("%s  floor %d" % [TestAccount.hero_name(i), int(b)])
+	if not hs.is_empty():
+		l.label(col, "Best floor per wanderer", 13, Lobby.DIM)
+		l.para(col, "\n".join(hs), 14)
 
 
 # ---------------------------------------------------------------- Ranks
