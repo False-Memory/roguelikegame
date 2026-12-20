@@ -304,6 +304,7 @@ function checkHero(p, label) {
   ok(full[2].flags.has('staffHeal') && full[1].flags.has('fanReturn') && full[3].flags.has('ghost'), 'L25 flags')
   ok(full[0].pierce >= 2 && full[0].count >= 2, 'Lin Yue talents add pierce/count')
   eq(full[0].mods.map(m => m.source).join(), 'talent:Wind Blade,talent:Swift Wind,talent:Sword Heart', 'talents are recorded as modifiers (stats.js)')
+  eq(run(`(()=>{const h=account.heroes[2],was=h.shards;h.shards=9999;const r=[canRecruit(2),recruit(2),h.shards];h.shards=was;return r.join()})()`), 'false,false,9999', 'Shen Wu joins with rank: shards cannot recruit him')
   eq(run('statTrace')(full[0], 'dashCd').map(m => m.op + m.value).join(), '*0.8', 'statTrace finds what changed a stat')
   eq(run('statApply')({ a: 2, flags: new Set(), mods: [] }, [['a', '+', 3], ['a', '*', 2], ['a', 'max', 11], ['b', '=', 4], ['c', 'copy', 'a'], ['flags', 'flag', 'x']], 'test').c, 11, 'statApply runs its list in order')
   const pw = full.map(p => run('power')(p))

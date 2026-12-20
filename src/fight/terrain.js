@@ -609,7 +609,6 @@ function terPoolSprite(){
  return terPoolCv
 }
 function terNative3dOn(){return !!(ter.native3d||self.terNative3d||typeof r3Native!=='undefined'&&r3Native.terrain)}
-function terVisible(o,pad){return Math.abs(o.x-p.x)<W/2+pad&&Math.abs(o.y-p.y)<H/2+pad}
 function terBlit(o,sp,alpha){
  const x=o.x-sp.ox,y=o.y+terFoot-sp.oy
  if(alpha<1){c.globalAlpha=alpha;c.drawImage(sp.cv,x,y,sp.w,sp.h);c.globalAlpha=1}
@@ -632,34 +631,34 @@ function terDebris(o,age,n,size,col){
 function terDrawUnder(all){
  if(!ter.on||!p||(!ter.solids.length&&!ter.breaks.length))return
  const L=terLooks[ter.stage]||terLooks[0],pool=terPoolSprite()
- for(const q of ter.pools)if(q.t>0&&terVisible(q,80)){
+ for(const q of ter.pools)if(q.t>0&&runOnScreen(q,80)){
   c.globalAlpha=Math.min(1,q.t*2)*(.8+.2*Math.sin(time*13+q.x));c.drawImage(pool,q.x-q.r-10,q.y-q.r*.85-10,q.r*2+20,q.r*1.7+20);c.globalAlpha=1
  }
  c.fillStyle='#04121466'
  for(const s of ter.solids){
-  if(s.shatterT||!terVisible(s,90))continue
+  if(s.shatterT||!runOnScreen(s,90))continue
   c.beginPath()
   if(s.shape)c.rect(s.x-s.hw-4,s.y+terFoot-s.hh*.8,s.hw*2+8,s.hh*1.8)
   else c.ellipse(s.x+4,s.y+terFoot+2,s.r*1.1,s.r*.75,0,0,7)
   c.fill()
  }
  for(const b of ter.breaks){
-  if(!terVisible(b,60))continue
+  if(!runOnScreen(b,60))continue
   if(b.deadT){const age=time-b.deadT;if(age<.6)terDebris(b,age,7,.8,L.debris);continue}
   terE(c,b.x+2,b.y+terFoot+2,b.r*1.05,b.r*.55,'#04121466')
   const sp=terSprite(b),shake=time-b.hitT<.15?Math.sin(time*90)*2.5:0
   if(shake){b.x+=shake;terBlit(b,sp,1);b.x-=shake}else terBlit(b,sp,1)
  }
  for(const s of ter.solids){
-  if(s.shatterT){const age=time-s.shatterT;if(age<.6&&terVisible(s,90))terDebris(s,age,12,1.6,L.debris);continue}
-  if((all||s.y<p.y)&&terVisible(s,220))terBlit(s,terSprite(s),1)
+  if(s.shatterT){const age=time-s.shatterT;if(age<.6&&runOnScreen(s,90))terDebris(s,age,12,1.6,L.debris);continue}
+  if((all||s.y<p.y)&&runOnScreen(s,220))terBlit(s,terSprite(s),1)
  }
 }
 // Over the hero: solids standing in front of it, faded when the hero is behind them.
 function terDrawOver(){
  if(!ter.on||!p||!ter.solids.length)return
  for(const s of ter.solids){
-  if(s.shatterT||s.y<p.y||!terVisible(s,220))continue
+  if(s.shatterT||s.y<p.y||!runOnScreen(s,220))continue
   const sp=terSprite(s),x0=s.x-sp.ox,y0=s.y+terFoot-sp.oy
   const behind=p.x+18>x0+40&&p.x-18<x0+sp.w-40&&p.y+30>y0+40&&p.y-30<s.y+terFoot
   terBlit(s,sp,behind?.45:1)

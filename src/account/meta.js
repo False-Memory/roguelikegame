@@ -226,8 +226,21 @@ function stageUnlocked(i){return !i||(rankIndex()>i&&(i<3||(account.peril[i-1]||
 const xpNeed=level=>50+level*35
 const levelCap=h=>h.stars*10
 const starCost=stars=>({shards:[10,20,40,80][stars-1],jade:[50,150,1500,4000][stars-1]})
+// Shen Wu (hero 2) joins with rank, never with shards.
+const heroJoinsByRank=i=>i===2
 function isUnlocked(i){
- return i<2||(i===2?rankIndex()>=1:!!account.heroes[i]?.recruited)
+ return i<2||(heroJoinsByRank(i)?rankIndex()>=1:!!account.heroes[i]?.recruited)
+}
+// Whether recruit(i) and ascend(i) would succeed now. The menus ask these instead of repeating the rules.
+function canRecruit(i){
+ const h=account.heroes[i]
+ return !!h&&!isUnlocked(i)&&!heroJoinsByRank(i)&&h.shards>=recruitCost
+}
+function canAscend(i){
+ const h=account.heroes[i]
+ if(!h||h.stars>=5)return false
+ const cost=starCost(h.stars)
+ return h.shards>=cost.shards&&account.jade>=cost.jade
 }
 // Returns how many levels were gained. XP past the level cap waits for the next star.
 function gainHeroXp(i,xp){
@@ -238,16 +251,14 @@ function gainHeroXp(i,xp){
  return ups
 }
 function ascend(i){
- const h=account.heroes[i]
- if(h.stars>=5)return false
- const cost=starCost(h.stars)
- if(h.shards<cost.shards||account.jade<cost.jade)return false
+ if(!canAscend(i))return false
+ const h=account.heroes[i],cost=starCost(h.stars)
  h.shards-=cost.shards;account.jade-=cost.jade;h.stars++
  gainHeroXp(i,0);save();return true
 }
 function recruit(i){
+ if(!canRecruit(i))return false
  const h=account.heroes[i]
- if(!h||isUnlocked(i)||h.shards<recruitCost)return false
  h.shards-=recruitCost;h.recruited=true;save();return true
 }
 
