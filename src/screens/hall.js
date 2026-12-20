@@ -153,20 +153,61 @@ function hallBuild(){
  return true
 }
 const hallRef=name=>$('#hall [data-ref="'+name+'"]')
-// Formats BUILD (src/shared/build.js) for the Sect Hall badge: {text, title}.
+// Developer check matching autododge.js: verified Player #0-10 online, or local file/localhost without cloud auth.
+function hallIsDev(){
+ if(typeof cloud==='object'&&cloud.number!=null){
+  return Number.isInteger(cloud.number)&&cloud.number>=0&&cloud.number<=10
+ }
+ if(typeof location==='object'&&(location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  return !(typeof cloud==='object'&&cloud.ready)
+ }
+ return false
+}
+function hallBuildDate(iso,full=false){
+ if(typeof iso!=='string'||!iso)return ''
+ const d=new Date(iso)
+ if(Number.isNaN(d.getTime()))return ''
+ try{
+  return full
+   ?d.toLocaleString()
+   :d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+ }catch{
+  return iso.slice(0,16).replace('T',' ')
+ }
+}
+// Formats BUILD (src/shared/build.js) for the Sect Hall badge: {text, devText, url, title, linkTitle}.
+// Everyone sees build number + local date/time; dev also sees the commit / PR as a clickable GitHub link.
 function hallBuildInfo(){
  const b=typeof BUILD==='object'&&BUILD?BUILD:null
- if(!b)return {text:'',title:''}
+ if(!b)return {text:'',devText:'',url:'',title:'',linkTitle:''}
+ const dev=hallIsDev()
  const sha=typeof b.sha==='string'&&b.sha?b.sha:''
+ const pr=Number.isInteger(b.pr)&&b.pr>0?b.pr:null
+ const url=dev&&typeof b.url==='string'&&/^https?:\/\//.test(b.url)?b.url:''
  const suffix=b.dirty?'-dirty':''
  const hasNum=Number.isInteger(b.number)&&b.number>0
- const text=hasNum?'b'+b.number+(sha?' · '+sha:'')+suffix:(sha?sha+suffix:'local')
- const parts=[]
- if(hasNum)parts.push('Build '+b.number)
- if(sha&&sha!=='local')parts.push('commit '+sha+suffix)
- else if(!hasNum)parts.push('Local build'+(b.dirty?' (dirty)':''))
- if(typeof b.builtAt==='string'&&b.builtAt)parts.push('built '+b.builtAt)
- return {text,title:parts.join(' · ')}
+ const dateShort=hallBuildDate(b.builtAt,false)
+ const dateFull=hallBuildDate(b.builtAt,true)
+ const baseParts=[]
+ if(hasNum)baseParts.push('b'+b.number)
+ else if(!dev||sha==='local')baseParts.push('local')
+ if(dateShort)baseParts.push(dateShort)
+ const text=baseParts.join(' · ')
+ let devText=''
+ if(dev&&(sha&&sha!=='local'||pr)){
+  const shaPart=sha&&sha!=='local'?sha+suffix:''
+  devText=pr?(shaPart?'PR #'+pr+' · '+shaPart:'PR #'+pr):shaPart
+ }else if(!text&&dev&&sha){
+  devText=sha+suffix
+ }
+ const titleParts=[]
+ if(hasNum)titleParts.push('Build '+b.number)
+ else titleParts.push('Local build'+(dev&&b.dirty?' (dirty)':''))
+ if(dateFull)titleParts.push(dateFull)
+ if(dev&&pr)titleParts.push('PR #'+pr)
+ if(dev&&sha&&sha!=='local')titleParts.push('commit '+sha+suffix)
+ const linkTitle=url?(pr?'Open PR #'+pr+' on GitHub'+(sha?' ('+sha+suffix+')':''):'Open commit '+(sha+suffix)+' on GitHub'):''
+ return {text,devText,url,title:titleParts.join(' · '),linkTitle}
 }
 // (Re)builds the navigation when the list of pages changed: a feature may register its page at any time.
 // More than seven pages switch on the compact layout (.many, w8.css): a tighter rail, a scrolling bar on phones.
@@ -191,7 +232,15 @@ function hallChrome(){
  // The rank pill opens the Ranks page once ranks.js has registered it (Records otherwise).
  hallRef('rank').dataset.arg=pages.some(pg=>pg.id==='ranks')?'ranks':'records'
  const bEl=hallRef('build')
- if(bEl){const bi=hallBuildInfo();bEl.textContent=bi.text;if(bi.title)bEl.title=bi.title;else bEl.removeAttribute('title')}
+ if(bEl){
+  const bi=hallBuildInfo()
+  const devHtml=bi.devText
+   ?(bi.url?'<a href="'+hallEsc(bi.url)+'" target="_blank" rel="noopener noreferrer" title="'+hallEsc(bi.linkTitle)+'">'+hallEsc(bi.devText)+'</a>':hallEsc(bi.devText))
+   :''
+  const html=bi.text&&devHtml?hallEsc(bi.text)+' · '+devHtml:(bi.text?hallEsc(bi.text):devHtml)
+  if(bEl.innerHTML!==html)bEl.innerHTML=html
+  if(bi.title)bEl.title=bi.title;else bEl.removeAttribute('title')
+ }
  const badges=hallBadges()
  for(const pg of pages){
   const tab=root.querySelector('.hall-nav [data-arg="'+pg.id+'"]'),badge=tab.querySelector('em')

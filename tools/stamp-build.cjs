@@ -9,6 +9,8 @@
 // Options:
 //   --repo <dir>        Git checkout to inspect (default: repository root)
 //   --ref <git-ref>     Git revision to stamp (default: HEAD)
+//   --repo-url <url>    Override web URL for GitHub commit/PR links
+//   --pr <number>       Override PR number (default: parsed from commit subject)
 //   --first-parent      Count only first-parent commits (merges to main)
 //   --dirty             Force dirty=true
 //   --no-dirty          Force dirty=false (default: auto-detect for HEAD)
@@ -30,6 +32,43 @@ function runGit(repoDir, args) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
+}
+
+function normalizeRepoUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  let s = raw.trim();
+  if (!s) return null;
+  // Convert SSH remotes (git@github.com:Owner/Repo.git or ssh://git@github.com/Owner/Repo.git) to HTTPS.
+  const scp = /^[^@/\s]+@([^:/\s]+):(.+)$/.exec(s);
+  if (scp) {
+    s = `https://${scp[1]}/${scp[2]}`;
+  } else if (/^ssh:\/\//i.test(s)) {
+    s = s.replace(/^ssh:\/\//i, 'https://');
+  }
+  let parsed;
+  try {
+    parsed = new URL(s);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  // Strip any embedded credentials from the remote URL.
+  parsed.username = '';
+  parsed.password = '';
+  parsed.search = '';
+  parsed.hash = '';
+  parsed.pathname = parsed.pathname.replace(/\.git\/?$/, '').replace(/\/+$/, '');
+  if (!parsed.pathname || parsed.pathname === '/') return null;
+  return parsed.origin + parsed.pathname;
+}
+
+function detectPrNumber(subject) {
+  if (typeof subject !== 'string') return null;
+  const mergeMatch = /^Merge pull request #(\d+)\b/.exec(subject);
+  if (mergeMatch) return Number.parseInt(mergeMatch[1], 10);
+  const squashMatch = /\(#(\d+)\)\s*$/.exec(subject);
+  if (squashMatch) return Number.parseInt(squashMatch[1], 10);
+  return null;
 }
 
 function readGitBuild(opts = {}) {
@@ -68,7 +107,38 @@ function readGitBuild(opts = {}) {
   }
 
   const sha = runGit(repoDir, ['rev-parse', '--short', ref]);
+  const fullSha = runGit(repoDir, ['rev-parse', ref]);
   if (!sha) throw new Error(`Unable to resolve short SHA for ${ref}`);
+
+  let pr = null;
+  if (opts.pr !== undefined && opts.pr !== null) {
+    const n = Number.parseInt(String(opts.pr), 10);
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`Invalid --pr value: ${opts.pr}`);
+    pr = n;
+  } else {
+    try {
+      const subject = runGit(repoDir, ['log', '-1', '--format=%s', ref]);
+      pr = detectPrNumber(subject);
+    } catch {
+      pr = null;
+    }
+  }
+
+  let repoUrl = null;
+  if (opts.repoUrl) {
+    repoUrl = normalizeRepoUrl(opts.repoUrl);
+    if (!repoUrl) throw new Error(`Invalid --repo-url value: ${opts.repoUrl}`);
+  } else {
+    try {
+      repoUrl = normalizeRepoUrl(runGit(repoDir, ['remote', 'get-url', 'origin']));
+    } catch {
+      repoUrl = null;
+    }
+  }
+
+  const url = repoUrl
+    ? (pr ? `${repoUrl}/pull/${pr}` : (fullSha ? `${repoUrl}/commit/${fullSha}` : null))
+    : null;
 
   let dirty;
   if (typeof opts.dirty === 'boolean') {
@@ -80,7 +150,7 @@ function readGitBuild(opts = {}) {
   }
 
   return {
-    meta: { number, sha, dirty, builtAt },
+    meta: { number, sha, pr, url, dirty, builtAt },
     topLevel: path.resolve(topLevel),
     isShallow,
   };
@@ -138,6 +208,8 @@ function parseArgs(argv) {
     targetDir: null,
     repo: DEFAULT_REPO,
     ref: 'HEAD',
+    repoUrl: undefined,
+    pr: undefined,
     firstParent: false,
     dirty: undefined,
     builtAt: undefined,
@@ -154,6 +226,8 @@ function parseArgs(argv) {
     if (a === '-h' || a === '--help') { opts.help = true; }
     else if (a === '--repo') { opts.repo = takeValue(a, i++); }
     else if (a === '--ref') { opts.ref = takeValue(a, i++); }
+    else if (a === '--repo-url') { opts.repoUrl = takeValue(a, i++); }
+    else if (a === '--pr') { opts.pr = takeValue(a, i++); }
     else if (a === '--first-parent') { opts.firstParent = true; }
     else if (a === '--dirty') { opts.dirty = true; }
     else if (a === '--no-dirty') { opts.dirty = false; }
@@ -174,6 +248,8 @@ function printHelp() {
     'Options:\n' +
     '  --repo <dir>        Git checkout to inspect (default: repository root)\n' +
     '  --ref <git-ref>     Git revision to stamp (default: HEAD)\n' +
+    '  --repo-url <url>    Override web URL for GitHub commit/PR links\n' +
+    '  --pr <number>       Override PR number (default: parsed from commit subject)\n' +
     '  --first-parent      Count only first-parent commits\n' +
     '  --dirty             Force dirty=true\n' +
     '  --no-dirty          Force dirty=false (default: auto-detect for HEAD)\n' +
@@ -192,7 +268,8 @@ if (require.main === module) {
       process.exit(0);
     }
     const result = stampBuild(opts.targetDir, opts);
-    const label = `b${result.meta.number} · ${result.meta.sha}${result.meta.dirty ? '-dirty' : ''}`;
+    const prTag = result.meta.pr ? ` (PR #${result.meta.pr})` : '';
+    const label = `b${result.meta.number} · ${result.meta.sha}${result.meta.dirty ? '-dirty' : ''}${prTag}`;
     if (opts.dryRun) {
       process.stdout.write(JSON.stringify(result.meta, null, 2) + '\n');
     } else {
@@ -204,4 +281,11 @@ if (require.main === module) {
   }
 }
 
-module.exports = { readGitBuild, formatBuildScript, stampBuild, parseArgs };
+module.exports = {
+  readGitBuild,
+  formatBuildScript,
+  stampBuild,
+  parseArgs,
+  normalizeRepoUrl,
+  detectPrNumber,
+};
