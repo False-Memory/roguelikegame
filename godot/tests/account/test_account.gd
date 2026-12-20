@@ -191,6 +191,27 @@ func test_e_fight_mods() -> void:
 	ok(seen.has("start_level") and seen.has("ward_cd") and seen.has("dmg_mul"), "names the fight uses")
 
 
+## What the fight does with the account's foe health (enemyHp) and starting arts (startWith): every foe and the
+## master get the factor before the master's raise toward the heroes' damage, and the starting arts are held at once.
+func test_g_fight_takes_enemy_hp_and_start_with() -> void:
+	var plain: Fight = Fight.new(7, 0, 0, [], [], 0, 1)
+	var wager: Fight = Fight.new(7, 0, 0, [["enemy_hp", "=", 1.25]], [], 0, 1, PackedStringArray(["bell"]))
+	var a: Foe = plain.spawn("bandit", false, 0.0)
+	var b: Foe = wager.spawn("bandit", false, 0.0)
+	eq(a.hp, 13.0, "a bandit's health at the start")
+	eq(b.hp, 17.0, "times enemyHp, rounded up as the JavaScript game does (13 x 1.25 = 16.25)")
+	var ma: Foe = plain.spawn("master", false, 0.0)
+	var mb: Foe = wager.spawn("master", false, 0.0)
+	eq(mb.hp, ma.hp * 1.25, "the master's health times enemyHp")
+	eq(wager.heroes[0].armory.weapons.get("bell", 0), 1, "the Jade Bell held from the start")
+	eq(plain.heroes[0].armory.weapons.has("bell"), false, "no bell without startWith")
+	var rank5: Dictionary = SaveClean.new().fresh()
+	rank5["fame"] = 260000
+	var built: Dictionary = HeroBuild.build(rank5, 0)
+	var sw: PackedStringArray = built["startWith"]
+	eq(sw.has("bell"), true, "rank 5 starts with the bell")
+
+
 ## The test build's account (TestAccount.load_account): a save named on the command line is read and cleaned, the
 ## file left as it was; without one the account is fresh.
 func test_f_test_build_account() -> void:

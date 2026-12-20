@@ -94,8 +94,9 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	# The hero as the account builds it (meta.js buildHero). Rank perks, Vows and the Ascent's blessings are not
 	# applied yet: they come with the slices that port them.
 	var built: Dictionary = HeroBuild.build(account, hero)
+	var start_with: PackedStringArray = built["startWith"]
 	fight = Fight.new(fight_seed, stage, peril, HeroBuild.fight_mods(built) + extra_mods, [], hero,
-			int(AccountNum.f(built["stars"])))
+			int(AccountNum.f(built["stars"])), start_with)
 	driver = FightDriver.new(fight)
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.visible = true

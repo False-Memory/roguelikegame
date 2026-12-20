@@ -62,6 +62,9 @@ static func load_account(args: PackedStringArray) -> Dictionary:
 	for a: String in args:
 		if a.begins_with("--account="):
 			var path: String = a.substr("--account=".length())
+			if not FileAccess.file_exists(path):
+				print("ACCOUNT %s not found: playing a fresh account" % path)
+				return cleaner.fresh()
 			var r: SaveClean.Read = cleaner.read(FileAccess.get_file_as_string(path))
 			print("ACCOUNT %s read as %s (version %d)" % [path, r.status, int(r.version)])
 			return r.account

@@ -14,7 +14,7 @@ const FIGHT_STATS: Dictionary = {"max": "max", "speed": "speed", "armor": "armor
 	"dashCharges": "dash_charges", "haste": "haste", "area": "area", "count": "count", "pierce": "pierce",
 	"pickup": "pickup", "xpMul": "xp_mul", "luck": "luck", "wardCd": "ward_cd", "weaponSlots": "weapon_slots",
 	"passiveSlots": "passive_slots", "inscriptionSlots": "inscription_slots", "rerolls": "rerolls",
-	"banishes": "banishes", "sigStart": "sig_start", "startLevel": "start_level"}
+	"banishes": "banishes", "sigStart": "sig_start", "startLevel": "start_level", "enemyHp": "enemy_hp"}
 
 
 static func _b(key: String) -> float:

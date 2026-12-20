@@ -156,7 +156,15 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    randomShardHero), bounties and the daily list, rank perks at a fight's start and the rank settle, Vows and the
    Ascent at a fight's start, the account actions (equip, salvage, buy, learn, recruit), banking a run's rewards,
    the save store (holds, backups, undo), importing a save from a file or a code, telling the fight's armory
-   which arts are unlocked and which manuals are learned, and the menus.
+   which arts are unlocked and which manuals are learned, and the menus. The fight takes buildHero's foe health
+   (`enemyHp`, as the hero stat `enemy_hp`, the first hero's, applied to every foe and to the master's base before
+   its raise) and its starting arts (`startWith`: the Jade Bell from rank 5). Still unused by the fight:
+   `uniques`, `jadeFind`, `heroXpMul` (the account's banking and gear slices). Two differences found on review,
+   both only for saves edited by hand: a `"__proto__"` key is kept as a plain key (the JavaScript game's
+   `Object.assign` turns it into the object's prototype, so it disappears and its values can show through), and
+   `JsJson` refuses a few texts the browser reads (a U+0000 or half a surrogate pair in a string, more than 100
+   levels of nesting), so such a save reads as unreadable. The save store must therefore never write over a save
+   it could not read (the "broken" hold of blueprint M3).
 8. **The Ascent and the Vows** as director rules and modifiers.
 
 ## Known shifts from the JavaScript game (allowed, listed so they are chosen and not accidents)
