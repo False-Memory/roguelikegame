@@ -48,7 +48,8 @@ func _ready() -> void:
 
 
 ## The check's commands: "save_page" opens the Save page, "download" and "pick" press its two web buttons,
-## "dialog" prints the dialog's title, "confirm" presses the dialog's first button. Each prints a WEBCALL line.
+## "dialog" prints the dialog's title, "confirm" presses the dialog's first button, "help" opens How to play,
+## "page:<id>" opens a Sect Hall page, "press:<text>" presses the page's button whose text begins so, "result" ends a run and shows the results. Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
@@ -64,6 +65,24 @@ func _call(args: Array) -> void:
 				l.dialog_buttons[0].pressed.emit()
 		"bench":
 			_bench()
+		"help":
+			l.help()
+		"result":
+			# For screenshots of the results (tests/godot/style-shots.cjs): ends the run as the pause menu's "End run"
+			# does, then shows the results.
+			if main.fight != null and main.run_open:
+				main.end_run()
+				main.hud.hide_pause()
+				main.hud.hide_cards()
+				main.state = GameMain.State.RESULT
+				main.hud.show_result(main.fight, main.banked, main.account)
+		_:
+			if cmd.begins_with("page:"):
+				l.open_page(cmd.substr(5))
+			elif cmd.begins_with("press:"):
+				var b: Button = l.find_button(cmd.substr(6))
+				if b != null:
+					b.pressed.emit()
 	print("WEBCALL %s dialog=%s title=%s" % [cmd, l.dialog_open(), l.dialog_title.text])
 
 
