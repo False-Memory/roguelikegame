@@ -189,3 +189,14 @@ func test_e_fight_mods() -> void:
 	eq(seen.get("max"), 100.0, "max")
 	eq(seen.get("dash_cd"), HeroBuild.build(fresh, 0)["dashCd"], "dash_cd")
 	ok(seen.has("start_level") and seen.has("ward_cd") and seen.has("dmg_mul"), "names the fight uses")
+
+
+## The test build's account (TestAccount.load_account): a save named on the command line is read and cleaned, the
+## file left as it was; without one the account is fresh.
+func test_f_test_build_account() -> void:
+	var path: String = ProjectSettings.globalize_path(GEN + "in/now.json")
+	var before: String = FileAccess.get_file_as_string(path)
+	var acc: Dictionary = TestAccount.load_account(PackedStringArray(["--smoke", "--account=" + path]))
+	eq(JsJson.write(acc), _text("want/now.json"), "the named save, cleaned")
+	eq(FileAccess.get_file_as_string(path), before, "the save file is unchanged")
+	eq(JsJson.write(TestAccount.load_account(PackedStringArray())), JsJson.write(SaveClean.new().fresh()), "no save: fresh")

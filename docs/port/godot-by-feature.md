@@ -141,7 +141,22 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    `godot/build/`, not in git). Waits for the look phase: models and animation, effects for instant swings and
    sweeps (only their damage shows, as hit flashes), damage numbers, floating texts, debris and shakes, sound and
    music, stage props and the real ground art, the HUD's design, the auto-choice, touch controls.
-7. **Account, saves (reading the existing save files), menus.**
+7. **Account, saves (reading the existing save files), menus.** First part done (folder `godot/account/`; content
+   in `godot/data/account/account.json`, written from the JavaScript game by `tests/godot/ref/account_data.cjs`,
+   which `--check`s it on every run of the suite). Done: the save cleaner (`SaveClean`: metaUp with its steps,
+   metaRestore and its helpers, then the cleaners of arsenal, renown, vows, ascent and sav in the JavaScript
+   game's order; a save newer than the code reads as "newer"), progress (`AccountProgress`: xpNeed, levelCap,
+   starCost, rankIndex, isUnlocked, stageUnlocked, learned), gear without randomness (`AccountGear`: tierMul, the
+   plus curves, itemStats, gearTotals), the Meridian Chart (`MeridianChart`: owned, state, spent, totals) and
+   buildHero with its talents, ward and power (`HeroBuild`). The suite `account` cleans every fixture in
+   `tests/saves/fix/` and seven odd saves and compares the text, key order included, and every number above
+   with the real JavaScript code (`tests/godot/expect/account.cjs`): all equal, nothing shifted. The test build's
+   fight takes its hero from `HeroBuild` on a fresh account, or on a save named with `-- --account=<path>` (read
+   only). Waits: making items and the other random account rolls (makeItem, rollRarity, nextPage,
+   randomShardHero), bounties and the daily list, rank perks at a fight's start and the rank settle, Vows and the
+   Ascent at a fight's start, the account actions (equip, salvage, buy, learn, recruit), banking a run's rewards,
+   the save store (holds, backups, undo), importing a save from a file or a code, telling the fight's armory
+   which arts are unlocked and which manuals are learned, and the menus.
 8. **The Ascent and the Vows** as director rules and modifiers.
 
 ## Known shifts from the JavaScript game (allowed, listed so they are chosen and not accidents)
@@ -159,6 +174,11 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   is uneven and uses a varying number of draws.
 - Until the account is ported every art counts as unlocked and no manual as learned (`Armory.all_unlocked`,
   `Armory.learned`); the JavaScript game asks the account for both.
+- The account's tier multiplier (meta.js tierMul, a `Math.log`) is read from a table the JavaScript engine wrote
+  (`tier_mul` in `godot/data/account/account.json`, tiers 1 to 999), so it is bit for bit the browser's.
+- A fight in the test build starts from buildHero only: the rank perks (ranks.js `prestart`), Vows and the Ascent
+  are not applied yet, and buildHero's `enemyHp`, `startWith`, `uniques`, `jadeFind` and `heroXpMul` are not
+  carried into the fight yet (the fight has no stat for them).
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; venom and frost set
   `vuln` (Afflict.vuln); terrain's weapon racks (steel) tune the world's `hero_dmg`.
 - The weapons' shifts are listed at the top of `godot/fight/arms.gd`: no picture randomness (the staff sweep's picture draws one in the JavaScript

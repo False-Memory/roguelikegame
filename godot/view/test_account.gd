@@ -1,8 +1,8 @@
 class_name TestAccount
 extends RefCounted
-## Stand-in for the account slice in the test build: the heroes and stages the menu shows (data/account/roster.json)
-## and the stat changes a fresh account's hero brings into a fight (level 1, one star, no gear, no Meridian Chart:
-## the JavaScript game's buildHero for such an account). Everything is open; unlocks come with the account slice.
+## The test build's account: the heroes and stages the menu shows (data/account/roster.json), and the account a fight's
+## hero is built from (godot/account/: SaveClean, HeroBuild). The account is fresh, or read from a save file named
+## on the command line; it is only read, never written. Everything stays open in the menu: unlocks come with the menus.
 
 const ROSTER: String = "res://data/account/roster.json"
 
@@ -54,18 +54,15 @@ static func stage_info(i: int) -> String:
 	return str(s.get("info", ""))
 
 
-## The stat changes for hero i of a fresh account, in the fight's stat names (buildHero: max 100 + hp, speed
-## 195 x speed, crit 0.05 + crit, the hero's own Wind Step recharge).
-static func hero_mods(i: int) -> Array:
-	var h: Dictionary = hero(i)
-	var base: Dictionary = h.get("base", {})
-	var mods: Array = []
-	if h.has("dash"):
-		mods.append(["dash_cd", "=", FightData.num(h, "dash")])
-	if base.has("hp"):
-		mods.append(["max", "+", FightData.num(base, "hp")])
-	if base.has("speed"):
-		mods.append(["speed", "*", FightData.num(base, "speed")])
-	if base.has("crit"):
-		mods.append(["crit", "+", FightData.num(base, "crit")])
-	return mods
+## The account for the test build: the save file named by --account=<path> among the user arguments (Godot ... --
+## --account=C:/saves/mine.json), cleaned as the JavaScript game cleans it, else a fresh account. Only read: a save
+## from a newer version is played as read, and nothing is ever written back.
+static func load_account(args: PackedStringArray) -> Dictionary:
+	var cleaner: SaveClean = SaveClean.new()
+	for a: String in args:
+		if a.begins_with("--account="):
+			var path: String = a.substr("--account=".length())
+			var r: SaveClean.Read = cleaner.read(FileAccess.get_file_as_string(path))
+			print("ACCOUNT %s read as %s (version %d)" % [path, r.status, int(r.version)])
+			return r.account
+	return cleaner.fresh()

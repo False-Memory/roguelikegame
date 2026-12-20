@@ -90,10 +90,15 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   expression (`a == 2`), and a lambda that assigns to a local it captured. `--selftest` proves each is refused.
 
 ## The view (test build)
+- `account/` holds the account's rules (plain classes): `SaveClean` cleans a parsed save of any version as meta.js
+  metaRestore does, `HeroBuild` is buildHero; numbers come from `data/account/account.json` (written by
+  `tests/godot/ref/account_data.cjs`, never by hand). Account numbers are floats, as in the JavaScript game, and
+  the account's key order matters (JsJson writes it): keep a save's own keys first and add missing ones after.
 - `view/` holds the only nodes: `GameMain` (main scene `view/main.tscn`: menu, keyboard, clock, the seed),
   `FightDriver` (60 steps a second of real time, stops while a hand is out, keeps every step's events),
-  `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `StartMenu`, `TestAccount` (stand-in for the
-  account slice, reads `data/account/roster.json`). The view reads the fight and calls only its input and choice API.
+  `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `StartMenu`, `TestAccount` (the menu's roster
+  from `data/account/roster.json`, and the account a fight's hero is built from: fresh, or a save named with
+  `-- --account=<path>`, only read, never written). The view reads the fight and calls only its input and choice API.
 - Tests run inside the SceneTree's `_init`: `Engine.get_main_loop()` is null there and the tree has not started, so
   `godot/tests/view/` keeps the main node outside the tree, calls `setup()` itself and hands keys to
   `_unhandled_input`. Anything the view does must therefore work outside the tree (no `look_at`, no `get_viewport()`

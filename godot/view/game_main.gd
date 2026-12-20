@@ -22,6 +22,9 @@ var stage_i: int = 0
 var peril_n: int = 0
 ## Extra stat changes for hero 0 (tests use them; the menu passes none).
 var extra_mods: Array = []
+## The account the heroes are built from: a fresh one, or the save named by -- --account=<path> (read only; the test
+## build writes no save anywhere).
+var account: Dictionary = {}
 ## The choice being answered (Fight.next_choice), and whether the next card chosen is banished.
 var choice: Dictionary = {}
 var banishing: bool = false
@@ -47,6 +50,8 @@ func _ready() -> void:
 func setup() -> void:
 	if world != null:
 		return
+	if account.is_empty():
+		account = TestAccount.load_account(OS.get_cmdline_user_args())
 	world = WorldView.new()
 	add_child(world)
 	hud = FightHud.new()
@@ -86,7 +91,11 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	stage_i = stage
 	peril_n = peril
 	fight_seed = seed_in if seed_in >= 0 else clock_seed()
-	fight = Fight.new(fight_seed, stage, peril, TestAccount.hero_mods(hero) + extra_mods, [], hero, 1)
+	# The hero as the account builds it (meta.js buildHero). Rank perks, Vows and the Ascent's blessings are not
+	# applied yet: they come with the slices that port them.
+	var built: Dictionary = HeroBuild.build(account, hero)
+	fight = Fight.new(fight_seed, stage, peril, HeroBuild.fight_mods(built) + extra_mods, [], hero,
+			int(AccountNum.f(built["stars"])))
 	driver = FightDriver.new(fight)
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.visible = true
