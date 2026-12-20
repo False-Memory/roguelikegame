@@ -305,6 +305,8 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 		Afflict.on_hit(self, h, e, pre / (maxf(Afflict._n(self, "base_floor"), dmg_mul) * vuln_was * mark_now), is_crit)
 	# Set after the inscriptions, whose arcs are hits of their own (never critical).
 	last_crit = is_crit
+	# The hero-only weapons' hit hooks (the JavaScript game's artX.struck, run on its "hit" event): the Ledger's ink.
+	ArmsHero3.struck(self, h, e, source)
 	_emit("hit", e, h, dmg, source)
 	if is_crit:
 		_emit("crit", e, h, dmg, source)

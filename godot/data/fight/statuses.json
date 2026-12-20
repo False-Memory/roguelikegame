@@ -8,5 +8,6 @@
  "ice": {"about": "frozen, comes with a stun, takes more damage", "clock": "own", "on_master": "normal"},
  "exposed": {"about": "every direct hit is critical", "on_master": "normal"},
  "lit": {"about": "power = sparks (Thunder lantern chains)", "on_master": "normal"},
- "pinned": {"about": "held in place by a pinning thorn", "on_master": "normal"}
+ "pinned": {"about": "held in place by a pinning thorn", "on_master": "normal"},
+ "indicted": {"about": "marked by the Ledger of Life and Death's ink", "on_master": "normal"}
 }

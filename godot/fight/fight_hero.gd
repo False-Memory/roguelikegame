@@ -52,6 +52,9 @@ var walk_t: float = 0.0
 var dash_at: float = -9.0
 var calm: float = 0.0
 var calm_mul: float = 1.0
+## Lu Mo (ArmsHero3): whether the last circle his cinnabar path closed ended on a point laid by Wind Step (the
+## JavaScript game's ax3Dashed).
+var loop_dashed: bool = false
 
 
 func alive() -> bool:
