@@ -5,6 +5,10 @@ extends RefCounted
 ## from HeroBuild.build (gear, chart, ranks included), the talents by level, the star perks with their costs, and
 ## the hero's arsenal (arts and unions in unlock order, New marks shown this visit).
 
+## The roster's portraits (hall.js hero-card) and the chosen hero's large one (hero-big).
+const ROSTER_PIC: float = 52.0
+const BIG_PIC: float = 140.0
+
 
 static func _c() -> AccountContent:
 	return AccountContent.shared()
@@ -33,8 +37,13 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		b.toggle_mode = true
 		b.set_pressed_no_signal(j == i)
 		b.theme_type_variation = "TileButton"
+		# hall.js hero-card: the portrait left of the name, grey while locked, framed in the hero's colour when chosen.
+		var pic: HeroPortrait = HeroPortrait.make(j, ROSTER_PIC, ROSTER_PIC)
+		pic.locked = not AccountProgress.is_unlocked(acc, j)
+		l.with_art(b, pic, false)
 		if j == i:
 			l.tint(b, TestAccount.hero_color(j))
+			pic.border = TestAccount.hero_color(j)
 	_top(l, body, i)
 	var cols: HBoxContainer = l.row(body, 10)
 	_stats(l, l.panel(cols, "Attributes"), i)
@@ -52,7 +61,18 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 	var acc: Dictionary = l.account
 	var h: Dictionary = TestAccount.hero(i)
 	var rec: Dictionary = LobbyText._hero_rec(acc, i)
-	var col: VBoxContainer = l.panel(body)
+	var outer: VBoxContainer = l.panel(body)
+	# hall.js hero-big: the large portrait beside the hero's lines.
+	var side: HBoxContainer = l.row(outer, 16)
+	var pic: HeroPortrait = HeroPortrait.make(i, BIG_PIC, BIG_PIC)
+	pic.locked = not AccountProgress.is_unlocked(acc, i)
+	pic.border = TestAccount.hero_color(i)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	side.add_child(pic)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 6)
+	side.add_child(col)
 	l.label(col, str(h.get("weapon", "")), 14, Lobby.DIM)
 	l.label(col, "%s   %s" % [TestAccount.hero_name(i), LobbyText.stars(int(AccountNum.f(rec.get("stars", 1.0))))], 24, TestAccount.hero_color(i))
 	l.para(col, str(h.get("trait", "")), 15)

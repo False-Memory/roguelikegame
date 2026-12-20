@@ -21,6 +21,10 @@ const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "b
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
 const FLASH_S: float = 2.6
+## The Courtyard's hero tiles' portraits (hall.js court-pick: a picture a little wider than tall).
+const PICK_W: float = 92.0
+const PICK_H: float = 82.0
+const PICK_TILE_W: float = 118.0
 ## The dialog's text width, and the most its text and extras take before they scroll (the rest of the 720 high view
 ## holds the dialog's frame, title and buttons).
 const DIALOG_W: float = 600.0
@@ -404,6 +408,42 @@ func role(b: Button, kind: String) -> Button:
 		_:
 			b.theme_type_variation = &""
 	return b
+
+
+## Puts a drawn picture (a HeroPortrait, a GlyphIcon) on a button, above its text (above) or left of it: the button
+## keeps its text, and an empty icon of the picture's size makes the room the picture is drawn in. Returns art.
+func with_art(b: Button, art: Control, above: bool) -> Control:
+	var s: Vector2 = art.custom_minimum_size
+	b.icon = blank(int(s.x), int(s.y))
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if above else VERTICAL_ALIGNMENT_CENTER
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if above else HORIZONTAL_ALIGNMENT_LEFT
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb: StyleBox = b.get_theme_stylebox(&"normal")
+	if above:
+		art.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		art.offset_left = -s.x * 0.5
+		art.offset_right = s.x * 0.5
+		art.offset_top = sb.get_margin(SIDE_TOP) if sb != null else 0.0
+		art.offset_bottom = art.offset_top + s.y
+	else:
+		art.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+		art.offset_left = sb.get_margin(SIDE_LEFT) if sb != null else 0.0
+		art.offset_right = art.offset_left + s.x
+		art.offset_top = -s.y * 0.5
+		art.offset_bottom = s.y * 0.5
+	b.add_child(art)
+	return art
+
+
+static var _blanks: Dictionary = {}
+
+
+## An empty, see-through picture of w x h, made once per size.
+static func blank(w: int, h: int) -> Texture2D:
+	var k: Vector2i = Vector2i(maxi(1, w), maxi(1, h))
+	if not _blanks.has(k):
+		_blanks[k] = ImageTexture.create_from_image(Image.create_empty(k.x, k.y, false, Image.FORMAT_RGBA8))
+	return _blanks[k]
 
 
 ## A bar of width w filled to frac (0 to 1).
@@ -899,17 +939,23 @@ func _court() -> void:
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
 		var txt: String = TestAccount.hero_name(i)
 		if not hero_open[i]:
-			txt += "  (locked)"
+			txt += "\n(locked)"
 		elif not account.is_empty():
-			txt += "  ★%d Lv%d" % [int(AccountNum.f(AccountNum.at(ah, "stars"))), int(AccountNum.f(AccountNum.at(ah, "level")))]
+			txt += "\n★%d Lv%d" % [int(AccountNum.f(AccountNum.at(ah, "stars"))), int(AccountNum.f(AccountNum.at(ah, "level")))]
 		if not account.is_empty() and LobbyText.hero_action(account, i)["ready"] == true:
 			txt = "• " + txt
 		var b: Button = button(hr, txt, select_hero.bind(i), false)
 		b.theme_type_variation = "TileButton"
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == hero)
+		# hall.js court-pick: the hero's portrait over the name, grey while locked.
+		var pic: HeroPortrait = HeroPortrait.make(i, PICK_W, PICK_H)
+		pic.locked = not hero_open[i]
+		with_art(b, pic, true)
+		b.custom_minimum_size = Vector2(PICK_TILE_W, 0.0)
 		if i == hero:
 			tint(b, TestAccount.hero_color(i))
+			pic.border = TestAccount.hero_color(i)
 		hero_buttons.append(b)
 	# The chosen hero's card: its first line (name and weapon) as a title in the hero's colour, the rest under it.
 	var card: String = LobbyText.hero_card(account, hero)
@@ -1031,6 +1077,12 @@ func recruit(i: int) -> void:
 		return
 	open_dialog("New wanderer recruited", TestAccount.hero_name(i) + " joins the sect", str(TestAccount.hero(i).get("trait", "")),
 			[["Wonderful", null, "primary"]])
+	# hall.js hd-portrait: the new wanderer's portrait in the dialog.
+	var cc: CenterContainer = CenterContainer.new()
+	dialog_extra.add_child(cc)
+	var pic: HeroPortrait = HeroPortrait.make(i, 140.0, 140.0)
+	pic.border = TestAccount.hero_color(i)
+	cc.add_child(pic)
 
 
 func _set_stage(i: int) -> void:

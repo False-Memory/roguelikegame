@@ -37,6 +37,9 @@ var hp_fill: Control
 var hp_label: Label
 var xp_fill: ColorRect
 var level_label: Label
+## The hero's portrait at the top left (drawn for heroes[0]).
+var portrait: HeroPortrait
+const PORTRAIT: float = 56.0
 var time_label: Label
 var kills_label: Label
 var next_label: Label
@@ -146,9 +149,20 @@ func _init() -> void:
 	xp_fill = _rect(xp_back, GameTheme.color("#5fc8aa"))
 	xp_fill.size = Vector2(0.0, 8.0)
 	# Top left: health, level, lives and ward, and the arts held.
+	# hud.js hud-portrait: the hero's portrait in a circle framed in the hero's colour, left of the lines.
+	var tlr: HBoxContainer = HBoxContainer.new()
+	tlr.position = Vector2(16.0, 18.0)
+	tlr.add_theme_constant_override("separation", 10)
+	tlr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tlr)
+	portrait = HeroPortrait.make(0, PORTRAIT, PORTRAIT)
+	portrait.circle = true
+	portrait.focus_y = 0.22
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	portrait.border = TestAccount.hero_color(0)
+	tlr.add_child(portrait)
 	var tl: VBoxContainer = VBoxContainer.new()
-	tl.position = Vector2(16.0, 18.0)
-	root.add_child(tl)
+	tlr.add_child(tl)
 	level_label = _label(tl, "Level 1", 20)
 	level_label.add_theme_color_override("font_color", GameTheme.color("gold2"))
 	var hp_back: Panel = _box(tl, "bar_back")
@@ -900,6 +914,9 @@ func update(f: Fight, real_dt: float) -> void:
 	var root_w: float = root.size.x if root.size.x > 0.0 else 1280.0
 	xp_fill.size = Vector2(root_w * clampf(h.xp / maxf(h.goal, 1.0), 0.0, 1.0), 8.0)
 	level_label.text = "Level %d" % h.level
+	if portrait.hero != h.index:
+		portrait.hero = h.index
+		portrait.border = TestAccount.hero_color(h.index)
 	var extra: PackedStringArray = PackedStringArray()
 	if h.lives > 0:
 		extra.append("Lives %d" % h.lives)
