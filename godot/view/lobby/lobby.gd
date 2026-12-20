@@ -346,6 +346,21 @@ func button(parent: Control, text: String, on_press: Callable, focus: bool = tru
 	return b
 
 
+## Gives b the look of the JavaScript game's button class: "primary", "danger", "ghost", or "" for a plain button.
+## Returns b.
+func role(b: Button, kind: String) -> Button:
+	match kind:
+		"primary":
+			b.theme_type_variation = &"PrimaryButton"
+		"danger":
+			b.theme_type_variation = &"DangerButton"
+		"ghost":
+			b.theme_type_variation = &"GhostButton"
+		_:
+			b.theme_type_variation = &""
+	return b
+
+
 ## A bar of width w filled to frac (0 to 1).
 func bar(parent: Control, frac: float, w: float = 240.0, color: Color = GOLD) -> void:
 	var back: Panel = Panel.new()
@@ -367,8 +382,10 @@ func flash(text: String) -> void:
 
 # ---------------------------------------------------------------- the dialog
 
-## hall.js hallDialog: actions is a list of [label, Callable or null, disabled?]. Each button closes the dialog and
-## then runs its action. The first enabled button gets the focus.
+## hall.js hallDialog: actions is a list of [label, Callable or null, style, disabled?], style being "primary",
+## "danger", "ghost" or "" as the JavaScript game's button classes (the older [label, Callable or null, disabled?]
+## is still read). Each button closes the dialog and then runs its action. As in hall.js, the first enabled ghost
+## button gets the focus, else the first enabled one, so Enter never confirms something destructive.
 func open_dialog(kicker: String, title: String, text: String, actions: Array) -> void:
 	for b: Button in dialog_buttons:
 		dialog_row.remove_child(b)
@@ -383,20 +400,34 @@ func open_dialog(kicker: String, title: String, text: String, actions: Array) ->
 	for a: Variant in actions:
 		var spec: Array = a
 		var fn: Variant = spec[1] if spec.size() > 1 else null
-		var off: bool = spec.size() > 2 and spec[2] == true
+		var kind: String = ""
+		var off: bool = false
+		if spec.size() > 2 and spec[2] is String:
+			kind = spec[2]
+			off = spec.size() > 3 and spec[3] == true
+		else:
+			off = spec.size() > 2 and spec[2] == true
 		var b: Button = button(dialog_row, str(spec[0]), func() -> void: _dialog_press(fn), true, off)
-		if dialog_buttons.is_empty() and actions.size() > 1:
-			b.theme_type_variation = "PrimaryButton"
+		role(b, kind)
 		dialog_buttons.append(b)
 	dialog.visible = true
 	fit_dialog()
 	_fit_dialog = true
 	dialog_scroll.scroll_vertical = 0
+	var first: Button = dialog_focus()
+	if first != null and first.is_inside_tree():
+		first.grab_focus()
+
+
+## The dialog button that takes the focus: the first enabled ghost button, else the first enabled one, or null.
+func dialog_focus() -> Button:
+	for b: Button in dialog_buttons:
+		if not b.disabled and b.theme_type_variation == &"GhostButton":
+			return b
 	for b: Button in dialog_buttons:
 		if not b.disabled:
-			if b.is_inside_tree():
-				b.grab_focus()
-			break
+			return b
+	return null
 
 
 ## Sizes the dialog's scrolling part to its text and extras, at most DIALOG_TEXT_MAX_H.
@@ -408,8 +439,12 @@ func fit_dialog() -> void:
 		var sz: Vector2 = f.get_multiline_string_size(dialog_body.text, HORIZONTAL_ALIGNMENT_LEFT, DIALOG_W, fs)
 		var lines: float = ceilf(sz.y / maxf(1.0, f.get_height(fs)))
 		h += sz.y + lines * float(dialog_body.get_theme_constant("line_spacing")) + 4.0
-	if dialog_extra.get_child_count() > 0:
+	# An empty extras box would still take the box's separation and make one line of text scroll.
+	dialog_extra.visible = dialog_extra.get_child_count() > 0
+	if dialog_extra.visible:
 		h += 10.0 + dialog_extra.get_combined_minimum_size().y
+	# Once laid out, the scrolled box knows its own height; the estimate above covers the frame before that.
+	h = maxf(h, (dialog_body.get_parent() as Control).get_combined_minimum_size().y)
 	dialog_scroll.custom_minimum_size = Vector2(DIALOG_W + 12.0, minf(h, DIALOG_TEXT_MAX_H))
 
 
@@ -470,7 +505,7 @@ func refund_notice() -> void:
 		return
 	open_dialog("The Meridian Chart", "Your cultivation was refunded",
 			"The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
-			[["Open the Meridian Chart", func() -> void: open_page("tree")], ["Later", null]])
+			[["Open the Meridian Chart", func() -> void: open_page("tree"), "primary"], ["Later", null, "ghost"]])
 
 
 ## hud.js hudHelp: the topics of How to play (glyph, colour, title, text).
@@ -492,7 +527,7 @@ func help() -> void:
 		var a: Array = t
 		parts.append("%s  %s\n%s" % [a[0], a[2], a[3]])
 	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().rule("run_length")), "How to play",
-			"\n\n".join(parts), [["Close", null]])
+			"\n\n".join(parts), [["Close", null, "primary"]])
 
 
 ## ranks.js at the lobby: the ranks and gifts the Renown earned that were paid when the save was read ("Rewards of
@@ -505,7 +540,7 @@ func rank_notice(notes: Array) -> bool:
 		if n is Dictionary:
 			lines.append("• " + FightText.rank_note(n as Dictionary))
 	open_dialog("Path of cultivation", "Rewards of your Renown", "Your Renown has earned these ranks and gifts:\n" + "\n".join(lines),
-			[["View ranks", func() -> void: open_page("ranks")], ["Close", null]])
+			[["View ranks", func() -> void: open_page("ranks"), "primary"], ["Close", null, "ghost"]])
 	return true
 
 
@@ -775,7 +810,7 @@ func recruit(i: int) -> void:
 		flash("Not enough shards to recruit " + TestAccount.hero_name(i))
 		return
 	open_dialog("New wanderer recruited", TestAccount.hero_name(i) + " joins the sect", str(TestAccount.hero(i).get("trait", "")),
-			[["Wonderful", null]])
+			[["Wonderful", null, "primary"]])
 
 
 func _set_stage(i: int) -> void:

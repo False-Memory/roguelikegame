@@ -321,7 +321,7 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 	l.label(col, "Total bonuses · %d / %d opened" % [owned - 1, _c().chart_nodes.size() - 1], 17, Lobby.GOLD)
 	var lines: PackedStringArray = LobbyText.stat_lines(MeridianChart.totals(acc))
 	l.para(col, "\n".join(lines) if not lines.is_empty() else "No meridians opened yet.", 14, Lobby.DIM if lines.is_empty() else Color(0.9, 0.9, 0.88))
-	l.button(col, "Reset the chart  (full refund · ◆ %s)" % LobbyText.num(spent), func() -> void: respec_dialog(l), true, spent == 0.0)
+	l.role(l.button(col, "Reset the chart  (full refund · ◆ %s)" % LobbyText.num(spent), func() -> void: respec_dialog(l), true, spent == 0.0), "danger")
 
 
 ## hall.js hallNodeDetail.
@@ -345,7 +345,7 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 	elif jade < cost:
 		l.button(col, "Need ◆ %s more  (costs ◆ %s)" % [LobbyText.num(cost - jade), LobbyText.num(cost)], func() -> void: buy(l, id), true, true)
 	else:
-		l.button(col, "Open for ◆ " + LobbyText.num(cost), func() -> void: buy(l, id))
+		l.role(l.button(col, "Open for ◆ " + LobbyText.num(cost), func() -> void: buy(l, id)), "primary")
 
 
 ## A point's button: picks it unless the press was a drag.
@@ -378,7 +378,7 @@ static func respec_dialog(l: Lobby) -> void:
 		return
 	l.open_dialog("Reset the chart", "Close every meridian?",
 			"All points except the origin close, and every piece of Jade invested returns to you. You can reopen them at any time.\n\n◆ %s refunded" % LobbyText.num(spent),
-			[["Reset and refund ◆ " + LobbyText.num(spent), func() -> void: respec(l)], ["Keep my meridians", null]])
+			[["Reset and refund ◆ " + LobbyText.num(spent), func() -> void: respec(l), "danger"], ["Keep my meridians", null, "ghost"]])
 
 
 static func respec(l: Lobby) -> void:

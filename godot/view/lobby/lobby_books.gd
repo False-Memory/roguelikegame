@@ -250,7 +250,7 @@ static func bounties(l: Lobby, body: VBoxContainer) -> void:
 		if is_claimed:
 			l.label(col, "✓ Claimed", 15, Lobby.GOOD)
 		elif done:
-			l.button(col, "Claim", func() -> void: claim(l, k))
+			l.role(l.button(col, "Claim", func() -> void: claim(l, k)), "primary")
 		else:
 			l.label(col, "In progress", 15, Lobby.DIM)
 	var all: bool = claimed == list.size()
@@ -261,7 +261,7 @@ static func bounties(l: Lobby, body: VBoxContainer) -> void:
 	if bonus:
 		l.label(bc, "✓ Claimed", 15, Lobby.GOOD)
 	elif all:
-		l.button(bc, "Claim reward", func() -> void: claim_bonus(l))
+		l.role(l.button(bc, "Claim reward", func() -> void: claim_bonus(l)), "primary")
 	else:
 		l.label(bc, "In progress", 15, Lobby.DIM)
 	l.para(body, "Progress counts across every run you play today, win or lose.", 13, Lobby.DIM)
@@ -307,8 +307,8 @@ static func claim_bonus(l: Lobby) -> void:
 	if stored:
 		actions.append(["View in the armory", func() -> void:
 				l.open_page("armory")
-				LobbyArmory.open_item(l, id)])
-	actions.append(["Close", null])
+				LobbyArmory.open_item(l, id), "primary"])
+	actions.append(["Close", null, "ghost"])
 	l.open_dialog("All bounties complete", "The guild’s reward", "%s\n%s %s · Tier %s%s\n+%s %s shards" % [it.get("name", ""), rar["name"],
 			s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))), "" if stored else " · your bag was full, so it was salvaged",
 			LobbyText.num(AccountContent.num(_c().actions, "bonus_shards")), TestAccount.hero_name(int(AccountNum.f(got["hero"])))], actions)
@@ -338,7 +338,7 @@ static func records(l: Lobby, body: VBoxContainer) -> void:
 		var r: Dictionary = realms[k]
 		l.para(left, "%s  %s — %s   (%s Renown)" % ["✓" if k <= rank else "◇", r["name"], r.get("reward", ""), LobbyText.num(AccountContent.num(r, "need"))],
 				14, Lobby.GOOD if k < rank else (Lobby.GOLD if k == rank else Lobby.DIM))
-	l.button(left, "All %d ranks →" % realms.size(), func() -> void: l.open_page("ranks"))
+	l.role(l.button(left, "All %d ranks →" % realms.size(), func() -> void: l.open_page("ranks")), "ghost")
 	l.para(left, "Renown: 1 per foe, 5 per elite, 50 per master defeated.", 13, Lobby.DIM)
 	var right: VBoxContainer = VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL

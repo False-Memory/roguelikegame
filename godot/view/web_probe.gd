@@ -49,7 +49,9 @@ func _ready() -> void:
 
 ## The check's commands: "save_page" opens the Save page, "download" and "pick" press its two web buttons,
 ## "dialog" prints the dialog's title, "confirm" presses the dialog's first button, "help" opens How to play,
-## "page:<id>" opens a Sect Hall page, "press:<text>" presses the page's button whose text begins so, "result" ends a run and shows the results. Each prints a WEBCALL line.
+## "page:<id>" opens a Sect Hall page, "press:<text>" presses the page's button whose text begins so, "result" ends a run and shows the results,
+## "salvage_item" opens the first loose Rare or finer (or enhanced) bag item and presses its Salvage, which asks first.
+## Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
@@ -76,6 +78,19 @@ func _call(args: Array) -> void:
 				main.hud.hide_cards()
 				main.state = GameMain.State.RESULT
 				main.hud.show_result(main.fight, main.banked, main.account)
+		"salvage_item":
+			var worn: Array[Dictionary] = AccountGear.equipped(main.account)
+			for v: Variant in main.account.get("bag", []):
+				if not (v is Dictionary):
+					continue
+				var it: Dictionary = v
+				var asks: bool = AccountNum.f(it.get("rarity", 0.0)) >= 3.0 or AccountNum.truthy(it.get("plus", null))
+				if asks and not worn.has(it) and not AccountNum.truthy(it.get("locked", null)):
+					var id: float = AccountNum.f(it.get("id", 0.0))
+					l.open_page("armory")
+					LobbyArmory.open_item(l, id)
+					LobbyArmory.salvage(l, id)
+					break
 		_:
 			if cmd.begins_with("page:"):
 				l.open_page(cmd.substr(5))

@@ -27,8 +27,8 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		if AccountNum.truthy(AccountNum.at(v, "fresh")):
 			fresh += 1
 	if fresh > 0:
-		l.button(tools, "Mark %d new as seen" % fresh, func() -> void: seen_all(l))
-	l.button(tools, "Salvage…", func() -> void: bulk_dialog(l))
+		l.role(l.button(tools, "Mark %d new as seen" % fresh, func() -> void: seen_all(l)), "ghost")
+	l.role(l.button(tools, "Salvage…", func() -> void: bulk_dialog(l)), "danger")
 	var it: Dictionary = AccountGear.item_by_id(acc, l.item_id) if l.item_id != 0.0 else {}
 	if not it.is_empty():
 		_item_panel(l, body, it)
@@ -171,7 +171,7 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	var head: HBoxContainer = l.row(col, 10)
 	var title: Label = l.label(head, "%s %s" % [s.get("glyph", "?"), _name(it)], 22, LobbyText.rarity_color(it))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.button(head, "× Close  (Esc)", func() -> void: close_item(l))
+	l.role(l.button(head, "× Close  (Esc)", func() -> void: close_item(l)), "ghost")
 	l.label(col, "%s %s · Tier %s%s" % [rar["name"], s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))),
 			" · Equipped" if worn else ""], 14, Lobby.DIM)
 	var st: Dictionary = AccountGear.item_stats(it)
@@ -187,7 +187,7 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	if cmp.size() > 0:
 		l.para(col, "\n".join(cmp), 15)
 	var acts: HFlowContainer = l.flow(col, 8)
-	l.button(acts, "Unequip" if worn else "Equip", func() -> void: equip(l, id))
+	l.role(l.button(acts, "Unequip" if worn else "Equip", func() -> void: equip(l, id)), "ghost" if worn else "primary")
 	var cost: Dictionary = AccountActions.enhance_cost(it)
 	var plus: float = AccountNum.f(it.get("plus", 0.0))
 	var top: float = AccountContent.num(_c().actions, "plus_max")
@@ -196,10 +196,10 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	var etext: String = "Fully enhanced" if plus >= top else "Enhance to +%s  (◇ %s · ◆ %s)" % [LobbyText.num(plus + 1.0),
 			LobbyText.num(AccountNum.f(cost["stones"])), LobbyText.num(AccountNum.f(cost["jade"]))]
 	l.button(acts, etext, func() -> void: enhance(l, id), true, not can)
-	l.button(acts, "锁 Unlock" if locked else "Lock", func() -> void: lock(l, id))
+	l.role(l.button(acts, "锁 Unlock" if locked else "Lock", func() -> void: lock(l, id)), "ghost")
 	var stext: String = "Salvage  (%s)" % ("unequip first" if worn else ("unlock first" if locked else
 			"◇ +" + LobbyText.num(AccountRolls.salvage_value(it))))
-	l.button(acts, stext, func() -> void: salvage(l, id), true, worn or locked)
+	l.role(l.button(acts, stext, func() -> void: salvage(l, id), true, worn or locked), "danger")
 	l.label(col, "You have ◆ %s Jade · ◇ %s Spirit Stones" % [LobbyText.num(AccountNum.f(acc.get("jade", 0.0))),
 			LobbyText.num(AccountNum.f(acc.get("stones", 0.0)))], 14, Lobby.DIM)
 
@@ -298,7 +298,7 @@ static func salvage(l: Lobby, id: float) -> void:
 		return
 	var rar: Dictionary = _c().rarities[clampi(rarity, 0, _c().rarities.size() - 1)]
 	l.open_dialog("Salvage", "Break down %s?" % _name(it), "This %s item is gone for good." % rar["name"],
-			[["Salvage for ◇ +" + LobbyText.num(AccountRolls.salvage_value(it)), func() -> void: _salvage(l, id)], ["Keep it", null]])
+			[["Salvage for ◇ +" + LobbyText.num(AccountRolls.salvage_value(it)), func() -> void: _salvage(l, id), "danger"], ["Keep it", null, "ghost"]])
 
 
 static func _salvage(l: Lobby, id: float) -> void:
@@ -328,8 +328,8 @@ static func bulk_dialog(l: Lobby) -> void:
 		var name: String = "Common only" if top == 0 else "%s and below" % (_c().rarities[top] as Dictionary)["name"]
 		var max_r: int = top
 		actions.append(["%s  (%d item%s · ◇ +%s)" % [name, n, "" if n == 1 else "s", LobbyText.num(value)],
-				func() -> void: bulk(l, max_r), n == 0])
-	actions.append(["Cancel", null])
+				func() -> void: bulk(l, max_r), "danger", n == 0])
+	actions.append(["Cancel", null, "ghost"])
 	l.open_dialog("Bulk salvage", "Break down unwanted gear",
 			"Equipped and locked items are always kept. Salvaging returns Spirit Stones, plus half of those spent enhancing.", actions)
 

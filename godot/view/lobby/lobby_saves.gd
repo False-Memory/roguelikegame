@@ -75,7 +75,7 @@ static func _path_rows(l: Lobby, file: VBoxContainer) -> void:
 	var er: HBoxContainer = l.row(file, 8)
 	var ep: LineEdit = _field(er, l.export_path, "Where to save the file")
 	ep.text_changed.connect(func(t: String) -> void: l.export_path = t)
-	l.button(er, "Save to a file", func() -> void: export_file(l))
+	l.role(l.button(er, "Save to a file", func() -> void: export_file(l)), "primary")
 	var ir: HBoxContainer = l.row(file, 8)
 	var ip: LineEdit = _field(ir, l.import_path, "The save file to load")
 	ip.text_changed.connect(func(t: String) -> void: l.import_path = t)
@@ -154,17 +154,17 @@ static func file_text(l: Lobby) -> String:
 static func export_file(l: Lobby) -> void:
 	var to: String = l.export_path.strip_edges()
 	if to == "":
-		l.open_dialog("Save", "Not saved", "Type where the file should go.", [["OK", null]])
+		l.open_dialog("Save", "Not saved", "Type where the file should go.", [["OK", null, "primary"]])
 		return
 	if to.is_relative_path():
 		to = default_path(l).get_base_dir().path_join(to)
 	if is_save_file(l, to):
 		l.open_dialog("Save", "Not saved", "%s is the game's own save or one of its copies: choose another name.\nNothing was written." % to.get_file(),
-				[["OK", null]])
+				[["OK", null, "primary"]])
 		return
 	if FileAccess.file_exists(to):
 		l.open_dialog("Save", "Replace that file?", to + "\n\nA file with this name is already there. Saving replaces it.",
-				[["Replace it", func() -> void: write_export(l, to)], ["Cancel", null]])
+				[["Replace it", func() -> void: write_export(l, to), "danger"], ["Cancel", null, "ghost"]])
 		return
 	write_export(l, to)
 
@@ -188,17 +188,17 @@ static func write_export(l: Lobby, to: String) -> void:
 	var text: String = file_text(l)
 	var err: String = "The progress could not be written as a file." if text == "" else SaveStore.write_file(to, text)
 	if err != "":
-		l.open_dialog("Save", "Not saved", err + "\nNothing was written.", [["OK", null]])
+		l.open_dialog("Save", "Not saved", err + "\nNothing was written.", [["OK", null, "primary"]])
 		return
 	l.flash("Saved to " + to.get_file())
-	l.open_dialog("Save", "Progress saved to a file", to + "\n\nLoad this file in another copy of the game to carry on there.", [["OK", null]])
+	l.open_dialog("Save", "Progress saved to a file", to + "\n\nLoad this file in another copy of the game to carry on there.", [["OK", null, "primary"]])
 
 
 ## In the browser: the save file (the same text as the desktop's) offered as a download.
 static func download_file(l: Lobby) -> void:
 	var text: String = file_text(l)
 	if text == "":
-		l.open_dialog("Save", "Not saved", "The progress could not be written as a file.\nNothing was written.", [["OK", null]])
+		l.open_dialog("Save", "Not saved", "The progress could not be written as a file.\nNothing was written.", [["OK", null, "primary"]])
 		return
 	var name: String = "wuxia-save-%s.json" % Time.get_date_string_from_system(true)
 	WebFiles.download(text, name)
@@ -255,7 +255,7 @@ static func load_blocked(l: Lobby) -> String:
 
 ## saves.js savRefuse.
 static func refuse(l: Lobby, err: String) -> void:
-	l.open_dialog("Save", "Not loaded", err + "\nNothing was changed.", [["OK", null]])
+	l.open_dialog("Save", "Not loaded", err + "\nNothing was changed.", [["OK", null, "primary"]])
 
 
 ## saves.js savImportText: checked, then compared with the progress now and asked.
@@ -283,7 +283,7 @@ static func import_text(l: Lobby, text: String, label: String) -> void:
 		elif copy:
 			keep += "\nYour progress now is kept beside the save as account.json.before-load-<time>, so it can be put back by hand."
 	l.open_dialog("Save", "Load this progress?", compare_text(l, r, label) + "\n\nLoading replaces your progress now." + keep,
-			[["Load it", func() -> void: apply(l, r)], ["Cancel", null]])
+			[["Load it", func() -> void: apply(l, r), "primary"], ["Cancel", null, "ghost"]])
 
 
 ## saves.js savCompareHtml as lines: each row with the file's value and the value now, then the verdict.
@@ -328,7 +328,7 @@ static func apply(l: Lobby, r: SaveImport.Checked) -> void:
 	if l.main.undo_shown():
 		# The rank gifts the loaded save paid are told when this notice is closed with OK.
 		l.open_dialog("Save", "Progress loaded", "Your progress was loaded from the save.",
-				[["OK", func() -> void: _rank_notice(l)], ["Undo", func() -> void: undo_dialog(l)]])
+				[["OK", func() -> void: _rank_notice(l), "primary"], ["Undo", func() -> void: undo_dialog(l)]])
 	else:
 		_rank_notice(l)
 
@@ -354,7 +354,7 @@ static func undo_dialog(l: Lobby) -> void:
 	r.account = SaveClean.new().read(text).account
 	r.saved = AccountNum.f(AccountNum.at(r.account.get("sav", null), "at"))
 	l.open_dialog("Save", "Undo the last load?", compare_text(l, r, "Before the load") + "\n\nThis puts back the progress you had before you loaded a save.",
-			[["Undo", func() -> void: undo(l)], ["Cancel", null]])
+			[["Undo", func() -> void: undo(l)], ["Cancel", null, "ghost"]])
 
 
 static func undo(l: Lobby) -> void:

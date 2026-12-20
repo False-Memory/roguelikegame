@@ -94,11 +94,11 @@ static func open_vows(l: Lobby) -> void:
 			head += "\nVows sleep in %s until its master has fallen once." % TestAccount.stage_name(l.stage)
 	else:
 		head = "Vows open at rank 9 · %s. Earn Renown to reach it." % rank_name(9)
-	l.open_dialog("Courtyard", "Vows", head, [["Done", null]])
+	l.open_dialog("Courtyard", "Vows", head, [["Done", null, "primary"]])
 	if not open:
 		return
 	var x: VBoxContainer = l.dialog_extra
-	l.button(x, "Clear all", clear_vows.bind(l), true, p == 0.0)
+	l.role(l.button(x, "Clear all", clear_vows.bind(l), true, p == 0.0), "ghost")
 	for v: Variant in _c().vow_defs:
 		var def: Dictionary = v
 		var id: String = def["id"]
@@ -155,4 +155,4 @@ static func open_ascent(l: Lobby) -> void:
 	text += "\n\nEach floor is a 50 s wave and a guardian: Gate Wardens, a Duel of Echoes, or the echo of a master. Foes grow stronger every floor."
 	text += "\n\nEvery floor cleared adds a share of the trial’s reward to a purse. Descend at a rest and keep it all; fall, and you keep the trial and half the purse. Items, shards and stones found are always kept."
 	text += "\n\nBest for %s: %s" % [TestAccount.stage_name(l.stage), ("floor %d" % roundi(best)) if best > 0.0 else "none yet"]
-	l.open_dialog("Endless mode", "The Ascent", text, [["Close", null]])
+	l.open_dialog("Endless mode", "The Ascent", text, [["Close", null, "primary"]])

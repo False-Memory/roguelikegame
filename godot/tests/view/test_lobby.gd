@@ -221,6 +221,13 @@ func test_armory_item_actions() -> void:
 	LobbyArmory.open_item(l, ids[3])
 	_press(l.find_button("Salvage  ("), "salvage epic")
 	ok(l.dialog_open(), "an Epic item asks first")
+	# The roles hall.js gives these buttons: the item's Salvage and the dialog's Salvage are danger, Keep it is the
+	# ghost button and takes the focus, so Enter never breaks the item down.
+	eq(str(l.find_button("Salvage  (").theme_type_variation), "DangerButton", "the item's Salvage is a danger button")
+	eq(str(l.dialog_button("Salvage for").theme_type_variation), "DangerButton", "so is the dialog's Salvage")
+	eq(str(l.dialog_button("Keep it").theme_type_variation), "GhostButton", "Keep it is the ghost button")
+	ok(l.dialog_focus() == l.dialog_button("Keep it"), "and the focus is on Keep it")
+	ok(not l.dialog_button("Keep it").is_inside_tree() or l.dialog_button("Keep it").has_focus(), "the focus is given")
 	ok(not AccountGear.item_by_id(m.account, ids[3]).is_empty(), "and stays until the answer")
 	_press(l.dialog_button("Keep it"), "keep it")
 	ok(not AccountGear.item_by_id(m.account, ids[3]).is_empty(), "Keep it keeps it")

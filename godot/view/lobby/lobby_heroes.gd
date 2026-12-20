@@ -67,19 +67,19 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 	var ready: bool = act["ready"] == true
 	match str(act["kind"]):
 		"recruit":
-			l.button(r, "%s  (%s / %s shards)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)],
-					func() -> void: l.recruit(i), true, not ready)
+			l.role(l.button(r, "%s  (%s / %s shards)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)],
+					func() -> void: l.recruit(i), true, not ready), "primary")
 		"ascend":
 			var cost: Dictionary = act["cost"]
-			l.button(r, "%s  (%s / %s shards · ◆ %s)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
+			l.role(l.button(r, "%s  (%s / %s shards · ◆ %s)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
 					LobbyText.num(AccountNum.f(cost["shards"])), LobbyText.num(AccountNum.f(cost["jade"]))],
-					func() -> void: ascend(l, i), true, not ready)
+					func() -> void: ascend(l, i), true, not ready), "primary")
 		"max":
 			l.button(r, str(act["label"]), func() -> void: pass, true, true)
 		_:
 			l.button(r, "锁 " + str(act["label"]), func() -> void: pass, true, true)
 	if open:
-		l.button(r, "Train in the courtyard →", func() -> void: l.open_page("court"))
+		l.role(l.button(r, "Train in the courtyard →", func() -> void: l.open_page("court")), "ghost")
 
 
 ## hall.js hallAscend: the next star; the arts it unlocks are named in the flash.
