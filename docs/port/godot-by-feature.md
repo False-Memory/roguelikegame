@@ -101,9 +101,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    hero's own rival; an elite with the rival's drops). Announcements are events "announce" with the text as source.
    1.31 ms a step for 180 s of stage 6 at Tribulation 5 with every storm and six events (measured; stage 1 alone
    went from 1.04 to 1.15 ms a step with its storms and events, more foes on the field).
-   Not yet: a burst striking breakables (terStrike) and the events' foes meeting terrain, for the terrain slice; the
-   Ox blessing's regeneration (regeneration is not ticked in the Godot fight yet); the Golden Carp's `jade_find`
-   counts once the account slice adds up a run's Jade.
+   Heroes' regeneration (from the Ox blessing now, the Meridian Chart and gear later) heals whole points, as in the
+   JavaScript game. Not yet: a burst striking breakables (terStrike) and the events' foes meeting terrain, for the
+   terrain slice; the Golden Carp's `jade_find` counts once the account slice adds up a run's Jade.
 6. **The 3D view and the HUD**, reading the fight.
 7. **Account, saves (reading the existing save files), menus.**
 8. **The Ascent and the Vows** as director rules and modifiers.
@@ -179,5 +179,5 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   its circle and gives each living hero a blessing to choose; a Stampede's lanes are shuffled evenly (as the
   cavalry's); an ambush wave's spread draws a random number only when it is above 0 (the JavaScript game's spawn
   draws one for every foe, spread or not); the thief's sparks and the shrine's and blessings' bursts are pictures
-  and draw nothing; announcements are events, not a banner. The Ox blessing's regeneration and the Golden Carp's
-  Jade are applied to the stat sheet but act only once regeneration and the account are ported.
+  and draw nothing; announcements are events, not a banner. The Golden Carp's Jade is applied to the stat sheet but
+  acts only once the account is ported.

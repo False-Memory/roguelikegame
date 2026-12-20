@@ -85,6 +85,8 @@ var banner_mul: float = 1.0
 ## 1) and the haste it adds now (taken off exactly when it fades).
 var flow: float = 0.0
 var flow_haste: float = 0.0
+## Regeneration not yet paid out (whole points are healed; the JavaScript game's p.regenAcc).
+var regen_acc: float = 0.0
 
 
 func alive() -> bool:

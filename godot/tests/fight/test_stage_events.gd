@@ -370,12 +370,12 @@ func test_thief_caught_drops_his_hoard() -> void:
 			eq(o.value, 8.0, "each Jade pouch holds 8")
 		elif o.type == "stone":
 			stones += 1
-	for l: Dictionary in f.loot:
-		if l["type"] == "gear":
+	for o: Drop in f.drops:
+		if o.type == "gear":
 			gear += 1
 	eq(jade, 4, "four Jade pouches")
 	eq(stones, 3, "three spirit stones")
-	ok(gear >= 1 or _count(log, "drop") >= 0, "a piece of gear")
+	eq(gear, 1, "a piece of gear")
 
 
 func test_shrine_gives_a_blessing() -> void:

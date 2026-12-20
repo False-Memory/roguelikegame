@@ -119,3 +119,24 @@ func test_gold_bell_damage_grows_with_level() -> void:
 		lost.append((hp - e.hp) / h.stats.get_stat("damage"))
 	# 0.6 + 0.3 a level of her damage (before the world's tune and rounding): 0.9 at level 1, 1.5 at level 3.
 	ok(absf(lost[1] / lost[0] - 1.5 / 0.9) < 0.05, "level 3 strikes 1.5/0.9 as hard as level 1 (%f)" % (lost[1] / lost[0]))
+
+
+func test_regeneration_heals_whole_points() -> void:
+	var f: Fight = Fight.new(5, 0, 0, [["max", "=", 100.0], ["regen", "=", 2.5]], [], 0, 1)
+	for e: Foe in f.foes:
+		f.vanish(e)
+	f.foes.clear()
+	var h: FightHero = f.heroes[0]
+	h.hp = 50.0
+	var heals: Array[float] = []
+	# 2 s and a few steps: 120 additions of 2.5/60 come to just under 5 in floating point (in JS too).
+	for i: int in 123:
+		f.step()
+		for ev: Dictionary in f.events:
+			if ev["type"] == "heal":
+				var n: float = ev["amount"]
+				heals.append(n)
+	eq(heals.size(), 5, "2.5 a second pays out 5 whole points in about 2 s")
+	for n: float in heals:
+		eq(n, 1.0, "one point at a time")
+	eq(h.hp, 55.0, "55 health after about 2 s")

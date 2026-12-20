@@ -689,6 +689,14 @@ func _move_hero(h: FightHero) -> void:
 		if h.cool <= 0.0:
 			h.charges += 1
 			h.cool = h.cool + maxf(data.rule("dash_inv_gap"), h.stats.get_stat("dash_cd")) if h.charges < most else 0.0
+	# Regeneration: health a second, paid out in whole points.
+	var regen: float = h.stats.get_stat("regen")
+	if regen > 0.0:
+		h.regen_acc += regen * dt
+		if h.regen_acc >= 1.0:
+			var n: float = floorf(h.regen_acc)
+			h.regen_acc -= n
+			heal(h, n)
 	# The ward comes back ward_cd seconds after it took a hit.
 	if h.stats.get_stat("ward_cd") > 0.0 and not h.ward:
 		h.ward_t -= dt
