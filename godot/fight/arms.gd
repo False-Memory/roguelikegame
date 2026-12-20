@@ -14,10 +14,11 @@ extends RefCounted
 ## does not fire (the JavaScript game fires once more before it ends the run); the foes in reach are gathered first and then struck, the same as long as a
 ## hit moves or adds no other foe; the caps on shots, zones and delayed strikes are per fight.
 
-enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO }
-enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET }
-enum OnTick { NONE, INK_BURST }
-enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY }
+enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD }
+enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER }
+enum OnTick { NONE, INK_BURST, WILD_LEAP }
+enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY, HALBERD_SWING, HALBERD_SPLIT,
+	PILLAR_FALL, ECLIPSE_CUT }
 
 ## Pierces every foe.
 const ALL: int = 1 << 30
@@ -40,6 +41,17 @@ static func step(f: Fight) -> void:
 			var lv: int = h.armory.weapons[id]
 			var awake: bool = h.armory.awake.has(id)
 			if not _kit(f, h, id, w, lv, awake):
+				continue
+			if w.t > t0 or w.fire:
+				w.fire = false
+				f.emit_fire(h, id)
+		for id: String in h.armory.fused:
+			var w: WeaponState = h.ws.get(id)
+			if w == null:
+				w = WeaponState.new()
+				h.ws[id] = w
+			var t0: float = w.t
+			if not ArmsUnion.kit(f, h, id, w):
 				continue
 			if w.t > t0 or w.fire:
 				w.fire = false
@@ -126,8 +138,8 @@ static func base(f: Fight, h: FightHero, id: String) -> float:
 
 
 ## Every weapon hit goes through here: Assassin's Mark on elites, masters and foes still near full health, then
-## the fight's one damage call. crit: 1 always, 0 never, -1 roll. proc false: damage over time and arcs, which set
-## off no inscription and are never made critical by Exposed.
+## the fight's one damage call. crit: 1 always, 0 never, -1 roll. proc false: the hit sets off no inscription;
+## with crit 0 too (damage over time, arcs) Exposed does not make it critical either.
 static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: int = -1, proc: bool = true) -> float:
 	if not (e.hp > 0.0) or e.dead:
 		return 0.0
@@ -135,7 +147,7 @@ static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: 
 	var m: float = 1.0
 	if mark > 0 and (e.elite or e.boss or e.hp >= e.max_hp * _sh(f, "mark_hp")):
 		m = 1.0 + _sh(f, "mark") * mark
-	if proc and e.statuses.has("exposed"):
+	if (proc or crit != 0) and e.statuses.has("exposed"):
 		crit = 1
 	# The Mark is held while the hit runs, so Afflict.on_hit can take it back out of the damage.
 	var prev: float = f.mark_now
@@ -345,6 +357,8 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 			if not s.back:
 				s.r += s.grow * f.dt
 			_returning(f, s, h)
+		Steer.MYRIAD:
+			ArmsUnion.myriad_steer(f, s, h)
 	if s.life <= 0.0 and not s.lob:
 		return
 	s.vx = DetMathV8.cos_v8(s.a) * s.v
@@ -365,6 +379,10 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 		if dx * dx + dy * dy >= reach * reach or s.hit.has(e.id):
 			continue
 		s.hit[e.id] = true
+		if s.wild:
+			ArmsUnion.wild_boom(f, h, s)
+			s.life = 0.0
+			return
 		if s.boom:
 			ArmsCommon.boom(f, h, s)
 			s.life = 0.0
@@ -423,6 +441,8 @@ static func _on_hit(f: Fight, h: FightHero, s: Attack, e: Foe) -> void:
 			e.statuses.afflict("slow", _n(f, "brush", "slow"))
 			if s.burn > 0.0:
 				Afflict.ignite(f, h, e, s.burn, _sh(f, "burn_secs"), "brush")
+		OnHit.FEATHER:
+			ArmsUnion.feather_hit(f, h, s, e)
 		OnHit.RICOCHET:
 			if s.bounce <= 0:
 				return
@@ -456,6 +476,8 @@ static func _step_zone(f: Fight, z: Attack) -> void:
 		var target: Foe = nearest(f, z.x, z.y, _n(f, "brush", "burst_range"))
 		if target != null:
 			_ink_flick(f, h, z.x, z.y, target, 1, base(f, h, "brush") * _n(f, "brush", "burst_mul"), true)
+	elif z.on_tick == OnTick.WILD_LEAP:
+		ArmsUnion.wild_leap(f, h, z)
 
 
 static func _step_later(f: Fight) -> void:
@@ -486,6 +508,8 @@ static func _step_later(f: Fight) -> void:
 				var big: float = rec["r"]
 				var dmg: float = rec["dmg"]
 				_qin_ring(f, h, x, y, big, dmg)
+			Later.HALBERD_SWING, Later.HALBERD_SPLIT, Later.PILLAR_FALL, Later.ECLIPSE_CUT:
+				ArmsUnion.run_later(f, h, kind, rec)
 			_:
 				ArmsCommon.run_later(f, h, kind, rec)
 

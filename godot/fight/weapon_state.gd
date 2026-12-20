@@ -26,6 +26,10 @@ var orbs: Array[Orb] = []
 var spin: float = 0.0
 var spin2: float = 0.0
 var fling: float = 0.0
+## Unions: a second timer (a fire bird's trail, a solar aura, a shadow volley) and the weapon's own inner part
+## (Myriad Swords' spirit swords).
+var t2: float = 0.0
+var sub: WeaponState = null
 
 
 ## One orbiting thing: mode 0 in orbit (or following), 1 flying out to (tx, ty), 2 coming back.

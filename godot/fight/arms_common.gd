@@ -149,6 +149,12 @@ static func _spirit(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 	var n: int = int(_n(f, "spirit", "awake_n") if awake else (_n(f, "spirit", "n4") if lv >= 4 else _n(f, "spirit", "n")))
 	var cd: float = _n(f, "spirit", "cd") * (_n(f, "spirit", "cd3") if lv >= 3 else 1.0)
 	var range_d: float = _n(f, "spirit", "range") * (_n(f, "spirit", "range5") if lv >= 5 else 1.0)
+	spirit_swords(f, h, w, n, dmg, cd, range_d, "spirit")
+
+
+## Flying swords that circle the hero and take turns lunging through foes (Spirit Swords, Myriad Swords).
+static func spirit_swords(f: Fight, h: FightHero, w: WeaponState, n: int, dmg: float, cd: float, range_d: float,
+		source: String) -> void:
 	while w.orbs.size() < n:
 		var o: WeaponState.Orb = WeaponState.Orb.new()
 		o.x = h.x
@@ -167,8 +173,8 @@ static func _spirit(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 			b.y = oy
 			b.a = ang + PI / 2.0
 			for e: Foe in Arms.within(f, b.x, b.y, _n(f, "spirit", "touch_r")):
-				if Arms.cooled(f, e, "spiritTouch", _n(f, "spirit", "touch_cd")):
-					Arms.hit(f, h, e, dmg * _n(f, "spirit", "touch_mul"), "spirit")
+				if Arms.cooled(f, e, source + "Touch", _n(f, "spirit", "touch_cd")):
+					Arms.hit(f, h, e, dmg * _n(f, "spirit", "touch_mul"), source)
 			continue
 		var tx: float = b.tx if b.mode == 1 else ox
 		var ty: float = b.ty if b.mode == 1 else oy
@@ -186,7 +192,7 @@ static func _spirit(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 			for e: Foe in Arms.within(f, b.x, b.y, _n(f, "spirit", "hit_r")):
 				if not b.hits.has(e.id):
 					b.hits[e.id] = true
-					Arms.hit(f, h, e, dmg, "spirit")
+					Arms.hit(f, h, e, dmg, source)
 	if not Arms._due(f, w):
 		return
 	var idle: WeaponState.Orb = null
@@ -296,7 +302,14 @@ static func _stomp(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: fl
 
 ## Shadow Clone: clones follow behind and throw daggers with the hero's (or on their own without Twin Daggers).
 static func _shade(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) -> void:
-	var n: int = 2 if awake else 1
+	shade_follow(f, h, w, 2 if awake else 1)
+	if not h.armory.weapons.has("daggers") and Arms._due(f, w) and Arms.any(f, h.x, h.y, _n(f, "shade", "alone_range")):
+		w.t = _n(f, "shade", "alone_cd") / h.stats.get_stat("haste")
+		shade_volley(f, h, w, lv, awake)
+
+
+## Shadow clones trail behind the hero (side by side when there are two).
+static func shade_follow(f: Fight, h: FightHero, w: WeaponState, n: int) -> void:
 	while w.orbs.size() < n:
 		var o: WeaponState.Orb = WeaponState.Orb.new()
 		o.x = h.x
@@ -313,9 +326,6 @@ static func _shade(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 		c.x += (tx - c.x) * k
 		c.y += (ty - c.y) * k
 		c.flash -= f.dt
-	if not h.armory.weapons.has("daggers") and Arms._due(f, w) and Arms.any(f, h.x, h.y, _n(f, "shade", "alone_range")):
-		w.t = _n(f, "shade", "alone_cd") / h.stats.get_stat("haste")
-		shade_volley(f, h, w, lv, awake)
 
 
 static func shade_volley(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) -> void:
@@ -513,7 +523,30 @@ static func _hammer(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 	var head: float = _n(f, "hammer", "head") * (_n(f, "hammer", "head4") if lv >= 4 else 1.0)
 	var push: float = _n(f, "hammer", "push") * (_n(f, "hammer", "push4") if lv >= 4 else 1.0)
 	var fling: float = _n(f, "hammer", "fling") * (_n(f, "hammer", "fling3") if lv >= 3 else 1.0)
-	w.spin += f.dt * _n(f, "hammer", "spin") * (_n(f, "hammer", "spin3") if lv >= 3 else 1.0)
+	hammers(f, h, w, n, orbit, _n(f, "hammer", "spin") * (_n(f, "hammer", "spin3") if lv >= 3 else 1.0), head, dmg, push,
+		"hammer", fling)
+	# Falling Star: every three seconds both hammers slam down where they are.
+	if not awake or not Arms._due(f, w):
+		return
+	var star_r: float = _n(f, "hammer", "star_r") * _area(h)
+	var any_near: bool = false
+	for hd: WeaponState.Orb in w.orbs:
+		any_near = any_near or Arms.any(f, hd.x, hd.y, star_r)
+	if not any_near:
+		return
+	w.t = _n(f, "hammer", "star_cd") / h.stats.get_stat("haste")
+	for hd: WeaponState.Orb in w.orbs:
+		for e: Foe in Arms.within(f, hd.x, hd.y, star_r):
+			Arms.hit(f, h, e, dmg * _n(f, "hammer", "star_mul"), "hammer")
+			if e.hp > 0.0:
+				e.statuses.afflict("stun", _n(f, "hammer", "star_stun"))
+
+
+## Hammers on chains circling the hero. With fling (seconds, 0 for none) one head at a time lashes out along its
+## chain at a foe in reach, then swings back into orbit (Meteor Hammer, Iron Tempest).
+static func hammers(f: Fight, h: FightHero, w: WeaponState, n: int, orbit: float, speed: float, head: float, dmg: float,
+		push: float, source: String, fling: float) -> void:
+	w.spin += f.dt * speed
 	while w.orbs.size() < n:
 		var o: WeaponState.Orb = WeaponState.Orb.new()
 		o.x = h.x
@@ -543,11 +576,13 @@ static func _hammer(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 				hd.x += (tx - hd.x) / d * step
 				hd.y += (ty - hd.y) / d * step
 		for e: Foe in Arms.within(f, hd.x, hd.y, head):
-			if not Arms.cooled(f, e, "hammerHead", _n(f, "hammer", "head_cd")):
+			if not Arms.cooled(f, e, source + "Head", _n(f, "hammer", "head_cd")):
 				continue
-			Arms.hit(f, h, e, dmg, "hammer")
+			Arms.hit(f, h, e, dmg, source)
 			if e.hp > 0.0:
 				f.knock(e, h.x, h.y, push)
+	if not (fling > 0.0):
+		return
 	w.fling -= f.dt
 	if w.fling <= 0.0:
 		var idle: WeaponState.Orb = null
@@ -563,18 +598,3 @@ static func _hammer(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 			idle.mode = 1
 			idle.tx = target.x + DetMathV8.cos_v8(ta) * _n(f, "hammer", "past")
 			idle.ty = target.y + DetMathV8.sin_v8(ta) * _n(f, "hammer", "past")
-	# Falling Star: every three seconds both hammers slam down where they are.
-	if not awake or not Arms._due(f, w):
-		return
-	var star_r: float = _n(f, "hammer", "star_r") * _area(h)
-	var any_near: bool = false
-	for hd: WeaponState.Orb in w.orbs:
-		any_near = any_near or Arms.any(f, hd.x, hd.y, star_r)
-	if not any_near:
-		return
-	w.t = _n(f, "hammer", "star_cd") / h.stats.get_stat("haste")
-	for hd: WeaponState.Orb in w.orbs:
-		for e: Foe in Arms.within(f, hd.x, hd.y, star_r):
-			Arms.hit(f, h, e, dmg * _n(f, "hammer", "star_mul"), "hammer")
-			if e.hp > 0.0:
-				e.statuses.afflict("stun", _n(f, "hammer", "star_stun"))

@@ -85,6 +85,14 @@ var splash: float = 0.0
 var awake: bool = false
 var boom: bool = false
 var blast: float = 0.0
+## Unions: a blue-fire talisman bursts into a leaping true-fire pool (wild); a true-fire pool's generation and the
+## seconds gathered toward its next leap; a myriad sword's volley's claimed foes (shared by the volley, foe id ->
+## true) and whether it has picked its foe.
+var wild: bool = false
+var gen: int = 0
+var leap: float = 0.0
+var claim: Dictionary = {}
+var aimed: bool = false
 ## Who it already hurt, when it hurts each one once: foe id or -(hero index + 1).
 var hit: Dictionary = {}
 var ended: bool = false
