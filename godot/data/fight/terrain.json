@@ -1,0 +1,97 @@
+{
+ "about": "Terrain: solids and breakables (Terrain, godot/fight/terrain.gd). From src/fight/terrain.js: terCell, terReach, terMaxSolids, terMaxBreaks, terClear, terInset, terHeroR, terBShare, terTypes, terB, terMakeSolid, terMakeBreaks, terRefresh, terReset, terPush, terFree, terStrike, terShot, terRoll, the drop tables, terBreak, runSolids, terMaster and the hooks. The stage type tables are checked against the JavaScript game by node tests/godot/ref/terrain_ref.cjs --check.",
+ "cell": 240, "reach": 5, "max_solids": 36, "max_breaks": 26, "clear": 400, "inset": 42,
+ "seed_stage": 7919, "seed_span": 1000000,
+ "break_share": 0.14,
+ "rot_share": 0.5,
+ "cluster_two": 0.6, "cluster_three": 0.9,
+ "lone_rad": 50, "ring_rad": 28, "ring_rad_add": 30,
+ "medium_at": 0.6, "special_at": 0.9,
+ "keep": 0.7,
+ "sizes": [{"r": 16, "h": 34, "hp": 8, "qi": 3}, {"r": 20, "h": 40, "hp": 30, "qi": 5}, {"r": 20, "h": 74, "hp": 45, "qi": 3}],
+ "near_zero": 1e-6, "inside": 1e-9,
+ "hero_r": 14, "sweep_step": 10, "sweep_max": 400,
+ "slide": 0.9, "side_dead": 0.1,
+ "missile_r": 3, "drop_r": 10, "pushes": 6, "spot_r": 40,
+ "spot_events": ["thief", "shrine", "rival"],
+ "qi_spread": 10, "drop_spread": 14,
+ "hit_reach": 60, "storm_dmg": 30,
+ "master_reach": 6, "master_dmg": 999,
+ "drops": {
+  "small": [["jade", 0.28, 3], ["bun", 0.07], ["stone", 0.06]],
+  "medium": [["jade", 0.40, 8], ["bun", 0.12], ["stone", 0.12], ["vortex", 0.06], ["talisman", 0.04], ["shard", 0.03], ["gear", 0.004]]
+ },
+ "loot_tuned": ["shard", "gear"],
+ "fire": {"r": 70, "secs": 4, "first": 0.2, "every": 0.5, "mul": 0.6, "most": 6},
+ "steel": {"mul": 1.25, "secs": 10},
+ "mind": {"mul": 1.3, "secs": 12},
+ "bell": {"r": 220, "stun": 1.2},
+ "stages": [
+ {"share": 0.28,
+  "solids": [
+   {"type": "lantern", "name": "Stone Lantern", "shape": 0, "a": 18, "b": 0, "h": 118, "weight": 18},
+   {"type": "bamboo", "name": "Bamboo Clump", "shape": 0, "a": 34, "b": 0, "h": 330, "weight": 42},
+   {"type": "boulder", "name": "Garden Boulder", "shape": 0, "a": 40, "b": 0, "h": 95, "weight": 20},
+   {"type": "wall", "name": "Court Wall", "shape": 1, "a": 150, "b": 36, "h": 80, "weight": 20},
+   {"type": "pavilion", "name": "Tea Pavilion", "shape": 0, "a": 70, "b": 0, "h": 240, "weight": 10}],
+  "breaks": [
+   {"type": "clayjar", "name": "Clay Jar", "size": 0},
+   {"type": "teacrate", "name": "Tea Crate", "size": 1},
+   {"type": "lanternstand", "name": "Paper-Lantern Stand", "size": 2, "effect": "fire"}]},
+ {"share": 0.28,
+  "solids": [
+   {"type": "brazier", "name": "Iron Brazier", "shape": 0, "a": 20, "b": 0, "h": 80, "weight": 20},
+   {"type": "basalt", "name": "Basalt Boulder", "shape": 0, "a": 42, "b": 0, "h": 95, "weight": 25},
+   {"type": "cpine", "name": "Charred Pine", "shape": 0, "a": 22, "b": 0, "h": 340, "weight": 20},
+   {"type": "palisade", "name": "Palisade", "shape": 1, "a": 150, "b": 36, "h": 90, "weight": 20},
+   {"type": "banner", "name": "War Banner", "shape": 0, "a": 12, "b": 0, "h": 180, "weight": 15}],
+  "breaks": [
+   {"type": "ashurn", "name": "Ash Urn", "size": 0},
+   {"type": "supplycrate", "name": "Supply Crate", "size": 1},
+   {"type": "weaponrack", "name": "Weapon Rack", "size": 2, "effect": "steel"}]},
+ {"share": 0.28,
+  "solids": [
+   {"type": "stele", "name": "Moon Stele", "shape": 1, "a": 64, "b": 30, "h": 140, "weight": 30},
+   {"type": "lantern", "name": "Stone Lantern", "shape": 0, "a": 18, "b": 0, "h": 118, "weight": 18},
+   {"type": "spine", "name": "Snow Pine", "shape": 0, "a": 22, "b": 0, "h": 340, "weight": 28},
+   {"type": "swall", "name": "Shrine Wall", "shape": 1, "a": 150, "b": 36, "h": 80, "weight": 20},
+   {"type": "mpav", "name": "Moon-Viewing Pavilion", "shape": 0, "a": 70, "b": 0, "h": 240, "weight": 15}],
+  "breaks": [
+   {"type": "offerjar", "name": "Offering Jar", "size": 0},
+   {"type": "offertable", "name": "Offering Table", "size": 1},
+   {"type": "incense", "name": "Incense Burner", "size": 2, "effect": "mind"}]},
+ {"share": 0.26,
+  "solids": [
+   {"type": "perch", "name": "Cormorant Post", "shape": 0, "a": 14, "b": 0, "h": 110, "weight": 25},
+   {"type": "sampan", "name": "Beached Sampan", "shape": 1, "a": 148, "b": 44, "h": 60, "weight": 25},
+   {"type": "willow", "name": "Weeping Willow", "shape": 0, "a": 24, "b": 0, "h": 300, "weight": 20},
+   {"type": "flamp", "name": "Ferry Lamp", "shape": 0, "a": 16, "b": 0, "h": 160, "weight": 15},
+   {"type": "hut", "name": "Stilt Hut", "shape": 1, "a": 110, "b": 100, "h": 200, "weight": 15}],
+  "breaks": [
+   {"type": "fishbasket", "name": "Fish Basket", "size": 0},
+   {"type": "winecask", "name": "Rice-Wine Cask", "size": 1},
+   {"type": "reedlantern", "name": "Reed Lantern Stand", "size": 2, "effect": "fire"}]},
+ {"share": 0.28,
+  "solids": [
+   {"type": "fpine", "name": "Frost Pine", "shape": 0, "a": 22, "b": 0, "h": 360, "weight": 25},
+   {"type": "stupa", "name": "Snow Stupa", "shape": 0, "a": 30, "b": 0, "h": 170, "weight": 25},
+   {"type": "flagpole", "name": "Prayer-Flag Pole", "shape": 0, "a": 12, "b": 0, "h": 280, "weight": 15},
+   {"type": "fwall", "name": "Cloister Wall", "shape": 1, "a": 150, "b": 36, "h": 120, "weight": 20},
+   {"type": "bellframe", "name": "Bell Frame", "shape": 1, "a": 110, "b": 60, "h": 240, "weight": 15}],
+  "breaks": [
+   {"type": "frostjar", "name": "Frosted Jar", "size": 0},
+   {"type": "sutrabox", "name": "Sutra Box", "size": 1},
+   {"type": "handbell", "name": "Bronze Hand-Bell", "size": 2, "effect": "bell"}]},
+ {"share": 0.28,
+  "solids": [
+   {"type": "rampart", "name": "Rammed-Earth Rampart", "shape": 1, "a": 150, "b": 40, "h": 150, "weight": 25},
+   {"type": "cheval", "name": "Spiked Barricade", "shape": 1, "a": 120, "b": 40, "h": 60, "weight": 20},
+   {"type": "cart", "name": "Supply Cart", "shape": 1, "a": 110, "b": 60, "h": 70, "weight": 20},
+   {"type": "cairn", "name": "Border Cairn", "shape": 0, "a": 26, "b": 0, "h": 75, "weight": 20},
+   {"type": "poplar", "name": "Desert Poplar", "shape": 0, "a": 20, "b": 0, "h": 280, "weight": 15}],
+  "breaks": [
+   {"type": "waterjar", "name": "Water Jar", "size": 0},
+   {"type": "rationcrate", "name": "Ration Crate", "size": 1},
+   {"type": "spearrack", "name": "Spear Rack", "size": 2, "effect": "steel"}]}
+ ]
+}

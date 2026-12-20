@@ -80,8 +80,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    The Blood Moon (`Fight.moon`, set by the events of step 5) doubles qi and triples drop odds.
    Waiting: the gear uniques (moon's heal on qi, toad's double stones, ember, dragon) for the gear slice; the auto-choice and the HUD for the view. 0.75 ms a step for a 150 s fight with the signature weapon,
    drops, pick-ups and level-up picks (198 kills, up to 131 drops, measured).
-5. **Stage events, storms, terrain**, on the director's one timeline. Storms and events done; terrain (the stage's
-   obstacles and breakables) is the next slice.
+5. **Stage events, storms, terrain**, on the director's one timeline. Done.
    Storms (`godot/fight/storms.gd`, class `Storms`; numbers in `godot/data/fight/storms.json`, each stage's pattern
    in `stages.json`): the timer (first at 25 s over the world's `storm` tune, then the stage's seconds, 4% faster a
    Tribulation, 0.7 times in the last minute; 1 s after the master and every 3 s in his fight), the four patterns
@@ -102,8 +101,21 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    1.31 ms a step for 180 s of stage 6 at Tribulation 5 with every storm and six events (measured; stage 1 alone
    went from 1.04 to 1.15 ms a step with its storms and events, more foes on the field).
    Heroes' regeneration (from the Ox blessing now, the Meridian Chart and gear later) heals whole points, as in the
-   JavaScript game. Not yet: a burst striking breakables (terStrike) and the events' foes meeting terrain, for the
-   terrain slice; the Golden Carp's `jade_find` counts once the account slice adds up a run's Jade.
+   JavaScript game. Not yet: the Golden Carp's `jade_find` counts once the account slice adds up a run's Jade.
+   Terrain (`godot/fight/terrain.gd`, class `Terrain`, held as `Fight.terrain`; numbers and each stage's types in
+   `godot/data/fight/terrain.json`): an endless grid of 240-unit cells, each holding at most one solid or a cluster
+   of one to three breakables, chosen by the JavaScript game's own hash of the cell and the terrain seed (never the
+   fight's stream), nothing within 400 of the start; the 11 x 11 cells around the hero are alive, nearest first, at
+   most 36 solids and 26 breakables; a shattered solid and a broken breakable stay gone. Heroes are swept from where
+   they stood (no Wind Step through a wall) and pushed out; ordinary foes are pushed out and slide along the surface
+   toward the hero; riders and an encirclement's wardens pass; masters shatter solids and break what they reach;
+   foe shots stop at solids; drops are pushed out once; the events' spots (thief, shrine, rival) are moved off
+   solids. Breakables (8, 30 and 45 health) are broken by touch, by every weapon blast and strike (`Arms.ground`),
+   by hero shots (each once), by hits on foes within 60 and by storm bursts (30); they drop 3 or 5 qi and roll their
+   size's table, and the special stands set off fire pools, steel (hero damage x 1.25 for 10 s), mind (qi x 1.3 for
+   12 s) or the bell (a 1.2 s stun within 220). The layouts match the JavaScript game to the bit for six seeds and
+   stages (`tests/godot/ref/terrain_ref.cjs`). Measured: 180 s of stage 1 with the starting weapon, about 0.97 ms
+   a step with terrain and 0.91 without.
 6. **The 3D view and the HUD**, reading the fight.
 7. **Account, saves (reading the existing save files), menus.**
 8. **The Ascent and the Vows** as director rules and modifiers.
@@ -124,8 +136,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 - Until the account is ported every art counts as unlocked and no manual as learned (`Armory.all_unlocked`,
   `Armory.learned`); the JavaScript game asks the account for both.
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; venom and frost set
-  `vuln` (Afflict.vuln); terrain (steel) comes with its slice.
-- The weapons' shifts are listed at the top of `godot/fight/arms.gd`: no terrain hooks yet, no picture randomness (the staff sweep's picture draws one in the JavaScript
+  `vuln` (Afflict.vuln); terrain's weapon racks (steel) tune the world's `hero_dmg`.
+- The weapons' shifts are listed at the top of `godot/fight/arms.gd`: no picture randomness (the staff sweep's picture draws one in the JavaScript
   game), a fallen hero does not fire in its last step, the foes in reach are gathered first and then struck, and
   the caps on shots, zones and delayed strikes are per fight.
 - The common weapons take their random draws (which foes, where a gourd lands, a ribbon's swing) from the fight's
@@ -143,7 +155,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 - The second hero-only weapons (`godot/fight/arms_hero1.gd`): Night of Thorns' burst takes its random turn from the
   fight's stream; the pin and Exposed times are the statuses "pinned" and "exposed" counted down by the foe's clock
   instead of time stamps; the list of foes carrying thorns (it only drew their marks) is not kept, the view reads
-  `Foe.thorns`; the dawn sweep's terrain strike waits for terrain.
+  `Foe.thorns`.
 - The third hero-only weapons (`godot/fight/arms_hero2.gd`): Su Wanqing's movement tracker and Quiet Mind's
   lingering stillness are kept on each hero, not in one global; Quiet Mind changes the hero's `dmg_mul` in place
   without a line in the stat history (it comes and goes many times a run); a shattering dome's wave turn and a note
@@ -156,13 +168,12 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   path's points and the cases are kept without the spare-object pools; an indictment is the status "indicted" counted
   down by the foe's clock instead of a time stamp; the foes in a verdict's blast or under the closing book are
   gathered first and then struck; a round sea's corners (for the view) use the project's own cos and sin; the
-  pictures are the view's. The circle's and the verdicts' blasts strike no breakables until terrain comes.
+  pictures are the view's.
 - The fifth hero-only weapons (`godot/fight/arms_hero4.gd`): the speed each piece adds, Escort Banner's damage and
   when the last roar sounded are kept on each hero, and the speed and damage change the hero's numbers in place
   without a line in the stat history (as Quiet Mind's damage); the foes in a trample, a blast or a Wind Step cut are
   gathered first and then struck, and a trampled foe that fell meanwhile is skipped; a weapon's state is made when
-  Wind Step finds it missing; the pictures are the view's. The riposte's and the roars' blasts strike no breakables
-  until terrain comes.
+  Wind Step finds it missing; the pictures are the view's.
 - Drops, pick-ups and XP (`godot/fight/loot.gd`): every roll and spread comes from the fight's stream in the
   JavaScript game's order (Math.random there), but a gear drop or chest draws nothing for its item and a shard drop
   only its 60% draw, because makeItem and randomShardHero wait for the account; only the odds match. With more than
@@ -181,3 +192,11 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   draws one for every foe, spread or not); the thief's sparks and the shrine's and blessings' bursts are pictures
   and draw nothing; announcements are events, not a banner. The Golden Carp's Jade is applied to the stat sheet but
   acts only once the account is ported.
+- Terrain (`godot/fight/terrain.gd`, the full list at its top): the terrain seed is the stage's part plus the
+  fight seed's last six digits (Math.random in the JavaScript game), so a fight seed gives the same field; with more
+  than one hero the window follows the first living hero, every living hero is pushed and breaks what it touches,
+  and a foe slides toward its nearest hero; a foe meeting a solid with the hero straight behind it picks its side
+  by its spawn number (odd or even) instead of a random seed of its own; a breakable is struck at most once a step
+  (the JavaScript game's once per tick by time stamp); fire pools burn with the first hero's damage; the per-cell
+  list of breakables (only drawn) is not kept; floating texts, debris and shakes are the view's (events
+  `ter_break` and `ter_shatter`).

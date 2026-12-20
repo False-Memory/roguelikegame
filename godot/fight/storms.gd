@@ -17,8 +17,9 @@ extends RefCounted
 ##
 ## Shifts, on purpose: a volley falls around each living hero (one hero: the JavaScript game's volley) and its
 ## bursts hurt each hero they reach; rooted memory is kept on each hero; the burst's sparks draw no random numbers
-## (pictures); the path's hash is taken on the fight's clock (steps / 60), not on a summed time. Not yet: a burst
-## striking breakables (terStrike, the terrain slice).
+## (pictures); the path's hash is taken on the fight's clock (steps / 60), not on a summed time. A burst strikes the
+## breakables under it (Terrain.storm, the JavaScript game's 'hazard' hook), whether or not a dome catches it on the
+## ground; a shell a dome catches in the air strikes nothing.
 
 
 static func _n(f: Fight, key: String) -> float:
@@ -184,6 +185,7 @@ static func step_shell(f: Fight, s: Attack) -> void:
 		return
 	s.ended = true
 	f._emit("storm_burst", null, null, s.r, s.look)
+	f.terrain.storm(f, s.x, s.y, s.r)
 	for h: FightHero in f.heroes:
 		if h.alive() and sqrt(Fight._d2(s.x, s.y, h.x, h.y)) < s.r:
 			hit(f, h, s)

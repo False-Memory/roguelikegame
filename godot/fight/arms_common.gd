@@ -280,6 +280,7 @@ static func _quake(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 		var a: float = turn + k * TAU / peaks
 		var px: float = x + DetMathV8.cos_v8(a) * big * _n(f, "quake", "peak_at")
 		var py: float = y + DetMathV8.sin_v8(a) * big * _n(f, "quake", "peak_at")
+		Arms.ground(f, px, py, _n(f, "quake", "peak_r") * _area(h), dmg * _n(f, "quake", "peak_mul"))
 		for e: Foe in Arms.within(f, px, py, _n(f, "quake", "peak_r") * _area(h)):
 			Arms.hit(f, h, e, dmg * _n(f, "quake", "peak_mul"), "quake")
 			if e.hp > 0.0:
@@ -293,6 +294,7 @@ static func _quake(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 
 
 static func _stomp(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: float, stun: float, push: float) -> void:
+	Arms.ground(f, x, y, r, dmg)
 	for e: Foe in Arms.within(f, x, y, r):
 		Arms.hit(f, h, e, dmg, "quake")
 		if e.hp > 0.0:
@@ -537,6 +539,7 @@ static func _hammer(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 		return
 	w.t = _n(f, "hammer", "star_cd") / h.stats.get_stat("haste")
 	for hd: WeaponState.Orb in w.orbs:
+		Arms.ground(f, hd.x, hd.y, star_r, dmg * _n(f, "hammer", "star_mul"))
 		for e: Foe in Arms.within(f, hd.x, hd.y, star_r):
 			Arms.hit(f, h, e, dmg * _n(f, "hammer", "star_mul"), "hammer")
 			if e.hp > 0.0:

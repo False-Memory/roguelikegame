@@ -7,7 +7,10 @@ extends RefCounted
 ## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd), ArmsHero1
 ## (arms_hero1.gd), ArmsHero2 (arms_hero2.gd), ArmsHero3 (arms_hero3.gd) and ArmsHero4 (arms_hero4.gd).
 ##
-## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burns and what hits set off are Afflict's
+## Terrain: every blast and strike lands on the breakables in its reach first (ground, the JavaScript game's terStrike
+## in artBlast), and a shot strikes each breakable it crosses once (Terrain.shot).
+##
+## Shifts from the JavaScript game, on purpose: burns and what hits set off are Afflict's
 ## (afflict.gd); Assassin's Mark and Never-Dry Inkstone (ArmsHero3.mul) are the passives read here (Quiet Mind's lingering
 ## stillness, h.calm, quickens the guqin; ArmsHero2 keeps it); Dancer's Rhythm comes with its part; the arc test's asin is
 ## atan2(x, sqrt(1 - x*x)) on the project's own atan2; pictures (vfx) are left to the view, so the staff sweep's
@@ -379,8 +382,15 @@ static func later(f: Fight, t: float, rec: Dictionary) -> void:
 		f.hero_later.append(rec)
 
 
-## Damages every foe within r of (x, y); returns how many it struck.
+## The breakables whose edge is within r of (x, y) take dmg (terStrike): every weapon blast calls it before it strikes
+## the foes, as artBlast does.
+static func ground(f: Fight, x: float, y: float, r: float, dmg: float) -> void:
+	f.terrain.strike(f, x, y, r, dmg)
+
+
+## Damages every foe within r of (x, y) (and the breakables there); returns how many foes it struck.
 static func blast(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: float, source: String) -> int:
+	ground(f, x, y, r, dmg)
 	var struck: Array[Foe] = within(f, x, y, r)
 	for e: Foe in struck:
 		hit(f, h, e, dmg, source)
@@ -423,6 +433,8 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 		if s.life <= 0.0:
 			ArmsCommon.land(f, h, s)
 		return
+	# The breakables it crosses, each once (terShot).
+	f.terrain.shot(f, s)
 	for e: Foe in f.foes:
 		if not (e.hp > 0.0) or e.dead:
 			continue
@@ -674,6 +686,7 @@ static func _staff(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 
 
 static func _sweep(f: Fight, h: FightHero, reach: float, dmg: float, stun: bool, push: float) -> void:
+	ground(f, h.x, h.y, reach, dmg)
 	var struck: Array[Foe] = within(f, h.x, h.y, reach)
 	for e: Foe in struck:
 		hit(f, h, e, dmg, "staff")
@@ -898,9 +911,11 @@ static func ring_dmg(f: Fight, h: FightHero, lv: int) -> float:
 static func _ring_roar(f: Fight, h: FightHero, w: WeaponState, reach: float, dmg: float) -> void:
 	var wide: bool = _flag(h, "ringRoar")
 	var big: float = reach * _n(f, "ringdao", "roar_reach") * (_n(f, "ringdao", "roar_wide") if wide else 1.0)
+	var dmg_roar: float = dmg * _n(f, "ringdao", "roar_mul")
+	ground(f, h.x, h.y, big, dmg_roar)
 	var struck: Array[Foe] = within(f, h.x, h.y, big)
 	for e: Foe in struck:
-		hit(f, h, e, dmg * _n(f, "ringdao", "roar_mul"), "ringdao")
+		hit(f, h, e, dmg_roar, "ringdao")
 		if e.hp > 0.0:
 			roar_hit(f, h, e)
 	# Unbroken Escort (Yan Zhaoxue, three stars): the roar heals for each foe struck, up to a cap.

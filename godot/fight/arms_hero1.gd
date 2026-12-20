@@ -10,8 +10,7 @@ extends RefCounted
 ## strike them (as Arms does everywhere; a foe a flare killed meanwhile is skipped, as before); Night of Thorns' burst
 ## takes its random turn from the fight's stream (Math.random in the JavaScript game); the foes carrying thorns are
 ## not kept in a list (it only drew the thorn marks: the view reads Foe.thorns); the lantern's flash, the beam's
-## dust and every flare, pin and sweep picture are left to the view; the terrain strike of the dawn sweep waits for
-## terrain; the pin and Exposed times are statuses ("pinned", "exposed") counted down by the foe's clock instead of
+## dust and every flare, pin and sweep picture are left to the view; the pin and Exposed times are statuses ("pinned", "exposed") counted down by the foe's clock instead of
 ## time stamps; distances use sqrt instead of Math.hypot.
 
 
@@ -79,6 +78,7 @@ static func _deg(d: float) -> float:
 
 # A flare: every foe within r is struck, setting off no inscription (artBlast with artNoProc).
 static func _flare(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: float, source: String) -> void:
+	Arms.ground(f, x, y, r, dmg)
 	for e: Foe in Arms.within(f, x, y, r):
 		Arms.hit(f, h, e, dmg, source, -1, false)
 
@@ -221,6 +221,9 @@ static func _dawn(f: Fight, h: FightHero, w: WeaponState) -> void:
 		f.knock(e, h.x, h.y, _n(f, "dawn", "push"))
 		if stun:
 			e.statuses.afflict("stun", _n(f, "dawn", "stun"))
+	# The sweep's front half strikes the breakables there (the JavaScript game's terStrike in its sweep).
+	Arms.ground(f, h.x + DetMathV8.cos_v8(w.a) * w.sweep_r / 2.0, h.y + DetMathV8.sin_v8(w.a) * w.sweep_r / 2.0,
+		w.sweep_r / 2.0, s * _n(f, "dawn", "sweep_mul"))
 	if struck > 0 and Arms._flag(h, "staffHeal"):
 		f.heal(h, _n(f, "dawn", "heal"))
 

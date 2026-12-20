@@ -18,7 +18,7 @@ extends RefCounted
 ## a dash cut are gathered first and then struck (as Arms does everywhere), a trampled foe that fell meanwhile is
 ## skipped; a weapon's state is made when Wind Step finds it missing (the JavaScript game makes it when the weapon is
 ## gained); Math.hypot is sqrt(x*x + y*y); the pictures (the wedge, the banner, the guard, the rings, the riposte,
-## the trample chevrons) are the view's. The riposte's and the roars' blasts strike no breakables until terrain comes.
+## the trample chevrons) are the view's.
 
 
 enum Spd { RAM, BANNER, GALLOP }
@@ -168,6 +168,7 @@ static func _blast(f: Fight, h: FightHero, r: float, dmg: float, source: String,
 		roar: bool) -> int:
 	var x: float = h.x
 	var y: float = h.y
+	Arms.ground(f, x, y, r, dmg)
 	var struck: Array[Foe] = Arms.within(f, x, y, r)
 	var n: int = 0
 	for e: Foe in struck:
