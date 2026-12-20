@@ -179,9 +179,27 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    the save. Each write is stamped as savOnWrite does (lineage id, counter, time). At load it runs the rank settle
    (and writes if it paid), as the JavaScript game does. **The web build writes nothing yet** (no IndexedDB or
    localStorage store in this slice): a web player's progress lasts until the page closes.
-   Waits: setting and clearing Vows (the Vows slice), the Ascent's start and its purse at the bank, the menus of
-   the hall (recruiting, gear, the Meridian Chart, bounties, the save page with import and export: `SaveImport`
-   is ready but nothing calls it yet), the web save store, the undo of a loaded save, the cloud saves, and a hold
+   Third part done (20 December 2026): the lobby (folder `godot/view/lobby/`, class `Lobby`, plain Godot Controls
+   built in code with a placeholder look) replaces the bare start menu. Nine pages, keys 1 to 9 (Q/E or Page
+   Up/Down step through them): Courtyard (hero, stage and Tribulation, recruit, start), Wanderers (levels, stars,
+   ascend, recruit, the hero's build, talents and arts), Armory (worn gear, the bag with sorts and New marks,
+   equip, enhance, lock, salvage with the JavaScript game's question for rare or enhanced items, and bulk salvage
+   by rarity: the new named action `bulk_salvage`, tested against the JavaScript hall's own loop in the `bank`
+   suite), Meridians (the chart drawn from its node positions, open a node, reset with refund), Library (arts,
+   unions, manuals), Bounties (the day's list, claim, the bonus), Records, Ranks, and Save. A top bar shows Jade,
+   spirit stones, the chosen hero's shards, the rank and red badges (new gear, a hero ready to ascend or recruit,
+   meridians that can be opened, bounties to claim), as the hall's. Every button calls a named action through
+   `GameMain.account_action`, which keeps the result and writes the save as many times as the JavaScript game
+   would; a refusal shows a short message and changes nothing. The Save page sums up the progress, warns when the
+   save is held (newer or unreadable), saves a format-1 file to a path the player types (beside the save by
+   default; a held newer save is exported byte for byte, as savShownAcc does), shows the save code, and loads a
+   file or a pasted code through `SaveImport.check` with the JavaScript game's comparison and "Load this
+   progress?" question. A load keeps the save it replaces as `account.json.before-load-<time>` in place of the
+   browser's Undo button, then reads the new save as at start. The suite `view` presses the lobby's buttons and
+   keys headless and checks each change against the same action played on a copy, and that refusals write nothing.
+   Waits: setting and clearing Vows (the Vows slice), the Ascent's start and its purse at the bank, zoom and pan
+   on the Meridian Chart, the look of the lobby, the web save store, an Undo button for a loaded save, the cloud
+   saves, and a hold
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
    program at a time is assumed). The fight takes buildHero's foe health
    (`enemyHp`, as the hero stat `enemy_hp`, the first hero's, applied to every foe and to the master's base before

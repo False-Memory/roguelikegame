@@ -43,6 +43,8 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 			return AccountActions.open_item(acc, ctx, AccountNum.f(arg))
 		"seen_all":
 			return AccountActions.seen_all(acc, ctx)
+		"bulk_salvage":
+			return AccountActions.bulk_salvage(acc, ctx, _num(arg))
 		"tree_buy":
 			return AccountActions.tree_buy(acc, ctx, str(arg))
 		"tree_respec":

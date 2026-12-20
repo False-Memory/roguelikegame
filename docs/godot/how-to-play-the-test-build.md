@@ -14,11 +14,37 @@ Either of these:
 - **From Godot:** open `C:/Users/Daniel Tian/godot/engine/Godot_v4.8-stable_win64.exe`, choose Import, pick the
   file `godot/project.godot`, and press the Play button (the triangle at the top right) or F5.
 
-## The menu
+## The lobby
 
-Pick a hero, a stage and the Tribulation with the mouse, or with the keys: Left/Right hero, Up/Down stage, - and +
-Tribulation, Enter to start. Every hero, stage and Tribulation is open in this build, and each hero starts as a
-brand-new account's would (level 1, one star, no gear, no Meridian Chart). Unlocks, gear and saves come later.
+The game opens on the lobby: a top bar (Jade, spirit stones, the chosen hero's shards, your rank) and nine pages.
+Click a page's name, press its number key 1 to 9, or step through them with Q and E (or Page Up and Page Down).
+Everything works with the mouse; Tab and the arrow keys move between buttons and Enter or Space presses one. Esc
+closes a question box or an open item or meridian. A red number on a page's name says something there wants you
+(new gear, a hero ready to ascend, meridians you can open, bounties to claim). The look is a placeholder.
+
+1. **Courtyard:** pick a hero, a stage and the Tribulation (keys: Left/Right hero, Up/Down stage, - and +
+   Tribulation, Enter to start). Locked heroes, stages and Tribulations show what opens them.
+2. **Wanderers:** each hero's level, stars and stats; recruit and ascend with shards and Jade.
+3. **Armory:** worn gear and the bag; click an item to equip, enhance, lock or salvage it. "Salvage…" salvages
+   every unlocked, unequipped item up to a rarity.
+4. **Meridians:** the skill tree. Click a node to see it and open it; reset refunds everything.
+5. **Library:** the arts, unions and manuals you have found.
+6. **Bounties:** today's bounties; claim finished ones and the bonus.
+7. **Records** and 8. **Ranks:** your lifetime numbers, and the 30 Renown ranks with their perks.
+9. **Save:** see below.
+
+Your progress is saved by itself after every run and every change in the lobby, in
+`%APPDATA%\SwornToTheEnd\account.json` on Windows.
+
+## Moving progress (the Save page)
+
+- **Save to a file:** type where the file should go (it starts as a file beside your save, named with today's
+  date) and press the button. The file is the same kind the browser game's "Export" makes.
+- **Show save code:** the same progress as text, to send to yourself.
+- **Load from a file / Load this code:** type a file's path, or paste a code from this game or the browser game.
+  The game checks it, shows it beside your progress now and says which is ahead, and asks before loading. Your
+  progress before the load is kept beside the save as `account.json.before-load-<time>`; to go back, close the
+  game, delete `account.json` and rename that file to `account.json`.
 
 ## Keys in the fight
 

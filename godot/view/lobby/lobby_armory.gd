@@ -1,0 +1,348 @@
+class_name LobbyArmory
+extends RefCounted
+## The Armory page (hall.js hallArmory, hallWorn, hallBag, hallItemPanel, hallCompare, hallBulkSalvage): the worn gear
+## per slot with the combined bonuses and legendary effects, the bag filtered and sorted, and the open item with its
+## stats, the comparison with the item worn in its slot, and Equip, Enhance, Lock and Salvage. Every change is a
+## named action (AccountActions) run through Lobby.act.
+
+const SORTS: Array[String] = ["rarity", "tier", "newest"]
+const SORT_NAMES: Array[String] = ["Rarity", "Tier", "Newest"]
+
+
+static func _c() -> AccountContent:
+	return AccountContent.shared()
+
+
+static func build(l: Lobby, body: VBoxContainer) -> void:
+	var acc: Dictionary = l.account
+	l.label(body, "Equipment kept between runs", 14, Lobby.DIM)
+	l.label(body, "Armory", 26, Lobby.GOLD)
+	if acc.is_empty():
+		l.para(body, "No account is open.")
+		return
+	var bag: Array = acc.get("bag", [])
+	var tools: HBoxContainer = l.row(body, 10)
+	l.label(tools, "Bag %d / %s" % [bag.size(), LobbyText.num(_c().bag_cap)], 16)
+	var fresh: int = 0
+	for v: Variant in bag:
+		if AccountNum.truthy(AccountNum.at(v, "fresh")):
+			fresh += 1
+	if fresh > 0:
+		l.button(tools, "Mark %d new as seen" % fresh, func() -> void: seen_all(l))
+	l.button(tools, "Salvage…", func() -> void: bulk_dialog(l))
+	var it: Dictionary = AccountGear.item_by_id(acc, l.item_id) if l.item_id != 0.0 else {}
+	if not it.is_empty():
+		_item_panel(l, body, it)
+	var cols: HBoxContainer = l.row(body, 12)
+	_worn(l, l.panel(cols, "Equipped"))
+	_bag(l, l.panel(cols, "Bag"))
+
+
+# ---------------------------------------------------------------- worn
+
+static func _worn(l: Lobby, col: VBoxContainer) -> void:
+	var acc: Dictionary = l.account
+	var equip: Dictionary = AccountNum.meta_obj(acc.get("equip", null))
+	for sv: Variant in _c().slots:
+		var s: Dictionary = sv
+		var it: Dictionary = AccountGear.item_by_id(acc, equip.get(s["id"], null))
+		var main: String = str(s["main"])
+		if it.is_empty():
+			l.label(col, "%s %s · Empty · %s slot" % [s["glyph"], s["name"], (_c().stats[main] as Dictionary)["name"]], 15, Lobby.DIM)
+			continue
+		var st: Dictionary = AccountGear.item_stats(it)
+		var id: float = AccountNum.f(it["id"])
+		var b: Button = l.button(col, "%s %s · %s · %s" % [s["glyph"], s["name"], _name(it), LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))],
+				func() -> void: open_item(l, id))
+		b.modulate = LobbyText.rarity_color(it)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.label(col, "Combined bonuses", 17, Lobby.GOLD)
+	var tot: Dictionary = AccountGear.totals(acc)
+	var all: Dictionary = tot["t"]
+	var t: Dictionary = {}
+	for k: Variant in all:
+		if AccountNum.truthy(all[k]):
+			t[k] = all[k]
+	var lines: PackedStringArray = LobbyText.stat_lines(t)
+	if lines.is_empty():
+		l.para(col, "Nothing equipped yet. Gear drops from elites, events, masters and, rarely, from any foe.", 14, Lobby.DIM)
+	else:
+		l.para(col, "\n".join(lines), 15)
+	var effects: PackedStringArray = PackedStringArray()
+	for u: String in (tot["u"] as PackedStringArray):
+		var ud: Dictionary = LobbyText.unique(u)
+		if not ud.is_empty():
+			effects.append("%s: %s" % [ud.get("name", ""), ud.get("desc", "")])
+	if not effects.is_empty():
+		l.label(col, "Legendary effects", 17, Lobby.GOLD)
+		l.para(col, "\n".join(effects), 15, Color(1.0, 0.75, 0.4))
+
+
+# ---------------------------------------------------------------- bag
+
+## hall.js hallBagItems: the unequipped items of the chosen slot, sorted as chosen.
+static func bag_items(l: Lobby) -> Array[Dictionary]:
+	var acc: Dictionary = l.account
+	var out: Array[Dictionary] = []
+	for v: Variant in acc.get("bag", []):
+		if not (v is Dictionary):
+			continue
+		var it: Dictionary = v
+		if AccountActions._is_equipped(acc, it):
+			continue
+		if l.bag_slot != "all" and str(it.get("slot", "")) != l.bag_slot:
+			continue
+		out.append(it)
+	var by: String = l.bag_sort
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _before(a, b, by))
+	return out
+
+
+## hall.js hallSorts: highest first, ties by the next key, the newest id last of all.
+static func _before(a: Dictionary, b: Dictionary, by: String) -> bool:
+	var keys: Array[String] = ["id"]
+	match by:
+		"rarity":
+			keys = ["rarity", "tier", "plus", "id"]
+		"tier":
+			keys = ["tier", "rarity", "plus", "id"]
+	for k: String in keys:
+		var x: float = AccountNum.f(a.get(k, 0.0))
+		var y: float = AccountNum.f(b.get(k, 0.0))
+		if x != y:
+			return x > y
+	return false
+
+
+static func _bag(l: Lobby, col: VBoxContainer) -> void:
+	var acc: Dictionary = l.account
+	var chips: HFlowContainer = l.flow(col, 4)
+	var filters: Array = [["all", "All"]]
+	for sv: Variant in _c().slots:
+		var s: Dictionary = sv
+		filters.append([str(s["id"]), "%s %s" % [s["glyph"], s["name"]]])
+	for f: Variant in filters:
+		var id: String = (f as Array)[0]
+		var b: Button = l.button(chips, str((f as Array)[1]), func() -> void: set_slot(l, id))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(l.bag_slot == id)
+	var sorts: HFlowContainer = l.flow(col, 4)
+	l.label(sorts, "Sort", 14, Lobby.DIM)
+	for k: int in SORTS.size():
+		var id: String = SORTS[k]
+		var b: Button = l.button(sorts, SORT_NAMES[k], func() -> void: set_sort(l, id))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(l.bag_sort == id)
+	var items: Array[Dictionary] = bag_items(l)
+	if items.is_empty():
+		l.para(col, "No unequipped items here." if not (acc.get("bag", []) as Array).is_empty()
+				else "Your bag is empty. Defeat elites and complete events to find gear.", 14, Lobby.DIM)
+		return
+	var grid: HFlowContainer = l.flow(col, 4)
+	for it: Dictionary in items:
+		var id: float = AccountNum.f(it["id"])
+		var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
+		var txt: String = "%s %s" % [s.get("glyph", "?"), _name(it)]
+		if AccountNum.truthy(it.get("fresh", null)):
+			txt += "  NEW"
+		if AccountNum.truthy(it.get("locked", null)):
+			txt += "  锁"
+		var b: Button = l.button(grid, txt, func() -> void: open_item(l, id))
+		b.modulate = LobbyText.rarity_color(it)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(l.item_id == id)
+		b.tooltip_text = LobbyText.item_line(it)
+
+
+static func _name(it: Dictionary) -> String:
+	var plus: float = AccountNum.f(it.get("plus", 0.0))
+	return str(it.get("name", "")) + (" +" + LobbyText.num(plus) if plus > 0.0 else "")
+
+
+# ---------------------------------------------------------------- the open item
+
+static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
+	var acc: Dictionary = l.account
+	var col: VBoxContainer = l.panel(body)
+	var id: float = AccountNum.f(it["id"])
+	var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
+	var rar: Dictionary = _c().rarities[clampi(int(AccountNum.f(it.get("rarity", 0.0))), 0, _c().rarities.size() - 1)]
+	var worn: bool = AccountActions._is_equipped(acc, it)
+	var locked: bool = AccountNum.truthy(it.get("locked", null))
+	var head: HBoxContainer = l.row(col, 10)
+	var title: Label = l.label(head, "%s %s" % [s.get("glyph", "?"), _name(it)], 22, LobbyText.rarity_color(it))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.button(head, "✕ Close  (Esc)", func() -> void: close_item(l))
+	l.label(col, "%s %s · Tier %s%s" % [rar["name"], s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))),
+			" · Equipped" if worn else ""], 14, Lobby.DIM)
+	var st: Dictionary = AccountGear.item_stats(it)
+	var lines: PackedStringArray = PackedStringArray()
+	for k: Variant in st:
+		lines.append(LobbyText.stat(str(k), AccountNum.f(st[k])))
+	l.para(col, "\n".join(lines), 16)
+	var u: Variant = it.get("unique", null)
+	if AccountNum.truthy(u):
+		var ud: Dictionary = LobbyText.unique(str(u))
+		l.para(col, "Legendary effect: %s" % ud.get("desc", ud.get("name", str(u))), 15, Color(1.0, 0.75, 0.4))
+	var cmp: PackedStringArray = compare(acc, it)
+	if cmp.size() > 0:
+		l.para(col, "\n".join(cmp), 15)
+	var acts: HFlowContainer = l.flow(col, 8)
+	l.button(acts, "Unequip" if worn else "Equip", func() -> void: equip(l, id))
+	var cost: Dictionary = AccountActions.enhance_cost(it)
+	var plus: float = AccountNum.f(it.get("plus", 0.0))
+	var top: float = AccountContent.num(_c().actions, "plus_max")
+	var can: bool = plus < top and AccountNum.f(acc.get("stones", 0.0)) >= AccountNum.f(cost["stones"]) \
+			and AccountNum.f(acc.get("jade", 0.0)) >= AccountNum.f(cost["jade"])
+	var etext: String = "Fully enhanced" if plus >= top else "Enhance to +%s  (◈ %s · ◆ %s)" % [LobbyText.num(plus + 1.0),
+			LobbyText.num(AccountNum.f(cost["stones"])), LobbyText.num(AccountNum.f(cost["jade"]))]
+	l.button(acts, etext, func() -> void: enhance(l, id), true, not can)
+	l.button(acts, "锁 Unlock" if locked else "Lock", func() -> void: lock(l, id))
+	var stext: String = "Salvage  (%s)" % ("unequip first" if worn else ("unlock first" if locked else
+			"◈ +" + LobbyText.num(AccountRolls.salvage_value(it))))
+	l.button(acts, stext, func() -> void: salvage(l, id), true, worn or locked)
+	l.label(col, "You have ◆ %s Jade · ◈ %s Spirit Stones" % [LobbyText.num(AccountNum.f(acc.get("jade", 0.0))),
+			LobbyText.num(AccountNum.f(acc.get("stones", 0.0)))], 14, Lobby.DIM)
+
+
+## hall.js hallCompare: the stat differences against the item worn in the same slot (none when it is that item or
+## the slot is empty). The first line names the worn item.
+static func compare(acc: Dictionary, it: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var equip: Dictionary = AccountNum.meta_obj(acc.get("equip", null))
+	var worn: Dictionary = AccountGear.item_by_id(acc, equip.get(str(it.get("slot", "")), null))
+	if worn.is_empty() or is_same(worn, it) or AccountNum.same(worn.get("id", null), it.get("id", null)):
+		return out
+	out.append("Compared with " + _name(worn))
+	var a: Dictionary = AccountGear.item_stats(it)
+	var b: Dictionary = AccountGear.item_stats(worn)
+	var rows: int = 0
+	var tenth: float = 1.0 / 20.0
+	for k: Variant in _c().stats:
+		var d: float = AccountNum.or0(a.get(k, null)) - AccountNum.or0(b.get(k, null))
+		if absf(d) >= tenth:
+			var t: String = LobbyText.stat(str(k), absf(d))
+			if t.begins_with("+") or t.begins_with("−"):
+				t = t.substr(1)
+			out.append(("▲ " if d > 0.0 else "▼ ") + t)
+			rows += 1
+	var ua: String = str(it.get("unique", "")) if AccountNum.truthy(it.get("unique", null)) else ""
+	var ub: String = str(worn.get("unique", "")) if AccountNum.truthy(worn.get("unique", null)) else ""
+	if ub != "" and ub != ua:
+		out.append("▼ Loses " + str(LobbyText.unique(ub).get("name", ub)))
+		rows += 1
+	if ua != "" and ua != ub:
+		out.append("▲ Gains " + str(LobbyText.unique(ua).get("name", ua)))
+		rows += 1
+	if rows == 0:
+		out.append("No difference")
+	return out
+
+
+# ---------------------------------------------------------------- the buttons
+
+static func set_slot(l: Lobby, id: String) -> void:
+	l.bag_slot = id
+	l.refresh()
+
+
+static func set_sort(l: Lobby, id: String) -> void:
+	l.bag_sort = id
+	l.refresh()
+
+
+## hall.js hallOpenItem: the item opens and its New mark is taken off.
+static func open_item(l: Lobby, id: float) -> void:
+	l.item_id = id
+	l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.open_item(a, c, id))
+
+
+static func close_item(l: Lobby) -> void:
+	l.item_id = 0.0
+	l.refresh()
+
+
+static func seen_all(l: Lobby) -> void:
+	l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.seen_all(a, c))
+
+
+static func equip(l: Lobby, id: float) -> void:
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.equip(a, c, id))
+	if r.ok:
+		l.flash("Equipped" if r.value == true else "Unequipped")
+
+
+static func enhance(l: Lobby, id: float) -> void:
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.enhance(a, c, id))
+	var it: Dictionary = AccountGear.item_by_id(l.account, id)
+	if r.ok:
+		l.flash("%s enhanced to +%s" % [it.get("name", ""), LobbyText.num(AccountNum.f(r.value))])
+	else:
+		l.flash("Cannot enhance: " + ("it is fully enhanced" if AccountNum.f(it.get("plus", 0.0)) >= AccountContent.num(_c().actions, "plus_max")
+				else "not enough Spirit Stones or Jade"))
+
+
+static func lock(l: Lobby, id: float) -> void:
+	l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.lock(a, c, id))
+
+
+## hall.js salvage: Rare and finer items, and enhanced ones, ask first.
+static func salvage(l: Lobby, id: float) -> void:
+	var it: Dictionary = AccountGear.item_by_id(l.account, id)
+	if it.is_empty():
+		return
+	var rarity: int = int(AccountNum.f(it.get("rarity", 0.0)))
+	if rarity < 3 and not AccountNum.truthy(it.get("plus", null)):
+		_salvage(l, id)
+		return
+	var rar: Dictionary = _c().rarities[clampi(rarity, 0, _c().rarities.size() - 1)]
+	l.open_dialog("Salvage", "Break down %s?" % _name(it), "This %s item is gone for good." % rar["name"],
+			[["Salvage for ◈ +" + LobbyText.num(AccountRolls.salvage_value(it)), func() -> void: _salvage(l, id)], ["Keep it", null]])
+
+
+static func _salvage(l: Lobby, id: float) -> void:
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.salvage(a, c, id))
+	if not r.ok:
+		l.flash("Equipped and locked items are kept")
+		return
+	l.item_id = 0.0
+	l.refresh()
+	l.flash("Salvaged for %s Spirit Stones" % LobbyText.num(AccountNum.f(r.value)))
+
+
+## hall.js hallBulkSalvage: three choices (Common only, Fine and below, Rare and below) and Cancel.
+static func bulk_dialog(l: Lobby) -> void:
+	var acc: Dictionary = l.account
+	var actions: Array = []
+	for top: int in 3:
+		var n: int = 0
+		var value: float = 0.0
+		for v: Variant in acc.get("bag", []):
+			var it: Dictionary = v
+			if not AccountActions._is_equipped(acc, it) and not AccountNum.truthy(it.get("locked", null)) \
+					and AccountNum.f(it.get("rarity", 0.0)) <= float(top):
+				n += 1
+				value += AccountRolls.salvage_value(it)
+		var name: String = "Common only" if top == 0 else "%s and below" % (_c().rarities[top] as Dictionary)["name"]
+		var max_r: int = top
+		actions.append(["%s  (%d item%s · ◈ +%s)" % [name, n, "" if n == 1 else "s", LobbyText.num(value)],
+				func() -> void: bulk(l, max_r), n == 0])
+	actions.append(["Cancel", null])
+	l.open_dialog("Bulk salvage", "Break down unwanted gear",
+			"Equipped and locked items are always kept. Salvaging returns Spirit Stones, plus half of those spent enhancing.", actions)
+
+
+static func bulk(l: Lobby, rarity_max: int) -> void:
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.bulk_salvage(a, c, rarity_max))
+	if not r.ok:
+		l.flash("Nothing to salvage")
+		return
+	var v: Dictionary = r.value
+	var n: int = int(AccountNum.f(v["items"]))
+	l.item_id = 0.0
+	l.refresh()
+	l.flash("Salvaged %d item%s for %s Spirit Stones" % [n, "" if n == 1 else "s", LobbyText.num(AccountNum.f(v["stones"]))])
