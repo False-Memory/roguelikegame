@@ -1,6 +1,246 @@
 class_name LobbySaves
 extends RefCounted
+## The Save page (saves.js savPage and its export and import): a summary of the progress, why it is not being saved
+## when the store holds it (a newer or unreadable save), saving it to a file (format 1, the JavaScript game's
+## format) at a path the player types, its save code, and loading a file or a pasted code through SaveImport.check
+## with the JavaScript game's comparison and question. A load replaces the save through GameMain.load_save, which
+## keeps the save it replaces beside it (account.json.before-load-<time>) in place of the JavaScript game's Undo.
+## The page writes nothing but the exported file the player asked for; the browser's linked file and cloud parts of
+## the JavaScript page have no counterpart here.
 
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
-	l.label(body, "LobbySaves")
+	l.label(body, "Keep your progress", 14, Lobby.DIM)
+	l.label(body, "Save", 26, Lobby.GOLD)
+	var store: SaveStore = l.main.store if l.main != null else null
+	if store != null and store.held != "":
+		var warn: VBoxContainer = l.panel(body, "Your progress is not being saved")
+		l.para(warn, store.notice(), 15, Lobby.BAD)
+		l.para(warn, "Save to a file below to keep what you play this session.", 14)
+	elif l.main != null and l.main.read_only:
+		l.para(body, "This account was opened from a file named on the command line: it is played and never written.", 14, Lobby.DIM)
+	var shown: Dictionary = shown_account(l)
+	var s: Dictionary = SaveImport.summary(shown)
+	var now: VBoxContainer = l.panel(body, "Your progress now" if is_same(shown, l.account) else "Your saved progress")
+	var rows: Array = [["Rank", s["rank"]], ["Renown", LobbyText.num(AccountNum.f(s["renown"]))], ["Jade", LobbyText.num(AccountNum.f(s["jade"]))],
+		["Heroes", LobbyText.num(AccountNum.f(s["heroes"]))], ["Runs", LobbyText.num(AccountNum.f(s["runs"]))]]
+	if AccountNum.f(s["play"]) > 0.0:
+		rows.append(["Play time", play(AccountNum.f(s["play"])) + " (since saves were added)"])
+	var at: float = AccountNum.f(AccountNum.at(shown.get("sav", null), "at"))
+	rows.append(["Last saved", when(at) if at > 0.0 else "not since this update"])
+	_grid(l, now, rows)
+	if store != null:
+		l.para(now, "The save is kept in " + ProjectSettings.globalize_path(store.path()), 13, Lobby.DIM)
+	var file: VBoxContainer = l.panel(body, "Save file")
+	l.para(file, "Before you update the game, move it, or switch computers, save your progress to a file, then load that file in the new copy.", 14)
+	if l.export_path == "":
+		l.export_path = default_path(l)
+	var er: HBoxContainer = l.row(file, 8)
+	var ep: LineEdit = _field(er, l.export_path, "Where to save the file")
+	ep.text_changed.connect(func(t: String) -> void: l.export_path = t)
+	l.button(er, "Save to a file", func() -> void: export_file(l))
+	var ir: HBoxContainer = l.row(file, 8)
+	var ip: LineEdit = _field(ir, l.import_path, "The save file to load")
+	ip.text_changed.connect(func(t: String) -> void: l.import_path = t)
+	l.button(ir, "Load from a file", func() -> void: import_file(l))
+	var code: VBoxContainer = l.panel(body, "Save code")
+	l.para(code, "The same progress as a piece of text, handy to send to yourself.", 14)
+	var cr: HBoxContainer = l.row(code, 8)
+	l.button(cr, "Show save code", func() -> void: show_code(l))
+	if l.code_out != "":
+		l.button(cr, "Copy save code", func() -> void: copy_code(l))
+		var out: TextEdit = TextEdit.new()
+		out.text = l.code_out
+		out.editable = false
+		out.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+		out.custom_minimum_size = Vector2(0.0, 90.0)
+		code.add_child(out)
+	l.label(code, "Paste a save code", 15, Lobby.GOLD)
+	var inp: TextEdit = TextEdit.new()
+	inp.text = l.code_in
+	inp.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	inp.custom_minimum_size = Vector2(0.0, 90.0)
+	inp.text_changed.connect(func() -> void: l.code_in = inp.text)
+	code.add_child(inp)
+	l.button(code, "Load this code", func() -> void: import_code(l))
+
+
+static func _field(parent: Control, text: String, hint: String) -> LineEdit:
+	var e: LineEdit = LineEdit.new()
+	e.text = text
+	e.placeholder_text = hint
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.custom_minimum_size = Vector2(420.0, 0.0)
+	parent.add_child(e)
+	return e
+
+
+static func _grid(l: Lobby, parent: Control, rows: Array) -> void:
+	var g: GridContainer = GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 16)
+	parent.add_child(g)
+	for r: Variant in rows:
+		l.label(g, str((r as Array)[0]), 14, Lobby.DIM)
+		l.label(g, str((r as Array)[1]), 15)
+
+
+## saves.js savShownAcc: a save held because it is from a newer version is what the page describes and exports
+## (byte for byte); otherwise the account played.
+static func shown_account(l: Lobby) -> Dictionary:
+	var raw: String = held_raw(l)
+	if raw != "":
+		var p: JsJson.Parsed = JsJson.parse(raw)
+		if p.ok and p.value is Dictionary:
+			return p.value
+	return l.account
+
+
+## saves.js savHeldRaw: the stored text of a save the store holds because it is newer, "" otherwise.
+static func held_raw(l: Lobby) -> String:
+	if l.main == null or l.main.store == null or l.main.store.held != "newer":
+		return ""
+	return l.main.store.stored_text()
+
+
+## saves.js savWhen: the local date and time of a save stamp.
+static func when(ms: float) -> String:
+	if not (ms > 0.0):
+		return "unknown"
+	var zone: Dictionary = Time.get_time_zone_from_system()
+	var bias: int = zone["bias"] if zone.get("bias", null) is int else 0
+	var d: Dictionary = Time.get_datetime_dict_from_unix_time(int(floorf(ms / 1000.0)) + bias * 60)
+	return "%04d-%02d-%02d %02d:%02d" % [d["year"], d["month"], d["day"], d["hour"], d["minute"]]
+
+
+## saves.js savPlay.
+static func play(s: float) -> String:
+	if not (s > 0.0):
+		return "—"
+	var h: float = JsNum.math_floor(s / 3600.0)
+	var m: float = JsNum.math_floor(fmod(s, 3600.0) / 60.0)
+	return "%s h %s min" % [LobbyText.num(h), LobbyText.num(m)] if h > 0.0 else "%s min" % LobbyText.num(m)
+
+
+## saves.js savFileName, in the save's own folder (the user folder without a store).
+static func default_path(l: Lobby) -> String:
+	var dir: String = l.main.store.folder if l.main != null and l.main.store != null else "user://"
+	return ProjectSettings.globalize_path(dir).path_join("wuxia-save-%s.json" % Time.get_date_string_from_system(true))
+
+
+## The exported file's text (saves.js savText), stamped with the time now.
+static func file_text(l: Lobby) -> String:
+	var ms: float = l.main.account_ctx().now_ms if l.main != null else SaveStore.now_ms()
+	return SaveImport.file_text(l.account, SaveImport.iso_text(ms), held_raw(l))
+
+
+static func export_file(l: Lobby) -> void:
+	var to: String = l.export_path.strip_edges()
+	if to == "":
+		l.open_dialog("Save", "Not saved", "Type where the file should go.", [["OK", null]])
+		return
+	if to.is_relative_path():
+		to = default_path(l).get_base_dir().path_join(to)
+	var text: String = file_text(l)
+	var err: String = "The progress could not be written as a file." if text == "" else SaveStore.write_file(to, text)
+	if err != "":
+		l.open_dialog("Save", "Not saved", err + "\nNothing was written.", [["OK", null]])
+		return
+	l.flash("Saved to " + to.get_file())
+	l.open_dialog("Save", "Progress saved to a file", to + "\n\nLoad this file in another copy of the game to carry on there.", [["OK", null]])
+
+
+static func show_code(l: Lobby) -> void:
+	var text: String = file_text(l)
+	l.code_out = SaveImport.code(text) if text != "" else ""
+	l.refresh()
+
+
+static func copy_code(l: Lobby) -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.clipboard_set(l.code_out)
+		l.flash("Save code copied")
+
+
+static func import_file(l: Lobby) -> void:
+	var from: String = l.import_path.strip_edges()
+	if from == "":
+		refuse(l, "Type the path of the save file to load.")
+		return
+	if from.is_relative_path():
+		from = default_path(l).get_base_dir().path_join(from)
+	var got: Dictionary = SaveStore.read_file(from)
+	if str(got["err"]) != "":
+		refuse(l, str(got["err"]))
+		return
+	import_text(l, str(got["text"]), "This file")
+
+
+static func import_code(l: Lobby) -> void:
+	var u: SaveImport.Uncoded = SaveImport.uncode(l.code_in)
+	if not u.ok:
+		refuse(l, "That is not a save code from this game.")
+		return
+	import_text(l, u.text, "This code")
+
+
+## saves.js savRefuse.
+static func refuse(l: Lobby, err: String) -> void:
+	l.open_dialog("Save", "Not loaded", err + "\nNothing was changed.", [["OK", null]])
+
+
+## saves.js savImportText: checked, then compared with the progress now and asked.
+static func import_text(l: Lobby, text: String, label: String) -> void:
+	if l.main != null and l.main.state != GameMain.State.MENU:
+		refuse(l, "Finish the run first: progress can only be loaded in the Sect Hall.")
+		return
+	var r: SaveImport.Checked = SaveImport.check(text)
+	if not r.ok:
+		refuse(l, r.err)
+		return
+	var keep: String = ""
+	if l.main != null and l.main.store != null:
+		keep = "\nYour progress now is kept beside the save as account.json.before-load-<time>, so it can be put back by hand."
+	l.open_dialog("Save", "Load this progress?", compare_text(l, r, label) + "\n\nLoading replaces your progress now." + keep,
+			[["Load it", func() -> void: apply(l, r)], ["Cancel", null]])
+
+
+## saves.js savCompareHtml as lines: each row with the file's value and the value now, then the verdict.
+static func compare_text(l: Lobby, r: SaveImport.Checked, label: String) -> String:
+	var f: Dictionary = SaveImport.summary(r.account)
+	var n: Dictionary = SaveImport.summary(l.account)
+	var rows: Array = [["Saved", when(r.saved), when(AccountNum.f(AccountNum.at(l.account.get("sav", null), "at")))],
+		["Rank", f["rank"], n["rank"]],
+		["Renown", LobbyText.num(AccountNum.f(f["renown"])), LobbyText.num(AccountNum.f(n["renown"]))],
+		["Jade", LobbyText.num(AccountNum.f(f["jade"])), LobbyText.num(AccountNum.f(n["jade"]))],
+		["Heroes", LobbyText.num(AccountNum.f(f["heroes"])), LobbyText.num(AccountNum.f(n["heroes"]))],
+		["Runs", LobbyText.num(AccountNum.f(f["runs"])), LobbyText.num(AccountNum.f(n["runs"]))],
+		["Play time", play(AccountNum.f(f["play"])), play(AccountNum.f(n["play"]))]]
+	var lines: PackedStringArray = PackedStringArray(["%-12s %-28s %s" % ["", label, "Your progress now"]])
+	for row: Variant in rows:
+		var a: Array = row
+		lines.append("%-12s %-28s %s" % [a[0], a[1], a[2]])
+	var ahead: int = SaveImport.compare(r.account, l.account)
+	var verdict: String = "They are close: check the rows above."
+	if ahead > 0:
+		verdict = "The file is ahead of your progress now."
+	elif ahead < 0:
+		verdict = "Your progress now is ahead of the file. Loading it goes back."
+	elif JsJson.write(f) == JsJson.write(n):
+		verdict = "They hold the same progress."
+	return "\n".join(lines) + "\n\n" + verdict
+
+
+## saves.js savApply on the desktop: the checked account replaces the save (GameMain.load_save) and the lobby shows it.
+static func apply(l: Lobby, r: SaveImport.Checked) -> void:
+	if l.main == null:
+		return
+	var err: String = l.main.load_save(r.account, str(r.data[SaveImport.KEY_ACC]))
+	if err != "":
+		refuse(l, err)
+		return
+	l.code_out = ""
+	l.code_in = ""
+	l.set_account(l.main.account)
+	l.set_notice(l.main.store.notice() if l.main.store != null else "")
+	l.flash("Progress loaded")

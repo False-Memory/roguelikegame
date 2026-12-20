@@ -428,3 +428,89 @@ func test_library_records_and_ranks() -> void:
 	ok(l.page_text().contains("Rank %d · " % (rank + 1)), "the Ranks page names the rank")
 	ok(l.page_text().contains("Renown to "), "and the way to the next")
 	_done(m)
+
+
+# ---------------------------------------------------------------- Save page
+
+func test_save_page_export_and_code() -> void:
+	var dir: String = GEN + "save_export"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	eq(l.page, "saves", "9 opens the Save page")
+	ok(l.page_text().contains("Rank 1 · "), "the page sums the progress up")
+	var home: String = ProjectSettings.globalize_path(dir)
+	ok(l.export_path.begins_with(home.path_join("wuxia-save-")), "the file goes beside the save by default")
+	var stored: String = _stored(m)
+	l.export_path = home.path_join("out.json")
+	_press(l.find_button("Save to a file"), "save to a file")
+	eq(l.dialog_title.text, "Progress saved to a file", "the save to a file is confirmed")
+	var r: SaveImport.Checked = SaveImport.check(FileAccess.get_file_as_string(dir.path_join("out.json")))
+	ok(r.ok, "the file written passes the import's checks: " + r.err)
+	eq(_text(r.account), _text(m.account), "and holds the progress now")
+	eq(_stored(m), stored, "saving to a file leaves the save alone")
+	l.close_dialog()
+	l.export_path = home.path_join("no-such-folder").path_join("out.json")
+	_press(l.find_button("Save to a file"), "save into a missing folder")
+	eq(l.dialog_title.text, "Not saved", "a folder that is not there is refused")
+	l.close_dialog()
+	_press(l.find_button("Show save code"), "show the save code")
+	ok(l.code_out.begins_with("W1"), "the save code is shown")
+	var u: SaveImport.Uncoded = SaveImport.uncode(l.code_out)
+	ok(u.ok, "the code reads back")
+	var rc: SaveImport.Checked = SaveImport.check(u.text)
+	ok(rc.ok and _text(rc.account) == _text(m.account), "the code holds the progress now")
+	ok(l.page_text().contains("Paste a save code"), "the page still offers to paste one")
+	_done(m, dir)
+
+
+func test_save_page_import() -> void:
+	var dir: String = GEN + "save_import"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var stored: String = _stored(m)
+	var before: String = JsJson.write(m.account)
+	l.code_in = "not a code"
+	_press(l.find_button("Load this code"), "load a bad code")
+	eq(l.dialog_title.text, "Not loaded", "a bad code is refused")
+	ok(l.dialog_body.text.contains("Nothing was changed"), "and says nothing changed")
+	l.close_dialog()
+	l.import_path = ProjectSettings.globalize_path(dir).path_join("none.json")
+	_press(l.find_button("Load from a file"), "load a missing file")
+	eq(l.dialog_title.text, "Not loaded", "a missing file is refused")
+	l.close_dialog()
+	FileAccess.open(dir.path_join("junk.json"), FileAccess.WRITE).store_string("{\"hello\":1}")
+	l.import_path = ProjectSettings.globalize_path(dir).path_join("junk.json")
+	_press(l.find_button("Load from a file"), "load a file that is no save")
+	eq(l.dialog_title.text, "Not loaded", "a file that is not a save is refused")
+	l.close_dialog()
+	eq(JsJson.write(m.account), before, "refusals change nothing")
+	eq(_stored(m), stored, "and write nothing")
+	var other: Dictionary = _fresh()
+	other["jade"] = 777.0
+	other["fame"] = 2000.0
+	var text: String = SaveImport.file_text(other, SaveImport.iso_text(1766200000000.0))
+	FileAccess.open(dir.path_join("other.json"), FileAccess.WRITE).store_string(text)
+	l.import_path = ProjectSettings.globalize_path(dir).path_join("other.json")
+	_press(l.find_button("Load from a file"), "load a save file")
+	eq(l.dialog_title.text, "Load this progress?", "a good file is compared and asked about")
+	ok(l.dialog_body.text.contains("The file is ahead"), "the comparison says which is ahead")
+	_press(l.dialog_button("Cancel"), "cancel")
+	eq(JsJson.write(m.account), before, "Cancel changes nothing")
+	eq(_stored(m), stored, "and writes nothing")
+	_press(l.find_button("Load from a file"), "load it again")
+	_press(l.dialog_button("Load it"), "load it")
+	eq(AccountNum.f(m.account["jade"]), 777.0, "the loaded progress is played")
+	eq(l.account, m.account, "and shown")
+	var now: JsJson.Parsed = JsJson.parse(_stored(m))
+	ok(now.ok and now.value is Dictionary and AccountNum.f((now.value as Dictionary).get("jade", 0.0)) == 777.0,
+			"the save holds the loaded progress")
+	var kept: String = ""
+	for name: String in DirAccess.get_files_at(dir):
+		if name.begins_with("account.json.before-load-"):
+			kept = dir.path_join(name)
+	ok(kept != "", "the progress replaced is kept beside the save")
+	eq(FileAccess.get_file_as_string(kept), stored, "byte for byte")
+	_done(m, dir)
