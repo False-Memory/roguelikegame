@@ -421,7 +421,7 @@ if(typeof artX!=='undefined'&&typeof arts!=='undefined'){
   unlock:{stars:4},snd:'string',desc:'A dome that never falls silent: your sound waves rebound inside it, and overhead strikes smash the dome instead of you.'})
  artKits.chord=ax2Chord
  artKits.hush=ax2Hush
- artPassiveFx.calm=()=>{}
+ artPassiveMods.calm=[]
  artUnions.duet=ax2Duet
  artUnions.echo=ax2Echo
  Object.assign(artFxLooks,ax2Fx)

@@ -9,7 +9,7 @@ const fs = require('fs'), vm = require('vm'), path = require('path'), crypto = r
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1] }
 const HERO = +arg('hero', 0), STAGE = +arg('stage', 0), SEED = +arg('seed', 1), SECS = +arg('secs', 600)
 const OUT = arg('out', null), GAME = arg('game', require('../lib/paths.cjs').GAME), TUNE = arg('tune', ''), RNGSITES = arg('rngsites', null)
-const FILES = ['land.js', 'peaks.js', 'data.js', 'tree.js', 'meta.js', 'arts.js', 'artsx0.js', 'artsx1.js', 'artsx2.js',
+const FILES = ['land.js', 'peaks.js', 'stats.js', 'data.js', 'tree.js', 'meta.js', 'arts.js', 'artsx0.js', 'artsx1.js', 'artsx2.js',
   'artsx3.js', 'artsx4.js', 'game.js', 'ranks.js', 'terrain.js', 'vows.js', 'ascent.js']
 const HZ = 60, DT = 1 / 60, VIEW_W = 1280, VIEW_H = 720, FIXED_DATE = Date.UTC(2026, 11, 17, 12, 0, 0)
 

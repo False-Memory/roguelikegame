@@ -37,7 +37,7 @@ function vmRun(){
  const store=new Map()
  const ctx=vm.createContext({console,Math,JSON,Date,Set,Map,Object,Array,Number,String,Symbol,Error,
   document:{querySelector:()=>null},localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}})
- for(const f of ['data.js','tree.js','meta.js'])vm.runInContext(fs.readFileSync(paths.findIn(GAME,f),'utf8'),ctx,{filename:f})
+ for(const f of ['stats.js','data.js','tree.js','meta.js'])if(fs.existsSync(paths.findIn(GAME,f)))vm.runInContext(fs.readFileSync(paths.findIn(GAME,f),'utf8'),ctx,{filename:f})
  vm.runInContext("var manualIds=['iron','lotus','knives','palm','eye','shield']",ctx)
  ctx.__in=JSON.stringify
  const res={}

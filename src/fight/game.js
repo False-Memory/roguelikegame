@@ -1082,21 +1082,23 @@ const evShrineR=95
 const evRivals=[{name:'Wandering Blade Qiao',hero:0},{name:'Crimson Fan Su Ling',hero:1},
  {name:'Iron Staff Bao',hero:2},{name:'Night Heron Xiao',hero:3},{name:'Cold Strings Wen',hero:4},
  {name:'Black Ink Du',hero:5},{name:'Iron Rings Hong',hero:6}]
-// Shrine blessings: run-long boons offered as kind:'blessing' choices.
+// Shrine blessings: run-long boons offered as kind:'blessing' choices. Each is a modifier list (stats.js).
 const evBoons=[
- {id:'tiger',name:'Tiger Spirit',glyph:'虎',color:'#ff9a5a',desc:'+15% damage for the rest of the run',apply(){p.dmgMul*=1.15}},
+ {id:'tiger',name:'Tiger Spirit',glyph:'虎',color:'#ff9a5a',desc:'+15% damage for the rest of the run',mods:[['dmgMul','*',1.15]]},
  // Additive like every other haste source: Dancer's Rhythm adds and later removes its own bonus on p.haste.
- {id:'crane',name:'Crane Spirit',glyph:'鹤',color:'#bfe4ff',desc:'Weapons recover 12% faster',apply(){p.haste+=.12}},
- {id:'tortoise',name:'Tortoise Spirit',glyph:'龟',color:'#86dfbd',desc:'+30 max health and a full heal',apply(){p.max+=30;p.hp=p.max}},
- {id:'dragon',name:'Dragon Spirit',glyph:'龙',color:'#f4d48f',desc:'+20% area and reach',apply(){p.area*=1.2}},
- {id:'serpent',name:'Serpent Spirit',glyph:'蛇',color:'#9be37a',desc:'+8% crit chance and +25% crit damage',apply(){p.crit+=.08;p.critDmg+=.25}},
+ {id:'crane',name:'Crane Spirit',glyph:'鹤',color:'#bfe4ff',desc:'Weapons recover 12% faster',mods:[['haste','+',.12]]},
+ {id:'tortoise',name:'Tortoise Spirit',glyph:'龟',color:'#86dfbd',desc:'+30 max health and a full heal',mods:[['max','+',30],['hp','copy','max']]},
+ {id:'dragon',name:'Dragon Spirit',glyph:'龙',color:'#f4d48f',desc:'+20% area and reach',mods:[['area','*',1.2]]},
+ {id:'serpent',name:'Serpent Spirit',glyph:'蛇',color:'#9be37a',desc:'+8% crit chance and +25% crit damage',mods:[['crit','+',.08],['critDmg','+',.25]]},
  {id:'swallow',name:'Swallow Spirit',glyph:'燕',color:'#a7fbe0',desc:'+1 Wind Step charge and 10% faster movement',
-  apply(){p.dashCharges++;p.charges++;p.speed*=1.1}},
- {id:'carp',name:'Golden Carp',glyph:'鲤',color:'#ffd27a',desc:'+30% Jade from this run',apply(){p.jadeFind+=.3}},
- {id:'rabbit',name:'Jade Rabbit',glyph:'兔',color:'#d8f5e8',desc:'+25% qi and +60 pickup range',apply(){p.xpMul=(p.xpMul||1)*1.25;p.pickup+=60}},
- {id:'ox',name:'Ox Spirit',glyph:'牛',color:'#d9b27a',desc:'+10% damage reduction and +1 health per second',apply(){p.armor+=10;p.regen+=1}},
- {id:'phoenix',name:'Phoenix Spirit',glyph:'凤',color:'#ff7a4e',desc:'One extra revive this run',apply(){p.lives++}}
+  mods:[['dashCharges','+',1],['charges','+',1],['speed','*',1.1]]},
+ {id:'carp',name:'Golden Carp',glyph:'鲤',color:'#ffd27a',desc:'+30% Jade from this run',mods:[['jadeFind','+',.3]]},
+ {id:'rabbit',name:'Jade Rabbit',glyph:'兔',color:'#d8f5e8',desc:'+25% qi and +60 pickup range',mods:[['xpMul','*',1.25],['pickup','+',60]]},
+ {id:'ox',name:'Ox Spirit',glyph:'牛',color:'#d9b27a',desc:'+10% damage reduction and +1 health per second',mods:[['armor','+',10],['regen','+',1]]},
+ {id:'phoenix',name:'Phoenix Spirit',glyph:'凤',color:'#ff7a4e',desc:'One extra revive this run',mods:[['lives','+',1]]}
 ]
+// Every boon is its modifier list (stats.js), applied to the hero.
+for(const b of evBoons)b.apply=function(){statApply(p,this.mods,'boon:'+this.id)}
 function evBlessings(n){
  const pool=evBoons.slice(),out=[]
  while(out.length<n&&pool.length){

@@ -55,6 +55,13 @@ the foes' side (written from ranks, vows, Ascent and terrain).
 **Core part:** one stat sheet plus one modifier record `{stat, add | multiply, value, source}`. Every source
 produces modifiers; the sheet is computed once. Rule changes that are not numbers (no Wind Step, no ward, one
 weapon slot) become named flags.
+**Status, 19 December 2026: first step done.** `src/shared/stats.js` holds `statApply(p, mods, source)`. Talents,
+passives, spirit boons, Ascent gifts, Renown perks and the Vows' run-start changes are now modifier lists
+`[stat, op, value]` instead of code, and every change is recorded in `p.mods` with its source (`statTrace(p, stat)`
+lists them). The 42 recorded fights play byte for byte as before, so no number moved. Still to do: gear and the
+Meridian Chart inside `buildHero` as modifiers too; the temporary bonuses that switch on and off each frame (Dancer's
+Rhythm `flowHaste`, `artsx2.js` calm, `artsx4.js` speed and damage factors) as timed modifiers; the foes' side
+(`runTune`, `runMod`) through the same record. In Godot this is one `StatSheet` class reading the same lists.
 
 **D2. Things that hurt in an area or move and hit: four lists.** Hero weapon shots and zones (`artRun.shots`,
 `artRun.zones`, `src/weapons/arts.js:181`), master and storm attacks (`hazards`, with a hand-written hit routine

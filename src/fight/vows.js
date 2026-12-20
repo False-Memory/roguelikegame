@@ -106,15 +106,16 @@ gameOn('prestart',()=>{
  if(d('swift'))T.foeSpeed*=[1.12,1.25][d('swift')-1]
  if(d('beggar')>=2)T.qi*=.7
  if(d('bowl'))T.heal*=d('bowl')>=2?0:.5
- if(d('pond')===1){p.dashCharges=Math.max(1,p.dashCharges-1);p.dashCd*=1.5}
- if(d('pond')>=2)p.dashCharges=0
+ // The hero's stat changes are modifier lists (stats.js).
+ if(d('pond')===1)statApply(p,[['dashCharges','+',-1],['dashCharges','max',1],['dashCd','*',1.5]],'vow:pond 1')
+ if(d('pond')>=2)statApply(p,[['dashCharges','=',0]],'vow:pond 2')
  if(d('wrath')>=2){T.bossHp*=1.5;T.bossDmg*=1.25}
  if(d('incense')){run.bossAt=Math.min(run.bossAt,[150,120][d('incense')-1]);T.bossHp*=[1.25,1.5][d('incense')-1]
   // An earlier master removes kills (the source of Renown and Jade): the vow pays that back.
   const k=d('incense')-1;T.fame*=[1.3,1.8][k];T.jade*=[1.3,1.8][k];T.heroXp*=[1.2,1.5][k]}
- if(d('blade')===1)p.weaponSlots=Math.max(1,p.weaponSlots-1)
- if(d('blade')>=2){p.weaponSlots=1;p.startWith=[]}
- if(d('breath')){p.lives=0;p.wardCd=0;p.ward=false}
+ if(d('blade')===1)statApply(p,[['weaponSlots','+',-1],['weaponSlots','max',1]],'vow:blade 1')
+ if(d('blade')>=2)statApply(p,[['weaponSlots','=',1],['startWith','=',[]]],'vow:blade 2')
+ if(d('breath'))statApply(p,[['lives','=',0],['wardCd','=',0],['ward','=',false]],'vow:breath')
  if(d('hunted'))for(let i=0;i<d('hunted');i++)vowRun.hunters.push({e:null,next:30})
  // Rewards: the "run lost" factors now; the first fallen master raises them to the win factors.
  const b=vowBonus(pts,false)

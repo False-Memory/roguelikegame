@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path')
 const gi = process.argv.indexOf('--game')
 const DIR = gi > 0 ? process.argv[gi + 1] : process.argv[3] || require('../lib/paths.cjs').GAME
-const FILES = (process.env.FILES || 'land.js peaks.js data.js tree.js meta.js arts.js artsx0.js artsx1.js artsx2.js artsx3.js artsx4.js game.js ranks.js terrain.js vows.js ascent.js').split(' ')
+const FILES = (process.env.FILES || 'land.js peaks.js stats.js data.js tree.js meta.js arts.js artsx0.js artsx1.js artsx2.js artsx3.js artsx4.js game.js ranks.js terrain.js vows.js ascent.js').split(' ')
 const RE = new RegExp(process.argv[2], 'g')
 function scan(file) {
   const s = fs.readFileSync(require('../lib/paths.cjs').findIn(DIR, file), 'utf8')

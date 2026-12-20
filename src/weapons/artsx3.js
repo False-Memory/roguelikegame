@@ -509,7 +509,7 @@ if(typeof artX!=='undefined'){
  artKits.writ=ax3Writ
  artUnions.inksea=ax3Inksea
  artUnions.ledger=ax3Ledger
- artPassiveFx.inkstone=()=>{}
+ artPassiveMods.inkstone=[]
  Object.assign(artZoneLooks,ax3ZoneLooks)
  Object.assign(artFxLooks,ax3FxLooks)
  artX.mul.push(ax3Mul)
