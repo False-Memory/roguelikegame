@@ -140,6 +140,9 @@ func frame(usec: int) -> void:
 			_open_choice()
 	world.update(fight, dt)
 	hud.update(fight, dt if state == State.RUNNING else 0.0)
+	if driver.slow_frames > 0:
+		# The fight could not keep up with real time this last second: it is playing slower than it should.
+		hud.time_label.text += "  (slowed)"
 
 
 func _move() -> Vector2:

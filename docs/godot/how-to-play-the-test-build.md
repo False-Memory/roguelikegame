@@ -47,7 +47,7 @@ The game pauses by itself when its window loses focus.
 - Your weapons' shots and areas are in each weapon's colour. Instant swings and sweeps have no picture yet: you
   see them only as foes flashing white.
 - Drops: small cyan balls are qi; green balls Jade; blue cubes spirit stones; cream balls buns; purple rings with a
-  ball qi vortices; flat yellow tiles talismans; gold boxes chests; spinning cubes with a ring gear, shards and pages.
+  ball qi vortices; flat yellow tiles talismans; gold boxes chests; flat coloured tiles gear, shards and pages.
 - Terrain: grey cylinders and brown boxes block the way; small brown barrels and coloured stands break.
 - Stage events: a banner under the clock (a warning first, then the event with its time bar), a ring for an
   encirclement, a green circle for the shrine (it fills while you stand in it), an arrow pointing at the thief or

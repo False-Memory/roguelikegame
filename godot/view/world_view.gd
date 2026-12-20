@@ -103,6 +103,9 @@ func _init() -> void:
 	disc_mesh.rings = 1
 	var box_mesh: BoxMesh = BoxMesh.new()
 	var ball_mesh: SphereMesh = SphereMesh.new()
+	# Godot's sphere is 0.5 across by default; the batches scale every mesh as if its radius were 1.
+	ball_mesh.radius = 1.0
+	ball_mesh.height = 2.0
 	ball_mesh.radial_segments = 10
 	ball_mesh.rings = 5
 	var ring_mesh: TorusMesh = TorusMesh.new()
@@ -143,6 +146,8 @@ func _init() -> void:
 static func _mat(alpha: bool, unshaded: bool) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
+	# The colours come from the data's hex values, which are sRGB.
+	m.vertex_color_is_srgb = true
 	if alpha:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
