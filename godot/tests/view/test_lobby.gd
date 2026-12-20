@@ -702,3 +702,64 @@ func test_records_vows_and_ascent() -> void:
 	l.select_hero(1)
 	ok(not l.page_text().contains("Best Ascent"), "not for a hero who never climbed")
 	_done(m)
+
+
+func test_meridians_zoom_and_pan() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	ok(st != null, "the chart has its window")
+	eq(st.view.scale.x, 1.0, "the whole chart shows at first")
+	eq(st.view.position, Vector2.ZERO, "centred")
+	_press(l.find_button("+"), "zoom in")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.STEP), "+ zooms in by 1.35")
+	_press(l.find_button("−"), "zoom out")
+	ok(is_equal_approx(st.view.scale.x, 1.0), "− zooms back out")
+	for i: int in 3:
+		_press(l.find_button("−"), "zoom out more")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MIN), "no further out than 0.8")
+	for i: int in 12:
+		_key(m, KEY_EQUAL)
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than 4")
+	var before: Vector2 = st.view.position
+	_key(m, KEY_LEFT)
+	eq(st.view.position, before + Vector2(LobbyChart.KEY_PAN, 0.0), "the left arrow moves the chart 60 pixels right")
+	_key(m, KEY_MINUS)
+	ok(st.view.scale.x < LobbyChart.K_MAX, "- zooms out")
+	_press(l.find_button("Fit"), "fit")
+	eq(st.view.scale.x, 1.0, "Fit shows the whole chart")
+	eq(st.view.position, Vector2.ZERO, "and centres it")
+	# The wheel zooms about the pointer: the chart point under it stays put.
+	var at: Vector2 = Vector2(150.0, 200.0)
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	ok(st.handle(wheel, at), "the wheel is used")
+	ok(st.view.scale.x > 1.0, "the wheel up zooms in")
+	var p0: Vector2 = at
+	ok(p0.distance_to(st.view.get_transform() * p0) < 0.001, "the point under the pointer stays")
+	# A drag pans, and a press that moved picks no point.
+	_press(l.find_button("Fit"), "fit again")
+	var down: InputEventMouseButton = InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	st.handle(down, at)
+	var move: InputEventMouseMotion = InputEventMouseMotion.new()
+	move.relative = Vector2(-30.0, 0.0)
+	st.handle(move, at)
+	eq(st.view.position, Vector2(-30.0, 0.0), "a drag of 30 pixels moves the chart 30 pixels")
+	LobbyChart._pick(l, st, "blade_t1")
+	eq(l.node_id, "", "a drag picks no point")
+	st.handle(down, at)
+	LobbyChart._pick(l, st, "blade_t1")
+	eq(l.node_id, "blade_t1", "a plain press picks it")
+	# The view stays when the page is built again; a branch chip centres on its branch.
+	st = l.chart_stage as LobbyChart.Stage
+	eq(st.view.position, Vector2(-30.0, 0.0), "the view is kept across a refresh")
+	var br: Dictionary = AccountContent.shared().chart_branches[0]
+	_press(l.find_button("%s %s" % [br["glyph"], br["name"]]), "branch chip")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.FOCUS_K), "a branch chip zooms to 1.9")
+	_key(m, KEY_ESCAPE)
+	eq(l.node_id, "", "Esc still lets go of the point")
+	_done(m)

@@ -2,12 +2,72 @@ class_name LobbyChart
 extends RefCounted
 ## The Meridians page (hall.js hallTree, hallNodeDetail, hallTreeBuy, hallRespec): the chart drawn as a graph (a
 ## button per point at its place, lines for its links), the chosen point's branch, kind, effect, cost and Open
-## button, the Jade available and invested, the total bonuses, and the reset with its refund. The JavaScript
-## chart's zoom and pan are left out: the whole chart fits the page.
+## button, the Jade available and invested, the branches, the total bonuses, and the reset with its refund. The chart
+## zooms and pans as hall.js's does (hallZoom, hallPan, hallFocusBranch): the + − and Fit buttons, the mouse wheel,
+## a drag (a press that moves 7 pixels or more pans and picks no point), the arrow keys and + / − on the page, and a
+## branch chip to centre on that branch. Two-finger pinch is not ported.
 
 const SIZE: float = 560.0
 const PAD: float = 40.0
 const KINDS: Dictionary = {"root": "Origin", "minor": "Minor point", "major": "Major point", "keystone": "Keystone"}
+## hallZoom's limits and step, hallFocusBranch's zoom, the arrow keys' pan in pixels, and the drag's threshold.
+const K_MIN: float = 0.8
+const K_MAX: float = 4.0
+const STEP: float = 1.35
+const FOCUS_K: float = 1.9
+const KEY_PAN: float = 60.0
+const DRAG: float = 7.0
+
+
+## The chart's window: clips the chart and turns the wheel and drags into zoom and pan.
+class Stage:
+	extends Control
+	var lobby: Lobby
+	## The chart itself (lines and points), scaled and moved by the view.
+	var view: Control
+	## Pixels moved since the last press; a release at 7 or more picks no point.
+	var moved: float = 0.0
+	var _down: bool = false
+
+	func _input(event: InputEvent) -> void:
+		if not is_visible_in_tree():
+			return
+		if event is InputEventKey:
+			moved = 0.0
+			return
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb != null and not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_down = false
+			return
+		if (mb != null and not get_global_rect().has_point(mb.position)) or (mb == null and not _down):
+			return
+		if mb != null and handle(mb, get_global_transform().affine_inverse() * mb.position):
+			get_viewport().set_input_as_handled()
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if mm != null:
+			handle(mm, Vector2.ZERO)
+
+	## One mouse event; at is its place on the stage. True when the wheel was used.
+	func handle(event: InputEvent, at: Vector2) -> bool:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb != null:
+			if not mb.pressed:
+				_down = false
+				return false
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				# A browser's wheel notch is a deltaY of about 100: hallWheel's exp(-deltaY * .0016).
+				LobbyChart.zoom_at(lobby, exp((1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0) * 100.0 * 0.0016), at)
+				return true
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				_down = true
+				moved = 0.0
+			return false
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if mm != null and _down:
+			moved += absf(mm.relative.x) + absf(mm.relative.y)
+			if moved >= DRAG:
+				LobbyChart.pan(lobby, mm.relative)
+		return false
 
 
 ## The links between the points, drawn under the buttons.
@@ -57,18 +117,133 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		l.para(body, "No account is open.")
 		return
 	var cols: HBoxContainer = l.row(body, 14)
-	_graph(l, cols)
+	var left: VBoxContainer = VBoxContainer.new()
+	cols.add_child(left)
+	var zoom_row: HBoxContainer = l.row(left)
+	l.button(zoom_row, "+", func() -> void: zoom(l, STEP)).tooltip_text = "Zoom in"
+	l.button(zoom_row, "−", func() -> void: zoom(l, 1.0 / STEP)).tooltip_text = "Zoom out"
+	l.button(zoom_row, "Fit", func() -> void: fit(l)).tooltip_text = "Show the whole chart"
+	l.label(zoom_row, "Drag to pan · scroll to zoom", 13, Lobby.DIM)
+	_graph(l, left)
 	_side(l, l.panel(cols))
+
+
+## The view's centre in chart pixels (as hallTreeView: x, y) and zoom (z); z 0 means not set yet: the whole chart.
+static func _view(l: Lobby) -> Vector3:
+	if l.chart_view.z <= 0.0:
+		var c: Vector2 = _centre()
+		l.chart_view = Vector3(c.x, c.y, 1.0)
+	return l.chart_view
+
+
+## The chart's centre in chart pixels, which zoom 1 shows in the middle of the window.
+static func _centre() -> Vector2:
+	var box: Rect2 = _box()
+	var k: float = SIZE / maxf(box.size.x, box.size.y)
+	return Vector2(PAD, PAD) + box.size * k / 2.0
+
+
+## hallTreeClamp: the centre stays on the chart.
+static func _clamp(v: Vector3) -> Vector3:
+	var box: Rect2 = _box()
+	var k: float = SIZE / maxf(box.size.x, box.size.y)
+	var hi: Vector2 = Vector2(PAD, PAD) + box.size * k
+	return Vector3(clampf(v.x, PAD, hi.x), clampf(v.y, PAD, hi.y), v.z)
+
+
+static func _apply(l: Lobby) -> void:
+	var st: Stage = l.chart_stage as Stage
+	if st == null or not is_instance_valid(st):
+		return
+	var v: Vector3 = _view(l)
+	st.view.scale = Vector2(v.z, v.z)
+	st.view.position = _centre() - Vector2(v.x, v.y) * v.z
+
+
+## hallZoom without a point: zooms by f about the window's centre.
+static func zoom(l: Lobby, f: float) -> void:
+	zoom_at(l, f, _centre())
+
+
+## hallZoom: zooms by f keeping the chart point under s (a place on the window) where it is.
+static func zoom_at(l: Lobby, f: float, s: Vector2) -> void:
+	var v: Vector3 = _view(l)
+	var k: float = clampf(v.z * f, K_MIN, K_MAX)
+	if k == v.z:
+		return
+	var c: Vector2 = _centre()
+	var p: Vector2 = Vector2(v.x, v.y) + (s - c) / v.z
+	var to: Vector2 = p - (s - c) / k
+	l.chart_view = _clamp(Vector3(to.x, to.y, k))
+	_apply(l)
+
+
+## hallPan: moves the chart by d window pixels.
+static func pan(l: Lobby, d: Vector2) -> void:
+	var v: Vector3 = _view(l)
+	l.chart_view = _clamp(Vector3(v.x - d.x / v.z, v.y - d.y / v.z, v.z))
+	_apply(l)
+
+
+## The Fit button: the whole chart again.
+static func fit(l: Lobby) -> void:
+	l.chart_view = Vector3.ZERO
+	_apply(l)
+
+
+## hallFocusBranch: centres the chart on branch b and zooms in on it.
+static func focus(l: Lobby, b: int) -> void:
+	var box: Rect2 = _box()
+	var sum: Vector2 = Vector2.ZERO
+	var count: int = 0
+	for id: Variant in _c().chart_nodes:
+		var n: Dictionary = _c().chart_nodes[id]
+		if int(AccountContent.num(n, "branch")) == b and str(n.get("kind", "")) != "root":
+			sum += _at(n, box)
+			count += 1
+	if count == 0:
+		return
+	var at: Vector2 = sum / float(count)
+	l.chart_view = Vector3(at.x, at.y, FOCUS_K)
+	_apply(l)
+
+
+## The page's keys (hallKey on the chart): the arrows pan, + and = zoom in, − zooms out. True when used.
+static func key(l: Lobby, code: Key) -> bool:
+	match code:
+		KEY_LEFT:
+			pan(l, Vector2(KEY_PAN, 0.0))
+		KEY_RIGHT:
+			pan(l, Vector2(-KEY_PAN, 0.0))
+		KEY_UP:
+			pan(l, Vector2(0.0, KEY_PAN))
+		KEY_DOWN:
+			pan(l, Vector2(0.0, -KEY_PAN))
+		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+			zoom(l, STEP)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			zoom(l, 1.0 / STEP)
+		_:
+			return false
+	return true
 
 
 static func _graph(l: Lobby, parent: Control) -> void:
 	var acc: Dictionary = l.account
 	var box: Rect2 = _box()
+	var win: Stage = Stage.new()
+	win.lobby = l
+	win.clip_contents = true
+	win.custom_minimum_size = Vector2(SIZE + PAD * 2.0, SIZE + PAD * 2.0)
+	parent.add_child(win)
 	var stage: Control = Control.new()
-	stage.custom_minimum_size = Vector2(SIZE + PAD * 2.0, SIZE + PAD * 2.0)
-	parent.add_child(stage)
+	stage.size = win.custom_minimum_size
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	win.add_child(stage)
+	win.view = stage
+	l.chart_stage = win
 	var lines: Lines = Lines.new()
-	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lines.size = win.custom_minimum_size
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(lines)
 	var jade: float = AccountNum.f(acc.get("jade", 0.0))
@@ -90,7 +265,7 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		var st: String = states[id]
 		var br: Dictionary = _branch(n)
 		var big: bool = str(n.get("kind", "")) in ["root", "keystone"]
-		var b: Button = l.button(stage, str(br.get("glyph", "·")), func() -> void: select(l, sid))
+		var b: Button = l.button(stage, str(br.get("glyph", "·")), _pick.bind(l, win, sid))
 		b.add_theme_font_size_override("font_size", 18 if big else 13)
 		var side: float = 40.0 if big else 28.0
 		b.custom_minimum_size = Vector2(side, side)
@@ -106,6 +281,7 @@ static func _graph(l: Lobby, parent: Control) -> void:
 				b.modulate = Lobby.GOLD if jade >= AccountContent.num(n, "cost") else Color(0.9, 0.9, 0.9)
 			_:
 				b.modulate = Color(0.45, 0.45, 0.45)
+	_apply(l)
 
 
 static func _side(l: Lobby, col: VBoxContainer) -> void:
@@ -118,6 +294,12 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 		l.para(col, "Colours: opened (its branch's colour) · gold: affordable · white: reachable · grey: sealed", 13, Lobby.DIM)
 	else:
 		_detail(l, col, n)
+	l.label(col, "Branches", 17, Lobby.GOLD)
+	var chips: HFlowContainer = HFlowContainer.new()
+	col.add_child(chips)
+	for b: int in _c().chart_branches.size():
+		var br: Dictionary = _c().chart_branches[b]
+		l.button(chips, "%s %s" % [br.get("glyph", ""), br.get("name", "")], focus.bind(l, b)).modulate = Color.html(str(br.get("color", "#deb978")))
 	var owned: int = 0
 	for id: Variant in _c().chart_nodes:
 		if MeridianChart.state(acc, str(id)) == "owned":
@@ -150,6 +332,12 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 		l.button(col, "Need ◆ %s more  (costs ◆ %s)" % [LobbyText.num(cost - jade), LobbyText.num(cost)], func() -> void: buy(l, id), true, true)
 	else:
 		l.button(col, "Open for ◆ " + LobbyText.num(cost), func() -> void: buy(l, id))
+
+
+## A point's button: picks it unless the press was a drag.
+static func _pick(l: Lobby, win: Stage, id: String) -> void:
+	if win.moved < DRAG:
+		select(l, id)
 
 
 static func select(l: Lobby, id: String) -> void:

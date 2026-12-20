@@ -74,6 +74,10 @@ var bag_slot: String = "all"
 var bag_sort: String = "rarity"
 ## The Meridian Chart's chosen point.
 var node_id: String = ""
+## The chart's view (LobbyChart): centre x, y in chart pixels and zoom z (0: not set, the whole chart).
+var chart_view: Vector3 = Vector3.ZERO
+## The chart's window on the page now, or null.
+var chart_stage: Control
 var lib_tab: String = "weapon"
 ## The Library card open to its levels (an art id), "" for none.
 var lib_open: String = ""
@@ -649,6 +653,8 @@ func key(code: Key) -> bool:
 			refresh()
 			return true
 		return false
+	if page == "tree":
+		return LobbyChart.key(self, code)
 	if page != "court":
 		return false
 	match code:
