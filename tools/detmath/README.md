@@ -64,8 +64,8 @@ Godot exits with code 0 even after a script error, so the scripts judge every Go
   values. Write the positive bit pattern and put the sign outside: `-_d(0x3FC…)`.
 - **`0.0` and `-0.0` share one constant per function: the first one written wins.** After a `0.0`, a later `-0.0`
   in the same function reads as +0.0 (what `lit.gd` measures). After a `-0.0`, every later `0.0` in that function
-  reads as -0.0 (measured 19 Dec 2026, 8 cases; details in `godot/AGENTS.md`). Never write a negative-zero literal:
-  make negative zero by computation (`-z`, `y * 0.0` with negative y).
+  reads as -0.0 (measured 19 Dec 2026, 8 cases; details in `godot/AGENTS.md` on the branch `port`). Never write a
+  negative-zero literal: make negative zero by computation (`-z`, `y * 0.0` with negative y).
 - **`exp(1)`**: V8 returns `Math.E` (2.718281828459045); plain fdlibm returns one unit more. detmath returns V8's.
 - Also kept from V8 (they were bugs found and fixed during the proof): atan2 needs V8's `m &= 1` for k > 60 with
   x < 0; the absolute value inside atan2 is written `q <= 0 ? 0 - q : q` to keep the sign of zero; in `_rem_pio2`
@@ -86,6 +86,7 @@ Godot exits with code 0 even after a script error, so the scripts judge every Go
 | `gen_in.cjs`, `compare.cjs` | the cross test's inputs and expected bits; the comparison and the hashes |
 | `dm_test.cjs`, `dm_test.recorded.txt` | detmath against V8, and its recorded run |
 | `v8sort.cjs` | V8's short-array sort written out, and its test |
+| `THIRD_PARTY_NOTICES.md` | the notices of V8, fdlibm and Python: this code follows theirs and has to carry them |
 | `trial_dm.cjs` | the skeleton trial's own sine (`trials/godot/skeleton/sim/det_math.gd`) in JavaScript: shows it is consistent but differs from V8, which is why DetMathV8 replaces it |
 | `proof.cjs`, `web_proof.cjs` | the two commands above |
 | `web/` | the Godot web project of the browser half (`web_proof.cjs` copies it with the class and the inputs into `tests/out/`) |
