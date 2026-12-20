@@ -61,6 +61,10 @@ var loop_dashed: bool = false
 var roared: float = -9.0
 var spd: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0])
 var banner_mul: float = 1.0
+## Dancer's Rhythm (Arms._rhythm; the JavaScript game's artRun.flow and flowHaste): how built up the flow is (0 to
+## 1) and the haste it adds now (taken off exactly when it fades).
+var flow: float = 0.0
+var flow_haste: float = 0.0
 
 
 func alive() -> bool:

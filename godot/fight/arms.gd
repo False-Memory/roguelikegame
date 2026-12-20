@@ -33,6 +33,7 @@ static func step(f: Fight) -> void:
 	for h: FightHero in f.heroes:
 		if not h.alive():
 			continue
+		_rhythm(f, h)
 		# The hero-only weapons' step hooks (the JavaScript game's artX.tick), before the weapons fire.
 		ArmsHero2.tick(f, h)
 		ArmsHero4.tick(f, h)
@@ -62,6 +63,7 @@ static func step(f: Fight) -> void:
 			if w.t > t0 or w.fire:
 				w.fire = false
 				f.emit_fire(h, id)
+		_gold_bell(f, h)
 	for s: Attack in f.hero_shots:
 		_step_shot(f, s)
 	_keep(f.hero_shots)
@@ -99,6 +101,8 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 
 ## Wind Step's weapon moves: the Nine-Ring Broadsword cuts along the path; Lu Mo at three stars lays a heavy stroke.
 static func on_dash(f: Fight, h: FightHero) -> void:
+	if h.armory.passives.has("rhythm"):
+		h.flow = 1.0
 	if h.armory.weapons.has("shade") and h.ws.has("shade"):
 		var sw: WeaponState = h.ws["shade"]
 		var slv: int = h.armory.weapons["shade"]
@@ -112,6 +116,36 @@ static func on_dash(f: Fight, h: FightHero) -> void:
 	ArmsHero2.on_dash(f, h)
 	ArmsHero3.on_dash(f, h)
 	ArmsHero4.on_dash(f, h)
+
+
+# ---------- passives that act ----------
+
+## Dancer's Rhythm (artRhythm): haste builds over 1.5 s of movement and fades over 1 s of standing still; only the
+## change in the bonus is written to the haste, in place (no stat history entry, as Quiet Mind's damage).
+static func _rhythm(f: Fight, h: FightHero) -> void:
+	var lv: int = h.armory.passives.get("rhythm", 0)
+	if lv == 0:
+		return
+	var d: float = f.dt / _n(f, "rhythm", "build") if h.moving else -f.dt / _n(f, "rhythm", "fade")
+	h.flow = maxf(0.0, minf(1.0, h.flow + d))
+	var bonus: float = _n(f, "rhythm", "per_lv") * lv * h.flow
+	h.stats.values["haste"] = h.stats.get_stat("haste") + (bonus - h.flow_haste)
+	h.flow_haste = bonus
+
+
+## Golden Bell Body (artGoldBell): foes pressing against the hero take reflected damage, each at most twice a second.
+## Its armour is a plain stat change in arts.json.
+static func _gold_bell(f: Fight, h: FightHero) -> void:
+	var lv: int = h.armory.passives.get("goldbell", 0)
+	if lv == 0:
+		return
+	var dmg: float = h.stats.get_stat("damage") * (_n(f, "goldbell", "base") + _n(f, "goldbell", "per_lv") * lv)
+	for e: Foe in within(f, h.x, h.y, _n(f, "goldbell", "r")):
+		if not (e.hp > 0.0):
+			continue
+		if not cooled(f, e, "goldbell", _n(f, "goldbell", "cd")):
+			continue
+		hit(f, h, e, dmg, "goldbell", -1, false)
 
 
 # ---------- numbers ----------

@@ -60,7 +60,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    group: Yan Zhaoxue's Road-Opening Charge and Road-Barring Guard, her passive Escort Banner, her unions Nine Rings
    Open the Road and One Blade Holds the Pass, with the start, step, ward and Wind Step hooks (the ward hook runs in
    `Fight.hurt` when the ward takes a hit; `godot/fight/arms_hero4.gd`; 0.31 ms a step with all five on one hero among
-   up to 84 tough foes, measured). Next: the other hero-only weapons.
+   up to 84 tough foes, measured). The two passives that act in the fight rather than change a stat: Dancer's
+   Rhythm (haste that builds while moving; Wind Step fills it) and Golden Bell Body (pressing foes struck twice a
+   second), in `Arms._rhythm` and `Arms._gold_bell`. Every weapon, union and passive now fights.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
