@@ -301,6 +301,28 @@ static func _jade_reward(run: Dictionary, tune: Dictionary, base: float, jade_fi
 	return JsNum.math_floor(jade * _n(tune, "jade"))
 
 
+## game.js jadeReward() during a run (the HUD's and the pause's Jade): the run's Jade jade as it would be banked now,
+## with st = start(acc, hero, stage), the hero's Jade find now, and the Vows' win bonus once the master fell.
+static func jade_now(st: Dictionary, stage: int, peril: int, jade: float, jade_find: float, master_fell: bool) -> float:
+	var run: Dictionary = fill({"stage": stage, "peril": peril}, st)
+	var tune: Dictionary = run["tune"]
+	var vows: Dictionary = run["vows"]
+	if vows.has("pts") and master_fell:
+		Vows.master_down(vows, tune)
+	return _jade_reward(run, tune, jade, jade_find)
+
+
+## The climb's purse so far, as RunBank.bank would pay it if the run ended now ({purse, kept, ...}: the value's
+## "ascent"), or {} off the climb. Banks a copy: the account is not changed, and ctx's stream is only drawn from for
+## the copy's loot, so pass one of its own.
+static func purse_now(acc: Dictionary, ctx: AccountCtx, run: Dictionary) -> Dictionary:
+	if not run.has("ascent"):
+		return {}
+	var r: AccountActions.Result = bank(acc, ctx, run)
+	var v: Dictionary = r.value
+	return v.get("ascent", {})
+
+
 ## ascent.js ascShare(n): the share of the trial's reward floor n adds to the purse.
 static func ascent_share(n: float) -> float:
 	var a: Dictionary = _c().ascent_rules

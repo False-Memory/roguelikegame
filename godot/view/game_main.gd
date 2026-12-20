@@ -44,6 +44,8 @@ var scripted: bool = false
 var script_move: Vector2 = Vector2.ZERO
 
 var _last_us: int = 0
+## The floors the purse on the HUD was counted for (-1: not counted).
+var _purse_n: int = -1
 var _smoke: bool = false
 
 
@@ -199,6 +201,9 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.visible = true
 	hud.reset()
+	hud.run_start = run_start
+	_purse_n = -1
+	_keep_purse()
 	hud.visible = true
 	menu.visible = false
 	state = State.RUNNING
@@ -246,6 +251,7 @@ func frame(usec: int) -> void:
 			_show_result()
 		elif driver.waiting():
 			_open_choice()
+	_keep_purse()
 	world.update(fight, dt)
 	hud.update(fight, dt if state == State.RUNNING else 0.0)
 	if driver.slow_frames > 0:
@@ -324,11 +330,26 @@ func handle_key(code: Key) -> bool:
 	return false
 
 
+## The climb's purse for the HUD and the pause (ascent.js's chip and pause line): counted again only when a floor
+## is cleared, by banking a copy of the account (RunBank.purse_now) with a stream of its own, so the account and its
+## stream are untouched.
+func _keep_purse() -> void:
+	var n: int = fight.asc.pay.size() if fight.asc != null and fight.asc.on else -1
+	if n == _purse_n:
+		return
+	_purse_n = n
+	if n < 0 or not run_open:
+		hud.purse = {}
+		return
+	var ctx: AccountCtx = AccountCtx.new(RngStream.new(1), SaveStore.today(), SaveStore.now_ms(), store != null and store.stored)
+	hud.purse = RunBank.purse_now(account, ctx, RunBank.summary(fight, hero_i, run_start))
+
+
 func pause() -> void:
 	if state != State.RUNNING:
 		return
 	state = State.PAUSED
-	hud.show_pause(fight, fight_seed, TestAccount.hero_name(hero_i), TestAccount.stage_name(stage_i))
+	hud.show_pause(fight, fight_seed)
 
 
 func resume() -> void:
@@ -432,7 +453,7 @@ func _show_result() -> void:
 	state = State.RESULT
 	hud.hide_cards()
 	_bank()
-	hud.show_result(fight, banked)
+	hud.show_result(fight, banked, account)
 
 
 ## The run into the account (RunBank.bank), then the save written when there is a store.
