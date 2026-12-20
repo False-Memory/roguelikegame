@@ -150,16 +150,40 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    plus curves, itemStats, gearTotals), the Meridian Chart (`MeridianChart`: owned, state, spent, totals) and
    buildHero with its talents, ward and power (`HeroBuild`). The suite `account` cleans every fixture in
    `tests/saves/fix/` and seven odd saves and compares the text, key order included, and every number above
-   with the real JavaScript code (`tests/godot/expect/account.cjs`): all equal, nothing shifted. The test build's
-   fight takes its hero from `HeroBuild` on a fresh account, or on a save named with `-- --account=<path>` (read
-   only). Waits: making items and the other random account rolls (makeItem, rollRarity, nextPage,
-   randomShardHero), bounties and the daily list, rank perks at a fight's start and the rank settle, Vows and the
-   Ascent at a fight's start, the account actions (equip, salvage, buy, learn, recruit), banking a run's rewards,
-   the save store (holds, backups, undo), importing a save from a file or a code, telling the fight's armory
-   which arts are unlocked and which manuals are learned, and the menus. The fight takes buildHero's foe health
+   with the real JavaScript code (`tests/godot/expect/account.cjs`): all equal, nothing shifted.
+   Second part done (20 December 2026): the account's random rolls from an injected stream (`AccountRolls`:
+   rollRarity, makeItem, nextPage, randomShardHero; `AccountCtx` hands every action its stream, today's date as the
+   JavaScript game writes it, the time and whether a save was stored), bounties and the daily list (`Bounties`),
+   the ranks (`Ranks`: perks, the run perks at a fight's start, the settle with its gifts and Echoes), the hall's
+   unlock records (`AccountArsenal`), the named actions (`AccountActions`: ascend, recruit, enhance, salvage,
+   equip, lock, open_item, seen_all, tree_buy, tree_respec, claim_bounty, claim_bonus, daily_rollover, refund_ack,
+   arsenal_seen, rank_settle, mark_seen; each returns a new account or a refusal, and how many times the
+   JavaScript game would have written the save), banking a run (`RunBank`: game.js runBank and runTrack, then the
+   'end' listeners of ranks.js, saves.js and arts.js, in that order), the desktop save store (`SaveStore`) and
+   reading save files and codes (`SaveImport`). The suite `bank` plays 21 saves × 40 random actions and runs on
+   the JavaScript game's own functions in Node with the same random values and days (`tests/godot/expect/bank.cjs`)
+   and compares every step and the final text of every account: all equal. It also checks 80 save files and W0/W1
+   codes, valid and damaged, made in Node, and the store in a folder of its own that it removes.
+   The test build now plays a real account: it reads `user://account.json` (the folder `SwornToTheEnd`), banks
+   each finished run into it and writes it; with `-- --account=<path>` it plays that file and writes nothing;
+   `--smoke` and the tests use an account in memory and write nothing. A fight starts from buildHero with the rank
+   perks (the ward from rank 15, the loot tune as a world change), the armory offers only the arts the account has
+   unlocked and the manuals it has learned, and the menu locks heroes (they can be looked at but not started),
+   stages and Tribulations the account has not earned. The store: a save read as "newer" or "unreadable" is
+   copied aside (`account.json.newer-1`, `account.json.unreadable-1`, read back and compared) before a fresh
+   account is played and written; if the copy fails nothing is written that session. The file as it was before
+   the first write is kept once as `account.json.v0`. Every write goes to `account.json.tmp` and is renamed over
+   the save. Each write is stamped as savOnWrite does (lineage id, counter, time). At load it runs the rank settle
+   (and writes if it paid), as the JavaScript game does. **The web build writes nothing yet** (no IndexedDB or
+   localStorage store in this slice): a web player's progress lasts until the page closes.
+   Waits: setting and clearing Vows (the Vows slice), the Ascent's start and its purse at the bank, the menus of
+   the hall (recruiting, gear, the Meridian Chart, bounties, the save page with import and export: `SaveImport`
+   is ready but nothing calls it yet), the web save store, the undo of a loaded save, the cloud saves, and a hold
+   when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
+   program at a time is assumed). The fight takes buildHero's foe health
    (`enemyHp`, as the hero stat `enemy_hp`, the first hero's, applied to every foe and to the master's base before
    its raise) and its starting arts (`startWith`: the Jade Bell from rank 5). Still unused by the fight:
-   `uniques`, `jadeFind`, `heroXpMul` (the account's banking and gear slices). Two differences found on review,
+   `uniques` (the Golden Toad is read by the bank), and `jadeFind` and `heroXpMul`, which the bank uses. Two differences found on review,
    both only for saves edited by hand: a `"__proto__"` key is kept as a plain key (the JavaScript game's
    `Object.assign` turns it into the object's prototype, so it disappears and its values can show through), and
    `JsJson` refuses a few texts the browser reads (a U+0000 or half a surrogate pair in a string, more than 100
@@ -180,13 +204,29 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   reaches them in the step they appear (about 6 units further on).
 - Cavalry picks its extra lanes with an even shuffle; the JavaScript game sorts with a random comparator, which
   is uneven and uses a varying number of draws.
-- Until the account is ported every art counts as unlocked and no manual as learned (`Armory.all_unlocked`,
-  `Armory.learned`); the JavaScript game asks the account for both.
+- The fight tests still play with every art unlocked (`Armory.all_unlocked`); the test build sets the account's
+  unlocks with `Fight.account_arts`. The armory checks an art's unlock rule against the fighting hero's account
+  level and stars; the JavaScript game reads the level and stars of the art's own hero, which is the same hero for
+  every art a hero can be offered.
+- rollRarity compares its draw r with `exp((1 + luck) · ln t)` for each threshold t (the logarithms come from the
+  JavaScript engine, in `account.json`) instead of `r^(1/(1 + luck)) > t`, so no `pow` is needed; the same rarity
+  except within a rounding of a threshold.
+- The account's random draws happen at the bank, in the order the loot was found, not while the run goes on:
+  in a live JavaScript run makeItem draws when a gear drop appears (so an item id is used even for gear that is
+  never picked up) and the Math.random draws interleave with the fight's. The port draws only for loot picked up,
+  so item ids skip less; ids stay unique and rise as before. Against the same random values the results are equal
+  (the suite `bank`).
+- Save import: Date.parse is ported for the ISO forms the game writes (a date, or a date and time with Z or an
+  offset); any other form of the file's `saved` reads as 0. It is read only when the account has no `sav.at`.
+  A W1 code whose bytes are not a gzip stream is refused before decompression. Not tested: a gzip stream damaged past its
+  header (the engine's decompression should fail and print an error line) and a code holding bytes that are not
+  UTF-8 (the engine's decoder; the browser's TextDecoder puts U+FFFD in their place).
+- The save store copies a newer save aside and plays a fresh account; the JavaScript game plays a newer save as
+  read and holds every write. One program at a time is assumed (no "stale" hold).
 - The account's tier multiplier (meta.js tierMul, a `Math.log`) is read from a table the JavaScript engine wrote
   (`tier_mul` in `godot/data/account/account.json`, tiers 1 to 999), so it is bit for bit the browser's.
-- A fight in the test build starts from buildHero only: the rank perks (ranks.js `prestart`), Vows and the Ascent
-  are not applied yet, and buildHero's `enemyHp`, `startWith`, `uniques`, `jadeFind` and `heroXpMul` are not
-  carried into the fight yet (the fight has no stat for them).
+- A fight in the test build starts from buildHero and the rank perks; Vows and the Ascent are not applied yet.
+  Leaving a run from the pause menu banks nothing (as in the JavaScript game, where only a win or a fall ends a run).
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; venom and frost set
   `vuln` (Afflict.vuln); terrain's weapon racks (steel) tune the world's `hero_dmg`.
 - The weapons' shifts are listed at the top of `godot/fight/arms.gd`: no picture randomness (the staff sweep's picture draws one in the JavaScript
