@@ -309,8 +309,6 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 - The purse is paid by the account at the bank from the fight's record of each floor cleared (floor, Jade and
   Renown bonus picked by then); the Jade-find and experience factors are those of the hero at the summit. The
   floor's items are made at the bank from the account's stream, as other loot (the shift above).
-- Picking a weapon or passive card at a level-up while the summit or a rest waits is not possible: the summit and
-  the rest's gifts come one after the other in the same queue as level-ups.
 - A run left from the pause after its master fell banks as a win (game.js end: `won || run.won`).
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; venom and frost set
   `vuln` (Afflict.vuln); terrain's weapon racks (steel) tune the world's `hero_dmg`.
