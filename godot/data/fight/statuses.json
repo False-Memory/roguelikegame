@@ -1,11 +1,11 @@
 {
  "stun": {"about": "cannot move or hurt by touch", "on_master": "immune"},
  "slow": {"about": "moves at slow_pace of its speed", "on_master": "double"},
- "burn": {"about": "power = damage a second", "on_master": "normal"},
- "venom": {"about": "power = stacks: damage over time and more damage taken", "on_master": "normal"},
- "daggers": {"about": "power = damage a second (Viper daggers)", "on_master": "normal"},
- "chill": {"about": "shown as frost, comes with a slow", "on_master": "normal"},
- "ice": {"about": "frozen, comes with a stun, takes more damage", "on_master": "normal"},
+ "burn": {"about": "power = damage a second", "clock": "own", "on_master": "normal"},
+ "venom": {"about": "power = stacks: damage over time and more damage taken", "clock": "own", "on_master": "normal"},
+ "daggers": {"about": "power = damage a second (Viper daggers)", "clock": "own", "on_master": "normal"},
+ "chill": {"about": "shown as frost, comes with a slow", "clock": "own", "on_master": "normal"},
+ "ice": {"about": "frozen, comes with a stun, takes more damage", "clock": "own", "on_master": "normal"},
  "exposed": {"about": "every direct hit is critical", "on_master": "normal"},
  "lit": {"about": "power = sparks (Thunder lantern chains)", "on_master": "normal"},
  "pinned": {"about": "held in place by a pinning thorn", "on_master": "normal"}

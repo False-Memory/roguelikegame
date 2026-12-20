@@ -12,7 +12,7 @@ var y: float = 0.0
 var r: float = 0.0
 var hp: float = 0.0
 var max_hp: float = 0.0
-## Damage taken is multiplied by this (venom stacks and freezing raise it once weapons can inscribe them).
+## Damage taken is multiplied by this (venom stacks and freezing raise it: Afflict.vuln).
 var vuln: float = 1.0
 var speed: float = 0.0
 ## Contact damage.
@@ -23,6 +23,18 @@ var gone: bool = false
 var statuses: StatusList
 ## Per-foe cooldowns of the heroes' weapons (key -> fight time it may be struck again).
 var cds: Dictionary = {}
+## Afflict: on the fight's list of afflicted foes; damage over time built up and not yet dealt (burn, venom,
+## Viper Venom); seconds to the next payout; when it may freeze again; what set it burning and whether that fire
+## spreads; the hero whose afflictions these are (seat).
+var sick: bool = false
+var burn_acc: float = 0.0
+var psn_acc: float = 0.0
+var vip_acc: float = 0.0
+var dot_t: float = 0.0
+var thaw: float = 0.0
+var burn_src: String = ""
+var spread: String = ""
+var sick_by: int = 0
 ## Spawn number in this fight, for the view and for tests.
 var id: int = 0
 ## Knockback velocity; fades.

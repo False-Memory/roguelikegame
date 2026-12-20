@@ -32,6 +32,11 @@ var hero_zones: Array[Attack] = []
 var hero_later: Array[Dictionary] = []
 ## Whether the last hit deal() made was critical (the Nine-Ring Broadsword's Ring Song reads it).
 var last_crit: bool = false
+## Afflict: the foes with damage over time or frost on them, Thunder Verse's arcs left this step, and the
+## Assassin's Mark multiplier of the hit now running (Arms.hit sets it).
+var sick: Array[Foe] = []
+var volts: int = 0
+var mark_now: float = 1.0
 ## The stage's master once it has arrived, else null.
 var master: Foe = null
 ## Rules of this fight that modes and vows change through modifiers: foe_hp, foe_speed, foe_dmg, master_hp,
@@ -272,8 +277,9 @@ func step() -> void:
 
 ## A hero's hit on a foe: the one damage call. Rolls a critical hit from the hero's crit chance (crit 1: always,
 ## 0: never, -1: roll), multiplies by the hero's dmg_mul, rounds, records the damage by source, and kills at 0.
+## proc: the hit may set off the hero's inscriptions (Afflict.on_hit); damage over time and arcs pass false.
 ## Returns the damage dealt.
-func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int = -1) -> float:
+func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int = -1, proc: bool = true) -> float:
 	if e.dead or not (e.hp > 0.0) or not (n > 0.0):
 		return 0.0
 	var h: FightHero = heroes[hero_i]
@@ -281,18 +287,26 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	if crit < 0:
 		is_crit = rng.next() < minf(data.rule("crit_cap"), h.stats.get_stat("crit"))
 	last_crit = is_crit
-	var raw: float = n * h.stats.get_stat("dmg_mul") * (h.stats.get_stat("crit_dmg") if is_crit else 1.0) * e.vuln
-	var dmg: float = maxf(1.0, JsNum.math_round(raw * world.get_stat("hero_dmg")))
+	var vuln_was: float = e.vuln
+	var dmg_mul: float = h.stats.get_stat("dmg_mul")
+	var raw: float = n * dmg_mul * (h.stats.get_stat("crit_dmg") if is_crit else 1.0) * vuln_was
+	var tune: float = world.get_stat("hero_dmg")
+	var dmg: float = maxf(1.0, JsNum.math_round(raw * tune))
 	var dealt: float = minf(dmg, e.hp)
 	var before: float = damage_by.get(source, 0.0)
 	damage_by[source] = before + dealt
 	damage_total += dealt
 	e.hp -= dmg
+	if proc:
+		# The inscriptions work from the damage before the world's hero_dmg tune (their own hits get it then),
+		# with the hero's damage multiplier, the foe's vulnerability and the Mark taken back out.
+		var pre: float = dmg if tune == 1.0 else maxf(1.0, JsNum.math_round(raw))
+		Afflict.on_hit(self, h, e, pre / (maxf(Afflict._n(self, "base_floor"), dmg_mul) * vuln_was * mark_now), is_crit)
 	_emit("hit", e, h, dmg, source)
 	if is_crit:
 		_emit("crit", e, h, dmg, source)
 	if e.hp <= 0.0:
-		_kill(e, source)
+		_kill(e, source, h, is_crit)
 	return dmg
 
 
@@ -368,14 +382,17 @@ func _sample_dps(t: float) -> void:
 		_dps_n += 1
 
 
-func _kill(e: Foe, source: String) -> void:
+## A foe falls. by: the hero whose hit killed it (null for strike()), whose kill effects then run (Afflict.on_kill).
+func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> void:
 	if e.dead:
 		return
 	e.dead = true
 	e.hp = minf(0.0, e.hp)
 	_alive -= 1
 	kills += 1
-	_emit("kill", e, null, 0.0, source)
+	if by != null:
+		Afflict.on_kill(self, by, e, crit)
+	_emit("kill", e, by, 0.0, source)
 
 
 # ---------- foes in and out ----------
@@ -423,7 +440,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 		* (1.0 if k.boss else world.get_stat("foe_speed")))
 	# foe_dmg and master_dmg are applied at the touch, so a change mid-fight reaches every foe.
 	e.dmg = k.dmg if k.boss else k.dmg * (data.rule("elite_dmg") if elite else 1.0) * _ramp(t)
-	e.statuses = StatusList.new(data.status_on_master if k.boss else {})
+	e.statuses = StatusList.new(data.status_on_master if k.boss else {}, data.status_own_clock)
 	FoeAi.on_spawn(self, e)
 	spawned += 1
 	_alive += 1
