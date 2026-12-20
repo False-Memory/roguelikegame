@@ -763,3 +763,79 @@ func test_meridians_zoom_and_pan() -> void:
 	_key(m, KEY_ESCAPE)
 	eq(l.node_id, "", "Esc still lets go of the point")
 	_done(m)
+
+
+## The folder's files and their text, to show that nothing was written.
+func _files(dir: String) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for name: String in DirAccess.get_files_at(dir):
+		out.append(name + "=" + FileAccess.get_file_as_string(dir.path_join(name)))
+	return "\n".join(out)
+
+
+func _load_file(m: GameMain, dir: String, jade: float) -> void:
+	var l: Lobby = m.menu
+	var acc: Dictionary = _fresh()
+	acc["jade"] = jade
+	acc["fame"] = 2000.0
+	FileAccess.open(dir.path_join("other.json"), FileAccess.WRITE).store_string(SaveImport.file_text(acc, SaveImport.iso_text(1766200000000.0)))
+	l.import_path = ProjectSettings.globalize_path(dir).path_join("other.json")
+	OS.delay_msec(3)
+	_press(l.find_button("Load from a file"), "load a save file")
+	_press(l.dialog_button("Load it"), "load it")
+
+
+func test_save_page_undo() -> void:
+	var dir: String = GEN + "save_undo"
+	var start: Dictionary = _fresh()
+	start["jade"] = 5.0
+	var m: GameMain = _main(start, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(l.find_button("Undo") == null, "no Undo before a load")
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var first: String = _stored(m)
+	_load_file(m, dir, 777.0)
+	eq(AccountNum.f(m.account["jade"]), 777.0, "loaded")
+	eq(l.dialog_title.text, "Progress loaded", "the load says so, with an Undo")
+	_press(l.dialog_button("Undo"), "Undo from the notice")
+	eq(l.dialog_title.text, "Undo the last load?", "the Undo asks first")
+	ok(l.dialog_body.text.contains("Before the load") and l.dialog_body.text.contains("This puts back the progress"), "with the comparison")
+	_press(l.dialog_button("Cancel"), "cancel")
+	eq(AccountNum.f(m.account["jade"]), 777.0, "Cancel changes nothing")
+	ok(l.page_text().contains("You loaded a save on "), "the Save page offers the Undo")
+	# A second load before playing keeps the first Undo.
+	_load_file(m, dir, 888.0)
+	_press(l.dialog_button("OK"), "OK")
+	eq(AccountNum.f(m.account["jade"]), 888.0, "the second load is played")
+	var loaded: String = _stored(m)
+	OS.delay_msec(3)
+	_press(l.find_button("Undo"), "Undo on the page")
+	_press(l.dialog_button("Undo"), "Undo")
+	eq(AccountNum.f(m.account["jade"]), 5.0, "the progress from before the first load is back")
+	eq(_stored(m), first, "the save holds it byte for byte")
+	eq(l.account, m.account, "and the page shows it")
+	# The Undo can itself be undone.
+	OS.delay_msec(3)
+	_press(l.find_button("Undo"), "undo the Undo")
+	_press(l.dialog_button("Undo"), "Undo again")
+	eq(_stored(m), loaded, "the progress the Undo replaced is back")
+	# A held store writes nothing.
+	var files: String = _files(dir)
+	m.store.writable = false
+	m.store.held = "newer"
+	_press(l.find_button("Undo"), "Undo while held")
+	_press(l.dialog_button("Undo"), "Undo")
+	ok(l.flash_label.text.begins_with("Could not undo"), "a held save refuses the Undo")
+	eq(_files(dir), files, "and nothing was written")
+	m.store.writable = true
+	m.store.held = ""
+	# A run played since a load ends the offer (an Undo's own Undo stays for the week, as in saves.js).
+	_load_file(m, dir, 999.0)
+	_press(l.dialog_button("OK"), "OK")
+	ok(l.find_button("Undo") != null, "a fresh load offers its Undo")
+	var totals: Dictionary = m.account["totals"]
+	totals["runs"] = AccountNum.f(totals.get("runs", 0.0)) + 1.0
+	l.refresh()
+	ok(l.find_button("Undo") == null, "after a run no Undo is offered")
+	_done(m, dir)

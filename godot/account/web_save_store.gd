@@ -123,6 +123,10 @@ func replace_with(text: String, ctx: AccountCtx) -> bool:
 	return _write_text(text)
 
 
+func kept_text(at: String) -> String:
+	return _text_at(at) if at.begins_with(KEY + ".before-load-") else ""
+
+
 func stored_text() -> String:
 	return _text_at(source) if source != "" else ""
 

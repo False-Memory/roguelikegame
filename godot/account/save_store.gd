@@ -188,6 +188,11 @@ func _write_text(text: String) -> bool:
 	return true
 
 
+## The text of a copy the store kept (a backup_path), "" when it is gone. Reads only.
+func kept_text(at: String) -> String:
+	return FileAccess.get_file_as_string(at) if at != "" and FileAccess.file_exists(at) else ""
+
+
 ## The stored text of the save (what an export of a held save carries byte for byte), "" when there is none.
 func stored_text() -> String:
 	return FileAccess.get_file_as_string(path()) if FileAccess.file_exists(path()) else ""

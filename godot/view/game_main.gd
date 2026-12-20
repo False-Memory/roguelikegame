@@ -46,6 +46,9 @@ var script_move: Vector2 = Vector2.ZERO
 var _last_us: int = 0
 ## The floors the purse on the HUD was counted for (-1: not counted).
 var _purse_n: int = -1
+## saves.js's Undo for this session: {path (the copy the store kept), at (ms), after ({id, runs, fame} of the
+## progress the load put in place, or {} after an Undo)}; {} when nothing was loaded.
+var undo: Dictionary = {}
 var _smoke: bool = false
 
 
@@ -144,11 +147,67 @@ func load_save(acc: Dictionary, text: String) -> String:
 	if not store.replace_with(text, ctx):
 		return "The save could not be written: " + "; ".join(store.notes.slice(seen))
 	var kept: String = store.backup_path
+	var keep_old: bool = undo_keeps()
 	store = store.reopened()
 	store.backup_path = kept
 	account = store.load_account(account_ctx())
 	for n: String in store.notes:
 		print("SAVE " + n)
+	if keep_old:
+		undo["after"] = undo_after(account)
+	elif kept != "":
+		undo = {"path": kept, "at": ctx.now_ms, "after": undo_after(account)}
+	else:
+		undo = {}
+	return ""
+
+
+## saves.js savUndoKeep: a second load before anything was played keeps the first Undo.
+func undo_keeps() -> bool:
+	return not undo.is_empty() and JsJson.write(undo.get("after", {})) == JsJson.write(undo_after(account))
+
+
+## saves.js savAfter: what tells the progress a load put in place.
+static func undo_after(a: Dictionary) -> Dictionary:
+	return {"id": str(AccountNum.at(a.get("sav", null), "id")) if AccountNum.at(a.get("sav", null), "id") is String else "",
+		"runs": AccountNum.meta_int(AccountNum.at(a.get("totals", null), "runs")), "fame": AccountNum.meta_int(a.get("fame", null))}
+
+
+## saves.js savUndoShown: the Undo is offered for a week, and only until a run has been played since the load.
+func undo_shown() -> bool:
+	if undo.is_empty() or SaveStore.now_ms() - AccountNum.f(undo.get("at", 0.0)) >= 7.0 * 864e5:
+		return false
+	var after: Dictionary = undo.get("after", {})
+	return after.is_empty() or AccountNum.meta_int(AccountNum.at(account.get("totals", null), "runs")) <= AccountNum.f(after.get("runs", 0.0))
+
+
+## The progress from before the load (its stored text), "" when the copy is gone.
+func undo_text() -> String:
+	return store.kept_text(str(undo.get("path", ""))) if store != null and not undo.is_empty() else ""
+
+
+## saves.js savUndo: puts back the progress from before the load through the store, which keeps the progress it
+## replaces as the next Undo (an Undo can itself be undone). A held store writes nothing. "" when done, else why not.
+func undo_load() -> String:
+	var text: String = undo_text()
+	if text == "":
+		return "the progress from before the load is no longer there"
+	if state != State.MENU:
+		return "finish the run first"
+	var ctx: AccountCtx = account_ctx()
+	var seen: int = store.notes.size()
+	var was: String = store.backup_path
+	store.backup_path = ""
+	if not store.replace_with(text, ctx):
+		store.backup_path = was
+		return "; ".join(store.notes.slice(seen))
+	var kept: String = store.backup_path
+	store = store.reopened()
+	store.backup_path = kept
+	account = store.load_account(account_ctx())
+	for n: String in store.notes:
+		print("SAVE " + n)
+	undo = {"path": kept, "at": ctx.now_ms, "after": {}} if kept != "" else {}
 	return ""
 
 
