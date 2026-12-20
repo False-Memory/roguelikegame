@@ -8,6 +8,11 @@ extends RefCounted
 const SORTS: Array[String] = ["rarity", "tier", "newest"]
 const SORT_NAMES: Array[String] = ["Rarity", "Tier", "Newest"]
 
+## The item tiles: in the bag, on the worn rows and at the head of the open item (style.css .tile: 58 px).
+const BAG_TILE: float = 40.0
+const WORN_TILE: float = 34.0
+const HEAD_TILE: float = 58.0
+
 
 static func _c() -> AccountContent:
 	return AccountContent.shared()
@@ -51,10 +56,11 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 			continue
 		var st: Dictionary = AccountGear.item_stats(it)
 		var id: float = AccountNum.f(it["id"])
-		var b: Button = l.button(col, "%s %s · %s · %s" % [s["glyph"], s["name"], _name(it), LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))],
+		var b: Button = l.button(col, "%s · %s · %s" % [s["name"], _name(it), LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))],
 				func() -> void: open_item(l, id))
 		l.tint(b, LobbyText.rarity_color(it))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.with_art(b, tile(it, WORN_TILE), false)
 	l.label(col, "Combined bonuses", 17, Lobby.GOLD)
 	var tot: Dictionary = AccountGear.totals(acc)
 	var all: Dictionary = tot["t"]
@@ -141,16 +147,25 @@ static func _bag(l: Lobby, col: VBoxContainer) -> void:
 	for it: Dictionary in items:
 		var id: float = AccountNum.f(it["id"])
 		var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
-		var txt: String = "%s %s" % [s.get("glyph", "?"), _name(it)]
-		if AccountNum.truthy(it.get("fresh", null)):
-			txt += "  NEW"
-		if AccountNum.truthy(it.get("locked", null)):
-			txt += "  锁"
-		var b: Button = l.button(grid, txt, func() -> void: open_item(l, id))
+		var b: Button = l.button(grid, _name(it), func() -> void: open_item(l, id))
 		l.tint(b, LobbyText.rarity_color(it))
+		# hall.js itemTile: the slot's glyph in the rarity's colour, the tier, the plus, 锁 and NEW on the tile.
+		l.with_art(b, tile(it, BAG_TILE), false)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(l.item_id == id)
 		b.tooltip_text = LobbyText.item_line(it)
+
+
+## An item's tile (hall.js hallTileHtml) of size px, its marks from the item.
+static func tile(it: Dictionary, px: float) -> GlyphIcon:
+	var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
+	var g: GlyphIcon = GlyphIcon.make_tile(str(s.get("glyph", "?")), LobbyText.rarity_color(it), px)
+	g.tier = "T" + LobbyText.num(AccountNum.f(it.get("tier", 1.0)))
+	var plus: float = AccountNum.f(it.get("plus", 0.0))
+	g.plus = "+" + LobbyText.num(plus) if plus > 0.0 else ""
+	g.item_locked = AccountNum.truthy(it.get("locked", null))
+	g.fresh = AccountNum.truthy(it.get("fresh", null))
+	return g
 
 
 static func _name(it: Dictionary) -> String:
@@ -169,7 +184,9 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	var worn: bool = AccountActions._is_equipped(acc, it)
 	var locked: bool = AccountNum.truthy(it.get("locked", null))
 	var head: HBoxContainer = l.row(col, 10)
-	var title: Label = l.label(head, "%s %s" % [s.get("glyph", "?"), _name(it)], 22, LobbyText.rarity_color(it))
+	head.add_child(tile(it, HEAD_TILE))
+	var title: Label = l.label(head, _name(it), 22, LobbyText.rarity_color(it))
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.role(l.button(head, "× Close  (Esc)", func() -> void: close_item(l)), "ghost")
 	l.label(col, "%s %s · Tier %s%s" % [rar["name"], s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))),

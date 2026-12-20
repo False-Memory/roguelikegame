@@ -8,6 +8,8 @@ extends RefCounted
 ## The roster's portraits (hall.js hero-card) and the chosen hero's large one (hero-big).
 const ROSTER_PIC: float = 52.0
 const BIG_PIC: float = 140.0
+## The arsenal's glyphs (style.css .glyph.sm is 30 px; a little larger here, beside two lines).
+const ARS_ICON: float = 36.0
 
 
 static func _c() -> AccountContent:
@@ -243,8 +245,18 @@ static func _arts(l: Lobby, col: VBoxContainer, i: int) -> void:
 			desc += "\n%s · both awakened" % " + ".join(parts)
 		else:
 			desc += _awaken_line(acc, d)
-		l.label(col, kick, 13, Lobby.GOLD if open else Lobby.DIM)
-		l.para(col, "%s %s — %s" % [d.get("glyph", ""), name, desc], 14, Color(0.92, 0.92, 0.9) if open else Lobby.DIM)
+		# hall.js hallHeroArts: the art's glyph in its ring (grey until unlocked, a union fused) beside its lines.
+		var r2: HBoxContainer = l.row(col, 10)
+		var look: String = "locked" if not open else ("fused" if r.get("union", false) == true else "")
+		var g: GlyphIcon = GlyphIcon.make(d, ARS_ICON, look)
+		g.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		r2.add_child(g)
+		var lines: VBoxContainer = VBoxContainer.new()
+		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lines.add_theme_constant_override("separation", 2)
+		r2.add_child(lines)
+		l.label(lines, kick, 13, Lobby.GOLD if open else Lobby.DIM)
+		l.para(lines, "%s — %s" % [name, desc], 14, Color(0.92, 0.92, 0.9) if open else Lobby.DIM)
 
 
 ## hall.js hallAwakenLine: "Max level + Spirit Seal → ???" until the awakened form was seen.
