@@ -24,6 +24,12 @@ function loadCourtPainting(trial){
  img.onload=()=>{if(img===courtPainting)makeCourt(trial)}
  img.src='assets/grounds/'+groundNames[trial]+'.webp'
 }
+// Opened from a folder (file://), the browser counts a picture as coming from another site: a canvas it is drawn on
+// still shows in 2D but can no longer be handed to WebGL. The 3D view asks this first and keeps its own floor if not.
+function courtPaintingUsable(){
+ try{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(courtPainting,0,0,1,1);g.getImageData(0,0,1,1);return true}
+ catch{return false}
+}
 function paintGround(g,trial,size){
  if(trial!==courtStage||!courtPainting?.naturalWidth)return
  g.save()

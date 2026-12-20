@@ -928,7 +928,7 @@ function r3wBuild(stage){
  // Keep the separate emissive map and the shader's world-space variation.
  const tex=r3w.groundTex
  const applyPainting=()=>{
-  if(tex!==r3w.groundTex)return
+  if(tex!==r3w.groundTex||!courtPaintingUsable())return
   paintGround(cv.getContext('2d'),stage,px)
   tex.needsUpdate=true
  }
