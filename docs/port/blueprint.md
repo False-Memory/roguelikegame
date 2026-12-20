@@ -73,7 +73,7 @@
 godot/
   project.godot  export_presets.cfg  AGENTS.md  PARITY_BASE  README.md     # harness owner only
   core/          det_math_v8.gd (copy of tools/detmath/godot/, checked equal), rng_stream.gd
-    js/          js_num.gd (round, to_fixed, imul32, i32/u32, NaN max/min, num_text, pow_v8 or pow table)
+    js/          js_num.gd (round, to_fixed, imul32, i32/u32, NaN max/min, num_text; no pow, see P13)
                  js_json.gd (exact reader/writer; moved from trials/godot/saves/proj/save/)
     content/     content.gd, fn_registry.gd, content_ids.gd (generated)
   data/content/  *.json, manifest.json, js_functions.json                # written only by the exporter
@@ -471,7 +471,7 @@ The rules for every step:
 | P10 | Split the streams: F, C and L (convention 4). C takes the 12 cosmetic draws, `runNumber`, the thief spark, the rival ghost, the draws inside `artVfx` arguments, the guqin sound draw, `ascPrebuildEcho`, and the draws in r3 and sound files. L takes `makeItem`, `rollRarity`, `nextPage`, `randomShardHero` and `pick` during a run and at its end. This needs an rng argument on functions in meta.js and data.js. Those are rule functions, not save plumbing, but the owner is told. Lobby actions keep `Math.random`; the test runner seeds it. The Ascent gift "Spirit of the Peak" now rolls its shrine blessing when the gifts are dealt (`ascDeal` → `ascResolveGift` → `evBlessings(1)`, 497a3e2), not when picked; that draw stays on F, at deal time. Stream-C values stored in rule objects (`zone.rot`, `w.par[].rot`) are excluded from the hash by name. |
 | P11 | Seeded Fisher-Yates for the two random-comparator sorts. Mark-and-compact in place of the `runCull` splice, with the separation-grid fallback adjusted to match. Remove the spread draws in `runDrop` when the spread is 0. **Not** `spawn`'s `cd` and `seed`: rules read both (the archer's first shot, game.js:350; the thief's weave, game.js:367; the side each foe slides round a solid, terrain.js:302), so they stay on F. Removing them would be a gameplay change needing its own step and the owner's yes. |
 | P12 | `hypot` becomes `sqrt(x*x+y*y)` at rule sites. That is about 3.5 million calls per fight, and `sqrt` is exact on every platform. |
-| P13 | Only if H1 cannot reproduce V8's fractional `pow`: `rollRarity` gets a portable formula. Also remove terrain draw code's writes to `shake`. |
+| P13 | `rollRarity` gets a portable formula in place of `random()**(1/(1+luck))`. H1 scheduled this on 19 December 2026: V8 takes `Math.pow` with a fractional exponent from the C library it was built with (its switch `--use-std-math-pow`, on in Node 24.11.1), so the last bit of the result can differ from one build to the next (read; not measured on a second machine). Measured on Node 24.11.1 against V8's own routine (`node --no-use-std-math-pow`): 98,461 of 1,000,000 game-shaped cases and 98,222 of 1,000,000 general ones differ, always by one step (`tests/godot/ref/pow_compare.cjs` on the branch `port`). One Godot routine cannot equal both, so `JsNum` has no `pow`. The formula is chosen in P13 and uses only what is the same everywhere (`+ - * /`, `sqrt`, the functions of `detmath`); how many of 1,000,000 seeded rolls change rarity is measured and told to the owner before it goes live. Also remove terrain draw code's writes to `shake`. |
 | PB | Re-record R0 and R1 with `rec3` at the commit that holds P1–P13. That commit becomes the first `PARITY_BASE`. |
 
 **Not proposed:**
@@ -485,6 +485,8 @@ The rules for every step:
 "Sess." is estimated agent sessions. Every exit check runs without a window. `GT` stands for `node tests/godot/run.cjs <suite>`, which ends with `GODOT SUITES PASSED`.
 
 **Wave A: no Godot fight code.**
+
+Done so far, on the branch `port` (19 December 2026): H0 and H1. What was built, measured and decided is in `godot/status/H0.md` and `godot/status/H1.md` there. H1's exit check ran with 1,060,725 cases a run and 0 differences. Its `pow` measurement is the decision in row P13 (section 7).
 
 | id | goal | JS covered | files | depends on | can run beside | exit check | sess. |
 |---|---|---|---|---|---|---|---|
@@ -725,8 +727,8 @@ land.js keeps only W/H; its court drawing, figures.js and peaks.js are dropped (
   - the `NAN` constant's bits.
 - The worst-scene build (sword, spirit, bell with 4 passives and 2 inscriptions, 3 weapon slots) was measured in a Node vm with a fresh account. The browser scene in `tests/perf/pace.cjs` uses the owner's account and may have more weapons and unions.
 - That vfx and effects are cosmetic was checked by grep of the rule files only.
+- Checked since, in H1 (19 December 2026): V8's fractional `pow` does not match its own fdlibm routine. 9.8% of 1,000,000 cases differ by one step, so P13 is scheduled (section 7).
 - Not checked at all:
-  - whether V8's fractional `pow` matches an fdlibm port;
   - whether `ResourceLoader.exists` and dynamic script loading work in exported web builds;
   - GDExtension copy-on-write;
   - whether foes stay still through `artTick` at run time (two analysts read it; nobody ran it);
