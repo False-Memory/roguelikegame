@@ -6,13 +6,12 @@ extends RefCounted
 ## Numbers are in data/fight/weapons.json. The seven signature weapons are here; the eleven any hero may take are in
 ## ArmsCommon (arms_common.gd).
 ##
-## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burn is put on the foe (StatusList) but its
-## damage comes with the statuses slice; Assassin's Mark is the only passive read here; Dancer's Rhythm, the
+## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burns and what hits set off are Afflict's
+## (afflict.gd); Assassin's Mark is the only passive read here; Dancer's Rhythm, the
 ## calm that quickens the guqin and the extension hooks (artX) come with their parts; the arc test's asin is
 ## atan2(x, sqrt(1 - x*x)) on the project's own atan2; pictures (vfx) are left to the view, so the staff sweep's
 ## picture draws no random number (the JavaScript game still draws one from Math.random); a hero that fell this step
-## does not fire (the JavaScript game fires once more before it ends the run); hits on an Exposed foe are not yet
-## made critical (nothing here exposes); the foes in reach are gathered first and then struck, the same as long as a
+## does not fire (the JavaScript game fires once more before it ends the run); the foes in reach are gathered first and then struck, the same as long as a
 ## hit moves or adds no other foe; the caps on shots, zones and delayed strikes are per fight.
 
 enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO }
@@ -28,6 +27,7 @@ const ALL: int = 1 << 30
 
 ## Fires every living hero's weapons, then moves the shots, ticks the zones and runs the delayed strikes due.
 static func step(f: Fight) -> void:
+	f.volts = int(Afflict._n(f, "volts"))
 	for h: FightHero in f.heroes:
 		if not h.alive():
 			continue
@@ -53,6 +53,7 @@ static func step(f: Fight) -> void:
 		_step_zone(f, z)
 	_keep(f.hero_zones)
 	_step_later(f)
+	Afflict.step_sick(f)
 
 
 static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, awake: bool) -> bool:
@@ -125,15 +126,23 @@ static func base(f: Fight, h: FightHero, id: String) -> float:
 
 
 ## Every weapon hit goes through here: Assassin's Mark on elites, masters and foes still near full health, then
-## the fight's one damage call. crit: 1 always, 0 never, -1 roll.
-static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: int = -1) -> float:
+## the fight's one damage call. crit: 1 always, 0 never, -1 roll. proc false: damage over time and arcs, which set
+## off no inscription and are never made critical by Exposed.
+static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: int = -1, proc: bool = true) -> float:
 	if not (e.hp > 0.0) or e.dead:
 		return 0.0
 	var mark: int = h.armory.passives.get("mark", 0)
 	var m: float = 1.0
 	if mark > 0 and (e.elite or e.boss or e.hp >= e.max_hp * _sh(f, "mark_hp")):
 		m = 1.0 + _sh(f, "mark") * mark
-	return f.deal(e, n * m, source, h.seat, crit)
+	if proc and e.statuses.has("exposed"):
+		crit = 1
+	# The Mark is held while the hit runs, so Afflict.on_hit can take it back out of the damage.
+	var prev: float = f.mark_now
+	f.mark_now = m
+	var dealt: float = f.deal(e, n * m, source, h.seat, crit, proc)
+	f.mark_now = prev
+	return dealt
 
 
 # ---------- looking for foes ----------
@@ -413,7 +422,7 @@ static func _on_hit(f: Fight, h: FightHero, s: Attack, e: Foe) -> void:
 				return
 			e.statuses.afflict("slow", _n(f, "brush", "slow"))
 			if s.burn > 0.0:
-				e.statuses.afflict("burn", _sh(f, "burn_secs"), s.burn)
+				Afflict.ignite(f, h, e, s.burn, _sh(f, "burn_secs"), "brush")
 		OnHit.RICOCHET:
 			if s.bounce <= 0:
 				return
@@ -437,9 +446,9 @@ static func _step_zone(f: Fight, z: Attack) -> void:
 	for e: Foe in within(f, z.x, z.y, z.r):
 		if not cooled(f, e, z.look, z.every * _sh(f, "zone_cd")):
 			continue
-		hit(f, h, e, z.dmg, z.source, 0)
+		hit(f, h, e, z.dmg, z.source, 0, false)
 		if z.burn > 0.0 and e.hp > 0.0:
-			e.statuses.afflict("burn", _sh(f, "burn_secs"), z.burn)
+			Afflict.ignite(f, h, e, z.burn, _sh(f, "burn_secs"), z.source, z.spread)
 		if z.slow > 0.0 and e.hp > 0.0:
 			e.statuses.afflict("slow", z.slow)
 	if z.on_tick == OnTick.INK_BURST and z.flick:

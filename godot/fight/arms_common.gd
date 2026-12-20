@@ -7,8 +7,7 @@ extends RefCounted
 ##
 ## Shifts from the JavaScript game, on purpose: the random draws for where things go come from the fight's stream
 ## (the JavaScript game uses Math.random); pictures draw none (the quake's and palm's pictures do in the JavaScript
-## game); the awakened Jade Bell's pull on loose qi comes with the pick-ups slice; a burning foe's spreading fire
-## (Dragon's Breath Wine) comes with the statuses slice.
+## game); the awakened Jade Bell's pull on loose qi comes with the pick-ups slice.
 
 
 static func kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, awake: bool) -> bool:
@@ -131,6 +130,7 @@ static func land(f: Fight, h: FightHero, s: Attack) -> void:
 	var z: Attack = Arms.zone(f, h, s.x, s.y, s.pool_r, s.pool_life, _n(f, "gourd", "every"), s.dmg, "gourd",
 		"dragonfire" if s.awake else "wine")
 	z.burn = s.dmg * _n(f, "gourd", "burn_mul") if s.awake else 0.0
+	z.spread = "dragon" if s.awake else ""
 
 
 ## A talisman bursts on the first foe it touches; awakened, it leaves a burning sigil.

@@ -13,6 +13,8 @@ var kinds: Dictionary = {}
 var stages: Array[StageRules] = []
 ## status kind -> "immune" | "double" | "normal" (what a master does with it)
 var status_on_master: Dictionary = {}
+## Kinds whose time is counted by their own step (Afflict: damage over time, frost), not by StatusList.tick.
+var status_own_clock: Dictionary = {}
 ## masters.json: one master per stage, the master's own numbers, the masters' moves, archers, rivals and shots.
 var masters: Array[Dictionary] = []
 var master: Dictionary = {}
@@ -174,6 +176,8 @@ func _load(dir: String) -> void:
 		for name: String in td:
 			var d: Dictionary = td[name]
 			status_on_master[name] = str(d.get("on_master", "normal"))
+			if str(d.get("clock", "")) == "own":
+				status_own_clock[name] = true
 	var a: Variant = _read("arts.json")
 	if a is Dictionary:
 		var ad: Dictionary = a

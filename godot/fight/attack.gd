@@ -69,6 +69,8 @@ var look: String = ""
 ## HERO AREA (a weapon's zone): a burn and a slow on each foe it touches, kept when the cap evicts, what it does on
 ## each tick, the per-foe cooldown key (look), and the zone's whole life.
 var burn: float = 0.0
+## "dragon": a foe burning from this zone spreads the fire when it falls.
+var spread: String = ""
 var slow: float = 0.0
 var keep: bool = false
 var flick: bool = false
