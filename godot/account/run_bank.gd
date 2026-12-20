@@ -23,7 +23,8 @@ extends RefCounted
 ##   vows                      the Vows in force ({} or {deg, list, pts}: Vows.apply_start)
 ##   master_fell               the master fell (vows.js 'bossdown' raises the Vows' reward factors to the win's);
 ##                             missing: the same as won
-##   sealed                    (only when the Ascent began) the trial as the master fell: {kills, elites, jade, time};
+##   sealed                    (only when the Ascent began) the trial as the master fell: {kills, elites, jade, time,
+##                             loot_n (how many loot entries were found by then)};
 ##                             Renown, Jade and hero experience are paid from it (game.js runBank, jadeReward)
 ##   ascent                    (only when the climb began) {cleared, at, descended, pay: [[floor, bonus_jade,
 ##                             bonus_fame] per floor cleared], jade_find, hero_xp_mul (the hero's at the summit)};
@@ -165,8 +166,13 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	for i: int in c.heroes.size():
 		shards.append(0.0)
 	var pages: Dictionary = {}
-	for e: Variant in run.get("loot", []):
-		var ed: Dictionary = e
+	# A ground page with nothing left to learn is Jade at once in the JavaScript game, so one found before the
+	# master fell is in the sealed trial's Jade (ascent.js: run.sealed.jade is run.jade + 40 then).
+	var sealed_page_jade: float = 0.0
+	var loot_n: int = _i(sealed, "loot_n", 0)
+	var loot_list: Array = run.get("loot", [])
+	for li: int in loot_list.size():
+		var ed: Dictionary = loot_list[li]
 		match str(ed.get("type", "")):
 			"gear":
 				items.append(AccountRolls.make_item(acc, ctx.rng, _n(ed, "tier"), _n(ed, "luck"), _n(ed, "min")))
@@ -179,6 +185,8 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 					pages[id] = AccountNum.or0(pages.get(id, null)) + 1.0
 				elif _t(ed, "ground"):
 					run_jade += _b("page_jade")
+					if li < loot_n:
+						sealed_page_jade += _b("page_jade")
 	var loot_stones: float = _n(run, "stones")
 	var h: Dictionary = acc["heroes"][hero]
 	var was_open: Array[bool] = []
@@ -197,7 +205,7 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	var fame: float = JsNum.math_round((s_kills + (_b("win_fame") if won else 0.0) + s_elites * _b("elite_fame")) * _n(tune, "fame"))
 	r["fame"] = fame
 	acc["fame"] = AccountNum.f(acc["fame"]) + fame
-	var jade_base: float = _n(sealed, "jade") if not sealed.is_empty() else run_jade
+	var jade_base: float = _n(sealed, "jade") + sealed_page_jade if not sealed.is_empty() else run_jade
 	# Once the climb began, the trial's Jade is the figure frozen at the summit (the hero's Jade find then).
 	var jade: float = _jade_reward(run, tune, jade_base, _n(asc, "jade_find") if asc.has("jade_find") else _n(run, "jade_find"))
 	r["jade"] = jade

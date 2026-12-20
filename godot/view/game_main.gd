@@ -440,6 +440,9 @@ func _show_result() -> void:
 ## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open.
 func end_run() -> void:
 	if run_open and fight != null:
+		# After the master fell the run is a win (hud.js end(): won||run.won), so the master's loot comes first.
+		if fight.asc != null and fight.asc.began and fight.result == "":
+			fight.end_won()
 		_bank()
 
 

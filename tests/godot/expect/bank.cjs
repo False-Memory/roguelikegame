@@ -72,8 +72,21 @@ function __bank(s){
  __emit('prestart','vows')
  __emit('prestart','ascent')
  if(s.won)__emit('bossdown','vows',{boss:true})
+ p.level=s.level;p.awake={};p.fused={}
+ for(let k=0;k<s.awakens;k++)p.awake['a'+k]=1
+ for(let k=0;k<s.unions;k++)p.fused['u'+k]=true
+ for(const id of s.seen)markSeen(id)
+ // A ground page with nothing left to learn is 5 Jade at once, so one found before the master fell (s.sealed.loot_n
+ // entries) is in the sealed trial's Jade; the trial is sealed and the summit's reward taken after the loot is made.
+ let preJ=0
+ s.loot.forEach((e,k)=>{
+  if(e.type==='gear')run.loot.items.push(makeItem(e.tier,e.luck,e.min))
+  else if(e.type==='shard'){const who=e.own?chosen:randomShardHero();run.loot.shards[who]+=e.n}
+  else{const id=nextPage(run.loot.pages);if(id)run.loot.pages[id]=(run.loot.pages[id]||0)+1;else if(e.ground){run.jade+=5;if(s.sealed&&k<(s.sealed.loot_n||0))preJ+=5}}
+ })
  if(s.sealed){
   run.sealed={...s.sealed}
+  run.sealed.jade+=preJ
   if(s.asc){
    const t=ascTrial()
    Object.assign(ascS,{run,phase:'rest',on:true,J0:t.jade,F0:t.fame,X0:t.xp,n:s.asc.at,cleared:s.asc.cleared,
@@ -84,15 +97,6 @@ function __bank(s){
     P.jade+=ascS.J0*(sh+bj);P.fame+=ascS.F0*(sh+bf);P.xp+=ascS.X0*sh
    }
   }
- }
- p.level=s.level;p.awake={};p.fused={}
- for(let k=0;k<s.awakens;k++)p.awake['a'+k]=1
- for(let k=0;k<s.unions;k++)p.fused['u'+k]=true
- for(const id of s.seen)markSeen(id)
- for(const e of s.loot){
-  if(e.type==='gear')run.loot.items.push(makeItem(e.tier,e.luck,e.min))
-  else if(e.type==='shard'){const who=e.own?chosen:randomShardHero();run.loot.shards[who]+=e.n}
-  else{const id=nextPage(run.loot.pages);if(id)run.loot.pages[id]=(run.loot.pages[id]||0)+1;else if(e.ground)run.jade+=5}
  }
  const r={won:!!s.won,hero:chosen,stage,peril,time,kills,elites:run.elites,events:run.events,
   jade:0,fame:0,stones:0,xp:0,levelBefore:0,levelAfter:0,capped:false,shards:[],pages:{},learned:[],
@@ -213,7 +217,7 @@ function runSummary(g, artIds) {
   // Some won runs went on past the master (the Ascent): the trial sealed then, and most climbed some floors.
   if (won && g() < 0.45) {
     out.sealed = { kills: Math.floor(out.kills * g()), elites: Math.floor(out.elites * g()), jade: 40 + g.int(600),
-      time: Math.floor(out.time * g() * 60) / 60 }
+      time: Math.floor(out.time * g() * 60) / 60, loot_n: g.int(loot.length + 1) }
     if (g() < 0.8) {
       const at = 1 + g.int(14), descended = g() < 0.4, cleared = descended ? at : at - 1, pay = []
       let bj = 0, bf = 0
