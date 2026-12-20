@@ -34,7 +34,7 @@ const NAMES=OLD.concat('now','empty')
 const KEEP=['spirit','ribbon','quake','shade','thread','rhythm','goldbell','mark','myriad','vermilion','pillar','eclipse']
 const FEATURES=['arts.js','artsx0.js','artsx1.js','artsx2.js','artsx3.js','artsx4.js','ranks.js','vows.js','ascent.js']
 // VER_META=<file> tests another meta.js (used to check that this suite catches a broken one).
-const META_NOW=fs.readFileSync(process.env.VER_META||path.join(GAME,'meta.js'),'utf8')
+const META_NOW=fs.readFileSync(process.env.VER_META||require('../lib/paths.cjs').findIn(GAME,'meta.js'),'utf8')
 const fixText=n=>fs.readFileSync(path.join(FIX,n+'.json'),'utf8')
 const fixJson=n=>JSON.parse(fixText(n))
 
@@ -84,7 +84,7 @@ function load(saved,opts={}){
   savOnWrite:()=>{stamp.n++},          // stands in for saves.js: counts the stamps (must not move while held)
  })
  ctx.window=ctx
- const runFile=(f,src)=>{file=f;vm.runInContext(src??fs.readFileSync(path.join(GAME,f),'utf8'),ctx,{filename:f})}
+ const runFile=(f,src)=>{file=f;vm.runInContext(src??fs.readFileSync(require('../lib/paths.cjs').findIn(GAME,f),'utf8'),ctx,{filename:f})}
  runFile('data.js');if(afterData)vm.runInContext(afterData,ctx)
  runFile('tree.js');runFile('meta.js',meta);if(afterMeta)vm.runInContext(afterMeta,ctx)
  if(features)for(const f of FEATURES)runFile(f)

@@ -28,7 +28,7 @@ function load(saved, { throwingStorage = false } = {}) {
     localStorage,
   })
   for (const f of FILES) {
-    const src = fs.readFileSync(path.join(PROJECT, f), 'utf8')
+    const src = fs.readFileSync(require('../../lib/paths.cjs').findIn(PROJECT, f), 'utf8')
     vm.runInContext(src, ctx, { filename: f })
   }
   // arts.js stub: the six manual ids from the contract.
