@@ -23,7 +23,10 @@ closes a question box or an open item or meridian. A red number on a page's name
 (new gear, a hero ready to ascend, meridians you can open, bounties to claim). The look is a placeholder.
 
 1. **Courtyard:** pick a hero, a stage and the Tribulation (keys: Left/Right hero, Up/Down stage, - and +
-   Tribulation, Enter to start). Locked heroes, stages and Tribulations show what opens them.
+   Tribulation, Enter to start). Locked heroes, stages and Tribulations show what opens them. Under the
+   Tribulation, **Vows** (from rank 9) opens the vows: + and - raise and lower each one, the dialog shows the
+   points, the bonus they bring and why a vow is locked; vows sleep in a trial whose master has never fallen.
+   **Ascent** explains the endless climb (it opens at the rank Summit Seeker) and shows your best floor.
 2. **Wanderers:** each hero's level, stars and stats; recruit and ascend with shards and Jade.
 3. **Armory:** worn gear and the bag; click an item to equip, enhance, lock or salvage it. "Salvage…" salvages
    every unlocked, unequipped item up to a rarity.
@@ -90,9 +93,16 @@ A check that does all of this in a headless browser (no window appears): `node t
 | 1 2 3 4 (or click) | take a card at a level-up, a chest or a shrine |
 | R | reroll the cards (when you have rerolls) |
 | B, then a number | banish that card for the rest of the run (when you have banishes) |
+| D | at an Ascent rest: descend and keep everything |
 | R or Enter / M | on the result screen: play again / back to the menu |
 
 The game pauses by itself when its window loses focus.
+
+**The Ascent:** once you have the rank Summit Seeker, a master's fall offers two cards: bank the trial (the usual
+victory) or ascend. Each floor is a 50 s wave, then a guardian (Gate Wardens, a Duel of Echoes, or the echo of a
+master); clearing it adds to a purse and gives loot. Between floors you choose a gift. At a rest, D (or the
+Descend button) ends the climb and keeps everything; falling keeps the trial and part of the purse. Closing the
+program during a climb banks it as a fall. The HUD shows your vow points and the floor.
 
 ## What you see
 
@@ -124,5 +134,7 @@ Play the same hero, stage and Tribulation in both, and note anything that feels 
   and what rerolls, banishes, chests and unions do.
 - Stage events, storms and the desert wind, terrain and what breaking things gives.
 - How long a run lasts and how much Jade and loot the result screen shows.
+- With vows sworn: when the master comes, the twins, archers and hunters the vows bring; on the Ascent: how hard
+  each floor is, the guardians, the gifts offered and what a climb pays.
 
 The look, the sounds, damage numbers and the menu design are not part of this test.
