@@ -230,7 +230,7 @@ static func bounties(l: Lobby, body: VBoxContainer) -> void:
 		l.para(body, "Today's contracts are dealt when the game knows the day.", 14, Lobby.DIM)
 		return
 	var pay: Dictionary = _c().bounty_reward
-	var reward: String = "◆ %s Jade · ◈ %s Spirit Stones · %s hero shards" % [LobbyText.num(AccountContent.num(pay, "jade")),
+	var reward: String = "◆ %s Jade · ◇ %s Spirit Stones · %s hero shards" % [LobbyText.num(AccountContent.num(pay, "jade")),
 			LobbyText.num(AccountContent.num(pay, "stones")), LobbyText.num(AccountContent.num(pay, "shards"))]
 	var list: Array = d.get("list", [])
 	var claimed: int = 0

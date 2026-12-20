@@ -61,6 +61,7 @@ func _ready() -> void:
 
 ## Builds the world, the HUD and the menu (once).
 func setup() -> void:
+	GameFont.install()
 	if world != null:
 		return
 	if account.is_empty():

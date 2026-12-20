@@ -350,3 +350,28 @@ func test_speed_with_200_foes() -> void:
 	print("INFO view: %d frames with up to %d foes: world update %.3f ms a frame (worst %.3f), HUD %.3f ms, whole frame with the fight's step %.3f ms (headless, so no GPU time)"
 			% [frames, most, world_ms / frames, worst, hud_us / 1000.0 / frames, total_us / 1000.0 / frames])
 	_done(m)
+
+
+## Every character the build's scripts and data use can be drawn: by the default font or by the Noto cut behind it
+## (tools/font/subset.py makes the cut; run it again after adding text with new characters).
+func test_every_character_has_a_font() -> void:
+	GameFont.install()
+	ok(ThemeDB.fallback_font.fallbacks.has(GameFont.noto()), "the Noto cut sits behind the default font")
+	var gone: String = ""
+	gone += _missing_in("res://")
+	eq(gone, "", "characters with no font (run tools/font/subset.py)")
+	eq(GameFont.missing("生死与共 ■□ ◆"), "", "the title and the marks")
+
+
+func _missing_in(dir: String) -> String:
+	var out: String = ""
+	var d: DirAccess = DirAccess.open(dir)
+	if d == null:
+		return out
+	for f: String in d.get_files():
+		if f.ends_with(".gd") or f.ends_with(".json"):
+			out += GameFont.missing(GameFont.shown(FileAccess.get_file_as_string(dir.path_join(f))))
+	for sub: String in d.get_directories():
+		if not sub.begins_with(".") and sub != "build":
+			out += _missing_in(dir.path_join(sub))
+	return out

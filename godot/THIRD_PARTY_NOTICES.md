@@ -62,3 +62,14 @@ Permission to use, copy, modify, and distribute this
 software is freely granted, provided that this notice
 is preserved.
 ```
+
+## Noto Sans SC (font)
+
+Used in: `fonts/noto_sans_sc_game.ttf`, a cut of Noto Sans SC (weight 600) that holds only the characters the
+game's scripts and data use. `../tools/font/subset.py` makes it from the full font (Google's `NotoSansSC[wght].ttf`,
+which is not kept in this repository). `view/game_font.gd` puts it behind Godot's default font, so Chinese text and
+marks such as ■ □ ◆ ★ can be drawn. Three marks the shared content uses are in neither font (◈ ✦ ✕); the game
+draws ◇ ★ × in their place (`GameFont.SUBS`).
+
+Licence: SIL Open Font License 1.1. The full text, with the font's copyright line, is `fonts/OFL-NotoSansSC.txt`
+and goes with the font file. Its only Reserved Font Name is "Source", which the cut does not use.
