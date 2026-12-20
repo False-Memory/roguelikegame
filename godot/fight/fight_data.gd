@@ -20,6 +20,17 @@ var moves: Dictionary = {}
 var archer: Dictionary = {}
 var rival: Dictionary = {}
 var shot: Dictionary = {}
+## arts.json (written from the JavaScript game by tests/godot/ref/arts_data.cjs): id -> definition, in the game's
+## order (the order of the card pool), the unions in order, the boons, what each passive changes, the arts a ward
+## vow bars, and the card deal's weights.
+var arts: Dictionary = {}
+var art_order: PackedStringArray = PackedStringArray()
+var unions: Array[Dictionary] = []
+var boons: Array[Dictionary] = []
+var boon_gain: Dictionary = {}
+var passive_fx: Dictionary = {}
+var ward_arts: PackedStringArray = PackedStringArray()
+var deal: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -161,6 +172,25 @@ func _load(dir: String) -> void:
 		for name: String in td:
 			var d: Dictionary = td[name]
 			status_on_master[name] = str(d.get("on_master", "normal"))
+	var a: Variant = _read("arts.json")
+	if a is Dictionary:
+		var ad: Dictionary = a
+		for v: Variant in ad.get("arts", []):
+			var one: Dictionary = v
+			var id: String = str(one.get("id"))
+			arts[id] = one
+			art_order.append(id)
+		for v: Variant in ad.get("unions", []):
+			var one: Dictionary = v
+			unions.append(one)
+		for v: Variant in ad.get("boons", []):
+			var one: Dictionary = v
+			boons.append(one)
+		boon_gain = ad.get("boon_gain", {})
+		passive_fx = ad.get("passives", {})
+		for v: Variant in ad.get("ward_arts", []):
+			ward_arts.append(str(v))
+		deal = ad.get("deal", {})
 
 
 func _num(d: Dictionary, key: String, owner: String) -> float:
