@@ -280,3 +280,39 @@ func test_armory_refusals_and_bulk() -> void:
 	LobbyArmory.bulk(l, 0)
 	eq(_stored(m), before, "a refused bulk salvage writes nothing")
 	_done(m, dir)
+
+
+# ---------------------------------------------------------------- Wanderers
+
+func test_wanderers_ascend() -> void:
+	var dir: String = GEN + "heroes"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_2)
+	eq(l.page, "heroes", "2 opens the Wanderers")
+	var text: String = l.page_text()
+	for want: String in ["Attributes", "Power", "Level track", "Star track", "Arsenal", "Ascend to ★★"]:
+		ok(text.contains(want), "the page shows " + want)
+	var b: Button = l.find_button("Ascend to ★★")
+	ok(b != null and b.disabled, "no shards: Ascend is off")
+	var before: String = JsJson.write(m.account)
+	LobbyHeroes.ascend(l, 0)
+	eq(JsJson.write(m.account), before, "a refused ascent changes nothing")
+	ok(not FileAccess.file_exists(m.store.path()), "and writes nothing")
+	ok(l.flash_label.text.begins_with("Not enough"), "the refusal shows")
+	var heroes: Array = m.account["heroes"]
+	(heroes[0] as Dictionary)["shards"] = 1000.0
+	m.account["jade"] = 100000.0
+	l.set_account(m.account)
+	var want: AccountActions.Result = AccountActions.ascend(m.account, _ctx(), 0)
+	var seen: AccountActions.Result = AccountActions.arsenal_seen(want.account, _ctx(), 0)
+	_press(l.find_button("Ascend to ★★"), "ascend")
+	eq(_text(m.account), _text(seen.account), "the account is as ascend() and arsenal_seen() make it")
+	eq(AccountNum.f((m.account["heroes"][0] as Dictionary)["stars"]), 2.0, "two stars")
+	eq(_stored(m), JsJson.write(m.account), "the save was written")
+	for id: String in (want.value as PackedStringArray):
+		ok(l.ars_now.has(id), id + " is marked New this visit")
+	ok(l.find_button("Ascend to ★★★") != null, "the next star is offered")
+	l.select_hero(4)
+	ok(l.page_text().contains("Recruit "), "a locked hero offers recruiting")
+	_done(m, dir)

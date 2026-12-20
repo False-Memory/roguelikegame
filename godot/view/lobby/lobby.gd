@@ -359,6 +359,11 @@ func act(f: Callable) -> AccountActions.Result:
 	return r
 
 
+## Whether a save was stored when the game opened (arts.js artArsKeep: what the arsenal keeps for good).
+func stored() -> bool:
+	return main != null and main.store != null and main.store.stored
+
+
 func is_hero_open(i: int) -> bool:
 	return i >= 0 and i < hero_open.size() and hero_open[i]
 

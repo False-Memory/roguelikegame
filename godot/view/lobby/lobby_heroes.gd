@@ -1,6 +1,232 @@
 class_name LobbyHeroes
 extends RefCounted
+## The Wanderers page (hall.js hallHeroes, hallHeroTop, hallHeroStats, hallLevelTrack, hallStarTrack, hallHeroArts):
+## the roster, the chosen hero's level, stars, shards and Recruit or Ascend button with its cost, the attributes
+## from HeroBuild.build (gear, chart, ranks included), the talents by level, the star perks with their costs, and
+## the hero's arsenal (arts and unions in unlock order, New marks shown this visit).
+
+
+static func _c() -> AccountContent:
+	return AccountContent.shared()
 
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
-	l.label(body, "LobbyHeroes")
+	var acc: Dictionary = l.account
+	l.label(body, "The wanderers of your sect", 14, Lobby.DIM)
+	l.label(body, "Wanderers", 26, Lobby.GOLD)
+	if acc.is_empty():
+		l.para(body, "No account is open.")
+		return
+	var i: int = l.hero
+	var roster: HFlowContainer = l.flow(body, 4)
+	for j: int in TestAccount.heroes().size():
+		var a: Dictionary = LobbyText._hero_rec(acc, j)
+		var act: Dictionary = LobbyText.hero_action(acc, j)
+		var txt: String = TestAccount.hero_name(j)
+		if AccountProgress.is_unlocked(acc, j):
+			txt += "  %s Lv%s" % [LobbyText.stars(int(AccountNum.f(a.get("stars", 1.0)))), LobbyText.num(AccountNum.f(a.get("level", 1.0)))]
+		else:
+			txt += "  (%s)" % (("%s / %s shards" % [LobbyText.num(AccountNum.f(a.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)])
+					if act["kind"] == "recruit" else "locked")
+		if act["ready"] == true:
+			txt = "• " + txt
+		var b: Button = l.button(roster, txt, l.select_hero.bind(j))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(j == i)
+		b.modulate = TestAccount.hero_color(j) if j == i else Color(0.85, 0.85, 0.85)
+	_top(l, body, i)
+	var cols: HBoxContainer = l.row(body, 10)
+	_stats(l, l.panel(cols, "Attributes"), i)
+	_levels(l, l.panel(cols, "Level track"), i)
+	var cols2: HBoxContainer = l.row(body, 10)
+	_stars(l, l.panel(cols2, "Star track"), i)
+	_arts(l, l.panel(cols2, "Arsenal"), i)
+
+
+static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
+	var acc: Dictionary = l.account
+	var h: Dictionary = TestAccount.hero(i)
+	var rec: Dictionary = LobbyText._hero_rec(acc, i)
+	var col: VBoxContainer = l.panel(body)
+	l.label(col, str(h.get("weapon", "")), 14, Lobby.DIM)
+	l.label(col, "%s   %s" % [TestAccount.hero_name(i), LobbyText.stars(int(AccountNum.f(rec.get("stars", 1.0))))], 24, TestAccount.hero_color(i))
+	l.para(col, str(h.get("trait", "")), 15)
+	var open: bool = AccountProgress.is_unlocked(acc, i)
+	if open:
+		var lv: Dictionary = LobbyText.level(acc, i)
+		l.label(col, "%s   ·   %s" % [lv["text"], lv["xp"]], 15)
+		l.bar(col, AccountNum.f(lv["frac"]))
+	l.label(col, "%s %s shards" % [LobbyText.num(AccountNum.f(rec.get("shards", 0.0))), TestAccount.hero_name(i)], 15)
+	var act: Dictionary = LobbyText.hero_action(acc, i)
+	var r: HBoxContainer = l.row(col, 8)
+	var ready: bool = act["ready"] == true
+	match str(act["kind"]):
+		"recruit":
+			l.button(r, "%s  (%s / %s shards)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)],
+					func() -> void: l.recruit(i), true, not ready)
+		"ascend":
+			var cost: Dictionary = act["cost"]
+			l.button(r, "%s  (%s / %s shards · ◆ %s)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
+					LobbyText.num(AccountNum.f(cost["shards"])), LobbyText.num(AccountNum.f(cost["jade"]))],
+					func() -> void: ascend(l, i), true, not ready)
+		"max":
+			l.button(r, str(act["label"]), func() -> void: pass, true, true)
+		_:
+			l.button(r, "锁 " + str(act["label"]), func() -> void: pass, true, true)
+	if open:
+		l.button(r, "Train in the courtyard →", func() -> void: l.open_page("court"))
+
+
+## hall.js hallAscend: the next star; the arts it unlocks are named in the flash.
+static func ascend(l: Lobby, i: int) -> void:
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.ascend(a, c, i))
+	if not r.ok:
+		l.flash("Not enough shards or Jade to ascend")
+		return
+	var got: PackedStringArray = r.value if r.value is PackedStringArray else PackedStringArray()
+	if got.is_empty():
+		l.flash("%s ascended to %s" % [TestAccount.hero_name(i), "★".repeat(int(AccountNum.f(LobbyText._hero_rec(l.account, i).get("stars", 1.0))))])
+	else:
+		var names: PackedStringArray = PackedStringArray()
+		for id: String in got:
+			names.append(LobbyText.art_name(id))
+		l.flash("%s %s the arsenal" % [" and ".join(names), "join" if got.size() > 1 else "joins"])
+	# hall.js selectHero then hallHeroArts: the New marks of this visit.
+	l.select_hero(i)
+
+
+static func _f(p: Dictionary, k: String) -> float:
+	var v: Variant = p.get(k, 0.0)
+	return AccountNum.f(v) if (v is float or v is int) else 0.0
+
+
+static func _fixed2(x: float) -> String:
+	return JsNum.to_fixed(x, 2)
+
+
+## hall.js hallHeroStats.
+static func _stats(l: Lobby, col: VBoxContainer, i: int) -> void:
+	var q: Dictionary = HeroBuild.build(l.account, i)
+	var w: Dictionary = _c().power
+	var hundred: float = AccountContent.num(_c().build, "pct")
+	var cells: Array = [
+		["Power", LobbyText.num(HeroBuild.power(q))],
+		["Damage", LobbyText.num(JsNum.math_round(_f(q, "damage") * _f(q, "dmgMul")))],
+		["Health", LobbyText.num(JsNum.math_round(_f(q, "max")))],
+		["Crit", "%s%% ×%s" % [JsNum.num_text(JsNum.math_round(JsNum.math_min(AccountContent.num(w, "crit_cap"), _f(q, "crit")) * hundred)),
+				_fixed2(_f(q, "critDmg"))]],
+		["Reduction", JsNum.num_text(JsNum.math_round(JsNum.math_min(AccountContent.num(w, "armor_cap"), _f(q, "armor")))) + "%"],
+		["Attack speed", "×" + _fixed2(_f(q, "haste"))],
+		["Area", "×" + _fixed2(_f(q, "area"))],
+		["Move speed", JsNum.num_text(JsNum.math_round(_f(q, "speed")))],
+		["Wind Step", _fixed2(_f(q, "dashCd")) + "s" + (" ×" + JsNum.num_text(_f(q, "dashCharges")) if _f(q, "dashCharges") > 1.0 else "")],
+		["Revives", JsNum.num_text(_f(q, "lives"))],
+		["Pickup", JsNum.num_text(JsNum.math_round(_f(q, "pickup")))],
+		["Art slots", "%s · %s · %s" % [JsNum.num_text(_f(q, "weaponSlots")), JsNum.num_text(_f(q, "passiveSlots")),
+				JsNum.num_text(_f(q, "inscriptionSlots"))]],
+	]
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	col.add_child(grid)
+	for c: Variant in cells:
+		var cell: Array = c
+		l.label(grid, str(cell[0]), 15, Lobby.DIM)
+		l.label(grid, str(cell[1]), 16)
+	l.para(col, "Includes level, stars, talents, equipment and meridians. Art slots: weapons · passives · inscriptions.", 13, Lobby.DIM)
+
+
+## hall.js hallLevelTrack: the cap and the talents by level.
+static func _levels(l: Lobby, col: VBoxContainer, i: int) -> void:
+	var rec: Dictionary = LobbyText._hero_rec(l.account, i)
+	var lv: float = AccountNum.f(rec.get("level", 1.0))
+	var cap: float = AccountProgress.level_cap(rec)
+	var top: float = AccountProgress.level_cap({"stars": _c().clean.get("stars_max", 5.0)})
+	l.label(col, "Level %s · cap %s of %s" % [LobbyText.num(lv), LobbyText.num(cap), LobbyText.num(top)], 15)
+	l.bar(col, (JsNum.math_max(1.0, lv) - 1.0) / (top - 1.0))
+	l.para(col, "Each level: +2 health and +2% damage. Wanderers earn experience on every run; each star raises the cap by 10.", 13, Lobby.DIM)
+	var talents: Array = (_c().heroes[i] as Dictionary).get("talents", [])
+	for t: Variant in talents:
+		var td: Dictionary = t
+		var at: float = AccountContent.num(td, "level")
+		var mark: String = "✓" if lv >= at else "Lv " + LobbyText.num(at)
+		var color: Color = Lobby.GOOD if lv >= at else (Lobby.DIM if at > cap else Color(0.9, 0.9, 0.88))
+		l.para(col, "%s  %s · %s" % [mark, td.get("name", ""), td.get("desc", "")], 14, color)
+
+
+## hall.js hallStarTrack.
+static func _stars(l: Lobby, col: VBoxContainer, i: int) -> void:
+	var rec: Dictionary = LobbyText._hero_rec(l.account, i)
+	var st: float = AccountNum.f(rec.get("stars", 1.0))
+	l.para(col, "Each star: +8% damage and health, +10 level cap. Ascending costs shards and Jade.", 13, Lobby.DIM)
+	var sig: Array = (_c().heroes[i] as Dictionary).get("signature", ["", ""])
+	for s: int in range(1, 6):
+		var name: String = "Wanderer"
+		var desc: String = "Level cap 10 · the signature weapon and trait · a second weapon at level 3, a passive at level 6, a union at level 10"
+		if s == 3:
+			name = str(sig[0])
+			desc = str(sig[1])
+		elif LobbyText.STAR_PERKS.has(s):
+			var p: Array = LobbyText.STAR_PERKS[s]
+			name = str(p[0])
+			desc = str(p[1])
+		var line: String = "★%d  %s · %s" % [s, name, desc]
+		if s > 1 and st < float(s):
+			var cost: Dictionary = AccountProgress.star_cost(float(s - 1))
+			line += "\n      %s shards · ◆ %s" % [LobbyText.num(AccountNum.f(cost["shards"])), LobbyText.num(AccountNum.f(cost["jade"]))]
+		var color: Color = Lobby.GOOD if st >= float(s) else (Lobby.GOLD if st + 1.0 == float(s) else Lobby.DIM)
+		l.para(col, line, 14, color)
+
+
+## hall.js hallHeroArts: hero i's arts and unions in unlock order; a union stays unnamed until it was forged once.
+static func _arts(l: Lobby, col: VBoxContainer, i: int) -> void:
+	var acc: Dictionary = l.account
+	var rec: Dictionary = LobbyText._hero_rec(acc, i)
+	var seen: Dictionary = AccountNum.meta_obj(acc.get("seen", null))
+	l.para(col, "%s’s own arts: new ones unlock with hero levels and stars." % TestAccount.hero_name(i), 13, Lobby.DIM)
+	for rv: Variant in AccountArsenal.rows(i):
+		var r: Dictionary = rv
+		var id: String = str(r["id"])
+		var d: Dictionary = LobbyText.art(id)
+		var open: bool = AccountArsenal.unlocked(acc, r, l.stored())
+		var u: Dictionary = r["unlock"] if r.get("unlock", null) is Dictionary else {}
+		var kick: String = LobbyText.slot_name(r)
+		if not open:
+			kick += " · unlocks at " + ("★%s" % LobbyText.num(AccountNum.f(u["stars"])) if AccountNum.truthy(u.get("stars", null))
+					else "hero level " + LobbyText.num(AccountNum.f(u.get("level", 1.0))))
+			kick += "  (%s)" % ("★%s / ★%s" % [LobbyText.num(AccountNum.f(rec.get("stars", 1.0))), LobbyText.num(AccountNum.f(u["stars"]))]
+					if AccountNum.truthy(u.get("stars", null)) else "Level %s / %s" % [LobbyText.num(AccountNum.f(rec.get("level", 1.0))),
+					LobbyText.num(AccountNum.f(u.get("level", 1.0)))])
+		elif not d.get("signature", false):
+			kick += " · unlocked"
+		if open and l.ars_now.has(id):
+			kick += "  NEW"
+		var name: String = str(d.get("name", id))
+		var desc: String = str(d.get("desc", ""))
+		if r.get("union", false) == true:
+			var forged: bool = AccountNum.truthy(seen.get("fus:" + id, null))
+			var parts: PackedStringArray = PackedStringArray()
+			for n: Variant in d.get("needs", []):
+				parts.append(LobbyText.art_name(str(n)))
+			if not (forged or open):
+				name = "Unknown union"
+				desc = "Awaken both weapons in one run to forge it."
+			elif not forged:
+				desc += " Awaken both weapons in one run to forge it."
+			desc += "\n%s · both awakened" % " + ".join(parts)
+		else:
+			desc += _awaken_line(acc, d)
+		l.label(col, kick, 13, Lobby.GOLD if open else Lobby.DIM)
+		l.para(col, "%s %s — %s" % [d.get("glyph", ""), name, desc], 14, Color(0.92, 0.92, 0.9) if open else Lobby.DIM)
+
+
+## hall.js hallAwakenLine: "Max level + Spirit Seal → ???" until the awakened form was seen.
+static func _awaken_line(acc: Dictionary, a: Dictionary) -> String:
+	var aw: Variant = a.get("awaken", null)
+	if not (aw is Dictionary):
+		return ""
+	var awd: Dictionary = aw
+	var seen: bool = AccountNum.truthy(AccountNum.meta_obj(acc.get("seen", null)).get("awk:" + str(a.get("id", "")), null))
+	return "\nMax level + %s → %s" % [LobbyText.art_name(str(awd.get("needs", ""))),
+			"%s · %s" % [awd.get("name", ""), awd.get("desc", "")] if seen else "???"]
