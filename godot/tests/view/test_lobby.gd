@@ -316,3 +316,43 @@ func test_wanderers_ascend() -> void:
 	l.select_hero(4)
 	ok(l.page_text().contains("Recruit "), "a locked hero offers recruiting")
 	_done(m, dir)
+
+
+# ---------------------------------------------------------------- Meridians
+
+func test_meridians_buy_and_respec() -> void:
+	var dir: String = GEN + "chart"
+	var acc: Dictionary = _fresh()
+	acc["jade"] = 1000.0
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	eq(l.page, "tree", "4 opens the Meridians")
+	ok(l.page_text().contains("Total bonuses · 0 / "), "nothing opened yet")
+	ok(l.find_button("Reset the chart").disabled, "nothing to reset")
+	# A sealed point: its button is off, and buying it is refused.
+	LobbyChart.select(l, "blade_t3")
+	ok(l.find_button("Sealed").disabled, "a sealed point cannot be bought")
+	LobbyChart.buy(l, "blade_t3")
+	eq(JsJson.write(m.account), JsJson.write(acc), "a refused purchase changes nothing")
+	ok(not FileAccess.file_exists(m.store.path()), "and writes nothing")
+	ok(l.flash_label.text.begins_with("Cannot open"), "the refusal shows")
+	# An open point.
+	LobbyChart.select(l, "blade_t1")
+	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), "blade_t1")
+	_press(l.find_button("Open for"), "open")
+	eq(_text(m.account), _text(want.account), "as tree_buy() does")
+	ok(l.page_text().contains("✓ Opened"), "the point shows opened")
+	ok(l.page_text().contains("Total bonuses · 1 / "), "one opened")
+	eq(_stored(m), JsJson.write(m.account), "the save was written")
+	# The reset asks, and refunds.
+	_press(l.find_button("Reset the chart"), "reset")
+	ok(l.dialog_open(), "the reset asks first")
+	_press(l.dialog_button("Keep my meridians"), "keep")
+	eq(_text(m.account), _text(want.account), "keeping changes nothing")
+	_press(l.find_button("Reset the chart"), "reset again")
+	var back: AccountActions.Result = AccountActions.tree_respec(m.account, _ctx())
+	_press(l.dialog_button("Reset and refund"), "refund")
+	eq(_text(m.account), _text(back.account), "as tree_respec() does")
+	eq(AccountNum.f(m.account["jade"]), 1000.0, "all the Jade is back")
+	_done(m, dir)
