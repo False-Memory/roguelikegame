@@ -8,13 +8,15 @@ extends RefCounted
 ## and the vows; both wait for their slices.
 
 ## Fields of a built hero the fight's stat sheet holds, in the fight's names (data/fight/rules.json "hero", plus
-## start_level, which the fight reads when it starts).
+## start_level, which the fight reads when it starts, and jade_find and hero_xp_mul, which the fight only carries:
+## a blessing may raise them during the run, and the bank reads them at the run's end, as game.js reads p).
 const FIGHT_STATS: Dictionary = {"max": "max", "speed": "speed", "armor": "armor", "regen": "regen", "lives": "lives",
 	"damage": "damage", "dmgMul": "dmg_mul", "crit": "crit", "critDmg": "crit_dmg", "dashCd": "dash_cd",
 	"dashCharges": "dash_charges", "haste": "haste", "area": "area", "count": "count", "pierce": "pierce",
 	"pickup": "pickup", "xpMul": "xp_mul", "luck": "luck", "wardCd": "ward_cd", "weaponSlots": "weapon_slots",
 	"passiveSlots": "passive_slots", "inscriptionSlots": "inscription_slots", "rerolls": "rerolls",
-	"banishes": "banishes", "sigStart": "sig_start", "startLevel": "start_level", "enemyHp": "enemy_hp"}
+	"banishes": "banishes", "sigStart": "sig_start", "startLevel": "start_level", "enemyHp": "enemy_hp",
+	"jadeFind": "jade_find", "heroXpMul": "hero_xp_mul"}
 
 
 static func _b(key: String) -> float:

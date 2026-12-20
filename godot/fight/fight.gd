@@ -83,6 +83,9 @@ var gust_next: float = 0.0
 var mercy_t: float = 0.0
 ## "" while it goes on, then "won" or "lost".
 var result: String = ""
+## Arts, unions ("fus:<id>") and awakenings ("awk:<id>") met this run, in the order first met, for the account's
+## codex (meta.js markSeen, which the JavaScript game calls during the run).
+var seen: PackedStringArray = PackedStringArray()
 ## What happened in the last step, for the view and sound: {type, foe, hero, amount, source}. Cleared at each step.
 var events: Array[Dictionary] = []
 ## The stage's solids and breakables (Terrain). Tests of an empty field call terrain.set_on(false) before the first step.
@@ -185,6 +188,24 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 		var a: float = v
 		spawn("bandit", false, a, true)
 		spawn("bandit", false, PI + a, true)
+
+
+## ranks.js 'start': from the 15th rank on, every hero starts the run with a ward up, even one with no recharge
+## for it. Called once, right after the fight is made and before its first step.
+func start_ward() -> void:
+	for h: FightHero in heroes:
+		h.ward = true
+
+
+## What the account allows hero i's armory (arts.js artUnlocked and artOfferable read the account): the hero's
+## level on the account, the arts kept unlocked for good, and the manuals learned. Until this is called every art
+## is open (the fight tests' default). Called once, right after the fight is made and before its first step.
+func account_arts(hero_i: int, level: int, keep: PackedStringArray, learned: PackedStringArray) -> void:
+	var a: Armory = heroes[hero_i].armory
+	a.all_unlocked = false
+	a.hero_level = level
+	a.keep = keep
+	a.learned = learned
 
 
 func time() -> float:
@@ -341,6 +362,10 @@ func _armory_events(h: FightHero) -> void:
 					jade += FightData.num(gain, "jade")
 				if gain.has("stones"):
 					stones += int(FightData.num(gain, "stones"))
+			"seen":
+				if not seen.has(str(ev["id"])):
+					seen.append(str(ev["id"]))
+				_emit(type, null, h, 0.0, str(ev["id"]))
 			_:
 				_emit(type, null, h, 0.0, str(ev["id"]))
 	h.armory.events.clear()

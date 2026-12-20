@@ -22,9 +22,18 @@ var stage_i: int = 0
 var peril_n: int = 0
 ## Extra stat changes for hero 0 (tests use them; the menu passes none).
 var extra_mods: Array = []
-## The account the heroes are built from: a fresh one, or the save named by -- --account=<path> (read only; the test
-## build writes no save anywhere).
+## The account the heroes are built from, and where it is kept. The game opens the save in its user folder
+## (SaveStore: user://account.json) and writes it after every run. With -- --account=<path> it plays that file
+## and writes nothing; tests (which call setup() without _ready) get a fresh account in memory and no store.
 var account: Dictionary = {}
+var store: SaveStore = null
+## The account's random draws (gear, shard heroes, pages, a save's id): one stream, seeded from the clock.
+var account_rng: RngStream = null
+## The account's side of the running fight (RunBank.start), and what the last run banked (RunBank.bank's value).
+var run_start: Dictionary = {}
+var banked: Dictionary = {}
+## Whether the fight on screen is a run not banked yet (every way out of it banks it: _show_result, or end_run).
+var run_open: bool = false
 ## The choice being answered (Fight.next_choice), and whether the next card chosen is banished.
 var choice: Dictionary = {}
 var banishing: bool = false
@@ -37,6 +46,7 @@ var _smoke: bool = false
 
 
 func _ready() -> void:
+	open_account(OS.get_cmdline_user_args())
 	setup()
 	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
 	# a circle and takes the first card of every hand (the test build's own check; a player never passes it).
@@ -51,12 +61,16 @@ func setup() -> void:
 	if world != null:
 		return
 	if account.is_empty():
-		account = TestAccount.load_account(OS.get_cmdline_user_args())
+		account = SaveClean.new().fresh()
+		AccountArsenal.keep(account, false)
 	world = WorldView.new()
 	add_child(world)
 	hud = FightHud.new()
 	add_child(hud)
 	menu = StartMenu.new()
+	menu.set_account(account)
+	if store != null:
+		menu.set_notice(store.notice())
 	add_child(menu)
 	menu.start_pressed.connect(func() -> void: start_fight(menu.hero, menu.stage, menu.peril))
 	hud.card_clicked.connect(choose)
@@ -75,10 +89,36 @@ func _exit_tree() -> void:
 				TestAccount.heroes().size()])
 
 
+## The account at start: the file named by --account=<path> (read only), a fresh one in memory for --smoke, else
+## the save in the user folder (written after every run).
+func open_account(args: PackedStringArray) -> void:
+	for a: String in args:
+		if a.begins_with("--account="):
+			account = TestAccount.load_account(args)
+			AccountArsenal.keep(account, true)
+			return
+	if args.has("--smoke"):
+		return
+	store = SaveStore.new()
+	account = store.load_account(account_ctx())
+	print("SAVE %s read as %s" % [ProjectSettings.globalize_path(store.path()), store.status])
+	for n: String in store.notes:
+		print("SAVE " + n)
+
+
+## What the account's actions may know of the world now: the stream, today, the time, whether a save was stored.
+func account_ctx() -> AccountCtx:
+	if account_rng == null:
+		account_rng = RngStream.new(clock_seed())
+	return AccountCtx.new(account_rng, SaveStore.today(), SaveStore.now_ms(), store != null and store.stored)
+
+
 func show_menu() -> void:
+	end_run()
 	state = State.MENU
 	fight = null
 	driver = null
+	menu.set_account(account)
 	menu.visible = true
 	hud.visible = false
 	hud.reset()
@@ -87,16 +127,23 @@ func show_menu() -> void:
 
 ## A new fight. seed_in below 0: a seed from the clock.
 func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
+	end_run()
 	hero_i = hero
 	stage_i = stage
 	peril_n = peril
 	fight_seed = seed_in if seed_in >= 0 else clock_seed()
-	# The hero as the account builds it (meta.js buildHero). Rank perks, Vows and the Ascent's blessings are not
-	# applied yet: they come with the slices that port them.
-	var built: Dictionary = HeroBuild.build(account, hero)
+	# The hero as the account builds it (meta.js buildHero) with the rank perks (ranks.js prestart and start). Vows
+	# and the Ascent's blessings are not applied yet: they come with the slices that port them.
+	run_start = RunBank.start(account, hero)
+	banked = {}
+	run_open = true
+	var built: Dictionary = run_start["p"]
 	var start_with: PackedStringArray = built["startWith"]
-	fight = Fight.new(fight_seed, stage, peril, HeroBuild.fight_mods(built) + extra_mods, [], hero,
-			int(AccountNum.f(built["stars"])), start_with)
+	fight = Fight.new(fight_seed, stage, peril, HeroBuild.fight_mods(built) + extra_mods,
+			RunBank.world_mods(run_start["tune"] as Dictionary), hero, int(AccountNum.f(built["stars"])), start_with)
+	if run_start["ward"] == true:
+		fight.start_ward()
+	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), _kept_arts(), _learned_manuals())
 	driver = FightDriver.new(fight)
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.visible = true
@@ -311,4 +358,39 @@ func _take_loose_events(before: int) -> void:
 func _show_result() -> void:
 	state = State.RESULT
 	hud.hide_cards()
-	hud.show_result(fight)
+	_bank()
+	hud.show_result(fight, banked)
+
+
+## The run into the account (RunBank.bank), then the save written when there is a store.
+## Ends a run that is still going as the pause menu's "End run and bank rewards" does in the JavaScript game
+## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open.
+func end_run() -> void:
+	if run_open and fight != null:
+		_bank()
+
+
+func _bank() -> void:
+	run_open = false
+	var ctx: AccountCtx = account_ctx()
+	var r: AccountActions.Result = RunBank.bank(account, ctx, RunBank.summary(fight, hero_i, run_start))
+	account = r.account
+	banked = r.value
+	if store != null and not store.write(account, ctx, r.writes):
+		for n: String in store.notes:
+			print("SAVE " + n)
+
+
+func _kept_arts() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for v: Variant in AccountArsenal.keep(account, store != null and store.stored):
+		out.append(str(v))
+	return out
+
+
+func _learned_manuals() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for id: String in AccountContent.shared().manual_ids:
+		if AccountProgress.learned(account, id):
+			out.append(id)
+	return out

@@ -1,8 +1,8 @@
 class_name TestAccount
 extends RefCounted
-## The test build's account: the heroes and stages the menu shows (data/account/roster.json), and the account a fight's
-## hero is built from (godot/account/: SaveClean, HeroBuild). The account is fresh, or read from a save file named
-## on the command line; it is only read, never written. Everything stays open in the menu: unlocks come with the menus.
+## The test build's roster: the heroes and stages the menu shows (data/account/roster.json), and the account read from
+## a save file named on the command line (only read, never written). The saved account itself is GameMain's, kept by
+## SaveStore.
 
 const ROSTER: String = "res://data/account/roster.json"
 

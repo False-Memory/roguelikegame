@@ -273,8 +273,8 @@ func _build_pause() -> void:
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
 	_button(row, "Resume (Esc)").pressed.connect(func() -> void: resume_clicked.emit())
-	_button(row, "Restart (R)").pressed.connect(func() -> void: restart_clicked.emit())
-	_button(row, "Menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
+	_button(row, "End run and bank, then restart (R)").pressed.connect(func() -> void: restart_clicked.emit())
+	_button(row, "End run and bank, then menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
 
 
 func _build_result() -> void:
@@ -491,7 +491,8 @@ static func build_text(f: Fight) -> String:
 	return "Arts: " + (", ".join(parts) if not parts.is_empty() else "none")
 
 
-func show_result(f: Fight) -> void:
+## The run's end. banked: what the run brought the account (RunBank.bank's value), shown when given.
+func show_result(f: Fight, banked: Dictionary = {}) -> void:
 	result_panel.visible = true
 	var won: bool = f.result == "won"
 	result_title.text = "Victory" if won else "Fallen"
@@ -509,6 +510,12 @@ func show_result(f: Fight) -> void:
 	result_info.text = "Time %s  ·  Kills %d  ·  Level %d\nJade %d  ·  Spirit stones %d  ·  Loot %d\n\n%s\n\nDamage by source:\n%s" % [
 		clock_text(f.time()), f.kills, f.heroes[0].level, floori(f.jade), f.stones, f.loot.size(), build_text(f),
 		"\n".join(dmg)]
+	if not banked.is_empty():
+		var items: Array = banked.get("items", [])
+		result_info.text += "\n\nBanked: +%d Jade  ·  +%d fame  ·  +%d hero XP (level %d)  ·  %d gear%s" % [
+				int(AccountNum.f(banked.get("jade", 0.0))), int(AccountNum.f(banked.get("fame", 0.0))),
+				int(AccountNum.f(banked.get("xp", 0.0))), int(AccountNum.f(banked.get("levelAfter", 0.0))), items.size(),
+				"  ·  a new rank!" if banked.get("rankUp", false) == true else ""]
 
 
 static func _more_damage(a: Array, b: Array) -> bool:

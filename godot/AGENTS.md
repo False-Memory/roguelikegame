@@ -94,11 +94,19 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   metaRestore does, `HeroBuild` is buildHero; numbers come from `data/account/account.json` (written by
   `tests/godot/ref/account_data.cjs`, never by hand). Account numbers are floats, as in the JavaScript game, and
   the account's key order matters (JsJson writes it): keep a save's own keys first and add missing ones after.
+  An account action takes the account and an `AccountCtx` (its random stream, today, the time, whether a save was
+  stored), deep-copies the account and returns `AccountActions.Result` (the new account or a refusal, and how many
+  times the JavaScript game would have written the save). `SaveStore` is the only account code that touches files;
+  `SaveImport` reads save files and codes. Never open the real user folder in a test: give `SaveStore` a folder
+  under `tests/*/gen/` and remove it, and give `GameMain` its account before `setup()` (then no store is made).
 - `view/` holds the only nodes: `GameMain` (main scene `view/main.tscn`: menu, keyboard, clock, the seed),
   `FightDriver` (60 steps a second of real time, stops while a hand is out, keeps every step's events),
-  `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `StartMenu`, `TestAccount` (the menu's roster
-  from `data/account/roster.json`, and the account a fight's hero is built from: fresh, or a save named with
-  `-- --account=<path>`, only read, never written). The view reads the fight and calls only its input and choice API.
+  `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `StartMenu` (locks from the account),
+  `TestAccount` (the menu's roster from `data/account/roster.json`, and a save named with `-- --account=<path>`,
+  only read, never written). `GameMain._ready` opens the save in `user://` (`SaveStore`), banks every run when it ends or is left (as a loss)
+  (`RunBank`) and writes it; `--account=` and `--smoke` write nothing. The view reads the fight and calls only its
+  input and choice API; `GameMain` sets the account's side once when it makes a fight (`start_ward`,
+  `account_arts`), before the first step.
 - Tests run inside the SceneTree's `_init`: `Engine.get_main_loop()` is null there and the tree has not started, so
   `godot/tests/view/` keeps the main node outside the tree, calls `setup()` itself and hands keys to
   `_unhandled_input`. Anything the view does must therefore work outside the tree (no `look_at`, no `get_viewport()`
