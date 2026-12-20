@@ -36,6 +36,13 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[input_devices]
+
+; A finger is also the mouse (the first finger only, sent just before its touch event): buttons, sliders, lists and
+; the chart's one-finger pan work by touch through it. GameMain reads the touch events themselves only for what the
+; mouse does not do (the fight's stick and buttons, a second finger, scrolling a list), so a tap never counts twice.
+pointing/emulate_mouse_from_touch=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
