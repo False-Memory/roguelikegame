@@ -13,6 +13,7 @@ let r3mD=null,r3mTmp=null,r3mWhite=null,r3mC=null
 let r3mRib=null,r3mRibPos=null,r3mRibCol=null,r3mRibUv=null,r3mRibN=0
 let r3mTh=1
 let r3mBird=null,r3mTr=null,r3mFrameNo=0
+const r3mWepState={requested:false,mats:{}}
 // strip builder scratch (one ribbon at a time)
 const r3mSMax=72
 const r3mSX=new Float32Array(r3mSMax),r3mSH=new Float32Array(r3mSMax),r3mSZ=new Float32Array(r3mSMax)
@@ -188,12 +189,89 @@ function r3mBuildBird(){
  r3Root.add(g)
  r3mBird={g,wings}
 }
+// Fresnel qi-aura shell shader for textured weapon GLBs: hugs silhouette edges
+// and spikes in additive HDR space so r3post bloom wraps each weapon cleanly
+// without washing out carved jade, gold, iron or magma surface detail.
+function r3mAuraMat(pow,rim,base,inflate){
+ return new THREE.ShaderMaterial({
+  uniforms:{uPow:{value:pow},uRim:{value:rim},uBase:{value:base},uInf:{value:inflate}},
+  vertexShader:`uniform float uInf;
+varying vec3 vN;
+varying vec3 vV;
+varying vec3 vCol;
+void main(){
+ vec3 p=position+normal*uInf;
+ mat4 im=mat4(1.0);
+ #ifdef USE_INSTANCING
+  im=instanceMatrix;
+ #endif
+ vec4 mv=modelViewMatrix*im*vec4(p,1.0);
+ vN=normalize(mat3(modelViewMatrix)*mat3(im)*normal);
+ vV=normalize(-mv.xyz);
+ vCol=vec3(1.0);
+ #ifdef USE_INSTANCING_COLOR
+  vCol=instanceColor;
+ #endif
+ gl_Position=projectionMatrix*mv;
+}`,
+  fragmentShader:`uniform float uPow;
+uniform float uRim;
+uniform float uBase;
+varying vec3 vN;
+varying vec3 vV;
+varying vec3 vCol;
+void main(){
+ float ndv=clamp(abs(dot(normalize(vN),normalize(vV))),0.0,1.0);
+ float rim=pow(1.0-ndv,uPow);
+ gl_FragColor=vec4(vCol*(uBase+rim*uRim),1.0);
+}`,
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  toneMapped:false,fog:false,side:THREE.FrontSide
+ })
+}
+function r3mWepLoad(){
+ if(r3mWepState.requested||location.protocol==='file:'||!window.THREE?.GLTFLoader||
+   new URLSearchParams(location.search).get('weaponModels')==='classic')return
+ r3mWepState.requested=true
+ const loader=new THREE.GLTFLoader()
+ const env=(typeof r3rEnvFor==='function'&&typeof r3Renderer!=='undefined'&&r3Renderer)?r3rEnvFor(r3Renderer):null
+ const specs=[
+  {key:'glbSwordJ',file:'flying-sword-jade.glb?v=1',em:'#6ceeff',emK:.62,metalMax:.72,envK:1.3,pow:2.2,rim:.95,base:.03,inf:.004},
+  {key:'glbSwordG',file:'flying-sword-sovereign.glb?v=1',em:'#ffd870',emK:.68,metalMax:.78,envK:1.35,pow:2.1,rim:1.05,base:.03,inf:.004},
+  {key:'glbHamI',file:'meteor-hammer-iron.glb?v=1',em:'#4a6c94',emK:.16,metalMax:.82,envK:1.4,pow:2.35,rim:.95,base:.025,inf:.015},
+  {key:'glbHamS',file:'meteor-hammer-star.glb?v=1',em:'#ff9836',emK:2.1,metalMax:.82,envK:1.25,pow:2.0,rim:1.25,base:.07,inf:.016}
+ ]
+ for(const sp of specs){
+  loader.load('assets/weapons/'+sp.file,gltf=>{
+   if(!r3mD||!r3Root)return
+   let src=null
+   gltf.scene.traverse(n=>{if(!src&&n.isMesh)src=n})
+   if(!src||!src.geometry)return
+   const geo=src.geometry
+   const orig=Array.isArray(src.material)?src.material[0]:src.material
+   const mat=orig?orig.clone():new THREE.MeshStandardMaterial({color:'#ffffff'})
+   if(env){mat.envMap=env;mat.envMapIntensity=sp.envK}
+   if(typeof mat.metalness==='number')mat.metalness=Math.min(mat.metalness,sp.metalMax)
+   if(mat.emissive){
+    mat.emissive.set(sp.em)
+    mat.emissiveIntensity=sp.emK
+   }
+   mat.needsUpdate=true
+   const cast=!!(r3Gfx.shadows&&r3Gfx.quality!=='low')
+   const body=r3mMk(sp.key,geo,mat,6,1)
+   body.castShadow=cast
+   r3mMk(sp.key+'Aura',geo,r3mAuraMat(sp.pow,sp.rim,sp.base,sp.inf),6,3)
+   r3mWepState.mats[sp.key]=mat
+  },undefined,err=>console.warn('Weapon GLB fallback to procedural:',sp.file,err))
+ }
+}
 function r3mBuild(){
  r3mD=new THREE.Object3D();r3mD.rotation.order='YZX'
  r3mTmp=new THREE.Color();r3mWhite=new THREE.Color(1,1,1)
  const C=r3mC={}
  const cols={ink:'#101c21',jadeGlow:'#9fe7ff',goldGlow:'#ffd98a',jadeTassel:'#81ffe1',
-  chain:'#7d828b',iron:'#3c3f45',ironSp:'#cfd6de',fiery:'#4a1716',fierySp:'#ffe2a0',temp:'#5d6878',
+  chain:'#9098a6',chainHot:'#ffae52',iron:'#3c3f45',ironSp:'#cfd6de',fiery:'#4a1716',fierySp:'#ffe2a0',temp:'#5d6878',
+  tempTint:'#d4e6fa',ironAura:'#9ec4ee',tempAura:'#b2e0ff',fireAura:'#ff8428',
   fire1:'#ff7a2a',fire2:'#ffb347',steelTr:'#9fb0c4',tempBlade:'#e3e9f2',tempGlow:'#9fb0c4',knBlade:'#ecdfff',knGlow:'#c7a6ff',
   wind:'#c9d3e0',birdGlow:'#ffb347',birdTr:'#ff6a3d',birdHot:'#ffe9a0',
   clInk:'#2a1d4a',clInkD:'#120a22',clScarf:'#b9a2ff',clScarfD:'#9a6bff',clGlow:'#9d7bff',clGlowD:'#5a32a8',clEye:'#e6dbff',clEyeD:'#ffd36b',
@@ -201,6 +279,7 @@ function r3mBuild(){
  for(const k in cols)C[k]=new THREE.Color(cols[k])
  const basic=o=>new THREE.MeshBasicMaterial(Object.assign({toneMapped:false},o))
  const toon=o=>new THREE.MeshToonMaterial(Object.assign({gradientMap:r3Ramp()},o))
+ const env=(typeof r3rEnvFor==='function'&&typeof r3Renderer!=='undefined'&&r3Renderer)?r3rEnvFor(r3Renderer):null
  const inkM=basic({color:C.ink,side:THREE.BackSide,toneMapped:true})
  // flying swords
  const jade={edge:'#f3fdff',mid:'#aee9f7',guard:'#4f9ab0',grip:'#2c5a66'},gold={edge:'#fffbe8',mid:'#ffcd5b',guard:'#e0b04a',grip:'#064e53',jewel:'#61ffd5'}
@@ -227,8 +306,12 @@ function r3mBuild(){
   hot.push({geo:ring,color:'#ff8b22'},{geo:boss,color:'#ffe281'})
  }
  r3mMk('hot',r3mMerge(hot),basic({vertexColors:true}),2,1)
- const lk=new THREE.TorusGeometry(3.3,1.15,4,6);lk.scale(1.35,1,1)
- r3mMk('link',r3mMerge([{geo:lk}]),toon({}),150,1)
+ const lk=new THREE.TorusGeometry(3.4,1.15,8,16);lk.scale(1.42,1,.85)
+ const lkMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.36,metalness:.82,envMap:env,envMapIntensity:1.35,emissive:new THREE.Color('#345880'),emissiveIntensity:.28})
+ const lkHotMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.4,metalness:.72,envMap:env,envMapIntensity:1.2,emissive:new THREE.Color('#ff6a18'),emissiveIntensity:1.05})
+ r3mMk('link',lk,lkMat,150,1)
+ r3mMk('linkHot',lk,lkHotMat,150,1)
+ r3mWepLoad()
  // shadow clones: dark translucent body, violet rim hull, pale daggers, faint afterimage
  const cg=r3mCloneGeo()
  r3mMk('clone',cg,basic({vertexColors:true,transparent:true,opacity:.92,toneMapped:true}),6,2)
@@ -547,27 +630,38 @@ function r3mMantle(cl,h,fa,t,i){
 
 // ---------- the weapons ----------
 function r3mSwords(blades,gold,trs,dt,t){
- const C=r3mC,G=r3mG,body=gold?G.swordG:G.swordJ,ink=gold?G.swordInkG:G.swordInkJ,glow=gold?C.goldGlow:C.jadeGlow
- const len=gold?30:24,S=r3mSS,low=r3Gfx.quality==='low'
+ const C=r3mC,G=r3mG,glbBody=gold?G.glbSwordG:G.glbSwordJ,glbAura=gold?G.glbSwordGAura:G.glbSwordJAura
+ const body=gold?G.swordG:G.swordJ,ink=gold?G.swordInkG:G.swordInkJ,glow=gold?C.goldGlow:C.jadeGlow
+ const len=gold?30:24,S=r3mSS,low=r3Gfx.quality==='low',worldLen=gold?92:78
+ const mat=r3mWepState.mats[gold?'glbSwordG':'glbSwordJ']
+ if(mat&&mat.emissive)mat.emissiveIntensity=(gold?.68:.62)+.16*Math.sin(t*4.5)
  for(let i=0;i<blades.length&&i<trs.length;i++){
   const b=blades[i],lunge=b.mode?1:0,ca=Math.cos(b.a),sa=Math.sin(b.a)
   const h=lunge?31:37+3*Math.sin(t*3.1+i*2.1)
-  const roll=lunge?t*26+i:(gold?.21:.5)+.14*Math.sin(t*2.3+i*1.7),pitch=lunge?0:-.1
-  r3mAt(ink,b.x,h,b.y,b.a,roll,pitch,S,null)
-  r3mAt(body,b.x,h,b.y,b.a,roll,pitch,S,r3mWhite)
-  r3mShadow(b.x,b.y,b.a,len*S*.75,5.5)
-  r3mGlowAt(b.x+ca*6,h+3,b.y+sa*6,len*S*(lunge?3.4:2.6),glow,lunge?.5:gold?.145:.34)
+  const roll=lunge?t*24+i:(gold?.18:.24)+.12*Math.sin(t*2.3+i*1.7),pitch=lunge?0:-.08
+  if(glbBody){
+   r3mAt(glbBody,b.x,h,b.y,b.a,roll,pitch,worldLen,r3mWhite)
+   if(glbAura)r3mAt(glbAura,b.x,h,b.y,b.a,roll,pitch,worldLen,glow,lunge?1.25:(.68+.14*Math.sin(t*5.5+i*2.1)))
+  }else{
+   r3mAt(ink,b.x,h,b.y,b.a,roll,pitch,S,null)
+   r3mAt(body,b.x,h,b.y,b.a,roll,pitch,S,r3mWhite)
+  }
+  r3mShadow(b.x,b.y,b.a,glbBody?worldLen*.46:len*S*.75,6.5)
+  r3mGlowAt(b.x+ca*8,h+3,b.y+sa*8,len*S*(lunge?3.6:2.8),glow,lunge?.46:gold?.2:.24)
   const tr=trs[i]
   r3mTrPush(tr,b.x,b.y,h,dt)
   r3mTrDraw(tr,b.x,b.y,h-1,lunge?11:8,lunge?.6:.42,glow,lunge?1.5:1.7)
   if(!low)r3mTrDraw(tr,b.x,b.y,h-.5,lunge?3.4:2.4,lunge?.5:.28,r3mWhite,2.4)
   // silk tassel streaming from the pommel
-  const bx=b.x-ca*(len*.35+18)*S,bz=b.y-sa*(len*.35+18)*S
+  const pomOff=glbBody?worldLen*.44:(len*.35+18)*S
+  const tipOff=glbBody?worldLen*.54:len*S
+  const bx=b.x-ca*pomOff,bz=b.y-sa*pomOff
   if(gold){
    r3mPennant(bx,h,bz,ca,sa,lunge,t,i)
-   r3mStar(b.x+ca*len*S,h+1,b.y+sa*len*S,b.a,8+5*Math.sin(t*8+i*2),C.goldGlow)
+   r3mStar(b.x+ca*tipOff,h+1,b.y+sa*tipOff,b.a,(lunge?13:9)+4*Math.sin(t*8+i*2),C.goldGlow)
    continue
   }
+  r3mStar(b.x+ca*tipOff,h+1,b.y+sa*tipOff,b.a,(lunge?11:6.5)+2.5*Math.sin(t*7+i*2),C.jadeGlow)
   r3mS0()
   for(let j=0;j<5;j++){
    const off=Math.sin(t*9+j*1.25+i)*j*1.9
@@ -578,33 +672,56 @@ function r3mSwords(blades,gold,trs,dt,t){
  if(gold)r3mSovereign(72*p.area,t)
 }
 function r3mHammers(heads,fiery,ballCol,spikeCol,trs,dt,t){
- const C=r3mC,G=r3mG,low=r3Gfx.quality==='low'
+ const C=r3mC,G=r3mG,low=r3Gfx.quality==='low',isTemp=ballCol===C.temp
+ const glbHam=fiery?G.glbHamS:G.glbHamI,glbAura=fiery?G.glbHamSAura:G.glbHamIAura
+ const hamMat=r3mWepState.mats[fiery?'glbHamS':'glbHamI']
+ if(hamMat&&hamMat.emissive){
+  hamMat.emissiveIntensity=fiery?(2.1+.55*Math.sin(t*8.5)):(.16+.06*Math.sin(t*4.5))
+ }
  // the chains start in the hero model's right hand (r3hHand from r3heroes, refreshed this frame), else at chest height
  let sx=p.x,sz=p.y,sh=34
  if(typeof r3hHand!=='undefined'&&r3hHand.ok&&r3hHand.tick>=r3hTick-1){sx+=r3hHand.x;sz+=r3hHand.z;sh=Math.max(8,Math.min(90,r3hHand.h))}
  for(let i=0;i<heads.length&&i<trs.length;i++){
-  const hd=heads[i],R=hd.r,hy=Math.max(30,R+8)
-  // chain from the hero's hand to the head, sagging a little
+  const hd=heads[i],R=hd.r,hy=Math.max(30,R+8),lash=hd.mode?1:0
+  // chain from the hero's hand to the head (stopping cleanly at the shackle ring when GLB is active)
   const dx=hd.x-sx,dz=hd.y-sz,d=Math.hypot(dx,dz),ang=Math.atan2(dz,dx)
-  const n=Math.min(30,Math.floor(d/8.4)),slope=Math.atan2(hy-sh,d||1)
+  const chainLen=glbHam?Math.max(0,d-R*1.18):d
+  const ux=d>1e-4?dx/d:1,uz=d>1e-4?dz/d:0
+  const n=Math.min(30,Math.floor(chainLen/8.4)),slope=Math.atan2(hy-sh,d||1)
+  const lkPool=fiery?G.linkHot:G.link
   for(let j=0;j<n;j++){
    const f=(j+.6)/(n+.4)
-   r3mAt(G.link,sx+dx*f,sh+(hy-sh)*f-Math.sin(Math.PI*f)*6,sz+dz*f,ang,j%2?Math.PI/2:0,slope,1,fiery?(j%2?C.fire2:C.fiery):C.chain)
+   const lx=sx+ux*chainLen*f,lz=sz+uz*chainLen*f
+   r3mAt(lkPool,lx,sh+(hy-sh)*f-Math.sin(Math.PI*f)*6,lz,ang,j%2?Math.PI/2:0,slope,1,fiery?(j%2?C.chainHot:C.fire1):(isTemp?C.tempTint:C.chain))
   }
-  const spin=-hd.a*2.2
-  r3mD.rotation.set(.35,spin,.2);r3mD.position.set(hd.x,hy,hd.y);r3mD.scale.set(R,R,R)
-  r3mPut(G.hamInk,null);r3mPut(G.hamBall,ballCol);r3mPut(G.hamSpike,spikeCol)
-  if(fiery)r3mPut(G.hot,r3mWhite)
-  r3mShadow(hd.x,hd.y,0,R*.95,R*.95)
+  if(glbHam){
+   const hs=R*1.08,roll=-hd.a*2.1+i*1.7
+   r3mD.rotation.set(roll,-ang,slope);r3mD.position.set(hd.x,hy,hd.y);r3mD.scale.set(hs,hs,hs)
+   r3mPut(glbHam,isTemp?C.tempTint:r3mWhite)
+   if(glbAura){
+    const auraCol=fiery?C.fireAura:(isTemp?C.tempAura:C.ironAura)
+    const auraK=fiery?(lash?1.45:(.95+.22*Math.sin(t*11+i))):(lash?1.15:((isTemp?.72:.52)+.12*Math.sin(t*6+i)))
+    r3mPut(glbAura,auraCol,auraK)
+   }
+  }else{
+   const spin=-hd.a*2.2
+   r3mD.rotation.set(.35,spin,.2);r3mD.position.set(hd.x,hy,hd.y);r3mD.scale.set(R,R,R)
+   r3mPut(G.hamInk,null);r3mPut(G.hamBall,ballCol);r3mPut(G.hamSpike,spikeCol)
+   if(fiery)r3mPut(G.hot,r3mWhite)
+  }
+  r3mShadow(hd.x,hd.y,0,R*1.05,R*1.05)
   const tr=trs[i]
   r3mTrPush(tr,hd.x,hd.y,hy,dt)
   if(fiery){
    r3mComet(hd,hy,t,tr)
    r3mTrDraw(tr,hd.x,hd.y,hy,R*1.5,.42,C.fire1,1.7)
    if(!low)r3mTrDraw(tr,hd.x,hd.y,hy+1,R*.5,.3,C.fierySp,2.6)
-   r3mGlowAt(hd.x,hy+4,hd.y,R*3.7,C.fire2,.19+.05*Math.sin(t*31+i))
+   r3mGlowAt(hd.x,hy+4,hd.y,R*(lash?4.4:3.9),C.fire2,(lash?.34:.24)+.06*Math.sin(t*31+i))
    for(let k=2;k<tr.n&&k<9;k+=3)r3mGlowAt(tr.x[k],tr.h[k]+3+k,tr.z[k],R*(2.4-k*.2),C.fire1,.26-k*.025)
-  }else r3mTrDraw(tr,hd.x,hd.y,hy,R*1.3,.22,C.steelTr,1.5)
+  }else{
+   r3mTrDraw(tr,hd.x,hd.y,hy,R*1.3,lash?.42:.28,isTemp?C.tempAura:C.steelTr,1.5)
+   r3mGlowAt(hd.x,hy+3,hd.y,R*(lash?3.4:2.7),isTemp?C.tempAura:C.ironAura,(lash?.36:isTemp?.24:.18)+.04*Math.sin(t*14+i))
+  }
  }
 }
 function r3mBladeRing(spin,n,r,col,glow,t,squall=false){
@@ -714,7 +831,7 @@ function r3mFrame(dt,t){
 function r3mBegin(){
  if(!r3mD)return
  const cast=!!(r3Gfx.shadows&&r3Gfx.quality!=='low')
- for(const k of ['swordJ','swordG','knife','hamBall','hamSpike','clone'])r3mG[k].mesh.castShadow=cast
+ for(const k of ['swordJ','swordG','knife','hamBall','hamSpike','clone','glbSwordJ','glbSwordG','glbHamI','glbHamS'])if(r3mG[k])r3mG[k].mesh.castShadow=cast
  for(const k in r3mTr)for(const tr of r3mTr[k])tr.n=0
  r3mRibN=0;r3mFlush()
  r3mBird.g.visible=false
