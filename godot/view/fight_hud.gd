@@ -15,6 +15,16 @@ signal restart_clicked
 signal menu_clicked
 
 const NOTE_SECS: float = 3.5
+## A level-up card: its width, its least and most height, the space inside its border (left+right, top+bottom),
+## the gap between its lines, and its description's text size (CARD_DESC_SMALL when the text is long).
+const CARD_W: float = 262.0
+const CARD_H: float = 250.0
+const CARD_MAX_H: float = 380.0
+const CARD_PAD_X: float = 36.0
+const CARD_PAD_Y: float = 34.0
+const CARD_SEP: int = 10
+const CARD_DESC: int = 15
+const CARD_DESC_SMALL: int = 13
 
 var root: Control
 var hp_fill: Control
@@ -136,7 +146,7 @@ func _init() -> void:
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	peril_label = _label(tc, "", 13)
 	peril_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	peril_label.modulate = Color(1.0, 0.6, 0.5)
+	_tint(peril_label, Color(1.0, 0.6, 0.5))
 	kills_label = _label(tc, "", 16)
 	kills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next_label = _label(tc, "", 14)
@@ -268,12 +278,20 @@ func _kicker(parent: Control) -> Label:
 
 
 ## The gold rule under a title.
+## Gives a label its text colour (the theme's colour otherwise; modulate would multiply the theme's cream). Only when
+## it changes, so the per-frame update does not restyle the label.
+static func _tint(l: Label, c: Color) -> void:
+	if l.has_theme_color_override("font_color") and l.get_theme_color("font_color") == c:
+		return
+	l.add_theme_color_override("font_color", c)
+
+
 func _rule(parent: Control, w: float) -> void:
 	var r: TextureRect = TextureRect.new()
 	r.texture = GameTheme.rule_texture()
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.custom_minimum_size = Vector2(w, 1.0)
+	r.custom_minimum_size = Vector2(w, GameTheme.rule_height())
 	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if w > 0.0 else Control.SIZE_FILL
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(r)
@@ -320,7 +338,7 @@ func _build_cards() -> void:
 		var b: Button = Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.theme_type_variation = "CardButton"
-		b.custom_minimum_size = Vector2(262.0, 250.0)
+		b.custom_minimum_size = Vector2(CARD_W, CARD_H)
 		# Its own boxes, so its border can take the card's colour (show_cards; not per frame).
 		var normal: StyleBoxFlat = GameTheme.box("card").duplicate() as StyleBoxFlat
 		var hover: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
@@ -335,7 +353,7 @@ func _build_cards() -> void:
 		v.offset_right = -18.0
 		v.offset_top = 18.0
 		v.offset_bottom = -16.0
-		v.add_theme_constant_override("separation", 10)
+		v.add_theme_constant_override("separation", CARD_SEP)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
 		var k: Label = _label(v, "", 12)
@@ -347,7 +365,7 @@ func _build_cards() -> void:
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_rule(v, 120.0)
-		var d: Label = _label(v, "", 15)
+		var d: Label = _label(v, "", CARD_DESC)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		d.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -492,7 +510,7 @@ func note(text: String, c: Color = Color(1.0, 0.95, 0.8)) -> void:
 	if text == "":
 		return
 	var l: Label = _label(notes_box, text, 18)
-	l.modulate = c
+	_tint(l, c)
 	_notes.append(l)
 	_note_t.append(NOTE_SECS)
 	while _notes.size() > 6:
@@ -670,6 +688,7 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 		hover.border_color = col
 		hover.bg_color = card_box.bg_color.lerp(col, 0.14)
 		card_descs[i].text = str(t["desc"])
+	fit_cards()
 	var blessing: bool = not h.hand.is_empty() and ["blessing", "ascent", "gift"].has(str(h.hand[0].get("kind", "")))
 	# A rest after a floor offers the descent too (not the rest before floor 1).
 	descend_button.visible = kind == "gift" and f.asc != null and f.asc.phase == "rest" and not f.asc.first_rest
@@ -679,6 +698,48 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 	banish_button.disabled = (h.banishes <= 0 or blessing) and not banishing
 	cards_hint.text = ("Banishing: press 1-%d (or click) on the card to remove for this run" % h.hand.size()) if banishing \
 			else "Press 1-%d or click a card" % h.hand.size()
+
+
+## Makes the shown cards tall enough for their text, all the same height (CARD_H to CARD_MAX_H): a long description
+## is set smaller, and past that shows the lines that fit, so no card's text runs under the Reroll row.
+func fit_cards() -> void:
+	var tallest: float = CARD_H
+	for i: int in card_buttons.size():
+		if not card_buttons[i].visible:
+			continue
+		var d: Label = card_descs[i]
+		d.add_theme_font_size_override("font_size", CARD_DESC)
+		d.max_lines_visible = -1
+		var h: float = card_height(i)
+		if h > CARD_MAX_H:
+			d.add_theme_font_size_override("font_size", CARD_DESC_SMALL)
+			h = card_height(i)
+		if h > CARD_MAX_H:
+			var gap: float = float(d.get_theme_constant("line_spacing"))
+			var room: float = CARD_MAX_H - (h - text_height(d, d.text, CARD_W - CARD_PAD_X)) - 2.0
+			var one: float = d.get_theme_font("font").get_height(CARD_DESC_SMALL)
+			d.max_lines_visible = maxi(1, int((room + gap) / (one + gap)))
+			h = CARD_MAX_H
+		tallest = maxf(tallest, h)
+	for b: Button in card_buttons:
+		b.custom_minimum_size = Vector2(CARD_W, tallest)
+
+
+## The height card i's text needs: its kind, name, rule and description with the gaps and the space inside.
+func card_height(i: int) -> float:
+	var w: float = CARD_W - CARD_PAD_X
+	return CARD_PAD_Y + text_height(card_kinds[i], "X", w) + text_height(card_names[i], card_names[i].text, w) \
+			+ GameTheme.rule_height() + text_height(card_descs[i], card_descs[i].text, w) + float(3 * CARD_SEP)
+
+
+## How tall label l draws text wrapped at width w (its font, size and line spacing).
+static func text_height(l: Label, text: String, w: float) -> float:
+	var f: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var one: float = f.get_height(fs)
+	var sz: Vector2 = f.get_multiline_string_size(text if text != "" else "X", HORIZONTAL_ALIGNMENT_LEFT, w, fs)
+	var lines: float = maxf(1.0, roundf(sz.y / maxf(1.0, one)))
+	return lines * one + (lines - 1.0) * float(l.get_theme_constant("line_spacing")) + 2.0
 
 
 func hide_cards() -> void:
@@ -758,7 +819,7 @@ func update(f: Fight, real_dt: float) -> void:
 	var c: Dictionary = FightText.clock(f)
 	time_label.text = str(c["timer"])
 	wave_label.text = str(c["wave"])
-	wave_label.modulate = Color(1.0, 0.55, 0.45) if c["final"] == true else Color(0.92, 0.88, 0.75)
+	_tint(wave_label, Color(1.0, 0.55, 0.45) if c["final"] == true else Color(0.92, 0.88, 0.75))
 	peril_label.text = "TRIBULATION %d" % f.peril if f.peril > 0 else ""
 	kills_label.text = "%d slain" % f.kills
 	var until: float = f.master_at() - f.time()
@@ -789,7 +850,7 @@ func update(f: Fight, real_dt: float) -> void:
 		else:
 			banner_title.text = s.text if s.text != "" else str(s.def.get("name", s.id))
 			banner_desc.text = s.desc if s.desc != "" else str(s.def.get("desc", ""))
-		banner_title.modulate = col if not warn else Color(1.0, 0.7, 0.35)
+		_tint(banner_title, col if not warn else Color(1.0, 0.7, 0.35))
 		banner_fill.color = col
 		banner_fill.size = Vector2(440.0 * clampf(s.t / maxf(s.len, 0.001), 0.0, 1.0), 6.0)
 	moon_tint.visible = f.moon

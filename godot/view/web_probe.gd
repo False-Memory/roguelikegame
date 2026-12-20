@@ -3,7 +3,10 @@ extends Node
 ## Numbers for the headless browser check (tests/godot/web-check.cjs), only in a web build opened with ?probe in
 ## its address. It prints to the browser console: WEBPROBE once at start (with which characters the default font
 ## can draw), WEBSTATE at each change of GameMain's state, WEBSLOW for a frame over 0.25 s, and every 5 s a WEBSTAT line: frame time and the time
-## spent in fight steps over those 5 s. It reads GameMain and its FightDriver and changes nothing.
+## spent in fight steps over those 5 s. Its watching reads GameMain and its FightDriver and changes nothing; the
+## commands the check and the screenshot script send (window.swornProbe, _call) act as a player would: they press
+## the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run does, which banks
+## the run and writes the save.
 
 const EVERY_US: int = 5000000
 ## A frame longer than this is printed on its own (WEBSLOW).
@@ -96,7 +99,8 @@ func _call(args: Array) -> void:
 				l.open_page(cmd.substr(5))
 			elif cmd.begins_with("press:"):
 				var b: Button = l.find_button(cmd.substr(6))
-				if b != null:
+				# As a click: a disabled button does nothing.
+				if b != null and not b.disabled:
 					b.pressed.emit()
 	print("WEBCALL %s dialog=%s title=%s" % [cmd, l.dialog_open(), l.dialog_title.text])
 

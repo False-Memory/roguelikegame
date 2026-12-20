@@ -22,6 +22,10 @@ const FLASH_S: float = 2.6
 ## holds the dialog's frame, title and buttons).
 const DIALOG_W: float = 600.0
 const DIALOG_TEXT_MAX_H: float = 450.0
+## The top bar's width: the fixed 1280 view less the frame's 18 px sides.
+const TOP_W: float = 1244.0
+## The narrowest the title gets when the purse and the rank need the room.
+const BRAND_MIN_W: float = 120.0
 ## The palette's gold, mute, danger and jade (data/view/theme.json; GameTheme), as constants for the pages' code.
 const GOLD: Color = Color(0.87058824, 0.7254902, 0.47058824)
 const DIM: Color = Color(0.6627451, 0.7411765, 0.70980394)
@@ -56,6 +60,9 @@ var jade_label: Label
 var stones_label: Label
 var shards_label: Label
 var rank_button: Button
+var top_bar: HBoxContainer
+var brand_label: Label
+var help_button: Button
 ## page id -> its nav button
 var nav_buttons: Dictionary = {}
 var flash_label: Label
@@ -76,6 +83,15 @@ var dialog_extra: VBoxContainer
 var dialog_scroll: ScrollContainer
 ## Whether the dialog's height is to be fitted again at the next frame (a page adds to dialog_extra after opening).
 var _fit_dialog: bool = false
+## The dialog button given the focus last (dialog_focus(), or the pressed button found again after a redraw).
+var dialog_focused: Button = null
+## The button pressed last (any of the lobby's): a dialog drawn again finds it again by its text and tooltip.
+var _pressed: Button = null
+## A dialog drawn again while open (hall.js "again"): [text, tooltip, nth] of the button in its extras that was
+## pressed, found and focused at the next frame once the page has added the extras; [] for none.
+var _again_key: Array = []
+## The scroll position a dialog drawn again keeps; -1 for none.
+var _again_scroll: int = -1
 
 # ---- what the pages remember between builds (hall.js hallUi) ----
 ## The item open in the Armory (its id), 0 for none.
@@ -138,6 +154,11 @@ func _init() -> void:
 	set_account({})
 
 
+## In the tree the bar's boxes take their theme variations (pill, chip): fit the title to those widths.
+func _ready() -> void:
+	_fit_top()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_free_trash()
@@ -157,6 +178,7 @@ func _process(delta: float) -> void:
 	if _fit_dialog:
 		_fit_dialog = false
 		fit_dialog()
+		_dialog_again()
 	if _flash_t > 0.0:
 		_flash_t -= delta
 		if _flash_t <= 0.0:
@@ -165,8 +187,13 @@ func _process(delta: float) -> void:
 
 func _build_top(frame: VBoxContainer) -> void:
 	var top: HBoxContainer = row(frame, 8)
+	top_bar = top
 	var brand: Label = label(top, "山 Sworn to the End 生死与共 · Sect Hall", 22)
 	brand.theme_type_variation = "TitleLabel"
+	# The title gives way (ends in "…") when a long rank and a large purse need the room (_fit_top).
+	brand.clip_text = true
+	brand.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	brand_label = brand
 	flash_label = label(top, "", 16, GameTheme.color("gold2"))
 	flash_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -180,6 +207,7 @@ func _build_top(frame: VBoxContainer) -> void:
 	q.theme_type_variation = "ChipButton"
 	q.custom_minimum_size = Vector2(34.0, 0.0)
 	q.tooltip_text = "How to play"
+	help_button = q
 	var nav: HBoxContainer = row(frame, 2)
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
@@ -272,7 +300,7 @@ func rule(parent: Control, short: bool) -> TextureRect:
 	r.texture = GameTheme.rule_texture()
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.custom_minimum_size = Vector2(240.0 if short else 0.0, 1.0)
+	r.custom_minimum_size = Vector2(240.0 if short else 0.0, GameTheme.rule_height())
 	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if short else Control.SIZE_FILL
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(r)
@@ -341,6 +369,7 @@ func button(parent: Control, text: String, on_press: Callable, focus: bool = tru
 	b.focus_mode = Control.FOCUS_ALL if focus else Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 16)
 	b.disabled = disabled
+	b.pressed.connect(func() -> void: _pressed = b)
 	b.pressed.connect(on_press)
 	parent.add_child(b)
 	return b
@@ -385,8 +414,14 @@ func flash(text: String) -> void:
 ## hall.js hallDialog: actions is a list of [label, Callable or null, style, disabled?], style being "primary",
 ## "danger", "ghost" or "" as the JavaScript game's button classes (the older [label, Callable or null, disabled?]
 ## is still read). Each button closes the dialog and then runs its action. As in hall.js, the first enabled ghost
-## button gets the focus, else the first enabled one, so Enter never confirms something destructive.
+## button gets the focus, else the first enabled one, so Enter never confirms something destructive. Called again
+## while open (a page drawing its own dialog again after a press inside it, as the Vows' - and +), the dialog keeps
+## its height, its scroll and the focus on the pressed button.
 func open_dialog(kicker: String, title: String, text: String, actions: Array) -> void:
+	var again: bool = dialog.visible
+	var old_h: float = dialog_scroll.custom_minimum_size.y
+	_again_key = _button_key(_pressed) if again else []
+	_again_scroll = dialog_scroll.scroll_vertical if again else -1
 	for b: Button in dialog_buttons:
 		dialog_row.remove_child(b)
 		_trash.append(b)
@@ -413,10 +448,57 @@ func open_dialog(kicker: String, title: String, text: String, actions: Array) ->
 	dialog.visible = true
 	fit_dialog()
 	_fit_dialog = true
-	dialog_scroll.scroll_vertical = 0
-	var first: Button = dialog_focus()
-	if first != null and first.is_inside_tree():
-		first.grab_focus()
+	if again:
+		# The page adds its extras after this: keep the old height until the next frame fits it, so the dialog does
+		# not shrink for one frame and grow back.
+		dialog_scroll.custom_minimum_size.y = maxf(dialog_scroll.custom_minimum_size.y, old_h)
+		dialog_scroll.scroll_vertical = _again_scroll
+	else:
+		dialog_scroll.scroll_vertical = 0
+	if _again_key.is_empty():
+		_focus_dialog(dialog_focus())
+
+
+## The next frame of a dialog drawn again: the scroll it had, and the focus on the pressed button found again (or,
+## when it is gone or turned off, where a new dialog puts it).
+func _dialog_again() -> void:
+	if _again_scroll >= 0:
+		dialog_scroll.scroll_vertical = _again_scroll
+		_again_scroll = -1
+	if _again_key.is_empty():
+		return
+	var key: Array = _again_key
+	_again_key = []
+	var found: Button = null
+	var nth: int = 0
+	for n: Node in dialog_extra.find_children("*", "Button", true, false):
+		var b: Button = n
+		if b.text == key[0] and b.tooltip_text == key[1]:
+			if nth == key[2]:
+				found = b
+				break
+			nth += 1
+	_focus_dialog(found if found != null and not found.disabled else dialog_focus())
+
+
+## [text, tooltip, nth] of a button in the dialog's extras (nth among those with the same text and tooltip), or [].
+func _button_key(b: Button) -> Array:
+	if b == null or not is_instance_valid(b) or not dialog_extra.is_ancestor_of(b):
+		return []
+	var nth: int = 0
+	for n: Node in dialog_extra.find_children("*", "Button", true, false):
+		if n == b:
+			return [b.text, b.tooltip_text, nth]
+		var o: Button = n
+		if o.text == b.text and o.tooltip_text == b.tooltip_text:
+			nth += 1
+	return []
+
+
+func _focus_dialog(b: Button) -> void:
+	dialog_focused = b
+	if b != null and b.is_inside_tree():
+		b.grab_focus()
 
 
 ## The dialog button that takes the focus: the first enabled ghost button, else the first enabled one, or null.
@@ -645,6 +727,38 @@ func refresh() -> void:
 			LobbySaves.build(self, body)
 
 
+## Gives the title the width the rest of the top bar leaves within TOP_W (its whole text when it fits), so a long
+## rank and a large purse never push the help button off the screen.
+func _fit_top() -> void:
+	var others: float = 0.0
+	var n: int = 0
+	for c: Node in top_bar.get_children():
+		var ctl: Control = c as Control
+		if ctl == null or not ctl.visible:
+			continue
+		n += 1
+		if ctl != brand_label:
+			others += min_width(ctl)
+	others += float(maxi(0, n - 1) * top_bar.get_theme_constant("separation"))
+	var f: Font = brand_label.get_theme_font("font")
+	var whole: float = ceilf(f.get_string_size(brand_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			brand_label.get_theme_font_size("font_size")).x) + 2.0
+	brand_label.custom_minimum_size.x = clampf(TOP_W - others, BRAND_MIN_W, whole)
+
+
+## The least width c needs for its text now. Measured afresh: a Control's own cached least size is only brought up
+## to date inside the tree, and the bar is first filled before the lobby is added to it.
+static func min_width(c: Control) -> float:
+	var w: float = c.get_minimum_size().x
+	if c is PanelContainer:
+		var inner: float = 0.0
+		for k: Node in c.get_children():
+			if k is Control and (k as Control).visible:
+				inner = maxf(inner, min_width(k as Control))
+		w = c.get_theme_stylebox("panel").get_minimum_size().x + inner
+	return maxf(w, c.custom_minimum_size.x)
+
+
 func _top_bar() -> void:
 	var empty: bool = account.is_empty()
 	jade_label.text = "◆ %s Jade" % LobbyText.num(AccountNum.f(account.get("jade", 0.0)))
@@ -653,6 +767,7 @@ func _top_bar() -> void:
 	shards_label.text = "%s %s shards" % [LobbyText.num(AccountNum.f(AccountNum.at(ah, "shards"))), TestAccount.hero_name(hero)]
 	var rank: int = AccountProgress.rank_index(account) if not empty else 0
 	rank_button.text = "★ " + LobbyText.realm_name(rank)
+	_fit_top()
 	var badges: Dictionary = {} if empty else badges()
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]

@@ -13,15 +13,18 @@ const BOX_TYPE: String = "GameBox"
 
 static var _theme: Theme = null
 static var _data: Dictionary = {}
+static var _read: bool = false
 static var _palette: Dictionary = {}
 static var _installed: bool = false
 static var _rule: Texture2D = null
 static var _backdrop: Texture2D = null
 
 
-## The data as read (an empty Dictionary when the file is missing or broken).
+## The data as read, once (an empty Dictionary when the file is missing or broken: Godot's own look then, and the
+## error is told once).
 static func data() -> Dictionary:
-	if _data.is_empty():
+	if not _read:
+		_read = true
 		var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(PATH))
 		if p.ok and p.value is Dictionary:
 			_data = p.value
@@ -33,7 +36,7 @@ static func data() -> Dictionary:
 ## A colour: a palette name, or #rrggbb / #rrggbbaa.
 static func color(name: String) -> Color:
 	if _palette.is_empty():
-		_palette = data().get("palette", {})
+		_palette = _dict(data().get("palette", null))
 	var v: String = str(_palette.get(name, name))
 	return Color.html(v) if Color.html_is_valid(v) else Color.MAGENTA
 
@@ -60,7 +63,7 @@ static func box(name: String) -> StyleBox:
 
 ## The font a setting names ("heading", "body"): null for Godot's default font.
 static func font(which: String) -> Font:
-	var path: String = str((data().get("fonts", {}) as Dictionary).get(which, ""))
+	var path: String = str(_dict(data().get("fonts", null)).get(which, ""))
 	if path == "":
 		return null
 	return load(path) as Font
@@ -69,7 +72,7 @@ static func font(which: String) -> Font:
 ## The gold rule under a heading: a line that fades out at both ends.
 static func rule_texture() -> Texture2D:
 	if _rule == null:
-		var r: Dictionary = data().get("rule", {})
+		var r: Dictionary = _dict(data().get("rule", null))
 		var c: Color = color(str(r.get("color", "gold")))
 		var g: Gradient = Gradient.new()
 		g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
@@ -82,10 +85,16 @@ static func rule_texture() -> Texture2D:
 	return _rule
 
 
+## How thick the rule is drawn, in pixels (the data's rule.height, 1 when not given).
+static func rule_height() -> float:
+	var r: Dictionary = _dict(data().get("rule", null))
+	return maxf(1.0, AccountNum.f(r.get("height", 1.0)))
+
+
 ## The menus' background: a soft glow in the middle fading to the edges.
 static func backdrop_texture() -> Texture2D:
 	if _backdrop == null:
-		var b: Dictionary = data().get("backdrop", {})
+		var b: Dictionary = _dict(data().get("backdrop", null))
 		var g: Gradient = Gradient.new()
 		g.offsets = PackedFloat32Array([0.0, 1.0])
 		g.colors = PackedColorArray([color(str(b.get("centre", "panel"))), color(str(b.get("edge", "ink")))])
@@ -108,30 +117,30 @@ static func _build() -> Theme:
 	var body: Font = font("body")
 	if body != null:
 		t.default_font = body
-	var styles: Dictionary = d.get("styles", {})
+	var styles: Dictionary = _dict(d.get("styles", null))
 	var made: Dictionary = {}
 	for name: Variant in styles:
 		var sb: StyleBoxFlat = _style(styles, str(name), 0)
 		made[name] = sb
 		t.set_stylebox(str(name), BOX_TYPE, sb)
-	var types: Dictionary = d.get("types", {})
+	var types: Dictionary = _dict(d.get("types", null))
 	for tn: Variant in types:
 		var type_name: String = str(tn)
-		var spec: Dictionary = types[tn]
+		var spec: Dictionary = _dict(types[tn])
 		var base: String = str(spec.get("base", ""))
 		if base != "":
 			t.set_type_variation(type_name, base)
-		var sbs: Dictionary = spec.get("styles", {})
+		var sbs: Dictionary = _dict(spec.get("styles", null))
 		for item: Variant in sbs:
 			var sb: Variant = made.get(str(sbs[item]), null)
 			if sb is StyleBox:
 				t.set_stylebox(str(item), type_name, sb as StyleBox)
 			else:
 				push_error("GameTheme: %s uses an unknown style %s" % [type_name, sbs[item]])
-		var cs: Dictionary = spec.get("colors", {})
+		var cs: Dictionary = _dict(spec.get("colors", null))
 		for item: Variant in cs:
 			t.set_color(str(item), type_name, color(str(cs[item])))
-		var ks: Dictionary = spec.get("constants", {})
+		var ks: Dictionary = _dict(spec.get("constants", null))
 		for item: Variant in ks:
 			t.set_constant(str(item), type_name, int(AccountNum.f(ks[item])))
 		var f: Font = font(str(spec.get("font", "")))
@@ -149,7 +158,7 @@ static func _build() -> Theme:
 
 ## One style of the data as a StyleBoxFlat, starting from the style it is "like".
 static func _style(styles: Dictionary, name: String, depth: int) -> StyleBoxFlat:
-	var s: Dictionary = styles.get(name, {})
+	var s: Dictionary = _dict(styles.get(name, null))
 	var sb: StyleBoxFlat
 	var like: String = str(s.get("like", ""))
 	if like != "" and depth < 8:
@@ -167,26 +176,26 @@ static func _style(styles: Dictionary, name: String, depth: int) -> StyleBoxFlat
 	if s.has("width"):
 		sb.set_border_width_all(_i(s["width"]))
 	if s.has("sides"):
-		var sd: Array = s["sides"]
-		sb.border_width_left = _i(sd[0])
-		sb.border_width_top = _i(sd[1])
-		sb.border_width_right = _i(sd[2])
-		sb.border_width_bottom = _i(sd[3])
+		var sd: Array[float] = _four(s["sides"])
+		sb.border_width_left = int(sd[0])
+		sb.border_width_top = int(sd[1])
+		sb.border_width_right = int(sd[2])
+		sb.border_width_bottom = int(sd[3])
 	if s.has("radius"):
 		sb.set_corner_radius_all(_i(s["radius"]))
 	if s.has("pad"):
-		var p: Array = s["pad"]
-		sb.content_margin_left = AccountNum.f(p[0])
-		sb.content_margin_top = AccountNum.f(p[1])
-		sb.content_margin_right = AccountNum.f(p[2])
-		sb.content_margin_bottom = AccountNum.f(p[3])
+		var p: Array[float] = _four(s["pad"])
+		sb.content_margin_left = p[0]
+		sb.content_margin_top = p[1]
+		sb.content_margin_right = p[2]
+		sb.content_margin_bottom = p[3]
 	if s.has("shadow"):
 		sb.shadow_color = color(str(s["shadow"]))
 	if s.has("shadow_size"):
 		sb.shadow_size = _i(s["shadow_size"])
 	if s.has("shadow_offset"):
-		var o: Array = s["shadow_offset"]
-		sb.shadow_offset = Vector2(AccountNum.f(o[0]), AccountNum.f(o[1]))
+		var o: Array[float] = _four(s["shadow_offset"])
+		sb.shadow_offset = Vector2(o[0], o[1])
 	if s.has("expand"):
 		sb.set_expand_margin_all(AccountNum.f(s["expand"]))
 	return sb
@@ -194,3 +203,30 @@ static func _style(styles: Dictionary, name: String, depth: int) -> StyleBoxFlat
 
 static func _i(v: Variant) -> int:
 	return int(AccountNum.f(v))
+
+
+## v when it is a Dictionary, else an empty one (a broken entry in the data falls back to Godot's look).
+static func _dict(v: Variant) -> Dictionary:
+	return v if v is Dictionary else {}
+
+
+## Four numbers [left, top, right, bottom] from v, so a short or broken list in the data does not stop the build:
+## one number is all four; [x, y] is left-right and top-bottom (for a shadow offset, x and y); [a, b, c] is top,
+## left-right, bottom as in CSS; values that are not numbers are 0.
+static func _four(v: Variant) -> Array[float]:
+	var a: Array[float] = []
+	if v is Array:
+		for x: Variant in v:
+			a.append(AccountNum.f(x) if (x is float or x is int) else 0.0)
+	elif v is float or v is int:
+		a.append(AccountNum.f(v))
+	match a.size():
+		0:
+			return [0.0, 0.0, 0.0, 0.0]
+		1:
+			return [a[0], a[0], a[0], a[0]]
+		2:
+			return [a[0], a[1], a[0], a[1]]
+		3:
+			return [a[1], a[0], a[1], a[2]]
+	return [a[0], a[1], a[2], a[3]]

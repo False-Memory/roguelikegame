@@ -354,7 +354,7 @@ static func undo_dialog(l: Lobby) -> void:
 	r.account = SaveClean.new().read(text).account
 	r.saved = AccountNum.f(AccountNum.at(r.account.get("sav", null), "at"))
 	l.open_dialog("Save", "Undo the last load?", compare_text(l, r, "Before the load") + "\n\nThis puts back the progress you had before you loaded a save.",
-			[["Undo", func() -> void: undo(l)], ["Cancel", null, "ghost"]])
+			[["Undo", func() -> void: undo(l), "primary"], ["Cancel", null, "ghost"]])
 
 
 static func undo(l: Lobby) -> void:
