@@ -3,7 +3,8 @@ extends RefCounted
 ## The heroes' weapons firing (the JavaScript game's artKits and their helpers in src/weapons/arts.js): each held
 ## weapon's kit once a step, then the weapon shots, then the ground zones, then the delayed strikes. Static, with the
 ## Fight passed in (like FoeAi), so nothing here holds the fight. Every weapon takes its owner hero.
-## Numbers are in data/fight/weapons.json. So far the seven signature weapons; the rest come in later slices.
+## Numbers are in data/fight/weapons.json. The seven signature weapons are here; the eleven any hero may take are in
+## ArmsCommon (arms_common.gd).
 ##
 ## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burn is put on the foe (StatusList) but its
 ## damage comes with the statuses slice; Assassin's Mark is the only passive read here; Shadow Clone echoes,
@@ -17,7 +18,7 @@ extends RefCounted
 enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO }
 enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET }
 enum OnTick { NONE, INK_BURST }
-enum Later { STAFF_WHEEL, QIN_RING }
+enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY }
 
 ## Pierces every foe.
 const ALL: int = 1 << 30
@@ -71,12 +72,16 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 		"ringdao":
 			_ringdao(f, h, w, lv, awake)
 		_:
-			return false
+			return ArmsCommon.kit(f, h, id, w, lv, awake)
 	return true
 
 
 ## Wind Step's weapon moves: the Nine-Ring Broadsword cuts along the path; Lu Mo at three stars lays a heavy stroke.
 static func on_dash(f: Fight, h: FightHero) -> void:
+	if h.armory.weapons.has("shade") and h.ws.has("shade"):
+		var sw: WeaponState = h.ws["shade"]
+		var slv: int = h.armory.weapons["shade"]
+		ArmsCommon.shade_volley(f, h, sw, slv, h.armory.awake.has("shade"))
 	if h.armory.weapons.has("ringdao"):
 		_ring_dash(f, h)
 	if h.armory.weapons.has("brush") and h.index == 5 and h.stars >= 3:
@@ -94,9 +99,11 @@ static func _sh(f: Fight, key: String) -> float:
 	return _n(f, "shared", key)
 
 
-## The level multiplier most weapons share (steps in weapons.json).
-static func _step_mul(f: Fight, lv: int) -> float:
-	var g: Dictionary = f.data.weapons.get("shared", {})
+## The level multiplier: the weapon's own steps in weapons.json, else the steps most weapons share.
+static func _step_mul(f: Fight, lv: int, id: String = "") -> float:
+	var g: Dictionary = f.data.weapons.get(id, {})
+	if not g.has("steps"):
+		g = f.data.weapons.get("shared", {})
 	var steps: Array = g.get("steps", [])
 	var v: float = steps[clampi(lv, 0, steps.size() - 1)]
 	return v
@@ -329,12 +336,17 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 			if not s.back:
 				s.r += s.grow * f.dt
 			_returning(f, s, h)
-	if s.life <= 0.0:
+	if s.life <= 0.0 and not s.lob:
 		return
 	s.vx = DetMathV8.cos_v8(s.a) * s.v
 	s.vy = DetMathV8.sin_v8(s.a) * s.v
 	s.x += s.vx * f.dt
 	s.y += s.vy * f.dt
+	if s.lob:
+		# A lob touches nothing on the way and lands when its flight time runs out.
+		if s.life <= 0.0:
+			ArmsCommon.land(f, h, s)
+		return
 	for e: Foe in f.foes:
 		if not (e.hp > 0.0) or e.dead:
 			continue
@@ -344,6 +356,10 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 		if dx * dx + dy * dy >= reach * reach or s.hit.has(e.id):
 			continue
 		s.hit[e.id] = true
+		if s.boom:
+			ArmsCommon.boom(f, h, s)
+			s.life = 0.0
+			return
 		var crit: int = -1
 		if s.crit > 0.0:
 			crit = 1 if f.rng.next() < minf(_sh(f, "crit_cap"), h.stats.get_stat("crit") + s.crit) else 0
@@ -461,6 +477,8 @@ static func _step_later(f: Fight) -> void:
 				var big: float = rec["r"]
 				var dmg: float = rec["dmg"]
 				_qin_ring(f, h, x, y, big, dmg)
+			_:
+				ArmsCommon.run_later(f, h, kind, rec)
 
 
 static func _keep(list: Array[Attack]) -> void:
@@ -582,6 +600,9 @@ static func _daggers(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: boo
 		for s: Attack in shots:
 			s.bounce = 1
 			s.on_hit = OnHit.RICOCHET
+	# Shadow Clone echoes the daggers a moment later.
+	if h.armory.weapons.has("shade") and h.ws.has("shade"):
+		later(f, _n(f, "shade", "echo_after"), {"kind": Later.SHADE_VOLLEY, "hero": h.seat})
 
 
 ## One Twin Daggers dagger at level lv (level 1 when not held).

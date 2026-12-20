@@ -20,3 +20,23 @@ var d: float = 0.0
 var heavy: float = 0.0
 ## Nine-Ring Dao: rings gathered.
 var rings: int = 0
+## Flying swords, shadow clones, hammer heads: where each is and what it is doing.
+var orbs: Array[Orb] = []
+## The orbit's turn (spirit swords, hammers) and the knife ring's; seconds to the next hammer fling.
+var spin: float = 0.0
+var spin2: float = 0.0
+var fling: float = 0.0
+
+
+## One orbiting thing: mode 0 in orbit (or following), 1 flying out to (tx, ty), 2 coming back.
+class Orb:
+	var x: float = 0.0
+	var y: float = 0.0
+	var a: float = 0.0
+	var r: float = 0.0
+	var mode: int = 0
+	var tx: float = 0.0
+	var ty: float = 0.0
+	var flash: float = 0.0
+	## Foes struck on this flight (foe id -> true).
+	var hits: Dictionary = {}

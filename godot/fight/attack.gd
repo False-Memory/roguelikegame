@@ -74,6 +74,15 @@ var keep: bool = false
 var flick: bool = false
 var on_tick: int = 0
 var max_life: float = 0.0
+## A lob (gourd): flies to its spot without touching anything and lands there (pool_r, pool_life, splash: the wine
+## pool it leaves, awake: dragon fire). boom: bursts on the first foe it touches (talisman) for blast around it.
+var lob: bool = false
+var pool_r: float = 0.0
+var pool_life: float = 0.0
+var splash: float = 0.0
+var awake: bool = false
+var boom: bool = false
+var blast: float = 0.0
 ## Who it already hurt, when it hurts each one once: foe id or -(hero index + 1).
 var hit: Dictionary = {}
 var ended: bool = false
