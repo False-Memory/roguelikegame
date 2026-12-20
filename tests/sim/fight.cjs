@@ -99,7 +99,7 @@ ctx.__choice = opts => { pending.push(opts) }
 let src = STUBS.map(n => `var ${n}=(...a)=>__stub_${n}(...a);`).join('\n') + '\nvar hudChoices=o=>__choice(o);\nvar modal=document.querySelector("#modal");var hallExt={pages:[],court:[],hero:[],records:[]};var hudExt={chips:[],pause:[],results:[],settings:[]};\n'
 vm.runInContext(src, ctx, { filename: 'stubs.js' })
 for (const f of FILES) {
-  try { vm.runInContext(fs.readFileSync(path.join(GAME, f), 'utf8'), ctx, { filename: f }) }
+  try { vm.runInContext(fs.readFileSync(require('../lib/paths.cjs').findIn(GAME, f), 'utf8'), ctx, { filename: f }) }
   catch (e) { const m=/^(\w+) is not defined/.exec(e.message); console.log(m?'MISSING '+m[1]:'LOAD FAIL '+f+' '+e.message); process.exit(1) }
 }
 const run = code => vm.runInContext(code, ctx)

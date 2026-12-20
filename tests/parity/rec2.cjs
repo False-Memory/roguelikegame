@@ -118,7 +118,7 @@ const STUBS = 'hudReset hallShow hallHide hudStart hudPause hudClose hud announc
 vm.runInContext(STUBS.map(n => `var ${n}=()=>document;`).join('\n') +
   '\nvar avatar=()=>"<svg data-stub=1></svg>";var hudChoices=o=>__choice(o);var hallActs=document,hudActions=document,hudGrace=document;var hudResults=r=>__results(r);var modal=document.querySelector("#modal");' +
   'var hallExt={pages:[],court:[],hero:[],records:[]};var hudExt={chips:[],pause:[],results:[],settings:[]};', ctx, { filename: 'stubs.js' })
-for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(GAME, f), 'utf8'), ctx, { filename: f })
+for (const f of FILES) vm.runInContext(fs.readFileSync(require('../lib/paths.cjs').findIn(GAME, f), 'utf8'), ctx, { filename: f })
 const run = code => vm.runInContext(code, ctx)
 
 // ---- the run: fresh account, every hero allowed, fixed view size ----

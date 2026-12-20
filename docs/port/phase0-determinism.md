@@ -138,7 +138,7 @@ Heaviest sites over 42 runs (measured): `dist` hypot 74M, `runStep` 27M, `runSep
 | hypot | 25 | `detmath.hypot`, a copy of V8's Torque algorithm | yes (measured). Changing to `sqrt(x*x+y*y)` gives a different result for 38.3% of pairs (worst 2 ulps) and **changes results**. That is an optional later step, judged with accept. |
 | pow(b, n), integer n | `runPerilHp` / `runPerilDmg` (game.js about 103-104), `runMasterHp` (118), `ascTuneAt` (ascent about 49), `vowHunt` | A table of V8 results for n = 0..N, recorded once from V8, or binary exponentiation. | A V8-recorded table keeps the results (read). Binary exponentiation may differ by an ulp at n ≥ 3 (not measured). |
 | `x**2` (terrain `terRefresh` about 99-100; `terBreak` about 265) | 6 | `x*x` | V8 gives exact results for `**2` (read: V8 turns `**2` into a multiply). Re-record to be sure. |
-| fractional pow (meta `rollRarity`) | 1 | Port fdlibm pow, or use a fixed table of luck values | Account only. A port keeps results; a reformulation changes them on purpose. |
+| fractional pow (meta `rollRarity`) | 1 | A formula that is the same everywhere, chosen in the blueprint's P13. Decided by H1's measurement (19 December 2026): V8 takes this `pow` from the C library, and 9.8% of 1,000,000 cases differ by one step from V8's own routine. | Account only. There is no single result to keep: the engine's two routines already disagree (measured), and C libraries differ from one another (read, not measured). How many rolls change rarity is measured in P13. |
 | `exp(-10*dt)` (game.js `runMoveFoes` about 465) | 1 | A constant: the bit pattern of `Math.exp(-1/6)`, given a fixed dt | yes |
 | `log` (meta `tierMul`) | 1 | A table of V8 `log(t)` for integer tiers | yes |
 

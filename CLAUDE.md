@@ -13,8 +13,9 @@ level-up, and brings Jade and other rewards back to an account that grows betwee
 6 stages, an endless mode (the Ascent), about 70 weapons and unions, masters (bosses), stage events, terrain and
 breakables, gear, a skill tree (the Meridian Chart), 30 Renown ranks, Vows (run modifiers), bounties, sound and music.
 
-Today's build is plain JavaScript in the repository root: classic `<script>` files sharing one global scope, a
-three.js 3D view (the `r3*.js` files) and a Classic 2D canvas view. It runs by opening `index.html`. Opened from a
+Today's build is plain JavaScript: `index.html` in the repository root, the scripts in folders under `src/` (classic
+`<script>` files sharing one global scope) and the styles under `styles/`, with a three.js 3D view (the `r3*.js`
+files) and a Classic 2D canvas view. It runs by opening `index.html`. Opened from a
 folder it shows the built-in hero models; the animated models, sign-in and cloud saves need the game served over
 http (the live site, or any static server on the folder). Until 18 December 2026 all of it was written by AI coding
 agents directed by the owner in plain language; since then a collaborator (`Michaelyklam` on GitHub) commits to it
@@ -112,9 +113,13 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
   priority so that a stop does not leave the important job half done.
 - GitHub is the source of truth: "we have a collaburator that will also be working on this game, so we'll work off
   files that exist on github rather than this pc". Anything the work depends on must be in this repository.
-- Folders: "work on organizing the game files into a more organized folders". Held for the JavaScript game, because
-  the port replaces it and because the live site serves the repository root as it is; the Godot project is
-  organised into folders from its first commit.
+- Folders: "work on organizing the game files into a more organized folders", and again on 19 December 2026: "Dont
+  forget to reorganize the files". Done for the JavaScript game: the scripts are in folders under `src/` by what
+  they do and the styles under `styles/` (the map is in README.md, "Code layout"). File names did not change, and
+  `index.html`, `assets/` and `vendor/` stayed where they were, so the page keeps its address and people who play
+  from a downloaded folder keep their saves. The live site copies the game with a script on the collaborator's
+  server that is not in this repository: it has to copy `src/` and `styles/` too. The Godot project is organised
+  into folders from its first commit.
 
 ## Rules that follow
 

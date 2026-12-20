@@ -5,6 +5,7 @@
 // Only + - * / sqrt floor and comparisons are used, all on IEEE doubles, so any IEEE-754 machine gives the same bits.
 // Equal to V8 for |x| < 2^19*pi/2 (about 823550) in sin/cos; above that it stays deterministic (medium-size
 // reduction) but no longer equals V8 (V8 switches to __kernel_rem_pio2 there).
+// The notices of fdlibm (Sun Microsystems) and of V8, which this code has to carry: THIRD_PARTY_NOTICES.md here.
 'use strict'
 const S1 = -1.66666666666666324348e-01, S2 = 8.33333333332248946124e-03, S3 = -1.98412698298579493134e-04,
   S4 = 2.75573137070700676789e-06, S5 = -2.50507602534068634195e-08, S6 = 1.58969099521155010221e-10

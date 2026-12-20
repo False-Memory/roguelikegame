@@ -64,7 +64,7 @@ committed. Nothing in it is needed; delete it at will.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GAME_DIR` | `js-game/` if it holds the game, else the repository root | The folder with `index.html` and `game.js` |
+| `GAME_DIR` | the repository root | The folder with `index.html`. Its scripts are found by name under `src/` and its styles under `styles/`, or loose in the folder for an older copy of the game |
 | `TEST_OUT` | `tests/out` | Where tests write their output |
 | `TEST_BROWSER` | Edge on Windows, Chrome elsewhere | `chrome`, `msedge`, `chromium` (playwright's own, needs `npx playwright install chromium`) or a path to a browser program |
 
