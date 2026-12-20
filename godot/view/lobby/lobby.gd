@@ -12,6 +12,9 @@ extends CanvasLayer
 ## presses one (Godot's own focus). The mouse works everywhere.
 
 signal start_pressed
+## A sound for what the player just did in the lobby (hall.js gameEmit('ui', kind)): click, open, close, page, buy,
+## equip, upgrade, error, star, claim. One per press: the plain click, or the first kind the action named (say).
+signal ui(kind: String)
 
 const MAX_PERIL: int = 10
 const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves"]
@@ -37,6 +40,8 @@ const TEXT: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## The game that holds the account and the store (account_action, load_save, account_ctx). Null in a lobby made on
 ## its own: then the buttons change nothing.
 var main: GameMain = null
+var _ui_pressing: bool = false
+var _ui_kind: String = ""
 var account: Dictionary = {}
 var page: String = "court"
 
@@ -63,6 +68,7 @@ var rank_button: Button
 var top_bar: HBoxContainer
 var brand_label: Label
 var help_button: Button
+var settings_button: Button
 ## page id -> its nav button
 var nav_buttons: Dictionary = {}
 var flash_label: Label
@@ -208,6 +214,10 @@ func _build_top(frame: VBoxContainer) -> void:
 	q.custom_minimum_size = Vector2(34.0, 0.0)
 	q.tooltip_text = "How to play"
 	help_button = q
+	var gear: Button = button(top, "Settings", settings_dialog, false)
+	gear.theme_type_variation = "ChipButton"
+	gear.tooltip_text = "Sound and gameplay settings"
+	settings_button = gear
 	var nav: HBoxContainer = row(frame, 2)
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
@@ -370,7 +380,7 @@ func button(parent: Control, text: String, on_press: Callable, focus: bool = tru
 	b.add_theme_font_size_override("font_size", 16)
 	b.disabled = disabled
 	b.pressed.connect(func() -> void: _pressed = b)
-	b.pressed.connect(on_press)
+	b.pressed.connect(func() -> void: press(on_press))
 	parent.add_child(b)
 	return b
 
@@ -419,6 +429,8 @@ func flash(text: String) -> void:
 ## its height, its scroll and the focus on the pressed button.
 func open_dialog(kicker: String, title: String, text: String, actions: Array) -> void:
 	var again: bool = dialog.visible
+	if not again:
+		say("open")
 	var old_h: float = dialog_scroll.custom_minimum_size.y
 	_again_key = _button_key(_pressed) if again else []
 	_again_scroll = dialog_scroll.scroll_vertical if again else -1
@@ -536,6 +548,32 @@ func _dialog_press(fn: Variant) -> void:
 		(fn as Callable).call()
 
 
+## hall.js hallPress: runs a pressed button's action and then gives the one sound for the press.
+func press(fn: Callable) -> void:
+	var outer: bool = not _ui_pressing
+	if outer:
+		_ui_pressing = true
+		_ui_kind = "click"
+	fn.call()
+	if not outer:
+		return
+	_ui_pressing = false
+	var kind: String = _ui_kind
+	_ui_kind = ""
+	if kind != "":
+		ui.emit(kind)
+
+
+## hall.js hallSay: the sound for what just happened. Inside a press the first kind named replaces the click;
+## elsewhere it is given at once.
+func say(kind: String) -> void:
+	if not _ui_pressing:
+		if kind != "":
+			ui.emit(kind)
+	elif _ui_kind == "click":
+		_ui_kind = kind
+
+
 func close_dialog() -> void:
 	dialog.visible = false
 
@@ -601,6 +639,13 @@ const HELP_TOPICS: Array = [
 
 
 ## hud.js hudHelp, from the lobby's ? button: what the run asks and how to play it.
+## hall.js's Settings dialog (the gear): the settings rows (SettingsRows), kept on this device at once.
+func settings_dialog() -> void:
+	open_dialog("Sect Hall", "Settings", "Kept on this device. A save file made with Save carries the sound settings too.", [["Done", null, "primary"]])
+	if main != null and main.settings != null:
+		SettingsRows.build(dialog_extra, main.settings, main.settings_changed)
+
+
 func help() -> void:
 	if dialog_open():
 		return
@@ -657,6 +702,8 @@ func is_hero_open(i: int) -> bool:
 func open_page(id: String) -> void:
 	if not PAGES.has(id):
 		return
+	if page != id:
+		say("page")
 	page = id
 	if id == "bounties" and main != null and not account.is_empty():
 		# hall.js hallBounties calls daily(): a new day deals new contracts (written with the next save).
@@ -921,6 +968,7 @@ func start() -> void:
 func recruit(i: int) -> void:
 	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.recruit(a, c, i))
+	say("buy" if r.ok else "error")
 	if not r.ok:
 		flash("Not enough shards to recruit " + TestAccount.hero_name(i))
 		return

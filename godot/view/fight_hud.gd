@@ -13,6 +13,11 @@ signal descend_clicked
 signal resume_clicked
 signal restart_clicked
 signal menu_clicked
+## The choice's "Auto-select on level-up" button, and the turning off of auto-select (the HUD chip, the pause's bar).
+signal auto_clicked
+signal auto_off_clicked
+## A settings row of the pause changed (SettingsRows: auto, mute, master, music, effects).
+signal setting_changed(which: String)
 
 const NOTE_SECS: float = 3.5
 ## A level-up card: its width, its least and most height, the space inside its border (left+right, top+bottom),
@@ -77,6 +82,13 @@ var result_cols: Array[VBoxContainer] = []
 var wave_label: Label
 var peril_label: Label
 var chips_label: Label
+var auto_chip: Button
+var auto_button: Button
+var pause_auto: HBoxContainer
+var pause_auto_label: Label
+var pause_settings: VBoxContainer
+## The player's settings (auto-select and sound), shown and changed in the pause; null: no rows.
+var settings: GameSettings = null
 ## The run's start (RunBank.start's value; GameMain sets it): the Vows in force and what the Jade shown is worth.
 var run_start: Dictionary = {}
 ## The climb's purse so far (RunBank.purse_now; GameMain keeps it), {} off the climb.
@@ -178,6 +190,14 @@ func _init() -> void:
 	dash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	chips_label = _label(tr, "", 16)
 	chips_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# hud.js's auto-select chip: what maxed level-ups take by themselves; a click turns it off.
+	var chip_row: HBoxContainer = HBoxContainer.new()
+	chip_row.alignment = BoxContainer.ALIGNMENT_END
+	tr.add_child(chip_row)
+	auto_chip = _button(chip_row, "", "ChipButton")
+	auto_chip.add_theme_font_size_override("font_size", 15)
+	auto_chip.pressed.connect(func() -> void: auto_off_clicked.emit())
+	auto_chip.visible = false
 	# Bottom centre: the master's health.
 	master_box = VBoxContainer.new()
 	master_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -384,6 +404,8 @@ func _build_cards() -> void:
 	banish_button.pressed.connect(func() -> void: banish_clicked.emit())
 	descend_button = _button(row, "Descend (D)")
 	descend_button.pressed.connect(func() -> void: descend_clicked.emit())
+	auto_button = _button(row, "Auto-select on level-up (A)", "GhostButton")
+	auto_button.pressed.connect(func() -> void: auto_clicked.emit())
 	cards_hint = _label(col, "", 14)
 	cards_hint.add_theme_color_override("font_color", GameTheme.color("mute"))
 	cards_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -402,7 +424,19 @@ func _build_pause() -> void:
 	t.theme_type_variation = "TitleLabel"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rule(col, 240.0)
-	pause_cols = _columns(col, 3, Vector2(1040.0, 420.0))
+	pause_cols = _columns(col, 3, Vector2(1040.0, 330.0))
+	# hud.js hudPauseAutoBar: what auto-select takes, with a button to turn it off.
+	pause_auto = HBoxContainer.new()
+	pause_auto.alignment = BoxContainer.ALIGNMENT_CENTER
+	pause_auto.add_theme_constant_override("separation", 12)
+	col.add_child(pause_auto)
+	pause_auto_label = _label(pause_auto, "", 15)
+	var off: Button = _button(pause_auto, "Turn off", "GhostButton")
+	off.add_theme_font_size_override("font_size", 15)
+	off.pressed.connect(func() -> void: auto_off_clicked.emit())
+	pause_auto.visible = false
+	pause_settings = VBoxContainer.new()
+	col.add_child(pause_settings)
 	pause_info = _label(col, "", 13)
 	pause_info.add_theme_color_override("font_color", GameTheme.color("mute"))
 	pause_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -656,8 +690,9 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 	return out
 
 
-## Shows the hand of hero 0 with the choice's title. banishing: the next card chosen is banished.
-func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
+## Shows the hand of hero 0 with the choice's title. banishing: the next card chosen is banished. auto: 0 when the
+## hand cannot be auto-selected, 1 when it can (only boons: the Auto-select button), 2 while choosing which boon.
+func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void:
 	var h: FightHero = f.heroes[0]
 	cards_panel.visible = true
 	var kind: String = str(c.get("kind", "level"))
@@ -668,6 +703,11 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 	if c.has("hand") and not climb:
 		cards_title.text = str(tk.get("title", "Spirit Shrine"))
 	cards_kicker.text = str(c.get("kicker", tk.get("kicker", "")))
+	if auto == 2 and not banishing:
+		cards_kicker.text = "REPEATS ON FUTURE MAXED LEVEL-UPS · ESC OR HUD CHIP TO TURN OFF"
+		cards_title.text = "Choose a boon to auto-select"
+	auto_button.visible = auto > 0 and not banishing
+	auto_button.text = "Cancel auto-select (A)" if auto == 2 else "Auto-select on level-up (A)"
 	for i: int in card_buttons.size():
 		var b: Button = card_buttons[i]
 		if i >= h.hand.size():
@@ -694,6 +734,8 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 	descend_button.visible = kind == "gift" and f.asc != null and f.asc.phase == "rest" and not f.asc.first_rest
 	reroll_button.text = "Reroll (R)  ·  %d left" % h.rerolls
 	reroll_button.disabled = h.rerolls <= 0 or blessing
+	# hud.js: no reroll for a hand of boons only (it could only deal boons again).
+	reroll_button.visible = auto == 0
 	banish_button.text = ("Cancel banish (B)" if banishing else "Banish (B)") + "  ·  %d left" % h.banishes
 	banish_button.disabled = (h.banishes <= 0 or blessing) and not banishing
 	cards_hint.text = ("Banishing: press 1-%d (or click) on the card to remove for this run" % h.hand.size()) if banishing \
@@ -758,7 +800,22 @@ func show_pause(f: Fight, fight_seed: int, _hero_name: String = "", _stage_name:
 		(cols[at] as Array).append(sec)
 	for i: int in 3:
 		_fill(pause_cols[i], cols[i] as Array)
+	show_settings()
 	pause_info.text = "Move with WASD or arrows · Space: Wind Step · 1-4 cards, R reroll, B banish · Esc or P resumes.\nFight seed %d (tell it when you report a problem)." % fight_seed
+
+
+## The pause's auto-select bar and settings rows, drawn again (after a change).
+func show_settings() -> void:
+	var m: Array = GameSettings.AUTO_META.get(settings.auto_boon, []) if settings != null else []
+	pause_auto.visible = not m.is_empty()
+	if not m.is_empty():
+		pause_auto_label.text = "%s  Auto-selecting %s on maxed level-ups" % [GameFont.shown(str(m[2])), m[1]]
+		_tint(pause_auto_label, Color.html(str(m[3])))
+	for n: Node in pause_settings.get_children():
+		pause_settings.remove_child(n)
+		n.queue_free()
+	if settings != null:
+		SettingsRows.build(pause_settings, settings, func(which: String) -> void: setting_changed.emit(which), true)
 
 
 func hide_pause() -> void:
@@ -826,6 +883,14 @@ func update(f: Fight, real_dt: float) -> void:
 	next_label.text = ("Master in " + clock_text(until)) if f.master == null and until > 0.0 and until < INF and (f.asc == null or f.asc.phase == "") else ""
 	jade_label.text = "◆ %d" % int(jade_shown(f))
 	chips_label.text = FightText.chips(f, run_start, purse)
+	var am: Array = GameSettings.AUTO_META.get(settings.auto_boon, []) if settings != null else []
+	auto_chip.visible = not am.is_empty()
+	if not am.is_empty():
+		var chip: String = GameFont.shown("%s Auto · %s ×" % [am[2], am[0]])
+		if auto_chip.text != chip:
+			auto_chip.text = chip
+			auto_chip.tooltip_text = "Auto-selecting %s on maxed level-ups · click to turn off" % am[1]
+			auto_chip.add_theme_color_override("font_color", Color.html(str(am[3])))
 	build_label.text = FightText.build_bar(f)
 	var full: int = int(h.stats.get_stat("dash_charges"))
 	var marks: String = ""

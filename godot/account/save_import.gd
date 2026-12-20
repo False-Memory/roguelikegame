@@ -182,8 +182,10 @@ static func _i32(v: Variant) -> float:
 ## saves.js savText: a save file of format 1 as JSON.stringify(file, null, 1) writes it: {app, format, saved (the
 ## time as toISOString writes it, given), summary, data: {"mistbound.survival.v1": the account}}. raw: the stored
 ## text of a held save ("newer"), spliced in byte for byte in place of the account, and summarised instead of it.
-## "" when the account cannot be written as JSON.
-static func file_text(acc: Dictionary, saved_iso: String, raw: String = "", content: AccountContent = null) -> String:
+## "" when the account cannot be written as JSON. more: the other stored settings the file carries (savKeys after
+## the account: the sound setting under KEY_SND, each a JSON object or array), written after the account.
+static func file_text(acc: Dictionary, saved_iso: String, raw: String = "", content: AccountContent = null,
+		more: Dictionary = {}) -> String:
 	var shown: Dictionary = acc
 	if raw != "":
 		var parsed: JsJson.Parsed = JsJson.parse(raw)
@@ -194,6 +196,11 @@ static func file_text(acc: Dictionary, saved_iso: String, raw: String = "", cont
 	var mark: String = "savRaw-held-save-text"
 	var f: Dictionary = {"app": APP, "format": FORMAT, "saved": saved_iso, "summary": summary(shown, content),
 		"data": {KEY_ACC: mark if raw != "" else acc}}
+	var data: Dictionary = f["data"]
+	for k: String in [KEY_GFX, KEY_SND]:
+		var v: Variant = more.get(k, null)
+		if v is Dictionary or v is Array:
+			data[k] = v
 	var text: String = JsJson.write_indented(f, 1)
 	if text == "" or raw == "":
 		return text
