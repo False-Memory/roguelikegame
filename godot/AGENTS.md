@@ -113,6 +113,10 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   `godot/tests/view/` keeps the main node outside the tree, calls `setup()` itself and hands keys to
   `_unhandled_input`. Anything the view does must therefore work outside the tree (no `look_at`, no `get_viewport()`
   without `is_inside_tree()`). Free every node a test makes, or Godot prints a leak WARNING at exit and the run fails.
+- Touch: `GameMain._input` hands pointer events to `touch_event` (tests call it directly with
+  `InputEventScreenTouch` / `InputEventScreenDrag`); `TouchInput` holds the stick, the list a finger scrolls and
+  whether touch is in use. Headless, a Control's GUI input cannot be tested by position (the window is tiny), so
+  taps on buttons are checked in the browser by `tests/godot/touch-check.cjs` (needs a web build; it makes one).
 - Export (headless): `mkdir -p godot/build` then `Godot_v4.8-stable_win64_console.exe --headless --path godot
   --export-release "Windows Desktop" build/SwornToTheEnd.exe` (preset in `export_presets.cfg`; the folder must exist,
   else "The given export path doesn't exist"). The templates are in `engine/editor_data/export_templates/4.8.stable/`
@@ -160,6 +164,12 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
 - A script with a compile error can still come back from `load()` non-null and `can_instantiate()` true; the failure
   is only in the output (`Failed to load script ... Compilation failed`). A bad dependency also breaks every script that uses it.
 - Calling a missing method on a Variant is a run-time `SCRIPT ERROR: Invalid call`; the test method stops, the run goes on.
+- Touch with `emulate_mouse_from_touch` on (measured, 4.8): the emulated mouse event (device -1,
+  `InputEvent.DEVICE_ID_EMULATION`) comes just before its ScreenTouch / ScreenDrag, and only for the first finger
+  down (any index; a browser's first touch had index 1). A second finger gives touch events only, so a Button
+  cannot be pressed by it. In a browser each finger move also arrives as a mouse motion of device 32 beside the
+  emulated one, and no browser mouse events follow a touch (Godot cancels them). `JavaScriptBridge.eval` of a
+  JavaScript boolean did not come back as a `bool` in the web build: return a string and compare.
 - `--script` runs need the global class list: `--import` first (the runner does it), else `class_name` names are unknown.
 - Arguments after `--` reach the script through `OS.get_cmdline_user_args()`.
 - `use_custom_user_dir=true` still makes Godot create `%APPDATA%/SwornToTheEnd/objectdb_snapshots/` (empty) on a

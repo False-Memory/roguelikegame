@@ -139,7 +139,27 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    a loss and restart, the drawn counts against the fight). Measured headless (no GPU work): about 0.4 ms a frame
    for the world update with 200 foes. A Windows export preset is in `godot/export_presets.cfg` (output
    `godot/build/`, not in git). Waits for the look phase: models and animation, the finished look of the effects
-   below (they are plain shapes), stage props and the real ground art, the HUD's design, touch controls.
+   below (they are plain shapes), stage props and the real ground art, the HUD's design.
+   Touch (20 December 2026, branch `godot-touch`; `godot/view/touch_input.gd`, class `TouchInput`, read in
+   `GameMain.touch_event`): game.js's drag stick (a finger pressed anywhere on the fight during a run; dead zone 6,
+   ring 50, knob 19, travel 44; the stick wins over the keys outside the dead zone and reaches the fight only
+   through `FightDriver.advance`'s move), hud.js's Wind Step button (风 or the seconds left, the ring, pips for
+   more than one charge) and a pause button, both pressed by any finger so Wind Step works while the stick is held;
+   a tap on a card, Reroll, Banish, Auto-select, Descend, the gifts and the pause's and the results' buttons
+   (Godot's emulated mouse, `input_devices/pointing/emulate_mouse_from_touch`, set in `project.godot`; the touch
+   events themselves are only read for what the mouse does not do, so a tap never counts twice); hud.js hudGrace
+   (a tap within 350 ms of a hand or 500 ms of the results is held back); a list scrolled by a finger (Godot's own
+   drag scrolling did not start over the lobby's panels, measured in the browser); the chart's pinch (below). Touch
+   is in use from the start when the browser says `(pointer: coarse)` (game.js), or from the first touch, until a
+   real mouse click; while it is, the HUD and the Courtyard say "tap" and "drag" in place of the keys and drop the
+   keys from button texts (hud.css `@media(hover:none)` hides the keyboard hints). With the phone upright a "Turn
+   your phone sideways" screen covers the game and pauses a run (the fight view is the fixed 1280x720; the
+   JavaScript game instead plays upright with a narrow view). Tests: `godot/tests/view/test_touch.gd` (the stick
+   against the keys, bit for bit for a straight line, within 0.001 for a diagonal; the dead zone; Wind Step and
+   pause by touch; the grace; the hints; a list scrolled; the portrait pause; the pinch), and
+   `tests/godot/touch-check.cjs`: the web build in a headless browser as an 844x390 phone with touch (Playwright
+   hasTouch, isMobile; fingers through the browser's touch input), tapping through the lobby, the chart (+ once,
+   pinch, pan), a list, the settings slider, a fight (stick, Wind Step, cards, pause, upright and back) and out.
    The fight's feedback (20 December 2026, branch `godot-feedback`; `godot/view/fight_fx.gd`, class `FightFx`, and
    the table `godot/data/view/effects.json`): damage numbers (crits bigger, gold, with "!"), floating texts (Jade,
    stones, the bun, the four terrain effects, the auto-select's gain), every weapon's and union's swing, sweep,
@@ -246,7 +266,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    through the store, which keeps the progress it replaces as the next Undo; a held store writes nothing. The Undo
    lasts for the session: the browser game's `mistbound.saves.undo` record has no counterpart. The Meridian Chart
    zooms and pans as hall.js's (+, −, Fit, the wheel about the pointer, a drag of 7 pixels or more, the arrow keys
-   and + / −, branch chips that centre on a branch; two-finger pinch is not ported). The lobby tells the rank gifts
+   and + / −, branch chips that centre on a branch; hall.js hallPinch's two-finger pinch: zoom by the change of
+   the fingers' distance about their midpoint, pan with the midpoint, and a second finger never picks a point). The lobby tells the rank gifts
    paid when the save was read ("Rewards of your Renown") and has How to play behind a ? button. The suite `view`
    presses the lobby's buttons and keys headless and checks each change against the same action played on a copy,
    and that refusals write nothing.
@@ -301,7 +322,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    preview key with the browser game's key unchanged byte for byte, a reload reading the preview key, download and
    load back through the file picker, and the cloud-only hold). That check is not in `tests/all.cjs`, which checks
    the JavaScript game. Not checked on web: pasting a save code with Ctrl+V (the file picker covers loading), the
-   clipboard copy, phones and touch.
+   clipboard copy. Touch is checked by `tests/godot/touch-check.cjs` in a headless browser posing as a phone; no
+   real phone or tablet has been tried.
    Sound on the web: the seven recordings (about 89 MB) are not in the download. The game fetches a track from
    `music/<name>.mp3` beside the page when it first wants it and plays the composed music until it has arrived,
    then crosses to the recording; `serve-web.cjs` answers `music/` from `assets/music/`, and a site serving the
@@ -344,6 +366,24 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    Waits: the look.
 
 ## Known shifts from the JavaScript game (allowed, listed so they are chosen and not accidents)
+
+Touch (`godot/view/touch_input.gd`, `GameMain.touch_event`):
+- The Wind Step and pause buttons show only while touch is in use (the JavaScript game shows its Wind Step button
+  always; its pause has the Ⅱ button). They are drawn on the HUD and read from the touch events, so they work with a
+  second finger; the pause button is two bars, not the Ⅱ character (no font here has it).
+- The taps' grace (350 ms after a hand opens, 500 ms after the results) holds back taps only; the JavaScript game
+  holds back every click. Keys and mouse clicks never wait, so the desktop plays as before.
+- Upright on a phone the port shows "Turn your phone sideways" and pauses a run; the JavaScript game plays in the
+  narrow upright view. Its phone-only layouts (a screen narrower than 760, such as the chart opening at zoom 1.4)
+  have no counterpart: the port's view is always at least 1280x720 units, so on an 844x390 phone everything is
+  drawn at about 0.54 of its size and small text is small.
+- Without touch the keys in the hints and on the buttons ("Reroll (R)", "Choose a wanderer  (Left / Right)") show
+  as before; with touch they are left out and the Courtyard's two lines of keys say what to tap instead (the
+  JavaScript game hides its key hints on a touch screen; the port's lines of keys are its own).
+- A browser hands a finger's moves to the page twice (Godot's emulated mouse and a mouse of its own, measured as
+  device 32); while a finger is down only the emulated one pans the chart.
+- Not done: a button can keep its hover look after a tap (Godot keeps the emulated mouse where the finger left);
+  pasting a save code on a phone's keyboard was not tried (the file picker covers loading).
 
 Sound (`godot/view/audio/`):
 - Panning is in five steps (hard left, left, centre, right, hard right buses) instead of any value; the music's
