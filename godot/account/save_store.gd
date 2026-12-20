@@ -39,6 +39,8 @@ var aside_path: String = ""
 var held: String = ""
 ## What the store said while loading or writing (printed by the test build).
 var notes: PackedStringArray = PackedStringArray()
+## Where replace_with kept the save it replaced ("" when there was none).
+var backup_path: String = ""
 
 
 func _init(dir: String = "user://", read_only: bool = false) -> void:
@@ -132,6 +134,28 @@ func write(acc: Dictionary, ctx: AccountCtx, times: int = 1) -> bool:
 	if text == "":
 		notes.append("the account could not be written as JSON: not saved")
 		return false
+	return _write_text(text)
+
+
+## saves.js savApply on the desktop: a checked save's account text (SaveImport.Checked.data) replaces the save,
+## as it is (not stamped: the JavaScript game stores it directly and reloads). The save it replaces is kept first as
+## account.json.before-load-<time> (one copy per load, never overwritten), so a load can always be undone by hand.
+## Refused (false, with a note) when the store may not write or the copy fails. The caller loads the account again
+## (load_account on a new store), as the JavaScript game reloads the page.
+func replace_with(text: String, ctx: AccountCtx) -> bool:
+	if not writable:
+		notes.append("this session's progress is not saved: nothing was loaded")
+		return false
+	if FileAccess.file_exists(path()):
+		var keep: String = "%s.before-load-%s" % [path(), JsNum.num_text(ctx.now_ms)]
+		if not _set_aside(FileAccess.get_file_as_bytes(path()), keep):
+			notes.append("the save could not be kept as %s: nothing was loaded" % keep)
+			return false
+		backup_path = keep
+	return _write_text(text)
+
+
+func _write_text(text: String) -> bool:
 	var tmp: String = path() + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -147,6 +171,40 @@ func write(acc: Dictionary, ctx: AccountCtx, times: int = 1) -> bool:
 		notes.append("could not move %s over %s: not saved" % [tmp, path()])
 		return false
 	return true
+
+
+## The stored text of the save (what an export of a held save carries byte for byte), "" when there is none.
+func stored_text() -> String:
+	return FileAccess.get_file_as_string(path()) if FileAccess.file_exists(path()) else ""
+
+
+## Writes an exported save file (any path the player chose) and reads it back. "" when done, else why not.
+static func write_file(to: String, text: String) -> String:
+	var dir: String = to.get_base_dir()
+	if dir != "" and not DirAccess.dir_exists_absolute(dir):
+		return "The folder %s does not exist." % dir
+	var f: FileAccess = FileAccess.open(to, FileAccess.WRITE)
+	if f == null:
+		return "The file could not be written (%s)." % error_string(FileAccess.get_open_error())
+	f.store_string(text)
+	f.close()
+	if FileAccess.get_file_as_string(to) != text:
+		return "The file did not read back as written."
+	return ""
+
+
+## Reads a save file the player named, refusing one too large to be a save (saves.js savImportFile). {text, err}.
+static func read_file(from: String) -> Dictionary:
+	if not FileAccess.file_exists(from):
+		return {"text": "", "err": "There is no file at %s." % from}
+	var f: FileAccess = FileAccess.open(from, FileAccess.READ)
+	if f == null:
+		return {"text": "", "err": "The file could not be read."}
+	var size: int = f.get_length()
+	f.close()
+	if size > SaveImport.MAX_BYTES:
+		return {"text": "", "err": "The file is too large to be a save file."}
+	return {"text": FileAccess.get_file_as_string(from), "err": ""}
 
 
 ## saves.js savOnWrite: a lineage id when there is none, then the counter and the time.

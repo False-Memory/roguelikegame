@@ -1,6 +1,6 @@
 class_name GameMain
 extends Node
-## The test build's main node: the start menu, then a fight drawn by WorldView and FightHud and run by FightDriver.
+## The test build's main node: the lobby (Lobby), then a fight drawn by WorldView and FightHud and run by FightDriver.
 ## This is the only place that reads the keyboard and the clock. It passes the player's wishes to the fight through
 ## the fight's own input and choice calls (set_move, dash, next_choice, pick, reroll, banish_card) and never writes
 ## the fight's state. The fight's seed comes from the clock here.
@@ -15,7 +15,7 @@ var fight: Fight
 var driver: FightDriver
 var world: WorldView
 var hud: FightHud
-var menu: StartMenu
+var menu: Lobby
 var fight_seed: int = 0
 var hero_i: int = 0
 var stage_i: int = 0
@@ -27,6 +27,8 @@ var extra_mods: Array = []
 ## and writes nothing; tests (which call setup() without _ready) get a fresh account in memory and no store.
 var account: Dictionary = {}
 var store: SaveStore = null
+## True when the account came from --account=<path>: the lobby may change it in memory, nothing is written.
+var read_only: bool = false
 ## The account's random draws (gear, shard heroes, pages, a save's id): one stream, seeded from the clock.
 var account_rng: RngStream = null
 ## The account's side of the running fight (RunBank.start), and what the last run banked (RunBank.bank's value).
@@ -67,7 +69,8 @@ func setup() -> void:
 	add_child(world)
 	hud = FightHud.new()
 	add_child(hud)
-	menu = StartMenu.new()
+	menu = Lobby.new()
+	menu.main = self
 	menu.set_account(account)
 	if store != null:
 		menu.set_notice(store.notice())
@@ -96,6 +99,7 @@ func open_account(args: PackedStringArray) -> void:
 		if a.begins_with("--account="):
 			account = TestAccount.load_account(args)
 			AccountArsenal.keep(account, true)
+			read_only = true
 			return
 	if args.has("--smoke"):
 		return
@@ -104,6 +108,41 @@ func open_account(args: PackedStringArray) -> void:
 	print("SAVE %s read as %s" % [ProjectSettings.globalize_path(store.path()), store.status])
 	for n: String in store.notes:
 		print("SAVE " + n)
+
+
+## One of the lobby's account actions (a Callable taking the account and a context, returning a Result): the
+## account it returns is kept when it went through, and written through the store when it asks for writes, as
+## the JavaScript hall saves after each action. A refusal changes nothing.
+func account_action(f: Callable) -> AccountActions.Result:
+	var ctx: AccountCtx = account_ctx()
+	var r: AccountActions.Result = f.call(account, ctx)
+	if not r.ok:
+		return r
+	account = r.account
+	if store != null and r.writes > 0 and not store.write(account, ctx, r.writes):
+		for n: String in store.notes:
+			print("SAVE " + n)
+	return r
+
+
+## A save the player chose to load (already checked by SaveImport.check; text is its account as save text). With a
+## store the file is replaced (the old one kept beside it as account.json.before-load-<time>) and read back as at
+## start; without one the account is replaced in memory. Returns "" when loaded, else why not.
+func load_save(acc: Dictionary, text: String) -> String:
+	var ctx: AccountCtx = account_ctx()
+	if store == null:
+		account = acc
+		AccountArsenal.keep(account, not read_only)
+		return ""
+	if not store.replace_with(text, ctx):
+		return "The save could not be written: " + "; ".join(store.notes)
+	var kept: String = store.backup_path
+	store = SaveStore.new(store.folder)
+	store.backup_path = kept
+	account = store.load_account(account_ctx())
+	for n: String in store.notes:
+		print("SAVE " + n)
+	return ""
 
 
 ## What the account's actions may know of the world now: the stream, today, the time, whether a save was stored.

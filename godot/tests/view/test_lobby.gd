@@ -1,0 +1,282 @@
+extends PortTest
+## The lobby (view/lobby/), headless: its buttons are pressed by code and its keys fed to the main node. Each change
+## is checked against the named action it stands for (the same action played on a copy of the account), refusals
+## must show and change nothing, and the save is written only to a folder of the test's own under gen/ (never the
+## real user folder), removed at the end.
+
+const GEN: String = "res://tests/view/gen/"
+
+
+## The main node outside the tree (as test_view.gd's), with acc (a fresh account when empty) and, when dir is given,
+## a save store in that folder.
+func _main(acc: Dictionary = {}, dir: String = "") -> GameMain:
+	var scene: PackedScene = load("res://view/main.tscn") as PackedScene
+	var m: GameMain = scene.instantiate() as GameMain
+	m.account = acc
+	m.account_rng = RngStream.new(4242)
+	if dir != "":
+		_clear(dir)
+		DirAccess.make_dir_recursive_absolute(dir)
+		m.store = SaveStore.new(dir)
+	m.setup()
+	m.scripted = true
+	return m
+
+
+func _done(m: GameMain, dir: String = "") -> void:
+	m.free()
+	if dir != "":
+		_clear(dir)
+		ok(not DirAccess.dir_exists_absolute(dir), "the test's folder is removed")
+
+
+func _clear(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for name: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(name))
+	DirAccess.remove_absolute(dir)
+
+
+func _key(m: GameMain, code: Key) -> void:
+	var down: InputEventKey = InputEventKey.new()
+	down.keycode = code
+	down.physical_keycode = code
+	down.pressed = true
+	m._unhandled_input(down)
+
+
+func _press(b: Button, what: String) -> void:
+	ok(b != null, what + ": the button is there")
+	if b == null:
+		return
+	ok(not b.disabled, what + ": the button can be pressed")
+	b.pressed.emit()
+
+
+func _fresh() -> Dictionary:
+	var acc: Dictionary = SaveClean.new().fresh()
+	AccountArsenal.keep(acc, false)
+	return acc
+
+
+## The account's text without its save stamps (sav), to compare what an action made.
+func _text(acc: Dictionary) -> String:
+	var a: Dictionary = acc.duplicate(true)
+	a.erase("sav")
+	return JsJson.write(a)
+
+
+func _ctx() -> AccountCtx:
+	return AccountCtx.new(RngStream.new(1), "2026-12-20", 1766200000000.0)
+
+
+## A fresh account rich enough to enhance, with gear in the bag: one item of each rarity 0 to 4 (made by the game's
+## own roll, then the rarity set), the first two marked New.
+func _geared() -> Dictionary:
+	var acc: Dictionary = _fresh()
+	acc["stones"] = 5000.0
+	acc["jade"] = 5000.0
+	var rng: RngStream = RngStream.new(99)
+	for r: int in 5:
+		var it: Dictionary = AccountRolls.make_item(acc, rng, 3.0)
+		it["rarity"] = float(r)
+		AccountRolls.store_item(acc, it)
+		((acc["bag"] as Array).back() as Dictionary)["fresh"] = r < 2
+	return acc
+
+
+func _bag_ids(acc: Dictionary) -> Array[float]:
+	var out: Array[float] = []
+	for v: Variant in acc["bag"]:
+		out.append(AccountNum.f((v as Dictionary)["id"]))
+	return out
+
+
+func _stored(m: GameMain) -> String:
+	return FileAccess.get_file_as_string(m.store.path())
+
+
+# ---------------------------------------------------------------- Courtyard and top bar
+
+func test_top_bar_and_pages() -> void:
+	var m: GameMain = _main()
+	var l: Lobby = m.menu
+	eq(l.page, "court", "the lobby opens on the Courtyard")
+	ok(l.jade_label.text.ends_with("Jade"), "the top bar shows Jade")
+	ok(l.stones_label.text.ends_with("stones"), "the top bar shows Spirit Stones")
+	ok(l.shards_label.text.contains("shards"), "the top bar shows the chosen hero's shards")
+	eq(l.nav_buttons.size(), 9, "nine pages in the nav")
+	eq((l.nav_buttons["armory"] as Button).text, "3 Armory", "the nav names the page and its key")
+	for k: int in Lobby.PAGES.size():
+		_key(m, (KEY_1 + k) as Key)
+		eq(l.page, Lobby.PAGES[k], "key %d opens %s" % [k + 1, Lobby.PAGES[k]])
+		ok(l.page_text() != "", Lobby.PAGES[k] + " shows something")
+		ok((l.nav_buttons[Lobby.PAGES[k]] as Button).button_pressed, Lobby.PAGES[k] + " is marked in the nav")
+	_key(m, KEY_E)
+	eq(l.page, "court", "E after the last page wraps to the first")
+	_key(m, KEY_Q)
+	eq(l.page, "saves", "Q goes back")
+	(l.nav_buttons["armory"] as Button).pressed.emit()
+	eq(l.page, "armory", "a click on the nav opens its page")
+	l.rank_button.pressed.emit()
+	eq(l.page, "ranks", "the rank opens the Ranks page")
+	_key(m, KEY_1)
+	_key(m, KEY_ENTER)
+	eq(m.state, GameMain.State.RUNNING, "Enter on the Courtyard begins a run")
+	_done(m)
+
+
+func test_badges() -> void:
+	var acc: Dictionary = _geared()
+	var heroes: Array = acc["heroes"]
+	(heroes[3] as Dictionary)["shards"] = AccountContent.shared().recruit_cost
+	var m: GameMain = _main(acc)
+	var b: Dictionary = m.menu.badges()
+	eq(b.get("armory", 0), 2, "two new items")
+	eq(b.get("heroes", 0), 1, "one hero ready to recruit")
+	eq(b.get("tree", ""), "•", "Jade for an open point of the chart")
+	ok((m.menu.nav_buttons["armory"] as Button).text.ends_with("(2)"), "the nav shows the Armory's badge")
+	ok(m.menu.hero_buttons[3].text.begins_with("• "), "the ready hero is marked in the Courtyard")
+	_done(m)
+
+
+func test_recruit_from_the_courtyard() -> void:
+	var dir: String = GEN + "recruit"
+	var acc: Dictionary = _fresh()
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	l.select_hero(3)
+	ok(l.go_button.disabled, "a locked hero without shards cannot be recruited")
+	var before: String = JsJson.write(m.account)
+	l.start()
+	eq(JsJson.write(m.account), before, "Begin with a locked hero changes nothing")
+	eq(m.state, GameMain.State.MENU, "and starts nothing")
+	ok(not FileAccess.file_exists(m.store.path()), "nothing was written")
+	var heroes: Array = m.account["heroes"]
+	(heroes[3] as Dictionary)["shards"] = AccountContent.shared().recruit_cost
+	l.set_account(m.account)
+	ok(not l.go_button.disabled, "with the shards the button recruits")
+	var want: AccountActions.Result = AccountActions.recruit(m.account, _ctx(), 3)
+	_press(l.go_button, "recruit")
+	eq(_text(m.account), _text(want.account), "the account is as recruit() makes it")
+	ok(l.is_hero_open(3), "the hero is open")
+	ok(l.dialog_open(), "a dialog welcomes the hero")
+	eq(_stored(m), JsJson.write(m.account), "the save was written as the account is")
+	_key(m, KEY_ESCAPE)
+	ok(not l.dialog_open(), "Esc closes the dialog")
+	_done(m, dir)
+
+
+# ---------------------------------------------------------------- Armory
+
+func test_armory_item_actions() -> void:
+	var dir: String = GEN + "armory"
+	var m: GameMain = _main(_geared(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_3)
+	var ids: Array[float] = _bag_ids(m.account)
+	ok(l.page_text().contains("Bag 5 / "), "the bag's count")
+	# Open the first item: its New mark goes, and the save is written.
+	var want: AccountActions.Result = AccountActions.open_item(m.account, _ctx(), ids[0])
+	LobbyArmory.open_item(l, ids[0])
+	eq(l.item_id, ids[0], "the item is open")
+	eq(_text(m.account), _text(want.account), "opening takes the New mark off")
+	eq(_stored(m), JsJson.write(m.account), "and is saved")
+	# Equip it.
+	want = AccountActions.equip(m.account, _ctx(), ids[0])
+	_press(l.find_button("Equip"), "equip")
+	eq(_text(m.account), _text(want.account), "equip as equip() does")
+	ok(l.find_button("Unequip") != null, "the open item can be taken off")
+	ok(l.page_text().contains("Combined bonuses"), "the worn column lists the bonuses")
+	# Compare another item of the same slot with it.
+	var it: Dictionary = AccountGear.item_by_id(m.account, ids[0])
+	var other: Dictionary = AccountRolls.make_item(m.account, RngStream.new(5), 3.0)
+	other["slot"] = it["slot"]
+	AccountRolls.store_item(m.account, other)
+	var cmp: PackedStringArray = LobbyArmory.compare(m.account, other)
+	ok(cmp.size() >= 2 and cmp[0].begins_with("Compared with "), "a bag item is compared with the worn one")
+	eq(LobbyArmory.compare(m.account, it).size(), 0, "the worn item is not compared with itself")
+	# Enhance it.
+	want = AccountActions.enhance(m.account, _ctx(), ids[0])
+	_press(l.find_button("Enhance to +1"), "enhance")
+	eq(_text(m.account), _text(want.account), "enhance as enhance() does")
+	ok(l.flash_label.text.ends_with("+1"), "the flash says so")
+	# Lock and the salvage it refuses.
+	LobbyArmory.open_item(l, ids[1])
+	_press(l.find_button("Lock"), "lock")
+	ok(AccountNum.truthy(AccountGear.item_by_id(m.account, ids[1]).get("locked", null)), "the item is locked")
+	ok(l.find_button("Salvage  (").disabled, "a locked item's salvage is off")
+	var before: String = _stored(m)
+	LobbyArmory.salvage(l, ids[1])
+	ok(not AccountGear.item_by_id(m.account, ids[1]).is_empty(), "a locked item is not salvaged")
+	eq(_stored(m), before, "the refusal writes nothing")
+	ok(l.flash_label.text.contains("kept"), "the refusal shows")
+	_press(l.find_button("锁 Unlock"), "unlock")
+	# Salvage a Fine item at once, an Epic one after the question.
+	want = AccountActions.salvage(m.account, _ctx(), ids[1])
+	_press(l.find_button("Salvage  ("), "salvage fine")
+	eq(_text(m.account), _text(want.account), "a Fine item is salvaged at once")
+	eq(l.item_id, 0.0, "and closed")
+	LobbyArmory.open_item(l, ids[3])
+	_press(l.find_button("Salvage  ("), "salvage epic")
+	ok(l.dialog_open(), "an Epic item asks first")
+	ok(not AccountGear.item_by_id(m.account, ids[3]).is_empty(), "and stays until the answer")
+	_press(l.dialog_button("Keep it"), "keep it")
+	ok(not AccountGear.item_by_id(m.account, ids[3]).is_empty(), "Keep it keeps it")
+	_press(l.find_button("Salvage  ("), "salvage epic again")
+	want = AccountActions.salvage(m.account, _ctx(), ids[3])
+	_press(l.dialog_button("Salvage for"), "confirm")
+	eq(_text(m.account), _text(want.account), "the answer salvages it")
+	_key(m, KEY_ESCAPE)
+	_done(m, dir)
+
+
+func test_armory_refusals_and_bulk() -> void:
+	var dir: String = GEN + "bulk"
+	var acc: Dictionary = _geared()
+	acc["stones"] = 0.0
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_3)
+	var ids: Array[float] = _bag_ids(m.account)
+	LobbyArmory.open_item(l, ids[2])
+	var b: Button = l.find_button("Enhance")
+	ok(b != null and b.disabled, "no stones: Enhance is off")
+	var before: String = JsJson.write(m.account)
+	var file: String = _stored(m)
+	LobbyArmory.enhance(l, ids[2])
+	eq(JsJson.write(m.account), before, "a refused enhance changes nothing")
+	eq(_stored(m), file, "and writes nothing")
+	ok(l.flash_label.text.begins_with("Cannot enhance"), "the refusal shows")
+	# Mark all as seen.
+	var want: AccountActions.Result = AccountActions.seen_all(m.account, _ctx())
+	_press(l.find_button("Mark 2 new as seen"), "seen all")
+	eq(_text(m.account), _text(want.account), "every New mark goes")
+	# Filters and sorts change what the bag shows, not the account.
+	before = JsJson.write(m.account)
+	_press(l.find_button("Newest"), "sort newest")
+	eq(l.bag_sort, "newest", "sorted by newest")
+	var shown: Array[Dictionary] = LobbyArmory.bag_items(l)
+	ok(AccountNum.f(shown[0]["id"]) > AccountNum.f(shown[shown.size() - 1]["id"]), "newest first")
+	l.bag_slot = str(AccountGear.item_by_id(m.account, ids[0])["slot"])
+	for it: Dictionary in LobbyArmory.bag_items(l):
+		eq(it["slot"], l.bag_slot, "the filter keeps one slot")
+	eq(JsJson.write(m.account), before, "sorting and filtering change nothing")
+	# Bulk salvage, Fine and below, with one of them equipped and none locked.
+	l.bag_slot = "all"
+	LobbyArmory.equip(l, ids[0])
+	_press(l.find_button("Salvage…"), "bulk")
+	ok(l.dialog_open(), "the bulk salvage asks")
+	want = AccountActions.bulk_salvage(m.account, _ctx(), 1)
+	_press(l.dialog_button("Fine and below"), "fine and below")
+	eq(_text(m.account), _text(want.account), "as bulk_salvage() does")
+	ok(not AccountGear.item_by_id(m.account, ids[0]).is_empty(), "the worn item is kept")
+	ok(AccountGear.item_by_id(m.account, ids[1]).is_empty(), "the Fine item is gone")
+	ok(l.flash_label.text.begins_with("Salvaged 1 item for"), "the flash counts it")
+	_press(l.find_button("Salvage…"), "bulk again")
+	ok(l.dialog_button("Common only").disabled, "nothing Common left: that choice is off")
+	before = _stored(m)
+	LobbyArmory.bulk(l, 0)
+	eq(_stored(m), before, "a refused bulk salvage writes nothing")
+	_done(m, dir)

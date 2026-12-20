@@ -109,6 +109,125 @@ static func check(text: String, content: AccountContent = null) -> Checked:
 	return r
 
 
+## saves.js savEmpty: an account with no progress (no Renown, Jade, runs, gear or meridians).
+static func is_empty(a: Dictionary) -> bool:
+	return not (_pos(a.get("fame", null)) or _pos(a.get("jade", null)) or _pos(AccountNum.at(a.get("totals", null), "runs"))
+			or _len_pos(a.get("bag", null)) or _len_pos(a.get("tree", null)))
+
+
+static func _pos(v: Variant) -> bool:
+	return AccountNum.is_num(v) and AccountNum.f(v) > 0.0
+
+
+static func _len_pos(v: Variant) -> bool:
+	return (v is Array and not (v as Array).is_empty()) or (v is String and (v as String) != "")
+
+
+## saves.js savSummary: {rank: "Rank N · name", renown, jade, heroes (how many are owned), runs, play (seconds)}.
+static func summary(a: Dictionary, content: AccountContent = null) -> Dictionary:
+	var c: AccountContent = content if content != null else AccountContent.shared()
+	var fame: float = AccountNum.meta_int(a.get("fame", null))
+	var top: int = 0
+	for i: int in range(c.realms.size() - 1, -1, -1):
+		if fame >= AccountContent.num(c.realms[i] as Dictionary, "need"):
+			top = i
+			break
+	var owned: int = 0
+	var hs: Variant = a.get("heroes", null)
+	for i: int in c.heroes.size():
+		if i < 2:
+			owned += 1
+		elif i == 2:
+			owned += 1 if top >= 1 else 0
+		elif hs is Array and AccountNum.truthy(AccountNum.at(AccountNum.item(hs as Array, i), "recruited")):
+			owned += 1
+	return {"rank": "Rank %d · %s" % [top + 1, str((c.realms[top] as Dictionary)["name"])], "renown": fame,
+		"jade": AccountNum.meta_int(a.get("jade", null)), "heroes": float(owned),
+		"runs": AccountNum.meta_int(AccountNum.at(a.get("totals", null), "runs")),
+		"play": AccountNum.meta_int(AccountNum.at(a.get("sav", null), "play"))}
+
+
+static func _cmp(x: float, y: float) -> int:
+	return 1 if x > y else (-1 if x < y else 0)
+
+
+## saves.js savCompare(a, b): 1 when a is ahead of b, -1 when b is ahead, 0 when they count as the same. A save
+## with progress is ahead of one without; then more runs, then more Renown; then, in one lineage (the same sav.id),
+## the higher save counter and the later save time; else the later save time.
+static func compare(a: Dictionary, b: Dictionary) -> int:
+	var ea: bool = is_empty(a)
+	var eb: bool = is_empty(b)
+	if ea != eb:
+		return -1 if ea else 1
+	var sa: Dictionary = a["sav"] if a.get("sav", null) is Dictionary else {}
+	var sb: Dictionary = b["sav"] if b.get("sav", null) is Dictionary else {}
+	var p: int = _cmp(AccountNum.meta_int(AccountNum.at(a.get("totals", null), "runs")),
+			AccountNum.meta_int(AccountNum.at(b.get("totals", null), "runs")))
+	if p == 0:
+		p = _cmp(AccountNum.meta_int(a.get("fame", null)), AccountNum.meta_int(b.get("fame", null)))
+	if p != 0:
+		return p
+	var ida: Variant = sa.get("id", null)
+	if AccountNum.truthy(ida) and AccountNum.same(ida, sb.get("id", null)):
+		var n: int = _cmp(_i32(sa.get("n", null)), _i32(sb.get("n", null)))
+		return n if n != 0 else _cmp(_i32(sa.get("at", null)), _i32(sb.get("at", null)))
+	return _cmp(AccountNum.meta_int(sa.get("at", null)), AccountNum.meta_int(sb.get("at", null)))
+
+
+## x | 0 of a value that may be missing (undefined | 0 is 0).
+static func _i32(v: Variant) -> float:
+	return float(JsNum.i32(AccountNum.f(v))) if AccountNum.is_num(v) else 0.0
+
+
+## saves.js savText: a save file of format 1 as JSON.stringify(file, null, 1) writes it: {app, format, saved (the
+## time as toISOString writes it, given), summary, data: {"mistbound.survival.v1": the account}}. raw: the stored
+## text of a held save ("newer"), spliced in byte for byte in place of the account, and summarised instead of it.
+## "" when the account cannot be written as JSON.
+static func file_text(acc: Dictionary, saved_iso: String, raw: String = "", content: AccountContent = null) -> String:
+	var shown: Dictionary = acc
+	if raw != "":
+		var parsed: JsJson.Parsed = JsJson.parse(raw)
+		if parsed.ok and parsed.value is Dictionary:
+			shown = parsed.value
+		else:
+			raw = ""
+	var mark: String = "savRaw-held-save-text"
+	var f: Dictionary = {"app": APP, "format": FORMAT, "saved": saved_iso, "summary": summary(shown, content),
+		"data": {KEY_ACC: mark if raw != "" else acc}}
+	var text: String = JsJson.write_indented(f, 1)
+	if text == "" or raw == "":
+		return text
+	return text.replace(JsJson.write(mark), raw)
+
+
+## saves.js savCode: "W1" and base64url of the gzipped text (a browser without gzip writes "W0" and the plain text).
+static func code(text: String) -> String:
+	var gz: PackedByteArray = text.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP)
+	var out: PackedStringArray = PackedStringArray(["W1"])
+	var n: int = gz.size()
+	var j: int = 0
+	while j < n:
+		var b0: int = gz[j]
+		var b1: int = gz[j + 1] if j + 1 < n else 0
+		var b2: int = gz[j + 2] if j + 2 < n else 0
+		var v: int = (b0 << 16) | (b1 << 8) | b2
+		out.append(_B64[(v >> 18) & 63])
+		out.append(_B64[(v >> 12) & 63])
+		if j + 1 < n:
+			out.append(_B64[(v >> 6) & 63])
+		if j + 2 < n:
+			out.append(_B64[v & 63])
+		j += 3
+	return "".join(out)
+
+
+## The time as Date.toISOString writes it ("2026-12-20T08:30:15.250Z") for a count of milliseconds since 1970 (UTC).
+static func iso_text(ms: float) -> String:
+	var whole: int = int(floorf(ms / 1000.0))
+	var rest: int = int(ms - float(whole) * 1000.0)
+	return Time.get_datetime_string_from_unix_time(whole, false) + ".%03dZ" % rest
+
+
 ## saves.js savSafe: no prototype keys, no < or > in any text or key, texts up to 100000 long, at most 24 levels
 ## and 300000 values.
 static func safe(v: Variant) -> bool:

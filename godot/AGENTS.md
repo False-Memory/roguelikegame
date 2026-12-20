@@ -101,7 +101,8 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   under `tests/*/gen/` and remove it, and give `GameMain` its account before `setup()` (then no store is made).
 - `view/` holds the only nodes: `GameMain` (main scene `view/main.tscn`: menu, keyboard, clock, the seed),
   `FightDriver` (60 steps a second of real time, stops while a hand is out, keeps every step's events),
-  `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `StartMenu` (locks from the account),
+  `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `Lobby` (`view/lobby/`: the Sect Hall's pages,
+  each change a named `AccountActions` action run through `GameMain.account_action`, which writes the save),
   `TestAccount` (the menu's roster from `data/account/roster.json`, and a save named with `-- --account=<path>`,
   only read, never written). `GameMain._ready` opens the save in `user://` (`SaveStore`), banks every run when it ends or is left (as a loss)
   (`RunBank`) and writes it; `--account=` and `--smoke` write nothing. The view reads the fight and calls only its
