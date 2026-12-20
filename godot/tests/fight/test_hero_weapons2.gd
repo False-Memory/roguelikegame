@@ -280,13 +280,22 @@ func test_echo_dome_rebounds_and_breaks() -> void:
 	_walk(f, 15, 0.0, 1.0, e, 100.0, 0.0)
 	ok(w.grow > 0.0, "a short step carries the dome")
 	var hp: float = e.hp
+	var before: Array[Attack] = []
+	for s: Attack in f.hero_shots:
+		if s.source == "echo":
+			before.append(s)
 	var log: Array[Dictionary] = _walk(f, 10, 0.0, 1.0, e, 100.0, 0.0)
 	eq(w.grow, 0.0, "walking 0.35 s shatters it")
 	ok(e.hp < hp and _count(log, "hit", "echo", e) >= 1 and e.statuses.has("stun"), "with a stunning blast")
-	for s: Attack in f.hero_shots:
-		if s.source == "echo":
-			ok(s.bn >= 99, "and its waves stop rebounding")
-			break
+	var waves: int = 0
+	var stopped: int = 0
+	# Waves in the air at the break stop rebounding (the guqin keeps firing fresh ones, as in JS).
+	for s: Attack in before:
+		if f.hero_shots.has(s):
+			waves += 1
+			if s.bn >= 99:
+				stopped += 1
+	ok(waves > 0 and stopped == waves, "and all its waves in the air stop rebounding")
 
 
 func test_hero_weapons2_repeatable_and_fast() -> void:
