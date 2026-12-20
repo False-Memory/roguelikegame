@@ -65,8 +65,9 @@ func setup() -> void:
 
 func _exit_tree() -> void:
 	if _smoke and fight != null:
-		print("SMOKE fight steps=%d foes=%d drawn=%d level=%d kills=%d state=%d world_ms=%.3f" % [fight.steps,
-				fight.alive_count(), world.shown_foes, fight.heroes[0].level, fight.kills, state, world.last_ms])
+		print("SMOKE fight steps=%d foes=%d drawn=%d level=%d kills=%d state=%d world_ms=%.3f heroes=%d" % [fight.steps,
+				fight.alive_count(), world.shown_foes, fight.heroes[0].level, fight.kills, state, world.last_ms,
+				TestAccount.heroes().size()])
 
 
 func show_menu() -> void:
