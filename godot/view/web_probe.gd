@@ -3,7 +3,8 @@ extends Node
 ## Numbers for the headless browser check (tests/godot/web-check.cjs), only in a web build opened with ?probe in
 ## its address. It prints to the browser console: WEBPROBE once at start (with which characters the default font
 ## can draw), WEBSTATE at each change of GameMain's state, WEBSLOW for a frame over 0.25 s, and every 5 s a WEBSTAT line: frame time and the time
-## spent in fight steps over those 5 s. Its watching reads GameMain and its FightDriver and changes nothing; the
+## spent in fight steps over those 5 s, and a WEBSOUND line beside it (voices started, sounds still to make, the
+## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes nothing; the
 ## commands the check and the screenshot script send (window.swornProbe, _call) act as a player would: they press
 ## the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run does, which banks
 ## the run and writes the save.
@@ -178,7 +179,23 @@ func _process(_delta: float) -> void:
 		GameMain.State.keys()[main.state], f.time() if f != null else 0.0, _frames, _frame_us / 1000.0 / _frames,
 		_frame_max / 1000.0, steps, step_us / 1000.0 / steps if steps > 0 else 0.0, step_max / 1000.0,
 		main.world.last_ms if main.world != null else 0.0, f.alive_count() if f != null else 0])
+	_sound_line()
 	_win_start = now
 	_frames = 0
 	_frame_us = 0
 	_frame_max = 0
+
+
+func _sound_line() -> void:
+	var mx: SoundMixer = main.sound
+	var mu: MusicPlayer = main.music
+	if mx == null or mu == null:
+		return
+	var rec: String = "-"
+	for pc: MusicPlayer.Piece in mu.pieces:
+		if pc.dead < 0.0 and pc.rec != null:
+			rec = pc.rec_name
+	print("WEBSOUND voices=%d playing=%d stolen=%d renders=%d render_ms=%.0f warm_left=%d mixer_ms=%.3f music_ms=%.3f notes=%d recording=%s warm_worst_ms=%.1f note_worst_ms=%.1f arrive_worst_ms=%.1f unready=%d notes_skipped=%d" % [
+		mx.plays, mx.active(), mx.stolen, mx.renders + mu.renders, mx.render_ms + mu.render_ms, mx.warm_left(),
+		mx.tick_us / 1000.0 / maxi(1, mx.ticks), mu.tick_us / 1000.0 / maxi(1, mu.ticks), mu.notes_played, rec,
+		mx.warm_worst_ms, mu.note_worst_ms, mu.arrive_worst_ms, mx.unready, mu.skipped])

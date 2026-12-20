@@ -47,7 +47,8 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
 - Rules (the fight, the account) are plain classes (`RefCounted`), no nodes, no `Input`, no clock, no screen size.
 - No `await` in any `.gd` file of the project: the runner refuses the word. A rule or a test runs to its end in one
   call, and code that waits stops there without a word when it is called without `await`. When a view or a menu
-  has to wait, its folder is added to `AWAIT_ALLOWED` in `tests/godot/run.cjs`.
+  has to wait, its folder is added to `AWAIT_ALLOWED` in `tests/godot/run.cjs`. Listed: `view/audio` (the sound
+  renderer spreads a render over frames in the web build; called through `render` it never waits).
 - Rule state is 64-bit: `int`, `float`, `PackedFloat64Array`. No `Vector2`/`Vector3` in rules (32-bit).
 - `sin`, `cos`, `atan2` (and asin, exp, hypot) only through `DetMathV8` (`core/det_math_v8.gd`, a byte-for-byte copy of
   `tools/detmath/godot/det_math_v8.gd`; the runner checks it). Never edit it by hand: change `tools/detmath/gen_gd.cjs`,

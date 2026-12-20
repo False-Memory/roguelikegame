@@ -364,6 +364,7 @@ static func buy(l: Lobby, id: String) -> void:
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.tree_buy(a, c, id))
 	var n: Dictionary = MeridianChart.node(id)
+	l.say("buy" if r.ok else "error")
 	if not r.ok:
 		l.flash("Cannot open %s: %s" % [n.get("name", id), "not enough Jade" if MeridianChart.state(l.account, id) == "open"
 				else "it is not linked to an opened point" if MeridianChart.state(l.account, id) == "locked" else "already opened"])

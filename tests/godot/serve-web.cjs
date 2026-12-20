@@ -8,15 +8,19 @@
 // computer (127.0.0.1) only. The build is the no-threads web export, so no special server headers are needed.
 // It must never be put on a sub-path of the live site (docs/port/blueprint.md, convention 22): the address here
 // is its own origin, so the browser keeps this build's saves apart from the live game's.
+// The recorded music is not in the build (it would make the download about 89 MB bigger): the game fetches a
+// track from music/<name>.mp3 beside the page when it first wants it, and this server answers that address from
+// the repository's assets/music/.
 const http = require('http'), fs = require('fs'), path = require('path'), { spawnSync } = require('child_process')
 
 const REPO = path.resolve(__dirname, '..', '..')
 const WEB = path.join(REPO, 'godot', 'build', 'web')
+const MUSIC = path.join(REPO, 'assets', 'music')
 const GODOT = process.env.GODOT || 'C:/Users/Daniel Tian/godot/engine/Godot_v4.8-stable_win64_console.exe'
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
   '.pck': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-  '.json': 'application/json', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg',
 }
 
 // Makes the web build with the "Web" preset (godot/export_presets.cfg). Returns '' when done, else why not.
@@ -33,14 +37,16 @@ function build() {
   return ''
 }
 
-// Serves root on 127.0.0.1:port. Resolves to { server, base }.
-function start(root, port) {
+// Serves root on 127.0.0.1:port, and /music/ from music (the recordings; '' for none). Resolves to { server, base }.
+function start(root, port, music = MUSIC) {
   root = path.resolve(root)
   const server = http.createServer((req, res) => {
     let rel
     try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { rel = null }
-    const file = rel && path.resolve(root, '.' + rel)
-    if (!file || (file !== root && !file.startsWith(root + path.sep))) { res.writeHead(404); res.end(); return }
+    let base = root
+    if (rel && music && rel.startsWith('/music/')) { base = path.resolve(music); rel = rel.slice('/music'.length) }
+    const file = rel && path.resolve(base, '.' + rel)
+    if (!file || (file !== base && !file.startsWith(base + path.sep))) { res.writeHead(404); res.end(); return }
     fs.stat(file, (err, st) => {
       const f = !err && st.isDirectory() ? path.join(file, 'index.html') : file
       fs.readFile(f, (err2, body) => {
@@ -56,7 +62,7 @@ function start(root, port) {
   })
 }
 
-module.exports = { build, start, WEB, REPO, GODOT }
+module.exports = { build, start, WEB, REPO, GODOT, MUSIC }
 
 if (require.main === module) {
   const args = process.argv.slice(2)

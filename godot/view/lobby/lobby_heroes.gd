@@ -86,6 +86,7 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 static func ascend(l: Lobby, i: int) -> void:
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.ascend(a, c, i))
+	l.say("star" if r.ok else "error")
 	if not r.ok:
 		l.flash("Not enough shards or Jade to ascend")
 		return

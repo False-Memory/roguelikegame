@@ -9,6 +9,9 @@ enum State { MENU, RUNNING, CHOOSING, PAUSED, RESULT }
 
 ## Longest real time one frame may count (a stall longer than this is not caught up).
 const MAX_FRAME_US: int = 250000
+## Without threads (the web): the time each frame may spend making sounds ahead, outside a fight and in one.
+const WARM_MENU_US: int = 4000
+const WARM_FIGHT_US: int = 2000
 
 var state: int = State.MENU
 var fight: Fight
@@ -50,11 +53,20 @@ var _purse_n: String = ""
 ## progress the load put in place, or {} after an Undo)}; {} when nothing was loaded.
 var undo: Dictionary = {}
 var _smoke: bool = false
+## The player's settings (sound, auto-select), the sound effects, the music and what makes the sounds.
+var settings: GameSettings = null
+var sound: SoundMixer = null
+var music: MusicPlayer = null
+var cues: SoundCues = null
+## Whether the shown hand is choosing the boon auto-select takes (hud.js s.autoing).
+var autoing: bool = false
+var _rank_before: int = -1
 
 
 func _ready() -> void:
 	open_account(OS.get_cmdline_user_args())
 	setup()
+	sound.start_warm()
 	WebProbe.attach(self)
 	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
 	# a circle and takes the first card of every hand (the test build's own check; a player never passes it).
@@ -77,8 +89,20 @@ func setup() -> void:
 	add_child(world)
 	hud = FightHud.new()
 	add_child(hud)
+	# Settings are kept where the account is (a file in the user folder, or the browser's storage); with no store
+	# (tests, --smoke, --account) in memory only.
+	if settings == null:
+		settings = GameSettings.for_build() if store != null else GameSettings.new()
+	sound = SoundMixer.new()
+	sound.settings = settings
+	add_child(sound)
+	music = MusicPlayer.new(sound)
+	add_child(music)
+	cues = SoundCues.new(sound)
+	hud.settings = settings
 	menu = Lobby.new()
 	menu.main = self
+	menu.ui.connect(cues.ui)
 	menu.set_account(account)
 	if store != null:
 		menu.set_notice(store.notice())
@@ -91,6 +115,9 @@ func setup() -> void:
 	hud.resume_clicked.connect(resume)
 	hud.restart_clicked.connect(restart)
 	hud.menu_clicked.connect(show_menu)
+	hud.auto_clicked.connect(toggle_auto)
+	hud.auto_off_clicked.connect(auto_off)
+	hud.setting_changed.connect(settings_changed)
 	show_menu()
 
 
@@ -220,7 +247,10 @@ func account_ctx() -> AccountCtx:
 
 
 func show_menu() -> void:
-	end_run()
+	end_run(true)
+	if cues != null:
+		cues.lobby()
+		music.lobby()
 	state = State.MENU
 	fight = null
 	driver = null
@@ -236,13 +266,14 @@ func show_menu() -> void:
 
 ## A new fight. seed_in below 0: a seed from the clock.
 func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
-	end_run()
+	end_run(true)
 	hero_i = hero
 	stage_i = stage
 	peril_n = peril
 	fight_seed = seed_in if seed_in >= 0 else clock_seed()
 	# The hero as the account builds it (meta.js buildHero) with the rank perks (ranks.js prestart and start) and the
 	# sworn Vows (vows.js prestart); the Vows' fight rules and the Ascent's rank perks go to the fight.
+	_rank_before = AccountProgress.rank_index(account)
 	run_start = RunBank.start(account, hero, stage)
 	banked = {}
 	run_open = true
@@ -270,6 +301,10 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	menu.visible = false
 	state = State.RUNNING
 	banishing = false
+	autoing = false
+	if cues != null:
+		cues.run_start(stage)
+		music.run_start()
 	hud.note("Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
 	if driver.waiting():
 		_open_choice()
@@ -301,14 +336,21 @@ func _process(_delta: float) -> void:
 
 ## One frame of usec microseconds of real time.
 func frame(usec: int) -> void:
-	if fight == null:
-		return
+	if fight != null:
+		_frame_fight(usec)
+	audio_frame(usec / 1000000.0)
+
+
+func _frame_fight(usec: int) -> void:
 	var dt: float = usec / 1000000.0
 	if state == State.RUNNING:
 		var mv: Vector2 = _move()
 		driver.advance(usec, mv.x, mv.y)
 		world.note_events(fight, driver.frame_events)
 		hud.take_events(fight, driver.frame_events)
+		if cues != null:
+			cues.hear(fight, driver.frame_events)
+			music.hear(driver.frame_events)
 		if fight.result != "":
 			_show_result()
 		elif driver.waiting():
@@ -319,6 +361,35 @@ func frame(usec: int) -> void:
 	if driver.slow_frames > 0:
 		# The fight could not keep up with real time this last second: it is playing slower than it should.
 		hud.time_label.text += "  (slowed)"
+
+
+## The sound of a frame: what the game is doing, the per-frame sounds (low health, the gust, merged kills), the
+## mixer and the music. In a web build (no threads) the sounds are made ahead in slices each frame, as the browser
+## game does in its idle time: WARM_MENU_US a frame outside the fight, WARM_FIGHT_US in it.
+func audio_frame(dt: float) -> void:
+	if sound == null:
+		return
+	sound.phase = "run" if state == State.RUNNING else "paused" if state == State.PAUSED \
+			else "choosing" if state == State.CHOOSING else "lobby"
+	sound.hidden = is_inside_tree() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
+	cues.frame(fight, state == State.RUNNING)
+	sound.tick(dt)
+	var ms: String = "running" if state == State.RUNNING else "paused" if state == State.PAUSED \
+			else "choosing" if state == State.CHOOSING else "over" if state == State.RESULT else "lobby"
+	music.tick(ms, fight)
+	# The notes of the composed music first (half the budget while sounds are still to make), the sounds after.
+	var b: int = WARM_FIGHT_US if state == State.RUNNING else WARM_MENU_US
+	var used: int = music.note_step(b if sound.warm_left() == 0 else b >> 1)
+	sound.warm_step(maxi(0, b - used))
+
+
+## A settings row changed (the pause's or the lobby's): the effects slider plays a click (sound.js sndFx row), the
+## pause and the HUD show the change.
+func settings_changed(which: String = "") -> void:
+	if sound != null and which == "effects":
+		sound.q("ui_click")
+	if state == State.PAUSED and which == "auto":
+		hud.show_settings()
 
 
 func _move() -> Vector2:
@@ -372,6 +443,12 @@ func handle_key(code: Key) -> bool:
 			if code == KEY_D:
 				descend()
 				return true
+			if code == KEY_A:
+				toggle_auto()
+				return true
+			if code == KEY_ESCAPE and autoing:
+				toggle_auto()
+				return true
 		State.PAUSED:
 			if code == KEY_ESCAPE or code == KEY_P:
 				resume()
@@ -420,6 +497,8 @@ func pause() -> void:
 		return
 	state = State.PAUSED
 	hud.show_pause(fight, fight_seed)
+	if sound != null:
+		sound.q("ui_open")
 
 
 func resume() -> void:
@@ -428,6 +507,8 @@ func resume() -> void:
 	state = State.RUNNING
 	hud.hide_pause()
 	driver.reset_clock()
+	if sound != null:
+		sound.q("ui_close")
 
 
 func _notification(what: int) -> void:
@@ -436,7 +517,7 @@ func _notification(what: int) -> void:
 	# Closing the program on the Ascent (ascent.js pagehide): the climb is banked as a fall, so the sealed trial and
 	# the floors cleared are kept. Any other run left open is not banked, as in the JavaScript game.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and climbing():
-		end_run()
+		end_run(true)
 
 
 ## Whether a run on screen is past its master's fall (the Ascent's gate) and not banked yet.
@@ -444,19 +525,94 @@ func climbing() -> bool:
 	return run_open and fight != null and fight.asc != null and fight.asc.began and fight.result == ""
 
 
-## Opens the next waiting choice (deals its hand), or goes back to the fight when none waits.
+## Opens the next waiting choice (deals its hand), or goes back to the fight when none waits. A hand of boons only
+## is taken by itself when auto-select is on (hud.js hudTryAutoChoice).
 func _open_choice() -> void:
 	var h: FightHero = fight.heroes[0]
-	while h.hand.is_empty():
-		if h.choices.is_empty():
-			_back_to_fight()
+	while true:
+		while h.hand.is_empty():
+			if h.choices.is_empty():
+				_back_to_fight()
+				return
+			var before: int = fight.events.size()
+			choice = fight.next_choice(0)
+			_take_loose_events(before)
+		if not _auto_pick():
+			break
+		if fight.result != "":
+			_show_result()
 			return
-		var before: int = fight.events.size()
-		choice = fight.next_choice(0)
-		_take_loose_events(before)
 	state = State.CHOOSING
 	banishing = false
-	hud.show_cards(fight, choice, banishing)
+	autoing = false
+	_show_cards()
+
+
+func _show_cards() -> void:
+	hud.show_cards(fight, choice, banishing, (2 if autoing else 1) if all_boons() else 0)
+
+
+## hud.js hudAllBoons: a hand the game dealt itself (not a shrine's or the climb's) of boons only, one of them a boon
+## auto-select can take.
+func all_boons() -> bool:
+	if fight == null or choice.has("hand"):
+		return false
+	var hand: Array[Dictionary] = fight.heroes[0].hand
+	if hand.is_empty():
+		return false
+	var some: bool = false
+	for c: Dictionary in hand:
+		if str(c.get("kind", "")) != "boon":
+			return false
+		if GameSettings.AUTO_META.has(str(c.get("id", ""))):
+			some = true
+	return some
+
+
+## The boon auto-select names (else the first card) taken through the fight's own pick, and told.
+func _auto_pick() -> bool:
+	if settings == null or settings.auto_boon == "" or not all_boons():
+		return false
+	var h: FightHero = fight.heroes[0]
+	var i: int = 0
+	for k: int in h.hand.size():
+		if str(h.hand[k].get("id", "")) == settings.auto_boon:
+			i = k
+			break
+	var card: Dictionary = h.hand[i]
+	var id: String = str(card.get("id", ""))
+	var hp_before: float = h.hp
+	var before: int = fight.events.size()
+	fight.pick(0, i)
+	_take_loose_events(before)
+	var m: Array = GameSettings.AUTO_META.get(id, [])
+	if not m.is_empty():
+		var gain: String = m[4]
+		if id == "ginseng":
+			var healed: int = roundi(h.hp - hp_before)
+			gain = "+%d health" % healed if healed > 0 else "full health" if h.hp >= h.stats.get_stat("max") else "no heal"
+		hud.note(GameFont.shown("Auto · %s (%s)" % [str(hud.card_text(fight, card)["name"]), gain]), Color.html(str(m[3])))
+	return true
+
+
+## The choice's Auto-select button (A): the next card picked is also the boon taken from now on.
+func toggle_auto() -> void:
+	if state != State.CHOOSING or banishing or not all_boons():
+		return
+	autoing = not autoing
+	_show_cards()
+
+
+## The HUD chip or the pause's Turn off: level-ups ask again.
+func auto_off() -> void:
+	if settings == null or settings.auto_boon == "":
+		return
+	settings.set_auto_boon("")
+	hud.note("Auto-select off · level-ups will pause again", Color.html("#deb978"))
+	if sound != null:
+		sound.q("ui_click")
+	if state == State.PAUSED:
+		hud.show_settings()
 
 
 func _back_to_fight() -> void:
@@ -478,8 +634,16 @@ func choose(i: int) -> void:
 		fight.banish_card(0, i)
 		banishing = false
 		_take_loose_events(before)
-		hud.show_cards(fight, choice, banishing)
+		if sound != null:
+			sound.q("banish")
+		_show_cards()
 		return
+	var card: Dictionary = h.hand[i]
+	var m: Array = GameSettings.AUTO_META.get(str(card.get("id", "")), []) if autoing else []
+	autoing = false
+	if not m.is_empty() and settings != null:
+		settings.set_auto_boon(str(card.get("id", "")))
+		hud.note("Auto-select on · %s · Esc to change" % m[1], Color.html(str(m[3])))
 	fight.pick(0, i)
 	_take_loose_events(before)
 	if fight.result != "":
@@ -501,8 +665,10 @@ func reroll() -> void:
 	var before: int = fight.events.size()
 	if fight.reroll(0):
 		banishing = false
+		if sound != null:
+			sound.q("reroll")
 	_take_loose_events(before)
-	hud.show_cards(fight, choice, banishing)
+	_show_cards()
 
 
 func toggle_banish() -> void:
@@ -510,31 +676,51 @@ func toggle_banish() -> void:
 		return
 	var h: FightHero = fight.heroes[0]
 	banishing = not banishing and h.banishes > 0
-	hud.show_cards(fight, choice, banishing)
+	autoing = false
+	_show_cards()
 
 
 ## Events the fight made outside a step (a pick's union or heal): the HUD hears them too.
 func _take_loose_events(before: int) -> void:
 	if fight.events.size() > before:
 		hud.take_events(fight, fight.events.slice(before))
+		if cues != null:
+			cues.hear(fight, fight.events.slice(before))
+			music.hear(fight.events.slice(before))
 
 
 func _show_result() -> void:
 	state = State.RESULT
 	hud.hide_cards()
 	_bank()
+	_sound_end()
 	hud.show_result(fight, banked, account)
 
 
 ## The run into the account (RunBank.bank), then the save written when there is a store.
 ## Ends a run that is still going as the pause menu's "End run and bank rewards" does in the JavaScript game
-## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open.
-func end_run() -> void:
+## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open. quiet: left by a
+## restart, the lobby or closing the program, so the end's sounds (defeat, tally, rank gong) are not played.
+func end_run(quiet: bool = false) -> void:
 	if run_open and fight != null:
 		# After the master fell the run is a win (hud.js end(): won||run.won), so the master's loot comes first.
 		if fight.asc != null and fight.asc.began and fight.result == "":
 			fight.end_won()
 		_bank()
+		if quiet:
+			if cues != null:
+				cues.run_quiet()
+		else:
+			_sound_end()
+
+
+## hud.js end(): the run's last sounds and its closing music (the rank gong when the run raised the rank).
+func _sound_end() -> void:
+	if cues == null:
+		return
+	var won: bool = fight.result == "won"
+	cues.run_end(won, _rank_before, AccountProgress.rank_index(account))
+	music.run_end(won, stage_i)
 
 
 func _bank() -> void:

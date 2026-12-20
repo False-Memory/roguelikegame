@@ -269,6 +269,7 @@ static func equip(l: Lobby, id: float) -> void:
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.equip(a, c, id))
 	if r.ok:
+		l.say("equip")
 		l.flash("Equipped" if r.value == true else "Unequipped")
 
 
@@ -276,6 +277,7 @@ static func enhance(l: Lobby, id: float) -> void:
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.enhance(a, c, id))
 	var it: Dictionary = AccountGear.item_by_id(l.account, id)
+	l.say("upgrade" if r.ok else "error")
 	if r.ok:
 		l.flash("%s enhanced to +%s" % [it.get("name", ""), LobbyText.num(AccountNum.f(r.value))])
 	else:

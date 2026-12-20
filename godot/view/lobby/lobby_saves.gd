@@ -148,7 +148,10 @@ static func default_path(l: Lobby) -> String:
 ## The exported file's text (saves.js savText), stamped with the time now.
 static func file_text(l: Lobby) -> String:
 	var ms: float = l.main.account_ctx().now_ms if l.main != null else SaveStore.now_ms()
-	return SaveImport.file_text(l.account, SaveImport.iso_text(ms), held_raw(l))
+	var more: Dictionary = {}
+	if l.main != null and l.main.settings != null:
+		more[SaveImport.KEY_SND] = l.main.settings.stored_audio()
+	return SaveImport.file_text(l.account, SaveImport.iso_text(ms), held_raw(l), null, more)
 
 
 static func export_file(l: Lobby) -> void:
@@ -320,6 +323,10 @@ static func apply(l: Lobby, r: SaveImport.Checked) -> void:
 	if err != "":
 		refuse(l, err)
 		return
+	# savApply also stores the file's sound setting; here it is used at once instead of after a page reload.
+	if r.data.has(SaveImport.KEY_SND) and l.main.settings != null:
+		l.main.settings.apply_loaded_audio(str(r.data[SaveImport.KEY_SND]))
+		l.main.settings_changed()
 	l.code_out = ""
 	l.code_in = ""
 	l.set_account(l.main.account)

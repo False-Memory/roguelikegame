@@ -281,6 +281,7 @@ static func claim(l: Lobby, k: int) -> void:
 	var day: Variant = AccountNum.at(l.account.get("daily", null), "day")
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.claim_bounty(a, c, k))
+	l.say("claim" if r.ok else "error")
 	if not r.ok:
 		_failed(l, day)
 		return
@@ -294,6 +295,7 @@ static func claim_bonus(l: Lobby) -> void:
 	var day: Variant = AccountNum.at(l.account.get("daily", null), "day")
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.claim_bonus(a, c))
+	l.say("claim" if r.ok else "error")
 	if not r.ok:
 		_failed(l, day)
 		return
