@@ -58,6 +58,11 @@ var cd: float = 0.0
 var lane_dx: float = 0.0
 var lane_dy: float = 0.0
 var life: float = 0.0
+## Warden: holds its place on an encirclement's shrinking ring (the fight's event, StageEvent) at angle ring_a.
+var ringed: bool = false
+var ring_a: float = 0.0
+## Thief: the seed of his weave.
+var seed: float = 0.0
 ## Rival duel: phase (Duel), seconds left in it, and the locked dash direction.
 var phase: int = 0
 var phase_t: float = 0.0

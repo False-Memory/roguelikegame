@@ -9,8 +9,8 @@ extends RefCounted
 ## recorded in Fight.loot as entries ({type: "gear", tier, luck, min}, {type: "shard", n, own}, {type: "page"}) for
 ## the account slice to turn into real items (makeItem, randomShardHero and nextPage are not ported, and draw
 ## nothing here). Jade and spirit stones go to Fight.jade and Fight.stones.
-## Not here yet: the gear uniques (moon, ember, dragon, toad) wait for the gear slice; the Blood Moon is the flag
-## Fight.moon (false until the events slice sets it); a thief's run for the pick-ups waits for its AI.
+## The Blood Moon (Fight.moon, set by StageEvents) doubles qi and triples drop odds; the Jade Thief's hoard is his drop
+## table. Not here yet: the gear uniques (moon, ember, dragon, toad) wait for the gear slice.
 ## More than one hero: a drop drifts toward and is picked up by the nearest living hero (for one hero, the
 ## JavaScript game's rule); each hero has its own XP, level, goal, pickup range and queue of choices.
 

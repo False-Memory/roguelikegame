@@ -10,8 +10,9 @@ extends RefCounted
 ## six masters attack through Attack; one damage call for heroes' hits (deal); the spawn director sends ordinary
 ## foes, elites and the master; each hero's Armory (weapons, passives, inscriptions, unions) and the card deal
 ## (offer, pick, reroll, banish_card); every weapon, union and passive firing (Arms); drops, pick-ups, XP, level-ups
-## and the loot of a win (Loot). Not yet: events (the Blood Moon is the flag moon), storms, terrain, the gear uniques,
-## the account (gear, shards and pages are recorded in loot, not made).
+## and the loot of a win (Loot); hazard storms and the desert wind (Storms); the stage events on the director's
+## timeline, the Blood Moon among them (StageEvents, ev). Not yet: terrain, the gear uniques, the account (gear, shards
+## and pages are recorded in loot, not made).
 ## The numbers are in data/fight/; the JavaScript original is src/fight/game.js on main.
 
 var data: FightData
@@ -61,8 +62,23 @@ var loot: Array[Dictionary] = []
 var _got: Array[Drop] = []
 var _got_by: Array[FightHero] = []
 var elites: int = 0
-## The Blood Moon is up (double qi, triple drop odds). Nothing sets it until the events slice.
+## The Blood Moon is up (StageEvents switches it on while the event runs): double qi, triple drop odds, ordinary
+## foes 1.2 times as fast and coming 1.6 times as often.
 var moon: bool = false
+## The stage event under way (StageEvent; null when none), the timeline's slots still to come (seconds), the events
+## seen this run (id -> true), when the calm after the last one ends, and how many began.
+var ev: StageEvent = null
+var ev_slots: PackedFloat64Array = PackedFloat64Array()
+var ev_seen: Dictionary = {}
+var ev_calm: float = 0.0
+var events_run: int = 0
+## Storms: when the next falls; stage 6's desert wind: whether it blows, its direction, seconds left, the next one.
+var storm_next: float = 0.0
+var gust_on: bool = false
+var gust_dx: float = 0.0
+var gust_dy: float = 0.0
+var gust_t: float = 0.0
+var gust_next: float = 0.0
 ## When the last mercy bun dropped.
 var mercy_t: float = 0.0
 ## "" while it goes on, then "won" or "lost".
@@ -75,6 +91,10 @@ var _alive: int = 0
 var _spawn_in: float = 0.0
 var _next_elite: float = 0.0
 var _master_at: float = 0.0
+var _diff_dmg: float = 1.0
+# The Blood Moon's spawn rate and foe pace (data/fight/events.json).
+var _moon_spawn: float = 1.0
+var _moon_pace: float = 1.0
 var _vanish_at: float = 0.0
 var _cell: float = 64.0
 var _view_w: float = 0.0
@@ -104,7 +124,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	_knock_keep = DetMathV8.exp_v8(-data.rule("knock_fade") * dt)
 	_dps_ring.resize(32)
 	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0, "heal": 1.0, "qi": 1.0, "loot": 1.0,
-		"spawn_rate": 1.0, "elite_rate": 1.0, "hurt": stage.dmg * _power(data.rule("peril_dmg"), peril)})
+		"spawn_rate": 1.0, "elite_rate": 1.0, "storm": 1.0, "hurt": stage.dmg * _power(data.rule("peril_dmg"), peril)})
 	world.apply(world_mods, "start")
 	mercy_t = FightData.num(data.loot, "mercy_first")
 	var h: FightHero = FightHero.new()
@@ -133,6 +153,12 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 		Loot.level_up(self, h)
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	_master_at = data.rule("run_length")
+	_diff_dmg = stage.dmg * _power(data.rule("peril_dmg"), peril)
+	var moon_rules: Dictionary = data.events["moon"]
+	_moon_spawn = FightData.num(moon_rules, "spawn")
+	_moon_pace = FightData.num(moon_rules, "pace")
+	Storms.start(self)
+	StageEvents.start(self)
 	_vanish_at = sqrt(_view_w * _view_w + _view_h * _view_h) * data.rule("vanish_view") + data.rule("vanish_extra")
 	# Separation looks at the 3 x 3 cells around a foe, so a cell is as wide as the widest pair of foes can reach.
 	var big: float = 0.0
@@ -150,6 +176,17 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 
 func time() -> float:
 	return float(steps) / _hz
+
+
+## When the master is due (seconds).
+func master_at() -> float:
+	return _master_at
+
+
+## What damage to a hero is multiplied by for the stage and the Tribulation alone (the JavaScript game's diff.dmg;
+## the world's hurt starts there and vows may change it).
+func diff_dmg() -> float:
+	return _diff_dmg
 
 
 ## Foes in the fight now (not counting those that died or left this step).
@@ -199,7 +236,16 @@ func next_choice(hero_i: int) -> Dictionary:
 	if h.choices.is_empty():
 		return {}
 	var c: Dictionary = h.choices.pop_front()
-	offer(hero_i)
+	if c.has("hand"):
+		# A shrine's blessings were drawn when it was won.
+		var cards: Array = c["hand"]
+		h.hand = []
+		for v: Variant in cards:
+			var card: Dictionary = v
+			h.hand.append(card)
+		_emit("offer", null, h)
+	else:
+		offer(hero_i)
 	return c
 
 
@@ -210,6 +256,10 @@ func pick(hero_i: int, i: int) -> bool:
 		return false
 	var card: Dictionary = h.hand[i]
 	h.hand = []
+	if str(card["kind"]) == "blessing":
+		var blessed: bool = StageEvents.bless(self, h, str(card["boon"]))
+		_emit("picked", null, h, 0.0, str(card["id"]))
+		return blessed
 	var ok: bool = h.armory.take(card)
 	_armory_events(h)
 	_emit("picked", null, h, 0.0, str(card["id"]))
@@ -219,7 +269,7 @@ func pick(hero_i: int, i: int) -> bool:
 ## A whole new hand, for one reroll.
 func reroll(hero_i: int) -> bool:
 	var h: FightHero = heroes[hero_i]
-	if h.hand.is_empty() or h.rerolls <= 0:
+	if h.hand.is_empty() or h.rerolls <= 0 or str(h.hand[0]["kind"]) == "blessing":
 		return false
 	h.rerolls -= 1
 	offer(hero_i)
@@ -291,6 +341,7 @@ func step() -> void:
 	var t: float = time()
 	_sample_dps(t)
 	_direct(t)
+	StageEvents.tick(self, t)
 	for h: FightHero in heroes:
 		_move_hero(h)
 	_move_foes(t)
@@ -395,6 +446,7 @@ func hurt(h: FightHero, n: float, source: String = "") -> void:
 	var amount: float = maxf(1.0, JsNum.math_round(n * world.get_stat("hurt") * (1.0 - armor / 100.0)))
 	h.hp = maxf(0.0, h.hp - amount)
 	h.inv = data.rule("hurt_inv")
+	h.hit_inv = time() + h.inv
 	_emit("hurt", null, h, amount, source)
 	if h.hp == 0.0 and h.lives > 0:
 		h.lives -= 1
@@ -446,7 +498,7 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 ## the fixed view around the first hero, along angle (random when NAN); near: just inside the view's edge.
 ## Returns null when the fight is full and nobody can be culled to make room.
 func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near: bool = false,
-		at_x: float = NAN, at_y: float = NAN) -> Foe:
+		at_x: float = NAN, at_y: float = NAN, spread: float = 0.0) -> Foe:
 	if _alive >= int(data.rule("foe_cap")) and not _cull():
 		return null
 	var t: float = time()
@@ -463,6 +515,9 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 		var uy: float = DetMathV8.sin_v8(a)
 		var edge: float = minf(_view_w / 2.0 / absf(ux), _view_h / 2.0 / absf(uy))
 		var d: float = edge * data.rule("near_edge") if near else edge + data.rule("spawn_margin")
+		# spread: up to that much further out, at random (an ambush's wave).
+		if not near and spread > 0.0:
+			d += rng.next() * spread
 		x = heroes[0].x + ux * d
 		y = heroes[0].y + uy * d
 	var g: float = minf(t, data.rule("run_length"))
@@ -536,17 +591,22 @@ func _pick_kind(t: float) -> String:
 func _direct(t: float) -> void:
 	# Tried every step until there is room for the master.
 	if t >= _master_at and master == null:
+		StageEvents.wind_up(self)
 		master = spawn("master", false, 0.0)
 		if master != null:
+			Storms.on_master(self, t)
 			_emit("master", master)
-	if master == null and t >= _next_elite:
+	# An elite never arrives while an event is announced, so the two announcements do not collide.
+	if master == null and t >= _next_elite and not StageEvents.warning(self):
 		_next_elite += (maxf(data.rule("elite_every_min"), data.rule("elite_every") - peril * data.rule("elite_every_peril"))
 			/ world.get_stat("elite_rate"))
 		spawn("guard" if t > data.rule("elite_guard_after") else "bandit", true)
+	Storms.direct(self, t)
 	_spawn_in -= dt
 	if _spawn_in <= 0.0:
 		_spawn_in = (maxf(data.rule("spawn_every_min"), data.rule("spawn_every") - t * data.rule("spawn_every_drop"))
-			/ (1.0 + peril * data.rule("spawn_peril")) / world.get_stat("spawn_rate"))
+			/ (1.0 + peril * data.rule("spawn_peril")) / (_moon_spawn if moon else 1.0)
+			/ world.get_stat("spawn_rate"))
 		if _alive < int(data.rule("spawn_cap")):
 			spawn()
 			var from: float = data.rule("double_from")
@@ -629,6 +689,14 @@ func _move_hero(h: FightHero) -> void:
 		if h.cool <= 0.0:
 			h.charges += 1
 			h.cool = h.cool + maxf(data.rule("dash_inv_gap"), h.stats.get_stat("dash_cd")) if h.charges < most else 0.0
+	# Regeneration: health a second, paid out in whole points.
+	var regen: float = h.stats.get_stat("regen")
+	if regen > 0.0:
+		h.regen_acc += regen * dt
+		if h.regen_acc >= 1.0:
+			var n: float = floorf(h.regen_acc)
+			h.regen_acc -= n
+			heal(h, n)
 	# The ward comes back ward_cd seconds after it took a hit.
 	if h.stats.get_stat("ward_cd") > 0.0 and not h.ward:
 		h.ward_t -= dt
@@ -638,6 +706,7 @@ func _move_hero(h: FightHero) -> void:
 
 func _move_foes(t: float) -> void:
 	var slow_pace: float = data.rule("slow_pace")
+	var frenzy: float = _moon_pace if moon else 1.0
 	var stop: float = data.rule("knock_stop")
 	# By index over the foes there at the start: a master's move may add riders, which move from the next step.
 	var n: int = foes.size()
@@ -660,7 +729,7 @@ func _move_foes(t: float) -> void:
 		e.statuses.tick(dt)
 		var pace: float = 0.0
 		if not e.statuses.has("stun"):
-			pace = slow_pace if e.statuses.has("slow") else 1.0
+			pace = (slow_pace if e.statuses.has("slow") else 1.0) * (1.0 if e.boss else frenzy)
 		FoeAi.move(self, e, h, d, pace, t)
 		if e.kx != 0.0 or e.ky != 0.0:
 			e.x += e.kx * dt
@@ -836,6 +905,8 @@ func _step_attacks() -> void:
 					_area_on_foes(a)
 				if a.life <= 0.0:
 					a.ended = true
+			Attack.Shape.STORM:
+				Storms.step_shell(self, a)
 			Attack.Shape.SPOKES:
 				if a.side == Attack.Side.FOE:
 					for hi: int in heroes.size():

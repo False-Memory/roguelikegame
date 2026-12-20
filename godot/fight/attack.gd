@@ -6,8 +6,9 @@ extends RefCounted
 
 enum Side { HERO, FOE }
 ## SHOT: a moving circle. RING: a growing ring whose front hurts. AREA: a circle that hurts every `every` seconds
-## (once when every is 0) and may pull heroes in. SPOKES: n straight cracks from (x, y).
-enum Shape { SHOT, RING, AREA, SPOKES }
+## (once when every is 0) and may pull heroes in. SPOKES: n straight cracks from (x, y). STORM: a hazard storm's
+## shell falling on (x, y) for max_life seconds and bursting there with radius r (Storms).
+enum Shape { SHOT, RING, AREA, SPOKES, STORM }
 
 var side: int = Side.FOE
 var shape: int = Shape.SHOT
@@ -107,6 +108,10 @@ var bmax: int = 0
 ## Lu Mo's zones (ArmsHero3): the closed circle's corners (x, y pairs) for the view; a sea of ink's drop damage.
 var pts: PackedFloat64Array = PackedFloat64Array()
 var drop: float = 0.0
+## STORM: where the shell starts, as an offset from where it lands, and the height it falls from (Storms.pos).
+var ox: float = 0.0
+var oy: float = 0.0
+var peak: float = 0.0
 ## Who it already hurt, when it hurts each one once: foe id or -(hero index + 1).
 var hit: Dictionary = {}
 var ended: bool = false

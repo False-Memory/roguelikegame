@@ -30,6 +30,7 @@
  "swept": ["gear", "shard", "page", "jade", "stone"],
  "choices": {
   "level": {"title": "Choose an art", "kicker": "LEVEL {level} · THIS RUN ONLY"},
-  "chest": {"title": "Treasure chest", "kicker": "A FREE ART FROM THE ELITE’S HOARD"}
+  "chest": {"title": "Treasure chest", "kicker": "A FREE ART FROM THE ELITE’S HOARD"},
+  "blessing": {"title": "Spirit Shrine", "kicker": "CHOOSE A BLESSING · LASTS THIS RUN"}
  }
 }
