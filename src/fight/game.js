@@ -207,7 +207,7 @@ const runKinds={
  archer:{hp:11,r:16,speed:92,growth:.2,dmg:10,qi:1,ai:'archer',solid:true},
  rider:{hp:16,r:17,speed:340,growth:.3,dmg:12,qi:1,ai:'rider'},
  warden:{hp:60,r:26,speed:48,growth:.12,dmg:15,qi:3,ai:'warden',solid:true,jade:true},
- thief:{hp:90,r:16,speed:180,growth:0,dmg:0,qi:0,ai:'thief'},
+ thief:{hp:220,r:18,speed:165,growth:0,dmg:0,qi:0,ai:'thief'},
  rival:{hp:380,r:24,speed:124,growth:0,dmg:18,qi:12,ai:'rival',solid:true,jade:true},
  master:{hp:2300,r:36,speed:106,growth:0,dmg:24,qi:0,ai:'master',solid:true,fixed:true,boss:true}
 }
@@ -388,11 +388,45 @@ const runAi={
   runStep(e,ring.s.cx+Math.cos(ring.a)*ring.s.R,ring.s.cy+Math.sin(ring.a)*ring.s.R,Math.max(e.speed,130)*pace,dt)
  },
  thief(e,d,dt,pace){
-  const away=Math.atan2(e.y-p.y,e.x-p.x)+Math.sin(time*2.3+e.seed)*.9
-  // Slows down to taunt when far, so he never simply runs off the map.
-  const speed=(d>520?60:Math.min(p.speed*runTune.heroSpeed*.9,e.speed))*pace
-  e.x+=Math.cos(away)*speed*dt;e.y+=Math.sin(away)*speed*dt
-  if(Math.random()<dt*10)runFx({x:e.x+(Math.random()-.5)*20,y:e.y+10,spark:'#ffd27a',life:.5,max:.5})
+  // Wind Step through the thief trips and staggers him, shaking loose bonus Jade and buying extra time.
+  if(p.dash>0&&d<e.r+38&&!foeHas(e,'stun')&&time>=(e.tripCd||0)){
+   foeAfflict(e,'stun',1.35);e.tripCd=time+3;e.scoot=0
+   knock(e,p.x,p.y,45)
+   burst(e,95,'#ffd27a');runShake(.12)
+   float(e.x,e.y,'Tripped!','#ffe9a0')
+   if((e.trips=(e.trips||0)+1)<=2)runDrop('jade',e.x,e.y,{value:5,spread:28})
+   if(run.ev?.id==='thief'&&run.ev.phase==='active')run.ev.t=Math.min(run.ev.len,run.ev.t+1.5)
+   return
+  }
+  if(!pace)return
+  const away=Math.atan2(e.y-p.y,e.x-p.x)
+  if((e.jukeT=(e.jukeT??2.4)-dt)<=0){e.juke=-(e.juke||1);e.jukeT=2+Math.random()*1.2}
+  let dir,speed
+  if(e.scoot>0){
+   e.scoot-=dt
+   dir=away+(e.juke||1)*1.15
+   speed=240*pace
+  }else if(d>380){
+   // Far away: slow down and circle sideways while taunting so he stays within reach.
+   dir=away+(e.juke||1)*1.35
+   speed=42*pace
+   if((e.tauntT=(e.tauntT??1.2)-dt)<=0){
+    e.tauntT=3.4+Math.random()
+    burst(e,64,'#ffd27a')
+    float(e.x,e.y,pick(['Too slow!','Over here!','Catch me!']),'#ffd27a')
+   }
+  }else{
+   // Close chase: curve sideways around the hero at 82% of hero speed so every hero can close in.
+   dir=away+(e.juke||1)*.55+Math.sin(time*3+e.seed)*.35
+   speed=Math.min(p.speed*runTune.heroSpeed*.82,e.speed)*pace
+  }
+  e.x+=Math.cos(dir)*speed*dt;e.y+=Math.sin(dir)*speed*dt
+  if(Math.random()<dt*16)runFx({x:e.x+(Math.random()-.5)*22,y:e.y+10,spark:'#ffd27a',life:.55,max:.55})
+  // Drop a breadcrumb trail of small Jade coins while sprinting so chasing his path pays off.
+  if(speed>70&&d<620&&(e.trailN||0)<6&&(e.trailT=(e.trailT??1.4)-dt)<=0){
+   e.trailT=1.9;e.trailN=(e.trailN||0)+1
+   runDrop('jade',e.x,e.y,{value:2,spread:10})
+  }
  },
  rival(e,d,dt,pace){
   const u=e.duel
@@ -847,7 +881,7 @@ const dropTables={
  warden:runScaled(2.5),
  elite:[['chest',1],['jade',.6],['stone',.5],['shard',.15],['gear',.04]],
  rival:[['chest',1],['jade',1],['jade',1],['stone',1],['shard',.4],['gear',.3]],
- thief:[['gear',1,{min:1}],['jade',1,{value:8}],['jade',1,{value:8}],['jade',1,{value:8}],['jade',1,{value:8}],
+ thief:[['gear',1,{min:1}],['jade',1,{value:8}],['jade',1,{value:8}],['jade',1,{value:8}],
   ['stone',1],['stone',1],['stone',1],['shard',.5]],
  master:[]
 }
@@ -1017,20 +1051,49 @@ const evDefs={
   },
   finish(s){for(const e of s.ring||[]){e.ring=null;e.ev=null}},
   draw(s){evDrawRing(s)}},
- thief:{name:'Jade Thief',color:'#ffd27a',dur:10,warnText:'A Jade Thief is near! Catch him before he escapes',
-  warnDesc:'Something glitters in the grass',desc:'Catch the thief!',
-  warn(s){s.spot=evNearby(300)},
-  fire(s){s.thief=spawn('thief',{x:s.spot.x,y:s.spot.y,ev:'thief'})},
+ thief:{name:'Jade Thief',color:'#ffd27a',dur:16,warnText:'A Jade Thief is near! Follow the golden glint',
+  warnDesc:'Follow the golden glint!',desc:'Hit him to spill Jade · Wind Step through to trip him',
+  warn(s){
+   const a=Math.atan2(p.dy||0,p.dx||1)+(Math.random()-.5)*1.8
+   s.spot={x:p.x+Math.cos(a)*240,y:p.y+Math.sin(a)*240};s.spilled=0
+  },
+  fire(s){
+   const e=s.thief=spawn('thief',{x:s.spot.x,y:s.spot.y,ev:'thief'})
+   if(!e)return
+   Object.assign(e,{name:'Jade Thief',tiers:3,juke:Math.random()<.5?1:-1,jukeT:2.4,trailT:1.4,tauntT:1.4,trips:0,trailN:0})
+   burst(e,110,'#ffd27a');float(e.x,e.y,'Catch me!','#ffe9a0')
+  },
   tick(s){
-   if(!s.thief)return true
-   if(s.thief.dead){announce('Jackpot! The thief drops his hoard');return true}
+   const e=s.thief
+   if(!e)return true
+   evThiefSpill(s)
+   if(e.dead){
+    burst(e,180,'#ffd27a');runShake(.22);float(e.x,e.y,'JACKPOT!','#ffe9a0')
+    announce('Jackpot! The thief drops his hoard');return true
+   }
+   s.desc=foeHas(e,'stun')?'Tripped! Finish him!':s.t<4?'Almost gone — hurry!':'Hit him to spill Jade · Wind Step to trip'
   },
   finish(s,why){
    if(why==='done'||!s.thief||s.thief.dead)return
-   runPuff(s.thief);runVanish(s.thief);announce('The thief slipped away')
+   runPuff(s.thief);float(s.thief.x,s.thief.y,'Vanished!','#ffd27a');runVanish(s.thief)
+   announce(s.spilled?'The thief escaped, leaving dropped loot behind':'The thief slipped away')
   },
-  draw(s){if(s.phase==='warn')evDrawGlint(s.spot,'#ffd27a')},
-  screen(s){if(s.thief&&!s.thief.dead)evPointer(s.thief,'#ffd27a')}},
+  draw(s){
+   if(s.phase==='warn'){
+    const k=evPulse(8)
+    circle(s.spot.x,s.spot.y,44*(.85+.15*k),'#ffd27a28')
+    circle(s.spot.x,s.spot.y,44*(.85+.15*k),'#ffd27a',2.5)
+    evDrawGlint(s.spot,'#ffd27a')
+   }else if(s.thief&&!s.thief.dead){
+    const e=s.thief,R=e.r+18+Math.sin(time*8)*3,stun=foeHas(e,'stun')
+    circle(e.x,e.y,R,stun?'#fff3b033':'#ffd27a22')
+    c.setLineDash(runDashShort);circle(e.x,e.y,R,stun?'#ffffff':'#ffd27a',2.5);c.setLineDash(runNoDash)
+   }
+  },
+  screen(s){
+   if(s.phase==='warn')evPointer(s.spot,'#ffd27a')
+   else if(s.thief&&!s.thief.dead)evPointer(s.thief,'#ffd27a')
+  }},
  shrine:{name:'Spirit Shrine',color:'#86dfbd',dur:18,warnText:'A Spirit Shrine rises nearby',
   warnDesc:'Spirit qi gathers',desc:'Stand in the shrine circle for 3s',
   warn(s){
@@ -1109,6 +1172,26 @@ function evBlessings(n){
  return out
 }
 function evMoon(){return !!run&&run.ev?.id==='moon'&&run.ev.phase==='active'}
+// Each 25% HP chunk knocked off the Jade Thief rips open his sack, spilling Jade (+ a Spirit Stone at 50%) and
+// triggering a cheeky smoke sidestep. Also fires on a one-shot kill so fast bursts never miss spill loot.
+function evThiefSpill(s){
+ const e=s.thief
+ if(!e)return
+ let spilled=0
+ while(e.tiers>0&&e.hp/e.max<=e.tiers*.25){
+  e.tiers--;spilled++;s.spilled=(s.spilled||0)+1
+  runDrop('jade',e.x,e.y,{value:4,spread:36})
+  if(e.tiers===1)runDrop('stone',e.x,e.y,{spread:36})
+ }
+ if(!spilled)return
+ burst(e,80,'#ffd27a')
+ for(let i=0;i<6;i++)runFx({x:e.x+(Math.random()-.5)*28,y:e.y+(Math.random()-.5)*20,spark:'#ffd27a',life:.55,max:.55})
+ if(!e.dead){
+  e.juke=-(e.juke||1);e.scoot=.32
+  runPuff(e)
+  float(e.x,e.y,pick(['My jade!','Hands off!','Too close!']),'#ffe9a0')
+ }
+}
 // A point at distance d from you, in a random direction.
 function evNearby(d){
  const a=Math.random()*Math.PI*2
@@ -1361,11 +1444,20 @@ function runDrawOverlay3d(){
  const reach=Math.max(W,H)*1.1
  for(const e of foes){
   if(e.dead||Math.abs(e.x-p.x)>reach||Math.abs(e.y-p.y)>reach)continue
-  const size=e.r*(e.boss?3.8:3.2)
-  const at=(!e.boss&&(e.hp<e.max||e.elite))||(e.name&&!e.boss)?runOverlayAt(e.x,e.y,size*1.05):null
+  const size=e.r*(e.boss?3.8:3.2),thief=e.kind==='thief'
+  const at=(!e.boss&&(e.hp<e.max||e.elite||thief))||(e.name&&!e.boss)?runOverlayAt(e.x,e.y,size*1.05):null
   if(!at)continue
-  if(!e.boss&&(e.hp<e.max||e.elite))runBar(at.x,at.y,e.elite?70:40,e.hp/e.max,e.kind==='rival'?'#ff7a6a':e.elite?'#ffc65a':'#ff8a64')
-  if(e.name&&!e.boss){c.font='bold 13px Georgia';c.textAlign='center';runText(e.name,at.x,at.y-8,'#ffd9c9');c.textAlign='left'}
+  if(!e.boss&&(e.hp<e.max||e.elite||thief)){
+   const bw=e.elite?70:thief?64:40
+   runBar(at.x,at.y,bw,e.hp/e.max,e.kind==='rival'?'#ff7a6a':thief?'#ffd27a':e.elite?'#ffc65a':'#ff8a64')
+   if(thief)runBarNotches(at.x,at.y,bw,4)
+  }
+  if(e.name&&!e.boss){
+   c.font='bold 13px Georgia';c.textAlign='center'
+   runText(thief?'◆ '+e.name+' ◆':e.name,at.x,at.y-8,thief?'#ffe9a0':'#ffd9c9')
+   if(thief)runThiefPin(at.x,at.y-28)
+   c.textAlign='left'
+  }
  }
  const me=runOverlayAt(p.x,p.y,86)
  if(me)runBar(me.x,me.y,64,p.hp/p.max,'#80efd1')
@@ -1453,6 +1545,17 @@ function runBar(x,y,w,frac,color){
  c.fillStyle='#0c2424';c.fillRect(x-w/2-1,y-1,w+2,6)
  c.fillStyle=color;c.fillRect(x-w/2,y,w*Math.max(0,Math.min(1,frac)),4)
 }
+function runBarNotches(x,y,w,parts){
+ c.fillStyle='#0c2424'
+ for(let i=1;i<parts;i++)c.fillRect(x-w/2+w*i/parts-.5,y,1,4)
+}
+function runThiefPin(x,y){
+ const bob=Math.sin(time*7)*4
+ c.save();c.translate(x,y+bob)
+ c.fillStyle='#ffd27a';c.strokeStyle='#061416';c.lineWidth=2
+ c.beginPath();c.moveTo(0,8);c.lineTo(-7,-3);c.lineTo(0,-1);c.lineTo(7,-3);c.closePath();c.fill();c.stroke()
+ c.restore()
+}
 function runDrawFoe(e){
  const size=e.r*(e.boss?3.8:3.2)
  c.fillStyle='#07191c66';c.beginPath();c.ellipse(e.x,e.y+size*.38,size*.4,size*.1,0,0,7);c.fill()
@@ -1477,13 +1580,17 @@ function runDrawFoe(e){
  }
  c.restore()
  if(foeHas(e,'stun'))for(let j=0;j<3;j++)circle(e.x+Math.cos(time*6+j*2.1)*14,e.y-size*.55+Math.sin(time*6+j*2.1)*4,3,'#fff1a0')
- if(!e.boss&&(e.hp<e.max||e.elite)){
-  const w=e.elite?70:40
-  runBar(e.x,e.y-size*.65,w,e.hp/e.max,e.kind==='rival'?'#ff7a6a':e.elite?'#ffc65a':'#ff8a64')
+ if(!e.boss&&(e.hp<e.max||e.elite||e.kind==='thief')){
+  const thief=e.kind==='thief',w=e.elite?70:thief?64:40
+  runBar(e.x,e.y-size*.65,w,e.hp/e.max,e.kind==='rival'?'#ff7a6a':thief?'#ffd27a':e.elite?'#ffc65a':'#ff8a64')
+  if(thief)runBarNotches(e.x,e.y-size*.65,w,4)
  }
  if(e.name&&!e.boss){
-  c.font='bold 13px Georgia';c.textAlign='center';c.fillStyle='#ffd9c9'
-  c.fillText(e.name,e.x,e.y-size*.65-8);c.textAlign='left'
+  const thief=e.kind==='thief'
+  c.font='bold 13px Georgia';c.textAlign='center';c.fillStyle=thief?'#ffe9a0':'#ffd9c9'
+  c.fillText(thief?'◆ '+e.name+' ◆':e.name,e.x,e.y-size*.65-8)
+  if(thief)runThiefPin(e.x,e.y-size*.65-28)
+  c.textAlign='left'
  }
 }
 function runDrawHero(){
@@ -1880,8 +1987,8 @@ function evPointer(target,color){
  }else if(Math.abs(dx)<W/2-20&&Math.abs(dy)<H/2-20)return
  const a=Math.atan2(dy,dx),edge=Math.min((W/2-34)/Math.abs(Math.cos(a)),(H/2-34)/Math.abs(Math.sin(a)))
  c.save();c.translate(W/2+Math.cos(a)*edge,H/2+Math.sin(a)*edge);c.rotate(a)
- c.globalAlpha=.6+.4*evPulse(8);c.fillStyle=color
- c.beginPath();c.moveTo(18,0);c.lineTo(-10,13);c.lineTo(-4,0);c.lineTo(-10,-13);c.fill()
+ c.globalAlpha=.75+.25*evPulse(8);c.fillStyle=color;c.strokeStyle='#061416';c.lineWidth=2.5;c.lineJoin='round'
+ c.beginPath();c.moveTo(20,0);c.lineTo(-11,14);c.lineTo(-4,0);c.lineTo(-11,-14);c.closePath();c.fill();c.stroke()
  c.restore();c.globalAlpha=1
 }
 function evDrawMoon(s){

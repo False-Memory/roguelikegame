@@ -943,7 +943,7 @@ function r3fFrameFn(dt,t){
   // facing
   let fx,fy
   if(e.lane){fx=e.lane.dx;fy=e.lane.dy}
-  else if(e.kind==='thief'){fx=e.x-px;fy=e.y-py}
+  else if(e.kind==='thief'){fx=moved>1?mx:e.x-px;fy=moved>1?my:e.y-py}
   else{fx=px-e.x;fy=py-e.y}
   const ta=-Math.atan2(fy,fx)
   if(s.ang!==s.ang)s.ang=ta
@@ -999,12 +999,12 @@ function r3fFrameFn(dt,t){
   r3fMo.compose(r3fV,r3fQ,r3fS);r3fPush(r3fBlob,r3fMo,1,1,1)
   // glow billboards: elite gold, thief gold
   if(e.elite||e.kind==='thief'){
-   const pul=.75+.25*Math.sin(t*4+e.seed*5),sz=e.r*(e.kind==='thief'?4.2:3.4)
+   const pul=.75+.25*Math.sin(t*4+e.seed*5),sz=e.r*(e.kind==='thief'?5.0:3.4)
    r3fV.set(e.x,cyH*.55+rise,e.y+e.r*.3);r3fS.set(sz,sz,1)
    r3fQ.setFromEuler(r3fE.set(tilt,0,0,'XYZ'))
    r3fMo.compose(r3fV,r3fQ,r3fS)
-   const f=(e.elite?.11:.22)*pul
-   if(e.kind==='thief')r3fPush(r3fAura,r3fMo,f*1,f*.82,f*.4);else if(e.special&&e.special.color)r3fPush(r3fAura,r3fMo,f,f*.85,f*.45);else r3fPush(r3fAura,r3fMo,f,f*.82,f*.38)
+   const f=(e.elite?.11:.34)*pul
+   if(e.kind==='thief')r3fPush(r3fAura,r3fMo,f*1,f*.84,f*.42);else if(e.special&&e.special.color)r3fPush(r3fAura,r3fMo,f,f*.85,f*.45);else r3fPush(r3fAura,r3fMo,f,f*.82,f*.38)
   }
   // rider dust puffs trailing behind
   if(def.gallop&&mv>.25&&r3fDust.count<r3fDust.instanceMatrix.count-3){

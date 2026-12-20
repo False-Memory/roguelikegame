@@ -292,7 +292,21 @@ const r3tlEvents={
   }
   r3tlCircle(s.cx,s.cy,s.R,'#b07cff',.6,3,5,14,12,-50)
  },
- thief(s){if(s.phase==='warn')r3tlGlint(s.spot,'#ffd27a')},
+ thief(s){
+  if(s.phase==='warn'){
+   const k=evPulse(8),R=44*(.85+.15*k)
+   r3tlCircle(s.spot.x,s.spot.y,R,'#ffd27a',.16)
+   r3tlCircle(s.spot.x,s.spot.y,R,'#ffd27a',1,2.5,5,0,0,0,1,.3,.35)
+   r3tlGlint(s.spot,'#ffd27a')
+   return
+  }
+  const e=s.thief
+  if(!e||e.dead)return
+  const stun=e.stun>0,R=e.r+18+Math.sin(time*8)*3,col=stun?'#fff3b0':'#ffd27a'
+  r3tlGlow(e.x,e.y,R*1.6,col,stun?.9:.55)
+  r3tlCircle(e.x,e.y,R,col,stun?.22:.12)
+  r3tlCircle(e.x,e.y,R,col,1,stun?3.2:2.4,5,12,8,stun?0:65,1,.25,stun?.6:.3)
+ },
  shrine(s){
   const x=s.spot.x,y=s.spot.y,warn=s.phase==='warn'
   r3tlCircle(x,y,evShrineR,'#86dfbd',warn?.1:.2)
