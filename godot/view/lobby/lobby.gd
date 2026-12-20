@@ -153,6 +153,7 @@ func _build_top(frame: VBoxContainer) -> void:
 	stones_label = label(top, "", 18, Color(0.6, 0.8, 1.0))
 	shards_label = label(top, "", 18)
 	rank_button = button(top, "", func() -> void: open_page("ranks"), false)
+	button(top, "?", help, false).tooltip_text = "How to play"
 	flash_label = label(top, "", 17, GOLD)
 	flash_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -357,6 +358,42 @@ func refund_notice() -> void:
 	open_dialog("The Meridian Chart", "Your cultivation was refunded",
 			"The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
 			[["Open the Meridian Chart", func() -> void: open_page("tree")], ["Later", null]])
+
+
+## hud.js hudHelp: the topics of How to play (glyph, colour, title, text).
+const HELP_TOPICS: Array = [
+	["行", "#86dfbd", "Move", "WASD or the arrow keys, or drag anywhere on the courtyard. Your weapons strike on their own."],
+	["风", "#f4d48f", "Wind Step", "Space or the Wind Step button dashes straight through foes unharmed, then recharges."],
+	["气", "#58dfb3", "Qi and arts", "Gather green qi to level up and choose an art. Weapons fight for you, passives strengthen you, and inscriptions add an effect to every weapon."],
+	["醒", "#ffd27a", "Awakening", "Raise a weapon to its highest level while holding its catalyst passive and it awakens. Two awakened weapons can merge into a union."],
+	["劫", "#df705a", "Trials", "Ambushes, stampedes, shrines and thieves arrive at set moments, and golden elites drop treasure chests. Outlast the waves, then defeat the master."],
+	["宝", "#8fc8ff", "Spoils", "Jade, Spirit Stones, shards, manual pages and gear are banked win or lose. Spend them in the Sect Hall on meridians, equipment and your wanderers."]]
+
+
+## hud.js hudHelp, from the lobby's ? button: what the run asks and how to play it.
+func help() -> void:
+	if dialog_open():
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	for t: Variant in HELP_TOPICS:
+		var a: Array = t
+		parts.append("%s  %s\n%s" % [a[0], a[2], a[3]])
+	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().rule("run_length")), "How to play",
+			"\n\n".join(parts), [["Close", null]])
+
+
+## ranks.js at the lobby: the ranks and gifts the Renown earned that were paid when the save was read ("Rewards of
+## your Renown"), unless another notice is up (then it waits for the next lobby). True when shown.
+func rank_notice(notes: Array) -> bool:
+	if dialog_open() or notes.is_empty():
+		return false
+	var lines: PackedStringArray = PackedStringArray()
+	for n: Variant in notes:
+		if n is Dictionary:
+			lines.append("• " + FightText.rank_note(n as Dictionary))
+	open_dialog("Path of cultivation", "Rewards of your Renown", "Your Renown has earned these ranks and gifts:\n" + "\n".join(lines),
+			[["View ranks", func() -> void: open_page("ranks")], ["Close", null]])
+	return true
 
 
 func set_notice(text: String) -> void:

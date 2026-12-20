@@ -839,3 +839,37 @@ func test_save_page_undo() -> void:
 	l.refresh()
 	ok(l.find_button("Undo") == null, "after a run no Undo is offered")
 	_done(m, dir)
+
+
+func test_rank_rewards_notice() -> void:
+	var dir: String = GEN + "rank_notice"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	var acc: Dictionary = _fresh()
+	acc["fame"] = 60000.0
+	FileAccess.open(dir.path_join("account.json"), FileAccess.WRITE).store_string(JsJson.write(acc))
+	m.store = SaveStore.new(dir)
+	m.account = m.store.load_account(_ctx())
+	ok(not m.store.rank_notes.is_empty(), "reading the save paid rank gifts")
+	m.show_menu()
+	eq(l.dialog_title.text, "Rewards of your Renown", "the lobby tells them")
+	ok(l.dialog_body.text.contains("Your Renown has earned these ranks and gifts:") and l.dialog_body.text.contains("Rank "), "listing each rank: " + l.dialog_body.text)
+	_press(l.dialog_button("View ranks"), "view ranks")
+	eq(l.page, "ranks", "the notice leads to the ranks")
+	m.show_menu()
+	ok(not l.dialog_open(), "the notice shows once")
+	_done(m, dir)
+
+
+func test_how_to_play() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	l.help()
+	eq(l.dialog_title.text, "How to play", "the ? button opens How to play")
+	eq(l.dialog_kicker.text, "SURVIVE 3:00 · DEFEAT THE MASTER", "with the run's length")
+	for t: Variant in Lobby.HELP_TOPICS:
+		var a: Array = t
+		ok(l.dialog_body.text.contains(str(a[2])) and l.dialog_body.text.contains(str(a[3])), "topic " + str(a[2]))
+	_press(l.dialog_button("Close"), "close")
+	ok(not l.dialog_open(), "Close shuts it")
+	_done(m)

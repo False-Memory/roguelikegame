@@ -226,6 +226,8 @@ func show_menu() -> void:
 	menu.set_account(account)
 	menu.visible = true
 	menu.refund_notice()
+	if store != null and not store.rank_notes.is_empty() and menu.rank_notice(store.rank_notes):
+		store.rank_notes = []
 	hud.visible = false
 	hud.reset()
 	world.visible = false

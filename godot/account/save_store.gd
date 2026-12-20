@@ -41,6 +41,8 @@ var held: String = ""
 var notes: PackedStringArray = PackedStringArray()
 ## Where replace_with kept the save it replaced ("" when there was none).
 var backup_path: String = ""
+## The rank gifts load_account paid (Ranks.settle notes), for the lobby's notice; the lobby empties it once shown.
+var rank_notes: Array = []
 
 
 func _init(dir: String = "user://", read_only: bool = false) -> void:
@@ -109,6 +111,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	AccountArsenal.keep(acc, stored)
 	var settled: AccountActions.Result = AccountActions.rank_settle(acc, ctx, 0)
 	acc = settled.account
+	rank_notes = settled.value as Array if settled.value is Array else []
 	if settled.writes > 0:
 		write(acc, ctx, settled.writes)
 	return acc

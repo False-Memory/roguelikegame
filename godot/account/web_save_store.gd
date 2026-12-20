@@ -96,6 +96,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	AccountArsenal.keep(acc, stored)
 	var settled: AccountActions.Result = AccountActions.rank_settle(acc, ctx, 0)
 	acc = settled.account
+	rank_notes = settled.value as Array if settled.value is Array else []
 	if settled.writes > 0:
 		write(acc, ctx, settled.writes)
 	return acc
