@@ -169,9 +169,10 @@ const musTrials=[
 ]
 const musBase={
  lobby:{name:'Hall of Mist',mode:'gong',tonic:50,bpm:64,lead:'qin',ans:'dizi',acc:'arp',perc:'none',rh:'calm',orn:.3,rest:.12},
+ bloodmoon:{name:'Crimson Eclipse',mode:'yu',tonic:48,bpm:142,lead:'erhu',ans:'pipa',acc:'ost',perc:'battle',rh:'fast',orn:.3,rest:.04,floorI:.8},
  results:{name:'Still Water',mode:'yu',tonic:45,bpm:52,lead:'qin',ans:'xiao',acc:'sparse',perc:'none',rh:'calm',orn:.3,rest:.25,quiet:1}
 }
-// Piece by key: lobby, results, trial:s, master:s, ascent:s, win:s, lose:s
+// Piece by key: lobby, results, bloodmoon, trial:s, master:s, ascent:s, win:s, lose:s
 function musPiece(key){
  const [k,a]=key.split(':'),s=((+a||0)%6+6)%6,T=musTrials[s]
  if(musBase[k])return Object.assign({key},musBase[k])
@@ -379,7 +380,7 @@ function musFill(dk,horizon){let g=0;while(dk.barT<horizon&&!dk.done&&g++<64)mus
 const musStats={ms:0,ticks:0,notes:0,skipped:0,renders:0,renderMs:0,voices:0,maxVoices:0,piece:'',switches:0,errors:0,cacheSamples:0}
 const musCache=new Map()       // key -> AudioBuffer (LRU by insertion order)
 const musCacheMax=3500000      // samples (~14 MB)
-let musAC=null,musOut=null,musVerb=null,musDecks=[],musTimer=0,musWant='',musI=0,musEvOn=0,musLow=0,musEndKey='',musPollT=0
+let musAC=null,musOut=null,musVerb=null,musDecks=[],musTimer=0,musWant='',musI=0,musEvOn=0,musLow=0,musEndKey='',musPollT=0,musBloodMoon='',musResume={},musPending=null
 const musCap=18,musAhead=.45,musCompose=2.2
 function musKey(ins,m,v){return musIns[ins].i*100000+m*100+v}
 function musBuf(ins,m,v,sync){
@@ -404,58 +405,150 @@ function musSetup(ac){
  musTick() // start playback inside the first user gesture
  musTimer=setInterval(musTick,90)
 }
-// One stream per active deck. Keep the same recording through a boss or level-up.
+// One stream per active deck: calm lobby, chill stage tracks, highest-energy boss cuts, and Blood Moon.
 const musMaps=['bamboo-court','ember-pass','moon-shrine','reedmist-ferry','frostbell-monastery','jade-gate-frontier']
 function musRecording(key){
  const [kind,index]=key.split(':')
- return kind==='lobby'?'sect-hall':/^(trial|master|ascent)$/.test(kind)?musMaps[index]:null
+ if(kind==='lobby')return 'sect-hall'
+ if(kind==='bloodmoon')return 'blood-moon'
+ if(kind==='master')return musMaps[index]?musMaps[index]+'-boss':null
+ if(kind==='trial'||kind==='ascent')return musMaps[index]||null
+ return null
+}
+function musMaxFreq(){return musAC?Math.min(18000,musAC.sampleRate*.45):18000}
+function musRampGain(param,to,t0,dur,fromVal){
+ try{
+  if(typeof param.cancelAndHoldAtTime==='function')param.cancelAndHoldAtTime(t0)
+  else param.cancelScheduledValues(t0)
+  const from=fromVal!=null?fromVal:param.value
+  if(dur<=.02){param.setValueAtTime(to,t0);return}
+  if(typeof param.setValueCurveAtTime==='function'){
+   try{
+    const n=24,c=new Float32Array(n)
+    for(let i=0;i<n;i++){
+     const u=i/(n-1),s=to>from?Math.sin(u*Math.PI*.5):Math.cos(u*Math.PI*.5)
+     c[i]=to>from?from+(to-from)*s:to+(from-to)*s
+    }
+    param.setValueCurveAtTime(c,t0,dur)
+    return
+   }catch(e){}
+  }
+  param.setValueAtTime(from,t0)
+  param.linearRampToValueAtTime(to,t0+dur)
+ }catch(e){}
+}
+function musRampFilter(dk,freq,t0,dur){
+ if(!dk||!dk.filter)return
+ try{
+  const f=dk.filter.frequency,hi=musMaxFreq(),tgt=Math.max(100,Math.min(hi,freq))
+  if(typeof f.cancelAndHoldAtTime==='function')f.cancelAndHoldAtTime(t0)
+  else{f.cancelScheduledValues(t0);f.setValueAtTime(Math.max(100,Math.min(hi,f.value)),t0)}
+  if(dur<=.02)f.setValueAtTime(tgt,t0)
+  else f.exponentialRampToValueAtTime(tgt,t0+dur)
+ }catch(e){}
+}
+function musCancelPending(){
+ if(!musPending)return
+ clearTimeout(musPending.id)
+ if(musPending.pre){
+  try{musPending.pre.pause();musPending.pre.removeAttribute('src');musPending.pre.load()}catch(e){}
+ }
+ musPending=null
 }
 function musRelease(dk){
  const a=dk.audio
  if(!a)return
  dk.audio=null
  a.onerror=null
+ a.onloadedmetadata=null
  a.pause()
  a.removeAttribute('src')
  a.load()
- if(dk.node)dk.node.disconnect()
+ if(dk.node){try{dk.node.disconnect()}catch(e){};dk.node=null}
 }
-function musStream(dk,name){
- const a=dk.audio=new Audio()
+function musStream(dk,name,resumeAt,preAudio){
+ const a=dk.audio=preAudio||new Audio()
  a.loop=true
  a.onerror=()=>{
   if(dk.audio!==a)return
   musRelease(dk)
+  try{dk.gain.disconnect();dk.gain.connect(musOut)}catch(e){}
   dk.barT=musAC.currentTime+.08 // resume the procedural score on playback failure
+ }
+ if(resumeAt>0){
+  const seek=()=>{try{if(isFinite(a.duration)&&a.duration>2)a.currentTime=Math.min(resumeAt,a.duration-1)}catch(e){}}
+  if(a.readyState>=1)seek()
+  else a.onloadedmetadata=()=>{a.onloadedmetadata=null;seek()}
  }
  try{
   // file:// media can be silenced by Web Audio's cross-origin checks.
   if(location.protocol==='file:')a.volume=0
   else{
    dk.node=musAC.createMediaElementSource(a)
-   dk.node.connect(dk.gain)
+   dk.node.connect(dk.filter||dk.gain)
   }
-  a.src='assets/music/'+name+'.mp3'
+  if(!preAudio)a.src='assets/music/'+name+'.mp3'
   a.play().catch(()=>{if(dk.audio===a)a.onerror()})
  }catch(e){a.onerror()}
 }
-function musDeckOpen(key,fade){
- const ac=musAC,t=ac.currentTime+.08,dk=musDeck(key,t)
- dk.gain=ac.createGain();dk.gain.gain.setValueAtTime(0,t);dk.gain.gain.linearRampToValueAtTime(1,t+fade)
- const name=musRecording(key)
- dk.gain.connect(name?sndBus('music'):musOut)
- if(name&&typeof Audio!=='undefined')musStream(dk,name)
- dk.pans=[-.42,0,.42].map(x=>{const pn=ac.createStereoPanner?ac.createStereoPanner():null;if(!pn)return dk.gain;pn.pan.value=x;pn.connect(dk.gain);return pn})
- for(const o of musDecks)if(!o.dead)musDeckClose(o,fade)
+function musDeckOpen(key,fade,opts){
+ musCancelPending()
+ const o=opts||{},ac=musAC,t=ac.currentTime+.04,dk=musDeck(key,t)
+ dk.rec=musRecording(key)
+ dk.gain=ac.createGain()
+ dk.gain.gain.value=0
+ musRampGain(dk.gain.gain,1,t,fade,0)
+ if(ac.createBiquadFilter){
+  const hi=musMaxFreq(),f0=Math.min(hi,o.fromFreq||hi)
+  dk.filter=ac.createBiquadFilter()
+  dk.filter.type='lowpass'
+  dk.filter.Q.value=.8
+  dk.filter.frequency.value=f0
+  if(f0<hi)musRampFilter(dk,hi,t,Math.max(.05,fade))
+  dk.filter.connect(dk.gain)
+ }
+ dk.gain.connect(dk.rec?sndBus('music'):musOut)
+ const resumeAt=o.resume&&dk.rec&&musResume[dk.rec]?musResume[dk.rec]:0
+ if(resumeAt&&dk.rec)delete musResume[dk.rec]
+ if(dk.rec&&typeof Audio!=='undefined')musStream(dk,dk.rec,resumeAt,o.preAudio)
+ const dst=dk.filter||dk.gain
+ dk.pans=[-.42,0,.42].map(x=>{const pn=ac.createStereoPanner?ac.createStereoPanner():null;if(!pn)return dst;pn.pan.value=x;pn.connect(dst);return pn})
+ for(const old of musDecks)if(!old.dead)musDeckClose(old,o.closeFade!=null?o.closeFade:fade,o.closeFreq)
  musDecks.push(dk);musStats.piece=key;musStats.switches++
  return dk
 }
-function musDeckClose(dk,fade){
+function musDeckClose(dk,fade,endFreq){
  if(dk.dead)return
- const t=musAC.currentTime;dk.dead=t+fade+.1
- try{dk.gain.gain.cancelScheduledValues(t);dk.gain.gain.setValueAtTime(dk.gain.gain.value,t);dk.gain.gain.linearRampToValueAtTime(0,t+fade)}catch(e){}
+ const t=musAC.currentTime;dk.dead=t+fade+.12
+ musRampGain(dk.gain.gain,0,t,fade)
+ if(endFreq)musRampFilter(dk,endFreq,t,fade)
  for(const s of dk.src)if(s.t>t+fade){try{s.s.stop()}catch(e){}}
  dk.q.length=0
+}
+function musSilent(){
+ return (musAC&&musAC.state!=='running')||(typeof sndSet!=='undefined'&&(sndSet.mute||sndSet.music<=.001))||(typeof document!=='undefined'&&document.hidden)
+}
+function musStartBossGong(key){
+ if(!musAC)return
+ musCancelPending()
+ if(musSilent()){musDeckOpen(key,.05);return}
+ // Sync with sound.js bossin: 5 war drums (0-0.74s) sweep current track dark, then Boss Peak slams on the 0.90s gong.
+ for(const dk of musDecks)if(!dk.dead)musDeckClose(dk,.85,650)
+ const rec=musRecording(key)
+ let pre=null
+ if(rec&&typeof Audio!=='undefined'){
+  try{pre=new Audio();pre.preload='auto';pre.loop=true;pre.src='assets/music/'+rec+'.mp3';pre.load()}catch(e){pre=null}
+ }
+ const id=setTimeout(()=>{
+  if(!musPending||musPending.id!==id)return
+  const preAudio=musPending.pre;musPending=null
+  if(!musAC||musTarget()!==key){
+   if(preAudio)try{preAudio.pause();preAudio.removeAttribute('src');preAudio.load()}catch(e){}
+   return
+  }
+  musDeckOpen(key,.12,{preAudio})
+ },900)
+ musPending={id,key,pre}
 }
 function musPlay(dk,e,now,b){
  const ac=musAC,d=musIns[e.ins]
@@ -472,6 +565,7 @@ function musTarget(){
  const st=typeof state==='string'?state:'ready',s=typeof stage==='number'?stage:0
  if(st==='running'||st==='paused'||st==='choosing'){
   if(typeof boss!=='undefined'&&boss)return 'master:'+s
+  if(musBloodMoon==='active'||(typeof evMoon==='function'&&evMoon()))return 'bloodmoon'
   if(typeof ascOnNow==='function'&&ascOnNow())return 'ascent:'+s
   return 'trial:'+s
  }
@@ -488,29 +582,40 @@ function musTick(){
  if(!musAC)return
  const t0=performance.now()
  try{
-  const now=musAC.currentTime,silent=(typeof sndSet!=='undefined'&&(sndSet.mute||sndSet.music<=.001))||(typeof document!=='undefined'&&document.hidden)
+  const now=musAC.currentTime,silent=musSilent()
   // state
   if(t0-musPollT>240){
    musPollT=t0
    let want=musTarget()
    const cur=musDecks.length?musDecks[musDecks.length-1]:null
    if(cur&&cur.P.once&&cur.done&&want===cur.key){musEndKey='results';want='results'}
-   if(!cur||cur.dead||(cur.key!==want&&!(cur.audio&&musRecording(cur.key)===musRecording(want)))){
-    const fade=silent?.05:want.startsWith('master')?1:/^(win|lose)/.test(want)?.5:want==='results'?3:2.5
-    musDeckOpen(want,fade)
+   if(musPending&&musPending.key!==want)musCancelPending()
+   const pendingMatch=musPending&&musPending.key===want
+   if(!pendingMatch&&(!cur||cur.dead||(cur.key!==want&&!(cur.audio&&musRecording(cur.key)===musRecording(want))))){
+    const fromBlood=cur&&cur.key==='bloodmoon'&&/^(trial|ascent):/.test(want)
+    const toBlood=want==='bloodmoon'
+    if(toBlood&&cur&&cur.audio&&cur.rec&&/^(trial|ascent):/.test(cur.key))musResume[cur.rec]=cur.audio.currentTime||0
+    const fade=silent?.05:toBlood?.6:fromBlood?2:want.startsWith('master')?.85:/^(win|lose)/.test(want)?.5:want==='results'?2.5:2
+    musDeckOpen(want,fade,{resume:fromBlood,fromFreq:fromBlood?750:18000})
    }
    const ph=typeof sndPhase==='function'?sndPhase():'run'
    if(ph==='run'){const d=musDanger();musI+=(d-musI)*(d>musI?.35:.12)}else if(ph==='lobby'){musI=0;musLow=0}
    const top=musDecks[musDecks.length-1]
-   if(top){top.I=Math.max(top.P.floorI||0,top.P.asc?Math.min(.9,.15+.05*musAscFloor()):0,/^(trial|ascent|master)/.test(top.key)?musI:0);top.low=musLow&&ph==='run'?1:0;top.fl=musAscFloor()}
+   if(top){top.I=Math.max(top.P.floorI||0,top.P.asc?Math.min(.9,.15+.05*musAscFloor()):0,/^(trial|ascent|master|bloodmoon)/.test(top.key)?musI:0);top.low=musLow&&ph==='run'?1:0;top.fl=musAscFloor()}
   }
   let voices=0
   for(let di=musDecks.length-1;di>=0;di--){
    const dk=musDecks[di]
    for(let i=dk.src.length-1;i>=0;i--)if(dk.src[i].end<now){dk.src[i]=dk.src[dk.src.length-1];dk.src.pop()}
-   if(dk.dead&&now>dk.dead){musRelease(dk);try{dk.gain.disconnect()}catch(e){};musDecks.splice(di,1);continue}
+   if(dk.dead&&now>dk.dead){
+    musRelease(dk)
+    if(dk.pans)for(const pn of dk.pans)if(pn&&pn!==dk.filter&&pn!==dk.gain)try{pn.disconnect()}catch(e){}
+    if(dk.filter)try{dk.filter.disconnect()}catch(e){}
+    try{dk.gain.disconnect()}catch(e){}
+    musDecks.splice(di,1);continue
+   }
    if(dk.audio&&!dk.node){
-    dk.audio.volume=silent?0:dk.gain.gain.value*sndBus('music').gain.value*sndN.out.gain.value
+    dk.audio.volume=silent?0:Math.max(0,Math.min(1,dk.gain.gain.value*sndBus('music').gain.value*sndN.out.gain.value))
    }
    voices+=dk.src.length
   }
@@ -539,11 +644,49 @@ function musTick(){
 }
 function musAscFloor(){try{return typeof ascS!=='undefined'&&typeof ascOnNow==='function'&&ascOnNow()?ascS.n|0:0}catch(e){return 0}}
 // Stops all music cleanly (fade). The next state poll starts the wanted piece again.
-function musStop(fade=.4){if(!musAC)return;for(const dk of musDecks)musDeckClose(dk,fade)}
+function musStop(fade=.4){musCancelPending();if(!musAC)return;for(const dk of musDecks)musDeckClose(dk,fade)}
 if(typeof sndOnReady==='function'&&typeof gameOn==='function'){
  sndOnReady(ac=>{try{if(sndBus('music'))musSetup(ac)}catch(e){console.warn('music setup',e)}})
- gameOn('end',r=>{musEndKey=(r&&r.won?'win:':'lose:')+(typeof stage==='number'?stage:0)})
- gameOn('lobby',()=>{musEndKey=''})
- gameOn('start',()=>{musEndKey='';musI=0;musEvOn=0})
- gameOn('event',ph=>{if(ph==='begin'){musEvOn=1;if(typeof sndDuck==='function')sndDuck('music',.6,1,1)}else if(ph==='finish')musEvOn=0})
+ gameOn('end',r=>{musCancelPending();musBloodMoon='';musEndKey=(r&&r.won?'win:':'lose:')+(typeof stage==='number'?stage:0)})
+ gameOn('lobby',()=>{musCancelPending();musBloodMoon='';musResume={};musEndKey=''})
+ gameOn('start',()=>{musCancelPending();musBloodMoon='';musResume={};musEndKey='';musI=0;musEvOn=0})
+ gameOn('boss',()=>{
+  musBloodMoon=''
+  const s=typeof stage==='number'?stage:0
+  musStartBossGong('master:'+s)
+ })
+ gameOn('event',(ph,ev,why)=>{
+  const isMoon=ev&&ev.id==='moon'
+  if(isMoon){
+   const cur=musDecks.length?musDecks[musDecks.length-1]:null
+   if(ph==='warn'){
+    musBloodMoon='warn'
+    if(musAC&&cur&&!cur.dead){
+     const t=musAC.currentTime
+     musRampFilter(cur,750,t,2.4)
+     musRampGain(cur.gain.gain,.28,t,1.6)
+    }
+   }else if(ph==='begin'){
+    musBloodMoon='active';musEvOn=1
+    if(musAC){
+     if(cur&&!cur.dead&&cur.audio&&cur.rec&&/^(trial|ascent):/.test(cur.key))musResume[cur.rec]=cur.audio.currentTime||0
+     musDeckOpen('bloodmoon',musSilent()?.05:.6)
+    }
+   }else if(ph==='finish'){
+    const wasWarn=musBloodMoon==='warn'
+    musBloodMoon='';musEvOn=0
+    if(musAC&&why!=='boss'&&cur&&cur.key==='bloodmoon'){
+     const want=musTarget()
+     musDeckOpen(want,musSilent()?.05:2,{resume:true,fromFreq:750})
+    }else if(wasWarn&&musAC&&cur&&!cur.dead&&cur.key!=='bloodmoon'){
+     const t=musAC.currentTime
+     musRampFilter(cur,musMaxFreq(),t,1)
+     musRampGain(cur.gain.gain,1,t,1)
+    }
+   }
+   return
+  }
+  if(ph==='begin'){musEvOn=1;if(typeof sndDuck==='function')sndDuck('music',.62,1,1)}
+  else if(ph==='finish')musEvOn=0
+ })
 }
