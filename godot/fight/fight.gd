@@ -286,7 +286,6 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	var is_crit: bool = crit == 1
 	if crit < 0:
 		is_crit = rng.next() < minf(data.rule("crit_cap"), h.stats.get_stat("crit"))
-	last_crit = is_crit
 	var vuln_was: float = e.vuln
 	var dmg_mul: float = h.stats.get_stat("dmg_mul")
 	var raw: float = n * dmg_mul * (h.stats.get_stat("crit_dmg") if is_crit else 1.0) * vuln_was
@@ -302,6 +301,8 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 		# with the hero's damage multiplier, the foe's vulnerability and the Mark taken back out.
 		var pre: float = dmg if tune == 1.0 else maxf(1.0, JsNum.math_round(raw))
 		Afflict.on_hit(self, h, e, pre / (maxf(Afflict._n(self, "base_floor"), dmg_mul) * vuln_was * mark_now), is_crit)
+	# Set after the inscriptions, whose arcs are hits of their own (never critical).
+	last_crit = is_crit
 	_emit("hit", e, h, dmg, source)
 	if is_crit:
 		_emit("crit", e, h, dmg, source)

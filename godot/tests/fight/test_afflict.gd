@@ -152,6 +152,14 @@ func test_volt_arcs_at_most_six_times_a_step() -> void:
 	eq(f.volts, 0, "300 hits use up the six arcs of a step")
 	eq(arcs, 24, "each arc strikes four foes at volt 3")
 	eq(hits, 0, "arcs are never critical")
+	f.volts = 6
+	var arced: bool = false
+	for i: int in 100:
+		var left: int = f.volts
+		Arms.hit(f, h, first, 10.0, "test", 1)
+		ok(f.last_crit, "a critical hit stays critical for Ring Song even when it arcs")
+		arced = arced or f.volts < left
+	ok(arced, "(and some of those hits arced)")
 
 
 func test_viper_venom_on_gu_feng_crits() -> void:
