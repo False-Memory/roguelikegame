@@ -2,7 +2,8 @@
 // The showcase has its OWN small transparent WebGL renderer on a canvas placed inside the lobby DOM (over the
 // painted 2D landscape); it never touches the run renderer in r3core.js. hall.js calls r3lMount() after every
 // page render, r3lHide() when a run starts and r3lGfxOpen() from the gear button. When 3D is unavailable,
-// switched off (Classic 2D) or r3hModel() is missing/fails, the SVG portrait stays as the fallback.
+// switched off (Classic 2D), or the hero's animated model has not loaded (or cannot load, e.g. the game opened from a
+// folder), the portrait stays. r3hero-clips.js calls r3lMount() again when a model finishes loading.
 
 // kind → where the canvas goes and how the view is framed.
 // view: visible world height (hero ≈ 70 units), feet: where the ground sits (fraction of the canvas from its
@@ -56,6 +57,8 @@ function r3lModel(i){
  if(r3lS.models.has(i))return r3lS.models.get(i)
  let made=null
  try{made=r3hModel(i)}catch(err){console.error('r3lobby: r3hModel('+i+')',err)}
+ // Not loaded yet: keep the portrait (the placeholder is not cached, so the next mount tries again).
+ if(made&&made.isObject3D&&!made.userData.clipHero){made.userData.dispose();return null}
  let obj=null
  if(made&&made.isObject3D)obj=made
  else if(made)obj=[made.group,made.root,made.object,made.obj,made.mesh,made.model].find(o=>o&&o.isObject3D)||null
@@ -232,13 +235,7 @@ function r3lDress(i){
 }
 function r3lSetHero(i){
  const s=r3lS
- if(s.cur===i&&s.model){
-  if(s.model.inner.userData.clipHero||r3hArtBad[i]||!r3ClipReady(i))return true
-  s.turn.remove(s.model.obj)
-  s.model.dispose?.()
-  s.models.delete(i)
-  s.model=null
- }
+ if(s.cur===i&&s.model)return true
  const entry=r3lModel(i)
  if(!entry)return false
  if(s.model)s.turn.remove(s.model.obj)
@@ -381,8 +378,7 @@ function r3lSize(){
 function r3lDraw(dt){
  const s=r3lS,cfg=s.cfg
  if(!r3lSize())return
- r3lSetHero(chosen)
- if(!s.model)return
+ if(!r3lSetHero(chosen)){r3lPark();return}
  s.t+=dt
  const t=s.t
  // Turntable: a slow sway (courtyard) or spin (wanderers); a drag takes over and its momentum fades out.

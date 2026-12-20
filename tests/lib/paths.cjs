@@ -37,8 +37,14 @@ function out(...parts) {
   fs.mkdirSync(path.extname(p) ? path.dirname(p) : p, { recursive: true })
   return fwd(p)
 }
-// file:// address of a page of the game, e.g. pageUrl() or pageUrl('index.html', '?seed=1')
-const pageUrl = (file = 'index.html', query = '') => url.pathToFileURL(findIn(GAME, file)).href + query
+// Address of a page of the game, e.g. pageUrl() or pageUrl('index.html', '?seed=1'). The game is served over http
+// from a test web server on 127.0.0.1 (serve.cjs), because over file:// the browser blocks the 3D models and there
+// are no hand-built ones to fall back on. TEST_FILE_URL=1 gives the old file:// addresses instead.
+const pageUrl = (file = 'index.html', query = '') => {
+  const p = findIn(GAME, file)
+  if (process.env.TEST_FILE_URL === '1') return url.pathToFileURL(p).href + query
+  return require('./serve.cjs').serve(GAME) + fwd(path.relative(GAME, p)).split('/').map(encodeURIComponent).join('/') + query
+}
 // game('hud.js') is the path of that game file; game('assets', 'music') is a path inside the game folder
 const game = (...p) => fwd(p.length === 1 ? findIn(GAME, p[0]) : path.join(GAME, ...p))
 module.exports = { REPO: fwd(REPO), GAME: fwd(GAME), TESTS: fwd(TESTS), OUT: fwd(OUT), out, pageUrl, game, findIn }

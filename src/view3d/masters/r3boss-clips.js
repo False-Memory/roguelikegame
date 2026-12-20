@@ -1,5 +1,6 @@
-// Skinned boss bodies and measured prop sockets. The encounter still owns all
-// damage, movement, projectiles and effects. Its clocks drive the attack clips.
+// Skinned master bodies and measured prop sockets: the only master bodies (r3bosses.js draws the shared effects).
+// The encounter still owns all damage, movement, projectiles and effects. Its clocks drive the attack clips.
+// Not loaded over file:// (the browser blocks it): the master is then drawn as its effects only.
 const r3BossClipKeys={qing:'qing',chiyan:'chiyan',abbess:'abbess',boss3:'wan',boss4:'huiyan',boss5:'tieshan'}
 const r3BossClipModes=['Idle','Charge Windup','Charge','Special Windup','Special Release']
 let r3BossClipManifest
@@ -26,8 +27,7 @@ function r3BossClipFree(rig){
 }
 async function r3BossClipLoad(rig,key){
  const name=r3BossClipKeys[key]
- if(!name||location.protocol==='file:'||window.r3bNoArt||!window.THREE?.GLTFLoader||
-   new URLSearchParams(location.search).get('bossModels')==='classic')return
+ if(!name||location.protocol==='file:'||!window.THREE?.GLTFLoader)return
  const base='assets/bosses/', loader=new THREE.GLTFLoader(), root=new THREE.Group()
  const V=THREE.Vector3,Q=THREE.Quaternion,UP=new V(0,1,0),tau=2*Math.PI
  try{
@@ -101,19 +101,13 @@ async function r3BossClipLoad(rig,key){
   rig.clips={root,body,mixer,actions,head,props,materials,name,active:'',action:null}
  }catch(error){
   r3BossClipDispose(root)
-  if(!rig.clipDisposed)console.warn('Using procedural boss:',key,error)
+  if(!rig.clipDisposed)console.warn('Master model could not load:',key,error)
  }
 }
 function r3BossClipTick(rig,dt){
  const a=rig.clips
  if(!a)return
- // A late load self-activates at the next idle interval to avoid changing
- // silhouettes during a telegraph or replacing a dying procedural boss.
- if(!a.root.visible){
-  if(rig.mode!==0||rig.dying>=0)return
-  a.root.visible=true
-  rig.model.visible=false
- }
+ a.root.visible=true
  const dead=rig.dying>=0
  const selected=dead?'Defeat':rig.mode===0&&rig.speed>.12?'Running':r3BossClipModes[rig.mode]
  const loop=selected==='Idle'||selected==='Running'

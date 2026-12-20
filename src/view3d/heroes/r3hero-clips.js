@@ -1,4 +1,5 @@
-// Runtime adapter for the textured hero GLBs. The procedural model covers load failures and file:// play.
+// Runtime adapter for the textured hero GLBs, the only hero bodies. Until one loads (and when it cannot: file:// play,
+// a network failure) r3hModel returns an empty placeholder and the lobby keeps the portrait.
 const r3ClipNames=['lin-yue','mei-lan','shen-wu','gu-feng','su-wanqing','lu-mo','yan-zhaoxue']
 const r3ClipHands=[29,24,28,8,16,10,28]
 const r3ClipCache=new Map()
@@ -13,6 +14,8 @@ function r3ClipRequest(i){
  new THREE.GLTFLoader().load('assets/heroes/'+r3ClipNames[i]+'.glb?v=2',asset=>{
   const clips=new Set(asset.animations.map(clip=>clip.name))
   if(Object.values(r3ClipModes).every(name=>clips.has(name))&&clips.has('Attacking')&&clips.has('Running Attack'))record.asset=asset
+  else console.warn('Sworn to the End hero model is missing animations',r3ClipNames[i])
+  if(record.asset&&typeof r3lMount==='function')try{r3lMount()}catch(err){console.error('r3lobby: mount after model load',err)}
  },undefined,error=>console.warn('Mistbound hero model could not load',r3ClipNames[i],error))
 }
 // Frees the graphics-memory copies of hero i's shared geometry and textures in every renderer that uploaded them.
