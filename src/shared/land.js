@@ -12,8 +12,29 @@ new ResizeObserver(resize).observe(canvas)
 resize()
 const tile=document.createElement('canvas')
 tile.width=tile.height=960
+// Both renderers can start with their procedural floor while the selected painting loads.
+const groundNames=['bamboo','ember','moon','reedmist','frostbell','jade-gate']
+let courtStage=0,courtPainting=null
+function loadCourtPainting(trial){
+ if(courtPainting&&courtStage===trial)return
+ courtStage=trial
+ const img=courtPainting=new Image()
+ img.onload=()=>{if(img===courtPainting)makeCourt(trial)}
+ img.src='assets/grounds/'+groundNames[trial]+'.webp'
+}
+function paintGround(g,trial,size){
+ if(trial!==courtStage||!courtPainting?.naturalWidth)return
+ g.save()
+ g.setTransform(1,0,0,1,0,0)
+ g.drawImage(courtPainting,0,0,size,size)
+ // Subdue the lighter pigments so attacks and pickups stand out.
+ g.fillStyle=['#07343655','#250e1422','#11153630','#102e4266','#24375525','#4a261645'][trial]
+ g.fillRect(0,0,size,size)
+ g.restore()
+}
 function makeCourt(trial=0){
  trial=trial>=0&&trial<landLook.length?trial|0:0
+ loadCourtPainting(trial)
  if(trial>2)return landCourt(trial)
  const g=tile.getContext('2d')
  let seed=28
@@ -26,6 +47,7 @@ function makeCourt(trial=0){
  for(let i=0;i<24000;i++){
   g.fillStyle=r()<.5?'#d3e0bd12':'#0e292a22';g.fillRect(r()*960,r()*960,r()*7,1+r()*2)
  }
+ paintGround(g,trial,960)
  for(let x of [145,815])for(let y of [160,800]){
   for(let i=0;i<240;i++){
    let a=r()*6.28,d=r()*130
@@ -107,6 +129,7 @@ function landCourt(trial){
   g.strokeStyle='#d6e0da26';g.lineWidth=1.5;g.beginPath();g.ellipse(x,y,s,s*.42,0,0,7);g.stroke()
   g.strokeStyle='#d6e0da14';g.beginPath();g.ellipse(x,y,s*1.6,s*.68,0,0,7);g.stroke()
  }
+ paintGround(g,trial,960)
  // the four garden spots: reed beds / snow mounds / dune ripples
  for(const x of [145,815])for(const y of [160,800]){
   if(trial===3){
