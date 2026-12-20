@@ -41,7 +41,7 @@ func _ready() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var parts: PackedStringArray = PackedStringArray()
 	for i: int in CHARS.length():
-		parts.append("%s=%s" % [CHARS[i], "yes" if font.has_char(CHARS.unicode_at(i)) else "no"])
+		parts.append("%s=%s" % [CHARS[i], "yes" if GameFont.missing(CHARS[i]) == "" else "no"])
 	_callback = JavaScriptBridge.create_callback(_call)
 	(JavaScriptBridge.get_interface("window") as JavaScriptObject).set("swornProbe", _callback)
 	print("WEBPROBE ready font=%s glyphs %s" % [font.get_font_name(), " ".join(parts)])

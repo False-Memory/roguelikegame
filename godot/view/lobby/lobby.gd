@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 
 func _build_top(frame: VBoxContainer) -> void:
 	var top: HBoxContainer = row(frame, 14)
-	label(top, "山 Sworn to the End · Sect Hall", 20, GOLD)
+	label(top, "山 Sworn to the End 生死与共 · Sect Hall", 20, GOLD)
 	jade_label = label(top, "", 18, Color(0.55, 0.9, 0.75))
 	stones_label = label(top, "", 18, Color(0.6, 0.8, 1.0))
 	shards_label = label(top, "", 18)
@@ -192,7 +192,7 @@ func _build_dialog() -> void:
 
 func label(parent: Control, text: String, size: int = 16, color: Color = Color(0.92, 0.92, 0.9)) -> Label:
 	var l: Label = Label.new()
-	l.text = text
+	l.text = GameFont.shown(text)
 	l.add_theme_font_size_override("font_size", size)
 	l.modulate = color
 	parent.add_child(l)
@@ -240,7 +240,7 @@ func panel(parent: Control, heading: String = "") -> VBoxContainer:
 ## to the lobby's own keys).
 func button(parent: Control, text: String, on_press: Callable, focus: bool = true, disabled: bool = false) -> Button:
 	var b: Button = Button.new()
-	b.text = text
+	b.text = GameFont.shown(text)
 	b.focus_mode = Control.FOCUS_ALL if focus else Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 16)
 	b.disabled = disabled
@@ -280,7 +280,7 @@ func open_dialog(kicker: String, title: String, text: String, actions: Array) ->
 		_trash.append(n)
 	dialog_kicker.text = kicker
 	dialog_title.text = title
-	dialog_body.text = text
+	dialog_body.text = GameFont.shown(text)
 	for a: Variant in actions:
 		var spec: Array = a
 		var fn: Variant = spec[1] if spec.size() > 1 else null
@@ -459,11 +459,11 @@ func refresh() -> void:
 func _top_bar() -> void:
 	var empty: bool = account.is_empty()
 	jade_label.text = "◆ %s Jade" % LobbyText.num(AccountNum.f(account.get("jade", 0.0)))
-	stones_label.text = "◈ %s stones" % LobbyText.num(AccountNum.f(account.get("stones", 0.0)))
+	stones_label.text = "◇ %s stones" % LobbyText.num(AccountNum.f(account.get("stones", 0.0)))
 	var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, hero)
 	shards_label.text = "%s %s shards" % [LobbyText.num(AccountNum.f(AccountNum.at(ah, "shards"))), TestAccount.hero_name(hero)]
 	var rank: int = AccountProgress.rank_index(account) if not empty else 0
-	rank_button.text = "✦ " + LobbyText.realm_name(rank)
+	rank_button.text = "★ " + LobbyText.realm_name(rank)
 	var badges: Dictionary = {} if empty else badges()
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]

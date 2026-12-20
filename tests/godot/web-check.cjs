@@ -89,6 +89,7 @@ async function main() {
     if (i < 0) { fail('the game did not start in 60 s'); return }
     const loadMs = Date.now() - p.t0
     console.log('INFO web-check ' + p.log[i].text)
+    if (/=no\b/.test(p.log[i].text)) fail('a character the game uses has no font in the web build')
     if ((await waitLine(p, /^SAVE .* read as ok/, 5000)) < 0) fail('the save was not read as ok')
     if ((await waitLine(p, /^SAVE the browser game's save was read/, 1000)) < 0) fail('the browser game\'s save was not the one read')
     if ((await waitLine(p, /^WEBSTATE MENU/, 5000)) < 0) fail('the lobby did not come up')
