@@ -50,6 +50,7 @@ var _smoke: bool = false
 func _ready() -> void:
 	open_account(OS.get_cmdline_user_args())
 	setup()
+	WebProbe.attach(self)
 	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
 	# a circle and takes the first card of every hand (the test build's own check; a player never passes it).
 	if OS.get_cmdline_user_args().has("--smoke"):
@@ -103,9 +104,10 @@ func open_account(args: PackedStringArray) -> void:
 			return
 	if args.has("--smoke"):
 		return
-	store = SaveStore.new()
+	# A web build keeps its save in the browser's storage (WebSaveStore), the desktop in the user folder.
+	store = WebSaveStore.new() if OS.has_feature("web") else SaveStore.new()
 	account = store.load_account(account_ctx())
-	print("SAVE %s read as %s" % [ProjectSettings.globalize_path(store.path()), store.status])
+	print("SAVE %s read as %s" % [store.where(), store.status])
 	for n: String in store.notes:
 		print("SAVE " + n)
 
@@ -139,7 +141,7 @@ func load_save(acc: Dictionary, text: String) -> String:
 	if not store.replace_with(text, ctx):
 		return "The save could not be written: " + "; ".join(store.notes.slice(seen))
 	var kept: String = store.backup_path
-	store = SaveStore.new(store.folder)
+	store = store.reopened()
 	store.backup_path = kept
 	account = store.load_account(account_ctx())
 	for n: String in store.notes:

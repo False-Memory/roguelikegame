@@ -1,0 +1,129 @@
+extends PortTest
+## The web build's save store (WebSaveStore) on an in-memory storage (WebStorage.new()): the browser game's key is
+## read and never written, progress goes to the preview key, the cloud-only flag holds every write, and the desktop
+## store's holds (newer, unreadable, old version, a failed write) behave the same way. The real browser storage is
+## checked by tests/godot/web-check.cjs in a headless browser.
+
+const GEN: String = "res://tests/bank/gen/"
+const K: String = WebSaveStore.KEY
+const JS: String = WebSaveStore.BROWSER_KEY
+
+
+func _ctx() -> AccountCtx:
+	return AccountCtx.new(RngStream.new(91), "2026-12-20", 1766200000000.0)
+
+
+func test_a_fresh_and_browser_game() -> void:
+	var ctx: AccountCtx = _ctx()
+	# Nothing in the browser: a fresh account; the first write goes to the preview key only.
+	var mem: WebStorage = WebStorage.new()
+	var s: WebSaveStore = WebSaveStore.new(mem)
+	var acc: Dictionary = s.load_account(ctx)
+	eq(s.status, "fresh", "nothing stored: a fresh account")
+	ok(not s.stored, "nothing stored")
+	eq(s.source, "", "read from no key")
+	eq(s.notice(), "", "nothing to tell")
+	ok(s.write(acc, ctx), "the first write")
+	eq(mem.items.keys(), [K], "only the preview key is written")
+	eq(str(mem.items[K]), JsJson.write(acc), "the preview key holds the account's JSON text")
+	# The browser game's save is read and cleaned, then left exactly as it was.
+	var js_text: String = FileAccess.get_file_as_string(GEN + "in/old-v1.json")
+	ok(js_text != "", "the oldest fixture is there")
+	var mem2: WebStorage = WebStorage.new()
+	mem2.items[JS] = js_text
+	var s2: WebSaveStore = WebSaveStore.new(mem2)
+	var acc2: Dictionary = s2.load_account(ctx)
+	eq(s2.status, "ok", "the browser game's save reads")
+	eq(s2.source, JS, "read from the browser game's key")
+	ok(s2.stored, "a save was stored")
+	ok(acc2.has("sav"), "a cleaned account")
+	eq(str(mem2.items[JS]), js_text, "the browser game's key is untouched")
+	ok(mem2.items.has(K), "its upgrade (old ranks field) is written at once, to the preview key")
+	ok(not mem2.items.has(K + ".v0"), "no old-version copy: the browser game's key itself is never touched")
+	s2.write(acc2, ctx)
+	eq(str(mem2.items[JS]), js_text, "still untouched after another write")
+	# Next start: the preview key wins over the browser game's key.
+	var s3: WebSaveStore = WebSaveStore.new(mem2)
+	var acc3: Dictionary = s3.load_account(ctx)
+	eq(s3.source, K, "the preview key is read once it exists")
+	eq(JsJson.write(acc3), str(mem2.items[K]), "and played as stored")
+	eq(s3.stored_text(), str(mem2.items[K]), "stored_text is the preview save")
+	# An unreadable browser-game save: a fresh account, the key left alone, progress kept in the preview key.
+	var mem4: WebStorage = WebStorage.new()
+	mem4.items[JS] = "{damaged"
+	var s4: WebSaveStore = WebSaveStore.new(mem4)
+	var acc4: Dictionary = s4.load_account(ctx)
+	eq(s4.status, "unreadable", "a damaged browser-game save reads as unreadable")
+	ok(s4.writable and s4.held == "", "nothing to hold: that key is never written")
+	ok(s4.write(acc4, ctx), "the fresh account is saved to the preview key")
+	eq(str(mem4.items[JS]), "{damaged", "the damaged save is left as it was")
+
+
+func test_b_cloud_only_and_holds() -> void:
+	var ctx: AccountCtx = _ctx()
+	var fresh: Dictionary = SaveClean.new().fresh()
+	var text: String = JsJson.write(fresh)
+	# Cloud only: read, played, never written, and the menu is told.
+	var mem: WebStorage = WebStorage.new()
+	mem.items[WebSaveStore.CLOUD_ONLY_KEY] = "1"
+	mem.items[JS] = text
+	var s: WebSaveStore = WebSaveStore.new(mem)
+	var acc: Dictionary = s.load_account(ctx)
+	eq(s.held, "cloud", "the cloud-only flag holds the store")
+	ok(s.notice().begins_with("Your progress is in the cloud: export a save file from the main game"), "the cloud notice")
+	ok(not s.write(acc, ctx), "a write is refused")
+	ok(not s.replace_with(text, ctx), "a load is refused")
+	eq(mem.items.size(), 2, "nothing was written")
+	# A newer save in the preview key: played, never written.
+	var newer: String = text.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
+	ok(newer != text, "a newer save made")
+	var mem2: WebStorage = WebStorage.new()
+	mem2.items[K] = newer
+	var s2: WebSaveStore = WebSaveStore.new(mem2)
+	var acc2: Dictionary = s2.load_account(ctx)
+	eq(s2.status, "newer", "read as newer")
+	ok(not s2.write(acc2, ctx), "never written")
+	eq(s2.stored_text(), newer, "an export carries the newer save byte for byte")
+	ok(s2.notice().contains("newer version"), "the menu is told")
+	# An unreadable preview save is set aside once; another unreadable text then holds the store.
+	var mem3: WebStorage = WebStorage.new()
+	mem3.items[K] = "{bad"
+	var s3: WebSaveStore = WebSaveStore.new(mem3)
+	var acc3: Dictionary = s3.load_account(ctx)
+	eq(str(mem3.items[K + ".unreadable"]), "{bad", "set aside")
+	ok(s3.write(acc3, ctx), "then the fresh account is saved")
+	mem3.items[K] = "{other"
+	var s4: WebSaveStore = WebSaveStore.new(mem3)
+	s4.load_account(ctx)
+	eq(s4.held, "unreadable", "a second unreadable text is held")
+	ok(s4.notice() != "", "and the menu is told")
+	eq(str(mem3.items[K + ".unreadable"]), "{bad", "the first copy aside stays")
+	# An old preview save is kept once as .v<n> before its upgrade is written.
+	var old: String = FileAccess.get_file_as_string(GEN + "in/old-v1.json")
+	var mem5: WebStorage = WebStorage.new()
+	mem5.items[K] = old
+	WebSaveStore.new(mem5).load_account(ctx)
+	eq(str(mem5.items[K + ".v0"]), old, "the old preview save kept as .v0")
+	ok(str(mem5.items[K]) != old, "the upgrade written back")
+	# A load keeps the save it replaces; a full storage refuses the write and says so.
+	var mem6: WebStorage = WebStorage.new()
+	mem6.items[K] = text
+	var s6: WebSaveStore = WebSaveStore.new(mem6)
+	s6.load_account(ctx)
+	ok(s6.replace_with(text.replace("\"jade\":", "\"jade\": "), ctx), "a load")
+	eq(str(mem6.items[s6.backup_path]), text, "the replaced save is kept under before-load-<time>")
+	ok(s6.backup_path.begins_with(K + ".before-load-"), "named after the preview key")
+	var re: SaveStore = s6.reopened()
+	ok(re is WebSaveStore and (re as WebSaveStore).storage == mem6, "reopened over the same storage")
+	mem6.fail_writes = true
+	ok(not s6.write(fresh, ctx), "a full storage: not saved")
+	ok(s6.notes[s6.notes.size() - 1].contains("could not be stored"), "and it says why")
+	# A read-only web store writes nothing.
+	var mem7: WebStorage = WebStorage.new()
+	var s7: WebSaveStore = WebSaveStore.new(mem7, true)
+	ok(not s7.write(s7.load_account(ctx), ctx), "read-only")
+	eq(mem7.items.size(), 0, "nothing written")
+	# Outside a web build the browser storage finds nothing and writes nothing.
+	var b: WebStorage = WebStorage.browser()
+	eq(b.get_item(K), null, "no browser storage here")
+	ok(b.set_item(K, "x") != "", "and no write")
