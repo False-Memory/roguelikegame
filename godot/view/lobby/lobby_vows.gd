@@ -117,7 +117,7 @@ static func open_vows(l: Lobby) -> void:
 		var degs: Array = def["deg"]
 		var lines: PackedStringArray = PackedStringArray()
 		for i: int in degs.size():
-			lines.append("%s%s %s (%d pt%s)" % ["▸ " if i + 1 == d else "   ", ROMAN[i + 1], degs[i],
+			lines.append("%s%s %s (%d pt%s)" % ["→ " if i + 1 == d else "   ", ROMAN[i + 1], degs[i],
 					roundi(AccountNum.f(pts[i])), "s" if AccountNum.f(pts[i]) > 1.0 else ""])
 		if locked:
 			var sr: int = Vows.set_rank(int(AccountNum.f(def["set"])))
