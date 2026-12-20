@@ -1,0 +1,174 @@
+'use strict'
+// Node side of the suite "account" (the account slice, steps 1 to 5 of docs/port/inventory/account.md section K).
+// Every answer comes from the JavaScript game's own code, loaded by tests/godot/ref/account_ref.cjs.
+//   prepare(genDir)  writes, for every save fixture in tests/saves/fix/ (order.json aside) and a few odd saves made
+//                    here: in/<name>.json (the text), want/<name>.json (JSON.stringify(metaRestore(save))) and
+//                    want/<name>.units.json (whether it is newer, buildHero and power for all 7 heroes, itemStats of
+//                    the bag, gearTotals, treeTotals, treeSpent, rankIndex, stageUnlocked, isUnlocked, levelCap,
+//                    xpNeed, starCost, learned); list.json; and fixed2.json (10,000 numbers and +x.toFixed(2)).
+//   expect()         the CHECK values: counts, and the unit numbers of section K (each also checked against the
+//                    number the inventory measured, so a change in the JavaScript game shows here first).
+// Numbers in the .units.json files are written as "h:" + their 64 bits in hex, so -0 and the last bit count.
+// Keep FIXED_N and the units' shape equal to godot/tests/account/test_account.gd.
+const fs = require('fs'), path = require('path')
+const ROOT = path.resolve(__dirname, '..', '..', '..')
+const FIX = path.join(ROOT, 'tests', 'saves', 'fix')
+const FIXED_N = 10000
+
+const dv = new DataView(new ArrayBuffer(8))
+const bitsHex = x => { dv.setFloat64(0, x); return dv.getBigUint64(0).toString(16).padStart(16, '0') }
+const fromWords = (hi, lo) => { dv.setUint32(0, hi); dv.setUint32(4, lo); return dv.getFloat64(0) }
+const hexed = v => typeof v === 'number' ? 'h:' + bitsHex(v) : Array.isArray(v) ? v.map(hexed)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, hexed(x)])) : v
+
+// Odd saves the fixtures do not hold: wrong types, repeated ids, caps, an old `ranks` list, keys that look like
+// numbers. Each is a value JSON can carry.
+const ODD = {
+  'odd-types': { v: '1', jade: '5', best: -3, fame: 1e300, wins: 2.7, stones: null, heroes: 'x', bag: {}, equip: [],
+    pages: [], peril: 'abc', daily: [], totals: 7, tree: 'blade_t1', seen: 3, refund: -1, arsenal: 'z', renown: [],
+    vows: null, ascent: 4, sav: 'q' },
+  'odd-version': { v: 1.5, jade: 10, ranks: [5, 5, 5, 5, 3, 5, 5] },
+  'odd-version-neg': { v: -1, ranks: [2, 9, 0, 1.5, 7, -2, 4, 99], refund: 3 },
+  'odd-items': { v: 1, nextId: 3, bag: [
+    { id: 2, slot: 'charm', rarity: 9, tier: 300, plus: 12, spent: -4, affixes: [['dmg', 5], ['atk', 1], ['hp', 0.01],
+      [['crit'], 1.5], ['speed', null], 'x', ['luck', 0.75, 'extra']], name: '', unique: 'dragon', extra: { a: 1 } },
+    { id: 2, slot: 'robe', rarity: 4, tier: 0, unique: 'dragon', fresh: 1, locked: 'yes' },
+    { id: 0, slot: 'ring' }, { slot: 'boots', unique: 'swallow', name: 'Mine', rarity: 4.9 }, null, 5,
+    { id: 9, slot: 'pendant', affixes: [['jade', 2.5], ['jade', 0.3]], plus: 6.6, tier: 17 }],
+    equip: { charm: 2, robe: 2, boots: '4', pendant: 9, ring: 1 } },
+  'odd-fields': { v: 1, heroes: [{ level: 99, stars: 2.5, xp: 1e20, shards: -1, recruited: 'no', hat: true }, null,
+    { level: 0, stars: 9 }, 7, {}, {}, {}, { level: 3 }, { stars: 4 }],
+    pages: { iron: 2.5, lotus: -1, 7: 3, knives: 'x', 2: 1 }, peril: { 0: 3, 1: 11, 2: -1 },
+    daily: { day: '2026-1-5', list: [{ type: 'kills', goal: 400.5, claimed: 1 }, { type: 'level', goal: 12 }],
+      stats: { seconds: 12.25, kills: -1, 10: 1 }, bonus: 'x' },
+    totals: { runs: 3, zebra: 1, 5: 2, kills: -4, bosses: 1.5 },
+    tree: ['blade_t1', 'blade_t1', 7, 'nowhere', 'blade_t2', 'root', 'wind_t1', 'body_t5', 'body_t1', 'body_t2',
+      'body_t3', 'body_t4'],
+    seen: { iron: 1, lotus: 0, 'fus:a': 'x', b: '' },
+    arsenal: { v: 3, keep: Array.from({ length: 80 }, (_, i) => 'a' + (i % 70)), fresh: 'no' },
+    renown: { paid: 99, echo: 2.5 }, vows: { on: { iron: 3, silk: 3, thunder: 2, swift: 2, beggar: 2, twin: 2,
+      bowl: 2, rain: 2, pond: 2, wrath: 2, incense: 2, blade: 2, hunted: 2, breath: 1, bogus: 1 },
+      best: [1, 61, -2, 'x'], seals: { iron: 7, silk: 0.5 } },
+    ascent: { best: [1, 2, 3, 4, 5, 6, 7, 8], hero: [10000], climbs: 2.2, floors: '3' },
+    sav: { id: 'abc123', n: 4, at: 1797529479998, play: 61.9 }, guild: { name: 'x', 0: 1 } },
+  'odd-sav': { v: 0, sav: { id: 'ABC', n: -1 }, arsenal: { keep: null, fresh: ['a', 'a', 3] } },
+  'odd-gear': { v: 1, fame: 260000, tree: ['blade_t1', 'blade_t2', 'blade_a1', 'blade_b1', 'blade_t3', 'blade_x',
+    'body_t1', 'body_t2', 'body_t3', 'body_t4', 'body_t5', 'body_k', 'wind_t1', 'spirit_t1', 'spirit_b1',
+    'fortune_t1', 'fortune_t2', 'fortune_t3', 'fortune_t4', 'fortune_t5', 'fortune_k'],
+    heroes: [{ level: 50, stars: 5 }, { level: 30, stars: 4 }, { level: 25, stars: 3 }, { level: 15, stars: 2 },
+      { level: 40, stars: 4 }, { level: 5, stars: 1 }, { level: 45, stars: 5 }],
+    bag: [{ id: 1, slot: 'charm', rarity: 4, tier: 40, plus: 10, affixes: [['dmg', 1.31], ['critDmg', 0.7], ['haste', 2]], unique: 'dragon' },
+      { id: 2, slot: 'robe', rarity: 4, tier: 99, plus: 3, affixes: [['hp', 1.3], ['regen', 1.07], ['armor', 0.93]], unique: 'turtle' },
+      { id: 3, slot: 'boots', rarity: 4, tier: 12, plus: 4, affixes: [['dash', 2], ['speed', 1.15], ['luck', 0.71]], unique: 'swallow' },
+      { id: 4, slot: 'pendant', rarity: 3, tier: 7, plus: 1, affixes: [['jade', 1.9], ['crit', 1.29], ['pickup', 0.88]] }],
+    equip: { charm: 1, robe: 2, boots: 3, pendant: 4 }, peril: [3, 2, 1, 0, 0, 0] },
+}
+
+function fixtureNames() {
+  return fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'order.json').map(f => f.slice(0, -5)).sort()
+}
+
+function units(game) {
+  return JSON.parse(game.run(`(()=>{
+    const set=s=>[...s]
+    const hero=i=>{const p=buildHero(i);return Object.assign({},p,{flags:set(p.flags),uniques:set(p.uniques),power:power(p)})}
+    const g=gearTotals()
+    return JSON.stringify({
+      rank:rankIndex(),
+      stages:stages.map((s,i)=>stageUnlocked(i)),
+      unlocked:heroes.map((h,i)=>isUnlocked(i)),
+      levelCap:account.heroes.map(levelCap),
+      xpNeed:account.heroes.map(h=>xpNeed(h.level)),
+      starCost:account.heroes.map(h=>h.stars<5?starCost(h.stars):null),
+      learned:['iron','lotus','knives','palm','eye','shield'].map(learned),
+      items:account.bag.map(itemStats),
+      gear:{t:g.t,u:set(g.u)},
+      tree:treeTotals(),
+      spent:treeSpent(),
+      states:treeNodes.map(n=>treeState(n.id)),
+      heroes:heroes.map((h,i)=>hero(i))})})()`))
+}
+
+// x in [-1, 1000] of the kinds the chart and the gear make (sums of two-decimal numbers), plus halves and odd ends
+function fixedInputs() {
+  let rs = 2024
+  const u = () => { rs = rs + 0x6D2B79F5 | 0; let t = Math.imul(rs ^ rs >>> 15, 1 | rs); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return (t ^ t >>> 14) >>> 0 }
+  const unit = () => u() / 4294967296
+  const xs = [0, -0, 1.005, 1.145, 2.675, 0.125, -0.125, -0.001, -0.005, 0.005, 1e21, 2e21, -1e21, 1e-7, 123456.785,
+    0.1 + 0.2, 4.35, 8.575, NaN, Infinity, -Infinity, Number.MAX_VALUE, Number.MIN_VALUE]
+  while (xs.length < FIXED_N) {
+    switch (u() % 6) {
+      case 0: xs.push(Math.round(unit() * 200000) / 100 + Math.round(unit() * 2000) / 100); break
+      case 1: xs.push((Math.floor(unit() * 100000) + 0.5) / 100); break   // the halves: x.xx5
+      case 2: xs.push((unit() - 0.5) * 2000); break
+      case 3: xs.push(Math.round(unit() * 1000) / 1000 * (u() % 2 ? 1 : -1)); break
+      case 4: xs.push(fromWords(0x3f000000 + u() % 0x01800000, u())); break   // 2^-15 .. 2^9, any bits
+      default: xs.push(+((unit() * 50).toFixed(2)) + +((unit() * 50).toFixed(2)))
+    }
+  }
+  return xs
+}
+
+exports.prepare = dir => {
+  const game = require('../ref/account_ref.cjs').load(ROOT)
+  fs.rmSync(dir, { recursive: true, force: true })
+  for (const d of ['in', 'want', 'got']) fs.mkdirSync(path.join(dir, d), { recursive: true })
+  const saves = []
+  for (const n of fixtureNames()) saves.push([n, fs.readFileSync(path.join(FIX, n + '.json'), 'utf8')])
+  for (const [n, o] of Object.entries(ODD)) saves.push([n, JSON.stringify(o)])
+  for (const [n, text] of saves) {
+    fs.writeFileSync(path.join(dir, 'in', n + '.json'), text)
+    game.ctx.__text = text
+    const want = game.run('JSON.stringify(account=metaRestore(JSON.parse(__text)))')
+    fs.writeFileSync(path.join(dir, 'want', n + '.json'), want)
+    const u = units(game)
+    u.newer = game.run('metaVer(JSON.parse(__text))>metaV')
+    fs.writeFileSync(path.join(dir, 'want', n + '.units.json'), JSON.stringify(hexed(u)))
+  }
+  fs.writeFileSync(path.join(dir, 'list.json'), JSON.stringify(saves.map(s => s[0])))
+  const xs = fixedInputs()
+  fs.writeFileSync(path.join(dir, 'fixed2.json'), JSON.stringify(xs.map(x => [bitsHex(x), bitsHex(+x.toFixed(2))])))
+}
+
+// The numbers docs/port/inventory/account.md section K measured, read again from the JavaScript game now.
+exports.expect = () => {
+  const game = require('../ref/account_ref.cjs').load(ROOT)
+  const out = { saves: String(fixtureNames().length + Object.keys(ODD).length), fixed2: String(FIXED_N) }
+  const want = {}
+  game.ctx.__text = fs.readFileSync(path.join(FIX, 'empty.json'), 'utf8')
+  game.run('account=metaRestore(JSON.parse(__text))')
+  const fresh = JSON.parse(game.run('JSON.stringify(buildHero(0))'))
+  want.fresh_max = [fresh.max, 100]; want.fresh_damage = [fresh.damage, 13]; want.fresh_speed = [fresh.speed, 195]
+  want.fresh_dash_cd = [fresh.dashCd, 1.82]
+  const powers = JSON.parse(game.run('JSON.stringify(heroes.map((h,i)=>power(buildHero(i))))'))
+  ;[448, 435, 493, 455, 448, 452, 476].forEach((v, i) => { want['fresh_power_' + i] = [powers[i], v] })
+  game.ctx.__text = fs.readFileSync(path.join(FIX, 'now.json'), 'utf8')
+  game.run('account=metaRestore(JSON.parse(__text))')
+  const now = JSON.parse(game.run('JSON.stringify(buildHero(0))'))
+  want.now_dmg_mul = [now.dmgMul, 2.6105283536938093]; want.now_max = [now.max, 283]
+  const st = JSON.parse(game.run('JSON.stringify(itemStats(account.bag[0]))'))
+  const k = { dmg: 22.043865883128113, pickup: 39.70300644332129, crit: 6.132603488686241, dash: 12.60909128514928 }
+  if (Object.keys(st).join() !== Object.keys(k).join()) throw new Error('itemStats(now bag[0]) keys are ' + Object.keys(st))
+  for (const key of Object.keys(k)) want['now_item0_' + key] = [st[key], k[key]]
+  for (const [name, [js, measured]] of Object.entries(want)) {
+    if (js !== measured) throw new Error(`account: the JavaScript game gives ${name} = ${js}; the inventory measured ${measured}`)
+    out[name] = bitsHex(js)
+  }
+  return out
+}
+
+// What Godot wrote to got/ (the cleaned text of every save), and whether godot/data/account/account.json still says
+// what the JavaScript game says (tests/godot/ref/account_data.cjs --check).
+exports.verify = dir => {
+  const reasons = []
+  const data = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tests', 'godot', 'ref', 'account_data.cjs'), '--check'], { encoding: 'utf8' })
+  if (data.status !== 0) reasons.push('account: godot/data/account/account.json is out of date: ' + (data.stdout + data.stderr).trim())
+  const list = JSON.parse(fs.readFileSync(path.join(dir, 'list.json'), 'utf8'))
+  for (const n of list) {
+    const got = path.join(dir, 'got', n + '.json')
+    if (!fs.existsSync(got)) { reasons.push(`account: Godot wrote no cleaned save for ${n}`); continue }
+    const want = fs.readFileSync(path.join(dir, 'want', n + '.json'), 'utf8')
+    if (fs.readFileSync(got, 'utf8') !== want) reasons.push(`account: ${n} cleaned by Godot differs from metaRestore's text`)
+  }
+  return reasons
+}
