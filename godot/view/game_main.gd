@@ -58,7 +58,6 @@ var cues: SoundCues = null
 ## Whether the shown hand is choosing the boon auto-select takes (hud.js s.autoing).
 var autoing: bool = false
 var _rank_before: int = -1
-var _audio_n: int = 0
 
 
 func _ready() -> void:
@@ -362,7 +361,9 @@ func _frame_fight(usec: int) -> void:
 
 
 ## The sound of a frame: what the game is doing, the per-frame sounds (low health, the gust, merged kills), the
-## mixer and the music. In a web build the sounds are rendered ahead a few at a time in the lobby.
+## mixer and the music. In a web build (no threads) the sounds are rendered ahead one at a time each frame, as the
+## browser game does in its idle time, except while the fight runs: there a sound not made yet is made when first
+## played, so the warm-up does not slow every frame of the fight's first seconds.
 func audio_frame(dt: float) -> void:
 	if sound == null:
 		return
@@ -374,8 +375,7 @@ func audio_frame(dt: float) -> void:
 	var ms: String = "running" if state == State.RUNNING else "paused" if state == State.PAUSED \
 			else "choosing" if state == State.CHOOSING else "over" if state == State.RESULT else "lobby"
 	music.tick(ms, fight)
-	_audio_n += 1
-	if state == State.MENU and OS.has_feature("web") and _audio_n % 3 == 0:
+	if state != State.RUNNING and OS.has_feature("web"):
 		sound.warm_step()
 
 

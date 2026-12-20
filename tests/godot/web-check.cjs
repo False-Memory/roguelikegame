@@ -25,8 +25,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 async function open(browser, base, init) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const page = await context.newPage()
-  const log = []
+  const log = [], music = []
   page.on('console', m => log.push({ type: m.type(), text: m.text() }))
+  page.on('response', r => { if (r.url().includes('/music/')) music.push(r.status() + ' ' + r.url().split('/music/')[1]) })
   page.on('pageerror', e => log.push({ type: 'error', text: 'pageerror: ' + e.message }))
   await page.addInitScript(v => {
     if (sessionStorage.getItem('webcheck.seeded')) return
@@ -35,7 +36,7 @@ async function open(browser, base, init) {
   }, JSON.stringify(init || {}))
   const t0 = Date.now()
   await page.goto(base + '?probe')
-  return { context, page, log, t0 }
+  return { context, page, log, music, t0 }
 }
 
 // Waits until a console line matches re (searching from line `from`); returns its index or -1.
@@ -110,6 +111,10 @@ async function main() {
     for (const m of p.log) if (/^WEBSLOW/.test(m.text)) console.log('INFO web-check ' + m.text)
     const stats = p.log.slice(run).filter(m => /^WEBSTAT state=(RUNNING|CHOOSING)/.test(m.text)).map(m => m.text)
     for (const s of stats) console.log('INFO web-check ' + s)
+    for (const m of p.log) if (/^WEBSOUND/.test(m.text)) console.log('INFO web-check ' + m.text)
+    // The recordings are fetched after the start (not in the download), one track at a time as the game wants it.
+    console.log('INFO web-check music_fetched=' + (p.music.join(', ') || 'none'))
+    if (!p.music.some(m => /^200 /.test(m))) fail('no recording was fetched from music/')
     if (!stats.length) fail('no WEBSTAT line during the fight')
     const num = (s, k) => +(s.match(new RegExp(k + '=([0-9.]+)')) || [0, NaN])[1]
     const fightS = stats.length ? num(stats[stats.length - 1], 'fight_s') : 0

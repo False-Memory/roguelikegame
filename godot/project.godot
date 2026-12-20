@@ -9,6 +9,13 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="SwornToTheEnd"
 run/main_scene="res://view/main.tscn"
 
+[audio]
+
+; The web build mixes its sound as the desktop does (Stream), not as browser samples: samples skip the buses'
+; effects (the panning, the music's reverb, the master's compressor) and decode a whole recording the moment it
+; starts (measured: 0.7 s frozen for an 8-minute track).
+general/default_playback_type.web=0
+
 [debug]
 
 gdscript/warnings/untyped_declaration=2

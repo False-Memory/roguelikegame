@@ -191,7 +191,8 @@ func is_ready(name: String, v: int) -> bool:
 
 
 ## Starts rendering every sound ahead of use (sndWarmStart: the looping beds first). On the desktop on a thread of
-## its own; in a web build (no threads) a variant at a time from warm_step, called in the lobby.
+## its own; in a web build (no threads) a variant at a time from warm_step, and without the ambience beds: each
+## takes about a quarter of a second (measured), so only the stage's own is made, when its fight starts.
 func start_warm() -> void:
 	if not _warm.is_empty() or _thread != null:
 		return
@@ -205,11 +206,13 @@ func start_warm() -> void:
 				loops.append([name, v])
 			else:
 				rest.append([name, v])
+	if OS.has_feature("web"):
+		_warm = rest
+		return
 	_warm = loops + rest
-	if not OS.has_feature("web"):
-		_thread = Thread.new()
-		_thread.start(_warm_all.bind(_warm.duplicate()))
-		_warm = []
+	_thread = Thread.new()
+	_thread.start(_warm_all.bind(_warm.duplicate()))
+	_warm = []
 
 
 func _warm_all(list: Array) -> void:
