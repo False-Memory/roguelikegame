@@ -19,10 +19,15 @@ extends RefCounted
 ##   jade_find, hero_xp_mul    the built hero's Jade find and hero XP factor
 ##   toad                      the Golden Toad legendary is worn
 ##   rank_start                the account's rank when the run began
-##   tune                      the run-wide tunes the ranks set at the start (Ranks.fresh_tune keys)
-##
-## Not here yet: the Ascent's purse (its 'bank' listener) and the Vows' records (their 'end' listener); a run with
-## either is banked without them.
+##   tune                      the run-wide tunes the ranks and the Vows set at the start (Ranks.fresh_tune keys)
+##   vows                      the Vows in force ({} or {deg, list, pts}: Vows.apply_start)
+##   master_fell               the master fell (vows.js 'bossdown' raises the Vows' reward factors to the win's);
+##                             missing: the same as won
+##   sealed                    (only when the Ascent began) the trial as the master fell: {kills, elites, jade, time};
+##                             Renown, Jade and hero experience are paid from it (game.js runBank, jadeReward)
+##   ascent                    (only when the climb began) {cleared, at, descended, pay: [[floor, bonus_jade,
+##                             bonus_fame] per floor cleared], jade_find, hero_xp_mul (the hero's at the summit)};
+##                             the purse is paid from it (ascent.js 'bank')
 
 
 static func _c() -> AccountContent:
@@ -47,19 +52,40 @@ static func _t(d: Dictionary, key: String) -> bool:
 
 ## What a run starts from on the account's side (game.js start: buildHero, the run tunes reset, then ranks.js
 ## 'prestart' and 'start'): {p: the built hero with the rank perks applied, tune: the run tunes, rank_start: the
-## rank, ward: whether the hero starts with a ward up (Fight.start_ward)}. The fight is made from p
-## (HeroBuild.fight_mods, the loot tune as a world change) and the bank reads the rest back from summary().
-static func start(acc: Dictionary, hero: int) -> Dictionary:
+## rank, ward: whether the hero starts with a ward up (Fight.start_ward), vows: the Vows in force (Vows.apply_start:
+## {} or {deg, list, pts}), ascent: the rank perks the Ascent reads ({open, gifts, rest_heal, start_gift, life})}.
+## The fight is made from p (HeroBuild.fight_mods), the tunes as world changes (world_mods), the Vows' degrees
+## (Fight.set_vows) and the Ascent's perks (Fight.ascent_rules); the bank reads the rest back from summary().
+static func start(acc: Dictionary, hero: int, stage: int) -> Dictionary:
 	var p: Dictionary = HeroBuild.build(acc, hero)
 	var tune: Dictionary = Ranks.fresh_tune()
 	var ward: bool = Ranks.apply_run_perks(acc, p, tune)
-	return {"p": p, "tune": tune, "rank_start": AccountProgress.rank_index(acc), "ward": ward}
+	var vows: Dictionary = Vows.apply_start(acc, p, tune, stage)
+	if vows.has("deg") and AccountNum.truthy((vows["deg"] as Dictionary).get("breath", null)):
+		ward = false
+	var asc: Dictionary = {"open": AccountNum.truthy(Ranks.perk(acc, "ascent")),
+		"gifts": AccountNum.f(Ranks.perk(acc, "gifts")), "rest_heal": AccountNum.f(Ranks.perk(acc, "restHeal")),
+		"start_gift": AccountNum.truthy(Ranks.perk(acc, "startGift")),
+		"life": AccountNum.truthy(Ranks.perk(acc, "ascLife"))}
+	return {"p": p, "tune": tune, "rank_start": AccountProgress.rank_index(acc), "ward": ward, "vows": vows,
+		"ascent": asc}
 
 
-## The world changes a run starts with from its tunes: the loot tune (rank 24) on the fight's loot odds.
+## The fight's world stats each run tune changes (game.js runTune keys; heroDmg and heroSpeed are not used).
+const TUNE_STATS: Dictionary = {"foeHp": "foe_hp", "foeSpeed": "foe_speed", "foeDmg": "foe_dmg", "bossHp": "master_hp",
+	"bossDmg": "master_dmg", "spawn": "spawn_rate", "elites": "elite_rate", "storm": "storm", "heal": "heal",
+	"qi": "qi", "loot": "loot"}
+
+
+## The world changes a run starts with from its tunes (the ranks' loot tune, the Vows' tunes), each tune that is
+## not 1 as a "*" on its world stat.
 static func world_mods(tune: Dictionary) -> Array:
-	var loot: float = _n(tune, "loot")
-	return [] if loot == 1.0 else [["loot", "*", loot]]
+	var out: Array = []
+	for key: String in TUNE_STATS:
+		var v: float = _n(tune, key) if tune.has(key) else 1.0
+		if v != 1.0:
+			out.append([TUNE_STATS[key], "*", v])
+	return out
 
 
 ## The run summary of a finished fight (one hero), with st = start(acc, hero) as the run began.
@@ -70,6 +96,11 @@ static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 		"jade": f.jade, "stones": float(f.stones), "loot": f.loot.duplicate(true), "level": float(h.level),
 		"awakens": float(h.armory.awake.size()), "unions": float(h.armory.fused.size()), "seen": Array(f.seen)}
 	fill(run, st)
+	run["master_fell"] = f.master_fell
+	if f.asc != null and f.asc.began:
+		run["sealed"] = f.asc.sealed.duplicate()
+		if f.asc.on:
+			run["ascent"] = f.asc.record()
 	# What game.js reads from p at the run's end comes from the hero's stats as the run left them (the Golden Carp
 	# raises jade_find during the run). The Golden Toad (uniques) is gear and does not change in a run.
 	run["jade_find"] = h.stats.get_stat("jade_find")
@@ -96,6 +127,7 @@ static func fill(run: Dictionary, st: Dictionary) -> Dictionary:
 	run["toad"] = toad
 	run["rank_start"] = st["rank_start"]
 	run["tune"] = (st["tune"] as Dictionary).duplicate()
+	run["vows"] = (st.get("vows", {}) as Dictionary).duplicate(true)
 	return run
 
 
@@ -112,8 +144,17 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	var time: float = _n(run, "time")
 	var kills: float = _n(run, "kills")
 	var elites: float = _n(run, "elites")
-	var tune: Dictionary = run.get("tune", Ranks.fresh_tune())
+	var tune: Dictionary = (run.get("tune", Ranks.fresh_tune()) as Dictionary).duplicate()
 	var run_jade: float = _n(run, "jade")
+	var vows: Dictionary = run.get("vows", {})
+	if vows.has("pts") and (_t(run, "master_fell") if run.has("master_fell") else won):
+		Vows.master_down(vows, tune)
+	# The Ascent: the trial sealed as the master fell pays Renown, Jade and experience (game.js runBank, jadeReward).
+	var sealed: Dictionary = run.get("sealed", {})
+	var asc: Dictionary = run.get("ascent", {})
+	var s_kills: float = _n(sealed, "kills") if not sealed.is_empty() else _n(run, "kills")
+	var s_elites: float = _n(sealed, "elites") if not sealed.is_empty() else _n(run, "elites")
+	var s_time: float = _n(sealed, "time") if not sealed.is_empty() else _n(run, "time")
 	# What the JavaScript game does during the run: the codex marks, then each loot entry made real in the order found.
 	for id: Variant in run.get("seen", []):
 		AccountActions._mark(acc, str(id))
@@ -151,20 +192,17 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 		"learned": [], "items": items.duplicate(true), "salvaged": [], "salvageStones": 0.0, "perilUnlocked": false,
 		"rankUp": false, "trialsOpened": []}
 	var old_rank: int = AccountProgress.rank_index(acc)
-	var fame: float = JsNum.math_round((kills + (_b("win_fame") if won else 0.0) + elites * _b("elite_fame")) * _n(tune, "fame"))
+	var fame: float = JsNum.math_round((s_kills + (_b("win_fame") if won else 0.0) + s_elites * _b("elite_fame")) * _n(tune, "fame"))
 	r["fame"] = fame
 	acc["fame"] = AccountNum.f(acc["fame"]) + fame
-	# game.js jadeReward, multiplied left to right as there.
-	var jade: float = run_jade * (1.0 + float(stage) * _b("jade_stage") + peril * _b("jade_peril"))
-	jade = jade * (1.0 + _n(run, "jade_find"))
-	jade = jade * (_b("toad") if _t(run, "toad") else 1.0)
-	jade = jade * (_b("elder") if float(_i(run, "rank_start", -1)) >= _b("elder_rank") else 1.0)
-	jade = JsNum.math_floor(jade * _n(tune, "jade"))
+	var jade_base: float = _n(sealed, "jade") if not sealed.is_empty() else run_jade
+	# Once the climb began, the trial's Jade is the figure frozen at the summit (the hero's Jade find then).
+	var jade: float = _jade_reward(run, tune, jade_base, _n(asc, "jade_find") if asc.has("jade_find") else _n(run, "jade_find"))
 	r["jade"] = jade
 	acc["jade"] = AccountNum.f(acc["jade"]) + jade
 	acc["best"] = JsNum.math_max(AccountNum.f(acc["best"]), JsNum.math_floor(time))
 	r["levelBefore"] = h["level"]
-	var xp_base: float = time * _b("xp_time") + kills * _b("xp_kill") + (_b("xp_win") if won else 0.0)
+	var xp_base: float = s_time * _b("xp_time") + s_kills * _b("xp_kill") + (_b("xp_win") if won else 0.0)
 	var xp: float = JsNum.math_floor(xp_base * (1.0 + _b("xp_peril") * peril) * _n(run, "hero_xp_mul") * _n(tune, "heroXp"))
 	r["xp"] = xp
 	AccountActions.gain_hero_xp(acc, hero, xp)
@@ -219,11 +257,19 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	for t: Variant in track:
 		var ta: Array = t
 		Bounties.track(acc, ctx.day, str(ta[0]), AccountNum.f(ta[1]))
-	# The 'end' listeners, in the order the JavaScript game binds them: ranks.js, saves.js, arts.js.
+	# The 'bank' listener: ascent.js pays the climb's purse.
+	if not asc.is_empty():
+		var x0_base: float = s_time * _b("xp_time") + s_kills * _b("xp_kill") + _b("xp_win")
+		var hxm: float = _n(asc, "hero_xp_mul") if asc.has("hero_xp_mul") else _n(run, "hero_xp_mul")
+		var x0: float = JsNum.math_floor(x0_base * (1.0 + _b("xp_peril") * peril) * hxm * _n(tune, "heroXp"))
+		_ascent_bank(acc, r, asc, hero, stage, jade, fame, x0, _i(run, "rank_start", -1), was_open)
+	# The 'end' listeners, in the order the JavaScript game binds them: ranks.js, vows.js, saves.js, arts.js.
 	var notes: Array = Ranks.settle(acc, hero, ctx.rng)
 	r["ranks"] = notes
 	if _i(run, "rank_start", -1) >= 0:
 		r["rankUp"] = AccountProgress.rank_index(acc) > _i(run, "rank_start", -1)
+	if vows.has("pts"):
+		r["vows"] = Vows.end_listener(acc, vows, won, stage)
 	if acc.get("sav", null) is Dictionary:
 		var sav: Dictionary = acc["sav"]
 		sav["play"] = AccountNum.f(sav["play"]) + JsNum.math_round(time)
@@ -233,3 +279,77 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	r["arsenalNew"] = Array(news)
 	AccountArsenal.add_fresh(acc, news)
 	return AccountActions._done(acc, r, 2 if not notes.is_empty() else 1)
+
+
+## game.js jadeReward, multiplied left to right as there.
+static func _jade_reward(run: Dictionary, tune: Dictionary, base: float, jade_find: float) -> float:
+	var stage: float = float(_i(run, "stage"))
+	var jade: float = base * (1.0 + stage * _b("jade_stage") + float(_i(run, "peril")) * _b("jade_peril"))
+	jade = jade * (1.0 + jade_find)
+	jade = jade * (_b("toad") if _t(run, "toad") else 1.0)
+	jade = jade * (_b("elder") if float(_i(run, "rank_start", -1)) >= _b("elder_rank") else 1.0)
+	return JsNum.math_floor(jade * _n(tune, "jade"))
+
+
+## ascent.js ascShare(n): the share of the trial's reward floor n adds to the purse.
+static func ascent_share(n: float) -> float:
+	var a: Dictionary = _c().ascent_rules
+	return JsNum.math_min(AccountContent.num(a, "share_max"), AccountContent.num(a, "share_base") + AccountContent.num(a, "share_step") * n)
+
+
+## ascent.js 'bank': the purse (each floor cleared paid its share of the trial's reward j0, f0, x0, plus the Jade
+## Abacus's and Chronicle Seal's bonus), kept whole after a descent and in part after a fall (the rank perk
+## fallKeep, read after the trial's Renown is in), into the account; the climb's records.
+static func _ascent_bank(acc: Dictionary, r: Dictionary, asc: Dictionary, hero: int, stage: int, j0: float, f0: float,
+		x0: float, rank0: int, was_open: Array[bool]) -> void:
+	var c: AccountContent = _c()
+	var pj: float = 0.0
+	var pf: float = 0.0
+	var px: float = 0.0
+	for e: Variant in asc.get("pay", []):
+		var row: Array = e
+		var share: float = ascent_share(AccountNum.f(row[0]))
+		pj += j0 * (share + AccountNum.f(row[1]))
+		pf += f0 * (share + AccountNum.f(row[2]))
+		px += x0 * share
+	var descended: bool = _t(asc, "descended")
+	var keep: float = 1.0
+	if not descended:
+		var fk: float = AccountNum.f(Ranks.perk(acc, "fallKeep"))
+		var fb: float = AccountContent.num(c.ascent_rules, "keep_fallback")
+		keep = JsNum.math_max(AccountContent.num(c.ascent_rules, "keep_least"), fk if AccountNum.truthy(fk) else fb)
+	var kept: Dictionary = {"jade": JsNum.math_floor(pj * keep), "fame": JsNum.math_floor(pf * keep),
+		"xp": JsNum.math_floor(px * keep)}
+	acc["jade"] = AccountNum.f(acc["jade"]) + AccountNum.f(kept["jade"])
+	acc["fame"] = AccountNum.f(acc["fame"]) + AccountNum.f(kept["fame"])
+	AccountActions.gain_hero_xp(acc, hero, AccountNum.f(kept["xp"]))
+	r["jade"] = AccountNum.f(r["jade"]) + AccountNum.f(kept["jade"])
+	r["fame"] = AccountNum.f(r["fame"]) + AccountNum.f(kept["fame"])
+	r["xp"] = AccountNum.f(r["xp"]) + AccountNum.f(kept["xp"])
+	var h: Dictionary = acc["heroes"][hero]
+	r["levelAfter"] = h["level"]
+	r["capped"] = AccountNum.f(h["level"]) >= AccountProgress.level_cap(h)
+	if AccountProgress.rank_index(acc) > rank0:
+		r["rankUp"] = true
+	var opened: Array = []
+	for i: int in c.stages.size():
+		if not was_open[i] and AccountProgress.stage_unlocked(acc, i):
+			opened.append(i)
+	r["trialsOpened"] = opened
+	var rec: Dictionary = acc["ascent"]
+	var n: float = _n(asc, "cleared")
+	var best: Array = rec["best"]
+	var heroes: Array = rec["hero"]
+	var old_best: float = AccountNum.or0(AccountNum.item(best, stage))
+	var old_hero: float = AccountNum.or0(AccountNum.item(heroes, hero))
+	rec["climbs"] = AccountNum.f(rec["climbs"]) + 1.0
+	rec["floors"] = AccountNum.f(rec["floors"]) + n
+	while best.size() <= stage:
+		best.append(null)
+	best[stage] = JsNum.math_max(old_best, n)
+	while heroes.size() <= hero:
+		heroes.append(null)
+	heroes[hero] = JsNum.math_max(old_hero, n)
+	r["ascent"] = {"floor": n, "fell": not descended, "at": _n(asc, "at"),
+		"purse": {"jade": JsNum.math_floor(pj), "fame": JsNum.math_floor(pf), "xp": JsNum.math_floor(px)},
+		"kept": kept, "record": n > old_best, "heroRecord": n > old_hero}

@@ -90,6 +90,11 @@ var seen: PackedStringArray = PackedStringArray()
 var events: Array[Dictionary] = []
 ## The stage's solids and breakables (Terrain). Tests of an empty field call terrain.set_on(false) before the first step.
 var terrain: Terrain
+## The Vows in force (FightVows; null without: set_vows), the Ascent (FightAscent; null unless its rank was reached:
+## ascent_rules), and whether a master has fallen this run (the Vows' rewards and the Ascent read it).
+var vows: FightVows = null
+var asc: FightAscent = null
+var master_fell: bool = false
 
 var _hz: float = 60.0
 var _alive: int = 0

@@ -24,10 +24,18 @@ function load(rootIn) {
     Error, Proxy, Reflect, Infinity, NaN, setTimeout() {}, clearTimeout() {}, addEventListener() {},
     document: { querySelector: () => null, getElementById: () => null, addEventListener() {} },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    gameOn() {}, hudExt: bag(), hallExt: bag(), hallActs: {}, hudActions: {}, hudGrace: {}, chosen: 0,
+    hudExt: bag(), hallExt: bag(), hallActs: {}, hudActions: {}, hudGrace: {}, chosen: 0,
   })
   ctx.window = ctx
-  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f })
+  // game.js gameOn: the listeners are kept with the file that bound them, so a test can call one file's
+  // (__on: [{name, file, fn}], in the order bound).
+  ctx.__on = []
+  ctx.gameOn = (name, fn) => { ctx.__on.push({ name, file: ctx.__file, fn }) }
+  for (const f of FILES) {
+    ctx.__file = f
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f })
+  }
+  ctx.__file = ''
   // saves.js's cleaner for `sav`: the one statement, taken from the file as it is.
   const saves = fs.readFileSync(path.join(root, 'src/account/saves.js'), 'utf8')
   const m = /^metaExt\('sav',[\s\S]*?\n(?=\/\/)/m.exec(saves)

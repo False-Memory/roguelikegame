@@ -35,6 +35,13 @@ var keep_arts: Array = []
 var renown_first_paid: float = 0.0
 ## vow id -> points per degree (Array), in the game's order
 var vow_pts: Dictionary = {}
+## the Vows in the game's order: {id, set, name, full, glyph, deg (texts), pts}
+var vow_defs: Array = []
+var vow_by_id: Dictionary = {}
+## vows.js's numbers: the reward per point, the ranks that open each set, the run tunes and hero changes by degree
+var vow_rules: Dictionary = {}
+## ascent.js's purse numbers (share per floor, what a fall keeps)
+var ascent_rules: Dictionary = {}
 ## tier_mul[t - 1] for t = 1 .. tier_mul.size()
 var tier_mul: PackedFloat64Array = PackedFloat64Array()
 var clean: Dictionary = {}
@@ -111,6 +118,8 @@ func _load(path: String) -> void:
 	renown_first_paid = num(d, "renown_first_paid")
 	for v: Dictionary in d.get("vows", []):
 		vow_pts[v["id"]] = v["pts"]
+		vow_defs.append(v)
+		vow_by_id[v["id"]] = v
 	for t: Variant in d.get("tier_mul", []):
 		var f: float = t
 		tier_mul.append(f)
@@ -124,6 +133,8 @@ func _load(path: String) -> void:
 	actions = rules.get("actions", {})
 	daily = rules.get("daily", {})
 	bank = rules.get("bank", {})
+	vow_rules = rules.get("vows", {})
+	ascent_rules = rules.get("ascent", {})
 	for m: Variant in d.get("manual_ids", []):
 		manual_ids.append(str(m))
 	arsenal = d.get("arsenal", [])
@@ -131,5 +142,6 @@ func _load(path: String) -> void:
 	for r: Dictionary in ranks.get("table", []):
 		rank_by_k[int(num(r, "k"))] = r
 	if heroes.is_empty() or realms.is_empty() or chart_nodes.is_empty() or tier_mul.is_empty() or rank_by_k.is_empty() \
-			or manual_ids.is_empty() or arsenal.is_empty() or rolls.is_empty() or bank.is_empty():
+			or manual_ids.is_empty() or arsenal.is_empty() or rolls.is_empty() or bank.is_empty() \
+			or vow_rules.is_empty() or ascent_rules.is_empty():
 		errors.append(path + ": a table is missing")

@@ -44,7 +44,10 @@ var __writes=0,__day='',__rng=null,run=null,p=null,kills=0,time=0,stage=0,peril=
 save=function(){__writes++;return true}
 today=function(){return __day}
 runBossLoot=function(){};runSweepField=function(){};gameEmit=function(){}
+hallSay=function(){};hallRefresh=function(){};vowDialog=function(){}
 Math.random=function(){return __rng()}
+// The listeners one file bound (tests/godot/ref/account_ref.cjs keeps them with their file).
+function __emit(name,file,...a){for(const l of __on)if(l.name===name&&l.file==='src/fight/'+file+'.js')l.fn(...a)}
 // hall.js hallHeroArts: the New marks of hero i's open arts are shown once and cleared.
 function __arsSeen(i){
  const rows=artArsenal(i)
@@ -53,7 +56,10 @@ function __arsSeen(i){
  if(mine.length){account.arsenal.fresh=fresh.filter(id=>!mine.includes(id));save()}
 }
 // game.js end() for a run summary, with the fight's loot made real first (during the run in the game) and the
-// 'end' listeners of ranks.js, saves.js and arts.js in their order.
+// 'end' listeners of ranks.js, vows.js, saves.js and arts.js in their order. The Vows' 'prestart' and 'bossdown'
+// and the Ascent's 'prestart' and 'bank' are their own listeners; the climb (s.asc) is set as ascent.js leaves it:
+// the trial sealed as the master fell (s.sealed), its reward taken at the summit (ascGo) and each floor cleared
+// paid into the purse as ascFloorClear pays it.
 function __bank(s){
  chosen=s.hero;stage=s.stage;peril=s.peril
  p=buildHero(chosen)
@@ -61,8 +67,24 @@ function __bank(s){
  const top=rankIndex()
  for(let k=0;k<=top;k++){statApply(p,rankTable[k]?.mods,'rank:'+(k+1));rankTable[k]?.run?.()}
  run={jade:s.jade-(s.won?40:0),elites:s.elites,events:s.events,elder:rankIndex()>=6,
-  loot:{items:[],shards:heroes.map(()=>0),pages:{},stones:s.stones}}
+  loot:{items:[],shards:heroes.map(()=>0),pages:{},stones:s.stones},bossAt:600}
  kills=s.kills;time=s.time
+ __emit('prestart','vows')
+ __emit('prestart','ascent')
+ if(s.won)__emit('bossdown','vows',{boss:true})
+ if(s.sealed){
+  run.sealed={...s.sealed}
+  if(s.asc){
+   const t=ascTrial()
+   Object.assign(ascS,{run,phase:'rest',on:true,J0:t.jade,F0:t.fame,X0:t.xp,n:s.asc.at,cleared:s.asc.cleared,
+    descended:!!s.asc.descended})
+   run.sealed.reward=t.jade
+   for(const [n,bj,bf] of s.asc.pay){
+    const sh=ascShare(n),P=ascS.purse
+    P.jade+=ascS.J0*(sh+bj);P.fame+=ascS.F0*(sh+bf);P.xp+=ascS.X0*sh
+   }
+  }
+ }
  p.level=s.level;p.awake={};p.fused={}
  for(let k=0;k<s.awakens;k++)p.awake['a'+k]=1
  for(let k=0;k<s.unions;k++)p.fused['u'+k]=true
@@ -76,9 +98,11 @@ function __bank(s){
   jade:0,fame:0,stones:0,xp:0,levelBefore:0,levelAfter:0,capped:false,shards:[],pages:{},learned:[],
   items:[],salvaged:[],salvageStones:0,perilUnlocked:false,rankUp:false,trialsOpened:[],dmg:{},build:null,fell:false}
  runBank(!!s.won,r)
+ __emit('bank','ascent',r,!!s.won)
  const notes=rankSettle(chosen)
  r.ranks=notes
  if(notes.length)save()
+ __emit('end','vows',r)
  if(account.sav)account.sav.play+=Math.round(time||0)
  artArsEnd(r)
  save()
@@ -123,6 +147,9 @@ function __act(a){
   case 'track':track(a[1],a[2]);return true
   case 'day':__day=a[1];return true
   case 'bank':return __bank(a[1])
+  // hall.js hallActs.vowStep and vowClear for the lobby's hero; a refusal saves nothing.
+  case 'vow_step':{chosen=a[1];const w0=__writes;hallActs.vowStep(a[2]+':'+a[3]);return __writes>w0}
+  case 'vow_clear':hallActs.vowClear();return true
  }
  throw new Error('unknown step '+a[0])
 }
@@ -158,7 +185,10 @@ function chooser(seed) {
 const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', 'salvage', 'equip', 'equip', 'lock',
   'open_item', 'seen_all', 'bulk_salvage', 'tree_buy', 'tree_buy', 'tree_respec', 'daily', 'claim_bounty', 'claim_bounty',
   'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
-  'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank']
+  'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
+  'vow_step', 'vow_step', 'vow_step', 'vow_clear']
+const VOW_IDS = ['iron', 'silk', 'thunder', 'swift', 'beggar', 'twin', 'bowl', 'rain', 'pond', 'wrath', 'incense', 'blade',
+  'hunted', 'breath', 'nowhere']
 
 function runSummary(g, artIds) {
   const stage = g.int(6), peril = g.int(4), won = g() < 0.5, tier = 1 + stage * 2 + peril
@@ -177,9 +207,25 @@ function runSummary(g, artIds) {
   }
   const seen = []
   for (let k = g.int(4); k > 0; k--) seen.push(g.of(['', 'fus:', 'awk:']) + g.of(artIds))
-  return { hero: g.int(7), stage, peril, won, time: g.int(900 * 60) / 60, kills: g.int(2500), elites: g.int(20),
+  const out = { hero: g.int(7), stage, peril, won, time: g.int(900 * 60) / 60, kills: g.int(2500), elites: g.int(20),
     events: g.int(6), jade: g.int(800) + (won ? 40 : 0), stones: g.int(200), loot, level: 1 + g.int(35),
     awakens: g.int(3), unions: g.int(2), seen }
+  // Some won runs went on past the master (the Ascent): the trial sealed then, and most climbed some floors.
+  if (won && g() < 0.45) {
+    out.sealed = { kills: Math.floor(out.kills * g()), elites: Math.floor(out.elites * g()), jade: 40 + g.int(600),
+      time: Math.floor(out.time * g() * 60) / 60 }
+    if (g() < 0.8) {
+      const at = 1 + g.int(14), descended = g() < 0.4, cleared = descended ? at : at - 1, pay = []
+      let bj = 0, bf = 0
+      for (let n = 1; n <= cleared; n++) {
+        pay.push([n, bj, bf])
+        if (g() < 0.25) bj += 0.05
+        if (g() < 0.25) bf += 0.05
+      }
+      out.asc = { at, cleared, descended, pay }
+    }
+  }
+  return out
 }
 
 function makeSteps(game, g, types, artIds) {
@@ -199,6 +245,7 @@ function makeSteps(game, g, types, artIds) {
     }
     case 'day': return [kind, g.of(DAYS)]
     case 'bank': return [kind, runSummary(g, artIds)]
+    case 'vow_step': return [kind, g.int(7), g.of(VOW_IDS), g() < 0.7 ? 1 : -1]
     default: return [kind]
   }
 }
@@ -317,7 +364,11 @@ exports.prepare = dir => {
       const a = JSON.parse(game.run('JSON.stringify(metaRestore(JSON.parse(__text)))'))
       a.jade += 2e6; a.stones += 2e5
       for (const h of a.heroes) h.shards += 600
-      if (c.kind === 'famous') { a.fame += 1.25e6; a.refund = 750 }
+      if (c.kind === 'famous') {
+        a.fame += 1.25e6; a.refund = 750
+        // Masters that fell once, so the Vows wake in those trials.
+        a.peril = [0, 1, 2, 3, 4, 5].map(i => Math.max(a.peril[i] || 0, i < 4 ? 1 : 0))
+      }
       text = JSON.stringify(a)
     }
     fs.writeFileSync(path.join(dir, 'in', c.name + '.json'), text)

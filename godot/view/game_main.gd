@@ -178,7 +178,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	fight_seed = seed_in if seed_in >= 0 else clock_seed()
 	# The hero as the account builds it (meta.js buildHero) with the rank perks (ranks.js prestart and start). Vows
 	# and the Ascent's blessings are not applied yet: they come with the slices that port them.
-	run_start = RunBank.start(account, hero)
+	run_start = RunBank.start(account, hero, stage)
 	banked = {}
 	run_open = true
 	var built: Dictionary = run_start["p"]

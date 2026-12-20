@@ -2430,6 +2430,15 @@
  "vows": [
   {
    "id": "iron",
+   "set": 1,
+   "name": "Iron Tide",
+   "full": "Vow of the Iron Tide",
+   "glyph": "铁",
+   "deg": [
+    "Foes have 25% more health, the master 15%",
+    "Foes have 50% more health, the master 30%",
+    "Foes have 100% more health, the master 50%"
+   ],
    "pts": [
     1,
     2,
@@ -2438,6 +2447,15 @@
   },
   {
    "id": "silk",
+   "set": 1,
+   "name": "Thin Silk",
+   "full": "Vow of Thin Silk",
+   "glyph": "丝",
+   "deg": [
+    "Foes and the master hit 25% harder",
+    "Foes and the master hit 50% harder",
+    "Foes and the master hit 100% harder"
+   ],
    "pts": [
     1,
     2,
@@ -2446,6 +2464,14 @@
   },
   {
    "id": "thunder",
+   "set": 1,
+   "name": "Thunder Sky",
+   "full": "Vow of the Thunder Sky",
+   "glyph": "雷",
+   "deg": [
+    "Hazard storms come 1.6× as often",
+    "Hazard storms come 2.5× as often"
+   ],
    "pts": [
     1,
     3
@@ -2453,6 +2479,14 @@
   },
   {
    "id": "swift",
+   "set": 1,
+   "name": "Swift Current",
+   "full": "Vow of the Swift Current",
+   "glyph": "流",
+   "deg": [
+    "Foes move 12% faster",
+    "Foes move 25% faster"
+   ],
    "pts": [
     2,
     4
@@ -2460,6 +2494,14 @@
   },
   {
    "id": "beggar",
+   "set": 1,
+   "name": "Beggar's Road",
+   "full": "Vow of the Beggar's Road",
+   "glyph": "丐",
+   "deg": [
+    "Elites and rivals drop no chest",
+    "Elites and rivals drop no chest · 30% less qi"
+   ],
    "pts": [
     2,
     4
@@ -2467,6 +2509,14 @@
   },
   {
    "id": "twin",
+   "set": 2,
+   "name": "Twin Shadows",
+   "full": "Vow of Twin Shadows",
+   "glyph": "影",
+   "deg": [
+    "Every elite arrives with a twin (no chest)",
+    "Every elite arrives with two twins (no chest)"
+   ],
    "pts": [
     2,
     3
@@ -2474,6 +2524,14 @@
   },
   {
    "id": "bowl",
+   "set": 2,
+   "name": "Empty Bowl",
+   "full": "Vow of the Empty Bowl",
+   "glyph": "钵",
+   "deg": [
+    "All healing is halved",
+    "Nothing heals (revives still work)"
+   ],
    "pts": [
     2,
     4
@@ -2481,6 +2539,14 @@
   },
   {
    "id": "rain",
+   "set": 2,
+   "name": "Night Rain",
+   "full": "Vow of Night Rain",
+   "glyph": "夜",
+   "deg": [
+    "3 archers arrive every 12 s from 0:10",
+    "3 archers arrive every 8 s from 0:10"
+   ],
    "pts": [
     2,
     3
@@ -2488,6 +2554,14 @@
   },
   {
    "id": "pond",
+   "set": 3,
+   "name": "Still Pond",
+   "full": "Vow of the Still Pond",
+   "glyph": "潭",
+   "deg": [
+    "One Wind Step charge less (at least 1), recharges 50% slower",
+    "No Wind Step"
+   ],
    "pts": [
     2,
     4
@@ -2495,6 +2569,14 @@
   },
   {
    "id": "wrath",
+   "set": 3,
+   "name": "Wrathful Master",
+   "full": "Vow of the Wrathful Master",
+   "glyph": "怒",
+   "deg": [
+    "Below half health the master casts twice as often",
+    "The master casts 1.7× as often, twice below half, with 50% more health and 25% more damage"
+   ],
    "pts": [
     2,
     4
@@ -2502,6 +2584,14 @@
   },
   {
    "id": "incense",
+   "set": 3,
+   "name": "Burning Incense",
+   "full": "Vow of the Burning Incense",
+   "glyph": "香",
+   "deg": [
+    "The master arrives at 2:30 with 25% more health",
+    "The master arrives at 2:00 with 50% more health"
+   ],
    "pts": [
     2,
     4
@@ -2509,6 +2599,14 @@
   },
   {
    "id": "blade",
+   "set": 4,
+   "name": "One Blade",
+   "full": "Vow of One Blade",
+   "glyph": "刃",
+   "deg": [
+    "One weapon slot less",
+    "One weapon slot only (the signature weapon)"
+   ],
    "pts": [
     2,
     4
@@ -2516,6 +2614,14 @@
   },
   {
    "id": "hunted",
+   "set": 4,
+   "name": "The Hunted",
+   "full": "Vow of the Hunted",
+   "glyph": "猎",
+   "deg": [
+    "A rival duelist hunts you from 0:30; each next one is 25% stronger (no chest)",
+    "Two rival duelists hunt you at once (no chest)"
+   ],
    "pts": [
     2,
     4
@@ -2523,6 +2629,13 @@
   },
   {
    "id": "breath",
+   "set": 4,
+   "name": "Single Breath",
+   "full": "Vow of the Single Breath",
+   "glyph": "息",
+   "deg": [
+    "No revives and no ward this run"
+   ],
    "pts": [
     3
    ]
@@ -4586,7 +4699,185 @@
    "xp_win": 150,
    "xp_peril": 0.1,
    "peril_max": 10,
-   "page_jade": 5
+   "page_jade": 5,
+   "win_jade": 40
+  },
+  "vows": {
+   "bonus": [
+    0.04,
+    0.04,
+    0.03,
+    0.02
+   ],
+   "bonus_cap": 30,
+   "set_rank": [
+    0,
+    9,
+    11,
+    14,
+    17
+   ],
+   "tune": {
+    "iron": [
+     {
+      "foeHp": 1.25,
+      "bossHp": 1.15
+     },
+     {
+      "foeHp": 1.5,
+      "bossHp": 1.3
+     },
+     {
+      "foeHp": 2,
+      "bossHp": 1.5
+     }
+    ],
+    "silk": [
+     {
+      "foeDmg": 1.25,
+      "bossDmg": 1.25
+     },
+     {
+      "foeDmg": 1.5,
+      "bossDmg": 1.5
+     },
+     {
+      "foeDmg": 2,
+      "bossDmg": 2
+     }
+    ],
+    "thunder": [
+     {
+      "storm": 1.6
+     },
+     {
+      "storm": 2.5
+     }
+    ],
+    "swift": [
+     {
+      "foeSpeed": 1.12
+     },
+     {
+      "foeSpeed": 1.25
+     }
+    ],
+    "beggar": [
+     {},
+     {
+      "qi": 0.7
+     }
+    ],
+    "bowl": [
+     {
+      "heal": 0.5
+     },
+     {
+      "heal": 0
+     }
+    ],
+    "wrath": [
+     {},
+     {
+      "bossHp": 1.5,
+      "bossDmg": 1.25
+     }
+    ],
+    "incense": [
+     {
+      "bossHp": 1.25,
+      "fame": 1.3,
+      "jade": 1.3,
+      "heroXp": 1.2
+     },
+     {
+      "bossHp": 1.5,
+      "fame": 1.8,
+      "jade": 1.8,
+      "heroXp": 1.5
+     }
+    ]
+   },
+   "hero": {
+    "pond": [
+     [
+      [
+       "dashCharges",
+       "+",
+       -1
+      ],
+      [
+       "dashCharges",
+       "max",
+       1
+      ],
+      [
+       "dashCd",
+       "*",
+       1.5
+      ]
+     ],
+     [
+      [
+       "dashCharges",
+       "=",
+       0
+      ]
+     ]
+    ],
+    "blade": [
+     [
+      [
+       "weaponSlots",
+       "+",
+       -1
+      ],
+      [
+       "weaponSlots",
+       "max",
+       1
+      ]
+     ],
+     [
+      [
+       "weaponSlots",
+       "=",
+       1
+      ],
+      [
+       "startWith",
+       "=",
+       []
+      ]
+     ]
+    ],
+    "breath": [
+     [
+      [
+       "lives",
+       "=",
+       0
+      ],
+      [
+       "wardCd",
+       "=",
+       0
+      ],
+      [
+       "ward",
+       "=",
+       false
+      ]
+     ]
+    ]
+   }
+  },
+  "ascent": {
+   "share_base": 0.5,
+   "share_step": 0.05,
+   "share_max": 1.25,
+   "keep_least": 0.5,
+   "keep_fallback": 0.5
   }
  }
 }
