@@ -247,7 +247,7 @@ func account_ctx() -> AccountCtx:
 
 
 func show_menu() -> void:
-	end_run()
+	end_run(true)
 	if cues != null:
 		cues.lobby()
 		music.lobby()
@@ -266,7 +266,7 @@ func show_menu() -> void:
 
 ## A new fight. seed_in below 0: a seed from the clock.
 func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
-	end_run()
+	end_run(true)
 	hero_i = hero
 	stage_i = stage
 	peril_n = peril
@@ -517,7 +517,7 @@ func _notification(what: int) -> void:
 	# Closing the program on the Ascent (ascent.js pagehide): the climb is banked as a fall, so the sealed trial and
 	# the floors cleared are kept. Any other run left open is not banked, as in the JavaScript game.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and climbing():
-		end_run()
+		end_run(true)
 
 
 ## Whether a run on screen is past its master's fall (the Ascent's gate) and not banked yet.
@@ -699,14 +699,19 @@ func _show_result() -> void:
 
 ## The run into the account (RunBank.bank), then the save written when there is a store.
 ## Ends a run that is still going as the pause menu's "End run and bank rewards" does in the JavaScript game
-## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open.
-func end_run() -> void:
+## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open. quiet: left by a
+## restart, the lobby or closing the program, so the end's sounds (defeat, tally, rank gong) are not played.
+func end_run(quiet: bool = false) -> void:
 	if run_open and fight != null:
 		# After the master fell the run is a win (hud.js end(): won||run.won), so the master's loot comes first.
 		if fight.asc != null and fight.asc.began and fight.result == "":
 			fight.end_won()
 		_bank()
-		_sound_end()
+		if quiet:
+			if cues != null:
+				cues.run_quiet()
+		else:
+			_sound_end()
 
 
 ## hud.js end(): the run's last sounds and its closing music (the rank gong when the run raised the rank).

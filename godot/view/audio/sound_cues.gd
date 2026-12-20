@@ -66,6 +66,7 @@ func weapon_sound(f: Fight, id: String) -> String:
 
 ## A run begins (on('start')): its first sounds and the stage's ambience.
 func run_start(stage: int) -> void:
+	_end_cues_off()
 	low_beats = 0
 	gust = false
 	kills = 0
@@ -84,6 +85,19 @@ func run_end(won: bool, rank_before: int, rank_after: int) -> void:
 	tally_at = mixer.now + 1.6
 	if rank_before >= 0 and rank_after > rank_before:
 		mixer.play_at("rankup", 2.8, 0.0)
+
+
+## A run left without its end (a restart, the lobby): the ambience stops, no end sounds.
+func run_quiet() -> void:
+	mixer.amb_stop()
+	_end_cues_off()
+
+
+## The end's cues still to come (the tally, the rank gong) and its music duck taken back.
+func _end_cues_off() -> void:
+	tally_at = -1.0
+	mixer.cancel_later(PackedStringArray(["tally", "rankup"]))
+	mixer.unduck("music", 0.3)
 
 
 ## Back at the lobby: the ambience stops.

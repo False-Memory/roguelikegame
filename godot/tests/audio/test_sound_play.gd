@@ -303,3 +303,256 @@ func test_sound_cost_in_a_crowd() -> void:
 			cue_us / 1000.0 / frames, m.sound.render_ms + m.music.render_ms - r0, total / 1000.0 / frames, m.sound.max_voices, warm_ms])
 	spare_mixer.free()
 	m.free()
+
+
+## A render spread over many short slices (the web build's way, SoundSynth.make) gives the same stream as one made at
+## once, and no slice runs much past its time.
+func test_a_sliced_render_is_the_same() -> void:
+	var worst_us: int = 0
+	for it: Array in [["victory", 0], ["hit", 1], ["w_bell", 1], ["amb0", 0], ["bossdown", 0]]:
+		var name: String = it[0]
+		var v: int = it[1]
+		var def: Dictionary = SoundSynth.sound(name)
+		var lp: bool = def.get("loop", false) == true
+		var want: AudioStreamWAV = SoundSynth.stream(SoundSynth.render(def, v), lp)
+		var job: SoundSynth.Job = SoundSynth.Job.new()
+		job.limit = Time.get_ticks_usec() + 300
+		var t0: int = Time.get_ticks_usec()
+		(SoundSynth.make as Callable).call(def, v, job)
+		worst_us = maxi(worst_us, Time.get_ticks_usec() - t0)
+		var slices: int = 1
+		while not job.done and slices < 100000:
+			var t1: int = Time.get_ticks_usec()
+			job.resume(t1 + 300)
+			worst_us = maxi(worst_us, Time.get_ticks_usec() - t1)
+			slices += 1
+		ok(job.done, "%s made in slices" % name)
+		ok(job.out != null and job.out.data == want.data, "%s#%d: the same samples in %d slices" % [name, v, slices])
+		eq(job.out.loop_mode, want.loop_mode, "%s: the same loop" % name)
+		if name == "victory":
+			ok(slices > 20, "a long sound takes many slices (%d)" % slices)
+	for it: Array in [["pipa", 64, 1], ["erhu", 62, 7], ["gong", 0, 1], ["dizi", 74, 0], ["bdrum", 0, 0], ["qin", 60, 2], ["bell", 72, 0]]:
+		var ins: String = it[0]
+		var mi: int = it[1]
+		var v: int = it[2]
+		if MusicComposer.instrument(ins).is_empty():
+			continue
+		var want: AudioStreamWAV = MusicPlayer.make_note(ins, mi, v)
+		var job: SoundSynth.Job = SoundSynth.Job.new()
+		job.limit = Time.get_ticks_usec() + 300
+		var t0: int = Time.get_ticks_usec()
+		(MusicComposer.make as Callable).call(ins, mi, v, job)
+		worst_us = maxi(worst_us, Time.get_ticks_usec() - t0)
+		var slices: int = 1
+		while not job.done and slices < 100000:
+			var t1: int = Time.get_ticks_usec()
+			job.resume(t1 + 300)
+			worst_us = maxi(worst_us, Time.get_ticks_usec() - t1)
+			slices += 1
+		ok(job.done and job.out.data == want.data and job.out.mix_rate == want.mix_rate,
+				"the note %s.%d.%d: the same samples in %d slices" % [ins, mi, v, slices])
+	ok(worst_us < 3000, "no slice of 0.3 ms ran past 3 ms (%d us)" % worst_us)
+	print("INFO audio slices: longest slice of a 0.3 ms budget %.2f ms" % (worst_us / 1000.0))
+
+
+## Without threads: the warm-up made in slices under its budget; a sound asked for before it is made is skipped and
+## made next (a tiny one is made on the spot); the stage's bed starts when it is made.
+func test_warm_up_without_threads() -> void:
+	var mx: SoundMixer = SoundMixer.new()
+	mx.threaded = false
+	mx.log_on = true
+	mx.start_warm()
+	eq((mx._warm[0] as Array)[0], "ui_click", "the lobby's sounds first")
+	mx.q("victory")
+	mx.q("ui_click")
+	mx.tick(0.016)
+	eq(mx.log.size(), 1, "only the tiny click played")
+	eq((mx.log[0] as Array)[0], "ui_click", "the click")
+	eq(mx.unready, 1, "the victory was skipped")
+	eq((mx._warm[0] as Array), ["victory", 0], "and is made next")
+	mx.amb_start(2)
+	eq(mx.amb_index(), 2, "the stage's ambience is on")
+	ok(mx._amb == null, "its bed waits to be made")
+	eq((mx._warm[0] as Array), ["amb2", 0], "the bed is wanted first now")
+	var steps: int = 0
+	while not mx.is_ready("victory", 0) and steps < 10000:
+		mx.warm_step(2000)
+		mx.tick(0.016)
+		steps += 1
+	ok(mx.is_ready("amb2", 0), "the bed and the victory made first (%d steps)" % steps)
+	ok(mx.warm_left() > 200, "before the rest (%d left)" % mx.warm_left())
+	ok(mx._amb != null, "the bed plays once made")
+	while mx.warm_left() > 0 and steps < 100000:
+		mx.warm_step(2000)
+		steps += 1
+	eq(mx.renders, SoundSynth.sounds().size() + _extra_variants(), "every sound made")
+	ok(mx.warm_worst_ms < 6.0, "no step of 2 ms ran past 6 ms (%.2f ms)" % mx.warm_worst_ms)
+	print("INFO audio warm-up without threads: %d steps of 2 ms, longest %.2f ms, %.0f ms in all" % [steps, mx.warm_worst_ms, mx.render_ms])
+	mx.free()
+
+
+func _extra_variants() -> int:
+	var n: int = 0
+	for name: String in SoundSynth.sounds():
+		var def: Dictionary = SoundSynth.sounds()[name]
+		n += maxi(1, int(SoundSynth._fv(def.get("var", 1)))) - 1
+	return n
+
+
+## The frames while the sounds are made at start (headless, outside the tree, so the frame has no drawing): in the
+## lobby and the first ten seconds of a fight, with the warm-up on its thread (the desktop) and in slices (the web),
+## the frames paced at 60 a second.
+func test_frames_while_the_sounds_are_made() -> void:
+	for threaded: bool in [true, false]:
+		var m: GameMain = _main()
+		m.sound.log_on = false
+		m.sound.threaded = threaded
+		m.sound.start_warm()
+		m.music.threaded = threaded
+		var real0: int = Time.get_ticks_usec()
+		var lobby_worst: int = 0
+		for i: int in 120:
+			var t0: int = Time.get_ticks_usec()
+			m.frame(FRAME_US)
+			lobby_worst = maxi(lobby_worst, Time.get_ticks_usec() - t0)
+			OS.delay_usec(maxi(0, FRAME_US - (Time.get_ticks_usec() - t0)))
+		m.start_fight(0, 3, 0, 17)
+		var fight_worst: int = 0
+		var total: int = 0
+		for i: int in 600:
+			if m.state == GameMain.State.CHOOSING:
+				m.choose(0)
+			m.script_move = Vector2(cos(i / 70.0), sin(i / 70.0))
+			var t0: int = Time.get_ticks_usec()
+			m.frame(FRAME_US)
+			var dt: int = Time.get_ticks_usec() - t0
+			total += dt
+			fight_worst = maxi(fight_worst, dt)
+			OS.delay_usec(maxi(0, FRAME_US - dt))
+		print("INFO audio frames (%s): lobby worst %.1f ms over 120 frames; fight worst %.1f ms, average %.2f ms over 600 frames; in %.1f s of real time %d plays skipped as not made yet, %d sounds still to make, %d notes made, %d skipped" % [
+				"threads" if threaded else "slices", lobby_worst / 1000.0, fight_worst / 1000.0, total / 1000.0 / 600,
+				(Time.get_ticks_usec() - real0) / 1000000.0, m.sound.unready, m.sound.warm_left(), m.music.renders, m.music.skipped])
+		if not threaded:
+			ok(m.sound.warm_worst_ms < 10.0, "the slices kept near their budget (%.2f ms)" % m.sound.warm_worst_ms)
+			ok(m.music.note_worst_ms < 10.0, "the notes' too (%.2f ms)" % m.music.note_worst_ms)
+		m.sound.finish_warm()
+		m.free()
+
+
+## Leaving a run by a restart or the lobby banks it without its end's sounds; a new run drops an end's tally.
+func test_leaving_a_run_is_quiet() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 7)
+	for i: int in 60:
+		m.frame(FRAME_US)
+	var runs: int = int(AccountNum.f(AccountNum.at(m.account["totals"], "runs")))
+	m.pause()
+	m.sound.log.clear()
+	m.handle_key(KEY_R)
+	for i: int in 300:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+	var n: Dictionary = _names(m)
+	ok(not n.has("defeat") and not n.has("tally") and not n.has("victory"), "a restart plays no end (%s)" % [n.keys()])
+	eq(int(AccountNum.f(AccountNum.at(m.account["totals"], "runs"))), runs + 1, "and banks the run")
+	m.pause()
+	m.sound.log.clear()
+	m.handle_key(KEY_M)
+	for i: int in 300:
+		m.frame(FRAME_US)
+	n = _names(m)
+	ok(not n.has("defeat") and not n.has("tally"), "the lobby plays no end (%s)" % [n.keys()])
+	# A run that ended (the defeat and its tally 1.6 s later), restarted at once: no tally in the new run.
+	m.start_fight(0, 0, 0, 8)
+	m.fight.heroes[0].hp = 0.0
+	for i: int in 60:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.RESULT:
+			break
+	eq(m.state, GameMain.State.RESULT, "the run ended")
+	m.frame(FRAME_US)
+	ok(_names(m).has("defeat"), "with its defeat")
+	m.sound.log.clear()
+	m.handle_key(KEY_R)
+	for i: int in 300:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+	ok(not _names(m).has("tally"), "the new run has no tally")
+	eq(m.sound.duck_of("music"), 1.0, "nor the end's music duck")
+	m.free()
+
+
+## Recordings: read on a worker thread on the desktop; one that cannot be had is asked for again after a wait; the
+## current piece is kept through a master only once its recording plays.
+func test_recordings_load_and_retry() -> void:
+	var mx: SoundMixer = SoundMixer.new()
+	var mu: MusicPlayer = MusicPlayer.new(mx)
+	mu.log_on = true
+	var empty: String = OS.get_cache_dir().path_join("sworn-no-music")
+	DirAccess.make_dir_recursive_absolute(empty)
+	var real: PackedStringArray = mu.folders
+	mu.folders = [empty]
+	mu.open("trial:0", 1.0)
+	_wait_loads(mu)
+	ok(not mu.may_try(MusicPlayer.recording("trial:0")), "a missing recording is not asked for again at once")
+	eq(mu.pieces[mu.pieces.size() - 1].rec_name, "", "its piece is composed")
+	mu.open("trial:0", 1.0)
+	ok(mu._loading.is_empty(), "nor on the next piece")
+	mu.ms_skew = MusicPlayer.RETRY_MISSING_MS + 1
+	mu.folders = real
+	var t0: int = Time.get_ticks_usec()
+	var pc: MusicPlayer.Piece = mu.open("trial:0", 1.0)
+	var open_ms: float = (Time.get_ticks_usec() - t0) / 1000.0
+	ok(not mu._loading.is_empty(), "asked for again after the wait")
+	_wait_loads(mu)
+	ok(pc.rec != null, "and played once read")
+	ok(open_ms < 5.0, "opening the piece does not read the file (%.2f ms)" % open_ms)
+	print("INFO audio recording: the piece opened in %.2f ms with the file read on a worker thread" % open_ms)
+	DirAccess.remove_absolute(empty)
+	mu.free()
+	mx.free()
+	# A master while the trial's recording is still loading: the master's own piece opens (and takes the recording).
+	var m: GameMain = _main()
+	m.music.recordings_on = true
+	m.music.hold_loads = true
+	m.start_fight(0, 0, 0, 5)
+	for i: int in 30:
+		m.frame(FRAME_US)
+	m.fight.set_master_at(m.fight.time() + 0.05)
+	for i: int in 30:
+		m.frame(FRAME_US)
+	var top: MusicPlayer.Piece = m.music.pieces[m.music.pieces.size() - 1]
+	eq(top.key, "master:0", "the master's piece while the recording loads")
+	m.music.hold_loads = false
+	for i: int in 200:
+		if not m.music._loading.is_empty():
+			OS.delay_msec(5)
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+	top = m.music.pieces[m.music.pieces.size() - 1]
+	ok(top.rec != null and top.rec_name == MusicPlayer.recording("master:0"), "which plays the recording once read")
+	m.free()
+
+
+func _wait_loads(mu: MusicPlayer) -> void:
+	for i: int in 400:
+		if mu._loading.is_empty():
+			return
+		OS.delay_msec(5)
+		mu._poll_loads()
+
+
+## The volume a slider stores is the browser's: the step's decimal (0.35), not 7 × 0.05.
+func test_a_slider_stores_the_browsers_number() -> void:
+	eq(SettingsRows.step_value(7 * 0.05), 0.35, "0.35")
+	eq(SettingsRows.step_value(0.551), 0.55, "the nearest step")
+	var m: GameMain = _main()
+	m.menu.settings_dialog()
+	var music: HSlider = m.menu.dialog_extra.find_child("VolMusic", true, false) as HSlider
+	music.value = 0.35
+	music.value_changed.emit(music.value)
+	eq(m.settings.read(GameSettings.AUDIO_KEY), '{"master":0.7,"music":0.35,"effects":0.7,"mute":false}', "stored as the browser stores it")
+	m.free()
