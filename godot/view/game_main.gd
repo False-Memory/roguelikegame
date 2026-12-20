@@ -292,6 +292,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), _kept_arts(), _learned_manuals())
 	driver = FightDriver.new(fight)
 	world.begin_fight(fight, TestAccount.hero_color(hero))
+	world.fx.cine = settings == null or settings.cine
+	world.fx.running = true
 	world.visible = true
 	hud.reset()
 	hud.run_start = run_start
@@ -356,6 +358,7 @@ func _frame_fight(usec: int) -> void:
 		elif driver.waiting():
 			_open_choice()
 	_keep_purse()
+	world.fx.running = state == State.RUNNING
 	world.update(fight, dt)
 	hud.update(fight, dt if state == State.RUNNING else 0.0)
 	if driver.slow_frames > 0:
@@ -592,6 +595,7 @@ func _auto_pick() -> bool:
 			var healed: int = roundi(h.hp - hp_before)
 			gain = "+%d health" % healed if healed > 0 else "full health" if h.hp >= h.stats.get_stat("max") else "no heal"
 		hud.note(GameFont.shown("Auto · %s (%s)" % [str(hud.card_text(fight, card)["name"]), gain]), Color.html(str(m[3])))
+		world.fx.float_text(h.x, h.y, gain, Color.html(str(m[3])))
 	return true
 
 
@@ -683,6 +687,7 @@ func toggle_banish() -> void:
 ## Events the fight made outside a step (a pick's union or heal): the HUD hears them too.
 func _take_loose_events(before: int) -> void:
 	if fight.events.size() > before:
+		world.note_events(fight, fight.events.slice(before))
 		hud.take_events(fight, fight.events.slice(before))
 		if cues != null:
 			cues.hear(fight, fight.events.slice(before))

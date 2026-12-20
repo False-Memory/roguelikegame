@@ -10,6 +10,8 @@ extends RefCounted
 
 const AUDIO_KEY: String = "mistbound.audio.v1"
 const PREFS_KEY: String = "mistbound.prefs.v1"
+## The 3D view's settings (r3core.js r3Gfx), only read: the port draws its own way and does not write them.
+const GFX_KEY: String = "mistbound.gfx.v1"
 ## hud.js hudAutoBoons: the boons a maxed level-up can pick by itself.
 const AUTO_BOONS: PackedStringArray = ["ginseng", "pouch", "stone"]
 ## hud.js hudAutoMeta: id -> [short, name, glyph, colour, gain].
@@ -32,6 +34,8 @@ var effects: float = 0.7
 var mute: bool = false
 ## hud.js hudAutoBoon: "" (ask) or a boon id.
 var auto_boon: String = ""
+## r3Gfx.cine: the camera's moments (here the punch on big hits); off only when stored as false.
+var cine: bool = true
 ## What the last write said ("" when it went through).
 var last_error: String = ""
 
@@ -80,6 +84,16 @@ func write(key: String, text: String) -> String:
 func load_all() -> void:
 	read_audio(read(AUDIO_KEY))
 	read_prefs(read(PREFS_KEY))
+	read_gfx(read(GFX_KEY))
+
+
+## r3core.js r3Gfx: cine is on unless it is stored as false.
+func read_gfx(text: String) -> void:
+	cine = true
+	var p: JsJson.Parsed = JsJson.parse(text) if text != "" else null
+	if p == null or not p.ok or not (p.value is Dictionary):
+		return
+	cine = not ((p.value as Dictionary).get("cine", null) is bool and (p.value as Dictionary)["cine"] == false)
 
 
 ## sound.js sndLoad: each volume when it is a finite number (clamped to 0..1), mute only when it is true.

@@ -1,0 +1,603 @@
+{
+	"about": "The fight's pictures in the view (src/fight/game.js runFx, src/view3d/effects/*): what each art effect, damage number, floating text, burst and shake looks like. Every 'vfx' event the fight emits names a look here; a look is one of the generic types ring, arc, edge, spin, line, link, bolt and mark. Lives are seconds, sizes are fight units, colours are sRGB.",
+	"caps": {
+		"effects": 420,
+		"numbers_below": 252,
+		"important_below": 630,
+		"sparks_per_frame": 22,
+		"debris_per_frame": 12,
+		"particles": 520
+	},
+	"number": {
+		"life": 0.5,
+		"color": "#fff1b7",
+		"crit_color": "#ffb14a",
+		"size": 20,
+		"crit_size": 26,
+		"height": 52,
+		"rise_from": -16,
+		"rise": 30,
+		"jitter": 8,
+		"outline": "#061416e6",
+		"outline_w": 3.5
+	},
+	"text": {
+		"life": 1.3,
+		"size": 17,
+		"height": 36,
+		"rise": 52,
+		"fade": 0.4
+	},
+	"burst": {
+		"life": 0.4
+	},
+	"spark": {
+		"life": 0.25,
+		"n": 4,
+		"speed": 160,
+		"gravity": 600,
+		"size": 3
+	},
+	"debris": {
+		"life": 0.6,
+		"n": 8,
+		"speed": 220,
+		"gravity": 700,
+		"size": 4,
+		"color": "#1a1a22"
+	},
+	"looks": {
+		"cleave": {
+			"type": "arc",
+			"color": "#86dfbd",
+			"life": 0.2,
+			"follow": true,
+			"sweep": true
+		},
+		"goldbell": {
+			"type": "edge",
+			"color": "#f7c948",
+			"life": 0.3,
+			"follow": true,
+			"r": 40,
+			"half": 0.7
+		},
+		"sweep": {
+			"type": "spin",
+			"color": "#ffda79",
+			"life": 0.28,
+			"follow": true,
+			"r": 110
+		},
+		"sweep_stun": {
+			"type": "spin",
+			"color": "#fff1a0",
+			"life": 0.28,
+			"follow": true,
+			"r": 110
+		},
+		"wheel": {
+			"type": "spin",
+			"color": "#ff9a3c",
+			"life": 0.4,
+			"follow": true,
+			"r": 140
+		},
+		"ribbon": {
+			"type": "arc",
+			"color": "#ff6f8e",
+			"life": 0.32,
+			"follow": true,
+			"sweep": true
+		},
+		"aurora": {
+			"type": "arc",
+			"color": "#ff6f8e",
+			"life": 0.32,
+			"follow": true,
+			"sweep": true
+		},
+		"qinring": {
+			"type": "ring",
+			"color": "#9fd8ff",
+			"life": 0.4,
+			"grow": 0.25
+		},
+		"roar": {
+			"type": "ring",
+			"color": "#9ec252",
+			"life": 0.45,
+			"follow": true,
+			"grow": 0.3
+		},
+		"roar_big": {
+			"type": "ring",
+			"color": "#c4d89a",
+			"life": 0.5,
+			"follow": true,
+			"grow": 0.3
+		},
+		"riposte": {
+			"type": "ring",
+			"color": "#fff1c0",
+			"life": 0.42,
+			"follow": true,
+			"grow": 0.6
+		},
+		"bloomBurst": {
+			"type": "ring",
+			"color": "#ff8fb5",
+			"life": 0.35,
+			"r": 60,
+			"grow": 0.2
+		},
+		"bloomBurst_feather": {
+			"type": "ring",
+			"color": "#ff6a3d",
+			"life": 0.35,
+			"r": 60,
+			"grow": 0.2
+		},
+		"peak": {
+			"type": "ring",
+			"color": "#d9a066",
+			"life": 0.7,
+			"grow": 0.5,
+			"fill": 0.3
+		},
+		"stomp": {
+			"type": "ring",
+			"color": "#d9a066",
+			"life": 0.6,
+			"grow": 0.2,
+			"fill": 0.18
+		},
+		"collapse": {
+			"type": "ring",
+			"color": "#ffcf6a",
+			"life": 0.6,
+			"grow": 0.2,
+			"fill": 0.22
+		},
+		"after": {
+			"type": "ring",
+			"color": "#d9a066",
+			"life": 0.4,
+			"grow": 0.4
+		},
+		"bell": {
+			"type": "ring",
+			"color": "#a7fbe0",
+			"life": 0.6,
+			"follow": true,
+			"grow": 0.6
+		},
+		"chime": {
+			"type": "ring",
+			"color": "#ffda79",
+			"life": 0.6,
+			"follow": true,
+			"grow": 0.6
+		},
+		"splash": {
+			"type": "ring",
+			"color": "#ff9b5e",
+			"life": 0.35,
+			"grow": 0.3,
+			"fill": 0.3
+		},
+		"splash_awake": {
+			"type": "ring",
+			"color": "#ffd56a",
+			"life": 0.35,
+			"grow": 0.3,
+			"fill": 0.3
+		},
+		"boom": {
+			"type": "ring",
+			"color": "#ffe08a",
+			"life": 0.3,
+			"grow": 0.2,
+			"fill": 0.3
+		},
+		"boom_sigil": {
+			"type": "ring",
+			"color": "#ffcf4a",
+			"life": 0.3,
+			"grow": 0.2,
+			"fill": 0.3
+		},
+		"boom_wild": {
+			"type": "ring",
+			"color": "#7fe3ff",
+			"life": 0.3,
+			"grow": 0.2,
+			"fill": 0.3
+		},
+		"meteor": {
+			"type": "ring",
+			"color": "#ff7a2a",
+			"life": 0.45,
+			"r": 70,
+			"grow": 0.2,
+			"fill": 0.35
+		},
+		"tribulation": {
+			"type": "ring",
+			"color": "#8d6bff",
+			"life": 0.7,
+			"follow": true,
+			"grow": 0.1
+		},
+		"eclipse": {
+			"type": "ring",
+			"color": "#9a6bff",
+			"life": 0.55,
+			"r": 46,
+			"grow": 1.0,
+			"fill": 0.4
+		},
+		"bolt": {
+			"type": "bolt",
+			"color": "#b48cff",
+			"life": 0.32,
+			"w": 16
+		},
+		"heavens": {
+			"type": "bolt",
+			"color": "#c3a6ff",
+			"life": 0.32,
+			"w": 20
+		},
+		"heavens_trib": {
+			"type": "bolt",
+			"color": "#c3a6ff",
+			"life": 0.32,
+			"w": 20
+		},
+		"pillarFall": {
+			"type": "bolt",
+			"color": "#ffe9a0",
+			"life": 0.25,
+			"w": 30
+		},
+		"pillar": {
+			"type": "bolt",
+			"color": "#ffd36b",
+			"life": 0.6,
+			"w": 40
+		},
+		"thrust": {
+			"type": "line",
+			"color": "#7fd4ff",
+			"life": 0.24,
+			"follow": true,
+			"w": 14
+		},
+		"azure": {
+			"type": "line",
+			"color": "#7fd4ff",
+			"life": 0.24,
+			"follow": true,
+			"w": 18
+		},
+		"split": {
+			"type": "line",
+			"color": "#ffd36b",
+			"life": 0.45,
+			"w": 18
+		},
+		"crescent": {
+			"type": "spin",
+			"color": "#ffd36b",
+			"life": 0.35,
+			"follow": true,
+			"r": 90
+		},
+		"chain": {
+			"type": "link",
+			"color": "#9fd0ff",
+			"life": 0.2,
+			"w": 5
+		},
+		"chain_trib": {
+			"type": "link",
+			"color": "#d9c6ff",
+			"life": 0.2,
+			"w": 6
+		},
+		"leap": {
+			"type": "link",
+			"color": "#7fe3ff",
+			"life": 0.3,
+			"w": 8
+		},
+		"needleplant": {
+			"type": "ring",
+			"color": "#81ffe1",
+			"life": 0.45,
+			"r": 46,
+			"grow": 0.45
+		},
+		"needleplant_warm": {
+			"type": "ring",
+			"color": "#ffd98a",
+			"life": 0.3,
+			"r": 26,
+			"grow": 0.45
+		},
+		"needletoss": {
+			"type": "link",
+			"color": "#81ffe1",
+			"life": 0.25,
+			"w": 4
+		},
+		"parasoltoss": {
+			"type": "link",
+			"color": "#ff8fb5",
+			"life": 0.35,
+			"w": 6
+		},
+		"parasnap": {
+			"type": "ring",
+			"color": "#ff8fb5",
+			"life": 0.45,
+			"r": 90,
+			"grow": 0.3,
+			"fill": 0.22
+		},
+		"parasnap_land": {
+			"type": "ring",
+			"color": "#ff8fb5",
+			"life": 0.4,
+			"r": 110,
+			"grow": 0.3,
+			"fill": 0.22
+		},
+		"lanternflare": {
+			"type": "ring",
+			"color": "#ff9a3c",
+			"life": 0.35,
+			"grow": 0.3,
+			"fill": 0.35
+		},
+		"lanternflare_dawn": {
+			"type": "ring",
+			"color": "#ffc070",
+			"life": 0.35,
+			"grow": 0.3,
+			"fill": 0.35
+		},
+		"dawnsweep": {
+			"type": "arc",
+			"color": "#ffb347",
+			"life": 0.3,
+			"follow": true,
+			"sweep": true
+		},
+		"dawnsweep_stun": {
+			"type": "arc",
+			"color": "#fff6c0",
+			"life": 0.3,
+			"follow": true,
+			"sweep": true
+		},
+		"thornpin": {
+			"type": "mark",
+			"color": "#d08cff",
+			"life": 1.0,
+			"life_from_r": true
+		},
+		"briarburst": {
+			"type": "ring",
+			"color": "#d08cff",
+			"life": 0.4,
+			"r": 60,
+			"grow": 0.3
+		},
+		"chordring": {
+			"type": "ring",
+			"color": "#7fb0ff",
+			"life": 0.38,
+			"grow": 0.3
+		},
+		"chordring_echo": {
+			"type": "ring",
+			"color": "#7fb0ff",
+			"life": 0.34,
+			"grow": 0.3,
+			"alpha": 0.6
+		},
+		"chordring_inv": {
+			"type": "ring",
+			"color": "#7fb0ff",
+			"life": 0.34,
+			"grow": 0.3,
+			"shrink": true
+		},
+		"chordring_gold": {
+			"type": "ring",
+			"color": "#ffd36b",
+			"life": 0.42,
+			"follow": true,
+			"grow": 0.3
+		},
+		"hushbreak": {
+			"type": "ring",
+			"color": "#cfe0f5",
+			"life": 0.45,
+			"grow": 0.8,
+			"fill": 0.2
+		},
+		"hushbreak_weak": {
+			"type": "ring",
+			"color": "#cfe0f5",
+			"life": 0.3,
+			"grow": 0.9,
+			"alpha": 0.5
+		},
+		"hushbreak_big": {
+			"type": "ring",
+			"color": "#e0ecff",
+			"life": 0.55,
+			"grow": 0.8,
+			"fill": 0.25
+		},
+		"mortarcatch": {
+			"type": "ring",
+			"color": "#ff8a42",
+			"life": 0.42,
+			"grow": 0.3,
+			"fill": 0.3
+		},
+		"echoflash": {
+			"type": "edge",
+			"color": "#ffffff",
+			"life": 0.25,
+			"half": 0.28
+		},
+		"loopseal": {
+			"type": "ring",
+			"color": "#ff4a3a",
+			"life": 0.5,
+			"grow": 1.0,
+			"fill": 0.3
+		},
+		"loopseal_fire": {
+			"type": "ring",
+			"color": "#ff8a2a",
+			"life": 0.5,
+			"grow": 1.0,
+			"fill": 0.3
+		},
+		"loopseal_ink": {
+			"type": "ring",
+			"color": "#3a3550",
+			"life": 0.5,
+			"grow": 1.0,
+			"fill": 0.4
+		},
+		"verdict": {
+			"type": "ring",
+			"color": "#ffd36b",
+			"life": 0.6,
+			"grow": 0.2,
+			"fill": 0.25
+		},
+		"verdict_ledger": {
+			"type": "ring",
+			"color": "#ffd36b",
+			"life": 0.6,
+			"grow": 0.2,
+			"fill": 0.25
+		},
+		"acquit": {
+			"type": "mark",
+			"color": "#bcd4ff",
+			"life": 0.5
+		},
+		"bookclose": {
+			"type": "ring",
+			"color": "#ffd36b",
+			"life": 0.7,
+			"follow": true,
+			"grow": 1.0,
+			"shrink": true
+		},
+		"ramhit": {
+			"type": "line",
+			"color": "#ffd27a",
+			"life": 0.25,
+			"r": 40,
+			"w": 10
+		}
+	},
+	"events": {
+		"ward": {
+			"burst": 70,
+			"color": "#9fe7ff"
+		},
+		"revive": {
+			"burst": 320,
+			"color": "#ffd27a",
+			"shake": 0.4
+		},
+		"elite_kill": {
+			"burst": 120,
+			"color": "#ffd27a"
+		},
+		"chest": {
+			"burst": 160,
+			"color": "#ffd27a"
+		},
+		"vortex": {
+			"burst": 400,
+			"color": "#7ffed6"
+		},
+		"talisman": {
+			"burst": 768,
+			"color": "#ff6b4a",
+			"shake": 0.3
+		},
+		"union": {
+			"burst": 280
+		},
+		"awaken": {
+			"burst": 220
+		},
+		"storm_catch": {
+			"shake": 0.18
+		},
+		"ambush": {
+			"shake": 0.5
+		},
+		"ter_shatter": {
+			"burst_add": 40,
+			"color": "#8a7a66",
+			"shake": 0.18
+		},
+		"jade": {
+			"text": "+%d ◆",
+			"color": "#86dfbd"
+		},
+		"stone": {
+			"text": "+%d ◇",
+			"color": "#bfe4ff"
+		},
+		"bun": {
+			"text": "+30 health",
+			"color": "#ff9a8a"
+		},
+		"ter_fire": {
+			"text": "Fire pool",
+			"color": "#ff9a4a"
+		},
+		"ter_steel": {
+			"text": "Borrowed Steel +25%",
+			"color": "#ffcf7a"
+		},
+		"ter_mind": {
+			"text": "Clear Mind +30% qi",
+			"color": "#a9deff"
+		},
+		"ter_bell": {
+			"text": "The bell rings",
+			"color": "#ffd88a",
+			"burst": 220
+		}
+	},
+	"shake": {
+		"amp": 14,
+		"fx": 83,
+		"fy": 71,
+		"kick": 7,
+		"kick_most": 3.6,
+		"kick_edge": 0.08,
+		"moves": {
+			"quake": 0.35,
+			"whirl": 0.2,
+			"cross": 0.3,
+			"cavalry": 0.25
+		}
+	}
+}

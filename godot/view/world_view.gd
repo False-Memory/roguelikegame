@@ -42,6 +42,8 @@ var ground: MeshInstance3D
 var hero_node: Node3D
 var hero_body: MeshInstance3D
 var hero_mat: StandardMaterial3D
+## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
+var fx: FightFx
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -141,6 +143,8 @@ func _init() -> void:
 	nose_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	nose.material_override = nose_mat
 	hero_node.add_child(nose)
+	fx = FightFx.new(self)
+	add_child(fx)
 
 
 static func _mat(alpha: bool, unshaded: bool) -> StandardMaterial3D:
@@ -176,6 +180,7 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	gm.uv1_scale = Vector3(25.0, 25.0, 1.0)
 	ground.material_override = gm
 	hero_mat.albedo_color = hero_color
+	fx.begin_fight(f)
 	_colors.clear()
 	_foe_cols.clear()
 	for k: String in FOE_COLORS:
@@ -199,8 +204,9 @@ func source_color(f: Fight, source: String) -> Color:
 	return out
 
 
-## Notes the hits of a step's events (the foe flashes for a moment).
+## Notes the hits of a step's events (the foe flashes for a moment) and passes them to the feedback.
 func note_events(f: Fight, evs: Array[Dictionary]) -> void:
+	fx.take(f, evs)
 	for ev: Dictionary in evs:
 		if str(ev["type"]) == "hit":
 			var e: Foe = ev["foe"]
@@ -212,6 +218,7 @@ func update(f: Fight, real_dt: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	_clock += real_dt
 	var h: FightHero = f.heroes[0]
+	fx.step(real_dt)
 	_place_camera(h, real_dt)
 	var light: Color = _sun_color
 	var amb: Color = _ambient
@@ -236,6 +243,7 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_attacks(f)
 	_draw_hero_side(f)
 	_draw_event(f, h)
+	fx.draw3d(self)
 	for b: ViewBatch in _batches:
 		b.end()
 	if _hit_at.size() > 2000:
@@ -261,8 +269,12 @@ func _place_camera(h: FightHero, real_dt: float) -> void:
 	var k: float = 1.0 - exp(-maxf(real_dt, 0.0) * FOLLOW)
 	_cam_x += (h.x - _cam_x) * k
 	_cam_y += (h.y - _cam_y) * k
-	var eye: Vector3 = Vector3(_cam_x, sin(PITCH) * dist, _cam_y + cos(PITCH) * dist)
-	camera.transform = Transform3D(Basis.looking_at(Vector3(_cam_x, 18.0, _cam_y) - eye, Vector3.UP), eye)
+	# The shake moves the eye and what it looks at together (r3core.js r3UpdateCamera); the punch widens the lens.
+	var cx: float = _cam_x + fx.shake_x
+	var cy: float = _cam_y + fx.shake_y
+	var eye: Vector3 = Vector3(cx, sin(PITCH) * dist, cy + cos(PITCH) * dist)
+	camera.transform = Transform3D(Basis.looking_at(Vector3(cx, 18.0, cy) - eye, Vector3.UP), eye)
+	camera.fov = FOV + fx.kick
 
 
 func _draw_terrain(f: Fight) -> void:
