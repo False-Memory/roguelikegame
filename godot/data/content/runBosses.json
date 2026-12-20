@@ -1,0 +1,8 @@
+{"schema":1,"name":"runBosses","from":"game.js","kind":"list","order":[],"rows":[
+{"name":"Summit Master Qing","attack":"volley","every":5,"look":"boss0","color":"#9be37a"},
+{"name":"Ember Warlord Chiyan","attack":"quake","every":6,"look":"boss1","color":"#ff8a4a"},
+{"name":"Moonveil Abbess","attack":"blink","every":6.5,"look":"boss2","color":"#9cdcff"},
+{"name":"Lotus Tide Mistress Wan","attack":"whirl","every":6,"look":"boss3","color":"#ff8fc8"},
+{"name":"Frostbell Abbot Huiyan","attack":"cross","every":6.5,"look":"boss4","color":"#a98bff"},
+{"name":"Iron Banner Marshal Yan Tieshan","attack":"cavalry","every":7,"enrage":0.7,"look":"boss5","color":"#40e8d0"}
+]}

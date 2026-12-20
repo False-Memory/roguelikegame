@@ -1,0 +1,6 @@
+{"schema":1,"name":"runLootKinds","from":"game.js","kind":"set","order":[],"rows":[
+"gear",
+"chest",
+"shard",
+"page"
+]}

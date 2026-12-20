@@ -1,0 +1,9 @@
+{"schema":1,"name":"metaOldRanks","from":"meta.js","kind":"list","order":[],"rows":[
+[5,{"$fn":"metaOldRanks.0.1","src":"2c489804","text":"r=>10+r*30"}],
+[5,{"$fn":"metaOldRanks.1.1","src":"2c489804","text":"r=>10+r*30"}],
+[5,{"$fn":"metaOldRanks.2.1","src":"2c489804","text":"r=>10+r*30"}],
+[5,{"$fn":"metaOldRanks.3.1","src":"2c489804","text":"r=>10+r*30"}],
+[3,{"$fn":"metaOldRanks.4.1","src":"28e5fe6c","text":"r=>80+r*90"}],
+[5,{"$fn":"metaOldRanks.5.1","src":"1f199d2e","text":"r=>40+r*45"}],
+[5,{"$fn":"metaOldRanks.6.1","src":"e5e10764","text":"r=>30+r*40"}]
+]}

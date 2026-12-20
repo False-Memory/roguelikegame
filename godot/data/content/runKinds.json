@@ -1,0 +1,11 @@
+{"schema":1,"name":"runKinds","from":"game.js","kind":"map","order":["bandit","scout","guard","archer","rider","warden","thief","rival","master"],"rows":[
+{"hp":13,"r":18,"speed":74,"growth":0.36,"dmg":10,"qi":1,"ai":"chase","solid":true},
+{"hp":9,"r":14,"speed":166,"growth":0.32,"dmg":10,"qi":1,"ai":"chase","solid":true},
+{"hp":45,"r":24,"speed":53,"growth":0.23,"dmg":16,"qi":3,"ai":"chase","solid":true,"jade":true},
+{"hp":11,"r":16,"speed":92,"growth":0.2,"dmg":10,"qi":1,"ai":"archer","solid":true},
+{"hp":16,"r":17,"speed":340,"growth":0.3,"dmg":12,"qi":1,"ai":"rider"},
+{"hp":60,"r":26,"speed":48,"growth":0.12,"dmg":15,"qi":3,"ai":"warden","solid":true,"jade":true},
+{"hp":90,"r":16,"speed":180,"growth":0,"dmg":0,"qi":0,"ai":"thief"},
+{"hp":380,"r":24,"speed":124,"growth":0,"dmg":18,"qi":12,"ai":"rival","solid":true,"jade":true},
+{"hp":2300,"r":36,"speed":106,"growth":0,"dmg":24,"qi":0,"ai":"master","solid":true,"fixed":true,"boss":true}
+]}

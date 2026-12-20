@@ -1,0 +1,10 @@
+{"schema":1,"name":"ascTuneKeys","from":"ascent.js","kind":"list","order":[],"rows":[
+"foeHp",
+"foeDmg",
+"bossDmg",
+"bossHp",
+"foeSpeed",
+"spawn",
+"elites",
+"storm"
+]}

@@ -1,0 +1,12 @@
+{"schema":1,"name":"bountyTypes","from":"data.js","kind":"list","order":["kills","elites","seconds","wins","items","level","forge","events","awakens","unions"],"rows":[
+{"id":"kills","text":{"$fn":"bountyTypes.kills.text","src":"d4da6d05"},"goals":[400,700,1000]},
+{"id":"elites","text":{"$fn":"bountyTypes.elites.text","src":"cdc26cf5"},"goals":[3,5,8]},
+{"id":"seconds","text":{"$fn":"bountyTypes.seconds.text","src":"d4c212a6"},"goals":[300,480,720]},
+{"id":"wins","text":{"$fn":"bountyTypes.wins.text","src":"d21e326e"},"goals":[1]},
+{"id":"items","text":{"$fn":"bountyTypes.items.text","src":"7166d491"},"goals":[4,7,10]},
+{"id":"level","text":{"$fn":"bountyTypes.level.text","src":"1ff8fa55"},"goals":[12,16,20],"max":true},
+{"id":"forge","text":{"$fn":"bountyTypes.forge.text","src":"c8bb0b3d"},"goals":[3,5]},
+{"id":"events","text":{"$fn":"bountyTypes.events.text","src":"96883a56"},"goals":[3,5,8]},
+{"id":"awakens","text":{"$fn":"bountyTypes.awakens.text","src":"50848c1b"},"goals":[2,3,4]},
+{"id":"unions","text":{"$fn":"bountyTypes.unions.text","src":"e0f10d58"},"goals":[1]}
+]}

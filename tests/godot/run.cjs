@@ -3,6 +3,8 @@
 //   node tests/godot/run.cjs core [<suite>...]     run those suites: folders under godot/tests/, with the folders inside them
 //   node tests/godot/run.cjs all                   every suite except selftest
 //   node tests/godot/run.cjs --selftest            prove that the runner fails when it must
+// Every run first asks the table exporter whether godot/data/content is what the JavaScript game gives today
+// (node tools/port/export.cjs --check).
 // Last line: GODOT SUITES PASSED, or the reasons and GODOT SUITES FAILED (exit code 1).
 // Godot exits with code 0 even after a script error, so the exit code is never used: the output is read.
 const fs = require('fs'), path = require('path'), cp = require('child_process')
@@ -171,6 +173,13 @@ function main(args) {
     if (hit.length) reasons.push(`negative-zero literal in ${rel(f)} line ${hit.join(', ')}: 0.0 and -0.0 share one constant per function, see godot/AGENTS.md; compute it from a variable`)
   }
 
+  // (a1) the tables: godot/data/content and content_ids.gd must be what the exporter gives for today's JavaScript game
+  const ex = cp.spawnSync(process.execPath, [path.join(ROOT, 'tools', 'port', 'export.cjs'), '--check'], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  const exLines = ((ex.stdout || '') + (ex.stderr || '')).trimEnd().split(/\r?\n/)
+  if (ex.status !== 0 || exLines[exLines.length - 1] !== 'EXPORT CURRENT, 0 unclassified') {
+    reasons.push('node tools/port/export.cjs --check did not end with EXPORT CURRENT, 0 unclassified: ' + exLines.filter(l => /^(PROBLEM|STALE|EXPORT|\d+ names .* not sorted)/.test(l)).slice(0, 4).join(' | '))
+  }
+
   // (a2) the Node side of a suite (tests/godot/expect/<suite>.cjs) may hand Godot input files: prepare(dir) writes them
   //      into godot/tests/<suite>/gen/ (not in git) before the run, and verify(dir) reads Godot's answers after it
   const node = {}
@@ -318,6 +327,12 @@ function selftest() {
   const scOk = sc.status === 0 && (sc.stdout || '').trimEnd().endsWith('JS REFERENCE SELFCHECK PASSED')
   console.log(`selftest reference for JsNum: ${scOk ? 'equal to V8 on every case' : 'WRONG'}`)
   if (!scOk) { allOk = false; console.log(sc.stdout || '') }
+
+  // 5. the table exporter must fail when it must, and pass when it must
+  const ex = cp.spawnSync(process.execPath, [path.join(ROOT, 'tests', 'port', 'export-selftest.cjs')], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  const exOk = ex.status === 0 && (ex.stdout || '').trimEnd().endsWith('EXPORT SELFTEST PASSED')
+  console.log(`selftest table exporter: ${exOk ? 'fails when it must and passes when it must' : 'WRONG'}`)
+  if (!exOk) { allOk = false; console.log(ex.stdout || '') }
 
   console.log(allOk ? 'RUNNER SELFTEST PASSED' : 'RUNNER SELFTEST FAILED')
   process.exit(allOk ? 0 : 1)

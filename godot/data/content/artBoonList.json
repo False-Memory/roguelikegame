@@ -1,0 +1,5 @@
+{"schema":1,"name":"artBoonList","from":"arts.js","kind":"list","order":["ginseng","pouch","stone"],"rows":[
+{"id":"ginseng","name":"Ginseng Root","glyph":"参","color":"#ff9a8a","desc":"Restore 30 health.","gain":{"$fn":"artBoonList.ginseng.gain","src":"4d252e32"}},
+{"id":"pouch","name":"Jade Pouch","glyph":"玉","color":"#86dfbd","desc":"Gain 5 Jade.","gain":{"$fn":"artBoonList.pouch.gain","src":"70deb84b"}},
+{"id":"stone","name":"Spirit Stone","glyph":"◈","color":"#8fc8ff","desc":"Gain a Spirit Stone.","gain":{"$fn":"artBoonList.stone.gain","src":"b93b2b38"}}
+]}

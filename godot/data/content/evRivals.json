@@ -1,0 +1,9 @@
+{"schema":1,"name":"evRivals","from":"game.js","kind":"list","order":[],"rows":[
+{"name":"Wandering Blade Qiao","hero":0},
+{"name":"Crimson Fan Su Ling","hero":1},
+{"name":"Iron Staff Bao","hero":2},
+{"name":"Night Heron Xiao","hero":3},
+{"name":"Cold Strings Wen","hero":4},
+{"name":"Black Ink Du","hero":5},
+{"name":"Iron Rings Hong","hero":6}
+]}

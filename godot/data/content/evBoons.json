@@ -1,0 +1,12 @@
+{"schema":1,"name":"evBoons","from":"game.js","kind":"list","order":["tiger","crane","tortoise","dragon","serpent","swallow","carp","rabbit","ox","phoenix"],"rows":[
+{"id":"tiger","name":"Tiger Spirit","glyph":"虎","color":"#ff9a5a","desc":"+15% damage for the rest of the run","apply":{"$fn":"evBoons.tiger.apply","src":"77b9adde","ops":[["mul","dmgMul",1.15]]}},
+{"id":"crane","name":"Crane Spirit","glyph":"鹤","color":"#bfe4ff","desc":"Weapons recover 12% faster","apply":{"$fn":"evBoons.crane.apply","src":"6fdd98ad","ops":[["add","haste",0.12]]}},
+{"id":"tortoise","name":"Tortoise Spirit","glyph":"龟","color":"#86dfbd","desc":"+30 max health and a full heal","apply":{"$fn":"evBoons.tortoise.apply","src":"3e756288","ops":[["add","max",30],["copy","hp","max"]]}},
+{"id":"dragon","name":"Dragon Spirit","glyph":"龙","color":"#f4d48f","desc":"+20% area and reach","apply":{"$fn":"evBoons.dragon.apply","src":"543d8265","ops":[["mul","area",1.2]]}},
+{"id":"serpent","name":"Serpent Spirit","glyph":"蛇","color":"#9be37a","desc":"+8% crit chance and +25% crit damage","apply":{"$fn":"evBoons.serpent.apply","src":"75d340f3","ops":[["add","crit",0.08],["add","critDmg",0.25]]}},
+{"id":"swallow","name":"Swallow Spirit","glyph":"燕","color":"#a7fbe0","desc":"+1 Wind Step charge and 10% faster movement","apply":{"$fn":"evBoons.swallow.apply","src":"c724d4c2","ops":[["add","dashCharges",1],["add","charges",1],["mul","speed",1.1]]}},
+{"id":"carp","name":"Golden Carp","glyph":"鲤","color":"#ffd27a","desc":"+30% Jade from this run","apply":{"$fn":"evBoons.carp.apply","src":"22a7dfc5","ops":[["add","jadeFind",0.3]]}},
+{"id":"rabbit","name":"Jade Rabbit","glyph":"兔","color":"#d8f5e8","desc":"+25% qi and +60 pickup range","apply":{"$fn":"evBoons.rabbit.apply","src":"1e0ac85d","ops":[["mulOr1","xpMul",1.25],["add","pickup",60]]}},
+{"id":"ox","name":"Ox Spirit","glyph":"牛","color":"#d9b27a","desc":"+10% damage reduction and +1 health per second","apply":{"$fn":"evBoons.ox.apply","src":"f6f6a030","ops":[["add","armor",10],["add","regen",1]]}},
+{"id":"phoenix","name":"Phoenix Spirit","glyph":"凤","color":"#ff7a4e","desc":"One extra revive this run","apply":{"$fn":"evBoons.phoenix.apply","src":"12945cee","ops":[["add","lives",1]]}}
+]}

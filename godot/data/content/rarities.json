@@ -1,0 +1,7 @@
+{"schema":1,"name":"rarities","from":"data.js","kind":"list","order":[],"rows":[
+["Common","#c9c6b8"],
+["Fine","#7fd47f"],
+["Rare","#6aaaff"],
+["Epic","#c582ff"],
+["Legendary","#ffb54a"]
+]}

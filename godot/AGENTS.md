@@ -86,6 +86,18 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   Also errors: a division of two ints, a float put into an int without a conversion, a line that is only an
   expression (`a == 2`), and a lambda that assigns to a local it captured. `--selftest` proves each is refused.
 
+## Content tables
+- `data/content/` and `core/content/content_ids.gd` are written only by `node tools/port/export.cjs` (manual:
+  `tools/port/README.md`). Never edit them by hand. Every run of the test command first checks that they are what the
+  JavaScript game gives today. If it reports `EXPORT STALE`, the game has changed: run the export and commit what it
+  writes (the integrator does that on `port`). If it reports `EXPORT FAILED` with unsorted names, sort them in
+  `tools/port/export-classes.json` first.
+- Read the data files with `JsJson` only.
+- The constants of `content_ids.gd` are positions in today's export and change when a row is put in the middle of a
+  table. Never store one in a save, a recording or a message: store the text id (`"sword"`).
+- A function inside a table is written as `{"$fn": <path>, "src": <fingerprint>}`. Its GDScript translation carries
+  `## js: <path> @<fingerprint>` (convention 17 of the plan).
+
 ## Godot 4.8 facts found the hard way
 - Godot exits with code 0 after a script error, parse error or failed load. Only the output tells. The runner scans it.
 - `integer_division` is an error, like the typing warnings: `/` between two ints does not compile. Where a division of

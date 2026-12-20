@@ -1,0 +1,10 @@
+{"schema":1,"name":"runBaseDrops","from":"game.js","kind":"list","order":[],"rows":[
+["gear",0.001],
+["shard",0.002],
+["page",0.0003],
+["jade",0.01],
+["stone",0.014],
+["bun",0.002],
+["vortex",0.001],
+["talisman",0.0012]
+]}

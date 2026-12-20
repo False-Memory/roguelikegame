@@ -1,0 +1,4 @@
+{"schema":1,"name":"terHitOpts","from":"terrain.js","kind":"map","order":["proc","src"],"rows":[
+false,
+"terrain"
+]}

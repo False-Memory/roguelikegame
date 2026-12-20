@@ -1,0 +1,9 @@
+{"schema":1,"name":"terMediumDrops","from":"terrain.js","kind":"list","order":[],"rows":[
+["jade",0.4,8],
+["bun",0.12],
+["stone",0.12],
+["vortex",0.06],
+["talisman",0.04],
+["shard",0.03],
+["gear",0.004]
+]}

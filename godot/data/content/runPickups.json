@@ -1,0 +1,12 @@
+{"schema":1,"name":"runPickups","from":"game.js","kind":"map","order":["qi","gear","shard","page","jade","stone","bun","vortex","talisman","chest"],"rows":[
+{"$fn":"runPickups.qi","src":"483488fb"},
+{"$fn":"runPickups.gear","src":"85c07a0a"},
+{"$fn":"runPickups.shard","src":"f17900a3"},
+{"$fn":"runPickups.page","src":"6a8e1bf3"},
+{"$fn":"runPickups.jade","src":"28d722ff"},
+{"$fn":"runPickups.stone","src":"b73b24d4"},
+{"$fn":"runPickups.bun","src":"202fcfdf"},
+{"$fn":"runPickups.vortex","src":"28106c0e"},
+{"$fn":"runPickups.talisman","src":"5ac05511"},
+{"$fn":"runPickups.chest","src":"2d622579"}
+]}

@@ -1,0 +1,7 @@
+{"schema":1,"name":"artCaps","from":"arts.js","kind":"map","order":["shots","zones","vfx","later","sick"],"rows":[
+240,
+34,
+200,
+160,
+260
+]}

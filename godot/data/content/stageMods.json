@@ -1,0 +1,8 @@
+{"schema":1,"name":"stageMods","from":"data.js","kind":"list","order":[],"rows":[
+{"hp":1,"speed":1,"dmg":1,"storm":{"every":13,"n":4,"r":72,"pattern":"spiral","look":"fire"},"mix":[0.16,0.11,0.26]},
+{"hp":1,"speed":1.15,"dmg":1,"storm":{"every":6,"n":4,"r":72,"pattern":"spiral","look":"fire"},"mix":[0.16,0.11,0.26]},
+{"hp":1.35,"speed":1,"dmg":1,"storm":{"every":8,"n":7,"r":94,"pattern":"spiral","look":"fire"},"mix":[0.16,0.11,0.26],"vig":"#ff5a4a5c"},
+{"hp":1.55,"speed":1,"dmg":1,"storm":{"every":9,"n":6,"r":78,"pattern":"ring","look":"spout"},"mix":[0.1,0.2,0.3],"wash":["#3d4f4c",0.18]},
+{"hp":1.6,"speed":1.1,"dmg":1,"storm":{"every":8,"n":7,"r":70,"pattern":"line","look":"ice"},"mix":[0.26,0.08,0.2],"wash":["#2e3444",0.16]},
+{"hp":1.8,"speed":1.1,"dmg":1.1,"storm":{"every":7,"n":7,"r":80,"pattern":"rain","look":"arrows"},"mix":[0.18,0.2,0.24],"archerAt":30,"wash":["#8a6a3a",0.2],"gust":true}
+]}

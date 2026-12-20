@@ -1,0 +1,5 @@
+{"schema":1,"name":"metaStore","from":"meta.js","kind":"map","order":["get","set","aside"],"rows":[
+{"$fn":"metaStore.get","src":"1c069f67"},
+{"$fn":"metaStore.set","src":"3573ece2"},
+{"$fn":"metaStore.aside","src":"faf387b2"}
+]}

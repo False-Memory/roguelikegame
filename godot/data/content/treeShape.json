@@ -1,0 +1,15 @@
+{"schema":1,"name":"treeShape","from":"tree.js","kind":"map","order":["t1","t2","a1","b1","t3","a2","b2","t4","a3","b3","x","t5","k"],"rows":[
+{"kind":"minor","r":88,"turn":0,"cost":15,"from":["root"]},
+{"kind":"minor","r":158,"turn":0,"cost":40,"from":["t1"]},
+{"kind":"minor","r":205,"turn":-19,"cost":70,"from":["t2"]},
+{"kind":"minor","r":205,"turn":19,"cost":70,"from":["t2"]},
+{"kind":"major","r":232,"turn":0,"cost":160,"from":["t2"]},
+{"kind":"minor","r":275,"turn":-21,"cost":130,"from":["a1"]},
+{"kind":"minor","r":275,"turn":21,"cost":130,"from":["b1"]},
+{"kind":"minor","r":306,"turn":0,"cost":600,"from":["t3"]},
+{"kind":"major","r":350,"turn":-17,"cost":1500,"from":["a2"]},
+{"kind":"major","r":350,"turn":17,"cost":1500,"from":["b2"]},
+{"kind":"minor","r":335,"turn":30,"cost":400,"from":["b2","next:a2"]},
+{"kind":"major","r":382,"turn":0,"cost":3700,"from":["t4","a3","b3"]},
+{"kind":"keystone","r":456,"turn":0,"cost":8000,"from":["t5"]}
+]}

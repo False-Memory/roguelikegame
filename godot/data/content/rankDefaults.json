@@ -1,0 +1,11 @@
+{"schema":1,"name":"rankDefaults","from":"ranks.js","kind":"map","order":["ascent","vows","vowSets","vowCap","restHeal","gifts","startGift","fallKeep","ascLife"],"rows":[
+false,
+false,
+0,
+0,
+0.25,
+3,
+false,
+0.5,
+false
+]}

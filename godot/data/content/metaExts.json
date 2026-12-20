@@ -1,0 +1,6 @@
+{"schema":1,"name":"metaExts","from":"meta.js","kind":"list","order":[],"rows":[
+{"key":"arsenal","fresh":{"$fn":"metaExts.0.fresh","src":"cdbbca27"},"clean":{"$fn":"metaExts.0.clean","src":"911ef15b"}},
+{"key":"renown","fresh":{"$fn":"metaExts.1.fresh","src":"28588ef5"},"clean":{"$fn":"metaExts.1.clean","src":"edca239f"}},
+{"key":"vows","fresh":{"$fn":"metaExts.2.fresh","src":"279886fe"},"clean":{"$fn":"metaExts.2.clean","src":"a9a49b6c"}},
+{"key":"ascent","fresh":{"$fn":"metaExts.3.fresh","src":"7f73626a"},"clean":{"$fn":"metaExts.3.clean","src":"35adb66c"}}
+]}

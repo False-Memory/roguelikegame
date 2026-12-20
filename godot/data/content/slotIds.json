@@ -1,0 +1,6 @@
+{"schema":1,"name":"slotIds","from":"data.js","kind":"list","order":[],"rows":[
+"charm",
+"robe",
+"boots",
+"pendant"
+]}

@@ -1,0 +1,274 @@
+{
+ "schema": 1,
+ "about": [
+  "Every top-level name of the 16 rule files, sorted by a person into what it is to the Godot port.",
+  "tools/port/export.cjs reads this file. A name of the game that is not listed here stops the export (\"unclassified\"),",
+  "and so does a name listed here that the game no longer has. Names are listed under the file that declares them.",
+  "table: a value the game does not change once it has loaded. It is written to godot/data/content.",
+  "function: rule code. The port has to carry it (godot/core), and a change to it has to be looked at.",
+  "state: a value that changes while the game is played (the fight, the account, scratch values). Not exported.",
+  "view-only: draws, or decides how something looks. The Godot view replaces it. Never compared.",
+  "page: belongs to the web page: menus, text for the screen, input, the frame clock. Godot screens replace it.",
+  "ignored: none of these, with the reason under \"why\".",
+  "fields: the class of functions inside a table, where it differs from \"function\" (* stands for one step of the path).",
+  "handed: what the rules hand to the page (handlers stored on the page, listeners added to it) and its class.",
+  "closures: functions inside tables whose source text is exported too, for godot/account/fx_map.json.",
+  "probe: functions inside tables that are exported as a list of steps on the hero, found by running them.",
+  "ids: tables whose row names become whole-number constants in godot/core/content/content_ids.gd (table: prefix)."
+ ],
+ "files": {
+  "land.js": {
+   "state": ["W", "H", "scale"],
+   "view-only": ["landLook", "court", "makeCourt", "landCourt"],
+   "page": ["canvas", "c", "tile", "resize"]
+  },
+  "peaks.js": {
+   "view-only": ["lastSize", "vista", "leaves", "mountains"],
+   "page": ["panorama"]
+  },
+  "data.js": {
+   "table": [
+    "heroes", "recruitCost", "starPerks", "realms", "stages", "stageInfo", "stageMods", "pagesPerManual",
+    "STATS", "slots", "slotIds", "rarities", "rarityMul", "uniques", "uniqueList", "bagCap", "bountyTypes",
+    "bountyReward"
+   ],
+   "function": ["pick"],
+   "page": ["$"]
+  },
+  "tree.js": {
+   "table": ["treeBranches", "treeShape", "treeContent", "treeNodes"],
+   "function": ["treeBuild", "treeNode", "treeOwned", "treeState", "treeBuy", "treeSpent", "treeRespec", "treeTotals"],
+   "ignored": ["treeIndex"]
+  },
+  "meta.js": {
+   "table": ["saveKey", "metaExts", "metaOldRanks", "metaV", "metaSteps", "metaStore", "metaHeroBase", "metaJadeCap"],
+   "function": [
+    "metaVer", "xpNeed", "levelCap", "starCost", "learned", "tierMul", "metaPlusMain", "metaPlusAffix",
+    "itemById", "isEquipped", "uniqueOf", "enhanceCost", "salvageValue", "bountyProgress", "metaFresh",
+    "metaExt", "metaExtOne", "metaExtAll", "metaObj", "metaInt", "metaCounts", "metaHero", "metaItem",
+    "metaBag", "metaDaily", "metaRankRefund", "metaUp", "metaKeepOld", "metaRestore", "metaNow",
+    "metaHoldSet", "metaHoldChanged", "metaWrite", "metaSetAside", "metaLoad", "save", "rankIndex",
+    "stageUnlocked", "isUnlocked", "gainHeroXp", "ascend", "recruit", "nextPage", "markSeen", "slotOf",
+    "rollRarity", "makeItem", "itemStats", "equippedItems", "gearTotals", "enhance", "salvage", "equip",
+    "storeItem", "metaWardCd", "buildHero", "power", "today", "daily", "track", "randomShardHero",
+    "claimBounty", "claimBonus"
+   ],
+   "state": ["metaExtFails", "persistent", "metaLast", "metaHold", "metaHoldV", "account"],
+   "page": ["fmtStat"]
+  },
+  "arts.js": {
+   "table": [
+    "arts", "manualIds", "fusions", "artCaps", "artBags", "artWardArts", "artArsOld", "artX", "artPassiveFx",
+    "artBoonList", "artTau", "artDotOpts", "artNoProc", "artArcOpts", "artKits", "artUnions"
+   ],
+   "function": [
+    "artCount", "artFusion", "artForHero", "artFlag", "artWardBarred", "artArsIds", "artArsMet",
+    "artArsAwakener", "artArsUnion", "artAngleTo", "artStep", "artHeroD", "artEmit", "artTune", "artWeapon",
+    "artPassive", "artInscription", "artFresh", "artLevel", "artSlotsUsed", "artSlotCap", "artCanGain",
+    "artOfferable", "artAwakenAt", "artForgeable", "artArsKeep", "artUnlocked", "artUnlockText",
+    "artArsSlot", "artArsenal", "artUnlocksBetween", "artArsFresh", "artArsEnd", "artXRun", "artXMul",
+    "artPull", "artSnd", "artInit", "artGrant", "artForge", "artCheckAwaken", "artBanish", "artWeight",
+    "artWaitingOn", "artTag", "artHint", "artCard", "artFusionCard", "artBoons", "artChoices", "artSummary",
+    "artRecipes", "artDeal", "artBase", "artEach", "artNearest", "artRandomFoes", "artAngleDiff", "artInArc",
+    "artEachInLine", "artCooled", "artBlast", "artShoot", "artStepShot", "artReturning", "artHoming",
+    "artLob", "artZone", "artStepZone", "artLater", "artVfx", "artAfflict", "artIgnite", "artVuln",
+    "artStepSick", "artFlushDots", "artInscribe", "artChain", "artOnHit", "artOnKill", "artOnDash",
+    "artTick", "artKeep", "artStepLater", "artRhythm", "artGoldBell", "artDue", "artAny", "artLineHas",
+    "artVolley", "artPetalHit", "artWaveGrow", "artWavePush", "artWaveEcho", "artQinRings", "artQinRing",
+    "artInkDot", "artInkTip", "artInkBurst", "artInkFlick", "artInkHit", "artFinalStroke", "artRingDmg",
+    "artRingRoar", "artRoarHit", "artRingDash", "artSweep", "artDaggers", "artRicochet", "artShadeFollow",
+    "artShadeEcho", "artDaggerDmg", "artShadeVolley", "artSpiritSwords", "artLash", "artStomp", "artPullQi",
+    "artBladeRing", "artGourdLand", "artSpreadFire", "artSpearAim", "artThrust", "artTalismanBoom",
+    "artHammers", "artWildBoom", "artWildLeap", "artMyriadSteer", "artFeatherHit", "artVisible"
+   ],
+   "state": ["artRun", "artUnlockAll", "artXBad", "artDueNow", "artZoneNow", "artTipDmg"],
+   "view-only": [
+    "artShotLooks", "artZoneLooks", "artFxLooks", "artUnderFx", "artDisc", "artRing", "artGlow", "artJagged",
+    "artBlade", "artStreak", "artPetals", "artDrawLob", "artPool", "artInk", "artTongues", "artLashArc",
+    "artQuakeRing", "artSpearLine", "artBolt", "artDrawSwordSpirits", "artDrawHammers", "artDrawBladeRing",
+    "artDrawBird", "artDrawClone", "artDrawHeld", "artDrawAuras", "artDrawStatus", "artDrawFx",
+    "artDrawUnder", "artDrawOver"
+   ],
+   "page": ["artArsName"]
+  },
+  "artsx0.js": {
+   "table": ["ax0M"],
+   "function": [
+    "ax0Cut", "ax0Spark", "ax0Line", "ax0Recall", "ax0AgePins", "ax0NeedlePlant", "ax0NeedleDash",
+    "ax0Needle", "ax0LoomPin", "ax0ShuttleSteer", "ax0Loom", "ax0Crowd", "ax0PullOne", "ax0Stun6",
+    "ax0Stun5", "ax0ParasolPull", "ax0ParasolOpen", "ax0ParasolSnap", "ax0Parasol", "ax0RainOne",
+    "ax0WaltzPetals", "ax0Waltz", "ax0Arc"
+   ],
+   "state": [
+    "ax0CutW", "ax0CutDmg", "ax0CutKey", "ax0CutCd", "ax0CutSrc", "ax0Score", "ax0PX", "ax0PY", "ax0PF",
+    "ax0RainDmg", "ax0RainSlow", "ax0AX", "ax0AY"
+   ],
+   "view-only": [
+    "ax0ShotLooks", "ax0ZoneLooks", "ax0FxLooks", "ax0DrawParasol", "ax0DrawRain", "ax0DrawSwirl",
+    "ax0DrawPin", "ax0DrawThreads", "ax0DrawHeld", "ax0DrawAuras"
+   ]
+  },
+  "artsx1.js": {
+   "table": ["ax1Quiet", "ax1Deg"],
+   "function": [
+    "ax1Face", "ax1Light", "ax1Lantern", "ax1LanternKill", "ax1Dawn", "ax1DawnKill", "ax1Pick", "ax1Thorn",
+    "ax1ThornShot", "ax1Pin", "ax1ThornHit", "ax1ThornKill", "ax1Briar", "ax1Stack", "ax1BriarKill",
+    "ax1Kill"
+   ],
+   "state": ["ax1PickE", "ax1PickD"],
+   "view-only": [
+    "ax1Grads", "ax1Grad", "ax1DrawBeam", "ax1Auras", "ax1DrawLantern", "ax1Held", "ax1ShotThorn",
+    "ax1FxFlare", "ax1FxPin", "ax1FxSweep", "ax1FxBurst"
+   ]
+  },
+  "artsx2.js": {
+   "function": [
+    "ax2Still", "ax2M", "ax2Step", "ax2Init", "ax2Dash", "ax2Push", "ax2Blast", "ax2DomeHit", "ax2Dome",
+    "ax2Dissolve", "ax2PullHit", "ax2QinRings", "ax2QinRing", "ax2StillWater", "ax2Chord", "ax2Hush",
+    "ax2HushBreak", "ax2Duet", "ax2DuetBurst", "ax2Echo", "ax2EchoBreak", "ax2Rebound"
+   ],
+   "state": ["ax2S", "ax2K", "ax2D"],
+   "view-only": ["ax2Arc", "ax2Fx", "ax2DrawDome", "ax2DrawAuras", "ax2DrawHeld"]
+  },
+  "artsx3.js": {
+   "table": ["ax3Crit"],
+   "function": [
+    "ax3EdgeTol", "ax3Boss", "ax3PathStep", "ax3PathClear", "ax3Close", "ax3Shape", "ax3Inside",
+    "ax3NearEdge", "ax3Enclosed", "ax3PolyCopy", "ax3Loop", "ax3CaseOpen", "ax3CaseDrop", "ax3Charged",
+    "ax3Accuse", "ax3WritEach", "ax3Writ", "ax3Trail", "ax3SeaTick", "ax3Inksea", "ax3SeaFlood", "ax3Ledger",
+    "ax3BookClose", "ax3Struck", "ax3Dash", "ax3Mul"
+   ],
+   "state": ["ax3PX", "ax3PY", "ax3In", "ax3N", "ax3CX", "ax3CY", "ax3Area", "ax3Dashed", "ax3Ign"],
+   "view-only": [
+    "ax3Dash8", "ax3NoDash", "ax3ZoneLooks", "ax3FxLooks", "ax3DrawPath", "ax3DrawCases", "ax3DrawTags",
+    "ax3DrawHeld", "ax3PolyPath", "ax3Seal"
+   ]
+  },
+  "artsx4.js": {
+   "table": ["ax4M"],
+   "function": [
+    "ax4CritRing", "ax4St", "ax4Speed", "ax4LightSword", "ax4Escort", "ax4Momentum", "ax4Trample",
+    "ax4TrampleAll", "ax4RamR", "ax4GallopR", "ax4Ram", "ax4ParryCd", "ax4Parry", "ax4ParryHit",
+    "ax4ParryHitAw", "ax4Riposte", "ax4Tick", "ax4Cleave", "ax4Cut", "ax4DashCut", "ax4Stun7", "ax4Stun8",
+    "ax4Gallop", "ax4GallopRoar", "ax4GateLight", "ax4GateCleave", "ax4Gate", "ax4GateRoar",
+    "ax4GateCounter", "ax4Init", "ax4Ward", "ax4Dash"
+   ],
+   "state": ["ax4T"],
+   "view-only": [
+    "ax4DrawWedge", "ax4DrawBanner", "ax4DrawAuras", "ax4DrawGuard", "ax4DrawRings", "ax4DrawHeld",
+    "ax4FxRiposte", "ax4FxRamHit"
+   ]
+  },
+  "game.js": {
+   "table": [
+    "runLength", "gameBus", "runFoeCap", "runSpawnCap", "runDropCap", "runEffectCap", "runKinds",
+    "runBosses", "runAi", "runBossMoves", "runSepCell", "runSepMargin", "runSepCap", "runHazardKinds",
+    "runBaseDrops", "dropTables", "runLootKinds", "runValuable", "runPickups", "evWarn", "evDefs",
+    "evShrineR", "evRivals", "evBoons"
+   ],
+   "function": [
+    "runSolids", "runWinGate", "runScaled", "gameOn", "gameEmit", "runTuneReset", "runSlot", "dist", "tier",
+    "jadeReward", "runFresh", "runClear", "ready", "runPerilHp", "runPerilDmg", "runRamp", "runDmgTotal",
+    "runDps30", "runMasterHp", "start", "pauseGame", "resume", "runQueue", "runNextChoice", "runLevelUp",
+    "runPickKind", "spawn", "runCull", "runMakeRoom", "runVanish", "runDirector", "runSummonBoss",
+    "runStorm", "runGust", "runStep", "runBossWind", "runBossCast", "runMoveFoes", "runSeparateAll",
+    "runSepPair", "runSepKey", "runSepPut", "runSepMove", "runSepStart", "runSeparate", "runShoot",
+    "runHazard", "runStormHit", "runStormBurst", "runHazards", "runPlayer", "runRecharge", "dash", "hurt",
+    "heal", "hit", "kill", "knock", "foesWithin", "lightning", "burst", "float", "runNumber", "runPuff",
+    "runShake", "runFx", "runRollDrops", "runDrop", "runGainItem", "runOpenChest", "runChestLoot",
+    "runCollect", "runKeep", "runAlive", "runAgeFx", "runBossLoot", "runSweepField", "evTimeline",
+    "evBlessings", "evMoon", "evNearby", "evAmbushWave", "evLanes", "evLanesAt", "evVolley", "evTick",
+    "evPick", "evBegin", "evFire", "evFinish", "evBanner", "tick", "end", "runBank", "runTrack"
+   ],
+   "state": [
+    "keys", "chosen", "stage", "peril", "state", "time", "kills", "p", "foes", "drops", "effects", "hazards",
+    "boss", "run", "diff", "stick", "runMod", "gameBad", "runTune", "runSep", "runGot", "runAuto"
+   ],
+   "view-only": [
+    "sprites", "runR3Painted", "runLooks", "runWashed", "runStageTints", "runStageTintsAt", "runFlashWash",
+    "runGlows", "runDrawHazard", "runAlphas", "runDashLong", "runDashShort", "runNoDash", "runZig",
+    "runDropArt", "circle", "runCourtFor", "draw", "runR3", "runFxKind", "runR3Painters", "runDraw3d",
+    "runAutoQuality", "runOverlayAt", "runText", "runDrawOverlay3d", "runOnScreen", "runReady", "runTint",
+    "runFig", "runGlow", "runBar", "runDrawFoe", "runDrawHero", "runDrawBossCast", "runCol",
+    "runDrawCavalryLanes", "runDrawDrop", "runDrawEffects", "runDrawVignette", "runDrawStick", "evPulse",
+    "evDrawChevrons", "evDrawEdges", "evDrawLanes", "evDrawRing", "evDrawGlint", "evDrawShrine",
+    "evDrawDuel", "evPointer", "evDrawMoon"
+   ],
+   "page": ["runMoveKeys", "runLast", "runHudAt", "runNow", "clock", "runFrame"],
+   "ignored": ["nearestFoe", "randomFoe"]
+  },
+  "ranks.js": {
+   "table": ["rankDefaults", "rankTable", "rankWardAt", "rankFirstPaid", "rankEchoAt", "rankEchoStep", "rankEchoPay"],
+   "function": [
+    "rankAscentOpen", "rankVowsOpen", "rankVowSets", "rankVowPoints", "rankEchoes", "rankPerk",
+    "rankGiveJade", "rankGiveStones", "rankGiveShards", "rankGiveItem", "rankSettle"
+   ],
+   "state": ["rankUi"],
+   "page": ["rankNum", "rankNoteHtml", "rankTitle", "rankProgress", "rankPage"]
+  },
+  "terrain.js": {
+   "table": [
+    "terCell", "terReach", "terSpan", "terMaxSolids", "terMaxBreaks", "terClear", "terInset", "terHeroR",
+    "terFoot", "terBShare", "terTypes", "terHitOpts", "terSmallDrops", "terMediumDrops"
+   ],
+   "function": [
+    "terByDist", "terHash", "terKey", "terS", "terB", "terMakeSolid", "terMakeBreaks", "terRefresh",
+    "terReset", "terClearAll", "terSolidAt", "terPushOne", "terOverlap", "terPush", "terBlocked", "terFree",
+    "terDamage", "terStrike", "terShot", "terRoll", "terBreak", "terShatter", "terMaster"
+   ],
+   "state": [
+    "ter", "terLive", "terGrid", "terBGrid", "terCandS", "terCandB", "terNX", "terNY", "terHeroPX",
+    "terHeroPY", "terStepPt"
+   ],
+   "view-only": [
+    "terSS", "terLooks", "terPaint", "terBreakArt", "terSprites", "terPoolCv", "terLook", "terE", "terR",
+    "terPoly", "terGlow", "terPrism", "terTiles", "terCyl", "terRoof", "terPine", "terBlob", "terStone",
+    "terSprite", "terPoolSprite", "terNative3dOn", "terVisible", "terBlit", "terDebris", "terDrawUnder",
+    "terDrawOver"
+   ]
+  },
+  "vows.js": {
+   "table": ["vowDefs", "vowIds", "vowRoman", "vowSetRank", "vowRankNames", "vowLadder", "vowThe"],
+   "function": [
+    "vowPerk", "vowFull", "vowPtsOf", "vowSum", "vowTrim", "vowAllowed", "vowSworn", "vowCount", "vowSleeps",
+    "vowBonus", "vowDegree", "vowPoints", "vowHunt"
+   ],
+   "state": ["vowRun", "vowTwinBusy"],
+   "page": ["vowPct", "vowRankName", "vowBonusText", "vowDialog"]
+  },
+  "ascent.js": {
+   "table": ["ascWave", "ascTuneKeys", "ascGuardNames", "ascGifts", "ascGiftsAlways"],
+   "function": [
+    "ascFresh", "ascRec", "ascBest", "ascOpen", "ascPerk", "ascVow", "ascTuneAt", "ascShare", "ascKeep",
+    "ascTrial", "ascPurseKept", "ascLive", "ascOnNow", "ascResolveGift", "ascDeal", "ascReset",
+    "ascClearField", "ascBegin", "ascTune", "ascNextFloor", "ascGuardian", "ascEchoBoss", "ascFloorClear",
+    "ascOpenPanel", "ascSummit", "ascRest", "ascPick", "ascGo", "ascFinish"
+   ],
+   "state": ["ascS"],
+   "view-only": ["ascPrebuildEcho"],
+   "page": ["ascNum", "ascTrialLine", "ascTuneLine", "ascBtn", "ascHudClock"]
+  }
+ },
+ "why": {
+  "treeIndex": "An index of treeNodes by id, built when the game loads. The port builds its own from treeNodes.json.",
+  "nearestFoe": "Dead code: no script calls it (searched every script the page loads, 19 December 2026).",
+  "randomFoe": "Dead code: no script calls it (searched every script the page loads, 19 December 2026)."
+ },
+ "fields": {
+  "STATS.*.fmt": "page",
+  "bountyTypes.*.text": "page",
+  "artX.held.*": "view-only",
+  "artX.auras.*": "view-only",
+  "evDefs.*.draw": "view-only",
+  "evDefs.*.screen": "view-only",
+  "hallActs.rankOpen": "page",
+  "hallActs.vowOpen": "page",
+  "hallActs.ascInfo": "page",
+  "listeners.arts.load.0": "function",
+  "listeners.ascent.pagehide.0": "function"
+ },
+ "handed": {"hallActs":"function","hudActions":"function","hudGrace":"page","hallExt":"page","hudExt":"page","listeners":"page"},
+ "closures": ["heroes.*.talents.*.*","rankTable.*.run","rankTable.*.once","metaOldRanks.*.*"],
+ "probe": ["evBoons.*.apply"],
+ "ids": {"arts":"ART", "fusions":"UNION", "runKinds":"FOE", "runAi":"AI", "runBossMoves":"MOVE", "runHazardKinds":"HAZARD", "runPickups":"PICKUP", "evDefs":"EVENT", "evBoons":"BOON", "vowDefs":"VOW", "ascGifts":"GIFT", "STATS":"STAT"}
+}

@@ -1,0 +1,7 @@
+{"schema":1,"name":"runHazardKinds","from":"game.js","kind":"map","order":["storm","quake","missile","whirl","fissure"],"rows":[
+{"$fn":"runHazardKinds.storm","src":"c4f2613e"},
+{"$fn":"runHazardKinds.quake","src":"e1b33367"},
+{"$fn":"runHazardKinds.missile","src":"87bb33e6"},
+{"$fn":"runHazardKinds.whirl","src":"66eaa9d7"},
+{"$fn":"runHazardKinds.fissure","src":"8ecdaa52"}
+]}

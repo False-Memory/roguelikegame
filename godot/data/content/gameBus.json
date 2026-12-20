@@ -1,0 +1,16 @@
+{"schema":1,"name":"gameBus","from":"game.js","kind":"map","order":["prestart","start","end","lobby","hit","hazard","event","bossdown","elite","boss","tick","bank","ward","hurt"],"rows":[
+[{"$fn":"gameBus.prestart.0","src":"178f05c7"},{"$fn":"gameBus.prestart.1","src":"76bab11f"},{"$fn":"gameBus.prestart.2","src":"c8f014d8"},{"$fn":"gameBus.prestart.3","src":"7a6a0179"}],
+[{"$fn":"gameBus.start.0","src":"5f60acd5"},{"$fn":"gameBus.start.1","src":"ea0acc64"}],
+[{"$fn":"gameBus.end.0","src":"748bb6f0"},{"$fn":"gameBus.end.1","src":"cc809ac9"},{"$fn":"gameBus.end.2","src":"e3000dfc"}],
+[{"$fn":"gameBus.lobby.0","src":"e1d49ab7"},{"$fn":"gameBus.lobby.1","src":"269044a5"}],
+[{"$fn":"gameBus.hit.0","src":"8871c447"},{"$fn":"gameBus.hit.1","src":"103a2134"}],
+[{"$fn":"gameBus.hazard.0","src":"29375853"}],
+[{"$fn":"gameBus.event.0","src":"2b7237ca"},{"$fn":"gameBus.event.1","src":"67186787"}],
+[{"$fn":"gameBus.bossdown.0","src":"1ad36a10"}],
+[{"$fn":"gameBus.elite.0","src":"c257fb68"}],
+[{"$fn":"gameBus.boss.0","src":"93c877da"}],
+[{"$fn":"gameBus.tick.0","src":"e3f510a2"},{"$fn":"gameBus.tick.1","src":"7702b709"}],
+[{"$fn":"gameBus.bank.0","src":"db6d2f83"}],
+[{"$fn":"gameBus.ward.0","src":"65a7e9a0"}],
+[{"$fn":"gameBus.hurt.0","src":"6611ebe9"}]
+]}

@@ -1,0 +1,5 @@
+{"schema":1,"name":"rankEchoPay","from":"ranks.js","kind":"map","order":["jade","stones","shards"],"rows":[
+1500,
+150,
+5
+]}

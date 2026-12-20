@@ -1,0 +1,8 @@
+{"schema":1,"name":"runBossMoves","from":"game.js","kind":"map","order":["volley","quake","blink","whirl","cross","cavalry"],"rows":[
+{"wind":0.6,"start":{"$fn":"runBossMoves.volley.start","src":"d606e737"},"fire":{"$fn":"runBossMoves.volley.fire","src":"1f679db5"}},
+{"wind":0.8,"start":{"$fn":"runBossMoves.quake.start","src":"ac17630b"},"fire":{"$fn":"runBossMoves.quake.fire","src":"4e6d6caa"}},
+{"wind":0.9,"start":{"$fn":"runBossMoves.blink.start","src":"1801c6ef"},"fire":{"$fn":"runBossMoves.blink.fire","src":"c9b09dc0"}},
+{"wind":1,"start":{"$fn":"runBossMoves.whirl.start","src":"3e3709f0"},"fire":{"$fn":"runBossMoves.whirl.fire","src":"c5a34ca9"}},
+{"wind":1.1,"start":{"$fn":"runBossMoves.cross.start","src":"b7ad9f46"},"fire":{"$fn":"runBossMoves.cross.fire","src":"b01e3575"}},
+{"wind":1.3,"start":{"$fn":"runBossMoves.cavalry.start","src":"50510cad"},"tick":{"$fn":"runBossMoves.cavalry.tick","src":"42c60715"},"fire":{"$fn":"runBossMoves.cavalry.fire","src":"1ecdd362"}}
+]}

@@ -1,0 +1,6 @@
+{"schema":1,"name":"slots","from":"data.js","kind":"list","order":["charm","robe","boots","pendant"],"rows":[
+{"id":"charm","name":"Charm","glyph":"符","main":"dmg","bases":["Red Tassel","Bronze Charm","Tiger Talisman","Lotus Token"]},
+{"id":"robe","name":"Robe","glyph":"衣","main":"hp","bases":["Hemp Robe","Silk Robe","Scale Vest","Monk’s Habit"]},
+{"id":"boots","name":"Boots","glyph":"靴","main":"speed","bases":["Straw Sandals","Cloth Boots","Wind Boots","Deer-hide Boots"]},
+{"id":"pendant","name":"Pendant","glyph":"玉","main":"crit","bases":["Jade Pendant","Bone Amulet","Prayer Beads","Moon Locket"]}
+]}

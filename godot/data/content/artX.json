@@ -1,0 +1,13 @@
+{"schema":1,"name":"artX","from":"arts.js","kind":"map","order":["init","tick","dash","hit","kill","struck","ward","hurt","mul","held","auras"],"rows":[
+[{"$fn":"artX.init.0","src":"50f2068a"},{"$fn":"artX.init.1","src":"a041be27"}],
+[{"$fn":"artX.tick.0","src":"b42090fe"},{"$fn":"artX.tick.1","src":"c4617fb4"}],
+[{"$fn":"artX.dash.0","src":"82ceca68"},{"$fn":"artX.dash.1","src":"9a0eb8e7"},{"$fn":"artX.dash.2","src":"f5e74a13"},{"$fn":"artX.dash.3","src":"a4013db5"}],
+[],
+[{"$fn":"artX.kill.0","src":"0208a848"}],
+[{"$fn":"artX.struck.0","src":"96bbbabe"}],
+[{"$fn":"artX.ward.0","src":"2bcadf4a"}],
+[],
+[{"$fn":"artX.mul.0","src":"5e6250c1"}],
+[{"$fn":"artX.held.0","src":"131a07dc"},{"$fn":"artX.held.1","src":"f28bf23f"},{"$fn":"artX.held.2","src":"8f428b07"},{"$fn":"artX.held.3","src":"2f668d8e"},{"$fn":"artX.held.4","src":"fb7744c0"}],
+[{"$fn":"artX.auras.0","src":"1d375604"},{"$fn":"artX.auras.1","src":"6dc2512f"},{"$fn":"artX.auras.2","src":"5dbb5df0"},{"$fn":"artX.auras.3","src":"40616f37"}]
+]}

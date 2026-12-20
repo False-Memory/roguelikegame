@@ -1,0 +1,10 @@
+{"schema":1,"name":"uniqueList","from":"data.js","kind":"list","order":["dragon","ember","phoenix","turtle","cloud","swallow","toad","moon"],"shared":[["uniqueList.dragon","uniques.charm.dragon"],["uniqueList.ember","uniques.charm.ember"],["uniqueList.phoenix","uniques.robe.phoenix"],["uniqueList.turtle","uniques.robe.turtle"],["uniqueList.cloud","uniques.boots.cloud"],["uniqueList.swallow","uniques.boots.swallow"],["uniqueList.toad","uniques.pendant.toad"],["uniqueList.moon","uniques.pendant.moon"]],"rows":[
+{"id":"dragon","name":"Dragon Whisker Tassel","desc":"Every 8th hit calls lightning on up to 3 foes for 120% damage (at most once every 1.5s)."},
+{"id":"ember","name":"Ember Heart Charm","desc":"Kills have a 15% chance to explode for 80% damage."},
+{"id":"phoenix","name":"Phoenix Feather Robe","desc":"Revive once per run with 50% health."},
+{"id":"turtle","name":"Black Tortoise Vestment","desc":"Every 10 seconds, gain a ward that blocks one hit."},
+{"id":"cloud","name":"Cloudstep Boots","desc":"Wind Step releases a shockwave dealing 150% damage."},
+{"id":"swallow","name":"Swallow-wing Boots","desc":"Wind Step recharges 35% faster."},
+{"id":"toad","name":"Golden Toad Pendant","desc":"+40% Jade and double Spirit Stones from foes."},
+{"id":"moon","name":"Moonwell Locket","desc":"Collecting qi has a 10% chance to restore 2 health."}
+]}

@@ -1,0 +1,8 @@
+{"schema":1,"name":"treeBranches","from":"tree.js","kind":"list","order":["blade","wind","fortune","sect","body","spirit"],"props":[["-1",{"id":"root","name":"Origin","glyph":"元","color":"#deb978","blurb":"Where every meridian begins."}]],"rows":[
+{"id":"blade","name":"Blade","glyph":"刃","color":"#ff8f78","blurb":"Damage, critical strikes and a larger arsenal."},
+{"id":"wind","name":"Wind","glyph":"风","color":"#7fd6f2","blurb":"Footwork, Wind Step and the tempo of your strikes."},
+{"id":"fortune","name":"Fortune","glyph":"福","color":"#f4d48f","blurb":"Jade, luck and a say in what fate offers."},
+{"id":"sect","name":"Sect","glyph":"宗","color":"#c7a6ff","blurb":"Training, head starts and broader teachings."},
+{"id":"body","name":"Body","glyph":"体","color":"#a8d672","blurb":"Health, protection and second chances."},
+{"id":"spirit","name":"Spirit","glyph":"气","color":"#86dfbd","blurb":"Qi itself: insight, reach and deeper scriptures."}
+]}

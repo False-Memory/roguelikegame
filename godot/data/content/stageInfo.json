@@ -1,0 +1,8 @@
+{"schema":1,"name":"stageInfo","from":"data.js","kind":"list","order":[],"rows":[
+"Standard waves",
+"15% faster foes · +25% Jade",
+"35% more enemy health · +50% Jade",
+"55% more enemy health · water spouts · +75% Jade",
+"60% more health, 10% faster foes · icefalls · +100% Jade",
+"80% more health, 10% faster, 10% harder hits · arrow rain, desert gusts · +125% Jade"
+]}

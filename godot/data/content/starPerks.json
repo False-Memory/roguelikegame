@@ -1,0 +1,6 @@
+{"schema":1,"name":"starPerks","from":"data.js","kind":"list","order":[],"rows":[
+[2,"Battle-tested","The signature weapon starts every run one level higher · unlocks the third exclusive weapon"],
+[3,"Signature art","Unlocks the hero’s signature technique"],
+[4,"Second Wind","Revive once per run with 50% health · unlocks the second union"],
+[5,"Awakened","The signature weapon awakens one level early · its awakened form deals 25% more damage"]
+]}

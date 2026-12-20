@@ -1,0 +1,9 @@
+{"schema":1,"name":"runAi","from":"game.js","kind":"map","order":["chase","archer","rider","warden","thief","rival","master"],"rows":[
+{"$fn":"runAi.chase","src":"88bbefb6"},
+{"$fn":"runAi.archer","src":"c144443b"},
+{"$fn":"runAi.rider","src":"74272131"},
+{"$fn":"runAi.warden","src":"df6f84b4"},
+{"$fn":"runAi.thief","src":"f4649521"},
+{"$fn":"runAi.rival","src":"8849297c"},
+{"$fn":"runAi.master","src":"5d808f6a"}
+]}

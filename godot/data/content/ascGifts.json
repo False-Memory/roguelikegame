@@ -1,0 +1,12 @@
+{"schema":1,"name":"ascGifts","from":"ascent.js","kind":"list","order":["spring","breath","leaf","peak","whet","iron","wind","abacus","seal","wheel"],"rows":[
+{"id":"spring","name":"Mountain Spring","glyph":"泉","color":"#7fd3ff","desc":"Heal to full","ok":{"$fn":"ascGifts.spring.ok","src":"c2342f4d"},"apply":{"$fn":"ascGifts.spring.apply","src":"30376607"}},
+{"id":"breath","name":"Borrowed Breath","glyph":"息","color":"#ff9a8a","desc":"+1 revive","ok":{"$fn":"ascGifts.breath.ok","src":"68c1a172"},"apply":{"$fn":"ascGifts.breath.apply","src":"29d1ed87"}},
+{"id":"leaf","name":"Master's Leaf","glyph":"叶","color":"#9be37a","desc":"Two free level-ups now","ok":{"$fn":"ascGifts.leaf.ok","src":"5964273a"},"apply":{"$fn":"ascGifts.leaf.apply","src":"8fe568a8"}},
+{"id":"peak","name":"Spirit of the Peak","glyph":"灵","color":"#86dfbd","desc":"One random shrine blessing","ok":{"$fn":"ascGifts.peak.ok","src":"5964273a"},"apply":{"$fn":"ascGifts.peak.apply","src":"9850bab3"}},
+{"id":"whet","name":"Whetstone of Clouds","glyph":"砺","color":"#ffd27a","desc":"+12% damage for the rest of the run","ok":{"$fn":"ascGifts.whet.ok","src":"5964273a"},"apply":{"$fn":"ascGifts.whet.apply","src":"2fec434a"}},
+{"id":"iron","name":"Ironwood Core","glyph":"木","color":"#c9a46a","desc":"+40 maximum health and heal 40","ok":{"$fn":"ascGifts.iron.ok","src":"5964273a"},"apply":{"$fn":"ascGifts.iron.apply","src":"eeeeb9d7"}},
+{"id":"wind","name":"Tailwind Sutra","glyph":"风","color":"#a9e8ff","desc":"Wind Step recharges 15% faster","ok":{"$fn":"ascGifts.wind.ok","src":"056f2ee4"},"apply":{"$fn":"ascGifts.wind.apply","src":"a6731304"}},
+{"id":"abacus","name":"Jade Abacus","glyph":"算","color":"#7fe3b0","desc":"Each later floor pays 5% more of the trial’s Jade","ok":{"$fn":"ascGifts.abacus.ok","src":"5964273a"},"apply":{"$fn":"ascGifts.abacus.apply","src":"e592b6e6"}},
+{"id":"seal","name":"Chronicle Seal","glyph":"印","color":"#f2c46b","desc":"Each later floor pays 5% more of the trial’s Renown","ok":{"$fn":"ascGifts.seal.ok","src":"5964273a"},"apply":{"$fn":"ascGifts.seal.apply","src":"91af45e1"}},
+{"id":"wheel","name":"Turning Wheel","glyph":"轮","color":"#c7a8ff","desc":"+2 rerolls and +1 banish","ok":{"$fn":"ascGifts.wheel.ok","src":"5964273a"},"apply":{"$fn":"ascGifts.wheel.apply","src":"7c990713"}}
+]}
