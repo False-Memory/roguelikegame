@@ -14,7 +14,8 @@ extends RefCounted
 ## source, the warning, start and end "event_warn", "event_begin" and "event_end" (source: the event's id; the end
 ## also carries why). More than one hero: lanes, the ring, the spots and the rival's choice follow the first living
 ## hero (focus); the ring is broken free when every living hero is out of it; the shrine counts any hero in its circle
-## and gives each living hero a blessing to choose.
+## and gives each living hero a blessing to choose. The thief's, the shrine's and the rival's spot is moved off the
+## terrain's solids when the event is announced and again when it begins (Terrain.free_spot).
 
 
 static func _n(f: Fight, key: String) -> float:
@@ -140,6 +141,8 @@ static func begin(f: Fight, id: String) -> void:
 			_nearby(f, s, h, _dn(s, "away"))
 	announce(f, s.text if s.text != "" else _text(s, "warn_text"))
 	f._emit("event_warn", null, null, 0.0, id)
+	# The thief's, the shrine's and the rival's spot never sits inside a solid.
+	f.terrain.free_spot(s)
 
 
 static func _fire(f: Fight, s: StageEvent) -> void:
@@ -186,6 +189,7 @@ static func _fire(f: Fight, s: StageEvent) -> void:
 				s.rival.ev = true
 				s.rival.elite = true
 	f._emit("event_begin", null, null, 0.0, s.id)
+	f.terrain.free_spot(s)
 
 
 # The event's own rule each step while active; true when it is resolved early.

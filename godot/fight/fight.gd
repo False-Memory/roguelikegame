@@ -11,8 +11,8 @@ extends RefCounted
 ## foes, elites and the master; each hero's Armory (weapons, passives, inscriptions, unions) and the card deal
 ## (offer, pick, reroll, banish_card); every weapon, union and passive firing (Arms); drops, pick-ups, XP, level-ups
 ## and the loot of a win (Loot); hazard storms and the desert wind (Storms); the stage events on the director's
-## timeline, the Blood Moon among them (StageEvents, ev). Not yet: terrain, the gear uniques, the account (gear, shards
-## and pages are recorded in loot, not made).
+## timeline, the Blood Moon among them (StageEvents, ev); the stage's terrain, solids and breakables (Terrain,
+## terrain). Not yet: the gear uniques, the account (gear, shards and pages are recorded in loot, not made).
 ## The numbers are in data/fight/; the JavaScript original is src/fight/game.js on main.
 
 var data: FightData
@@ -85,6 +85,8 @@ var mercy_t: float = 0.0
 var result: String = ""
 ## What happened in the last step, for the view and sound: {type, foe, hero, amount, source}. Cleared at each step.
 var events: Array[Dictionary] = []
+## The stage's solids and breakables (Terrain). Tests of an empty field call terrain.set_on(false) before the first step.
+var terrain: Terrain
 
 var _hz: float = 60.0
 var _alive: int = 0
@@ -126,6 +128,9 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0, "heal": 1.0, "qi": 1.0, "loot": 1.0,
 		"spawn_rate": 1.0, "elite_rate": 1.0, "storm": 1.0, "hurt": stage.dmg * _power(data.rule("peril_dmg"), peril)})
 	world.apply(world_mods, "start")
+	# The field's layout comes from the stage and the fight's seed (a hash per cell), not from the random stream.
+	terrain = Terrain.new(data.terrain)
+	terrain.reset(stage_i, terrain.seed_part_of(seed32))
 	mercy_t = FightData.num(data.loot, "mercy_first")
 	var h: FightHero = FightHero.new()
 	h.stats = StatSheet.new(data.hero)
@@ -347,6 +352,7 @@ func step() -> void:
 	_move_foes(t)
 	_separate()
 	_touch()
+	terrain.step(self)
 	_step_attacks()
 	Arms.step(self)
 	_sweep()
@@ -395,6 +401,8 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	# The hero-only weapons' hit hooks (the JavaScript game's artX.struck, run on its "hit" event): the Ledger's ink.
 	ArmsHero3.struck(self, h, e, source)
 	_emit("hit", e, h, dmg, source)
+	# The hit also lands on the breakables near the foe (the JavaScript game's terrain 'hit' hook).
+	terrain.on_hit(self, e, dmg)
 	if is_crit:
 		_emit("crit", e, h, dmg, source)
 	if e.hp <= 0.0:

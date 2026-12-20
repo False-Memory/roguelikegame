@@ -15,8 +15,7 @@ extends RefCounted
 ## its end can fall one step apart from the JavaScript game's by rounding); the foes in a blast or under the closing
 ## book are gathered first and then struck (as Arms does everywhere); the circle's corners are kept on the zones
 ## (Attack.pts) for the view only, and a round sea's corners use the project's own cos and sin; pictures (seals,
-## verdicts, acquittals, the closing book) are left to the view. Blasts strike no breakables yet (they come with
-## terrain).
+## verdicts, acquittals, the closing book) are left to the view.
 
 
 static func kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, awake: bool) -> bool:
@@ -464,6 +463,7 @@ static func _writ(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 				Arms.hit(f, h, e, d * _n(f, "writ", "verdict") * m * s * (1.0 + _n(f, "writ", "per_count") * h.stats.get_stat("count")),
 					"writ", 1)
 			var ign: float = d * _n(f, "writ", "ign") * m * s if awake else 0.0
+			Arms.ground(f, x, y, _n(f, "writ", "blast_r") * _area(h), d * _n(f, "writ", "blast") * m * s)
 			for o: Foe in Arms.within(f, x, y, _n(f, "writ", "blast_r") * _area(h)):
 				Arms.hit(f, h, o, d * _n(f, "writ", "blast") * m * s, "writ")
 				if o.hp > 0.0:

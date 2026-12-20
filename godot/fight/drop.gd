@@ -14,3 +14,5 @@ var pull: bool = false
 ## For gear and shards: the run-loot entry it turns into when picked up ({type: "gear", tier, luck, min} or
 ## {type: "shard", n, own}); empty for the rest.
 var item: Dictionary = {}
+## Terrain has checked it once for lying inside a solid (and pushed it out).
+var ter_ok: bool = false

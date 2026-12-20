@@ -14,7 +14,7 @@ extends RefCounted
 ## random wave turn and a note burst's random aim come from the fight's stream, and the pictures' random spins draw
 ## nothing; the foes in a blast are gathered first and then struck (as Arms does everywhere); the domes dissolve
 ## foe shots (Attack, side FOE, shape SHOT) and keep no count of the puffs they would draw (the view's); Hall of
-## Echoes' break stops the rebounds of its own hero's waves only; blasts strike no terrain yet. A falling shell or a
+## Echoes' break stops the rebounds of its own hero's waves only. A falling shell or a
 ## storm burst smashes the dome instead of the hero, with 1.2 s of recovery (intercept_mortar, catch_storm, called
 ## by Storms); a dome catches for its own hero only, and the catch's moment (block_t, block_x...) is kept on each
 ## hero so the rest of the volley is caught for 0.25 s.
@@ -112,6 +112,7 @@ static func run_later(f: Fight, h: FightHero, kind: int, rec: Dictionary) -> voi
 			_blast(f, h, x, y, big, dmg, "chord", push, 0.0, proc)
 		Arms.Later.CHORD_PULL:
 			# The pull is toward where she stands now (ax2PullHit reads p when it runs).
+			Arms.ground(f, x, y, big, dmg)
 			for e: Foe in Arms.within(f, x, y, big):
 				Arms.hit(f, h, e, dmg, "chord")
 				if e.hp > 0.0:
@@ -139,6 +140,7 @@ static func _haste(h: FightHero) -> float:
 # Every foe within r is struck, then pushed away from (x, y) and stunned for stun seconds (ax2Blast).
 static func _blast(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: float, source: String, push: float,
 		stun: float, proc: bool = true) -> void:
+	Arms.ground(f, x, y, r, dmg)
 	for e: Foe in Arms.within(f, x, y, r):
 		Arms.hit(f, h, e, dmg, source, -1, proc)
 		if e.hp > 0.0:

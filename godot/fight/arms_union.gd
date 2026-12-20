@@ -139,6 +139,7 @@ static func _wildfire(f: Fight, h: FightHero, w: WeaponState) -> void:
 ## A blue-fire talisman bursts: the foes around catch true fire, and a pool of it stays.
 static func wild_boom(f: Fight, h: FightHero, s: Attack) -> void:
 	var d: float = _dmg(h)
+	Arms.ground(f, s.x, s.y, s.blast, s.dmg)
 	for e: Foe in Arms.within(f, s.x, s.y, s.blast):
 		Arms.hit(f, h, e, s.dmg, "wildfire")
 		if e.hp > 0.0:
@@ -192,6 +193,7 @@ static func _halberd(f: Fight, h: FightHero, w: WeaponState) -> void:
 
 
 static func _swing(f: Fight, h: FightHero, r: float, dmg: float) -> void:
+	Arms.ground(f, h.x, h.y, r, dmg)
 	for e: Foe in Arms.within(f, h.x, h.y, r):
 		Arms.hit(f, h, e, dmg, "halberd")
 		if e.hp > 0.0:
@@ -345,6 +347,7 @@ static func feather_hit(f: Fight, h: FightHero, s: Attack, e: Foe) -> void:
 	if not s.back or s.bursts <= 0:
 		return
 	s.bursts -= 1
+	Arms.ground(f, e.x, e.y, _n(f, "vermilion", "burst_r") * _area(h), s.dmg * _n(f, "vermilion", "burst_mul"))
 	for o: Foe in Arms.within(f, e.x, e.y, _n(f, "vermilion", "burst_r") * _area(h)):
 		Arms.hit(f, h, o, s.dmg * _n(f, "vermilion", "burst_mul"), "vermilion")
 		if o.hp > 0.0:
@@ -371,6 +374,7 @@ static func _pillar(f: Fight, h: FightHero, w: WeaponState) -> void:
 
 
 static func _pillar_fall(f: Fight, h: FightHero, x: float, y: float, r: float, d: float) -> void:
+	Arms.ground(f, x, y, r, d * _n(f, "pillar", "mul"))
 	var struck: Array[Foe] = Arms.within(f, x, y, r)
 	for e: Foe in struck:
 		Arms.hit(f, h, e, d * _n(f, "pillar", "mul"), "pillar")
