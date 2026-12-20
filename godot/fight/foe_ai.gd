@@ -2,7 +2,8 @@ class_name FoeAi
 extends RefCounted
 ## How each kind of foe moves and attacks (FoeKind.ai_id), and the six masters' moves. Numbers: masters.json.
 ## The JavaScript original is runAi and runBossMoves in src/fight/game.js.
-## Not yet their own way: wardens (need an event's ring) and the thief (needs drops) chase for now.
+## Wardens hold an encirclement's ring while the event runs (StageEvents), else chase; the Jade Thief runs from the
+## nearest hero, weaving (numbers: events.json, thief), and never hurts by touch.
 
 
 ## Sets up what a kind needs when it enters.
@@ -10,6 +11,9 @@ static func on_spawn(f: Fight, e: Foe) -> void:
 	match e.kind.ai_id:
 		FightData.Ai.ARCHER:
 			e.cd = FightData.num(f.data.archer, "first") + f.rng.next() * FightData.num(f.data.archer, "first_spread")
+		FightData.Ai.THIEF:
+			var g: Dictionary = f.data.events["thief"]
+			e.seed = f.rng.next() * FightData.num(g, "seed")
 		FightData.Ai.RIVAL:
 			e.phase = Foe.Duel.CHASE
 			e.phase_t = FightData.num(f.data.rival, "first_chase")
@@ -40,6 +44,16 @@ static func move(f: Fight, e: Foe, h: FightHero, d: float, pace: float, t: float
 				f.vanish(e)
 		FightData.Ai.RIVAL:
 			_rival(f, e, h, d, pace)
+		FightData.Ai.WARDEN:
+			if e.ringed and f.ev != null:
+				# Holds formation on the shrinking ring.
+				var ring: StageEvent = f.ev
+				f.walk_to(e, ring.cx + DetMathV8.cos_v8(e.ring_a) * ring.ring_r, ring.cy + DetMathV8.sin_v8(e.ring_a) * ring.ring_r,
+					maxf(e.speed, FightData.num(ring.def, "walk_least")) * pace)
+			else:
+				f.walk_to(e, h.x, h.y, e.speed * pace)
+		FightData.Ai.THIEF:
+			_thief(f, e, h, d, pace, t)
 		FightData.Ai.MASTER:
 			_master(f, e, h, d, pace)
 		_:
@@ -62,6 +76,17 @@ static func _archer(f: Fight, e: Foe, h: FightHero, d: float, pace: float) -> vo
 			e.cd = FightData.num(g, "every")
 			var dmg: float = FightData.num(g, "elite_dmg" if e.elite else "dmg") * f.world.get_stat("foe_dmg")
 			f.shoot(e.x, e.y, DetMathV8.atan2_v8(h.y - e.y, h.x - e.x), FightData.num(g, "speed"), dmg, "arrow")
+
+
+## The Jade Thief runs away from the hero, weaving; far away he slows down to taunt, so he never simply leaves.
+static func _thief(f: Fight, e: Foe, h: FightHero, d: float, pace: float, t: float) -> void:
+	var g: Dictionary = f.data.events["thief"]
+	var away: float = (DetMathV8.atan2_v8(e.y - h.y, e.x - h.x)
+		+ DetMathV8.sin_v8(t * FightData.num(g, "wobble") + e.seed) * FightData.num(g, "weave"))
+	var speed: float = (FightData.num(g, "slow") if d > FightData.num(g, "far")
+		else minf(h.stats.get_stat("speed") * FightData.num(g, "hero"), e.speed)) * pace
+	e.x += DetMathV8.cos_v8(away) * speed * f.dt
+	e.y += DetMathV8.sin_v8(away) * speed * f.dt
 
 
 ## A rival duels: chases, stops to aim, dashes in a straight line, rests. A stun breaks the dash.

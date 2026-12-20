@@ -47,6 +47,19 @@ var dash: float = 0.0
 var charges: int = 0
 var cool: float = 0.0
 var dash_inv_at: float = -9.0
+## When the grace of the last ordinary hit ends (-9 once a storm has hurt: a storm ignores only an ordinary hit's
+## grace); where and when the last storm burst caught the hero (a burst there again soon is doubled: Storms).
+var hit_inv: float = -9.0
+var storm_x: float = 0.0
+var storm_y: float = 0.0
+var storm_t: float = 0.0
+## Su Wanqing's dome caught a shell (ArmsHero2.intercept_mortar, catch_storm): when, and the dome's centre, radius
+## and height then; the rest of that volley is caught for a moment after.
+var block_t: float = -9.0
+var block_x: float = 0.0
+var block_y: float = 0.0
+var block_r: float = 0.0
+var block_h: float = 0.0
 ## Su Wanqing's movement tracker (ArmsHero2.tick; the JavaScript game's ax2S): whether it has started, where she was
 ## last step, whether she really moved this step, seconds standing still and seconds moving on end, and when she
 ## last used Wind Step. Quiet Mind: seconds its stillness still lingers, and the damage multiplier it holds now.

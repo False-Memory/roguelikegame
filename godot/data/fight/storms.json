@@ -1,0 +1,22 @@
+{
+ "about": "Hazard storms (Storms). From src/fight/game.js: runDirector, runSummonBoss, runStorm, runStormPos, runStormHit, runHazardKinds.storm, runGust; the domes catching them from src/weapons/artsx2.js (ax2InterceptMortar, ax2CatchStorm). Each stage's pattern is in stages.json (storm: every, n, r, pattern, look).",
+ "first": 25, "peril_rate": 0.04, "last_minute": 60, "last_mul": 0.7, "master_every": 3, "master_first": 1,
+ "life": 1.35,
+ "ring_r": 110, "ring_master_less": 2, "ring_master_least": 3,
+ "line_ahead": 60, "line_gap": 120,
+ "rain_lead": 0.9, "rain_r": 60, "rain_r_add": 240,
+ "spiral_turn": 2.4, "spiral_r": 90, "spiral_r_add": 24,
+ "master_n": 8,
+ "path": {"about": "A shell's fall: a hash of the clock and the target (not the random stream) bends the volley and each shell; it falls from peak, drifting by drift, crest rise h_rise.",
+  "vt": 17.3, "vn": 3.7, "hash": 43758.5453, "centre": 0.5, "volley_spread": 2.2,
+  "f1": [0.037, 0.051, 12.9898, 7.13], "f2": [0.071, 0.029, 78.233, 3.91], "f3": [0.019, 0.083, 41.17, 5.47],
+  "a_spread": 0.32, "drift": 150, "drift_add": 90, "peak": 410, "peak_add": 85, "h_rise": 1.15},
+ "hit": {"about": "A burst on a hero: share + share_peril x Tribulation of max health before the stage's and Tribulation's damage (so after hurt() it is that share), at least floor; rooted_mul when it lands within rooted_r of where the last one caught the hero less than rooted_secs ago. The grace of an ordinary hit is ignored; eps: the clock's tolerance.",
+  "floor": 15, "share": 0.12, "share_peril": 0.01, "rooted_r": 80, "rooted_secs": 20, "rooted_mul": 2, "eps": 0.0001,
+  "far": 1000000000, "never": -99},
+ "dome": {"about": "Su Wanqing's Dome of Silence and Hall of Echoes catch shells (ax2InterceptMortar, ax2CatchStorm): a dome is h_of_r of its radius high (at least h_min); a shell is tested at samples points of its fall this step against the dome grown by r_pad and h_pad, if within reach of it; a burst on the ground is caught when the hero stands within ground_pad of the dome's edge; for window seconds after a catch every other shell of the volley is caught too; the broken dome recovers for recover seconds.",
+  "window": 0.25, "reach": 320, "r_pad": 14, "h_pad": 12, "samples": 8, "h_of_r": 0.45, "h_min": 24, "ground_pad": 16,
+  "recover": 1.2},
+ "gust": {"about": "Stage 6's desert wind (runGust): from first seconds, every every seconds (not while an event is announced), push units a second one random way for secs seconds; Wind Step is not pushed.",
+  "first": 20, "every": 28, "secs": 5, "push": 55, "text": "The desert wind rises"}
+}

@@ -14,10 +14,10 @@ extends RefCounted
 ## random wave turn and a note burst's random aim come from the fight's stream, and the pictures' random spins draw
 ## nothing; the foes in a blast are gathered first and then struck (as Arms does everywhere); the domes dissolve
 ## foe shots (Attack, side FOE, shape SHOT) and keep no count of the puffs they would draw (the view's); Hall of
-## Echoes' break stops the rebounds of its own hero's waves only; blasts strike no terrain yet. Waiting for the
-## storms: the JavaScript game's ax2InterceptMortar and ax2CatchStorm (a falling mortar or storm blast smashes the
-## dome instead of the hero, with 1.2 s of recovery, brk) come with the storms; the dome keeps its centre, radius,
-## growth and recovery (dome_x, dome_y, dome_r, grow, brk) for them, and hush_break / echo_break take smashed.
+## Echoes' break stops the rebounds of its own hero's waves only; blasts strike no terrain yet. A falling shell or a
+## storm burst smashes the dome instead of the hero, with 1.2 s of recovery (intercept_mortar, catch_storm, called
+## by Storms); a dome catches for its own hero only, and the catch's moment (block_t, block_x...) is kept on each
+## hero so the rest of the volley is caught for 0.25 s.
 
 
 static func kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, awake: bool) -> bool:
@@ -434,3 +434,103 @@ static func rebound_steer(f: Fight, s: Attack, h: FightHero) -> void:
 	s.life += _n(f, "echo", "bounce_life")
 	s.dmg *= _n(f, "echo", "bounce_mul")
 	s.back = true
+
+
+# ---------- the domes and the hazard storms ----------
+
+# The dome that catches shells for h (Hall of Echoes when forged and standing, else the Dome of Silence while it
+# stands): its id, or "".
+static func _catcher(h: FightHero) -> String:
+	if h.armory.fused.has("echo"):
+		var e: WeaponState = h.ws.get("echo")
+		if e != null and e.grow > 0.0:
+			return "echo"
+	if h.armory.level("hush") > 0:
+		var w: WeaponState = h.ws.get("hush")
+		if w != null and w.grow > 0.0:
+			return "hush"
+	return ""
+
+
+# A shell smashed the dome: it shatters as when she moves (small: only fades), then recovers for a moment.
+static func _smash(f: Fight, h: FightHero, id: String, w: WeaponState) -> void:
+	if id == "echo":
+		echo_break(f, h, w, ArmsUnion._hero_dmg(f, h), true)
+		w.walk = 0.0
+	else:
+		hush_break(f, h, w, h.armory.level("hush"), h.armory.awake.has("hush"), true)
+	w.grow = 0.0
+	w.dome_r = 0.0
+	var g: Dictionary = f.data.storms["dome"]
+	w.brk = FightData.num(g, "recover")
+
+
+## A falling shell meets h's dome in the air (ax2InterceptMortar): its path this step (from prev_life to its life
+## now) is tested at a few points against the dome, a half ellipsoid. A hit smashes the dome and the shell is gone;
+## for a moment after, the rest of the volley falling on the dome's footprint is caught too. True when caught.
+static func intercept_mortar(f: Fight, h: FightHero, s: Attack, prev_life: float) -> bool:
+	var g: Dictionary = f.data.storms["dome"]
+	var t: float = f.time()
+	var id: String = _catcher(h)
+	var w: WeaponState = h.ws[id] if id != "" else null
+	if w == null and not (t - h.block_t < FightData.num(g, "window") and h.block_r > 0.0):
+		return false
+	var cx: float = w.dome_x if w != null else h.block_x
+	var cy: float = w.dome_y if w != null else h.block_y
+	var r: float = w.dome_r if w != null else h.block_r
+	var hh: float = maxf(FightData.num(g, "h_min"), r * FightData.num(g, "h_of_r")) if w != null else h.block_h
+	var reach: float = r + FightData.num(g, "reach")
+	if absf(s.x - cx) > reach or absf(s.y - cy) > reach:
+		return false
+	var u0: float = clampf(1.0 - prev_life / s.max_life, 0.0, 1.0)
+	var u1: float = clampf(1.0 - s.life / s.max_life, 0.0, 1.0)
+	var r_lim: float = r + FightData.num(g, "r_pad")
+	var h_lim: float = hh + FightData.num(g, "h_pad")
+	var samples: int = int(FightData.num(g, "samples"))
+	var met: bool = false
+	for k: int in range(1, samples + 1):
+		var p: PackedFloat64Array = Storms.pos(f, s, u0 + (u1 - u0) * (float(k) / samples))
+		var dx: float = (p[0] - cx) / r_lim
+		var dy: float = (p[1] - cy) / r_lim
+		var dh: float = p[2] / h_lim
+		if dx * dx + dy * dy + dh * dh <= 1.0:
+			met = true
+			break
+	if not met:
+		return false
+	if w != null:
+		h.block_t = t
+		h.block_x = cx
+		h.block_y = cy
+		h.block_r = r
+		h.block_h = hh
+		_smash(f, h, id, w)
+	f._emit("storm_catch", null, h, 0.0, s.look)
+	return true
+
+
+## A shell burst on the ground would hurt h (ax2CatchStorm, after the grace checks): within a moment of a catch it is
+## caught too; else a standing dome she is inside (or near its edge) takes it and is smashed. True when caught.
+static func catch_storm(f: Fight, h: FightHero, s: Attack) -> bool:
+	var g: Dictionary = f.data.storms["dome"]
+	var t: float = f.time()
+	if t - h.block_t < FightData.num(g, "window"):
+		f._emit("storm_catch", null, h, 0.0, s.look)
+		return true
+	var id: String = _catcher(h)
+	if id == "":
+		return false
+	var w: WeaponState = h.ws[id]
+	var dx: float = h.x - w.dome_x
+	var dy: float = h.y - w.dome_y
+	var lim: float = w.dome_r + FightData.num(g, "ground_pad")
+	if dx * dx + dy * dy > lim * lim:
+		return false
+	h.block_t = t
+	h.block_x = w.dome_x
+	h.block_y = w.dome_y
+	h.block_r = w.dome_r
+	h.block_h = maxf(FightData.num(g, "h_min"), w.dome_r * FightData.num(g, "h_of_r"))
+	_smash(f, h, id, w)
+	f._emit("storm_catch", null, h, 0.0, s.look)
+	return true

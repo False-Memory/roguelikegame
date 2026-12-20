@@ -53,8 +53,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    0.87 ms a step with all four on one hero among up to 161 tough foes, measured). Third group: Su Wanqing's Held
    Chord and Dome of Silence, her passive Quiet Mind, her unions High Mountain, Flowing Water and Hall of Echoes, with
    her movement tracker and the start, step and Wind Step hooks (`godot/fight/arms_hero2.gd`; 0.45 ms a step with all
-   five on one hero among up to 103 tough foes, measured). Waiting for the storms: the domes catching falling mortars
-   and storm blasts. Fourth group: Lu Mo's Cinnabar Circle and Writ of Judgment, his passive Never-Dry Inkstone, his
+   five on one hero among up to 103 tough foes, measured); the domes catch falling shells and storm bursts
+   (`ArmsHero2.intercept_mortar`, `catch_storm`, with step 5). Fourth group: Lu Mo's Cinnabar Circle and Writ of Judgment, his passive Never-Dry Inkstone, his
    unions Encircling Sea of Ink and Ledger of Life and Death, with the damage, hit and Wind Step hooks
    (`godot/fight/arms_hero3.gd`; 0.33 ms a step with all five on one hero among up to 46 tough foes, measured). Fifth
    group: Yan Zhaoxue's Road-Opening Charge and Road-Barring Guard, her passive Escort Banner, her unions Nine Rings
@@ -77,11 +77,33 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    The fight has no account: gear, shards and pages are rolled with the JavaScript game's odds and recorded in
    `Fight.loot` (`{type: "gear", tier, luck, min}`, `{type: "shard", n, own}`, `{type: "page"}`); the account slice
    turns them into items (makeItem, randomShardHero, nextPage, and a page's 5 Jade when every manual is complete).
-   Waiting: the gear uniques (moon's heal on qi, toad's double stones, ember, dragon) for the gear slice; the Blood
-   Moon (the flag `Fight.moon`, double qi and triple odds) for the events slice; the thief's run for the pick-ups
-   for its AI; the auto-choice and the HUD for the view. 0.75 ms a step for a 150 s fight with the signature weapon,
+   The Blood Moon (`Fight.moon`, set by the events of step 5) doubles qi and triples drop odds.
+   Waiting: the gear uniques (moon's heal on qi, toad's double stones, ember, dragon) for the gear slice; the auto-choice and the HUD for the view. 0.75 ms a step for a 150 s fight with the signature weapon,
    drops, pick-ups and level-up picks (198 kills, up to 131 drops, measured).
-5. **Stage events, storms, terrain**, on the director's one timeline.
+5. **Stage events, storms, terrain**, on the director's one timeline. Storms and events done; terrain (the stage's
+   obstacles and breakables) is the next slice.
+   Storms (`godot/fight/storms.gd`, class `Storms`; numbers in `godot/data/fight/storms.json`, each stage's pattern
+   in `stages.json`): the timer (first at 25 s over the world's `storm` tune, then the stage's seconds, 4% faster a
+   Tribulation, 0.7 times in the last minute; 1 s after the master and every 3 s in his fight), the four patterns
+   (spiral, ring, line, rain, with the master's variants), the falling shell's path (an `Attack` of shape `STORM`
+   in `Fight.attacks`, its drift and height from a hash, not the stream), the burst (12% of health + 1% a
+   Tribulation, at least 15, doubled within 80 of the last burst less than 20 s ago), the grace it ignores (an
+   ordinary hit's) and keeps (Wind Step's moment, a ward, a revive, another burst), Su Wanqing's domes catching shells
+   in the air and bursts on the ground with the 0.25 s volley window, and stage 6's desert wind.
+   Events (`godot/fight/stage_events.gd`, class `StageEvents`; the event under way is `Fight.ev`, a `StageEvent`;
+   numbers, texts, rivals and blessings in `godot/data/fight/events.json`): the timeline per Tribulation, the pick
+   of an unseen event, the 3 s warning (no elite and no desert wind then), the 6 s calm, none within 15 s of the
+   master, and the master winding the event up and clearing the timeline. Ambush (three waves, broken at a quarter
+   left: 5 Jade), Stampede (three volleys of riders down marked lanes), Encirclement (wardens hold a shrinking ring:
+   8 Jade for all down, 4 for breaking free), Jade Thief (runs and weaves; caught, his hoard drops; else he escapes),
+   Spirit Shrine (3 s in its circle: a choice of three blessings, kind "blessing", no reroll), Blood Moon (spawning
+   1.6 times as often, ordinary foes 1.2 times as fast, qi doubled, drop odds tripled) and Rival Duelist (never the
+   hero's own rival; an elite with the rival's drops). Announcements are events "announce" with the text as source.
+   1.31 ms a step for 180 s of stage 6 at Tribulation 5 with every storm and six events (measured; stage 1 alone
+   went from 1.04 to 1.15 ms a step with its storms and events, more foes on the field).
+   Not yet: a burst striking breakables (terStrike) and the events' foes meeting terrain, for the terrain slice; the
+   Ox blessing's regeneration (regeneration is not ticked in the Godot fight yet); the Golden Carp's `jade_find`
+   counts once the account slice adds up a run's Jade.
 6. **The 3D view and the HUD**, reading the fight.
 7. **Account, saves (reading the existing save files), menus.**
 8. **The Ascent and the Vows** as director rules and modifiers.
@@ -91,9 +113,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 - Separation runs after all foes moved, through a grid, instead of each foe right after its own move. A foe is
   filed in its grid cell before the pushes and not filed again when pushed; the cell has a 12-unit margin for that.
 - Distances use `sqrt(x*x + y*y)` (exact in every build) instead of `Math.hypot`.
-- Wardens and thieves walk straight at the hero for now. A thief's run for the hero's pick-ups comes with its AI
-  (its drop table is in); a warden's guarding comes with stage events. Archers, riders, rivals and the six masters' moves
-  are in.
+- Every foe's way of moving is in: archers, riders, wardens (an encirclement's ring), the Jade Thief (running and
+  weaving away from the nearest hero), rivals and the six masters' moves.
 - The shapes of the masters' moves are one attack type each (volley and blink are shots, quake a growing ring,
   whirl a pulling area, cross two sets of spokes); their numbers are in `godot/data/fight/masters.json`.
 - Riders a master's cavalry brings in move from the next step; in the JavaScript game the loop over the foes
@@ -128,8 +149,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   without a line in the stat history (it comes and goes many times a run); a shattering dome's wave turn and a note
   burst's aim with no foe near take their random numbers from the fight's stream, the pictures' spins take none; the
   domes dissolve foe shots and keep no count of the puffs they draw; Hall of Echoes' break stops the rebounds of its
-  own hero's waves only. Waiting for the storms: a dome catching a falling mortar or a storm blast instead of the hero
-  (the JavaScript game's ax2InterceptMortar and ax2CatchStorm) comes with the storms.
+  own hero's waves only. A dome catching a shell or a burst (ax2InterceptMortar, ax2CatchStorm) catches for its own
+  hero only, and the catch's moment (block_*) is kept on each hero.
 - The fourth hero-only weapons (`godot/fight/arms_hero3.gd`): whether the last closed circle was drawn by Wind Step
   (the JavaScript game's global ax3Dashed, which the first sea at forging still reads) is kept on each hero; the
   path's points and the cases are kept without the spare-object pools; an indictment is the status "indicted" counted
@@ -149,3 +170,14 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   pickup range and choices, the killer's luck counts (the first hero's for a kill with no hero), the mercy bun comes
   when any living hero is under 40% health, and the master's loot is rolled with the first hero's luck. Loot,
   Jade and stones are the fight's. The level-up choice waits on the hero instead of pausing the fight.
+- Storms (`godot/fight/storms.gd`): a volley falls around each living hero and its bursts hurt each hero they
+  reach; rooted memory is kept on each hero; the path's hash is taken on the fight's clock (steps / 60) instead of
+  a summed time (the same to within rounding); the bursts' sparks draw no random numbers
+  (pictures).
+- Stage events (`godot/fight/stage_events.gd`): lanes, the ring, the spots and the rival's choice follow the first
+  living hero; an encirclement is broken free when every living hero is out of it; the shrine counts any hero in
+  its circle and gives each living hero a blessing to choose; a Stampede's lanes are shuffled evenly (as the
+  cavalry's); an ambush wave's spread draws a random number only when it is above 0 (the JavaScript game's spawn
+  draws one for every foe, spread or not); the thief's sparks and the shrine's and blessings' bursts are pictures
+  and draw nothing; announcements are events, not a banner. The Ox blessing's regeneration and the Golden Carp's
+  Jade are applied to the stat sheet but act only once regeneration and the account are ported.

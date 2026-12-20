@@ -42,6 +42,9 @@ var drop_tables: Dictionary = {}
 var loot_kinds: Dictionary = {}
 var valuable: Dictionary = {}
 var swept: Dictionary = {}
+## Hazard storms and the stage events (storms.json, events.json): their numbers, texts and blessings.
+var storms: Dictionary = {}
+var events: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -98,6 +101,10 @@ class StageRules:
 	## Chances: guard, archer, scout (see Fight._pick_kind).
 	var mix: PackedFloat64Array
 	var archer_after: float
+	## The hazard storm: every (seconds), n (shells), r (burst radius), pattern (spiral, ring, line, rain), look.
+	var storm: Dictionary
+	## Stage 6's desert wind.
+	var gust: bool
 
 
 func rule(key: String) -> float:
@@ -174,6 +181,11 @@ func _load(dir: String) -> void:
 			for m: Variant in mix:
 				var mf: float = m
 				st.mix.append(mf)
+			st.storm = d.get("storm", {})
+			for key: String in ["every", "n", "r"]:
+				if is_nan(_num(st.storm, key, st.name + " storm")):
+					continue
+			st.gust = d.get("gust", false) == true
 			if st.mix.size() != 3:
 				errors.append("stages.json: " + st.name + " needs three mix numbers")
 			stages.append(st)
@@ -219,6 +231,12 @@ func _load(dir: String) -> void:
 	if lt is Dictionary:
 		loot = lt
 		_load_loot()
+	var sm: Variant = _read("storms.json")
+	if sm is Dictionary:
+		storms = sm
+	var ev: Variant = _read("events.json")
+	if ev is Dictionary:
+		events = ev
 	var wp: Variant = _read("weapons.json")
 	if wp is Dictionary:
 		weapons = wp
