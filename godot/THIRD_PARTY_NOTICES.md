@@ -1,0 +1,64 @@
+# Notices for code that comes from other projects
+
+Some files of this project follow the source code of other projects closely, because the port has to give the
+same numbers as the JavaScript engine does, bit for bit. Their licences allow this, and both ask that their notice
+stays with the code. This file is that notice. Keep it, and add to it when code from another project comes in.
+
+An exported build of the game has to carry these texts too (for example on a licences screen), next to the
+licences Godot itself asks for. That is not done yet: it belongs to the first milestone that exports the game.
+
+## V8 (the JavaScript engine of Chrome and Node.js)
+
+Used in:
+- `core/js/js_num.gd`, function `to_radix36`, and `../tests/godot/ref/js_ref.cjs`, function `toRadix36`: they follow
+  `DoubleToRadixStringView` in `src/numbers/conversions.cc` of V8 13.6.233.10 statement by statement.
+- `core/det_math_v8.gd`: `hypot_v8` follows V8's `Math.hypot`, and the other functions follow V8's copy of fdlibm
+  (`src/base/ieee754.cc`), which carries V8's notice as well as the one below.
+
+The text of V8's `LICENSE.v8`:
+
+```
+Copyright 2006-2011, the V8 project authors. All rights reserved.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google Inc. nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## fdlibm (Freely Distributable LIBM, Sun Microsystems)
+
+Used in:
+- `core/det_math_v8.gd`: `sin_v8`, `cos_v8`, `atan_v8`, `atan2_v8`, `asin_v8`, `exp_v8` and their helpers are a port of
+  fdlibm 5.3 as V8 ships it.
+
+The text of V8's `LICENSE.fdlibm`:
+
+```
+Copyright (C) 1993-2004 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunSoft, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.
+```
