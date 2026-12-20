@@ -19,9 +19,9 @@ Everything runs in Node from `tests/parity/`. The game is read from the folder `
 ## The three commands
 
 ```sh
-# 1. Re-record the 42 golden fights (about 25 s with 8 at a time; measured) and compare them with golden/
-node batch.cjs --out ../out/parity/golden-new --heroes 0-6 --stages 0,1 --seeds 1-3
-node read.cjs --diff golden ../out/parity/golden-new      # must end "42 of 42 recordings identical ..."
+# 1. Play the 42 golden fights again (about 15 s with 18 at a time; measured) and compare them with golden/
+node check.cjs                                            # must end "GOLDEN CHECK PASSED (42 of 42 ...)"
+node check.cjs --record                                   # after a change to the rules that is meant: new golden/
 
 # 2. Record a candidate: 100 fights for each hero the reference has (heroes 0-2, stage 0)
 node batch.cjs --out ../out/parity/cand --heroes 0-2 --stages 0 --seeds 1-100
@@ -34,6 +34,10 @@ node accept.cjs --ref ref-17dec.json ../out/parity/cand   # PASS, or the failing
 right for its purpose, a different implementation or a change that alters every random draw. Run on the unchanged
 JavaScript game it passes trivially, because the candidate is then a part of the reference; to see how often the
 yardstick raises a false alarm, use `accept.cjs --selftest` or seeds the reference does not have (`--seeds 1001-1100`).
+
+`check.cjs` is suite `golden` of `tests/all.cjs` and a step of the pull-request check. It fails when a fight
+differs by one byte, when a fight was not recorded, and when its own test fight with foes 10% tougher is not told
+apart from the golden file. By hand it is `batch.cjs` into a folder and `read.cjs --diff golden <folder>`.
 
 `read.cjs --diff` names the first second where two recordings part and what differs. `read.cjs FILE` and
 `read.cjs DIR` print summaries. `cmp` or any byte compare of the files is the strict form of command 1.
