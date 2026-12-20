@@ -93,6 +93,8 @@ var gen: int = 0
 var leap: float = 0.0
 var claim: Dictionary = {}
 var aimed: bool = false
+## A Heaven's Loom shuttle: planted as a needle where its flight ended.
+var pinned: bool = false
 ## Who it already hurt, when it hurts each one once: foe id or -(hero index + 1).
 var hit: Dictionary = {}
 var ended: bool = false

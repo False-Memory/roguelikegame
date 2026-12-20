@@ -4,7 +4,7 @@ extends RefCounted
 ## weapon's kit once a step, then the weapon shots, then the ground zones, then the delayed strikes. Static, with the
 ## Fight passed in (like FoeAi), so nothing here holds the fight. Every weapon takes its owner hero.
 ## Numbers are in data/fight/weapons.json. The seven signature weapons are here; the eleven any hero may take are in
-## ArmsCommon (arms_common.gd).
+## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd).
 ##
 ## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burns and what hits set off are Afflict's
 ## (afflict.gd); Assassin's Mark is the only passive read here; Dancer's Rhythm, the
@@ -14,11 +14,11 @@ extends RefCounted
 ## does not fire (the JavaScript game fires once more before it ends the run); the foes in reach are gathered first and then struck, the same as long as a
 ## hit moves or adds no other foe; the caps on shots, zones and delayed strikes are per fight.
 
-enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD }
+enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD, SHUTTLE }
 enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER }
-enum OnTick { NONE, INK_BURST, WILD_LEAP }
+enum OnTick { NONE, INK_BURST, WILD_LEAP, PARASOL_PULL }
 enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY, HALBERD_SWING, HALBERD_SPLIT,
-	PILLAR_FALL, ECLIPSE_CUT }
+	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP }
 
 ## Pierces every foe.
 const ALL: int = 1 << 30
@@ -51,7 +51,7 @@ static func step(f: Fight) -> void:
 				w = WeaponState.new()
 				h.ws[id] = w
 			var t0: float = w.t
-			if not ArmsUnion.kit(f, h, id, w):
+			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w):
 				continue
 			if w.t > t0 or w.fire:
 				w.fire = false
@@ -85,7 +85,7 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 		"ringdao":
 			_ringdao(f, h, w, lv, awake)
 		_:
-			return ArmsCommon.kit(f, h, id, w, lv, awake)
+			return ArmsCommon.kit(f, h, id, w, lv, awake) or ArmsHero0.kit(f, h, id, w, lv, awake)
 	return true
 
 
@@ -99,6 +99,8 @@ static func on_dash(f: Fight, h: FightHero) -> void:
 		_ring_dash(f, h)
 	if h.armory.weapons.has("brush") and h.index == 5 and h.stars >= 3:
 		_final_stroke(f, h)
+	# The hero-only weapons' Wind Step hooks (the JavaScript game's artX.dash), in the order their files load.
+	ArmsHero0.on_dash(f, h)
 
 
 # ---------- numbers ----------
@@ -359,6 +361,8 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 			_returning(f, s, h)
 		Steer.MYRIAD:
 			ArmsUnion.myriad_steer(f, s, h)
+		Steer.SHUTTLE:
+			ArmsHero0.shuttle_steer(f, s, h)
 	if s.life <= 0.0 and not s.lob:
 		return
 	s.vx = DetMathV8.cos_v8(s.a) * s.v
@@ -478,6 +482,8 @@ static func _step_zone(f: Fight, z: Attack) -> void:
 			_ink_flick(f, h, z.x, z.y, target, 1, base(f, h, "brush") * _n(f, "brush", "burst_mul"), true)
 	elif z.on_tick == OnTick.WILD_LEAP:
 		ArmsUnion.wild_leap(f, h, z)
+	elif z.on_tick == OnTick.PARASOL_PULL:
+		ArmsHero0.parasol_pull(f, z)
 
 
 static func _step_later(f: Fight) -> void:
@@ -510,6 +516,8 @@ static func _step_later(f: Fight) -> void:
 				_qin_ring(f, h, x, y, big, dmg)
 			Later.HALBERD_SWING, Later.HALBERD_SPLIT, Later.PILLAR_FALL, Later.ECLIPSE_CUT:
 				ArmsUnion.run_later(f, h, kind, rec)
+			Later.NEEDLE_TOSS, Later.PARASOL_OPEN, Later.PARASOL_SNAP:
+				ArmsHero0.run_later(f, h, kind, rec)
 			_:
 				ArmsCommon.run_later(f, h, kind, rec)
 
