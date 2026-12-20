@@ -55,6 +55,12 @@ var peril_buttons: Array[Button] = []
 var hero_info: Label
 var stage_info: Label
 var go_button: Button
+## The Courtyard's two lines of keys (or taps, with touch in use: set_touch), and whether touch is in use.
+var _fight_hint: Label
+var _hall_hint: Label
+var touch_on: bool = false
+## The "turn your phone sideways" screen is over the hall (GameMain.set_portrait): the chart takes no drags.
+var covered: bool = false
 var hero_open: Array[bool] = []
 var stage_open: Array[bool] = []
 var peril_max: PackedInt32Array = PackedInt32Array()
@@ -772,6 +778,8 @@ func refresh() -> void:
 			LobbyBooks.ranks(self, body)
 		"saves":
 			LobbySaves.build(self, body)
+	if touch_on:
+		_keys_shown(body, false)
 
 
 ## Gives the title the width the rest of the top bar leaves within TOP_W (its whole text when it fits), so a long
@@ -952,8 +960,57 @@ func _court() -> void:
 	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
 		para(col, note, 14, DIM)
-	para(col, "In the fight: WASD or arrows move  ·  Space Wind Step  ·  Esc or P pause  ·  1-4 pick a card  ·  R reroll  ·  B banish", 14, DIM)
-	para(col, "In the hall: 1-9 open the pages (or click them above)  ·  Q / E previous and next page  ·  Esc closes a window", 14, DIM)
+	_fight_hint = para(col, "", 14, DIM)
+	_hall_hint = para(col, "", 14, DIM)
+	_hints()
+
+
+## Touch in use or not (GameMain.set_touch): the Courtyard's lines say taps in place of keys. The page is not drawn
+## again (the tap that turned touch on is still on its way to a button).
+func set_touch(on: bool) -> void:
+	if touch_on == on:
+		return
+	touch_on = on
+	_hints()
+	if body != null:
+		_keys_shown(body, not on)
+
+
+## The keys named in the page's headings and buttons ("Choose a wanderer  (Left / Right)", "Begin  (Enter)"): left
+## out while touch is in use (hud.css hides the keyboard's hints on a touch screen), put back after.
+const KEY_HINTS: Array[String] = ["  (Left / Right)", "  (Up / Down)", "  (- / +)", "  (Esc)", "  (Enter)"]
+
+
+func _keys_shown(n: Node, shown: bool) -> void:
+	var l: Label = n as Label
+	var b: Button = n as Button
+	if l != null or b != null:
+		var text: String = l.text if l != null else b.text
+		if shown and n.has_meta("keys"):
+			text = str(n.get_meta("keys"))
+			n.remove_meta("keys")
+		elif not shown and not n.has_meta("keys"):
+			for k: String in KEY_HINTS:
+				if text.contains(k):
+					n.set_meta("keys", text)
+					text = text.replace(k, "")
+		if l != null:
+			l.text = text
+		else:
+			b.text = text
+	for c: Node in n.get_children():
+		_keys_shown(c, shown)
+
+
+func _hints() -> void:
+	if not is_instance_valid(_fight_hint) or not is_instance_valid(_hall_hint):
+		return
+	if touch_on:
+		_fight_hint.text = "In the fight: drag anywhere to move  ·  tap 风 for Wind Step  ·  the button top right pauses  ·  tap a card"
+		_hall_hint.text = "In the hall: tap the pages above  ·  drag a list to scroll it  ·  on the chart drag to pan, pinch to zoom"
+	else:
+		_fight_hint.text = "In the fight: WASD or arrows move  ·  Space Wind Step  ·  Esc or P pause  ·  1-4 pick a card  ·  R reroll  ·  B banish"
+		_hall_hint.text = "In the hall: 1-9 open the pages (or click them above)  ·  Q / E previous and next page  ·  Esc closes a window"
 
 
 ## Begin (hall.js hallBegin): a run with an unlocked hero; a locked hero that can be recruited is recruited.

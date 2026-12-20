@@ -4,7 +4,8 @@ extends CanvasLayer
 ## stage event's warning and banner, announcements, the card panel (level-up, chest, shrine blessing), the pause
 ## overlay and the result screen. Built in code; the look is the game's theme (GameTheme, data/view/theme.json). It reads the
 ## fight and the driver's events; buttons only send signals to GameMain, which calls the fight's choice API.
-## The JavaScript original is src/screens/hud.js.
+## The JavaScript original is src/screens/hud.js. With touch in use (set_touch) it shows hud.js's Wind Step button
+## and a pause button, draws game.js's drag stick, and its hints and buttons say "tap" in place of the keys.
 
 signal card_clicked(i: int)
 signal reroll_clicked
@@ -101,6 +102,21 @@ var _note_t: Array[float] = []
 var _hurt: float = 0.0
 var _hp_w: float = 260.0
 var _bar_w: float = 420.0
+## Touch (set_touch): whether it is in use, the buttons and stick drawn over the fight, the top-right column (moved
+## left of the pause button), the buttons whose text names a key ([button, text with the key]).
+var touch_on: bool = false
+var pad: TouchPad
+var _top_right: VBoxContainer
+var _keyed: Array[Array] = []
+## What the hint under the cards and the pause's last line were made from (set again when touch turns on or off).
+var _hand_n: int = 0
+var _banishing: bool = false
+var _seed: int = 0
+## Wind Step for the touch button: charges held, the most, the time to the next, the cooldown (hud.js hudDash).
+var dash_have: int = 1
+var dash_full: int = 1
+var dash_left: float = 0.0
+var dash_cd: float = 1.0
 
 
 func _init() -> void:
@@ -178,6 +194,7 @@ func _init() -> void:
 	banner.visible = false
 	# Top right: Jade, Wind Step, rerolls and banishes, the terrain's boosts.
 	var tr: VBoxContainer = VBoxContainer.new()
+	_top_right = tr
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr.offset_left = -300.0
 	tr.offset_right = -16.0
@@ -223,6 +240,9 @@ func _init() -> void:
 	notes_box.offset_bottom = -16.0
 	notes_box.alignment = BoxContainer.ALIGNMENT_END
 	root.add_child(notes_box)
+	pad = TouchPad.new()
+	pad.hud = self
+	root.add_child(pad)
 	_build_cards()
 	_build_pause()
 	_build_result()
@@ -402,7 +422,7 @@ func _build_cards() -> void:
 	reroll_button.pressed.connect(func() -> void: reroll_clicked.emit())
 	banish_button = _button(row, "Banish")
 	banish_button.pressed.connect(func() -> void: banish_clicked.emit())
-	descend_button = _button(row, "Descend (D)")
+	descend_button = _keyed_button(row, "Descend (D)")
 	descend_button.pressed.connect(func() -> void: descend_clicked.emit())
 	auto_button = _button(row, "Auto-select on level-up (A)", "GhostButton")
 	auto_button.pressed.connect(func() -> void: auto_clicked.emit())
@@ -446,9 +466,9 @@ func _build_pause() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	_button(row, "Resume (Esc)", "PrimaryButton").pressed.connect(func() -> void: resume_clicked.emit())
-	_button(row, "End run and bank, then restart (R)", "DangerButton").pressed.connect(func() -> void: restart_clicked.emit())
-	_button(row, "End run and bank, then menu (M)", "DangerButton").pressed.connect(func() -> void: menu_clicked.emit())
+	_keyed_button(row, "Resume (Esc)", "PrimaryButton").pressed.connect(func() -> void: resume_clicked.emit())
+	_keyed_button(row, "End run and bank, then restart (R)", "DangerButton").pressed.connect(func() -> void: restart_clicked.emit())
+	_keyed_button(row, "End run and bank, then menu (M)", "DangerButton").pressed.connect(func() -> void: menu_clicked.emit())
 
 
 ## n columns side by side in a scrolling box of the given size.
@@ -522,8 +542,8 @@ func _build_result() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	_button(row, "Restart (R / Enter)", "PrimaryButton").pressed.connect(func() -> void: restart_clicked.emit())
-	_button(row, "Menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
+	_keyed_button(row, "Restart (R / Enter)", "PrimaryButton").pressed.connect(func() -> void: restart_clicked.emit())
+	_keyed_button(row, "Menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
 
 
 ## Clears everything for a new fight.
@@ -707,7 +727,7 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void
 		cards_kicker.text = "REPEATS ON FUTURE MAXED LEVEL-UPS · ESC OR HUD CHIP TO TURN OFF"
 		cards_title.text = "Choose a boon to auto-select"
 	auto_button.visible = auto > 0 and not banishing
-	auto_button.text = "Cancel auto-select (A)" if auto == 2 else "Auto-select on level-up (A)"
+	auto_button.text = keys("Cancel auto-select (A)" if auto == 2 else "Auto-select on level-up (A)")
 	for i: int in card_buttons.size():
 		var b: Button = card_buttons[i]
 		if i >= h.hand.size():
@@ -732,14 +752,24 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void
 	var blessing: bool = not h.hand.is_empty() and ["blessing", "ascent", "gift"].has(str(h.hand[0].get("kind", "")))
 	# A rest after a floor offers the descent too (not the rest before floor 1).
 	descend_button.visible = kind == "gift" and f.asc != null and f.asc.phase == "rest" and not f.asc.first_rest
-	reroll_button.text = "Reroll (R)  ·  %d left" % h.rerolls
+	reroll_button.text = keys("Reroll (R)  ·  %d left" % h.rerolls)
 	reroll_button.disabled = h.rerolls <= 0 or blessing
 	# hud.js: no reroll for a hand of boons only (it could only deal boons again).
 	reroll_button.visible = auto == 0
-	banish_button.text = ("Cancel banish (B)" if banishing else "Banish (B)") + "  ·  %d left" % h.banishes
+	banish_button.text = keys(("Cancel banish (B)" if banishing else "Banish (B)") + "  ·  %d left" % h.banishes)
 	banish_button.disabled = (h.banishes <= 0 or blessing) and not banishing
-	cards_hint.text = ("Banishing: press 1-%d (or click) on the card to remove for this run" % h.hand.size()) if banishing \
-			else "Press 1-%d or click a card" % h.hand.size()
+	_hand_n = h.hand.size()
+	_banishing = banishing
+	_cards_hint()
+
+
+## The hint under the cards: keys and clicks, or taps (hud.css hides the keys' hints on a touch screen).
+func _cards_hint() -> void:
+	if touch_on:
+		cards_hint.text = "Banishing: tap the card to remove for this run" if _banishing else "Tap a card"
+	else:
+		cards_hint.text = ("Banishing: press 1-%d (or click) on the card to remove for this run" % _hand_n) if _banishing \
+				else "Press 1-%d or click a card" % _hand_n
 
 
 ## Makes the shown cards tall enough for their text, all the same height (CARD_H to CARD_MAX_H): a long description
@@ -801,7 +831,14 @@ func show_pause(f: Fight, fight_seed: int, _hero_name: String = "", _stage_name:
 	for i: int in 3:
 		_fill(pause_cols[i], cols[i] as Array)
 	show_settings()
-	pause_info.text = "Move with WASD or arrows · Space: Wind Step · 1-4 cards, R reroll, B banish · Esc or P resumes.\nFight seed %d (tell it when you report a problem)." % fight_seed
+	_seed = fight_seed
+	_pause_info()
+
+
+## The pause's last line: the keys (not with touch: hud.css hides them on a touch screen) and the fight's seed.
+func _pause_info() -> void:
+	var seed_line: String = "Fight seed %d (tell it when you report a problem)." % _seed
+	pause_info.text = seed_line if touch_on else "Move with WASD or arrows · Space: Wind Step · 1-4 cards, R reroll, B banish · Esc or P resumes.\n" + seed_line
 
 
 ## The pause's auto-select bar and settings rows, drawn again (after a change).
@@ -889,14 +926,22 @@ func update(f: Fight, real_dt: float) -> void:
 		var chip: String = GameFont.shown("%s Auto · %s ×" % [am[2], am[0]])
 		if auto_chip.text != chip:
 			auto_chip.text = chip
-			auto_chip.tooltip_text = "Auto-selecting %s on maxed level-ups · click to turn off" % am[1]
 			auto_chip.add_theme_color_override("font_color", Color.html(str(am[3])))
+		var tip: String = "Auto-selecting %s on maxed level-ups · %s to turn off" % [am[1], "tap" if touch_on else "click"]
+		if auto_chip.tooltip_text != tip:
+			auto_chip.tooltip_text = tip
 	build_label.text = FightText.build_bar(f)
 	var full: int = int(h.stats.get_stat("dash_charges"))
 	var marks: String = ""
 	for i: int in full:
 		marks += "■" if i < h.charges else "□"
 	dash_label.text = "Wind Step " + marks + ("" if h.charges >= full else "  %.1fs" % maxf(h.cool, 0.0))
+	if touch_on and (dash_have != h.charges or dash_full != full or dash_left != h.cool):
+		dash_have = h.charges
+		dash_full = maxi(1, full)
+		dash_left = maxf(h.cool, 0.0)
+		dash_cd = maxf(h.stats.get_stat("dash_cd"), 0.001)
+		pad.queue_redraw()
 	# The master.
 	var m: Foe = f.master
 	master_box.visible = m != null and not m.dead and not m.gone
@@ -932,3 +977,142 @@ func update(f: Fight, real_dt: float) -> void:
 		i += 1
 	_hurt = maxf(0.0, _hurt - real_dt)
 	hurt_flash.color.a = _hurt * 0.5
+
+
+## A button whose text names its key: the key is left out while touch is in use (set_touch).
+func _keyed_button(parent: Control, text: String, kind: String = "") -> Button:
+	var b: Button = _button(parent, text, kind)
+	_keyed.append([b, text])
+	return b
+
+
+## A button's text as shown: with its key, or without it while touch is in use (" (R)", " (Esc)", " (R / Enter)").
+func keys(text: String) -> String:
+	if not touch_on:
+		return text
+	var out: String = text
+	for k: String in [" (R / Enter)", " (Esc)", " (R)", " (B)", " (A)", " (D)", " (M)"]:
+		out = out.replace(k, "")
+	return out
+
+
+## Touch in use or not (GameMain.set_touch): the Wind Step and pause buttons, the stick, the hints and the buttons'
+## keys. The keyboard's look is unchanged while it is off.
+func set_touch(on: bool) -> void:
+	touch_on = on
+	pad.visible = on
+	_top_right.offset_right = -16.0 - (TouchPad.PAUSE_SIZE + 12.0 if on else 0.0)
+	for pair: Array in _keyed:
+		(pair[0] as Button).text = keys(str(pair[1]))
+	for b: Button in [reroll_button, banish_button, auto_button]:
+		b.text = keys(b.text)
+	if not on:
+		# Put the keys back: the next hand or pause writes them fully again; these are the ones shown now.
+		reroll_button.text = reroll_button.text.replace("Reroll  ·", "Reroll (R)  ·")
+		banish_button.text = banish_button.text.replace("Cancel banish  ·", "Cancel banish (B)  ·").replace("Banish  ·", "Banish (B)  ·")
+		auto_button.text = "Cancel auto-select (A)" if auto_button.text.begins_with("Cancel") else "Auto-select on level-up (A)"
+	_cards_hint()
+	_pause_info()
+	pad.queue_redraw()
+
+
+## What a finger pressed at p (the view's units) is on during a run: "dash" (the Wind Step button), "pause", "button"
+## (a HUD button such as the auto-select chip, which takes the tap itself) or "" (the fight: the stick).
+func touch_hit(p: Vector2) -> String:
+	if not touch_on:
+		return ""
+	var w: Vector2 = pad_size()
+	if p.distance_to(TouchPad.dash_at(w)) <= TouchPad.DASH_HIT:
+		return "dash"
+	if TouchPad.pause_rect(w).grow(8.0).has_point(p):
+		return "pause"
+	if auto_chip.is_visible_in_tree() and auto_chip.get_global_rect().has_point(p):
+		return "button"
+	return ""
+
+
+## The stick as the finger holds it (drawn while it is held).
+func show_stick(t: TouchInput) -> void:
+	if pad.stick_on != t.stick_on or (t.stick_on and (pad.stick_from != t.stick_from or pad.stick_knob != t.knob())):
+		pad.stick_on = t.stick_on
+		pad.stick_from = t.stick_from
+		pad.stick_knob = t.knob()
+		pad.queue_redraw()
+
+
+## The HUD's size in the view's units (1280x720 before it is laid out).
+func pad_size() -> Vector2:
+	return root.size if root.size.x > 0.0 else Vector2(1280.0, 720.0)
+
+
+## The touch buttons and the stick, drawn over the fight (the mouse and touch pass through; GameMain reads the
+## touches). hud.js's #dash: 风 when a charge is ready, else the seconds to the next, a ring filling as it comes back
+## and pips for more than one charge; a pause button top right; game.js runDrawStick's ring and knob.
+class TouchPad:
+	extends Control
+
+	const DASH_R: float = 62.0
+	const DASH_HIT: float = 78.0
+	const PAUSE_SIZE: float = 60.0
+
+	var hud: FightHud
+	var stick_on: bool = false
+	var stick_from: Vector2 = Vector2.ZERO
+	var stick_knob: Vector2 = Vector2.ZERO
+
+	func _init() -> void:
+		name = "TouchPad"
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+
+	static func dash_at(w: Vector2) -> Vector2:
+		return Vector2(w.x - 100.0, w.y - 112.0)
+
+	static func pause_rect(w: Vector2) -> Rect2:
+		return Rect2(w.x - 16.0 - PAUSE_SIZE, 18.0, PAUSE_SIZE, PAUSE_SIZE)
+
+	func _draw() -> void:
+		var w: Vector2 = hud.pad_size()
+		var font: Font = ThemeDB.fallback_font
+		var gold: Color = GameTheme.color("gold2")
+		var jade: Color = GameTheme.color("jade")
+		var mute: Color = GameTheme.color("mute")
+		# Wind Step.
+		var c: Vector2 = dash_at(w)
+		var ready: bool = hud.dash_have > 0
+		draw_circle(c, DASH_R, Color(0.0, 0.0, 0.0, 0.45))
+		draw_arc(c, DASH_R, 0.0, TAU, 64, Color(0.74, 0.65, 0.45, 0.27), 2.0, true)
+		var part: float = 1.0 if hud.dash_have >= hud.dash_full else clampf(1.0 - hud.dash_left / hud.dash_cd, 0.0, 1.0)
+		if part > 0.0:
+			draw_arc(c, DASH_R, -PI / 2.0, -PI / 2.0 + TAU * part, 64, jade, 4.0, true)
+		var glyph: String = "风" if ready else "%.1f" % hud.dash_left
+		var fs: int = 46 if ready else 30
+		var gw: Vector2 = font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs)
+		draw_string(font, c + Vector2(-gw.x / 2.0, font.get_ascent(fs) / 2.0 - 4.0), glyph, HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0, fs, gold if ready else mute)
+		if hud.dash_full > 1:
+			var step: float = 12.0
+			var x0: float = c.x - step * float(hud.dash_full - 1) / 2.0
+			for i: int in hud.dash_full:
+				var at: Vector2 = Vector2(x0 + step * float(i), c.y + 30.0)
+				if i < hud.dash_have:
+					draw_circle(at, 3.5, gold)
+				else:
+					draw_arc(at, 3.5, 0.0, TAU, 12, mute, 1.0, true)
+		var k: String = "WIND STEP"
+		var kw: Vector2 = font.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11)
+		draw_string(font, Vector2(c.x - kw.x / 2.0, c.y + DASH_R + 16.0), k, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11,
+				gold if ready else mute)
+		# Pause: two bars.
+		var r: Rect2 = pause_rect(w)
+		draw_rect(r, Color(0.0, 0.0, 0.0, 0.45))
+		draw_rect(r, Color(0.74, 0.65, 0.45, 0.5), false, 2.0)
+		var bar: Vector2 = Vector2(8.0, 26.0)
+		var mid: Vector2 = r.get_center()
+		draw_rect(Rect2(mid + Vector2(-13.0, -13.0), bar), gold)
+		draw_rect(Rect2(mid + Vector2(5.0, -13.0), bar), gold)
+		# game.js runDrawStick.
+		if stick_on:
+			draw_arc(stick_from, TouchInput.STICK_RING, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.47), 2.0, true)
+			draw_circle(stick_knob, TouchInput.STICK_KNOB, Color(1.0, 1.0, 1.0, 0.53))

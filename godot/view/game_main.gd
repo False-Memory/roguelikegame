@@ -1,9 +1,10 @@
 class_name GameMain
 extends Node
 ## The test build's main node: the lobby (Lobby), then a fight drawn by WorldView and FightHud and run by FightDriver.
-## This is the only place that reads the keyboard and the clock. It passes the player's wishes to the fight through
-## the fight's own input and choice calls (set_move, dash, next_choice, pick, reroll, banish_card) and never writes
-## the fight's state. The fight's seed comes from the clock here.
+## This is the only place that reads the keyboard, touch and the clock. It passes the player's wishes to the fight
+## through the fight's own input and choice calls (set_move, dash, next_choice, pick, reroll, banish_card) and never
+## writes the fight's state. The fight's seed comes from the clock here. Touch (TouchInput): a finger dragged on the
+## fight is a stick that moves the hero as the keys do, and the HUD shows Wind Step and pause buttons.
 
 enum State { MENU, RUNNING, CHOOSING, PAUSED, RESULT }
 
@@ -65,11 +66,22 @@ var _rank_before: int = -1
 var _warmed: bool = false
 ## The plain screen shown over everything while the world warms up; the lobby is hidden and takes no input then.
 var preparing: CanvasLayer = null
+## Touch: whether it is in use, the drag stick, a list scrolled by a finger (TouchInput).
+var touch: TouchInput = TouchInput.new()
+## "Turn your phone sideways": shown over everything while touch is in use and the screen is taller than wide.
+var turn_hint: CanvasLayer = null
+## When the hand or the results on screen opened (Time.get_ticks_msec), for the taps' grace (in_grace).
+var opened_ms: int = -1000000
+## The finger Godot turns into the mouse (the first one down), -1 when none is down.
+var _first_finger: int = -1
+## Every finger down, by index (a phone may give a new finger the index of one that let go).
+var _fingers: Dictionary = {}
 
 
 func _ready() -> void:
 	open_account(OS.get_cmdline_user_args())
 	setup()
+	set_touch(TouchInput.coarse_pointer())
 	sound.start_warm()
 	WebProbe.attach(self)
 	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
@@ -361,7 +373,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	if cues != null:
 		cues.run_start(stage)
 		music.run_start()
-	hud.note("Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
+	# game.js runStart's announcement, for touch or for keys.
+	hud.note("Drag anywhere to move  ·  tap 风 to dash" if touch.used else "Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
 	if driver.waiting():
 		_open_choice()
 	world.update(fight, 0.0)
@@ -387,6 +400,9 @@ func _process(_delta: float) -> void:
 			choose(0)
 		elif state == State.RESULT:
 			restart()
+	if is_inside_tree():
+		var shape: Vector2 = get_viewport().get_visible_rect().size
+		set_portrait(touch.used and shape.y > shape.x)
 	frame(mini(us, MAX_FRAME_US))
 
 
@@ -416,6 +432,9 @@ func _frame_fight(usec: int) -> void:
 		elif driver.waiting():
 			_open_choice()
 	_keep_purse()
+	if state != State.RUNNING:
+		touch.end_stick()
+	hud.show_stick(touch)
 	world.fx.running = state == State.RUNNING
 	world.update(fight, dt)
 	hud.update(fight, dt if state == State.RUNNING else 0.0)
@@ -465,7 +484,156 @@ func _move() -> Vector2:
 		v.y -= 1.0
 	if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		v.y += 1.0
-	return v
+	return touch.move(v)
+
+
+## Pointer events before the GUI sees them: touch, and the mouse that says touch is no longer in use.
+func _input(event: InputEvent) -> void:
+	# Under the "turn your phone sideways" screen no key reaches the game or the GUI (a focused button's Enter).
+	if (touch_event(event) or (event is InputEventKey and portrait_shown())) and is_inside_tree():
+		get_viewport().set_input_as_handled()
+
+
+## One pointer event (_input's work; tests call it). During a run a finger on the fight is the stick (game.js's
+## canvas pointerdown) or presses the HUD's Wind Step or pause button; elsewhere the first finger moved up or down
+## scrolls the list it is on. A real mouse click means touch is no longer in use. True when the event is used up
+## (the GUI and _unhandled_input do not see it).
+func touch_event(event: InputEvent) -> bool:
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	if mb != null:
+		if mb.device != InputEvent.DEVICE_ID_EMULATION:
+			if mb.pressed and touch.used:
+				set_touch(false)
+			return false
+		touch.steer_emulated(mb)
+		return mb.pressed and in_grace()
+	var mm: InputEventMouseMotion = event as InputEventMouseMotion
+	if mm != null:
+		if mm.device == InputEvent.DEVICE_ID_EMULATION:
+			touch.steer_emulated(mm)
+			return false
+		# A browser also hands the finger's moves on as moves of a mouse of its own (measured: device 32, beside
+		# Godot's emulated mouse at the same place), which would pan the chart twice. While a finger is down only
+		# Godot's emulated mouse moves.
+		if not _fingers.is_empty():
+			mm.relative = Vector2.ZERO
+			mm.screen_relative = Vector2.ZERO
+			mm.velocity = Vector2.ZERO
+			return true
+		return false
+	var st: InputEventScreenTouch = event as InputEventScreenTouch
+	if st != null:
+		if not touch.used:
+			set_touch(true)
+		return _screen_touch(st)
+	var sd: InputEventScreenDrag = event as InputEventScreenDrag
+	if sd != null:
+		if touch.stick_drag(sd.index, sd.position):
+			return true
+		return sd.index == _first_finger and touch.scroll_drag(sd.relative)
+	return false
+
+
+func _screen_touch(st: InputEventScreenTouch) -> bool:
+	if not st.pressed:
+		_fingers.erase(st.index)
+		touch.stick_release(st.index)
+		if st.index == _first_finger:
+			_first_finger = -1
+			touch.scroll_release()
+		return false
+	_fingers[st.index] = true
+	if _first_finger < 0:
+		_first_finger = st.index
+	if portrait_shown():
+		return true
+	if state == State.RUNNING:
+		match hud.touch_hit(st.position):
+			"dash":
+				driver.press_dash()
+				return true
+			"pause":
+				pause()
+				return true
+			"button":
+				return false
+		touch.stick_press(st.index, st.position)
+		return true
+	if st.index == _first_finger and not warming():
+		var over: Node = hud
+		if state == State.MENU:
+			over = menu.dialog if menu.dialog_open() else menu
+		touch.scroll_press(TouchInput.list_under(over, st.position))
+	return false
+
+
+## Touch in use or not: the HUD's touch buttons and the hints follow.
+func set_touch(on: bool) -> void:
+	touch.used = on
+	if not on:
+		touch.end_stick()
+		set_portrait(false)
+	hud.set_touch(on)
+	menu.set_touch(on)
+
+
+## hud.js hudGrace: a tap that lands just after a hand (350 ms) or the results (500 ms) opened is the tail of a quick
+## second tap or a Wind Step tap aimed at the screen before, so it cannot pick a card the player has not seen. Only
+## taps wait (the mouse Godot makes from a finger); keys and mouse clicks never do.
+func in_grace() -> bool:
+	var g: int = TouchInput.GRACE_CHOICES_MS if state == State.CHOOSING else TouchInput.GRACE_RESULTS_MS if state == State.RESULT else 0
+	return g > 0 and Time.get_ticks_msec() - opened_ms < g
+
+
+## Whether the "turn your phone sideways" screen shows: then no key, tap or chart drag reaches the game.
+func portrait_shown() -> bool:
+	return turn_hint != null and turn_hint.visible
+
+
+## "Turn your phone sideways" over everything (on: touch is in use and the screen is taller than wide; _process asks
+## every frame). A run is kept paused for as long as it shows. The JavaScript game plays upright with a narrow view;
+## the port's fight view is a fixed 1280x720.
+func set_portrait(on: bool) -> void:
+	if on and state == State.RUNNING:
+		pause()
+	if on == portrait_shown():
+		return
+	if on and turn_hint == null:
+		turn_hint = CanvasLayer.new()
+		turn_hint.name = "TurnHint"
+		turn_hint.layer = 5
+		var back: TextureRect = TextureRect.new()
+		back.texture = GameTheme.backdrop_texture()
+		back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		back.stretch_mode = TextureRect.STRETCH_SCALE
+		back.set_anchors_preset(Control.PRESET_FULL_RECT)
+		back.mouse_filter = Control.MOUSE_FILTER_STOP
+		turn_hint.add_child(back)
+		var col: VBoxContainer = VBoxContainer.new()
+		col.set_anchors_preset(Control.PRESET_FULL_RECT)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 28)
+		back.add_child(col)
+		var line: Label = Label.new()
+		line.theme_type_variation = "TitleLabel"
+		line.text = "Turn your phone sideways"
+		line.add_theme_font_size_override("font_size", 72)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(line)
+		var sub: Label = Label.new()
+		sub.text = "Sworn to the End is played with the screen held wide."
+		sub.add_theme_font_size_override("font_size", 40)
+		sub.add_theme_color_override("font_color", GameTheme.color("mute"))
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(sub)
+		add_child(turn_hint)
+	turn_hint.visible = on
+	menu.covered = on
+	if on:
+		touch.end_stick()
+		touch.scroll_release()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -478,6 +646,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## What a key does in each state. Returns true when it was used.
 func handle_key(code: Key) -> bool:
+	if portrait_shown():
+		return true
 	match state:
 		State.MENU:
 			if warming():
@@ -559,6 +729,7 @@ func pause() -> void:
 	if state != State.RUNNING:
 		return
 	state = State.PAUSED
+	touch.end_stick()
 	hud.show_pause(fight, fight_seed)
 	if sound != null:
 		sound.q("ui_open")
@@ -608,10 +779,14 @@ func _open_choice() -> void:
 	state = State.CHOOSING
 	banishing = false
 	autoing = false
+	touch.end_stick()
 	_show_cards()
 
 
+## The hand drawn again. hud.js hudOpen: every deal, reroll and banish redraw restarts the tap grace, so a quick
+## second tap on Reroll does not spend a second reroll and a tap in banish mode cannot take the card just dealt.
 func _show_cards() -> void:
+	opened_ms = Time.get_ticks_msec()
 	hud.show_cards(fight, choice, banishing, (2 if autoing else 1) if all_boons() else 0)
 
 
@@ -756,6 +931,7 @@ func _take_loose_events(before: int) -> void:
 
 func _show_result() -> void:
 	state = State.RESULT
+	opened_ms = Time.get_ticks_msec()
 	hud.hide_cards()
 	_bank()
 	_sound_end()

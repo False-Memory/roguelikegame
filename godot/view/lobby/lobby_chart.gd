@@ -28,13 +28,25 @@ class Stage:
 	## Pixels moved since the last press; a release at 7 or more picks no point.
 	var moved: float = 0.0
 	var _down: bool = false
+	## The fingers on the chart: index to place on the stage (hall.js hallPinch's pointers).
+	var _touches: Dictionary = {}
+
+	func _init() -> void:
+		# A finger dragged here pans the chart; it does not scroll the page (TouchInput.list_under).
+		add_to_group("touch_drags")
 
 	func _input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
-			return
-		# A dialog over the chart keeps its own wheel and clicks.
-		if lobby.dialog_open():
+		# Hidden, or under a dialog (which keeps its own wheel and clicks) or the "turn your phone sideways" screen:
+		# the chart takes nothing, and the fingers it held are let go (their releases may not come here).
+		if not is_visible_in_tree() or _blocked():
 			_down = false
+			_touches.clear()
+			return
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		if st != null or sd != null:
+			var p: Vector2 = st.position if st != null else sd.position
+			handle_touch(event, get_global_transform().affine_inverse() * p, _over(p))
 			return
 		if event is InputEventKey:
 			moved = 0.0
@@ -55,9 +67,13 @@ class Stage:
 	func _over(p: Vector2) -> bool:
 		return get_global_rect().has_point(p) and (lobby.scroll == null or lobby.scroll.get_global_rect().has_point(p))
 
-	## One mouse event; at is its place on the stage. True when the wheel was used. Nothing while a dialog is open.
+	## Whether something is over the chart: a dialog, or the "turn your phone sideways" screen.
+	func _blocked() -> bool:
+		return lobby.dialog_open() or lobby.covered
+
+	## One mouse event; at is its place on the stage. True when the wheel was used. Nothing while _blocked.
 	func handle(event: InputEvent, at: Vector2) -> bool:
-		if lobby.dialog_open():
+		if _blocked():
 			_down = false
 			return false
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -74,11 +90,55 @@ class Stage:
 				moved = 0.0
 			return false
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		if mm != null and _down:
+		# A browser hands a finger's moves on twice: as Godot's emulated mouse and as a mouse of its own (measured:
+		# device 32). Only the emulated one pans while a finger is on the chart.
+		if mm != null and _down and not (mm.device != InputEvent.DEVICE_ID_EMULATION and not _touches.is_empty()):
 			moved += absf(mm.relative.x) + absf(mm.relative.y)
-			if moved >= DRAG:
+			# Two fingers pinch (handle_touch); the first one's mouse does not pan as well.
+			if moved >= DRAG and _touches.size() < 2:
 				LobbyChart.pan(lobby, mm.relative)
 		return false
+
+	## One touch event; at is its place on the stage, over whether it is on the shown chart. hall.js hallPinch: with
+	## two fingers down the chart zooms by how far apart they move, about their midpoint, and pans with the midpoint;
+	## a second finger means no point is picked (moved). One finger pans through the mouse Godot makes from it.
+	## Fingers are kept by index, each added when it presses and removed when it lets go: a phone may give a new
+	## finger the index of one that let go while another is still down (Android takes the lowest free one).
+	func handle_touch(event: InputEvent, at: Vector2, over: bool = true) -> void:
+		if _blocked():
+			_touches.clear()
+			return
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st != null:
+			if not st.pressed:
+				_touches.erase(st.index)
+				return
+			if over or not _touches.is_empty():
+				_touches[st.index] = at
+			if _touches.size() > 1:
+				moved = 99.0
+			return
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		if sd == null or not _touches.has(sd.index):
+			return
+		if _touches.size() < 2:
+			_touches[sd.index] = at
+			return
+		var other: int = -1
+		for id: int in _touches:
+			if id != sd.index and other < 0:
+				other = id
+		var o: Vector2 = _touches[other]
+		var was: Vector2 = _touches[sd.index]
+		var d0: float = was.distance_to(o)
+		var d1: float = at.distance_to(o)
+		var m0: Vector2 = (was + o) / 2.0
+		var m1: Vector2 = (at + o) / 2.0
+		_touches[sd.index] = at
+		moved = 99.0
+		if d0 > 0.0 and d1 > 0.0:
+			LobbyChart.zoom_at(lobby, d1 / d0, m1)
+		LobbyChart.pan(lobby, m1 - m0)
 
 
 ## The links between the points, drawn under the buttons.
@@ -133,7 +193,7 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	l.button(zoom_row, "+", func() -> void: zoom(l, STEP)).tooltip_text = "Zoom in"
 	l.button(zoom_row, "−", func() -> void: zoom(l, 1.0 / STEP)).tooltip_text = "Zoom out"
 	l.button(zoom_row, "Fit", func() -> void: fit(l)).tooltip_text = "Show the whole chart"
-	l.label(zoom_row, "Drag to pan · scroll to zoom", 13, Lobby.DIM)
+	l.label(zoom_row, "Drag to pan · scroll or pinch to zoom", 13, Lobby.DIM)
 	_graph(l, left)
 	_side(l, l.panel(cols))
 
