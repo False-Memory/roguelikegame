@@ -91,10 +91,12 @@ body:not(.home) #hall{display:none}
 #hall .hall-brand strong{display:block;font:400 22px/1 var(--serif);letter-spacing:1px;white-space:nowrap;font-variant:small-caps;color:var(--text)}
 #hall .hall-sub{display:flex;align-items:center;gap:8px;margin-top:2px}
 #hall .hall-brand small{display:block;font-size:10px;letter-spacing:3px;color:var(--mute)}
-#hall .hall-build{padding:1px 6px;border:1px solid #bda57238;border-radius:99px;background:#0b171988;
+#hall .hall-build{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid #bda57238;border-radius:99px;background:#0b171988;
  font:600 10px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.3px;color:var(--mute);opacity:.82;white-space:nowrap}
 #hall .hall-build:hover{opacity:1;color:var(--gold);border-color:#bda57277}
 #hall .hall-build:empty{display:none}
+#hall .hall-build a{color:var(--gold);text-decoration:none;border-bottom:1px dotted #deb97866}
+#hall .hall-build a:hover,#hall .hall-build a:focus-visible{color:var(--gold2);border-bottom-color:var(--gold2)}
 #hall .hall-purse{display:flex;align-items:center;gap:8px}
 #hall .hall-purse .pill{font-size:14px;padding:5px 12px}
 #hall .hall-jade{color:var(--jade)}
@@ -541,7 +543,8 @@ body:not(.home) #hall{display:none}
 @media (max-width:600px){
  #hall .hall-brand strong{display:none}
  #hall .hall-build{position:fixed;left:8px;bottom:calc(60px + env(safe-area-inset-bottom));z-index:2;
-  background:#0b1719cc;pointer-events:none}
+  max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis;background:#0b1719cc;pointer-events:none}
+ #hall .hall-build a{pointer-events:auto}
 }
 
 /* ---------- 3D renderer (r3core.js) ---------- */
