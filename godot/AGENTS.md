@@ -117,6 +117,14 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   else "The given export path doesn't exist"). The templates are in `engine/editor_data/export_templates/4.8.stable/`
   (self-contained mode). Check it with `build/SwornToTheEnd.console.exe --headless --quit-after 300 -- --smoke`: the
   smoke option starts a fight with nobody at the keys and prints a `SMOKE` line at exit.
+- Web build (preset "Web", no threads): `node tests/godot/serve-web.cjs --build` exports to `godot/build/web/` and
+  serves it at http://127.0.0.1:8060/; `node tests/godot/web-check.cjs` builds, plays and checks it in a headless
+  browser (needs `tests/node_modules`, see `tests/README.md`; last line `WEB CHECK PASSED`). Run it after changing the
+  view, the lobby or the save store. On the web the save is `WebSaveStore` (localStorage through JavaScriptBridge):
+  it only reads `mistbound.survival.v1` and writes `mistbound.godot.preview.v1` (blueprint, convention 22); never
+  let it write the browser game's keys. Code that needs the page goes behind `OS.has_feature("web")`; files the
+  player picks go through `WebFiles` (download, file picker), never a typed path. The default font lacks ■ □ ◆ and
+  Chinese characters on the web.
 - The repository keeps LF line endings (`.gitattributes`: no conversion). Python's text mode on Windows writes CRLF:
   write files in binary mode or with `newline="\n"`.
 

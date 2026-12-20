@@ -46,6 +46,40 @@ Your progress is saved by itself after every run and every change in the lobby, 
   progress before the load is kept beside the save as `account.json.before-load-<time>`; to go back, close the
   game, delete `account.json` and rename that file to `account.json`.
 
+## Playing in the browser
+
+The game is meant to stay a browser game, so the Godot build also runs in a web page. On this PC, from the
+repository folder (it needs Node, which the tests already use; nothing is downloaded or installed):
+
+1. `node tests/godot/serve-web.cjs --build` makes the web build (about ten seconds, into `godot/build/web/`, not
+   kept in git) and starts a small web server on this computer only. Next time, `node tests/godot/serve-web.cjs`
+   serves the build made last.
+2. Open **http://127.0.0.1:8060/** in Edge or Chrome. The first start takes a few seconds (a 32 MB download from
+   your own PC).
+3. Ctrl+C in the window where the server runs stops it.
+
+It plays like the desktop program: same keys, same lobby. Differences:
+
+- **Saves.** The browser keeps this build's progress for the address it was opened at (http://127.0.0.1:8060/),
+  under its own key, `mistbound.godot.preview.v1`. On its first start it reads the browser game's progress
+  (`mistbound.survival.v1`) when the browser holds one for the same address, and carries on from it; it never
+  writes the browser game's key, so the browser game's progress is never changed. A browser keeps each address's
+  saves apart, so at this local address there is no browser-game progress and the build starts fresh: bring your
+  progress over with the Save page (export a file in the browser game, then "Load a save file…" here). If the browser game keeps its progress only in the cloud on this browser, this build
+  says "Your progress is in the cloud: export a save file from the main game" and saves nothing.
+- **The Save page** offers "Download a save file" (the browser saves it to your Downloads folder) and "Load a save
+  file…" (the browser's file picker) instead of typed paths. The save code works as on the desktop. Before a load,
+  your progress is kept in the browser under `mistbound.godot.preview.v1.before-load-<time>`.
+- **The first fight freezes for about 4 seconds** at its start (measured in headless Edge on this PC; later fights do
+  not): the browser is preparing the drawing for the first time. A fix comes with the view work.
+- **Characters:** the Wind Step charges (■ □) and the ◆ in a notice show as empty boxes in the browser, because
+  the built-in font has no such characters and a web page cannot borrow the computer's fonts. The game does not
+  show its Chinese title (生死与共) anywhere yet; the built-in font could not draw it either.
+- This build must not be put on a sub-path of the live site: the live game's cloud code removes saves of its own
+  address. A separate address (like this local one) keeps the two apart.
+
+A check that does all of this in a headless browser (no window appears): `node tests/godot/web-check.cjs`.
+
 ## Keys in the fight
 
 | Key | What it does |

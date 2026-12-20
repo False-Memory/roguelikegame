@@ -177,8 +177,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    old `ranks` field, written back at once after its upgrade. If a copy cannot be made, nothing is written that
    session and the menu says so. Every write goes to `account.json.tmp` and is renamed over
    the save. Each write is stamped as savOnWrite does (lineage id, counter, time). At load it runs the rank settle
-   (and writes if it paid), as the JavaScript game does. **The web build writes nothing yet** (no IndexedDB or
-   localStorage store in this slice): a web player's progress lasts until the page closes.
+   (and writes if it paid), as the JavaScript game does. The web build has its own store since 20 December 2026
+   (see "Web build" below).
    Third part done (20 December 2026): the lobby (folder `godot/view/lobby/`, class `Lobby`, plain Godot Controls
    built in code with a placeholder look) replaces the bare start menu. Nine pages, keys 1 to 9 (Q/E or Page
    Up/Down step through them): Courtyard (hero, stage and Tribulation, recruit, start), Wanderers (levels, stars,
@@ -198,7 +198,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    browser's Undo button, then reads the new save as at start. The suite `view` presses the lobby's buttons and
    keys headless and checks each change against the same action played on a copy, and that refusals write nothing.
    Waits: setting and clearing Vows (the Vows slice), the Ascent's start and its purse at the bank, zoom and pan
-   on the Meridian Chart, the look of the lobby, the web save store, an Undo button for a loaded save, the cloud
+   on the Meridian Chart, the look of the lobby, an Undo button for a loaded save, the cloud
    saves, and a hold
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
    program at a time is assumed). The fight takes buildHero's foe health
@@ -212,6 +212,30 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    `JsJson` refuses a few texts the browser reads (a U+0000 or half a surrogate pair in a string, more than 100
    levels of nesting), so such a save reads as unreadable. The save store must therefore never write over a save
    it could not read (the "broken" hold of blueprint M3).
+   **Web build** (20 December 2026; the owner: the game stays a browser game for now, so the Godot version must run
+   in the browser too). Step 6: a "Web" export preset (no threads, so no special server headers; output
+   `godot/build/web/`, not in git) and `tests/godot/serve-web.cjs` (Node built-ins only; `--build` exports first,
+   then serves on http://127.0.0.1:8060/). The fight, lobby, keys and mouse work unchanged in the browser. Measured
+   in headless Edge 159 on this PC (RTX 4060 Ti through ANGLE/D3D11) over 30 s of stage 1 with the starting weapon
+   and only a handful of foes: 0.34 ms a fight step on average (Godot's clock in the browser has 0.1 ms steps, so
+   the longest steps, 1.2 ms, are coarse), frames paced at the headless browser's 240 Hz without a slow frame
+   after the start. The first fight's first frame takes about 4.1 s (later fights do not): the drawing is being
+   prepared (estimated: shader compiling); a warm-up behind the lobby is the proposed fix, for the view work. The
+   default font has no ■ □ ◆ or Chinese characters, which show as boxes on the web (the desktop borrows Windows'
+   fonts); a font is proposed, not added. `WebProbe` (`godot/view/web_probe.gd`, only with `?probe` in the
+   address) prints the numbers for the check, and `FightDriver` now counts the time inside the fight's steps.
+   Step 7: `WebSaveStore` (`godot/account/web_save_store.gd`, over `WebStorage`, the browser's localStorage through
+   JavaScriptBridge, text only, JsJson only) follows convention 22: it reads `mistbound.survival.v1` when it has no
+   save of its own and never writes it, writes `mistbound.godot.preview.v1`, holds every write when
+   `mistbound.cloud.only.v1` is "1" (with the convention's notice), and keeps the desktop store's holds (newer,
+   unreadable set aside as `.unreadable`, old versions kept as `.v<n>`, a load's replaced save as
+   `.before-load-<time>`). The Save page offers a download and the browser's file picker (`WebFiles`) in place of
+   typed paths. Tested headless in the `bank` suite on an in-memory storage (`test_web_store.gd`), and in a headless
+   browser by `tests/godot/web-check.cjs` (build, serve, lobby, 30 s of play by keys, the run banked into the
+   preview key with the browser game's key unchanged byte for byte, a reload reading the preview key, download and
+   load back through the file picker, and the cloud-only hold). That check is not in `tests/all.cjs`, which checks
+   the JavaScript game. Not checked on web: pasting a save code with Ctrl+V (the file picker covers loading), the
+   clipboard copy, sound (there is none yet), phones and touch.
 8. **The Ascent and the Vows** as director rules and modifiers.
 
 ## Known shifts from the JavaScript game (allowed, listed so they are chosen and not accidents)
