@@ -39,7 +39,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    foes' own ways of moving and attacking (archer, rider, warden, thief, rival, the six masters' attacks).
 3. **Weapons as data** and the level-up card deal. Done: the armory and the deal (hands are card for card the
    JavaScript game's on the same random stream, `tests/godot/ref/arts_hands.cjs`), passives' stat changes, the
-   ward, rerolls and banishes. Next: the weapons firing, then statuses and inscriptions on hits, then unions.
+   ward, rerolls and banishes; the seven signature weapons firing (`godot/fight/arms.gd`, numbers in
+   `godot/data/fight/weapons.json`; 0.35 ms a step with all seven at level 5, measured). Next: the other weapons,
+   then statuses and inscriptions on hits (burn damage, venom, frost, volt), then unions.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -64,3 +66,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   `Armory.learned`); the JavaScript game asks the account for both.
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; nothing sets them
   until the weapons slice (venom, frost inscriptions) and terrain (steel) arrive.
+- The weapons' shifts are listed at the top of `godot/fight/arms.gd`: no terrain hooks yet, burn put on but not
+  ticking until the statuses slice, no picture randomness (the staff sweep's picture draws one in the JavaScript
+  game), a fallen hero does not fire in its last step, the foes in reach are gathered first and then struck, and
+  the caps on shots, zones and delayed strikes are per fight.

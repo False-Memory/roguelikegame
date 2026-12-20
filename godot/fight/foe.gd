@@ -21,6 +21,8 @@ var dmg: float = 0.0
 var dead: bool = false
 var gone: bool = false
 var statuses: StatusList
+## Per-foe cooldowns of the heroes' weapons (key -> fight time it may be struck again).
+var cds: Dictionary = {}
 ## Spawn number in this fight, for the view and for tests.
 var id: int = 0
 ## Knockback velocity; fades.

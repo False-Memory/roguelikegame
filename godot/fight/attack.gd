@@ -49,6 +49,31 @@ var source: String = ""
 ## The hero whose attack it is (HERO side).
 var hero: int = 0
 var tick: float = 0.0
+## HERO side, from a weapon (Arms): heading and speed of a SHOT (vx, vy follow them), seconds lived, a returning
+## shot's time out and its damage on the way back, how it steers and what it does on a hit (Arms enums), petal
+## bursts left, extra crit chance, ricochets left, the foe it homes on and its turn rate, how it looks.
+var a: float = 0.0
+var v: float = 0.0
+var age: float = 0.0
+var out: float = 0.0
+var back: bool = false
+var back_mul: float = 1.0
+var steer: int = 0
+var on_hit: int = 0
+var bursts: int = 0
+var crit: float = 0.0
+var bounce: int = 0
+var target: Foe = null
+var turn: float = 0.0
+var look: String = ""
+## HERO AREA (a weapon's zone): a burn and a slow on each foe it touches, kept when the cap evicts, what it does on
+## each tick, the per-foe cooldown key (look), and the zone's whole life.
+var burn: float = 0.0
+var slow: float = 0.0
+var keep: bool = false
+var flick: bool = false
+var on_tick: int = 0
+var max_life: float = 0.0
 ## Who it already hurt, when it hurts each one once: foe id or -(hero index + 1).
 var hit: Dictionary = {}
 var ended: bool = false

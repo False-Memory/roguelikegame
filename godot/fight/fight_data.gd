@@ -31,6 +31,8 @@ var boon_gain: Dictionary = {}
 var passive_fx: Dictionary = {}
 var ward_arts: PackedStringArray = PackedStringArray()
 var deal: Dictionary = {}
+## weapons.json: each weapon's numbers (id -> name -> number), and "shared" for the numbers every weapon uses.
+var weapons: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -191,6 +193,9 @@ func _load(dir: String) -> void:
 		for v: Variant in ad.get("ward_arts", []):
 			ward_arts.append(str(v))
 		deal = ad.get("deal", {})
+	var wp: Variant = _read("weapons.json")
+	if wp is Dictionary:
+		weapons = wp
 
 
 func _num(d: Dictionary, key: String, owner: String) -> float:

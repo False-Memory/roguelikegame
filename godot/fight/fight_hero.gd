@@ -5,6 +5,13 @@ extends RefCounted
 var stats: StatSheet
 ## Which of the game's heroes (the order of the JavaScript game's heroes list) and the account's stars for them.
 var index: int = 0
+## Place in Fight.heroes (deal() and the weapons' shots name their hero by it).
+var seat: int = 0
+## Each held weapon's state (id -> WeaponState), made when it first fires.
+var ws: Dictionary = {}
+## Named extras from outside the fight (gear, the Meridian Chart) the weapons ask for: fanReturn, qinStill,
+## inkWide, ringCrit, ringRoar, staffHeal. Name -> true.
+var flags: Dictionary = {}
 var stars: int = 1
 ## Weapons, passives, inscriptions, awakenings and unions held this run; the card deal.
 var armory: Armory
