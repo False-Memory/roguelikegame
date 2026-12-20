@@ -204,3 +204,28 @@ func _clear(dir: String) -> void:
 	for name: String in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(name))
 	DirAccess.remove_absolute(dir)
+
+
+## Save files and codes as saves.js's savCheck and savUncode read them (gen/import.json, made by the JavaScript game).
+func test_d_save_import() -> void:
+	var parsed: JsJson.Parsed = JsJson.parse(_text("import.json"))
+	ok(parsed.ok, "import.json reads")
+	var cases: Array = parsed.value
+	var same: int = 0
+	for v: Variant in cases:
+		var c: Dictionary = v
+		var input: String = c["input"]
+		var got: String = ""
+		if str(c["kind"]) == "code":
+			var u: SaveImport.Uncoded = SaveImport.uncode(input)
+			got = SaveImport.check(u.text).text() if u.ok else JsJson.write({"ok": false, "err": SaveImport.BAD_CODE})
+		else:
+			got = SaveImport.check(input).text()
+		var want: String = JsJson.write(c["want"])
+		eq(got, want, "import: " + str(c["name"]))
+		if got == want:
+			same += 1
+	print("CHECK bank import_cases %d" % same)
+	eq(SaveImport.iso_ms("1970-01-02"), 86400000.0, "a day after 1970")
+	eq(SaveImport.iso_ms("2026-12-20T08:30:15.250+01:00"), 1797751815250.0, "an offset")
+	eq(SaveImport.iso_ms("2026-13-01"), 0.0, "no month 13")

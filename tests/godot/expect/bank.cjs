@@ -7,6 +7,8 @@
 //                    case's seed, day and steps), want/<case>.json (per step: done or refused, how many times the
 //                    game wrote the save, random draws so far, and a few numbers; then the account's text at the
 //                    end) and daily.json (the bounties dealt for a few days).
+//                    It also writes import.json: save files (format 1) and save codes (W0, W1) with what saves.js's
+//                    savCheck (and savUncode, done here with Node's zlib) makes of each, for godot/account/save_import.gd.
 //   verify(genDir)   compares Godot's got/<case>.json with want/ and names the first step that differs.
 // The steps are chosen here from the JavaScript account as it goes (an item that is in the bag, a point of the chart
 // that is open), with a generator of their own, so most actions happen and some are refused.
@@ -203,6 +205,98 @@ function caseList() {
   return out
 }
 
+// saves.js's file check, taken from the file as it is: its constants and the functions from savBadKeys to savCheck.
+function loadImport(game) {
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'account', 'saves.js'), 'utf8')
+  const consts = /^const savApp=[^\n]*\nconst savKeyAcc=[^\n]*\nconst savKeyGfx=[^\n]*\nconst savKeySnd=[^\n]*\n/m.exec(src)
+  const from = src.indexOf('const savBadKeys='), to = src.indexOf('\n// Loading is refused')
+  if (!consts || from < 0 || to < from) throw new Error('bank: savCheck and its constants not found in saves.js')
+  game.run(consts[0] + src.slice(from, to))
+}
+
+// A save code as savCode makes it: base64url of the text, gzipped for W1 (Node's gzip, as CompressionStream's).
+const b64url = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+// savUncode, with Node's atob, TextDecoder and zlib in place of the page's.
+function uncode(code) {
+  const c = String(code || '').replace(/\s+/g, '')
+  if (c.length > 4e6 || !/^W[01][A-Za-z0-9_-]+$/.test(c)) throw new Error('code')
+  const bin = atob(c.slice(2).replace(/-/g, '+').replace(/_/g, '/'))
+  const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0))
+  if (c[1] === '0') return new TextDecoder().decode(bytes)
+  return new TextDecoder().decode(require('zlib').gunzipSync(bytes))
+}
+
+function importCases(game) {
+  loadImport(game)
+  const out = []
+  const file = (acc, extra) => Object.assign({ app: 'wuxia-survivors-save', format: 1, saved: '2026-12-20T08:30:15.250Z',
+    summary: { rank: 'x', runs: 1 }, data: { 'mistbound.survival.v1': acc } }, extra || {})
+  const add = (name, text, kind) => out.push({ name, kind: kind || 'file', input: text })
+  for (const n of PLAIN) {
+    const acc = JSON.parse(fs.readFileSync(path.join(FIX, n + '.json'), 'utf8'))
+    const text = JSON.stringify(file(acc), null, 1)
+    add('file ' + n, text)
+    add('W0 ' + n, 'W0' + b64url(Buffer.from(text, 'utf8')), 'code')
+    add('W1 ' + n, 'W1' + b64url(require('zlib').gzipSync(Buffer.from(text, 'utf8'))), 'code')
+  }
+  const now = JSON.parse(fs.readFileSync(path.join(FIX, 'now.json'), 'utf8'))
+  const old = JSON.parse(fs.readFileSync(path.join(FIX, 'old-v1.json'), 'utf8'))
+  const j = (o, i) => JSON.stringify(o, null, i)
+  const deep = n => { let x = 1; for (let i = 0; i < n; i++) x = [x]; return x }
+  add('empty', '')
+  add('blank', '  \n ')
+  add('not json', '{"app":')
+  add('a list', '[1,2]')
+  add('another app', j(file(now, { app: 'other' })))
+  add('format 2', j(file(now, { format: 2 })))
+  add('format 0', j(file(now, { format: 0 })))
+  add('format 1.5', j(file(now, { format: 1.5 })))
+  add('format text', j(file(now, { format: '1' })))
+  add('markup in a text', j(file(Object.assign({}, now, { note: 'a <b>' }))))
+  add('markup in a key', j(file(Object.assign({}, now, { 'x>y': 1 }))))
+  add('proto key', j(file(now)).replace('"data": {', '"data": {"__proto__": {"a": 1},').replace('"data":{', '"data":{"__proto__":{"a":1},'))
+  add('constructor key', j(file(Object.assign({}, now, { constructor: 1 }))))
+  add('too deep', j(file(Object.assign({}, now, { deep: deep(22) }))))
+  add('deep enough', j(file(Object.assign({}, now, { deep: deep(21) }))))
+  add('long text', j(file(Object.assign({}, now, { long: 'a'.repeat(100001) }))))
+  add('no data', j(Object.assign(file(now), { data: 3 })))
+  add('no account', j(file(null)))
+  add('account is a list', j(file([1])))
+  add('newer account', j(file(Object.assign({}, now, { v: 999, jade: 'lots' }))))
+  add('jade as text', j(file(Object.assign({}, now, { jade: '5' }))))
+  add('heroes not a list', j(file(Object.assign({}, now, { heroes: {} }))))
+  add('totals a list', j(file(Object.assign({}, now, { totals: [] }))))
+  add('gfx', j(file(old, { data: { 'mistbound.survival.v1': old, 'mistbound.gfx.v1': { mode: '2d', quality: 'ultra', shadows: true,
+    post: 1, camera: 'near', zoom: 3, extra: 'short', long: 'b'.repeat(41), n: 7, obj: { a: 1 }, 2: true, 1: 'x' } } })))
+  add('gfx not an object', j(file(old, { data: { 'mistbound.survival.v1': old, 'mistbound.gfx.v1': 'high' } })))
+  add('sound', j(file(old, { data: { 'mistbound.survival.v1': old, 'mistbound.audio.v1': { vol: 0.5, music: false, z: [1] } } })))
+  add('sound a list', j(file(old, { data: { 'mistbound.survival.v1': old, 'mistbound.audio.v1': [1] } })))
+  add('unreadable kept', j(file(old, { data: { 'mistbound.survival.v1': old, 'mistbound.survival.v1.unreadable': '{oops' } })))
+  add('unreadable not text', j(file(old, { data: { 'mistbound.survival.v1': old, 'mistbound.survival.v1.unreadable': 5 } })))
+  add('unknown key kept out', j(file(old, { data: { 'mistbound.survival.v1': old, 'mistbound.future.v9': { a: 1 } } })))
+  for (const [nm, d] of [['no date', undefined], ['date only', '2025-03-04'], ['bad date', 'soon'], ['old date', '1960-01-01T00:00:00Z'],
+    ['date no ms', '2026-01-02T03:04:05Z']]) {
+    const a = JSON.parse(j(old)); delete a.sav
+    const f = file(a); if (d === undefined) delete f.saved; else f.saved = d
+    add('saved ' + nm, j(f))
+  }
+  add('code W2', 'W2abcd', 'code')
+  add('code short', 'W0a', 'code')
+  add('code bad gzip', 'W1' + b64url(Buffer.from('not gzip at all')), 'code')
+  add('code bad char', 'W0ab+c', 'code')
+  add('code with spaces', ' W0' + b64url(Buffer.from(j(file(old)), 'utf8')).replace(/(.{60})/g, '$1\n ') + ' \n', 'code')
+  add('code empty', 'W0', 'code')
+  for (const c of out) {
+    let text = c.input
+    if (c.kind === 'code') {
+      try { text = uncode(c.input) } catch { c.want = { ok: false, err: 'code' }; continue }
+    }
+    game.ctx.__text = text
+    c.want = JSON.parse(game.run('JSON.stringify(savCheck(__text),(k,v)=>k==="acc"?undefined:v)'))
+  }
+  return out
+}
+
 exports.prepare = dir => {
   const game = loadGame()
   fs.rmSync(dir, { recursive: true, force: true })
@@ -245,12 +339,14 @@ exports.prepare = dir => {
   const daily = {}
   for (const d of DAYS) { game.ctx.__day = d; game.run('account.daily=null'); daily[d] = JSON.parse(game.run('JSON.stringify(daily().list)')) }
   fs.writeFileSync(path.join(dir, 'daily.json'), JSON.stringify(daily))
+  fs.writeFileSync(path.join(dir, 'import.json'), JSON.stringify(importCases(loadGame())))
 }
 
 // The daily bounties the inventory measured (account.md, section E), read again from the JavaScript game now.
 exports.expect = () => {
   const game = loadGame()
-  const out = { cases: String(caseList().length), steps: String(caseList().length * STEPS) }
+  const out = { cases: String(caseList().length), steps: String(caseList().length * STEPS),
+    import_cases: String(importCases(loadGame()).length) }
   const want = { '2026-12-17': 'forge:3,level:16,wins:1', '2026-1-5': 'seconds:720,events:8,level:16',
     '2027-2-28': 'awakens:3,forge:3,kills:1000' }
   for (const [d, w] of Object.entries(want)) {
