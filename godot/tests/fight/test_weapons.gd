@@ -296,3 +296,38 @@ func test_speed_with_every_weapon() -> void:
 	ok(f.kills > 100, "the weapons clear the crowd (%d kills)" % f.kills)
 	print("INFO weapons: 180 s with all seven weapons took %.2f s (%.3f ms a step, up to %d foes, %d shots, %d zones, %d kills)"
 		% [us / 1e6, us / 1000.0 / f.steps, most, shots, zones, f.kills])
+
+
+func test_pierce_mark_and_ring_band() -> void:
+	# A level 1 blade pierces two more foes: three in its line, not the fourth.
+	var f: Fight = _fight(0)
+	var row: Array[Foe] = []
+	for i: int in 4:
+		var e: Foe = _dummy(f, 150.0 + 60.0 * i, 0.0)
+		e.speed = 0.0
+		row.append(e)
+	f.step()
+	var s: Attack = f.hero_shots[0]
+	for k: int in 60:
+		if s.life <= 0.0:
+			break
+		f.step()
+	var struck: int = 0
+	for e: Foe in row:
+		if e.hp < e.max_hp:
+			struck += 1
+	eq(struck, 3, "a blade with pierce 2 strikes three foes")
+	# Assassin's Mark: more damage on a foe at full health.
+	var g: Fight = _fight(0)
+	g.heroes[0].armory.passives["mark"] = 2
+	var m: Foe = _dummy(g, 300.0, 0.0)
+	eq(Arms.hit(g, g.heroes[0], m, 100.0, "test"), 116.0, "Mark level 2: +16% on a foe at full health")
+	m.hp = m.max_hp * 0.5
+	eq(Arms.hit(g, g.heroes[0], m, 100.0, "test"), 100.0, "nothing extra below 70% health")
+	# A Flowing Water ring strikes only its own band.
+	var q: Fight = _fight(4)
+	var near: Foe = _dummy(q, 30.0, 0.0)
+	var far: Foe = _dummy(q, 150.0, 0.0)
+	Arms._qin_ring(q, q.heroes[0], q.heroes[0].x, q.heroes[0].y, 180.0, 10.0)
+	ok(near.hp == near.max_hp, "a foe inside the band's inner edge is not struck")
+	ok(far.hp < far.max_hp, "a foe in the band is")

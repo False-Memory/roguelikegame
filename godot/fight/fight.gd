@@ -150,8 +150,8 @@ func dash(hero_i: int) -> bool:
 	if h.inv < safe and t - h.dash_inv_at >= data.rule("dash_inv_gap") - 1e-6:
 		h.inv = safe
 		h.dash_inv_at = t
-	_emit("dash", null, h)
 	Arms.on_dash(self, h)
+	_emit("dash", null, h)
 	return true
 
 
