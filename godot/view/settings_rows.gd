@@ -10,6 +10,8 @@ extends RefCounted
 ## [id, the short name the row shows]: hud.js hudAutoBoons.
 const AUTO: Array = [["", "Ask"], ["ginseng", "Ginseng"], ["pouch", "Jade"], ["stone", "Stone"]]
 const VOLUMES: Array = [["master", "Master volume"], ["music", "Music"], ["effects", "Effects"]]
+## The volume sliders' steps over 0..1 (sound.js: step .05).
+const STEPS: int = 20
 
 
 ## Builds the rows into parent. compact: two lines (the pause), else a line per setting (the dialog).
@@ -70,7 +72,7 @@ static func build(parent: Control, s: GameSettings, changed: Callable, compact: 
 		sl.name = "Vol" + k.capitalize()
 		sl.min_value = 0.0
 		sl.max_value = 1.0
-		sl.step = 0.05
+		sl.step = 1.0 / STEPS
 		sl.focus_mode = Control.FOCUS_NONE
 		sl.custom_minimum_size = Vector2(150.0 if compact else 220.0, 20.0)
 		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -80,11 +82,18 @@ static func build(parent: Control, s: GameSettings, changed: Callable, compact: 
 		var pct: Label = _label(line, _pct(cur), 15)
 		pct.custom_minimum_size = Vector2(44.0, 0.0)
 		sl.value_changed.connect(func(v: float) -> void:
-			s.set_volume(k, v)
-			pct.text = _pct(v)
+			var at: float = step_value(v)
+			s.set_volume(k, at)
+			pct.text = _pct(at)
 			changed.call(k))
 		if compact:
 			_gap(line)
+
+
+## The value the browser's range input gives for v (hud.js: +input.value): the nearest step of 0.05 as the decimal
+## it is ("0.35" read as a number), not 7 × 0.05 (0.35000000000000003), which Godot's slider holds.
+static func step_value(v: float) -> float:
+	return roundi(clampf(v, 0.0, 1.0) * STEPS) / float(STEPS)
 
 
 static func _pct(v: float) -> String:
