@@ -50,6 +50,7 @@ var _smoke: bool = false
 func _ready() -> void:
 	open_account(OS.get_cmdline_user_args())
 	setup()
+	WebProbe.attach(self)
 	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
 	# a circle and takes the first card of every hand (the test build's own check; a player never passes it).
 	if OS.get_cmdline_user_args().has("--smoke"):
@@ -103,9 +104,10 @@ func open_account(args: PackedStringArray) -> void:
 			return
 	if args.has("--smoke"):
 		return
-	store = SaveStore.new()
+	# A web build keeps its save in the browser's storage (WebSaveStore), the desktop in the user folder.
+	store = WebSaveStore.new() if OS.has_feature("web") else SaveStore.new()
 	account = store.load_account(account_ctx())
-	print("SAVE %s read as %s" % [ProjectSettings.globalize_path(store.path()), store.status])
+	print("SAVE %s read as %s" % [store.where(), store.status])
 	for n: String in store.notes:
 		print("SAVE " + n)
 
@@ -120,8 +122,7 @@ func account_action(f: Callable) -> AccountActions.Result:
 		return r
 	account = r.account
 	if store != null and r.writes > 0 and not store.write(account, ctx, r.writes):
-		for n: String in store.notes:
-			print("SAVE " + n)
+		_save_failed()
 	return r
 
 
@@ -139,7 +140,7 @@ func load_save(acc: Dictionary, text: String) -> String:
 	if not store.replace_with(text, ctx):
 		return "The save could not be written: " + "; ".join(store.notes.slice(seen))
 	var kept: String = store.backup_path
-	store = SaveStore.new(store.folder)
+	store = store.reopened()
 	store.backup_path = kept
 	account = store.load_account(account_ctx())
 	for n: String in store.notes:
@@ -419,8 +420,17 @@ func _bank() -> void:
 	account = r.account
 	banked = r.value
 	if store != null and not store.write(account, ctx, r.writes):
-		for n: String in store.notes:
-			print("SAVE " + n)
+		_save_failed()
+
+
+## A write the store refused or that failed (a full browser storage, a full disk): the player is told, unless the
+## store is held on purpose and already says so on the menu.
+func _save_failed() -> void:
+	var last: String = store.notes[store.notes.size() - 1] if not store.notes.is_empty() else ""
+	print("SAVE " + last)
+	if store.writable:
+		menu.flash("Progress could not be saved: " + last)
+		menu.set_notice("The last change could not be saved (%s). It is kept while the game stays open and is saved again with the next change." % last)
 
 
 func _kept_arts() -> PackedStringArray:

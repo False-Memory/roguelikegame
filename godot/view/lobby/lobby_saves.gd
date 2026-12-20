@@ -31,19 +31,16 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	rows.append(["Last saved", when(at) if at > 0.0 else "not since this update"])
 	_grid(l, now, rows)
 	if store != null:
-		l.para(now, "The save is kept in " + ProjectSettings.globalize_path(store.path()), 13, Lobby.DIM)
+		l.para(now, "The save is kept in " + store.where(), 13, Lobby.DIM)
 	var file: VBoxContainer = l.panel(body, "Save file")
 	l.para(file, "Before you update the game, move it, or switch computers, save your progress to a file, then load that file in the new copy.", 14)
-	if l.export_path == "":
-		l.export_path = default_path(l)
-	var er: HBoxContainer = l.row(file, 8)
-	var ep: LineEdit = _field(er, l.export_path, "Where to save the file")
-	ep.text_changed.connect(func(t: String) -> void: l.export_path = t)
-	l.button(er, "Save to a file", func() -> void: export_file(l))
-	var ir: HBoxContainer = l.row(file, 8)
-	var ip: LineEdit = _field(ir, l.import_path, "The save file to load")
-	ip.text_changed.connect(func(t: String) -> void: l.import_path = t)
-	l.button(ir, "Load from a file", func() -> void: import_file(l))
+	if WebFiles.available():
+		# In the browser: a download, and the browser's file picker (WebFiles).
+		var wr: HBoxContainer = l.row(file, 8)
+		l.button(wr, "Download a save file", func() -> void: download_file(l))
+		l.button(wr, "Load a save file…", func() -> void: WebFiles.pick(l))
+	else:
+		_path_rows(l, file)
 	var code: VBoxContainer = l.panel(body, "Save code")
 	l.para(code, "The same progress as a piece of text, handy to send to yourself.", 14)
 	var cr: HBoxContainer = l.row(code, 8)
@@ -64,6 +61,20 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	inp.text_changed.connect(func() -> void: l.code_in = inp.text)
 	code.add_child(inp)
 	l.button(code, "Load this code", func() -> void: import_code(l))
+
+
+## The desktop's rows: a typed path to save to, and one to load from.
+static func _path_rows(l: Lobby, file: VBoxContainer) -> void:
+	if l.export_path == "":
+		l.export_path = default_path(l)
+	var er: HBoxContainer = l.row(file, 8)
+	var ep: LineEdit = _field(er, l.export_path, "Where to save the file")
+	ep.text_changed.connect(func(t: String) -> void: l.export_path = t)
+	l.button(er, "Save to a file", func() -> void: export_file(l))
+	var ir: HBoxContainer = l.row(file, 8)
+	var ip: LineEdit = _field(ir, l.import_path, "The save file to load")
+	ip.text_changed.connect(func(t: String) -> void: l.import_path = t)
+	l.button(ir, "Load from a file", func() -> void: import_file(l))
 
 
 static func _field(parent: Control, text: String, hint: String) -> LineEdit:
@@ -178,6 +189,17 @@ static func write_export(l: Lobby, to: String) -> void:
 	l.open_dialog("Save", "Progress saved to a file", to + "\n\nLoad this file in another copy of the game to carry on there.", [["OK", null]])
 
 
+## In the browser: the save file (the same text as the desktop's) offered as a download.
+static func download_file(l: Lobby) -> void:
+	var text: String = file_text(l)
+	if text == "":
+		l.open_dialog("Save", "Not saved", "The progress could not be written as a file.\nNothing was written.", [["OK", null]])
+		return
+	var name: String = "wuxia-save-%s.json" % Time.get_date_string_from_system(true)
+	WebFiles.download(text, name)
+	l.flash("Save file offered as a download: " + name)
+
+
 static func show_code(l: Lobby) -> void:
 	var text: String = file_text(l)
 	l.code_out = SaveImport.code(text) if text != "" else ""
@@ -247,6 +269,8 @@ static func import_text(l: Lobby, text: String, label: String) -> void:
 	var keep: String = ""
 	if l.main != null and l.main.store != null:
 		keep = "\nYour progress now is kept beside the save as account.json.before-load-<time>, so it can be put back by hand."
+		if l.main.store is WebSaveStore:
+			keep = "\nYour progress now is kept in this browser under %s.before-load-<time>." % WebSaveStore.KEY
 	l.open_dialog("Save", "Load this progress?", compare_text(l, r, label) + "\n\nLoading replaces your progress now." + keep,
 			[["Load it", func() -> void: apply(l, r)], ["Cancel", null]])
 

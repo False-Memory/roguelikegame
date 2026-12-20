@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+// The Godot web build in a headless browser (no window appears): build it, serve it on this computer, load it,
+// and check that the lobby comes up, a fight starts by key and plays by scripted keys for PLAY_S seconds, the run is
+// banked into the preview save key while the browser game's key mistbound.survival.v1 stays exactly as it was, a
+// reload plays from the preview key, and the cloud-only flag stops every write. Prints INFO lines with the frame
+// time and the fight's step time measured in the browser, and WEB CHECK PASSED (exit 0) or WEB CHECK FAILED.
+//   node tests/godot/web-check.cjs              build, then check
+//   node tests/godot/web-check.cjs --no-build   check the build made last
+//   PLAY_S=60 node tests/godot/web-check.cjs    play longer (default 30 s)
+//   TEST_BROWSER=chrome ...                     the browser (tests/lib/browser.cjs; Edge by default on Windows)
+//   WEB_CHECK_GPU=0 ...                         software WebGL (SwiftShader) instead of the default headless GPU path
+// Needs tests/node_modules (playwright-core, tests/README.md). Not part of tests/all.cjs: it checks the Godot build,
+// not the JavaScript game, and it makes the web export first.
+const fs = require('fs'), path = require('path')
+const { build, start, WEB, REPO } = require('./serve-web.cjs')
+const { launch } = require('../lib/browser.cjs')
+
+const KEY = 'mistbound.godot.preview.v1', JS_KEY = 'mistbound.survival.v1', CLOUD = 'mistbound.cloud.only.v1'
+const PLAY_S = +(process.env.PLAY_S || 30)
+const failures = []
+const fail = why => { failures.push(why); console.log('FAIL ' + why) }
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+// A page of the build with its console collected. init runs before the page's own scripts on its first load only.
+async function open(browser, base, init) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  const page = await context.newPage()
+  const log = []
+  page.on('console', m => log.push({ type: m.type(), text: m.text() }))
+  page.on('pageerror', e => log.push({ type: 'error', text: 'pageerror: ' + e.message }))
+  await page.addInitScript(v => {
+    if (sessionStorage.getItem('webcheck.seeded')) return
+    sessionStorage.setItem('webcheck.seeded', '1')
+    for (const [a, b] of Object.entries(JSON.parse(v))) localStorage.setItem(a, b)
+  }, JSON.stringify(init || {}))
+  const t0 = Date.now()
+  await page.goto(base + '?probe')
+  return { context, page, log, t0 }
+}
+
+// Waits until a console line matches re (searching from line `from`); returns its index or -1.
+async function waitLine(p, re, ms, from = 0) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    const i = p.log.findIndex((m, j) => j >= from && re.test(m.text))
+    if (i >= 0) return i
+    await sleep(100)
+  }
+  return -1
+}
+
+const storage = p => p.page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])))
+
+// Plays: holds direction keys in turn, presses 1 for every card and Space now and then.
+async function play(p, seconds) {
+  const dirs = [['KeyD'], ['KeyD', 'KeyS'], ['KeyS'], ['KeyA', 'KeyS'], ['KeyA'], ['KeyA', 'KeyW'], ['KeyW'], ['KeyD', 'KeyW']]
+  const end = Date.now() + seconds * 1000
+  let i = 0
+  while (Date.now() < end) {
+    const d = dirs[i++ % dirs.length]
+    for (const k of d) await p.page.keyboard.down(k)
+    for (let t = 0; t < 3; t++) { await sleep(250); await p.page.keyboard.press('Digit1') }
+    if (i % 4 === 0) await p.page.keyboard.press('Space')
+    for (const k of d) await p.page.keyboard.up(k)
+  }
+}
+
+function errorsIn(p) {
+  return p.log.filter(m => m.type === 'error' || /SCRIPT ERROR|^ERROR|Parse Error|Failed to load/.test(m.text))
+    .map(m => m.text.split('\n')[0])
+}
+
+async function main() {
+  if (!process.argv.includes('--no-build')) {
+    const t = Date.now()
+    const err = build()
+    if (err) { console.log('FAIL the web build: ' + err); console.log('WEB CHECK FAILED'); process.exit(1) }
+    console.log('INFO web-check build_s=' + ((Date.now() - t) / 1000).toFixed(1))
+  }
+  const { server, base } = await start(WEB, 0)
+  const gpu = process.env.WEB_CHECK_GPU !== '0'
+  const browser = await launch({ args: gpu ? ['--ignore-gpu-blocklist', '--mute-audio'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--mute-audio'] })
+  try {
+    const jsSave = fs.readFileSync(path.join(REPO, 'tests', 'saves', 'fix', 'now.json'), 'utf8')
+    const jsRuns = JSON.parse(jsSave).totals.runs
+    // 1. The browser game's save is there: read, played, never written.
+    const p = await open(browser, base, { [JS_KEY]: jsSave })
+    let i = await waitLine(p, /^WEBPROBE ready/, 60000)
+    if (i < 0) { fail('the game did not start in 60 s'); return }
+    const loadMs = Date.now() - p.t0
+    console.log('INFO web-check ' + p.log[i].text)
+    if ((await waitLine(p, /^SAVE .* read as ok/, 5000)) < 0) fail('the save was not read as ok')
+    if ((await waitLine(p, /^SAVE the browser game's save was read/, 1000)) < 0) fail('the browser game\'s save was not the one read')
+    if ((await waitLine(p, /^WEBSTATE MENU/, 5000)) < 0) fail('the lobby did not come up')
+    const gl = await p.page.evaluate(() => {
+      const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 'no webgl2'
+      const x = c.getExtension('WEBGL_debug_renderer_info'); return x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER)
+    })
+    const ver = browser.version()
+    console.log(`INFO web-check browser=${ver} gl="${gl}" load_to_lobby_ms=${loadMs}`)
+    await p.page.focus('canvas')
+    await p.page.keyboard.press('Enter')
+    const run = await waitLine(p, /^WEBSTATE (RUNNING|CHOOSING)/, 10000)
+    if (run < 0) { fail('Enter in the lobby did not start a fight'); return }
+    // rAF frame times in the page during play.
+    await p.page.evaluate(() => { window.__ft = []; let last = performance.now(); const f = t => { window.__ft.push(t - last); last = t; if (window.__ft.length < 100000) requestAnimationFrame(f) }; requestAnimationFrame(f) })
+    await play(p, PLAY_S)
+    const ft = (await p.page.evaluate(() => window.__ft)).slice(5).sort((a, b) => a - b)
+    for (const m of p.log) if (/^WEBSLOW/.test(m.text)) console.log('INFO web-check ' + m.text)
+    const stats = p.log.slice(run).filter(m => /^WEBSTAT state=(RUNNING|CHOOSING)/.test(m.text)).map(m => m.text)
+    for (const s of stats) console.log('INFO web-check ' + s)
+    if (!stats.length) fail('no WEBSTAT line during the fight')
+    const num = (s, k) => +(s.match(new RegExp(k + '=([0-9.]+)')) || [0, NaN])[1]
+    const fightS = stats.length ? num(stats[stats.length - 1], 'fight_s') : 0
+    const steps = stats.reduce((a, s) => a + num(s, 'steps'), 0)
+    const stepAvg = steps ? stats.reduce((a, s) => a + num(s, 'steps') * num(s, 'step_avg_ms'), 0) / steps : NaN
+    const stepMax = Math.max(...stats.map(s => num(s, 'step_max_ms')))
+    const q = f => ft.length ? ft[Math.min(ft.length - 1, Math.floor(f * ft.length))].toFixed(1) : 'NaN'
+    const avg = ft.length ? (ft.reduce((a, b) => a + b, 0) / ft.length).toFixed(2) : 'NaN'
+    console.log(`INFO web-check play_s=${PLAY_S} fight_s=${fightS} steps=${steps} step_avg_ms=${stepAvg.toFixed(3)} step_max_ms=${stepMax.toFixed(3)} raf_frames=${ft.length} frame_avg_ms=${avg} frame_p50_ms=${q(0.5)} frame_p95_ms=${q(0.95)} frame_p99_ms=${q(0.99)} frame_max_ms=${q(1)}`)
+    if (!(fightS > 5)) fail('the fight did not run for 5 s of fight time (fight_s=' + fightS + ')')
+    // Leave the run from the pause menu: it is banked as a loss and saved.
+    const before = p.log.length
+    await p.page.keyboard.press('Escape')
+    await sleep(300)
+    await p.page.keyboard.press('KeyM')
+    if ((await waitLine(p, /^WEBSTATE MENU/, 5000, before)) < 0) { await p.page.keyboard.press('Escape'); await sleep(300); await p.page.keyboard.press('KeyM') }
+    if ((await waitLine(p, /^WEBSTATE MENU/, 5000, before)) < 0) fail('the pause menu did not lead back to the lobby')
+    await sleep(500)
+    const st = await storage(p)
+    if (st[JS_KEY] !== jsSave) fail('mistbound.survival.v1 was changed')
+    if (!st[KEY]) fail('no save in ' + KEY)
+    else {
+      const acc = JSON.parse(st[KEY])
+      console.log(`INFO web-check preview_key_bytes=${st[KEY].length} runs_before=${jsRuns} runs_after=${acc.totals && acc.totals.runs} sav_n=${acc.sav && acc.sav.n}`)
+      if (!(acc.totals && acc.totals.runs > jsRuns)) fail('the run was not banked into the preview save')
+    }
+    const other = Object.keys(st).filter(k => k !== JS_KEY && k !== KEY)
+    if (other.length) fail('other keys written: ' + other.join(', '))
+    // 2. A reload plays from the preview key.
+    const mark = p.log.length
+    await p.page.reload()
+    if ((await waitLine(p, /^SAVE .* read as ok/, 60000, mark)) < 0) fail('the reload did not read the save')
+    await waitLine(p, /^WEBSTATE MENU/, 5000, mark)
+    if (p.log.slice(mark).some(m => /the browser game's save was read/.test(m.text))) fail('the reload read the browser game\'s key, not the preview key')
+    if ((await storage(p))[JS_KEY] !== jsSave) fail('mistbound.survival.v1 was changed after the reload')
+    // 3. The Save page in the browser: the file offered as a download, then loaded back through the file picker.
+    await p.page.focus('canvas')
+    if (process.env.BENCH === '1') {
+      // The fight suites' heaviest crowd scenes, stepped in the browser (WEBBENCH lines from the probe).
+      const b0 = p.log.length
+      await p.page.evaluate(() => window.swornProbe('bench'))
+      if (await waitLine(p, /^WEBBENCH storms/, 600000, b0) < 0) fail('the bench did not finish')
+      for (const m of p.log.slice(b0)) if (/^WEBBENCH/.test(m.text)) console.log('INFO web-check ' + m.text)
+    }
+    await p.page.evaluate(() => window.swornProbe('save_page'))
+    const dl = p.page.waitForEvent('download', { timeout: 10000 })
+    await p.page.evaluate(() => window.swornProbe('download'))
+    let file = null
+    try { file = await (await dl).path() } catch (e) { fail('no download was offered: ' + e.message) }
+    if (file) {
+      const text = fs.readFileSync(file, 'utf8')
+      let ok = false
+      try { const f = JSON.parse(text); ok = !!(f && f.format && f.data && f.data['mistbound.survival.v1']) } catch { }
+      if (!ok) fail('the downloaded save file is not a save file')
+      console.log('INFO web-check download_bytes=' + text.length)
+      const fc = p.page.waitForEvent('filechooser', { timeout: 10000 })
+      const before2 = p.log.length
+      await p.page.evaluate(() => window.swornProbe('pick'))
+      try {
+        await (await fc).setFiles(file)
+        await sleep(1500)
+        await p.page.evaluate(() => window.swornProbe('dialog'))
+        const d = await waitLine(p, /^WEBCALL dialog dialog=true title=Load this progress\?/, 3000, before2)
+        if (d < 0) fail('the chosen file did not lead to the load question: ' + p.log.slice(before2).map(m => m.text).filter(t => /WEBCALL/.test(t)).join(' | '))
+        else {
+          await p.page.evaluate(() => window.swornProbe('confirm'))
+          await sleep(500)
+          const s2 = await storage(p)
+          const kept = Object.keys(s2).filter(k => k.startsWith(KEY + '.before-load-'))
+          if (kept.length !== 1) fail('the load did not keep the replaced save (' + Object.keys(s2).join(', ') + ')')
+          if (s2[JS_KEY] !== jsSave) fail('mistbound.survival.v1 was changed by the load')
+          console.log('INFO web-check load_from_file=ok kept=' + kept.join(','))
+        }
+      } catch (e) { fail('the file picker did not open: ' + e.message) }
+    }
+    const errs = errorsIn(p)
+    if (errs.length) fail('errors in the console: ' + errs.slice(0, 5).join(' | '))
+    await p.context.close()
+    // 4. Cloud only: nothing written.
+    const c = await open(browser, base, { [JS_KEY]: jsSave, [CLOUD]: '1' })
+    if ((await waitLine(c, /^SAVE the browser game keeps its progress in the cloud/, 60000)) < 0) fail('the cloud-only flag was not seen')
+    await waitLine(c, /^WEBSTATE MENU/, 5000)
+    await c.page.focus('canvas')
+    await c.page.keyboard.press('Enter')
+    const cr = await waitLine(c, /^WEBSTATE (RUNNING|CHOOSING)/, 10000)
+    if (cr < 0) fail('cloud only: Enter did not start a fight')
+    await play(c, 3)
+    const cb = c.log.length
+    await c.page.keyboard.press('Escape'); await sleep(300); await c.page.keyboard.press('KeyM')
+    await waitLine(c, /^WEBSTATE MENU/, 5000, cb)
+    await sleep(300)
+    const cs = await storage(c)
+    if (cs[KEY] !== undefined || Object.keys(cs).length !== 2 || cs[JS_KEY] !== jsSave) fail('cloud only: something was written: ' + Object.keys(cs).join(', '))
+    const cerr = errorsIn(c)
+    if (cerr.length) fail('errors in the console (cloud only): ' + cerr.slice(0, 5).join(' | '))
+    await c.context.close()
+  } finally {
+    await browser.close()
+    server.close()
+  }
+}
+
+main().then(() => {
+  console.log(failures.length ? 'WEB CHECK FAILED' : 'WEB CHECK PASSED')
+  process.exit(failures.length ? 1 : 0)
+}, e => { console.log('FAIL ' + (e && e.stack || e)); console.log('WEB CHECK FAILED'); process.exit(1) })

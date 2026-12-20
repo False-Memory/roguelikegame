@@ -19,7 +19,7 @@ extends RefCounted
 ##     leaves the old file or the new one, never half of one.
 ##   - Each write stamps the save as saves.js savOnWrite does: a lineage id when it has none (ten base-36 digits of
 ##     a draw from ctx.rng), the write counter n, and the time at (ctx.now_ms).
-## The web build writes nothing (OS.has_feature("web")): its saves come with a later slice.
+## The web build uses WebSaveStore (browser storage) instead; this file store writes nothing there.
 
 const FILE: String = "account.json"
 
@@ -50,6 +50,16 @@ func _init(dir: String = "user://", read_only: bool = false) -> void:
 
 func path() -> String:
 	return folder.path_join(FILE)
+
+
+## Where the save is kept, in words for the player and the log.
+func where() -> String:
+	return ProjectSettings.globalize_path(path())
+
+
+## A new store over the same place, to load the save again (after a load replaced it).
+func reopened() -> SaveStore:
+	return SaveStore.new(folder)
 
 
 ## Reads the save into a clean account (SaveClean), and does what the JavaScript game does once at load: the arts
@@ -115,11 +125,16 @@ func notice() -> String:
 			return "The save could not be opened: progress in this session is not saved."
 		"keep-old":
 			return "The old save could not be copied before its upgrade: progress in this session is not saved."
+		"storage":
+			return "The browser's storage could not be read: progress in this session is not saved."
 	return ""
 
 
+## Holds the store for the session. The first reason stays (on the web the cloud-only notice must not be replaced
+## by a later one).
 func _hold(why: String) -> void:
-	held = why
+	if held == "":
+		held = why
 	writable = false
 
 
