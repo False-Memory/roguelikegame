@@ -124,3 +124,83 @@ func test_b_daily_bounties() -> void:
 				parts.append("%s:%s" % [AccountNum.at(b, "type"), JsNum.num_text(AccountNum.f(AccountNum.at(b, "goal")))])
 			check("daily_" + str(day), ",".join(parts))
 	eq(Bounties.day_text(2026, 1, 5), "2026-1-5", "the day's text has no zero padding")
+
+
+## The save store in a folder of its own under gen/ (never the real user folder), removed at the end.
+func test_c_save_store() -> void:
+	var dir: String = GEN + "store"
+	_clear(dir)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var ctx: AccountCtx = AccountCtx.new(RngStream.new(77), "2026-12-20", 1766200000000.0)
+	var path: String = dir.path_join(SaveStore.FILE)
+	# No save yet: a fresh account; the first write keeps no .v0 (nothing was there) and stamps the save.
+	var s: SaveStore = SaveStore.new(dir)
+	var acc: Dictionary = s.load_account(ctx)
+	eq(s.status, "fresh", "an empty folder: a fresh account")
+	ok(not s.stored, "nothing was stored")
+	ok(s.write(acc, ctx), "the first write")
+	ok(FileAccess.file_exists(path), "account.json written")
+	ok(not FileAccess.file_exists(path + ".v0"), "no .v0 when there was no save")
+	ok(not FileAccess.file_exists(path + ".tmp"), "no temp file left")
+	var sav: Dictionary = acc["sav"]
+	var id: String = sav["id"]
+	eq(id.length(), 10, "a lineage id of ten base-36 digits")
+	ok(SaveClean.new()._sav_id_ok(id), "the id is one SaveClean keeps")
+	eq(AccountNum.f(sav["n"]), 1.0, "the write counter")
+	eq(AccountNum.f(sav["at"]), 1766200000000.0, "the time stamp from the context")
+	var text1: String = FileAccess.get_file_as_string(path)
+	eq(text1, JsJson.write(acc), "the file is the account's JSON text")
+	# Read again: the same account; a second session keeps the file as it was once, as .v0, before its first write.
+	var s2: SaveStore = SaveStore.new(dir)
+	var acc2: Dictionary = s2.load_account(ctx)
+	eq(s2.status, "ok", "the save reads back")
+	ok(s2.stored, "a save was stored")
+	eq(JsJson.write(acc2), text1, "the account reads back unchanged")
+	acc2["jade"] = AccountNum.f(acc2["jade"]) + 5.0
+	ok(s2.write(acc2, ctx, 2), "a write of two stamps")
+	eq(FileAccess.get_file_as_string(path + ".v0"), text1, "the save before the first write kept as .v0")
+	eq(AccountNum.f((acc2["sav"] as Dictionary)["n"]), 3.0, "two more stamps")
+	eq((acc2["sav"] as Dictionary)["id"], id, "the lineage id stays")
+	acc2["jade"] = AccountNum.f(acc2["jade"]) + 5.0
+	ok(s2.write(acc2, ctx), "a later write")
+	eq(FileAccess.get_file_as_string(path + ".v0"), text1, ".v0 is kept once and never replaced")
+	# A save from a newer version: copied aside byte for byte before anything; a fresh account is played.
+	var newer: String = text1.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
+	ok(newer != text1, "a newer save made")
+	_put(path, newer)
+	var s3: SaveStore = SaveStore.new(dir)
+	var acc3: Dictionary = s3.load_account(ctx)
+	eq(s3.status, "newer", "read as newer")
+	eq(s3.aside_path, path + ".newer-1", "copied aside")
+	eq(FileAccess.get_file_as_string(s3.aside_path), newer, "the copy holds the newer save")
+	eq(AccountNum.f(acc3["jade"]), AccountNum.f(SaveClean.new().fresh()["jade"]), "a fresh account is played")
+	ok(s3.write(acc3, ctx), "the fresh account is written once the copy is safe")
+	eq(FileAccess.get_file_as_string(s3.aside_path), newer, "the copy stays")
+	# An unreadable save: the same, under .unreadable-1.
+	_put(path, "{not json")
+	var s4: SaveStore = SaveStore.new(dir)
+	s4.load_account(ctx)
+	eq(s4.status, "unreadable", "read as unreadable")
+	eq(FileAccess.get_file_as_string(path + ".unreadable-1"), "{not json", "the unreadable text kept")
+	# A read-only store writes nothing.
+	var before: String = FileAccess.get_file_as_string(path)
+	var s5: SaveStore = SaveStore.new(dir, true)
+	var acc5: Dictionary = s5.load_account(ctx)
+	ok(not s5.write(acc5, ctx), "a read-only store does not write")
+	eq(FileAccess.get_file_as_string(path), before, "the file is untouched")
+	_clear(dir)
+	ok(not DirAccess.dir_exists_absolute(dir), "the test folder is removed")
+
+
+func _put(path: String, text: String) -> void:
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _clear(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for name: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(name))
+	DirAccess.remove_absolute(dir)

@@ -197,6 +197,17 @@ func start_ward() -> void:
 		h.ward = true
 
 
+## What the account allows hero i's armory (arts.js artUnlocked and artOfferable read the account): the hero's
+## level on the account, the arts kept unlocked for good, and the manuals learned. Until this is called every art
+## is open (the fight tests' default). Called once, right after the fight is made and before its first step.
+func account_arts(hero_i: int, level: int, keep: PackedStringArray, learned: PackedStringArray) -> void:
+	var a: Armory = heroes[hero_i].armory
+	a.all_unlocked = false
+	a.hero_level = level
+	a.keep = keep
+	a.learned = learned
+
+
 func time() -> float:
 	return float(steps) / _hz
 

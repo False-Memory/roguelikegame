@@ -6,11 +6,13 @@ extends PortTest
 const FRAME_US: int = 16667
 
 
-func _main() -> GameMain:
+## The main node with a fresh account in memory (or acc): no save is opened or written (no store).
+func _main(acc: Dictionary = {}) -> GameMain:
 	var scene: PackedScene = load("res://view/main.tscn") as PackedScene
 	var m: GameMain = scene.instantiate() as GameMain
+	m.account = acc
 	# A test runs inside the SceneTree's _init, before the tree has started: the node stays outside it, and setup()
-	# does what _ready would.
+	# does what _ready would (without opening the save: _ready's open_account).
 	m.setup()
 	m.scripted = true
 	return m
@@ -71,8 +73,61 @@ func _cards_match(m: GameMain, what: String) -> void:
 					what + ": card %d has a real name (%s)" % [i, str(t["name"])])
 
 
-func test_menu_keys_start_a_fight() -> void:
+## A fresh account at the rank of Adept (75 fame opens Shen Wu, the third rank opens the second stage) that has
+## cleared the second stage's Tribulation 1 (which opens Tribulation 2 there).
+func _adept() -> Dictionary:
+	var acc: Dictionary = SaveClean.new().fresh()
+	AccountArsenal.keep(acc, false)
+	acc["fame"] = 225.0
+	var perils: Array = acc["peril"]
+	perils[1] = 2.0
+	return acc
+
+
+func test_menu_locks_follow_the_account() -> void:
 	var m: GameMain = _main()
+	eq(m.store, null, "a test opens no save")
+	ok(m.menu.is_hero_open(0) and m.menu.is_hero_open(1), "a fresh account opens the first two heroes")
+	ok(not m.menu.is_hero_open(2), "Shen Wu waits for the second rank")
+	ok(m.menu.hero_buttons[2].text.ends_with("(locked)"), "a locked hero says so")
+	_key(m, KEY_RIGHT)
+	_key(m, KEY_RIGHT)
+	_key(m, KEY_DOWN)
+	_key(m, KEY_EQUAL)
+	eq(m.menu.hero, 2, "a locked hero can be looked at")
+	eq(m.menu.stage, 0, "a locked stage cannot be chosen")
+	eq(m.menu.peril, 0, "no Tribulation above what the stage has opened")
+	ok(m.menu.go_button.disabled, "Start is off for a locked hero")
+	_key(m, KEY_ENTER)
+	eq(m.state, GameMain.State.MENU, "Enter does not start a run with a locked hero")
+	_done(m)
+
+
+func test_bank_after_a_run() -> void:
+	var m: GameMain = _main()
+	var fame0: float = AccountNum.f(m.account["fame"])
+	var jade0: float = AccountNum.f(m.account["jade"])
+	m.start_fight(1, 0, 0, 51)
+	var guard: int = 0
+	while m.state != GameMain.State.RESULT and guard < 7200:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+		guard += 1
+	eq(m.state, GameMain.State.RESULT, "the run ends (the hero stands still and falls)")
+	ok(not m.banked.is_empty(), "the run is banked")
+	ok(AccountNum.f(m.banked["fame"]) > 0.0, "the kills bring fame")
+	eq(AccountNum.f(m.account["fame"]), fame0 + AccountNum.f(m.banked["fame"]), "the fame banked is on the account")
+	eq(AccountNum.f(m.account["jade"]), jade0 + AccountNum.f(m.banked["jade"]), "the Jade banked is on the account")
+	var totals: Dictionary = m.account["totals"]
+	eq(AccountNum.f(totals["runs"]), 1.0, "one run counted")
+	ok(m.hud.result_info.text.contains("Banked:"), "the result shows what was banked")
+	eq(AccountNum.f((m.account["sav"] as Dictionary)["n"]), 0.0, "no store: the save is never stamped")
+	_done(m)
+
+
+func test_menu_keys_start_a_fight() -> void:
+	var m: GameMain = _main(_adept())
 	eq(m.state, GameMain.State.MENU, "starts in the menu")
 	ok(m.menu.visible, "menu shown")
 	eq(m.menu.hero_buttons.size(), 7, "seven heroes on the menu")

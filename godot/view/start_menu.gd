@@ -1,8 +1,10 @@
 class_name StartMenu
 extends CanvasLayer
-## The test build's start menu: pick a hero (all 7), a stage (all 6) and the Tribulation (0 to 10), then Start.
-## Keyboard: Left/Right hero, Up/Down stage, - and + (or [ and ]) Tribulation, Enter or Space start. Mouse works too.
-## Everything is open here; unlocks belong to the account slice.
+## The test build's start menu: pick a hero, a stage and the Tribulation, then Start. What is open comes from the
+## account, as in the JavaScript game's hall: every hero can be looked at but only an unlocked one starts a run
+## (isUnlocked); a locked stage cannot be chosen (stageUnlocked); the Tribulation goes up to the highest the stage
+## has opened (account.peril[stage]). Keyboard: Left/Right hero, Up/Down stage, - and + (or [ and ]) Tribulation,
+## Enter or Space start. Mouse works too. The menu only reads the account.
 
 signal start_pressed
 
@@ -18,6 +20,12 @@ var stage_buttons: Array[Button] = []
 var peril_buttons: Array[Button] = []
 var hero_info: Label
 var stage_info: Label
+var go_button: Button
+## The account the locks are read from (set_account), and what it opens.
+var account: Dictionary = {}
+var hero_open: Array[bool] = []
+var stage_open: Array[bool] = []
+var peril_max: PackedInt32Array = PackedInt32Array()
 
 
 func _init() -> void:
@@ -63,15 +71,46 @@ func _init() -> void:
 		b.custom_minimum_size = Vector2(44.0, 0.0)
 		b.pressed.connect(_set_peril.bind(i))
 		peril_buttons.append(b)
-	var go: Button = _button(col, "Start  (Enter)")
-	go.add_theme_font_size_override("font_size", 26)
-	go.pressed.connect(func() -> void: start_pressed.emit())
+	go_button = _button(col, "Start  (Enter)")
+	go_button.add_theme_font_size_override("font_size", 26)
+	go_button.pressed.connect(start)
 	var keys: Label = _label(col, "In the fight: WASD or arrows move  ·  Space Wind Step  ·  Esc or P pause  ·  1-4 pick a card  ·  R reroll  ·  B banish", 15)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var note: Label = _label(col, "Test build: every hero, stage and Tribulation is open, and each hero starts as a fresh account's would (level 1, one star, no gear). Unlocks, gear, the Meridian Chart and saves come with the account part of the port.", 12)
+	var note: Label = _label(col, "Test build: heroes, stages and Tribulations open as the account has earned them. Each run is banked into the account and saved. The hall (recruiting, gear, the Meridian Chart, bounties) comes with the menus.", 12)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.modulate = Color(0.75, 0.75, 0.75)
+	set_account({})
+
+
+## Reads what the account opens. An empty account opens everything (a menu with no account behind it).
+func set_account(acc: Dictionary) -> void:
+	account = acc
+	hero_open.clear()
+	stage_open.clear()
+	peril_max.clear()
+	for i: int in hero_buttons.size():
+		hero_open.append(acc.is_empty() or AccountProgress.is_unlocked(acc, i))
+		hero_buttons[i].text = TestAccount.hero_name(i) + ("" if hero_open[i] else "  (locked)")
+	var perils: Array = acc.get("peril", [])
+	for i: int in stage_buttons.size():
+		stage_open.append(acc.is_empty() or AccountProgress.stage_unlocked(acc, i))
+		stage_buttons[i].disabled = not stage_open[i]
+		var top: int = MAX_PERIL if acc.is_empty() else clampi(int(AccountNum.f(AccountNum.item(perils, i))), 0, MAX_PERIL)
+		peril_max.append(top)
+	if not stage_open[stage]:
+		stage = 0
+	peril = mini(peril, peril_max[stage])
 	_refresh()
+
+
+func is_hero_open(i: int) -> bool:
+	return i >= 0 and i < hero_open.size() and hero_open[i]
+
+
+## Start: only with an unlocked hero.
+func start() -> void:
+	if is_hero_open(hero):
+		start_pressed.emit()
 
 
 func _label(parent: Control, text: String, size: int) -> Label:
@@ -105,12 +144,16 @@ func _set_hero(i: int) -> void:
 
 
 func _set_stage(i: int) -> void:
-	stage = posmod(i, stage_buttons.size())
+	var to: int = posmod(i, stage_buttons.size())
+	if not stage_open[to]:
+		return
+	stage = to
+	peril = mini(peril, peril_max[stage])
 	_refresh()
 
 
 func _set_peril(i: int) -> void:
-	peril = clampi(i, 0, MAX_PERIL)
+	peril = clampi(i, 0, peril_max[stage])
 	_refresh()
 
 
@@ -122,8 +165,16 @@ func _refresh() -> void:
 		stage_buttons[i].set_pressed_no_signal(i == stage)
 	for i: int in peril_buttons.size():
 		peril_buttons[i].set_pressed_no_signal(i == peril)
+		peril_buttons[i].disabled = i > peril_max[stage]
+	go_button.disabled = not is_hero_open(hero)
 	var h: Dictionary = TestAccount.hero(hero)
 	hero_info.text = "%s  ·  %s\n%s" % [str(h.get("name", "")), str(h.get("weapon", "")), str(h.get("trait", ""))]
+	if not is_hero_open(hero):
+		hero_info.text += "\nLocked (recruiting and the rank that opens a hero come with the hall)."
+	elif not account.is_empty():
+		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, hero)
+		hero_info.text += "\nLevel %d  ·  %d stars" % [int(AccountNum.f(AccountNum.at(ah, "level"))),
+				int(AccountNum.f(AccountNum.at(ah, "stars")))]
 	hero_info.modulate = TestAccount.hero_color(hero)
 	stage_info.text = TestAccount.stage_info(stage) + ("" if peril == 0 else "   ·   Tribulation %d: tougher foes, more events" % peril)
 
@@ -144,7 +195,7 @@ func key(code: Key) -> bool:
 		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_BRACKETRIGHT:
 			_set_peril(peril + 1)
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-			start_pressed.emit()
+			start()
 		_:
 			return false
 	return true
