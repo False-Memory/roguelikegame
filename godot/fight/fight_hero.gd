@@ -40,6 +40,18 @@ var dash: float = 0.0
 var charges: int = 0
 var cool: float = 0.0
 var dash_inv_at: float = -9.0
+## Su Wanqing's movement tracker (ArmsHero2.tick; the JavaScript game's ax2S): whether it has started, where she was
+## last step, whether she really moved this step, seconds standing still and seconds moving on end, and when she
+## last used Wind Step. Quiet Mind: seconds its stillness still lingers, and the damage multiplier it holds now.
+var track_on: bool = false
+var track_x: float = 0.0
+var track_y: float = 0.0
+var walking: bool = false
+var still: float = 0.0
+var walk_t: float = 0.0
+var dash_at: float = -9.0
+var calm: float = 0.0
+var calm_mul: float = 1.0
 
 
 func alive() -> bool:

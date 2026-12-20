@@ -53,6 +53,19 @@ var sweep_half: float = 0.0
 var tick_t: float = 0.0
 var flares: float = NAN
 var beat_t: float = -INF
+## Su Wanqing's weapons (ArmsHero2): Held Chord's charge (0..1); a dome's growth (0..1), radius, centre, seconds to
+## its next tick and seconds of recovery after an overhead strike smashed it (Dome of Silence, Hall of Echoes); the
+## notes gathered and burst waves sent (High Mountain, Flowing Water); seconds of real walking (Hall of Echoes).
+var charge: float = 0.0
+var grow: float = 0.0
+var dome_r: float = 0.0
+var dome_x: float = 0.0
+var dome_y: float = 0.0
+var dome_k: float = 0.0
+var brk: float = 0.0
+var notes: float = 0.0
+var wn: int = 0
+var walk: float = 0.0
 
 
 ## One orbiting thing: mode 0 in orbit (or following), 1 flying out to (tx, ty), 2 coming back.

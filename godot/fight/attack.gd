@@ -101,6 +101,9 @@ var base_dmg: float = 0.0
 var dur: float = 0.0
 var leaps: int = 0
 var fresh: bool = false
+## A Hall of Echoes wave: rebounds off the dome's rim so far, and at most.
+var bn: int = 0
+var bmax: int = 0
 ## Who it already hurt, when it hurts each one once: foe id or -(hero index + 1).
 var hit: Dictionary = {}
 var ended: bool = false

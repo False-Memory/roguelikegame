@@ -108,6 +108,8 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.armory = Armory.new(data, h.stats, hero_i, stars)
 	h.armory.start()
 	_armory_events(h)
+	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
+	ArmsHero2.init(h)
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	_master_at = data.rule("run_length")
 	_vanish_at = sqrt(_view_w * _view_w + _view_h * _view_h) * data.rule("vanish_view") + data.rule("vanish_extra")

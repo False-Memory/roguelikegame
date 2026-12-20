@@ -4,22 +4,22 @@ extends RefCounted
 ## weapon's kit once a step, then the weapon shots, then the ground zones, then the delayed strikes. Static, with the
 ## Fight passed in (like FoeAi), so nothing here holds the fight. Every weapon takes its owner hero.
 ## Numbers are in data/fight/weapons.json. The seven signature weapons are here; the eleven any hero may take are in
-## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd) and ArmsHero1
-## (arms_hero1.gd).
+## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd), ArmsHero1
+## (arms_hero1.gd) and ArmsHero2 (arms_hero2.gd).
 ##
 ## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burns and what hits set off are Afflict's
-## (afflict.gd); Assassin's Mark is the only passive read here; Dancer's Rhythm, the
-## calm that quickens the guqin and the extension hooks (artX) come with their parts; the arc test's asin is
+## (afflict.gd); Assassin's Mark is the only passive read here (Quiet Mind's lingering
+## stillness, h.calm, quickens the guqin; ArmsHero2 keeps it); Dancer's Rhythm comes with its part; the arc test's asin is
 ## atan2(x, sqrt(1 - x*x)) on the project's own atan2; pictures (vfx) are left to the view, so the staff sweep's
 ## picture draws no random number (the JavaScript game still draws one from Math.random); a hero that fell this step
 ## does not fire (the JavaScript game fires once more before it ends the run); the foes in reach are gathered first and then struck, the same as long as a
 ## hit moves or adds no other foe; the caps on shots, zones and delayed strikes are per fight.
 
-enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD, SHUTTLE }
+enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD, SHUTTLE, REBOUND }
 enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER, THORN, BRIAR }
 enum OnTick { NONE, INK_BURST, WILD_LEAP, PARASOL_PULL }
 enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY, HALBERD_SWING, HALBERD_SPLIT,
-	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP }
+	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP, CHORD_BLAST, CHORD_PULL }
 
 ## Pierces every foe.
 const ALL: int = 1 << 30
@@ -33,6 +33,8 @@ static func step(f: Fight) -> void:
 	for h: FightHero in f.heroes:
 		if not h.alive():
 			continue
+		# The hero-only weapons' step hooks (the JavaScript game's artX.tick), before the weapons fire.
+		ArmsHero2.tick(f, h)
 		for id: String in h.armory.weapons:
 			var w: WeaponState = h.ws.get(id)
 			if w == null:
@@ -52,7 +54,8 @@ static func step(f: Fight) -> void:
 				w = WeaponState.new()
 				h.ws[id] = w
 			var t0: float = w.t
-			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w) and not ArmsHero1.union(f, h, id, w):
+			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w) and not ArmsHero1.union(f, h, id, w) \
+					and not ArmsHero2.union(f, h, id, w):
 				continue
 			if w.t > t0 or w.fire:
 				w.fire = false
@@ -87,7 +90,7 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 			_ringdao(f, h, w, lv, awake)
 		_:
 			return ArmsCommon.kit(f, h, id, w, lv, awake) or ArmsHero0.kit(f, h, id, w, lv, awake) \
-				or ArmsHero1.kit(f, h, id, w, lv, awake)
+				or ArmsHero1.kit(f, h, id, w, lv, awake) or ArmsHero2.kit(f, h, id, w, lv, awake)
 	return true
 
 
@@ -103,6 +106,7 @@ static func on_dash(f: Fight, h: FightHero) -> void:
 		_final_stroke(f, h)
 	# The hero-only weapons' Wind Step hooks (the JavaScript game's artX.dash), in the order their files load.
 	ArmsHero0.on_dash(f, h)
+	ArmsHero2.on_dash(f, h)
 
 
 # ---------- numbers ----------
@@ -365,6 +369,8 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 			ArmsUnion.myriad_steer(f, s, h)
 		Steer.SHUTTLE:
 			ArmsHero0.shuttle_steer(f, s, h)
+		Steer.REBOUND:
+			ArmsHero2.rebound_steer(f, s, h)
 	if s.life <= 0.0 and not s.lob:
 		return
 	s.vx = DetMathV8.cos_v8(s.a) * s.v
@@ -521,11 +527,14 @@ static func _step_later(f: Fight) -> void:
 				var y: float = rec["y"]
 				var big: float = rec["r"]
 				var dmg: float = rec["dmg"]
-				_qin_ring(f, h, x, y, big, dmg)
+				var source: String = rec.get("src", "guqin")
+				_qin_ring(f, h, x, y, big, dmg, source)
 			Later.HALBERD_SWING, Later.HALBERD_SPLIT, Later.PILLAR_FALL, Later.ECLIPSE_CUT:
 				ArmsUnion.run_later(f, h, kind, rec)
 			Later.NEEDLE_TOSS, Later.PARASOL_OPEN, Later.PARASOL_SNAP:
 				ArmsHero0.run_later(f, h, kind, rec)
+			Later.CHORD_BLAST, Later.CHORD_PULL:
+				ArmsHero2.run_later(f, h, kind, rec)
 			_:
 				ArmsCommon.run_later(f, h, kind, rec)
 
@@ -667,7 +676,7 @@ static func _guqin(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 	w.py = h.y
 	w.has_pos = true
 	w.still = w.still + f.dt if mx * mx + my * my < _n(f, "guqin", "still_move") else 0.0
-	var still: bool = w.still >= _n(f, "guqin", "still_secs")
+	var still: bool = w.still >= _n(f, "guqin", "still_secs") or h.calm > 0.0
 	if still and _flag(h, "qinStill") and h.hp > 0.0:
 		h.hp = minf(h.stats.get_stat("max"), h.hp + f.dt * f.world.get_stat("heal"))
 	if not _due(f, w):
@@ -698,21 +707,23 @@ static func _guqin(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 			_qin_rings(f, h, h.x, h.y, dmg * _n(f, "guqin", "rings_mul"))
 
 
-# Flowing Water: rings race outward from (x, y), a moment apart; each strikes only its own band.
-static func _qin_rings(f: Fight, h: FightHero, x: float, y: float, dmg: float) -> void:
+# Flowing Water: rings race outward from (x, y), a moment apart; each strikes only its own band. source: whose
+# hits they are (High Mountain, Flowing Water books its rings as its own).
+static func _qin_rings(f: Fight, h: FightHero, x: float, y: float, dmg: float, source: String = "guqin") -> void:
 	var step_r: float = _n(f, "guqin", "ring_step")
 	for i: int in int(_n(f, "guqin", "rings")):
 		var big: float = (step_r + step_r * i) * h.stats.get_stat("area")
-		later(f, i * _n(f, "guqin", "ring_gap"), {"kind": Later.QIN_RING, "hero": h.seat, "x": x, "y": y, "r": big, "dmg": dmg})
+		later(f, i * _n(f, "guqin", "ring_gap"), {"kind": Later.QIN_RING, "hero": h.seat, "x": x, "y": y, "r": big, "dmg": dmg,
+			"src": source})
 
 
-static func _qin_ring(f: Fight, h: FightHero, x: float, y: float, big: float, dmg: float) -> void:
+static func _qin_ring(f: Fight, h: FightHero, x: float, y: float, big: float, dmg: float, source: String = "guqin") -> void:
 	var inner: float = big - _n(f, "guqin", "ring_step") * h.stats.get_stat("area")
 	for e: Foe in within(f, x, y, big):
 		var d: float = sqrt((e.x - x) * (e.x - x) + (e.y - y) * (e.y - y))
 		if d < inner or not cooled(f, e, "qinRing", _n(f, "guqin", "ring_cd")):
 			continue
-		hit(f, h, e, dmg, "guqin")
+		hit(f, h, e, dmg, source)
 		if e.hp > 0.0:
 			e.statuses.afflict("slow", _n(f, "guqin", "ring_slow"))
 
