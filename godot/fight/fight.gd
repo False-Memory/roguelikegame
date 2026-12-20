@@ -481,8 +481,10 @@ func step() -> void:
 ## A hero's hit on a foe: the one damage call. Rolls a critical hit from the hero's crit chance (crit 1: always,
 ## 0: never, -1: roll), multiplies by the hero's dmg_mul, rounds, records the damage by source, and kills at 0.
 ## proc: the hit may set off the hero's inscriptions (Afflict.on_hit); damage over time and arcs pass false.
+## quiet: the view shows no number for it (damage over time, beam ticks; the JavaScript game's quiet hits).
 ## Returns the damage dealt.
-func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int = -1, proc: bool = true) -> float:
+func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int = -1, proc: bool = true,
+		quiet: bool = false) -> float:
 	if e.dead or not (e.hp > 0.0) or not (n > 0.0):
 		return 0.0
 	var h: FightHero = heroes[hero_i]
@@ -509,6 +511,8 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	# The hero-only weapons' hit hooks (the JavaScript game's artX.struck, run on its "hit" event): the Ledger's ink.
 	ArmsHero3.struck(self, h, e, source)
 	_emit("hit", e, h, dmg, source)
+	if quiet:
+		events[events.size() - 1]["quiet"] = true
 	# The hit also lands on the breakables near the foe (the JavaScript game's terrain 'hit' hook).
 	terrain.on_hit(self, e, dmg)
 	if is_crit:
@@ -1157,6 +1161,15 @@ func _any_hero_alive() -> bool:
 ## A weapon fired this step (the view's sound and swing).
 func emit_fire(h: FightHero, id: String) -> void:
 	_emit("fire", null, h, 0.0, id)
+
+
+## A picture for the view (the JavaScript game's artVfx): look names it in data/view/effects.json; (x, y) is where
+## it stands, r its reach, a its turn, half the half-width of an arc, (x2, y2) the far end of a line, e the foe it
+## marks. The fight only tells: nothing reads it back and it takes no random number.
+func vfx(look: String, h: FightHero, x: float, y: float, r: float = 0.0, a: float = 0.0, half: float = 0.0,
+		x2: float = 0.0, y2: float = 0.0, e: Foe = null) -> void:
+	events.append({"type": "vfx", "foe": e, "hero": h, "amount": r, "source": look, "x": x, "y": y, "a": a,
+		"half": half, "x2": x2, "y2": y2})
 
 
 func _emit(type: String, foe: Foe = null, hero: FightHero = null, amount: float = 0.0, source: String = "") -> void:

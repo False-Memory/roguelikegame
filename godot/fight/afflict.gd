@@ -112,6 +112,7 @@ static func chain(f: Fight, h: FightHero, from: Foe, n: int, dmg: float, source:
 		if next == null:
 			break
 		struck[next.id] = true
+		f.vfx("chain_trib" if source == "tribulation" else "chain", h, at.x, at.y, 0.0, 0.0, 0.0, next.x, next.y)
 		Arms.hit(f, h, next, dmg, source, crit, false)
 		at = next
 
@@ -218,11 +219,11 @@ static func _down(st: StatusList, kind: String, left: float, dt: float) -> bool:
 static func _flush(f: Fight, e: Foe, least: float, which: int) -> void:
 	var h: FightHero = f.heroes[e.sick_by]
 	if which & 1 and e.burn_acc >= least and e.hp > 0.0:
-		Arms.hit(f, h, e, e.burn_acc, e.burn_src if e.burn_src != "" else "flame", 0, false)
+		Arms.hit(f, h, e, e.burn_acc, e.burn_src if e.burn_src != "" else "flame", 0, false, true)
 		e.burn_acc = 0.0
 	if which & 2 and e.psn_acc >= least and e.hp > 0.0:
-		Arms.hit(f, h, e, e.psn_acc, "venom", 0, false)
+		Arms.hit(f, h, e, e.psn_acc, "venom", 0, false, true)
 		e.psn_acc = 0.0
 	if which & 4 and e.vip_acc >= least and e.hp > 0.0:
-		Arms.hit(f, h, e, e.vip_acc, "daggers", 0, false)
+		Arms.hit(f, h, e, e.vip_acc, "daggers", 0, false, true)
 		e.vip_acc = 0.0

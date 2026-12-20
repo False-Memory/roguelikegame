@@ -106,9 +106,11 @@ static func _tribulation(f: Fight, h: FightHero, w: WeaponState) -> void:
 	w.t = _n(f, "tribulation", "cd") / _haste(h)
 	var d: float = _dmg(h)
 	Arms.blast(f, h, h.x, h.y, _n(f, "tribulation", "r") * _area(h), d * _n(f, "tribulation", "mul"), "tribulation")
+	f.vfx("tribulation", h, h.x, h.y, _n(f, "tribulation", "r") * _area(h))
 	f.heal(h, _n(f, "tribulation", "heal"))
 	Loot.pull_qi(f, h, _n(f, "tribulation", "pull"))
 	for e: Foe in ArmsCommon.random_foes(f, h.x, h.y, _n(f, "tribulation", "range"), int(_n(f, "tribulation", "n")) + _count(h)):
+		f.vfx("heavens_trib", h, e.x, e.y)
 		Arms.hit(f, h, e, d * _n(f, "tribulation", "strike_mul"), "tribulation")
 		Afflict.chain(f, h, e, int(_n(f, "tribulation", "chain_n")), d * _n(f, "tribulation", "chain_mul"), "tribulation", -1)
 
@@ -140,6 +142,7 @@ static func _wildfire(f: Fight, h: FightHero, w: WeaponState) -> void:
 static func wild_boom(f: Fight, h: FightHero, s: Attack) -> void:
 	var d: float = _dmg(h)
 	Arms.ground(f, s.x, s.y, s.blast, s.dmg)
+	f.vfx("boom_wild", h, s.x, s.y, s.blast)
 	for e: Foe in Arms.within(f, s.x, s.y, s.blast):
 		Arms.hit(f, h, e, s.dmg, "wildfire")
 		if e.hp > 0.0:
@@ -161,6 +164,7 @@ static func wild_leap(f: Fight, h: FightHero, z: Attack) -> void:
 	var t: Array[Foe] = ArmsCommon.random_foes(f, z.x, z.y, _n(f, "wildfire", "leap_range"), 1)
 	if t.is_empty():
 		return
+	f.vfx("leap", h, z.x, z.y, 0.0, 0.0, 0.0, t[0].x, t[0].y)
 	var nz: Attack = Arms.zone(f, h, t[0].x, t[0].y, z.r * _n(f, "wildfire", "leap_r"), _n(f, "wildfire", "leap_life"), z.every,
 		z.dmg, "wildfire", "samadhi")
 	nz.burn = z.burn
@@ -193,6 +197,7 @@ static func _halberd(f: Fight, h: FightHero, w: WeaponState) -> void:
 
 
 static func _swing(f: Fight, h: FightHero, r: float, dmg: float) -> void:
+	f.vfx("crescent", h, h.x, h.y, r)
 	Arms.ground(f, h.x, h.y, r, dmg)
 	for e: Foe in Arms.within(f, h.x, h.y, r):
 		Arms.hit(f, h, e, dmg, "halberd")
@@ -203,6 +208,7 @@ static func _swing(f: Fight, h: FightHero, r: float, dmg: float) -> void:
 static func _split(f: Fight, h: FightHero, ang: float, length: float, dmg: float) -> void:
 	var sx: float = h.x - DetMathV8.cos_v8(ang) * length
 	var sy: float = h.y - DetMathV8.sin_v8(ang) * length
+	f.vfx("split", h, sx, sy, length * 2.0, ang)
 	for e: Foe in Arms.in_line(f, sx, sy, ang, length * 2.0, _n(f, "halberd", "width")):
 		Arms.hit(f, h, e, dmg, "halberd")
 		if e.hp > 0.0:
@@ -347,6 +353,7 @@ static func feather_hit(f: Fight, h: FightHero, s: Attack, e: Foe) -> void:
 	if not s.back or s.bursts <= 0:
 		return
 	s.bursts -= 1
+	f.vfx("bloomBurst_feather", h, e.x, e.y, _n(f, "vermilion", "burst_r") * _area(h))
 	Arms.ground(f, e.x, e.y, _n(f, "vermilion", "burst_r") * _area(h), s.dmg * _n(f, "vermilion", "burst_mul"))
 	for o: Foe in Arms.within(f, e.x, e.y, _n(f, "vermilion", "burst_r") * _area(h)):
 		Arms.hit(f, h, o, s.dmg * _n(f, "vermilion", "burst_mul"), "vermilion")
@@ -362,13 +369,18 @@ static func _pillar(f: Fight, h: FightHero, w: WeaponState) -> void:
 	w.t2 -= f.dt
 	if w.t2 <= 0.0:
 		w.t2 = _n(f, "pillar", "aura") / _haste(h)
-		Arms.blast(f, h, h.x, h.y, _n(f, "pillar", "aura_r") * _area(h), aura * _n(f, "pillar", "aura_mul"), "pillar")
+		# The aura's ticks show no numbers (the JavaScript game's quiet blast).
+		var aura_r: float = _n(f, "pillar", "aura_r") * _area(h)
+		Arms.ground(f, h.x, h.y, aura_r, aura * _n(f, "pillar", "aura_mul"))
+		for e: Foe in Arms.within(f, h.x, h.y, aura_r):
+			Arms.hit(f, h, e, aura * _n(f, "pillar", "aura_mul"), "pillar", -1, true, true)
 	if not Arms._due(f, w):
 		return
 	var target: Foe = Arms.nearest(f, h.x, h.y, _n(f, "pillar", "range"))
 	if target == null:
 		return
 	w.t = _n(f, "pillar", "cd") / _haste(h)
+	f.vfx("pillarFall", h, target.x, target.y, _n(f, "pillar", "r") * _area(h))
 	Arms.later(f, _n(f, "pillar", "fall"), {"kind": Arms.Later.PILLAR_FALL, "hero": h.seat, "x": target.x, "y": target.y,
 		"r": _n(f, "pillar", "r") * _area(h), "dmg": d})
 
@@ -376,6 +388,7 @@ static func _pillar(f: Fight, h: FightHero, w: WeaponState) -> void:
 static func _pillar_fall(f: Fight, h: FightHero, x: float, y: float, r: float, d: float) -> void:
 	Arms.ground(f, x, y, r, d * _n(f, "pillar", "mul"))
 	var struck: Array[Foe] = Arms.within(f, x, y, r)
+	f.vfx("pillar", h, x, y, r)
 	for e: Foe in struck:
 		Arms.hit(f, h, e, d * _n(f, "pillar", "mul"), "pillar")
 		if e.hp > 0.0:
@@ -426,6 +439,7 @@ static func _eclipse(f: Fight, h: FightHero, w: WeaponState) -> void:
 		c.x = e.x - _n(f, "eclipse", "off")
 		c.y = e.y
 		c.flash = _n(f, "eclipse", "flash")
+		f.vfx("eclipse", h, e.x, e.y)
 		Arms.later(f, _n(f, "eclipse", "cut_after") + _n(f, "eclipse", "cut_gap") * i,
 			{"kind": Arms.Later.ECLIPSE_CUT, "hero": h.seat, "foe": e, "dmg": d})
 
