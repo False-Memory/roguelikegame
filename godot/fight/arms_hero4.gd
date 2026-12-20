@@ -169,7 +169,12 @@ static func _blast(f: Fight, h: FightHero, r: float, dmg: float, source: String,
 	var x: float = h.x
 	var y: float = h.y
 	var struck: Array[Foe] = Arms.within(f, x, y, r)
+	var n: int = 0
 	for e: Foe in struck:
+		# A foe felled earlier in this blast (by a side effect) is skipped and not counted, as artEach does.
+		if not (e.hp > 0.0):
+			continue
+		n += 1
 		Arms.hit(f, h, e, dmg, source)
 		if e.hp > 0.0:
 			e.statuses.afflict("stun", stun)
@@ -177,7 +182,7 @@ static func _blast(f: Fight, h: FightHero, r: float, dmg: float, source: String,
 				f.knock(e, h.x, h.y, push)
 			if roar:
 				Arms.roar_hit(f, h, e)
-	return struck.size()
+	return n
 
 
 # A cleave in front of her (ax4Cleave): every foe in the arc is struck and pushed; remembers whether any hit was
