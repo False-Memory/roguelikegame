@@ -40,8 +40,10 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 3. **Weapons as data** and the level-up card deal. Done: the armory and the deal (hands are card for card the
    JavaScript game's on the same random stream, `tests/godot/ref/arts_hands.cjs`), passives' stat changes, the
    ward, rerolls and banishes; the seven signature weapons firing (`godot/fight/arms.gd`, numbers in
-   `godot/data/fight/weapons.json`; 0.35 ms a step with all seven at level 5, measured). Next: the other weapons,
-   then statuses and inscriptions on hits (burn damage, venom, frost, volt), then unions.
+   `godot/data/fight/weapons.json`; 0.35 ms a step with all seven at level 5, measured); the eleven weapons any
+   hero may take (`godot/fight/arms_common.gd`; 0.75 ms a step with all eleven and the daggers awakened among up to
+   147 tough foes, measured). Next: statuses and inscriptions on hits (burn damage, venom, frost, volt), then
+   unions and the hero-only weapons.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -70,3 +72,6 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   ticking until the statuses slice, no picture randomness (the staff sweep's picture draws one in the JavaScript
   game), a fallen hero does not fire in its last step, the foes in reach are gathered first and then struck, and
   the caps on shots, zones and delayed strikes are per fight.
+- The common weapons take their random draws (which foes, where a gourd lands, a ribbon's swing) from the fight's
+  stream; the JavaScript game uses Math.random for them. The awakened Jade Bell's pull on loose qi comes with the
+  pick-ups slice, and a burning foe's spreading fire with the statuses slice.
