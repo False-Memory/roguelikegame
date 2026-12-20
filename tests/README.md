@@ -27,6 +27,7 @@ node tests/suites/vows/test.cjs # one suite directly
 |---|---|---|
 | progression | `suites/progression/selftest.cjs` | Account, skill tree and gear rules (data.js, tree.js, meta.js) in Node, no browser |
 | arsenal | `suites/arsenal/test.cjs` | Every weapon, passive and union of arts.js in Node with stubs: damage, awakening, unions, summaries |
+| golden | `parity/check.cjs` | The 42 recorded fights of `parity/golden/` are played again in Node and must come out the same, byte for byte. Red after a change to the rules; if the change is meant, `node tests/parity/check.cjs --record` and commit the files |
 | hud | `suites/hud/test.cjs real` | The in-run HUD (hud.js with the real CSS) at desktop, phone and landscape sizes |
 | flows | `suites/flows/flows.cjs` | The real game through clicks and keys: old save, lobby, recruit, armory, run, pause, results |
 | quick3d | `suites/quick3d/quick.cjs` | A short 3D run starts, draws and raises no error |
@@ -47,6 +48,12 @@ node tests/suites/vows/test.cjs # one suite directly
 
 The save tests (`saves/`) and the comparison with the Godot port (`parity/`, `sim/`) are described in their own
 folders. Frame-time tools that depend on the PC are in `perf/` and are not run by `all.cjs`.
+
+## On a pull request
+
+`.github/workflows/checks.yml` runs the part that needs no browser on every pull request: the game scripts parse,
+`golden`, `progression`, `arsenal` and `ver`. It takes a few minutes, publishes nothing and does not hold up the
+deploy. The suites that need a browser are still run by hand with `node tests/all.cjs` before a push to `main`.
 
 ## Where things go
 

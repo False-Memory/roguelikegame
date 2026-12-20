@@ -33,7 +33,7 @@ as well. **The owner is not a programmer.**
   `docs/reviews/2026-12-19-cloud-saves-models-deploy.md`. On 19 December they added hero portraits as pictures
   (`assets/heroes/portraits/`) and made the Ascent gift card show the blessing it rolled; the lead read both
   changes and found no problem.
-- **The game's tests are in the repository:** `node tests/all.cjs` (19 suites, about 18 minutes), described in
+- **The game's tests are in the repository:** `node tests/all.cjs` (20 suites, about 18 minutes), described in
   `tests/README.md`.
 - **A port to Godot 4.8 (GDScript) is decided.** The owner's words: "focus on porting over the existing content
   into godot and make sure the godot version's fundamental game play matches the current build, and we can

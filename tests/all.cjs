@@ -11,6 +11,7 @@ const S = (...p) => path.join(__dirname, ...p)
 const suites = [
   ['progression', S('suites/progression/selftest.cjs'), [], /ALL \d+ CHECKS PASSED/],
   ['arsenal', S('suites/arsenal/test.cjs'), [], /ALL PASSED|ALL .*PASSED/i],
+  ['golden', S('parity/check.cjs'), [], /GOLDEN CHECK PASSED/],
   ['hud', S('suites/hud/test.cjs'), ['real'], /ALL OK/i],
   ['flows', S('suites/flows/flows.cjs'), [], /ALL FLOW CHECKS PASSED/],
   ['quick3d', S('suites/quick3d/quick.cjs'), [], /errors \[\]/],
