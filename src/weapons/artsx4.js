@@ -56,7 +56,7 @@ function ax4Trample(e){
  if(!artCooled(e,T.key,T.cd))return
  T.n++
  artDeal(e,T.dmg,T.src)
- if(e.hp>0){knock(e,p.x-T.hx*40,p.y-T.hy*40,T.push);e.stun=Math.max(e.stun||0,T.stun)}
+ if(e.hp>0){knock(e,p.x-T.hx*40,p.y-T.hy*40,T.push);foeAfflict(e,'stun',T.stun)}
  if(T.n<=8&&artVisible(e.x,e.y,40))artVfx({look:'ramhit',x:e.x,y:e.y,a:Math.atan2(T.hy,T.hx),life:.25,color:T.col})
 }
 function ax4TrampleAll(w,R,dmg,src,cd,stun,col){
@@ -93,7 +93,7 @@ function ax4Parry(w,lv,dt,awake){
  }
  if(w.up&&!p.ward)p.ward=true   // also during immunity: under constant contact p.inv is never 0 when kits run
 }
-function ax4ParryHit(e){e.stun=Math.max(e.stun||0,.5);knock(e,p.x,p.y,90)}
+function ax4ParryHit(e){foeAfflict(e,'stun',.5);knock(e,p.x,p.y,90)}
 function ax4ParryHitAw(e){ax4ParryHit(e);artRoarHit(e)}
 function ax4Riposte(w){
  const lv=p.weapons.parry,awake=!!p.awake.parry
@@ -142,8 +142,8 @@ function ax4DashCut(dmg,src){
  artEachInLine(p.x,p.y,Math.atan2(p.dy??0,p.dx??1),150,28,ax4Cut)
  return ax4T.n
 }
-function ax4Stun7(e){e.stun=Math.max(e.stun||0,.7);artRoarHit(e)}
-function ax4Stun8(e){e.stun=Math.max(e.stun||0,.8);artRoarHit(e)}
+function ax4Stun7(e){foeAfflict(e,'stun',.7);artRoarHit(e)}
+function ax4Stun8(e){foeAfflict(e,'stun',.8);artRoarHit(e)}
 
 // ---- gallop · Nine Rings Open the Road (ringdao + ram) ----
 function ax4Gallop(w,dt){

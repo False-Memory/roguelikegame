@@ -78,6 +78,14 @@ This also removes the single-hero assumption: an enemy missile looks for "a hero
 hero-specific ones live in `e.fx` (`lit`, `pin`, `open`, `vuln`, `th`, `ind`, `psn`, `burnT`, `vip`...), and burn,
 poison and frost are paid out by their own code in `artTick`. **Core part:** one status list per foe with
 `{kind, time left, strength, source}`.
+**Status, 20 December 2026: first step done.** `src/shared/stats.js` lists every foe status in one place
+(`foeStatusKinds`). Stun and slow are applied with `foeAfflict` (the longer one wins, as before) and asked with
+`foeHas`, from about 40 places that wrote them by hand, and counted down by `foeStatusTick`. No number moved (the
+42 recorded fights are identical). Still to do: keep all statuses in one store with one countdown. That moves the
+moment stun and slow count down within a frame, so it shifts fights slightly and waits for the owner's approval.
+**Found on the way, a rule that asks the screen:** foes farther than `hypot(W, H) * 0.8 + 160` from the hero vanish
+(`runMoveFoes`, game.js), so a bigger window keeps more foes alive. The Godot build should use a fixed distance;
+changing it here shifts fights, so it is put to the owner first.
 
 **D5. Timed things in a fight: several clocks.** Master arrival (`run.bossAt`), the stage-event timeline (each
 event with its own clock), storms and the desert gust (own timers), Ascent floors, delayed strikes

@@ -484,9 +484,9 @@ function runMoveFoes(dt){
   if(d>far&&!e.boss&&!e.elite&&!e.ev){runVanish(e);continue}
   e.hit-=dt
   // Bosses ignore stun and knockback and shake off slows twice as fast.
-  if(e.boss){e.stun=0;e.kx=e.ky=0;e.slow-=dt}
-  e.slow-=dt;e.stun-=dt
-  const pace=e.stun>0?0:(e.slow>0?.65:1)*(e.boss?1:frenzy)
+  if(e.boss)e.kx=e.ky=0
+  foeStatusTick(e,dt)
+  const pace=foeHas(e,'stun')?0:(foeHas(e,'slow')?.65:1)*(e.boss?1:frenzy)
   runAi[runKinds[e.kind].ai](e,d,dt,pace)
   if(e.kx||e.ky){
    e.x+=e.kx*dt;e.y+=e.ky*dt
@@ -495,7 +495,7 @@ function runMoveFoes(dt){
   }
   if(runKinds[e.kind].solid)runSeparate(e)
   const touch=e.duel?.phase==='dash'?26:e.dmg
-  if(touch&&e.stun<=0&&dist(e,p)<e.r+14)hurt(touch*(e.boss?runTune.bossDmg:runTune.foeDmg))
+  if(touch&&!foeHas(e,'stun')&&dist(e,p)<e.r+14)hurt(touch*(e.boss?runTune.bossDmg:runTune.foeDmg))
  }
  runSep.on=false
 }
@@ -1476,7 +1476,7 @@ function runDrawFoe(e){
   c.fillStyle='#c9d6e8';c.fillRect(size*.2,-size*.27,size*.04,size*.44)
  }
  c.restore()
- if(e.stun>0)for(let j=0;j<3;j++)circle(e.x+Math.cos(time*6+j*2.1)*14,e.y-size*.55+Math.sin(time*6+j*2.1)*4,3,'#fff1a0')
+ if(foeHas(e,'stun'))for(let j=0;j<3;j++)circle(e.x+Math.cos(time*6+j*2.1)*14,e.y-size*.55+Math.sin(time*6+j*2.1)*4,3,'#fff1a0')
  if(!e.boss&&(e.hp<e.max||e.elite)){
   const w=e.elite?70:40
   runBar(e.x,e.y-size*.65,w,e.hp/e.max,e.kind==='rival'?'#ff7a6a':e.elite?'#ffc65a':'#ff8a64')
