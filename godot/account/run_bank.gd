@@ -69,7 +69,13 @@ static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 		"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run),
 		"jade": f.jade, "stones": float(f.stones), "loot": f.loot.duplicate(true), "level": float(h.level),
 		"awakens": float(h.armory.awake.size()), "unions": float(h.armory.fused.size()), "seen": Array(f.seen)}
-	return fill(run, st)
+	fill(run, st)
+	# What game.js reads from p at the run's end comes from the hero's stats as the run left them (the Golden Carp
+	# raises jade_find during the run). The Golden Toad (uniques) is gear and does not change in a run.
+	run["jade_find"] = h.stats.get_stat("jade_find")
+	var hxm: float = h.stats.get_stat("hero_xp_mul")
+	run["hero_xp_mul"] = hxm if AccountNum.truthy(hxm) else 1.0
+	return run
 
 
 ## Adds what the bank reads from the run's start (start()) to a run summary: jade_find, hero_xp_mul, toad,

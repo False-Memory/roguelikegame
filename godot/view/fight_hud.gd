@@ -273,8 +273,8 @@ func _build_pause() -> void:
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
 	_button(row, "Resume (Esc)").pressed.connect(func() -> void: resume_clicked.emit())
-	_button(row, "Restart (R)").pressed.connect(func() -> void: restart_clicked.emit())
-	_button(row, "Menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
+	_button(row, "End run and bank, then restart (R)").pressed.connect(func() -> void: restart_clicked.emit())
+	_button(row, "End run and bank, then menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
 
 
 func _build_result() -> void:

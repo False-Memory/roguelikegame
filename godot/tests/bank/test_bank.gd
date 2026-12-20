@@ -133,14 +133,16 @@ func test_c_save_store() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var ctx: AccountCtx = AccountCtx.new(RngStream.new(77), "2026-12-20", 1766200000000.0)
 	var path: String = dir.path_join(SaveStore.FILE)
-	# No save yet: a fresh account; the first write keeps no .v0 (nothing was there) and stamps the save.
+	var meta_v: String = JsNum.num_text(AccountContent.shared().meta_v)
+	# No save yet: a fresh account, nothing stored, and the first write stamps the save.
 	var s: SaveStore = SaveStore.new(dir)
 	var acc: Dictionary = s.load_account(ctx)
 	eq(s.status, "fresh", "an empty folder: a fresh account")
 	ok(not s.stored, "nothing was stored")
+	eq((acc["arsenal"] as Dictionary)["keep"], [], "a new player keeps no arts")
+	eq(s.notice(), "", "nothing to tell")
 	ok(s.write(acc, ctx), "the first write")
 	ok(FileAccess.file_exists(path), "account.json written")
-	ok(not FileAccess.file_exists(path + ".v0"), "no .v0 when there was no save")
 	ok(not FileAccess.file_exists(path + ".tmp"), "no temp file left")
 	var sav: Dictionary = acc["sav"]
 	var id: String = sav["id"]
@@ -150,46 +152,117 @@ func test_c_save_store() -> void:
 	eq(AccountNum.f(sav["at"]), 1766200000000.0, "the time stamp from the context")
 	var text1: String = FileAccess.get_file_as_string(path)
 	eq(text1, JsJson.write(acc), "the file is the account's JSON text")
-	# Read again: the same account; a second session keeps the file as it was once, as .v0, before its first write.
+	# Read again: the same account; no old-version copy for a save of this version.
 	var s2: SaveStore = SaveStore.new(dir)
 	var acc2: Dictionary = s2.load_account(ctx)
 	eq(s2.status, "ok", "the save reads back")
 	ok(s2.stored, "a save was stored")
 	eq(JsJson.write(acc2), text1, "the account reads back unchanged")
-	acc2["jade"] = AccountNum.f(acc2["jade"]) + 5.0
 	ok(s2.write(acc2, ctx, 2), "a write of two stamps")
-	eq(FileAccess.get_file_as_string(path + ".v0"), text1, "the save before the first write kept as .v0")
 	eq(AccountNum.f((acc2["sav"] as Dictionary)["n"]), 3.0, "two more stamps")
 	eq((acc2["sav"] as Dictionary)["id"], id, "the lineage id stays")
-	acc2["jade"] = AccountNum.f(acc2["jade"]) + 5.0
-	ok(s2.write(acc2, ctx), "a later write")
-	eq(FileAccess.get_file_as_string(path + ".v0"), text1, ".v0 is kept once and never replaced")
-	# A save from a newer version: copied aside byte for byte before anything; a fresh account is played.
-	var newer: String = text1.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
-	ok(newer != text1, "a newer save made")
-	_put(path, newer)
+	eq(DirAccess.get_files_at(dir).size(), 1, "only account.json in the folder")
+	# An old save (no version field, so version 0, with the old ranks field): kept once as account.json.v0 at load, written back at once
+	# after its upgrade (metaLoad), and the copy is never replaced.
+	var old: String = _text("in/old-v1.json")
+	ok(old.contains("\"ranks\"") and not old.contains("\"v\""), "the oldest fixture: no version, the old ranks field")
+	_put(path, old)
 	var s3: SaveStore = SaveStore.new(dir)
 	var acc3: Dictionary = s3.load_account(ctx)
-	eq(s3.status, "newer", "read as newer")
-	eq(s3.aside_path, path + ".newer-1", "copied aside")
-	eq(FileAccess.get_file_as_string(s3.aside_path), newer, "the copy holds the newer save")
-	eq(AccountNum.f(acc3["jade"]), AccountNum.f(SaveClean.new().fresh()["jade"]), "a fresh account is played")
-	ok(s3.write(acc3, ctx), "the fresh account is written once the copy is safe")
-	eq(FileAccess.get_file_as_string(s3.aside_path), newer, "the copy stays")
-	# An unreadable save: the same, under .unreadable-1.
-	_put(path, "{not json")
+	eq(s3.status, "ok", "the old save reads")
+	eq(FileAccess.get_file_as_string(path + ".v0"), old, "kept as .v0 before its upgrade")
+	ok(FileAccess.get_file_as_string(path) != old, "the upgraded save is written back at once")
+	ok(AccountNum.f((acc3["sav"] as Dictionary)["n"]) >= 1.0, "that write is stamped")
+	_put(path, old.replace("\"jade\":", "\"jade\": "))
+	SaveStore.new(dir).load_account(ctx)
+	eq(FileAccess.get_file_as_string(path + ".v0"), old, "the .v0 copy is written once and never replaced")
+	# A save from a newer version: played as read, never written, and the menu is told.
+	var newer: String = text1.replace("\"v\":%s," % meta_v, "\"v\":999,")
+	ok(newer != text1, "a newer save made")
+	_put(path, newer)
 	var s4: SaveStore = SaveStore.new(dir)
-	s4.load_account(ctx)
-	eq(s4.status, "unreadable", "read as unreadable")
-	eq(FileAccess.get_file_as_string(path + ".unreadable-1"), "{not json", "the unreadable text kept")
-	# A read-only store writes nothing.
-	var before: String = FileAccess.get_file_as_string(path)
-	var s5: SaveStore = SaveStore.new(dir, true)
+	var acc4: Dictionary = s4.load_account(ctx)
+	eq(s4.status, "newer", "read as newer")
+	ok(s4.stored, "a newer save is stored")
+	eq((acc4["sav"] as Dictionary)["id"], id, "the newer save is played as read")
+	ok(not s4.writable, "the store holds every write")
+	ok(s4.notice().contains("newer version"), "the menu is told the session is not saved")
+	ok(not s4.write(acc4, ctx), "a write is refused")
+	eq(FileAccess.get_file_as_string(path), newer, "the newer save is untouched")
+	# An unreadable save: set aside as account.json.unreadable, a fresh account played and saved. It counts as stored
+	# (artArsKeep sees the damaged text in the key), but a fresh account's arsenal record already holds an empty
+	# list of kept arts (metaFresh), so none are kept, in the JavaScript game too.
+	_put(path, "{not json")
+	var s5: SaveStore = SaveStore.new(dir)
 	var acc5: Dictionary = s5.load_account(ctx)
-	ok(not s5.write(acc5, ctx), "a read-only store does not write")
-	eq(FileAccess.get_file_as_string(path), before, "the file is untouched")
+	eq(s5.status, "unreadable", "read as unreadable")
+	ok(s5.stored, "a damaged save counts as stored")
+	eq((acc5["arsenal"] as Dictionary)["keep"], [], "no arts kept: a fresh account says so itself")
+	eq(FileAccess.get_file_as_string(path + ".unreadable"), "{not json", "the unreadable text set aside")
+	ok(s5.write(acc5, ctx), "the fresh account is saved once the text is safe")
+	# Another unreadable text: the copy aside is not replaced, and nothing is written this session.
+	_put(path, "{other")
+	var s6: SaveStore = SaveStore.new(dir)
+	s6.load_account(ctx)
+	ok(not s6.writable and s6.notice() != "", "a second unreadable text is held, and the menu is told")
+	eq(FileAccess.get_file_as_string(path + ".unreadable"), "{not json", "the first copy aside stays")
+	eq(FileAccess.get_file_as_string(path), "{other", "the second one stays in place")
+	# A read-only store writes nothing.
+	_put(path, text1)
+	var s7: SaveStore = SaveStore.new(dir, true)
+	var acc7: Dictionary = s7.load_account(ctx)
+	ok(not s7.write(acc7, ctx), "a read-only store does not write")
+	eq(FileAccess.get_file_as_string(path), text1, "the file is untouched")
 	_clear(dir)
 	ok(not DirAccess.dir_exists_absolute(dir), "the test folder is removed")
+
+
+## The run summary of a real fight, field by field, and the Golden Carp's Jade read at the run's end.
+func test_e_run_summary() -> void:
+	var acc: Dictionary = SaveClean.new().fresh()
+	AccountArsenal.keep(acc, false)
+	var st: Dictionary = RunBank.start(acc, 0)
+	var f: Fight = Fight.new(5, 0, 0, HeroBuild.fight_mods(st["p"] as Dictionary), [], 0, 1)
+	for i: int in 600:
+		f.step()
+		while not f.heroes[0].choices.is_empty() or not f.heroes[0].hand.is_empty():
+			if f.heroes[0].hand.is_empty():
+				f.next_choice(0)
+			if not f.heroes[0].hand.is_empty():
+				f.pick(0, 0)
+	var h: FightHero = f.heroes[0]
+	var run: Dictionary = RunBank.summary(f, 0, st)
+	eq(run["hero"], 0, "hero")
+	eq(run["stage"], f.stage_index, "stage")
+	eq(run["peril"], f.peril, "peril")
+	eq(run["won"], f.result == "won", "won")
+	eq(run["time"], f.time(), "time")
+	eq(run["kills"], float(f.kills), "kills")
+	ok(f.kills > 0, "the hero killed something in 10 s")
+	eq(run["elites"], float(f.elites), "elites")
+	eq(run["events"], float(f.events_run), "events")
+	eq(run["jade"], f.jade, "jade")
+	eq(run["stones"], float(f.stones), "stones")
+	eq(run["loot"], f.loot, "loot")
+	eq(run["level"], float(h.level), "level")
+	eq(run["awakens"], float(h.armory.awake.size()), "awakens")
+	eq(run["unions"], float(h.armory.fused.size()), "unions")
+	eq(run["seen"], Array(f.seen), "seen")
+	eq(run["jade_find"], 0.0, "no Jade find on a fresh account")
+	eq(run["hero_xp_mul"], 1.0, "hero XP factor")
+	eq(run["toad"], false, "no Golden Toad")
+	eq(run["rank_start"], 0, "rank at the start")
+	eq(run["tune"], st["tune"], "tunes")
+	# The Golden Carp taken during the run: +30% Jade. 500 Jade on the first stage at Tribulation 0 banks 650.
+	ok(StageEvents.bless(f, h, "carp"), "the carp blessing")
+	var carp: Dictionary = RunBank.summary(f, 0, st)
+	eq(carp["jade_find"], 0.3, "the carp's Jade find is read at the end")
+	carp["jade"] = 500.0
+	carp["stage"] = 0
+	carp["peril"] = 0
+	carp["won"] = false
+	var r: AccountActions.Result = RunBank.bank(acc, AccountCtx.new(RngStream.new(3), "2026-12-20"), carp)
+	eq((r.value as Dictionary)["jade"], 650.0, "500 Jade with the carp banks 650")
 
 
 func _put(path: String, text: String) -> void:

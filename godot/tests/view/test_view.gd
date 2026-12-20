@@ -126,6 +126,42 @@ func test_bank_after_a_run() -> void:
 	_done(m)
 
 
+## Leaving a run from the pause (M, or R to restart) banks it as a loss first, as the JavaScript game's "End run and
+## bank rewards" does.
+func test_leaving_a_run_banks_it() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 61)
+	for i: int in 600:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+	ok(m.fight.kills > 0, "the hero fought")
+	_key(m, KEY_ESCAPE)
+	eq(m.state, GameMain.State.PAUSED, "paused")
+	var kills: int = m.fight.kills
+	_key(m, KEY_M)
+	eq(m.state, GameMain.State.MENU, "M leaves to the menu")
+	ok(not m.banked.is_empty(), "the run is banked")
+	eq(m.banked["won"], false, "as a loss")
+	var totals: Dictionary = m.account["totals"]
+	eq(AccountNum.f(totals["runs"]), 1.0, "the account has the run")
+	eq(AccountNum.f(totals["kills"]), float(kills), "and its kills")
+	m.start_fight(0, 0, 0, 62)
+	for i: int in 120:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+	_key(m, KEY_ESCAPE)
+	_key(m, KEY_R)
+	eq(m.state, GameMain.State.RUNNING, "R restarts")
+	eq(AccountNum.f((m.account["totals"] as Dictionary)["runs"]), 2.0, "the restarted run was banked first")
+	_key(m, KEY_ESCAPE)
+	_key(m, KEY_M)
+	_key(m, KEY_M)
+	eq(AccountNum.f((m.account["totals"] as Dictionary)["runs"]), 3.0, "a run is banked once, not again from the menu")
+	_done(m)
+
+
 func test_menu_keys_start_a_fight() -> void:
 	var m: GameMain = _main(_adept())
 	eq(m.state, GameMain.State.MENU, "starts in the menu")

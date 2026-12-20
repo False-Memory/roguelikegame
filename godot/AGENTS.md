@@ -103,7 +103,7 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   `FightDriver` (60 steps a second of real time, stops while a hand is out, keeps every step's events),
   `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `StartMenu` (locks from the account),
   `TestAccount` (the menu's roster from `data/account/roster.json`, and a save named with `-- --account=<path>`,
-  only read, never written). `GameMain._ready` opens the save in `user://` (`SaveStore`), banks every finished run
+  only read, never written). `GameMain._ready` opens the save in `user://` (`SaveStore`), banks every run when it ends or is left (as a loss)
   (`RunBank`) and writes it; `--account=` and `--smoke` write nothing. The view reads the fight and calls only its
   input and choice API; `GameMain` sets the account's side once when it makes a fight (`start_ward`,
   `account_arts`), before the first step.

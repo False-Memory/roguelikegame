@@ -32,6 +32,8 @@ var account_rng: RngStream = null
 ## The account's side of the running fight (RunBank.start), and what the last run banked (RunBank.bank's value).
 var run_start: Dictionary = {}
 var banked: Dictionary = {}
+## Whether the fight on screen is a run not banked yet (every way out of it banks it: _show_result, or end_run).
+var run_open: bool = false
 ## The choice being answered (Fight.next_choice), and whether the next card chosen is banished.
 var choice: Dictionary = {}
 var banishing: bool = false
@@ -67,6 +69,8 @@ func setup() -> void:
 	add_child(hud)
 	menu = StartMenu.new()
 	menu.set_account(account)
+	if store != null:
+		menu.set_notice(store.notice())
 	add_child(menu)
 	menu.start_pressed.connect(func() -> void: start_fight(menu.hero, menu.stage, menu.peril))
 	hud.card_clicked.connect(choose)
@@ -110,6 +114,7 @@ func account_ctx() -> AccountCtx:
 
 
 func show_menu() -> void:
+	end_run()
 	state = State.MENU
 	fight = null
 	driver = null
@@ -122,6 +127,7 @@ func show_menu() -> void:
 
 ## A new fight. seed_in below 0: a seed from the clock.
 func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
+	end_run()
 	hero_i = hero
 	stage_i = stage
 	peril_n = peril
@@ -130,6 +136,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	# and the Ascent's blessings are not applied yet: they come with the slices that port them.
 	run_start = RunBank.start(account, hero)
 	banked = {}
+	run_open = true
 	var built: Dictionary = run_start["p"]
 	var start_with: PackedStringArray = built["startWith"]
 	fight = Fight.new(fight_seed, stage, peril, HeroBuild.fight_mods(built) + extra_mods,
@@ -356,7 +363,15 @@ func _show_result() -> void:
 
 
 ## The run into the account (RunBank.bank), then the save written when there is a store.
+## Ends a run that is still going as the pause menu's "End run and bank rewards" does in the JavaScript game
+## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open.
+func end_run() -> void:
+	if run_open and fight != null:
+		_bank()
+
+
 func _bank() -> void:
+	run_open = false
 	var ctx: AccountCtx = account_ctx()
 	var r: AccountActions.Result = RunBank.bank(account, ctx, RunBank.summary(fight, hero_i, run_start))
 	account = r.account

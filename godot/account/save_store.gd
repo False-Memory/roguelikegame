@@ -4,11 +4,17 @@ extends RefCounted
 ## account.json, in a folder (user:// by default, which project.godot names SwornToTheEnd; never rename it).
 ## This is the only account code that touches files; the account's rules never do.
 ##
-## How a save is kept safe:
-##   - A save read as "newer" (from a later version) or "unreadable" is never written over in place: its text is
-##     first copied aside (account.json.newer-1, account.json.unreadable-1, ...), the copy is read back and compared,
-##     and only then is a fresh account played. If the copy cannot be made, nothing is written this session.
-##   - Before the first write ever, the file as it was is copied once to account.json.v0 (kept for good).
+## How a save is kept safe (meta.js metaLoad and metaWrite, with a file in place of localStorage):
+##   - A save read as "newer" (from a later version) is played as read and never written: the store is not
+##     writable for the session (meta.js hold "newer"), and notice() says so for the menu.
+##   - A save that is not a JSON object ("unreadable") is set aside as account.json.unreadable (read back and
+##     compared) before a fresh account is played and saved. The JavaScript game overwrites its set-aside copy; here
+##     an existing account.json.unreadable with other bytes is never overwritten: the session is then not saved
+##     (notice() says so) until the player moves that file.
+##   - A save of an older version is kept once per version as account.json.v<n> (meta.js metaKeepOld) before
+##     anything is written; if that copy fails, nothing is written this session.
+##   - A save that still has the old "ranks" field is written back at once after its upgrade (metaLoad), so the
+##     refund is banked exactly once.
 ##   - Each write goes to account.json.tmp first and is then renamed over account.json, so a crash mid-write
 ##     leaves the old file or the new one, never half of one.
 ##   - Each write stamps the save as saves.js savOnWrite does: a lineage id when it has none (ten base-36 digits of
@@ -19,15 +25,18 @@ const FILE: String = "account.json"
 
 ## The folder the save lives in.
 var folder: String = "user://"
-## Whether writes are allowed at all (false on the web, when a bad save could not be copied aside, or when the
-## caller asked for a read-only store).
+## Whether writes are allowed at all (false on the web, under a hold, or when the caller asked for a read-only
+## store).
 var writable: bool = true
 ## What load() found: "fresh", "ok", "newer", "unreadable" (SaveClean.Read.status).
 var status: String = ""
 ## Whether a save was in the folder when it was loaded (arts.js artArsKeep reads it).
 var stored: bool = false
-## Where a newer or unreadable save was copied, when it was.
+## Where an unreadable save was set aside.
 var aside_path: String = ""
+## Why nothing is written this session: "" (writes allowed, or read-only on purpose), "newer", "unreadable",
+## "unopened", "keep-old".
+var held: String = ""
 ## What the store said while loading or writing (printed by the test build).
 var notes: PackedStringArray = PackedStringArray()
 
@@ -49,24 +58,41 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	if FileAccess.file_exists(path()):
 		text = FileAccess.get_file_as_string(path())
 		if text == "" and FileAccess.get_open_error() != OK:
-			# A file that is there but cannot be read is treated as unreadable: it is never written over.
+			# A file that is there but cannot be read: never written over.
 			notes.append("the save could not be opened: nothing is written this session")
+			held = "unopened"
 			writable = false
+	# arts.js artArsKeep: a save is stored when the key holds any text, a damaged one included.
 	stored = text != ""
 	var r: SaveClean.Read = SaveClean.new().read(text)
 	status = r.status
 	var acc: Dictionary = r.account
-	if status == "newer" or status == "unreadable":
-		aside_path = _copy_aside(FileAccess.get_file_as_bytes(path()), status)
-		if aside_path == "":
-			writable = false
-			notes.append("the %s save could not be copied aside: it is kept and nothing is written" % status)
-			if status == "unreadable":
-				acc = SaveClean.new().fresh()
-		else:
-			notes.append("the %s save was copied to %s; a fresh account is played" % [status, aside_path])
-			acc = SaveClean.new().fresh()
-		stored = false
+	var migrated: bool = false
+	match status:
+		"unreadable":
+			aside_path = path() + ".unreadable"
+			if not _set_aside(FileAccess.get_file_as_bytes(path()), aside_path):
+				_hold("unreadable")
+				notes.append("the unreadable save could not be set aside as %s: nothing is written this session"
+						% aside_path)
+			else:
+				notes.append("the unreadable save was set aside as %s; a fresh account is played" % aside_path)
+		"newer":
+			_hold("newer")
+			notes.append("the save is from a newer version (%s): it is played and never written" %
+					JsNum.num_text(r.version))
+		"ok":
+			var c: AccountContent = AccountContent.shared()
+			if r.version < c.meta_v:
+				var old_path: String = "%s.v%s" % [path(), JsNum.num_text(r.version)]
+				if not FileAccess.file_exists(old_path) and not _set_aside(FileAccess.get_file_as_bytes(path()), old_path):
+					_hold("keep-old")
+					notes.append("the version %s save could not be kept as %s: nothing is written this session"
+							% [JsNum.num_text(r.version), old_path])
+			var parsed: JsJson.Parsed = JsJson.parse(text)
+			migrated = parsed.ok and (parsed.value as Dictionary).has("ranks")
+	if migrated:
+		write(acc, ctx)
 	ctx.stored = stored
 	AccountArsenal.keep(acc, stored)
 	var settled: AccountActions.Result = AccountActions.rank_settle(acc, ctx, 0)
@@ -74,6 +100,25 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	if settled.writes > 0:
 		write(acc, ctx, settled.writes)
 	return acc
+
+
+## Why the session is not saved, for the menu ("" when it is, or when the store was made read-only on purpose).
+func notice() -> String:
+	match held:
+		"newer":
+			return "This save is from a newer version of the game: it is played as it is, and progress in this session is not saved."
+		"unreadable":
+			return "The save could not be read and could not be set aside (%s is already there): progress in this session is not saved. Move that file away to save again." % aside_path.get_file()
+		"unopened":
+			return "The save could not be opened: progress in this session is not saved."
+		"keep-old":
+			return "The old save could not be copied before its upgrade: progress in this session is not saved."
+	return ""
+
+
+func _hold(why: String) -> void:
+	held = why
+	writable = false
 
 
 ## Writes the account (stamped `times` times, as the JavaScript game saves that many times in a row; the stamps go
@@ -86,9 +131,6 @@ func write(acc: Dictionary, ctx: AccountCtx, times: int = 1) -> bool:
 	var text: String = JsJson.write(acc)
 	if text == "":
 		notes.append("the account could not be written as JSON: not saved")
-		return false
-	if not _keep_v0():
-		notes.append("the first save could not be kept as %s.v0: not saved" % FILE)
 		return false
 	var tmp: String = path() + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
@@ -119,22 +161,12 @@ static func stamp(acc: Dictionary, ctx: AccountCtx) -> void:
 	sav["at"] = ctx.now_ms
 
 
-## The file as it was before this code first wrote it, kept once as account.json.v0.
-func _keep_v0() -> bool:
-	var v0: String = path() + ".v0"
-	if FileAccess.file_exists(v0) or not FileAccess.file_exists(path()):
-		return true
-	return _copy_bytes(FileAccess.get_file_as_bytes(path()), v0)
-
-
-## Copies the file's bytes to the first free account.json.<what>-<n>, and checks the copy. Returns its path, or ""
-## on failure.
-func _copy_aside(bytes: PackedByteArray, what: String) -> String:
-	var n: int = 1
-	while FileAccess.file_exists("%s.%s-%d" % [path(), what, n]):
-		n += 1
-	var to: String = "%s.%s-%d" % [path(), what, n]
-	return to if _copy_bytes(bytes, to) else ""
+## Copies bytes to `to` (an existing file there with the same bytes counts as done; one with other bytes is never
+## overwritten), and reads the copy back.
+func _set_aside(bytes: PackedByteArray, to: String) -> bool:
+	if FileAccess.file_exists(to):
+		return FileAccess.get_file_as_bytes(to) == bytes
+	return _copy_bytes(bytes, to)
 
 
 func _copy_bytes(bytes: PackedByteArray, to: String) -> bool:

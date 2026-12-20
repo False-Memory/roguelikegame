@@ -21,6 +21,8 @@ var peril_buttons: Array[Button] = []
 var hero_info: Label
 var stage_info: Label
 var go_button: Button
+## Why progress is not being saved, when it is not (set_notice); hidden otherwise.
+var notice_label: Label
 ## The account the locks are read from (set_account), and what it opens.
 var account: Dictionary = {}
 var hero_open: Array[bool] = []
@@ -49,6 +51,10 @@ func _init() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sub: Label = _label(col, "Godot test build: the fight with plain shapes", 18)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice_label = _label(col, "", 18)
+	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice_label.modulate = Color(1.0, 0.55, 0.45)
+	notice_label.visible = false
 	_label(col, "Hero  (Left / Right)", 18)
 	var hr: HBoxContainer = _row(col)
 	for i: int in TestAccount.heroes().size():
@@ -101,6 +107,11 @@ func set_account(acc: Dictionary) -> void:
 		stage = 0
 	peril = mini(peril, peril_max[stage])
 	_refresh()
+
+
+func set_notice(text: String) -> void:
+	notice_label.text = text
+	notice_label.visible = text != ""
 
 
 func is_hero_open(i: int) -> bool:

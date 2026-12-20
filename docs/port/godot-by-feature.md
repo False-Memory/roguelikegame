@@ -165,14 +165,17 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    and compares every step and the final text of every account: all equal. It also checks 80 save files and W0/W1
    codes, valid and damaged, made in Node, and the store in a folder of its own that it removes.
    The test build now plays a real account: it reads `user://account.json` (the folder `SwornToTheEnd`), banks
-   each finished run into it and writes it; with `-- --account=<path>` it plays that file and writes nothing;
+   each finished run into it and writes it (leaving a run from the pause menu, to the menu or to a restart, banks
+   it as a loss first, as the JavaScript game's "End run and bank rewards" does); with `-- --account=<path>` it plays that file and writes nothing;
    `--smoke` and the tests use an account in memory and write nothing. A fight starts from buildHero with the rank
    perks (the ward from rank 15, the loot tune as a world change), the armory offers only the arts the account has
    unlocked and the manuals it has learned, and the menu locks heroes (they can be looked at but not started),
-   stages and Tribulations the account has not earned. The store: a save read as "newer" or "unreadable" is
-   copied aside (`account.json.newer-1`, `account.json.unreadable-1`, read back and compared) before a fresh
-   account is played and written; if the copy fails nothing is written that session. The file as it was before
-   the first write is kept once as `account.json.v0`. Every write goes to `account.json.tmp` and is renamed over
+   stages and Tribulations the account has not earned. The store follows meta.js metaLoad: a save read as "newer" is
+   played as read and never written (the menu says that progress in this session is not saved); an "unreadable"
+   one is set aside as `account.json.unreadable` (read back and compared) before a fresh account is played and
+   saved; a save of an older version n is kept once as `account.json.v<n>` (metaKeepOld) and, if it still has the
+   old `ranks` field, written back at once after its upgrade. If a copy cannot be made, nothing is written that
+   session and the menu says so. Every write goes to `account.json.tmp` and is renamed over
    the save. Each write is stamped as savOnWrite does (lineage id, counter, time). At load it runs the rank settle
    (and writes if it paid), as the JavaScript game does. **The web build writes nothing yet** (no IndexedDB or
    localStorage store in this slice): a web player's progress lasts until the page closes.
@@ -182,8 +185,10 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
    program at a time is assumed). The fight takes buildHero's foe health
    (`enemyHp`, as the hero stat `enemy_hp`, the first hero's, applied to every foe and to the master's base before
-   its raise) and its starting arts (`startWith`: the Jade Bell from rank 5). Still unused by the fight:
-   `uniques` (the Golden Toad is read by the bank), and `jadeFind` and `heroXpMul`, which the bank uses. Two differences found on review,
+   its raise) and its starting arts (`startWith`: the Jade Bell from rank 5). The fight carries `jadeFind` and
+   `heroXpMul` as the stats `jade_find` and `hero_xp_mul` (the Golden Carp raises `jade_find` during a run) and the
+   bank reads them from the hero's stats at the run's end, as game.js reads `p`; `uniques` is unused by the fight
+   (the bank reads the Golden Toad from the start, gear does not change in a run). Two differences found on review,
    both only for saves edited by hand: a `"__proto__"` key is kept as a plain key (the JavaScript game's
    `Object.assign` turns it into the object's prototype, so it disappears and its values can show through), and
    `JsJson` refuses a few texts the browser reads (a U+0000 or half a surrogate pair in a string, more than 100
@@ -217,16 +222,20 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   so item ids skip less; ids stay unique and rise as before. Against the same random values the results are equal
   (the suite `bank`).
 - Save import: Date.parse is ported for the ISO forms the game writes (a date, or a date and time with Z or an
-  offset); any other form of the file's `saved` reads as 0. It is read only when the account has no `sav.at`.
+  offset); any other form of the file's `saved` reads as 0, including a date and time with no zone, which
+  Date.parse reads in the player's local time (rules here read no clock or time zone). It is read only when the
+  account has no `sav.at`.
   A W1 code whose bytes are not a gzip stream is refused before decompression. Not tested: a gzip stream damaged past its
   header (the engine's decompression should fail and print an error line) and a code holding bytes that are not
   UTF-8 (the engine's decoder; the browser's TextDecoder puts U+FFFD in their place).
-- The save store copies a newer save aside and plays a fresh account; the JavaScript game plays a newer save as
-  read and holds every write. One program at a time is assumed (no "stale" hold).
+- The save store keeps an existing `account.json.unreadable` with other bytes instead of overwriting it as the
+  JavaScript game's set-aside key is; the session is then not saved until the player moves that file. One program
+  at a time is assumed (no "stale" hold).
 - The account's tier multiplier (meta.js tierMul, a `Math.log`) is read from a table the JavaScript engine wrote
   (`tier_mul` in `godot/data/account/account.json`, tiers 1 to 999), so it is bit for bit the browser's.
 - A fight in the test build starts from buildHero and the rank perks; Vows and the Ascent are not applied yet.
-  Leaving a run from the pause menu banks nothing (as in the JavaScript game, where only a win or a fall ends a run).
+  Closing the program during a run banks nothing, as closing the JavaScript game's page (only an Ascent climb is
+  banked on pagehide there; the Ascent is not ported yet).
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; venom and frost set
   `vuln` (Afflict.vuln); terrain's weapon racks (steel) tune the world's `hero_dmg`.
 - The weapons' shifts are listed at the top of `godot/fight/arms.gd`: no picture randomness (the staff sweep's picture draws one in the JavaScript
