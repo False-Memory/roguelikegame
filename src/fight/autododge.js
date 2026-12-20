@@ -41,10 +41,10 @@ function adSavePrefs(){
  }catch{}
 }
 
-// Only enabled for verified developer players (#1–10) online, or offline local dev builds without cloud auth.
+// Only enabled for verified developer players (#0–10) online, or offline local dev builds without cloud auth.
 function autoDodgeAllowed(){
  if(typeof cloud==='object'&&cloud.number!=null){
-  return Number.isInteger(cloud.number)&&cloud.number>=1&&cloud.number<=10
+  return Number.isInteger(cloud.number)&&cloud.number>=0&&cloud.number<=10
  }
  if(typeof location==='object'&&(location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
   return !(typeof cloud==='object'&&cloud.ready)

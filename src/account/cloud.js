@@ -11,7 +11,7 @@ const cloudOnlyKey='mistbound.cloud.only.v1'
 const cloudOrigStore=typeof metaStore==='object'?{get:metaStore.get,set:metaStore.set}:null
 
 function cloudTitle(){
- return cloud.number?'Player #'+String(cloud.number).padStart(6,'0'):'Cloud save'
+ return Number.isInteger(cloud.number)&&cloud.number>=0?'Player #'+String(cloud.number).padStart(6,'0'):'Cloud save'
 }
 function cloudPanel(){
  if(!cloud.ready&&!cloud.message)return ''
