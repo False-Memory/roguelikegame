@@ -13,6 +13,13 @@ var kinds: Dictionary = {}
 var stages: Array[StageRules] = []
 ## status kind -> "immune" | "double" | "normal" (what a master does with it)
 var status_on_master: Dictionary = {}
+## masters.json: one master per stage, the master's own numbers, the masters' moves, archers, rivals and shots.
+var masters: Array[Dictionary] = []
+var master: Dictionary = {}
+var moves: Dictionary = {}
+var archer: Dictionary = {}
+var rival: Dictionary = {}
+var shot: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -27,8 +34,15 @@ static func shared() -> FightData:
 	return _shared
 
 
+## How a kind moves (FoeKind.ai_id).
+enum Ai { CHASE, ARCHER, RIDER, WARDEN, THIEF, RIVAL, MASTER }
+const AI_NAMES: Dictionary = {"chase": Ai.CHASE, "archer": Ai.ARCHER, "rider": Ai.RIDER, "warden": Ai.WARDEN,
+	"thief": Ai.THIEF, "rival": Ai.RIVAL, "master": Ai.MASTER}
+
+
 class FoeKind:
 	var name: String
+	var ai_id: int
 	var hp: float
 	var r: float
 	var speed: float
@@ -104,6 +118,9 @@ func _load(dir: String) -> void:
 			k.dmg = _num(d, "dmg", name)
 			k.qi = _num(d, "qi", name)
 			k.ai = str(d.get("ai", "chase"))
+			if not AI_NAMES.has(k.ai):
+				errors.append("foes.json: " + name + " has an unknown ai " + k.ai)
+			k.ai_id = AI_NAMES.get(k.ai, Ai.CHASE)
 			k.solid = d.get("solid", false) == true
 			k.jade = d.get("jade", false) == true
 			k.fixed = d.get("fixed", false) == true
@@ -127,6 +144,17 @@ func _load(dir: String) -> void:
 			if st.mix.size() != 3:
 				errors.append("stages.json: " + st.name + " needs three mix numbers")
 			stages.append(st)
+	var ms: Variant = _read("masters.json")
+	if ms is Dictionary:
+		var md: Dictionary = ms
+		for v: Variant in md.get("masters", []):
+			var one: Dictionary = v
+			masters.append(one)
+		master = md.get("master", {})
+		moves = md.get("moves", {})
+		archer = md.get("archer", {})
+		rival = md.get("rival", {})
+		shot = md.get("shot", {})
 	var t: Variant = _read("statuses.json")
 	if t is Dictionary:
 		var td: Dictionary = t
@@ -139,6 +167,16 @@ func _num(d: Dictionary, key: String, owner: String) -> float:
 	var v: Variant = d.get(key)
 	if not (v is float):
 		errors.append(owner + ": " + key + " is not a number")
+		return NAN
+	var f: float = v
+	return f
+
+
+## A number from one of the masters.json groups (master, archer, rival, shot, or a move).
+static func num(group: Dictionary, key: String) -> float:
+	var v: Variant = group.get(key)
+	if not (v is float):
+		push_error("FightData: no number " + key)
 		return NAN
 	var f: float = v
 	return f

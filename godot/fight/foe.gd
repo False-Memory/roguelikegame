@@ -1,15 +1,19 @@
 class_name Foe
 extends RefCounted
-## One foe in a fight. Normal foes, elites, rivals and masters are all this, with different data (FoeKind).
+## One foe in a fight. Normal foes, elites, rivals, riders and masters are all this, with different data (FoeKind).
 
 var kind: FightData.FoeKind
 var elite: bool = false
 var boss: bool = false
+## Brought by an event or a master's move (riders): never culled, never vanishes for being far.
+var ev: bool = false
 var x: float = 0.0
 var y: float = 0.0
 var r: float = 0.0
 var hp: float = 0.0
 var max_hp: float = 0.0
+## Damage taken is multiplied by this (venom stacks and freezing raise it once weapons can inscribe them).
+var vuln: float = 1.0
 var speed: float = 0.0
 ## Contact damage.
 var dmg: float = 0.0
@@ -19,8 +23,38 @@ var gone: bool = false
 var statuses: StatusList
 ## Spawn number in this fight, for the view and for tests.
 var id: int = 0
+## Knockback velocity; fades.
+var kx: float = 0.0
+var ky: float = 0.0
+## Archer: seconds to the next arrow.
+var cd: float = 0.0
+## Rider: its lane's direction and the seconds it has left.
+var lane_dx: float = 0.0
+var lane_dy: float = 0.0
+var life: float = 0.0
+## Rival duel: phase (Duel), seconds left in it, and the locked dash direction.
+var phase: int = 0
+var phase_t: float = 0.0
+var aim_x: float = 0.0
+var aim_y: float = 0.0
+## Master: its stage entry in masters.json, the charge clock and direction, the cast clock, the wind-up.
+var spec: Dictionary = {}
+var charge: float = 0.0
+var charging: bool = false
+var cvx: float = 0.0
+var cvy: float = 0.0
+var cast: float = 0.0
+var wind: float = 0.0
+var wind_max: float = 0.0
+## Master move state: an aim angle, a point (blink target, whirl centre, fissure origin), lanes (5 numbers each).
+var move_a: float = 0.0
+var move_x: float = 0.0
+var move_y: float = 0.0
+var lanes: PackedFloat64Array = PackedFloat64Array()
+
+enum Duel { CHASE, AIM, DASH, REST }
 
 
 ## Ordinary: may be culled to make room or vanish when far away.
 func ordinary() -> bool:
-	return not boss and not elite
+	return not boss and not elite and not ev

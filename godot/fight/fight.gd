@@ -1,15 +1,15 @@
 class_name Fight
 extends RefCounted
 ## A whole fight with no screen, no input device and no clock of its own: the view calls step() 60 times a second,
-## passes what the players ask through set_move(), and reads heroes, foes and events. It never writes to the fight.
-## Randomness comes from one seeded stream (rng), time from the step count. Same seed and same inputs, same fight.
+## passes what the players ask through set_move() and dash(), and reads heroes, foes, attacks and events. It never
+## writes to the fight. Randomness comes from one seeded stream (rng), time from the step count. Same seed and same
+## inputs, same fight.
 ##
-## This first slice: heroes move, foes enter at the edge of the fight's fixed view (1280 x 720 world units, the same
-## on every screen), chase the nearest hero, push each other apart, hurt by touch; the spawn director sends
-## ordinary foes, elites and the master. Not yet: attacks and weapons, the foes' own ways of moving (archer,
-## rider, warden, thief, rival and the master's attacks all chase for now), drops, events, storms, terrain.
-## The numbers are in data/fight/; the JavaScript original is runDirector, spawn, runMoveFoes and hurt in
-## src/fight/game.js on main.
+## So far: heroes move and Wind Step; foes enter at the edge of the fight's fixed view (1280 x 720 world units, the
+## same on every screen), move in their kind's way (FoeAi), push each other apart and hurt by touch; archers and the
+## six masters attack through Attack; one damage call for heroes' hits (deal); the spawn director sends ordinary
+## foes, elites and the master. Not yet: weapons, drops, events, storms, terrain.
+## The numbers are in data/fight/; the JavaScript original is src/fight/game.js on main.
 
 var data: FightData
 var rng: RngStream
@@ -21,20 +21,26 @@ var steps: int = 0
 ## Seconds per step.
 var dt: float = 0.0
 var heroes: Array[FightHero] = []
+## Foes in the fight. A foe that died or left this step stays in the list (dead = true) until the step ends.
 var foes: Array[Foe] = []
+var attacks: Array[Attack] = []
 ## The stage's master once it has arrived, else null.
 var master: Foe = null
 ## Rules of this fight that modes and vows change through modifiers: foe_hp, foe_speed, foe_dmg, master_hp,
-## master_dmg, spawn_rate, elite_rate (all 1 at first) and hurt (what touch damage to a hero is multiplied by).
+## master_dmg, spawn_rate, elite_rate (all 1 at first) and hurt (what damage to a hero is multiplied by).
 var world: StatSheet
 var kills: int = 0
 var spawned: int = 0
+## Damage the heroes dealt, by source, and in all.
+var damage_by: Dictionary = {}
+var damage_total: float = 0.0
 ## "" while it goes on, then "won" or "lost".
 var result: String = ""
-## What happened in the last step, for the view and sound: {type, foe, hero, amount}. Cleared at each step.
+## What happened in the last step, for the view and sound: {type, foe, hero, amount, source}. Cleared at each step.
 var events: Array[Dictionary] = []
 
 var _hz: float = 60.0
+var _alive: int = 0
 var _spawn_in: float = 0.0
 var _next_elite: float = 0.0
 var _master_at: float = 0.0
@@ -43,7 +49,11 @@ var _cell: float = 64.0
 var _view_w: float = 0.0
 var _view_h: float = 0.0
 var _hero_r: float = 0.0
+var _knock_keep: float = 1.0
 var _cells: Dictionary = {}
+var _dps_ring: PackedFloat64Array = PackedFloat64Array()
+var _dps_n: int = 0
+var _dps_at: float = 0.0
 
 
 ## world_mods change the fight's own rules (see world) before anything reads them, as a vow or the Ascent would.
@@ -58,7 +68,9 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	_view_w = data.rule("view_w")
 	_view_h = data.rule("view_h")
 	_hero_r = data.hero.get("r", 14.0)
-	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0,
+	_knock_keep = DetMathV8.exp_v8(-data.rule("knock_fade") * dt)
+	_dps_ring.resize(32)
+	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0,
 		"spawn_rate": 1.0, "elite_rate": 1.0, "hurt": stage.dmg * _power(data.rule("peril_dmg"), peril)})
 	world.apply(world_mods, "start")
 	var h: FightHero = FightHero.new()
@@ -66,6 +78,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.stats.apply(hero_mods, "start")
 	h.hp = h.stats.get_stat("max")
 	h.lives = int(h.stats.get_stat("lives"))
+	h.charges = int(h.stats.get_stat("dash_charges"))
 	heroes.append(h)
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	_master_at = data.rule("run_length")
@@ -88,9 +101,34 @@ func time() -> float:
 	return float(steps) / _hz
 
 
+## Foes in the fight now (not counting those that died or left this step).
+func alive_count() -> int:
+	return _alive
+
+
 func set_move(hero_i: int, x: float, y: float) -> void:
 	heroes[hero_i].want_x = x
 	heroes[hero_i].want_y = y
+
+
+## Wind Step: a short burst the way the hero faces, with a moment of not being hurt. Safe moments never chain: a new
+## one needs dash_inv_gap seconds since the last. Returns false when no charge is ready.
+func dash(hero_i: int) -> bool:
+	var h: FightHero = heroes[hero_i]
+	if result != "" or not h.alive() or h.charges <= 0:
+		return false
+	var cd: float = maxf(data.rule("dash_inv_gap"), h.stats.get_stat("dash_cd"))
+	if h.charges >= int(h.stats.get_stat("dash_charges")):
+		h.cool = cd
+	h.charges -= 1
+	h.dash = data.rule("dash_secs")
+	var t: float = time()
+	var safe: float = data.rule("dash_inv")
+	if h.inv < safe and t - h.dash_inv_at >= data.rule("dash_inv_gap") - 1e-6:
+		h.inv = safe
+		h.dash_inv_at = t
+	_emit("dash", null, h)
+	return true
 
 
 func step() -> void:
@@ -99,12 +137,14 @@ func step() -> void:
 	events.clear()
 	steps += 1
 	var t: float = time()
+	_sample_dps(t)
 	_direct(t)
 	for h: FightHero in heroes:
 		_move_hero(h)
-	_move_foes()
+	_move_foes(t)
 	_separate()
 	_touch()
+	_step_attacks()
 	_sweep()
 	if master != null and master.dead and not master.gone:
 		result = "won"
@@ -114,26 +154,117 @@ func step() -> void:
 		_emit("lost")
 
 
-## Damage to a foe. Returns the health it really lost. (The one damage call grows here: crits, marks, sources.)
+# ---------- damage ----------
+
+## A hero's hit on a foe: the one damage call. Rolls a critical hit from the hero's crit chance (crit 1: always,
+## 0: never, -1: roll), multiplies by the hero's dmg_mul, rounds, records the damage by source, and kills at 0.
+## Returns the damage dealt.
+func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int = -1) -> float:
+	if e.dead or not (e.hp > 0.0) or not (n > 0.0):
+		return 0.0
+	var h: FightHero = heroes[hero_i]
+	var is_crit: bool = crit == 1
+	if crit < 0:
+		is_crit = rng.next() < minf(data.rule("crit_cap"), h.stats.get_stat("crit"))
+	var raw: float = n * h.stats.get_stat("dmg_mul") * (h.stats.get_stat("crit_dmg") if is_crit else 1.0) * e.vuln
+	var dmg: float = maxf(1.0, JsNum.math_round(raw * world.get_stat("hero_dmg")))
+	var dealt: float = minf(dmg, e.hp)
+	var before: float = damage_by.get(source, 0.0)
+	damage_by[source] = before + dealt
+	damage_total += dealt
+	e.hp -= dmg
+	_emit("hit", e, h, dmg, source)
+	if is_crit:
+		_emit("crit", e, h, dmg, source)
+	if e.hp <= 0.0:
+		_kill(e, source)
+	return dmg
+
+
+## Damage to a foe with nothing added (tests, scripted moments). Returns the health it really lost.
 func strike(e: Foe, amount: float, source: String = "other") -> float:
 	if e.dead or not (amount > 0.0):
 		return 0.0
 	var dealt: float = minf(amount, e.hp)
 	e.hp -= amount
 	if e.hp <= 0.0:
-		e.hp = 0.0
-		e.dead = true
-		kills += 1
-		_emit("kill", e, null, dealt, source)
+		_kill(e, source)
 	return dealt
 
+
+## Pushes a foe away from (from_x, from_y): force is about how far it slides. Masters do not move; elites half.
+func knock(e: Foe, from_x: float, from_y: float, force: float) -> void:
+	if e.boss or e.dead or not (force > 0.0):
+		return
+	var ax: float = e.x - from_x
+	var ay: float = e.y - from_y
+	var d: float = sqrt(ax * ax + ay * ay)
+	if d == 0.0:
+		d = 1.0
+	var v: float = force * data.rule("knock_fade") * (data.rule("knock_elite") if e.elite else 1.0)
+	var cap: float = data.rule("knock_max")
+	e.kx = clampf(e.kx + ax / d * v, -cap, cap)
+	e.ky = clampf(e.ky + ay / d * v, -cap, cap)
+
+
+## Damage to a hero: armour takes up to armor_cap percent off, then a moment of not being hurt. An extra life
+## brings a fallen hero back at half health and strikes the foes around.
+func hurt(h: FightHero, n: float, source: String = "") -> void:
+	if h.inv > 0.0 or not (n > 0.0) or not h.alive():
+		return
+	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
+	var amount: float = maxf(1.0, JsNum.math_round(n * world.get_stat("hurt") * (1.0 - armor / 100.0)))
+	h.hp = maxf(0.0, h.hp - amount)
+	h.inv = data.rule("hurt_inv")
+	_emit("hurt", null, h, amount, source)
+	if h.hp == 0.0 and h.lives > 0:
+		h.lives -= 1
+		h.hp = JsNum.math_round(h.stats.get_stat("max") * data.rule("revive_hp"))
+		h.inv = data.rule("revive_inv")
+		_emit("revive", null, h)
+		var reach: float = data.rule("revive_reach")
+		var hit_n: float = h.stats.get_stat("damage") * data.rule("revive_hit")
+		var hi: int = heroes.find(h)
+		for e: Foe in foes:
+			# Measured to the foe's edge, as foesWithin does in the JavaScript game.
+			if not e.dead and sqrt(_d2(e.x, e.y, h.x, h.y)) - e.r <= reach:
+				deal(e, hit_n, "revive", hi)
+
+
+## Hero damage a second over the last dps_secs seconds (the master's health is raised to match it).
+func dps30() -> float:
+	var t: float = time()
+	if _dps_n < 2:
+		return damage_total / t if t > 0.0 else 0.0
+	var span: int = mini(int(data.rule("dps_secs")), _dps_n - 1)
+	return (_dps_ring[(_dps_n - 1) % 32] - _dps_ring[(_dps_n - 1 - span) % 32]) / float(span)
+
+
+func _sample_dps(t: float) -> void:
+	if t >= _dps_at:
+		_dps_at = floorf(t) + 1.0
+		_dps_ring[_dps_n % 32] = damage_total
+		_dps_n += 1
+
+
+func _kill(e: Foe, source: String) -> void:
+	if e.dead:
+		return
+	e.dead = true
+	e.hp = minf(0.0, e.hp)
+	_alive -= 1
+	kills += 1
+	_emit("kill", e, null, 0.0, source)
+
+
+# ---------- foes in and out ----------
 
 ## Puts a foe in the fight. kind "" picks one the way the director does. Without at_x/at_y it enters just outside
 ## the fixed view around the first hero, along angle (random when NAN); near: just inside the view's edge.
 ## Returns null when the fight is full and nobody can be culled to make room.
 func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near: bool = false,
 		at_x: float = NAN, at_y: float = NAN) -> Foe:
-	if foes.size() >= int(data.rule("foe_cap")) and not _cull():
+	if _alive >= int(data.rule("foe_cap")) and not _cull():
 		return null
 	var t: float = time()
 	if kind_name == "":
@@ -154,7 +285,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	var g: float = minf(t, data.rule("run_length"))
 	var hp: float
 	if k.boss:
-		hp = k.hp * stage.hp * _power(data.rule("peril_master_hp"), peril) * world.get_stat("master_hp")
+		hp = _master_hp(k)
 	else:
 		hp = (k.hp * (1.0 if k.fixed else 1.0 + g / data.rule("growth_hp_secs")) * stage.hp
 			* _power(data.rule("peril_hp"), peril) * (data.rule("elite_hp") if elite else 1.0) * world.get_stat("foe_hp"))
@@ -172,13 +303,30 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	# foe_dmg and master_dmg are applied at the touch, so a change mid-fight reaches every foe.
 	e.dmg = k.dmg if k.boss else k.dmg * (data.rule("elite_dmg") if elite else 1.0) * _ramp(t)
 	e.statuses = StatusList.new(data.status_on_master if k.boss else {})
+	FoeAi.on_spawn(self, e)
 	spawned += 1
+	_alive += 1
 	e.id = spawned
 	foes.append(e)
 	_emit("spawn", e)
 	if elite:
 		_emit("elite", e)
 	return e
+
+
+## Master health: its base for the stage and tribulation, raised toward master_dps times the heroes' recent damage a
+## second, at most master_cap times the base, so a strong build still gets a real fight.
+func _master_hp(k: FightData.FoeKind) -> float:
+	var base: float = k.hp * stage.hp * _power(data.rule("peril_master_hp"), peril)
+	var cap: float = base * minf(data.rule("master_cap"), data.rule("master_cap_base") + data.rule("master_cap_peril") * peril)
+	return maxf(base, minf(data.rule("master_dps") * dps30(), cap)) * world.get_stat("master_hp")
+
+
+## Culls until n more foes fit (a master's riders, an event's wave).
+func make_room(n: int) -> void:
+	var over: int = _alive + n - int(data.rule("foe_cap"))
+	while over > 0 and _cull():
+		over -= 1
 
 
 ## Touch damage is halved at 0:00 and grows to full at 1:30, so the opening is gentle.
@@ -215,7 +363,7 @@ func _direct(t: float) -> void:
 	if _spawn_in <= 0.0:
 		_spawn_in = (maxf(data.rule("spawn_every_min"), data.rule("spawn_every") - t * data.rule("spawn_every_drop"))
 			/ (1.0 + peril * data.rule("spawn_peril")) / world.get_stat("spawn_rate"))
-		if foes.size() < int(data.rule("spawn_cap")):
+		if _alive < int(data.rule("spawn_cap")):
 			spawn()
 			var from: float = data.rule("double_from")
 			var full: float = data.rule("double_full")
@@ -223,39 +371,128 @@ func _direct(t: float) -> void:
 				spawn()
 
 
+## Makes room at the cap: the ordinary foe farthest from the first hero leaves.
+func _cull() -> bool:
+	var worst: Foe = null
+	var far: float = 0.0
+	var h: FightHero = heroes[0]
+	for e: Foe in foes:
+		if e.dead or not e.ordinary():
+			continue
+		var d: float = _d2(e.x, e.y, h.x, h.y)
+		if d > far:
+			far = d
+			worst = e
+	if worst == null:
+		return false
+	vanish(worst)
+	return true
+
+
+## Leaves the fight without dying: no kill, no drops.
+func vanish(e: Foe) -> void:
+	if e.dead:
+		return
+	e.gone = true
+	e.dead = true
+	e.hp = 0.0
+	_alive -= 1
+	_emit("vanish", e)
+
+
+func _sweep() -> void:
+	var w: int = 0
+	for i: int in foes.size():
+		var e: Foe = foes[i]
+		if not e.dead:
+			foes[w] = e
+			w += 1
+	foes.resize(w)
+	w = 0
+	for i: int in attacks.size():
+		var a: Attack = attacks[i]
+		if not a.ended:
+			attacks[w] = a
+			w += 1
+	attacks.resize(w)
+
+
+# ---------- moving ----------
+
 func _move_hero(h: FightHero) -> void:
 	if not h.alive():
 		return
 	var m: float = sqrt(h.want_x * h.want_x + h.want_y * h.want_y)
 	h.moving = m > 0.0
-	if h.moving:
+	if h.moving and h.dash <= 0.0:
 		h.dx = h.want_x / m
 		h.dy = h.want_y / m
-		var s: float = h.stats.get_stat("speed") * dt
-		h.x += h.dx * s
-		h.y += h.dy * s
+	var s: float = 0.0
+	if h.dash > 0.0:
+		s = data.rule("dash_speed") * dt
+	elif h.moving:
+		s = h.stats.get_stat("speed") * dt
+	h.x += h.dx * s
+	h.y += h.dy * s
 	h.inv -= dt
+	h.dash -= dt
+	# Wind Step charges come back one at a time.
+	var most: int = int(h.stats.get_stat("dash_charges"))
+	if h.charges >= most:
+		h.cool = 0.0
+	else:
+		h.cool -= dt
+		if h.cool <= 0.0:
+			h.charges += 1
+			h.cool = h.cool + maxf(data.rule("dash_inv_gap"), h.stats.get_stat("dash_cd")) if h.charges < most else 0.0
 
 
-func _move_foes() -> void:
+func _move_foes(t: float) -> void:
 	var slow_pace: float = data.rule("slow_pace")
-	for e: Foe in foes:
+	var stop: float = data.rule("knock_stop")
+	# By index over the foes there at the start: a master's move may add riders, which move from the next step.
+	var n: int = foes.size()
+	for i: int in n:
+		var e: Foe = foes[i]
 		if e.dead:
 			continue
-		var h: FightHero = _nearest_hero(e)
+		var h: FightHero = nearest_hero(e.x, e.y)
 		var ax: float = h.x - e.x
 		var ay: float = h.y - e.y
 		var d: float = sqrt(ax * ax + ay * ay)
 		if d > _vanish_at and e.ordinary():
-			_vanish(e)
+			vanish(e)
 			continue
+		if d == 0.0:
+			d = 0.01
+		if e.boss:
+			e.kx = 0.0
+			e.ky = 0.0
 		e.statuses.tick(dt)
-		if e.statuses.has("stun") or d < 1e-3:
-			continue
-		var pace: float = slow_pace if e.statuses.has("slow") else 1.0
-		var s: float = minf(d, e.speed * pace * dt)
-		e.x += ax / d * s
-		e.y += ay / d * s
+		var pace: float = 0.0
+		if not e.statuses.has("stun"):
+			pace = slow_pace if e.statuses.has("slow") else 1.0
+		FoeAi.move(self, e, h, d, pace, t)
+		if e.kx != 0.0 or e.ky != 0.0:
+			e.x += e.kx * dt
+			e.y += e.ky * dt
+			e.kx *= _knock_keep
+			e.ky *= _knock_keep
+			if absf(e.kx) + absf(e.ky) < stop:
+				e.kx = 0.0
+				e.ky = 0.0
+
+
+## Moves e toward (tx, ty) by speed * dt, without overshooting.
+func walk_to(e: Foe, tx: float, ty: float, speed: float) -> void:
+	var ax: float = tx - e.x
+	var ay: float = ty - e.y
+	var d: float = sqrt(ax * ax + ay * ay)
+	if d < 1e-3:
+		return
+	var s: float = minf(d, speed * dt)
+	e.x += ax / d * s
+	e.y += ay / d * s
 
 
 ## Solid foes push apart, each touching pair once, the later foe in the list against the earlier one. A grid of
@@ -292,6 +529,8 @@ func _separate() -> void:
 					if j >= i:
 						break
 					var o: Foe = foes[j]
+					if o.dead:
+						continue
 					var gap: float = e.r + o.r
 					var ax: float = e.x - o.x
 					var ay: float = e.y - o.y
@@ -316,74 +555,177 @@ func _touch() -> void:
 	var foe_mul: float = world.get_stat("foe_dmg")
 	var master_mul: float = world.get_stat("master_dmg")
 	for e: Foe in foes:
-		if e.dead or not (e.dmg > 0.0) or e.statuses.has("stun"):
+		if e.dead or e.statuses.has("stun"):
+			continue
+		var n: float = FoeAi.touch_damage(self, e)
+		if not (n > 0.0):
 			continue
 		var reach: float = e.r + _hero_r
 		for h: FightHero in heroes:
-			if not h.alive():
-				continue
-			var ax: float = h.x - e.x
-			var ay: float = h.y - e.y
-			if ax * ax + ay * ay < reach * reach:
-				_hurt(h, e.dmg * (master_mul if e.boss else foe_mul))
+			if h.alive() and _d2(h.x, h.y, e.x, e.y) < reach * reach:
+				hurt(h, n * (master_mul if e.boss else foe_mul), e.kind.name)
 
 
-## Damage to a hero: armour takes up to armor_cap percent off, then a moment of not being hurt. An extra life
-## brings a fallen hero back at half health.
-func _hurt(h: FightHero, n: float) -> void:
-	if h.inv > 0.0 or not (n > 0.0):
-		return
-	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
-	var amount: float = maxf(1.0, JsNum.math_round(n * world.get_stat("hurt") * (1.0 - armor / 100.0)))
-	h.hp = maxf(0.0, h.hp - amount)
-	h.inv = data.rule("hurt_inv")
-	_emit("hurt", null, h, amount)
-	if h.hp == 0.0 and h.lives > 0:
-		h.lives -= 1
-		h.hp = JsNum.math_round(h.stats.get_stat("max") * data.rule("revive_hp"))
-		h.inv = data.rule("revive_inv")
-		_emit("revive", null, h)
+# ---------- attacks ----------
+
+func add_attack(a: Attack) -> Attack:
+	attacks.append(a)
+	_emit("attack", null, null, 0.0, a.source)
+	return a
 
 
-## Makes room at the cap: the ordinary foe farthest from the first hero leaves.
-func _cull() -> bool:
-	var worst: int = -1
-	var far: float = 0.0
-	var h: FightHero = heroes[0]
-	for i: int in foes.size():
-		var e: Foe = foes[i]
-		if e.dead or not e.ordinary():
+## A foe's shot (an arrow, a master's leaf or shard) from (x, y) along angle a.
+func shoot(x: float, y: float, a: float, speed: float, dmg: float, source: String) -> Attack:
+	var s: Attack = Attack.new()
+	s.side = Attack.Side.FOE
+	s.shape = Attack.Shape.SHOT
+	s.x = x
+	s.y = y
+	s.vx = DetMathV8.cos_v8(a) * speed
+	s.vy = DetMathV8.sin_v8(a) * speed
+	s.r = FightData.num(data.shot, "hits_within")
+	s.life = FightData.num(data.shot, "life")
+	s.dmg = dmg
+	s.source = source
+	return add_attack(s)
+
+
+func _step_attacks() -> void:
+	var n: int = attacks.size()
+	for i: int in n:
+		var a: Attack = attacks[i]
+		if a.ended:
 			continue
-		var d: float = (e.x - h.x) * (e.x - h.x) + (e.y - h.y) * (e.y - h.y)
-		if d > far:
-			far = d
-			worst = i
-	if worst < 0:
-		return false
-	_vanish(foes[worst])
-	foes.remove_at(worst)
-	return true
+		if a.delay > 0.0:
+			a.delay -= dt
+			continue
+		match a.shape:
+			Attack.Shape.SHOT:
+				a.x += a.vx * dt
+				a.y += a.vy * dt
+				a.life -= dt
+				if a.side == Attack.Side.FOE:
+					for h: FightHero in heroes:
+						if h.alive() and _d2(h.x, h.y, a.x, a.y) < a.r * a.r:
+							hurt(h, a.dmg, a.source)
+							a.ended = true
+							break
+				else:
+					for e: Foe in foes:
+						if a.ended:
+							break
+						if e.dead or a.hit.has(e.id) or _d2(e.x, e.y, a.x, a.y) >= (a.r + e.r) * (a.r + e.r):
+							continue
+						_hero_hits(a, e)
+						if a.pierce <= 0:
+							a.ended = true
+						else:
+							a.pierce -= 1
+				if a.life <= 0.0:
+					a.ended = true
+			Attack.Shape.RING:
+				a.r += a.grow * dt
+				if a.side == Attack.Side.FOE:
+					for hi: int in heroes.size():
+						var h: FightHero = heroes[hi]
+						# Hurts once as its front passes; a Wind Step slips through it.
+						if h.alive() and not a.hit.has(-(hi + 1)) and h.inv <= 0.0 \
+								and absf(sqrt(_d2(h.x, h.y, a.x, a.y)) - a.r) < a.band:
+							a.hit[-(hi + 1)] = true
+							hurt(h, a.dmg, a.source)
+				else:
+					for e: Foe in foes:
+						if not e.dead and not a.hit.has(e.id) and absf(sqrt(_d2(e.x, e.y, a.x, a.y)) - a.r) < a.band + e.r:
+							_hero_hits(a, e)
+				if a.r >= a.max_r:
+					a.ended = true
+			Attack.Shape.AREA:
+				a.life -= dt
+				if a.side == Attack.Side.FOE:
+					_area_on_heroes(a)
+				else:
+					_area_on_foes(a)
+				if a.life <= 0.0:
+					a.ended = true
+			Attack.Shape.SPOKES:
+				if a.side == Attack.Side.FOE:
+					for hi: int in heroes.size():
+						var h: FightHero = heroes[hi]
+						if h.alive() and not a.hit.has(-(hi + 1)) and h.inv <= 0.0 and _on_spokes(a, h.x, h.y, FightData.num(data.shot, "spoke_reach")):
+							a.hit[-(hi + 1)] = true
+							hurt(h, a.dmg, a.source)
+				else:
+					for e: Foe in foes:
+						if not e.dead and not a.hit.has(e.id) and _on_spokes(a, e.x, e.y, e.r):
+							_hero_hits(a, e)
+				a.life -= dt
+				if a.life <= 0.0:
+					a.ended = true
 
 
-## Leaves the fight without dying: no kill, no drops.
-func _vanish(e: Foe) -> void:
-	e.gone = true
-	e.dead = true
-	e.hp = 0.0
-	_emit("vanish", e)
+## A whirlpool: pulls heroes toward its centre (faster near the core; a Wind Step ignores it), and its core hurts
+## every `every` seconds.
+func _area_on_heroes(a: Attack) -> void:
+	for hi: int in heroes.size():
+		var h: FightHero = heroes[hi]
+		if not h.alive():
+			continue
+		var ax: float = a.x - h.x
+		var ay: float = a.y - h.y
+		var d: float = sqrt(ax * ax + ay * ay)
+		if a.pull > 0.0 and d < a.r and d > 0.5 and h.dash <= 0.0:
+			var s: float = minf(d, a.pull * dt * (a.pull_rim + (1.0 - a.pull_rim) * (1.0 - d / a.r)))
+			h.x += ax / d * s
+			h.y += ay / d * s
+		var core: float = a.core if a.core > 0.0 else a.r
+		if d < core:
+			a.tick -= dt
+			if a.tick <= 0.0:
+				hurt(h, a.dmg, a.source)
+				a.tick = a.every
 
 
-func _sweep() -> void:
-	var w: int = 0
-	for i: int in foes.size():
-		var e: Foe = foes[i]
-		if not e.dead:
-			foes[w] = e
-			w += 1
-	foes.resize(w)
+func _area_on_foes(a: Attack) -> void:
+	var once: bool = a.every <= 0.0
+	if not once:
+		a.tick -= dt
+		if a.tick > 0.0:
+			return
+		a.tick += a.every
+	for e: Foe in foes:
+		if e.dead or (once and a.hit.has(e.id)):
+			continue
+		if _d2(e.x, e.y, a.x, a.y) < (a.r + e.r) * (a.r + e.r):
+			_hero_hits(a, e)
 
 
-func _nearest_hero(e: Foe) -> FightHero:
+func _on_spokes(a: Attack, px: float, py: float, extra: float) -> bool:
+	var dx: float = px - a.x
+	var dy: float = py - a.y
+	for j: int in a.n:
+		var ang: float = a.angle + j * TAU / a.n
+		var ca: float = DetMathV8.cos_v8(ang)
+		var sa: float = DetMathV8.sin_v8(ang)
+		var along: float = dx * ca + dy * sa
+		if along > 0.0 and along < a.length and absf(dy * ca - dx * sa) < a.width + extra:
+			return true
+	return false
+
+
+func _hero_hits(a: Attack, e: Foe) -> void:
+	a.hit[e.id] = true
+	deal(e, a.dmg, a.source, a.hero)
+	if e.dead:
+		return
+	if a.status != "":
+		e.statuses.afflict(a.status, a.status_secs, a.status_power)
+	if a.knock > 0.0:
+		knock(e, a.x, a.y, a.knock)
+
+
+# ---------- helpers ----------
+
+func nearest_hero(x: float, y: float) -> FightHero:
 	var best: FightHero = heroes[0]
 	if heroes.size() == 1:
 		return best
@@ -391,11 +733,36 @@ func _nearest_hero(e: Foe) -> FightHero:
 	for h: FightHero in heroes:
 		if not h.alive():
 			continue
-		var d: float = (h.x - e.x) * (h.x - e.x) + (h.y - e.y) * (h.y - e.y)
+		var d: float = _d2(h.x, h.y, x, y)
 		if d < bd:
 			bd = d
 			best = h
 	return best
+
+
+## Lanes across the view through the hero at angle a, offsets lanes apart (rider charges): x, y, dx, dy, length each.
+func lanes_at(h: FightHero, a: float, offsets: Array[int]) -> PackedFloat64Array:
+	var ux: float = DetMathV8.cos_v8(a)
+	var uy: float = DetMathV8.sin_v8(a)
+	var cav: Dictionary = data.moves["cavalry"]
+	var len: float = sqrt(_view_w * _view_w + _view_h * _view_h) + FightData.num(cav, "lane_extra")
+	var apart: float = FightData.num(cav, "lane_apart")
+	var out: PackedFloat64Array = PackedFloat64Array()
+	for o: int in offsets:
+		out.append_array([h.x - ux * len / 2.0 - uy * o * apart, h.y - uy * len / 2.0 + ux * o * apart, ux, uy, len])
+	return out
+
+
+func view_w() -> float:
+	return _view_w
+
+
+func view_h() -> float:
+	return _view_h
+
+
+static func _d2(ax: float, ay: float, bx: float, by: float) -> float:
+	return (ax - bx) * (ax - bx) + (ay - by) * (ay - by)
 
 
 func _any_hero_alive() -> bool:
