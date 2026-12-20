@@ -89,6 +89,7 @@ func test_stat_sheet() -> void:
 
 func test_spawn_at_the_fixed_view_edge() -> void:
 	var f: Fight = Fight.new(1)
+	_unarmed(f)
 	var e: Foe = f.spawn("bandit", false, 0.0)
 	eq(e.x, 685.0, "angle 0: half the view width plus the margin")
 	eq(e.y, 0.0, "angle 0: on the line")
@@ -102,8 +103,11 @@ func test_spawn_at_the_fixed_view_edge() -> void:
 
 func test_same_seed_same_fight() -> void:
 	var a: Fight = Fight.new(7, 0, 0, _sturdy())
+	_unarmed(a)
 	var b: Fight = Fight.new(7, 0, 0, _sturdy())
+	_unarmed(b)
 	var c: Fight = Fight.new(8, 0, 0, _sturdy())
+	_unarmed(c)
 	_run(a, 75.0)
 	_run(b, 75.0)
 	_run(c, 75.0)
@@ -115,6 +119,7 @@ func test_same_seed_same_fight() -> void:
 
 func test_chase_and_touch() -> void:
 	var f: Fight = Fight.new(3)
+	_unarmed(f)
 	var e: Foe = f.spawn("bandit", false, NAN, false, 60.0, 0.0)
 	eq(e.dmg, 5.0, "touch damage is halved at 0:00")
 	var start: float = e.x
@@ -139,6 +144,7 @@ func test_chase_and_touch() -> void:
 
 func test_stun_and_slow() -> void:
 	var f: Fight = Fight.new(3)
+	_unarmed(f)
 	var e: Foe = f.spawn("bandit", false, NAN, false, 10.0, 0.0)
 	e.statuses.afflict("stun", 1.0)
 	for i: int in 30:
@@ -154,6 +160,7 @@ func test_stun_and_slow() -> void:
 
 func test_cap_and_cull() -> void:
 	var f: Fight = Fight.new(4)
+	_unarmed(f)
 	_clear(f)
 	for i: int in 219:
 		f.spawn("bandit", false, NAN, false, 100.0 + i, 0.0)
@@ -164,6 +171,7 @@ func test_cap_and_cull() -> void:
 	eq(f.alive_count(), 220, "still 220")
 	ok(far.gone, "the farthest ordinary foe left")
 	var g: Fight = Fight.new(4)
+	_unarmed(g)
 	_clear(g)
 	for i: int in 220:
 		g.spawn("bandit", true)
@@ -172,6 +180,7 @@ func test_cap_and_cull() -> void:
 
 func test_vanish_when_far() -> void:
 	var f: Fight = Fight.new(5)
+	_unarmed(f)
 	var e: Foe = f.spawn("bandit", false, NAN, false, 1400.0, 0.0)
 	var el: Foe = f.spawn("bandit", true, NAN, false, -1400.0, 0.0)
 	f.step()
@@ -182,6 +191,7 @@ func test_vanish_when_far() -> void:
 
 func test_armor_and_second_life() -> void:
 	var f: Fight = Fight.new(6, 0, 0, [["armor", "=", 80.0], ["lives", "=", 1.0]])
+	_unarmed(f)
 	var h: FightHero = f.heroes[0]
 	f.hurt(h, 50.0)
 	eq(h.hp, 80.0, "armour stops at 60%")
@@ -194,6 +204,7 @@ func test_armor_and_second_life() -> void:
 
 func test_elites_master_and_win() -> void:
 	var f: Fight = Fight.new(11, 0, 0, _sturdy())
+	_unarmed(f)
 	var t0: int = Time.get_ticks_usec()
 	var most: int = 0
 	while f.master == null and f.steps < 200 * 60:
@@ -218,6 +229,7 @@ func test_elites_master_and_win() -> void:
 
 func test_opening_bandits() -> void:
 	var f: Fight = Fight.new(2)
+	_unarmed(f)
 	eq(f.foes.size(), 6, "six bandits open every fight")
 	var left: int = 0
 	for e: Foe in f.foes:
@@ -230,6 +242,7 @@ func test_opening_bandits() -> void:
 
 func test_stage_peril_and_world_rules() -> void:
 	var f: Fight = Fight.new(1, 5, 2, _sturdy(), [["elite_rate", "*", 2.0], ["foe_dmg", "*", 2.0]])
+	_unarmed(f)
 	var e: Foe = f.spawn("bandit", false, NAN, false, 300.0, 0.0)
 	eq(e.hp, 46.0, "stage 6 and tribulation 2: 13 x 1.8 x 1.4 x 1.4, rounded up")
 	eq(e.speed, 74.0 * 1.1, "stage 6 is faster")
@@ -242,6 +255,7 @@ func test_stage_peril_and_world_rules() -> void:
 				first = f.steps
 	eq(first, 1350, "twice the elite rate: the first elite at 0:22.5")
 	var g: Fight = Fight.new(1, 0, 0, [], [["foe_dmg", "*", 2.0]])
+	_unarmed(g)
 	_clear(g)
 	g.spawn("bandit", false, NAN, false, 20.0, 0.0)
 	g.step()
@@ -254,6 +268,7 @@ func test_stage_peril_and_world_rules() -> void:
 
 func test_master_waits_for_room() -> void:
 	var f: Fight = Fight.new(9, 0, 0, _sturdy())
+	_unarmed(f)
 	_clear(f)
 	for i: int in 220:
 		f.spawn("bandit", true, NAN, false, 100.0 + i, 0.0)
@@ -264,3 +279,10 @@ func test_master_waits_for_room() -> void:
 	f.vanish(f.foes[1])
 	f.step()
 	ok(f.master != null, "the master comes as soon as there is room")
+
+
+# These tests are about moving, touching and the foes' own attacks: the hero holds no weapon, so nothing it fires
+# changes what they measure (the weapons are tested in test_weapons.gd).
+func _unarmed(f: Fight) -> void:
+	for h: FightHero in f.heroes:
+		h.armory.weapons.clear()

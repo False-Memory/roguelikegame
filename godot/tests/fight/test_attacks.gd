@@ -6,6 +6,7 @@ func _fight(seed32: int, stage_i: int = 0, mods: Array = []) -> Fight:
 	var all: Array = [["max", "=", 1000000000.0]]
 	all.append_array(mods)
 	var f: Fight = Fight.new(seed32, stage_i, 0, all)
+	_unarmed(f)
 	for e: Foe in f.foes:
 		f.vanish(e)
 	f.foes.clear()
@@ -177,6 +178,7 @@ func test_every_master_uses_its_move() -> void:
 
 func test_revive_strikes_around() -> void:
 	var f: Fight = Fight.new(8, 0, 0, [["lives", "=", 1.0], ["crit", "=", 0.0]])
+	_unarmed(f)
 	var h: FightHero = f.heroes[0]
 	var near: Foe = f.spawn("bandit", false, NAN, false, 100.0, 0.0)
 	f.hurt(h, 100000.0)
@@ -196,3 +198,10 @@ func test_master_health_follows_damage() -> void:
 		f.deal(dummy, 10000.0, "test")
 	ok(f.dps30() > 9000.0, "about 10,000 a second (%s)" % [f.dps30()])
 	eq(f.spawn("master", false, NAN, false, 600.0, 0.0).hp, 3450.0, "raised, at most 1.5 x at tribulation 0")
+
+
+# These tests are about moving, touching and the foes' own attacks: the hero holds no weapon, so nothing it fires
+# changes what they measure (the weapons are tested in test_weapons.gd).
+func _unarmed(f: Fight) -> void:
+	for h: FightHero in f.heroes:
+		h.armory.weapons.clear()

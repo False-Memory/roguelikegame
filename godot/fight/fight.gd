@@ -9,7 +9,7 @@ extends RefCounted
 ## same on every screen), move in their kind's way (FoeAi), push each other apart and hurt by touch; archers and the
 ## six masters attack through Attack; one damage call for heroes' hits (deal); the spawn director sends ordinary
 ## foes, elites and the master; each hero's Armory (weapons, passives, inscriptions, unions) and the card deal
-## (offer, pick, reroll, banish_card). Not yet: the weapons firing, drops and XP, events, storms, terrain.
+## (offer, pick, reroll, banish_card); the seven signature weapons firing (Arms). Not yet: the other weapons, drops and XP, events, storms, terrain.
 ## The numbers are in data/fight/; the JavaScript original is src/fight/game.js on main.
 
 var data: FightData
@@ -25,6 +25,13 @@ var heroes: Array[FightHero] = []
 ## Foes in the fight. A foe that died or left this step stays in the list (dead = true) until the step ends.
 var foes: Array[Foe] = []
 var attacks: Array[Attack] = []
+## The heroes' weapon shots and ground zones (Arms moves them, in the order they were made), and the weapons'
+## delayed strikes.
+var hero_shots: Array[Attack] = []
+var hero_zones: Array[Attack] = []
+var hero_later: Array[Dictionary] = []
+## Whether the last hit deal() made was critical (the Nine-Ring Broadsword's Ring Song reads it).
+var last_crit: bool = false
 ## The stage's master once it has arrived, else null.
 var master: Foe = null
 ## Rules of this fight that modes and vows change through modifiers: foe_hp, foe_speed, foe_dmg, master_hp,
@@ -86,6 +93,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.lives = int(h.stats.get_stat("lives"))
 	h.charges = int(h.stats.get_stat("dash_charges"))
 	h.index = hero_i
+	h.seat = heroes.size()
 	h.stars = stars
 	h.rerolls = int(h.stats.get_stat("rerolls"))
 	h.banishes = int(h.stats.get_stat("banishes"))
@@ -143,6 +151,7 @@ func dash(hero_i: int) -> bool:
 		h.inv = safe
 		h.dash_inv_at = t
 	_emit("dash", null, h)
+	Arms.on_dash(self, h)
 	return true
 
 
@@ -249,6 +258,7 @@ func step() -> void:
 	_separate()
 	_touch()
 	_step_attacks()
+	Arms.step(self)
 	_sweep()
 	if master != null and master.dead and not master.gone:
 		result = "won"
@@ -270,6 +280,7 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	var is_crit: bool = crit == 1
 	if crit < 0:
 		is_crit = rng.next() < minf(data.rule("crit_cap"), h.stats.get_stat("crit"))
+	last_crit = is_crit
 	var raw: float = n * h.stats.get_stat("dmg_mul") * (h.stats.get_stat("crit_dmg") if is_crit else 1.0) * e.vuln
 	var dmg: float = maxf(1.0, JsNum.math_round(raw * world.get_stat("hero_dmg")))
 	var dealt: float = minf(dmg, e.hp)
@@ -885,6 +896,11 @@ func _any_hero_alive() -> bool:
 		if h.alive():
 			return true
 	return false
+
+
+## A weapon fired this step (the view's sound and swing).
+func emit_fire(h: FightHero, id: String) -> void:
+	_emit("fire", null, h, 0.0, id)
 
 
 func _emit(type: String, foe: Foe = null, hero: FightHero = null, amount: float = 0.0, source: String = "") -> void:
