@@ -13,7 +13,8 @@ const TESTS_DIR = path.join(GODOT_DIR, 'tests')
 const SELF_DIR = path.join(TESTS_DIR, 'selftest')
 const OUT = path.join(ROOT, 'tests', 'out', 'godot')
 const DEFAULT_GODOT = 'C:/Users/Daniel Tian/godot/engine/Godot_v4.8-stable_win64_console.exe'
-const BAD = /SCRIPT ERROR|ERROR|WARNING|Parse Error|Failed to load|Cannot|Invalid/
+// "Unicode parsing error": Godot replaced or dropped characters while building a String, and carried on
+const BAD = /SCRIPT ERROR|ERROR|WARNING|Parse Error|Failed to load|Cannot|Invalid|Unicode parsing error|were replaced with/
 // GDScript warnings that project.godot must turn into errors: Godot prints nothing for a plain warning.
 const STRICT = ['untyped_declaration', 'unsafe_property_access', 'unsafe_method_access', 'unsafe_call_argument', 'integer_division',
   'narrowing_conversion', 'standalone_expression', 'confusable_capture_reassignment']
@@ -39,7 +40,7 @@ function findGodot() {
 
 function runGodot(godot, args, logName) {
   const t0 = Date.now()
-  const r = cp.spawnSync(godot, ['--headless', '--path', GODOT_DIR, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 30 * 60 * 1000 })
+  const r = cp.spawnSync(godot, ['--headless', '--path', GODOT_DIR, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: (Number(process.env.GODOT_TIMEOUT_MIN) || 30) * 60 * 1000 })   // a loop that never ends is stopped
   const text = (r.stdout || '') + (r.stderr || '') + (r.error ? '\nERROR: could not run Godot: ' + r.error.message : '')
   fs.writeFileSync(path.join(OUT, logName), text)
   return { text, secs: (Date.now() - t0) / 1000 }
@@ -170,6 +171,16 @@ function main(args) {
     if (hit.length) reasons.push(`negative-zero literal in ${rel(f)} line ${hit.join(', ')}: 0.0 and -0.0 share one constant per function, see godot/AGENTS.md; compute it from a variable`)
   }
 
+  // (a2) the Node side of a suite (tests/godot/expect/<suite>.cjs) may hand Godot input files: prepare(dir) writes them
+  //      into godot/tests/<suite>/gen/ (not in git) before the run, and verify(dir) reads Godot's answers after it
+  const node = {}
+  for (const s of suites) {
+    const ef = path.join(__dirname, 'expect', s + '.cjs')
+    if (!fs.existsSync(ef)) continue
+    node[s] = require(ef)
+    if (node[s].prepare) node[s].prepare(path.join(TESTS_DIR, s, 'gen'))
+  }
+
   // (b) import, (c) run
   const imp = runGodot(godot, ['--import'], 'import.log')
   const run = runGodot(godot, ['--script', 'res://tests/run_all.gd', '--', ...suites], 'run.log')
@@ -206,16 +217,19 @@ function main(args) {
       if (m[2] in got) reasons.push(`CHECK ${s} ${m[2]} printed twice`)
       got[m[2]] = m[3]
     }
-    const ef = path.join(__dirname, 'expect', s + '.cjs')
-    const want = fs.existsSync(ef) ? require(ef).expect() : {}
+    const want = node[s] && node[s].expect ? node[s].expect() : {}
     let n = 0
+    const differ = []
     for (const k of Object.keys(got)) {
       n++
       if (!(k in want)) reasons.push(`CHECK ${s} ${k} has no expectation in Node`)
-      else if (String(want[k]) !== got[k]) reasons.push(`CHECK ${s} ${k} differs: Godot ${got[k]}, Node ${want[k]}`)
+      else if (String(want[k]) !== got[k]) differ.push(`CHECK ${s} ${k} differs: Godot ${got[k]}, Node ${want[k]}`)
     }
+    reasons.push(...differ.slice(0, 5))      // the first few say enough: one wrong function can make a hundred lines differ
+    if (differ.length > 5) reasons.push(`${differ.length - 5} more CHECK lines of suite ${s} differ`)
     for (const k of Object.keys(want)) if (!(k in got)) reasons.push(`expectation ${s} ${k} has no CHECK line from Godot`)
     if (asserts[s] === 0 && n === 0) reasons.push(`suite ${s} made no assertion and printed no CHECK line`)
+    if (node[s] && node[s].verify) for (const r of node[s].verify(path.join(TESTS_DIR, s, 'gen'))) reasons.push(`suite ${s}: ${r}`)
     console.log(`suite ${s}: ${n} CHECK lines compared`)
   }
   finish(reasons)
@@ -273,6 +287,7 @@ function selftest() {
     ['selftest/gen_untyped', 'has no static type', head + '\tvar a = 5\n\tok(a == 5, "never judged")\n'],
     ['selftest/gen_unsafe', 'is not present on the inferred type', head + '\tvar v: Variant = 5\n\tv.no_such_method()\n\tok(true, "never judged")\n'],
     ['selftest/gen_standalone', 'Standalone expression', head + '\tvar a: int = 1\n\ta == 2\n\tok(a == 1, "never judged")\n'],
+    ['selftest/hooksbad', 'suite selftest/hooksbad: out.txt holds what Godot was asked for'],
     ['selftest/gen_capture', 'lambda capture', head + '\tvar total: int = 0\n\tvar add: Callable = func(n: int) -> void:\n\t\ttotal += n\n\tadd.call(2)\n\tok(total == 0, "never judged")\n'],
   ]
   for (const [suite, why, src, fileName] of cases) {
@@ -291,12 +306,18 @@ function selftest() {
   }
 
   // 3. and suites that must pass: a runner that fails everything would otherwise look healthy
-  for (const suite of ['selftest/good', 'selftest\\good/', 'selftest/supportparent']) {
+  for (const suite of ['selftest/good', 'selftest\\good/', 'selftest/supportparent', 'selftest/hooks']) {
     const g = cp.spawnSync(process.execPath, [__filename, suite], { encoding: 'utf8' })
     const passed = (g.stdout || '').trimEnd().endsWith('GODOT SUITES PASSED') && g.status === 0
     console.log(`selftest ${suite}: ${passed ? 'runner passed as it must' : 'WRONG'}`)
     if (!passed) { allOk = false; console.log(g.stdout || '') }
   }
+
+  // 4. the JavaScript reference that godot/core/js/js_num.gd translates must itself equal V8
+  const sc = cp.spawnSync(process.execPath, [path.join(__dirname, 'expect', 'js.cjs'), '--selfcheck'], { encoding: 'utf8' })
+  const scOk = sc.status === 0 && (sc.stdout || '').trimEnd().endsWith('JS REFERENCE SELFCHECK PASSED')
+  console.log(`selftest reference for JsNum: ${scOk ? 'equal to V8 on every case' : 'WRONG'}`)
+  if (!scOk) { allOk = false; console.log(sc.stdout || '') }
 
   console.log(allOk ? 'RUNNER SELFTEST PASSED' : 'RUNNER SELFTEST FAILED')
   process.exit(allOk ? 0 : 1)

@@ -17,6 +17,9 @@ Godot is found through the environment variable `GODOT`, else `C:/Users/Daniel T
 Logs: `tests/out/godot/` (import.log, run.log). Run `--selftest` after any change to `run.cjs` or `run_all.gd`.
 `--selftest` writes scripts that Godot must refuse into `godot/tests/selftest/gen_*/` and removes them again (those
 folders are git-ignored). If a self-test is killed half-way, delete them.
+`GODOT_TIMEOUT_MIN=8 node tests/godot/run.cjs js` stops a Godot run after 8 minutes (30 without it): use it while
+writing code that could loop for ever. `JS_CASES_SEED=5 node tests/godot/run.cjs js` runs the `js` suite on other
+random cases than the usual ones (any whole number; the Node side and Godot draw the same).
 
 ## Adding things
 - Suite: a folder `godot/tests/<suite>/` with files `test_*.gd`, each `extends PortTest` (tests/port_test.gd). A test is
@@ -32,6 +35,12 @@ folders are git-ignored). If a self-test is killed half-way, delete them.
   without an expectation, or an expectation without a CHECK, or a different value, fails the run. Floats go through
   `PortTest.bits_hex(x)` (16 hex digits), never through string formatting (`check` refuses a bare float).
 - New `class_name` script: the runner imports first, so just run it. Godot writes a `.uid` file next to each script: commit it.
+- Many cases at once (thousands of inputs, answers too long for CHECK lines): `tests/godot/expect/<suite>.cjs` may also
+  export `prepare(dir)` and `verify(dir)`. The runner calls `prepare` before Godot starts, with
+  `dir = godot/tests/<suite>/gen/` (git-ignored): write the input files there. The test reads them
+  (`res://tests/<suite>/gen/...`), writes its answers beside them, and after the run `verify` returns a list of
+  reasons in words (empty = fine). `prepare` must delete the answer files of an earlier run. Still print a CHECK
+  with the count and a digest of the answers, so that a test which stopped early cannot pass. Example: the `js` suite.
 
 ## Rules
 - Always `--headless`. Never open the editor or a window.
@@ -49,7 +58,27 @@ folders are git-ignored). If a self-test is killed half-way, delete them.
   never from generated `.gd` text (blueprint, convention 16). A maths constant with many digits is written as bits,
   as `det_math_v8.gd` does. Never write a negative-zero literal (see the facts below).
 - Never rename `application/config/custom_user_dir_name` (`SwornToTheEnd`): Windows saves will live there.
-- Never use Godot's built-in JSON functions on a save (they change numbers and key order).
+- Never use Godot's built-in JSON functions on a save (they change numbers and key order). Use `JsJson`
+  (`core/js/js_json.gd`): `parse(text)` gives a `JsJson.Parsed` (`ok`, `value`, `error`); every number is a float and
+  the keys of an object stand in JavaScript's order. `write(v)` / `write_indented(v, n)` give exactly
+  `JSON.stringify`'s text, or `""` when `v` holds something a save cannot hold: **check for `""` before storing**.
+  The reader refuses three things JavaScript accepts, because a Godot String cannot hold them or to keep reading
+  safe: U+0000 in a string, half of a surrogate pair, and more than 100 containers inside one another. They are
+  refused wherever they stand in the text, also inside a value that JavaScript would drop because its key stands twice.
+- Number work that must match JavaScript goes through `JsNum` (`core/js/js_num.gd`): `math_round`, `math_floor`,
+  `math_ceil`, `math_trunc`, `math_sign`, `math_max`, `math_min`, `mod` (JavaScript's `%`), `i32` (`x | 0`), `u32`
+  (`x >>> 0`), `imul32`, `num_text` (`String(x)`), `to_fixed`, `to_radix36`, `read_decimal`. Godot's own `round`,
+  `max`, `min`, `sign`, `int(`, `str(float)`, `String.to_float()` and `"%f"` differ from JavaScript at -0, NaN,
+  halves, large values or in the last digit (blueprint, convention 23). `js_num.gd` is a translation of
+  `tests/godot/ref/js_ref.cjs`, function by function: change both together, and run
+  `node tests/godot/expect/js.cjs --selfcheck` (the reference against V8) and the `js` suite. There is no `pow`:
+  V8's `Math.pow` with a fraction is the C library's and differs between machines (`godot/status/H1.md`).
+  `JsNum` and `JsJson` keep nothing between calls, so any thread may call them: add no shared buffer or cache, and
+  let no helper change an array it was given (the constants `_ONE` and `_TWO` are shared by all callers). A number
+  text is read from its first 780 digits and the fact that more follow (`MAX_DIGITS`, the same in both files).
+  The text functions (`num_text`, `to_fixed`, `to_radix36`, `read_decimal`, all of `JsJson`) are for saves and
+  tools: 30 to 90 microseconds for one number (measured), which is too slow for the fight's step.
+- Code that follows another project's source needs that project's notice in `godot/THIRD_PARTY_NOTICES.md`.
 - Your own output must not contain ERROR, WARNING, Cannot, Invalid, SCRIPT ERROR, Parse Error or Failed to load:
   the runner treats those lines as failures.
 - Typed GDScript is enforced: untyped declarations and unsafe property/method/call accesses are errors
@@ -90,3 +119,19 @@ folders are git-ignored). If a self-test is killed half-way, delete them.
   `det_math_v8.gd` does). The runner refuses a negative-zero literal in every `.gd` file; a test input list inside
   one constant array may carry `# negzero-ok` on that line.
 - 8 million mulberry32 draws plus checksums take about 6 s in Godot (measured), so the full 8 seeds x 1,000,000 stay.
+- `floor()` and `ceil()` hand back a Variant, so `int(floor(x))` does not compile under the port's typing rules:
+  use `floorf` and `ceilf`. Both, and `fmod`, give JavaScript's results including -0 and NaN (measured against V8
+  in the `js` suite, more than 600 cases each).
+- A compile error in a `class_name` script shows up in its callers (`Nonexistent function 'x' in base 'GDScript'`),
+  not only in the broken file: search `tests/out/godot/run.log` for `Parse Error` first.
+- `static var` tables that are built from one another work when they are declared in that order.
+- A script error in `_init` of the `--script` SceneTree before `quit()` leaves headless Godot running for ever
+  (measured). `run_all.gd` therefore runs each suite through `call("_run_suite", s)`: an error then ends that suite only.
+- A Godot String cannot hold U+0000 or half of a surrogate pair. `String.chr(0xDC00)` prints "Unicode parsing error"
+  and gives U+FFFD, `char(0)` ends the string, and a zero byte inside UTF-8 text cuts the String there without a
+  word. The runner treats "Unicode parsing error" in the output as a failure. U+FFFF and a U+FEFF that is not the
+  first character are kept, and a character beyond U+FFFF is ONE character (JavaScript counts two).
+- `"8000000000000000".hex_to_int()` prints an error and gives 2^63 - 1: read 16 hex digits as two halves
+  (`PortTest.float_of_hex`). `String.to_float()` is wrong at the ends of the range and sometimes a step off;
+  `str(5.0)` is "5.0"; `"%.0f" % 2.0 ** 63` is "9223372036854775800"; `int(NAN)` and `int(1e20)` are the smallest int.
+- 1,000,000 numbers to base-36 text plus 60,000 other number and JSON cases take about 12 s (measured).

@@ -37,3 +37,5 @@ trials/godot/speed/proj/twin.gdextension.uid
 *.sqlite-wal
 # written and removed again by `node tests/godot/run.cjs --selftest` (scripts that Godot must refuse)
 godot/tests/selftest/gen_*/
+# input and answer files of a test run: written by tests/godot/expect/<suite>.cjs and by Godot
+godot/tests/**/gen/

@@ -20,7 +20,9 @@ func _init() -> void:
 	if suites.is_empty():
 		print("FAILED (no suite given) failures=1")
 	for s: String in suites:
-		_run_suite(s)
+		# Through call(): a script error inside _run_suite then ends that suite only. Called directly it would end
+		# _init before quit(), and headless Godot would never exit (measured).
+		call("_run_suite", s)
 	print("RUN_ALL done")
 	quit(0)
 

@@ -54,3 +54,13 @@ static func bits_hex(x: float) -> String:
 	for i: int in range(7, -1, -1):
 		s += "%02x" % bytes[i]
 	return s
+
+
+## The float whose 64 bits are these 16 hex digits: the opposite of bits_hex. Read as two halves, because
+## hex_to_int cannot give 2^63 or more (it prints an error and stops at 2^63 - 1).
+static func float_of_hex(h: String) -> float:
+	var b: PackedByteArray = PackedByteArray()
+	b.resize(8)
+	b.encode_u32(4, h.substr(0, 8).hex_to_int())
+	b.encode_u32(0, h.substr(8, 8).hex_to_int())
+	return b.decode_double(0)
