@@ -6,7 +6,7 @@
 // finds; --game DIR overrides it).
 const fs = require('fs'), vm = require('vm'), path = require('path')
 const GAME = (i => i < 0 ? require('../lib/paths.cjs').GAME : process.argv[i + 1])(process.argv.indexOf('--game'))
-const FILES = ['land.js', 'peaks.js', 'data.js', 'tree.js', 'meta.js', 'arts.js', 'artsx0.js', 'artsx1.js', 'artsx2.js',
+const FILES = ['land.js', 'peaks.js', 'stats.js', 'data.js', 'tree.js', 'meta.js', 'arts.js', 'artsx0.js', 'artsx1.js', 'artsx2.js',
   'artsx3.js', 'artsx4.js', 'game.js', 'ranks.js', 'terrain.js', 'vows.js', 'ascent.js']
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] ?? true) }
 const SEED = arg('seed', null), SECS = +arg('secs', 600), RECORD = process.argv.includes('--record')
@@ -99,7 +99,7 @@ ctx.__choice = opts => { pending.push(opts) }
 let src = STUBS.map(n => `var ${n}=(...a)=>__stub_${n}(...a);`).join('\n') + '\nvar hudChoices=o=>__choice(o);\nvar modal=document.querySelector("#modal");var hallExt={pages:[],court:[],hero:[],records:[]};var hudExt={chips:[],pause:[],results:[],settings:[]};\n'
 vm.runInContext(src, ctx, { filename: 'stubs.js' })
 for (const f of FILES) {
-  try { vm.runInContext(fs.readFileSync(path.join(GAME, f), 'utf8'), ctx, { filename: f }) }
+  try { vm.runInContext(fs.readFileSync(require('../lib/paths.cjs').findIn(GAME, f), 'utf8'), ctx, { filename: f }) }
   catch (e) { const m=/^(\w+) is not defined/.exec(e.message); console.log(m?'MISSING '+m[1]:'LOAD FAIL '+f+' '+e.message); process.exit(1) }
 }
 const run = code => vm.runInContext(code, ctx)

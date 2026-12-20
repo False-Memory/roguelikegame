@@ -93,11 +93,15 @@ function scan(src) {
 
 const invText = fs.readdirSync(inv).filter(f => f.endsWith('.md')).map(f => fs.readFileSync(path.join(inv, f), 'utf8')).join('\n');
 const words = new Set(invText.match(/[A-Za-z_$][\w$]*/g));
-const files = fs.readdirSync(game).filter(f => f.endsWith('.js')).sort();
+// The game's scripts by file name: in folders under src/, or loose in the folder in an older, flat copy of the game.
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+const srcDir = path.join(game, 'src');
+const where = new Map((fs.existsSync(srcDir) ? walk(srcDir) : fs.readdirSync(game).map(f => path.join(game, f))).filter(f => f.endsWith('.js')).map(f => [path.basename(f), f]));
+const files = [...where.keys()].sort();
 let tot = 0, miss = 0;
 const rows = [];
 for (const f of files) {
-  const src = fs.readFileSync(path.join(game, f), 'utf8');
+  const src = fs.readFileSync(where.get(f), 'utf8');
   const { decls, depth } = scan(src);
   const missing = decls.filter(d => !words.has(d.name));
   tot += decls.length; miss += missing.length;

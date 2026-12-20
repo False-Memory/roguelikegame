@@ -1,0 +1,56 @@
+# Checks a pull request before it is merged. It publishes nothing, and it does not hold up the deploy: that is
+# deploy.yml, which runs on a push to main and does not wait for this workflow.
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game-rules:
+    name: Game rules (no browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Game scripts parse
+        run: |
+          shopt -s globstar nullglob
+          scripts=(src/**/*.js)
+          (( ${#scripts[@]} )) || { echo "no game scripts found under src/"; exit 1; }
+          for f in "${scripts[@]}"; do
+            node --check "$f"
+          done
+
+      # The 42 fights in tests/parity/golden are played again and must come out the same, byte for byte.
+      # Red after a change to the rules that is meant: node tests/parity/check.cjs --record, and commit the files.
+      - name: Recorded fights play the same
+        if: ${{ !cancelled() }}
+        run: node tests/parity/check.cjs
+
+      # The suites of tests/all.cjs that need no browser: account and gear rules, every weapon, every old save.
+      - name: Account, weapons and old saves
+        if: ${{ !cancelled() }}
+        run: |
+          for s in progression arsenal ver; do
+            node tests/all.cjs "$s" | tee "$RUNNER_TEMP/suite.txt"
+            if ! grep -q "^PASS $s " "$RUNNER_TEMP/suite.txt"; then
+              echo "--- full output of $s"
+              cat "tests/out/all-$s.log"
+              exit 1
+            fi
+          done
