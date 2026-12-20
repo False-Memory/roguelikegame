@@ -85,7 +85,7 @@ function load(saved,opts={}){
  })
  ctx.window=ctx
  const runFile=(f,src)=>{file=f;vm.runInContext(src??fs.readFileSync(require('../lib/paths.cjs').findIn(GAME,f),'utf8'),ctx,{filename:f})}
- runFile('data.js');if(afterData)vm.runInContext(afterData,ctx)
+ runFile('stats.js');runFile('data.js');if(afterData)vm.runInContext(afterData,ctx)
  runFile('tree.js');runFile('meta.js',meta);if(afterMeta)vm.runInContext(afterMeta,ctx)
  if(features)for(const f of FEATURES)runFile(f)
  else vm.runInContext("var manualIds=['iron','lotus','knives','palm','eye','shield']",ctx)

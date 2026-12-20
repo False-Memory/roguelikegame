@@ -336,27 +336,41 @@ if(typeof addEventListener==='function')addEventListener('load',()=>{
 })
 
 // ---- Gaining arts ----
-// Passive stat effects, applied once per level gained (lv = the new level).
-const artPassiveFx={
- fang:()=>{p.damage+=2},
- thunder:()=>{p.haste+=.1},
- rain:()=>{p.count++},
- dew:()=>{p.max+=20;heal(45)},
- mist:()=>{p.pickup+=55},
- giant:()=>{p.area+=.1},
- // Never below 0.4s (longer than Wind Step's 0.32s of invulnerability), and never slower than before.
- swift:()=>{p.speed+=10;p.dashCd=Math.min(p.dashCd,Math.max(.4,p.dashCd*.93))},
- scholar:()=>{p.xpMul+=.08},
- seal:()=>{p.haste+=.08},
- iron:()=>{p.armor+=5},
- lotus:()=>{},
- eye:()=>{p.crit+=.05;p.critDmg+=.15},
+// Passive stat effects, applied once per level gained, as modifier lists (stats.js). An entry is a list, or
+// lv=>list when the change depends on the new level. A passive with no stat change has an empty list; every passive
+// needs an entry (extension files add theirs).
+const artPassiveMods={
+ fang:[['damage','+',2]],
+ thunder:[['haste','+',.1]],
+ rain:[['count','+',1]],
+ dew:[['max','+',20]],
+ mist:[['pickup','+',55]],
+ giant:[['area','+',.1]],
+ // Never below 0.4s (longer than Wind Step's 0.32s of invulnerability). Never slower than before, because the
+ // recharge is never under 0.4s to begin with (buildHero, and every later change keeps the floor).
+ swift:[['speed','+',10],['dashCd','*',.93],['dashCd','max',.4]],
+ scholar:[['xpMul','+',.08]],
+ seal:[['haste','+',.08]],
+ iron:[['armor','+',5]],
+ lotus:[],
+ eye:[['crit','+',.05],['critDmg','+',.15]],
  // Every level helps: the table value, or 15% off a ward that already recharges faster (Black Tortoise).
- shield:lv=>{p.wardCd=Math.round(Math.min(17-2*lv,(p.wardCd||99)*.85)*10)/10;if(p.wardT>p.wardCd)p.wardT=p.wardCd},
- thread:lv=>{if(lv%2)p.pierce++;else p.dmgMul*=1.08},
- rhythm:()=>{},
- goldbell:()=>{p.armor+=4},
- mark:()=>{}
+ shield:lv=>[['wardCd','=',Math.round(Math.min(17-2*lv,(p.wardCd||99)*.85)*10)/10]],
+ thread:lv=>lv%2?[['pierce','+',1]]:[['dmgMul','*',1.08]],
+ rhythm:[],
+ goldbell:[['armor','+',4]],
+ mark:[]
+}
+// What a passive does beyond its numbers, right after them.
+const artPassiveAfter={
+ dew:()=>heal(45),
+ shield:()=>{if(p.wardT>p.wardCd)p.wardT=p.wardCd}
+}
+function artPassiveGain(id,lv){
+ const m=artPassiveMods[id]
+ if(m===undefined)throw new Error('artPassiveGain: passive '+id+' has no entry in artPassiveMods')
+ statApply(p,typeof m==='function'?m(lv):m,'passive:'+id+' '+lv)
+ artPassiveAfter[id]?.(lv)
 }
 function artInit(hero){
  artRun=artFresh()
@@ -375,7 +389,7 @@ function artGrant(id){
  if(!artCanGain(id))return false
  const a=arts[id],bag=p[artBags[a.kind]],lv=(bag[id]||0)+1
  bag[id]=lv
- if(a.kind==='passive')artPassiveFx[id](lv)
+ if(a.kind==='passive')artPassiveGain(id,lv)
  if(a.kind==='weapon'&&!artRun.ws[id])artRun.ws[id]={t:0,n:0}
  markSeen(id)
  artCheckAwaken()

@@ -356,7 +356,7 @@ if(typeof artX!=='undefined'){
   desc:'Lit rings become guards: every blocked hit is answered with a roar, and nine rings bring the great one.'})
  artKits.ram=ax4Ram
  artKits.parry=ax4Parry
- artPassiveFx.banner=()=>{}
+ artPassiveMods.banner=[]
  artUnions.gallop=ax4Gallop
  artUnions.gate=ax4Gate
  artFxLooks.riposte=ax4FxRiposte

@@ -1,6 +1,6 @@
 // Loads arts.js into a vm context with stubs for every game.js / meta.js / hud.js contract name it uses.
 const vm=require('vm'),fs=require('fs')
-const ARTS=require('../../lib/paths.cjs').game('arts.js')
+const ARTS=require('../../lib/paths.cjs').game('arts.js'),STATS=require('../../lib/paths.cjs').game('stats.js')
 
 const prelude=`
 var heroes=[{name:'Lin Yue',weaponId:'sword'},{name:'Mei Lan',weaponId:'fan'},{name:'Shen Wu',weaponId:'staff'},{name:'Gu Feng',weaponId:'daggers'}]
@@ -86,6 +86,7 @@ function draws(){artDrawUnder();artDrawOver()}
 function load(){
  const ctx=vm.createContext({console})
  vm.runInContext(prelude,ctx,{filename:'prelude.js'})
+ vm.runInContext(fs.readFileSync(STATS,'utf8'),ctx,{filename:'stats.js'})
  vm.runInContext(fs.readFileSync(ARTS,'utf8'),ctx,{filename:'arts.js'})
  return ctx
 }

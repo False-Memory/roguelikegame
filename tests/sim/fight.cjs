@@ -6,7 +6,7 @@
 // finds; --game DIR overrides it).
 const fs = require('fs'), vm = require('vm'), path = require('path')
 const GAME = (i => i < 0 ? require('../lib/paths.cjs').GAME : process.argv[i + 1])(process.argv.indexOf('--game'))
-const FILES = ['land.js', 'peaks.js', 'data.js', 'tree.js', 'meta.js', 'arts.js', 'artsx0.js', 'artsx1.js', 'artsx2.js',
+const FILES = ['land.js', 'peaks.js', 'stats.js', 'data.js', 'tree.js', 'meta.js', 'arts.js', 'artsx0.js', 'artsx1.js', 'artsx2.js',
   'artsx3.js', 'artsx4.js', 'game.js', 'ranks.js', 'terrain.js', 'vows.js', 'ascent.js']
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] ?? true) }
 const SEED = arg('seed', null), SECS = +arg('secs', 600), RECORD = process.argv.includes('--record')

@@ -375,8 +375,8 @@ function buildHero(i){
   weaponSlots:3+whole('weaponSlots')+(rank>=5),passiveSlots:4+whole('passiveSlots'),inscriptionSlots:2+whole('inscriptionSlots'),
   startLevel:whole('startLevel'),wardCd:metaWardCd(u,tree),enemyHp:Math.max(.25,1+bonus('enemyHp')/100),
   sigStart:1+(rank>=4)+(acc.stars>=2),startWith:rank>=5?['bell']:[],
-  flags:new Set(),uniques:u}
- for(const [level,,,fx] of hero.talents)if(acc.level>=level)fx(p)
+  flags:new Set(),uniques:u,mods:[]}
+ for(const [level,name,,mods] of hero.talents)if(acc.level>=level)statApply(p,mods,'talent:'+name)
  // Never shorter than a Wind Step's 0.32s of invulnerability, so dashing cannot chain i-frames.
  p.dashCd=Math.max(.4,p.dashCd)
  p.max=Math.round(p.max*(1+.08*(acc.stars-1)));p.hp=p.max

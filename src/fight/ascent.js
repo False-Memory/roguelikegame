@@ -66,29 +66,36 @@ function ascLive(){return !!run&&ascS.run===run&&!!ascS.phase}
 function ascOnNow(){return !!run&&ascS.run===run&&ascS.on}
 
 // ---------- gifts ----------
+// A gift changes the hero through its modifier list (mods, stats.js) and anything else through apply().
 const ascGifts=[
  {id:'spring',name:'Mountain Spring',glyph:'泉',color:'#7fd3ff',desc:'Heal to full',
-  ok:()=>runTune.heal>0&&ascVow(/empty bowl/i)<2,apply(){p.hp=p.max}},
+  ok:()=>runTune.heal>0&&ascVow(/empty bowl/i)<2,mods:[['hp','copy','max']]},
  {id:'breath',name:'Borrowed Breath',glyph:'息',color:'#ff9a8a',desc:'+1 revive',
-  ok:()=>(p.lives||0)<=0&&ascS.n-ascS.breathAt>=3&&!ascVow(/single breath/i),apply(){p.lives=(p.lives||0)+1;ascS.breathAt=ascS.n}},
+  ok:()=>(p.lives||0)<=0&&ascS.n-ascS.breathAt>=3&&!ascVow(/single breath/i),mods:[['lives','+',1]],apply(){ascS.breathAt=ascS.n}},
  {id:'leaf',name:"Master's Leaf",glyph:'叶',color:'#9be37a',desc:'Two free level-ups now',ok:()=>true,
   apply(){runLevelUp();runLevelUp()}},
  {id:'peak',name:'Spirit of the Peak',glyph:'灵',color:'#86dfbd',desc:'One random shrine blessing',ok:()=>true,
   apply(){const b=evBlessings(1)[0];if(b){b.apply();toast('<b>'+b.name+'</b> · '+b.desc,b.color)}}},
  {id:'whet',name:'Whetstone of Clouds',glyph:'砺',color:'#ffd27a',desc:'+12% damage for the rest of the run',ok:()=>true,
-  apply(){p.dmgMul*=1.12}},
+  mods:[['dmgMul','*',1.12]]},
  {id:'iron',name:'Ironwood Core',glyph:'木',color:'#c9a46a',desc:'+40 maximum health and heal 40',ok:()=>true,
-  apply(){p.max+=40;heal(40)}},
+  mods:[['max','+',40]],apply(){heal(40)}},
  {id:'wind',name:'Tailwind Sutra',glyph:'风',color:'#a9e8ff',desc:'Wind Step recharges 15% faster',
   ok:()=>p.dashCharges>0&&ascVow(/still pond/i)<2,
-  apply(){p.dashCd=Math.max(.4,p.dashCd/1.15);if(!ascS.picks.wind){p.dashCharges++;p.charges++}}},
+  mods:[['dashCd','/',1.15],['dashCd','max',.4]],
+  apply(){if(!ascS.picks.wind)statApply(p,[['dashCharges','+',1],['charges','+',1]],'ascent:wind first pick')}},
  {id:'abacus',name:'Jade Abacus',glyph:'算',color:'#7fe3b0',desc:'Each later floor pays 5% more of the trial’s Jade',ok:()=>true,
   apply(){ascS.bonusJ+=.05}},
  {id:'seal',name:'Chronicle Seal',glyph:'印',color:'#f2c46b',desc:'Each later floor pays 5% more of the trial’s Renown',ok:()=>true,
   apply(){ascS.bonusF+=.05}},
  {id:'wheel',name:'Turning Wheel',glyph:'轮',color:'#c7a8ff',desc:'+2 rerolls and +1 banish',ok:()=>true,
-  apply(){p.rerolls=(p.rerolls||0)+2;p.banishes=(p.banishes||0)+1}}
+  mods:[['rerolls','+',2],['banishes','+',1]]}
 ]
+// A gift's modifier list (stats.js) is applied first, then what its own apply() does beyond the numbers.
+for(const g of ascGifts){
+ const more=g.apply
+ g.apply=function(){statApply(p,this.mods,'ascent:'+this.id);if(more)more.call(this)}
+}
 const ascGiftsAlways=['leaf','whet','iron','abacus','seal','wheel']
 function ascResolveGift(g){
  if(g.id!=='peak')return g
@@ -294,7 +301,7 @@ function ascSummit(){
 function ascRest(first){
  ascS.phase='rest';ascS.start=!!first
  const n=ascS.n
- if(!first&&!ascS.life&&ascPerk('ascLife',false)&&!ascVow(/single breath/i)){ascS.life=true;p.lives=(p.lives||0)+1;toast('The peak grants a revive','#ff9a8a')}
+ if(!first&&!ascS.life&&ascPerk('ascLife',false)&&!ascVow(/single breath/i)){ascS.life=true;statApply(p,[['lives','+',1]],'ascent:peak revive');toast('The peak grants a revive','#ff9a8a')}
  ascS.offer=ascDeal()
  const P=ascS.purse,best=ascBest(),next=n+1,g=(next-1)%3
  const head=hudHead(first?'The climb begins':'Ascent · '+stages[stage],first?'A gift for the climb':'Floor '+n+' cleared')

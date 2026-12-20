@@ -4,12 +4,12 @@
 // rankVowsOpen(), rankVowSets(), rankVowPoints(), rankEchoes().
 
 // Perks by realm index (rank number = index + 1). perk: values read by vows/ascent through rankPerk.
-// run(p): applied in 'prestart' for every rank held. once(): the one-time gift, returns its text.
+// mods: the hero's stat changes (stats.js) and run(): the run-wide ones, both applied in 'prestart' for every rank held. once(): the one-time gift, returns its text.
 const rankDefaults={ascent:false,vows:false,vowSets:0,vowCap:0,restHeal:.25,gifts:3,startGift:false,fallKeep:.5,ascLife:false}
 const rankTable={
  7:{perk:{ascent:true}},
  8:{perk:{vows:true,vowSets:1,vowCap:8}},
- 9:{run:p=>{p.rerolls++},once:()=>rankGiveStones(300)},
+ 9:{mods:[['rerolls','+',1]],once:()=>rankGiveStones(300)},
  10:{perk:{vowSets:2,vowCap:12}},
  11:{perk:{restHeal:.40},once:()=>rankGiveShards(10)},
  12:{run:()=>{runTune.jade*=1.05},once:()=>rankGiveJade(2500)},
@@ -18,15 +18,15 @@ const rankTable={
  15:{perk:{gifts:4}},
  16:{perk:{vowSets:4,vowCap:20}},
  17:{run:()=>{runTune.heroXp*=1.10},once:()=>rankGiveShards(15)},
- 18:{run:p=>{p.startLevel++}},
+ 18:{mods:[['startLevel','+',1]]},
  19:{perk:{vowCap:24},run:()=>{runTune.fame*=1.05}},
  20:{perk:{startGift:true}},
- 21:{run:p=>{p.banishes++},once:()=>rankGiveStones(600)},
+ 21:{mods:[['banishes','+',1]],once:()=>rankGiveStones(600)},
  22:{perk:{vowCap:30}},
  23:{run:()=>{runTune.loot*=1.08},once:()=>rankGiveItem(4)},
  24:{perk:{fallKeep:.60}},
- 25:{run:p=>{p.max+=15;p.hp=p.max;p.dmgMul*=1.03}},
- 26:{run:p=>{p.dashCd=Math.max(.4,p.dashCd*.92)},once:()=>rankGiveJade(5000)},
+ 25:{mods:[['max','+',15],['hp','copy','max'],['dmgMul','*',1.03]]},
+ 26:{mods:[['dashCd','*',.92],['dashCd','max',.4]],once:()=>rankGiveJade(5000)},
  27:{perk:{ascLife:true}},
  28:{once:()=>rankGiveShards(40)+' · '+rankGiveItem(4)},
  29:{run:()=>{runTune.jade*=1.10;runTune.fame*=1.10;runTune.heroXp*=1.10}}
@@ -97,7 +97,7 @@ const rankNoteHtml=n=>n.echo?'<li><b>'+(n.from&&n.from<n.echo?'Echoes '+rankNum(
 gameOn('prestart',()=>{
  const top=rankIndex()
  rankUi.start=top
- for(let k=0;k<=top;k++)rankTable[k]?.run?.(p)
+ for(let k=0;k<=top;k++){statApply(p,rankTable[k]?.mods,'rank:'+(k+1));rankTable[k]?.run?.()}
 })
 gameOn('start',()=>{if(rankUi.start>=rankWardAt)p.ward=true})
 // After 'bank' (the Ascent adds Renown there): pay the rank gifts and Echoes, tell the results screen.
