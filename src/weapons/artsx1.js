@@ -44,8 +44,8 @@ function ax1Lantern(w,lv,dt,awake){
   const n=ax1Light(e)
   artDeal(e,dmg,'lantern',ax1Quiet)
   if(!(e.hp>0))continue
-  e.slow=Math.max(e.slow||0,.4)
-  if(flash)e.stun=Math.max(e.stun||0,.5)
+  foeAfflict(e,'slow',.4)
+  if(flash)foeAfflict(e,'stun',.5)
   if(lv>=4&&n>=4)artIgnite(e,D*.45*M,2,'lantern')
  }
  w.lit=lit
@@ -77,7 +77,7 @@ function ax1Dawn(w,dt){
    ax1Light(e)
    artDeal(e,S*.9,'dawn',ax1Quiet)
    if(!(e.hp>0))continue
-   e.slow=Math.max(e.slow||0,.5)
+   foeAfflict(e,'slow',.5)
    artIgnite(e,H*.6,2,'dawn')
   }
  }
@@ -95,7 +95,7 @@ function ax1Dawn(w,dt){
   artDeal(e,S*2.4,'dawn')
   if(!(e.hp>0))continue
   knock(e,p.x,p.y,90)
-  if(stun)e.stun=Math.max(e.stun||0,.8)
+  if(stun)foeAfflict(e,'stun',.8)
  }
  if(typeof terStrike==='function')terStrike(p.x+Math.cos(w.a)*w.sr*.5,p.y+Math.sin(w.a)*w.sr*.5,w.sr*.5,S*2.4)
  artVfx({look:'dawnsweep',x:p.x,y:p.y,a:w.a,half:w.sh,r:w.sr,stun,life:.3,follow:true})
@@ -150,7 +150,7 @@ function ax1Pin(e,dur,fresh){
  const fx=e.fx||(e.fx={})
  if(!(e.hp>0)||e.boss||!fresh&&fx.pinNo>time)return false
  const d=e.elite?dur/2:dur
- e.stun=Math.max(e.stun||0,d)
+ foeAfflict(e,'stun',d)
  fx.pinNo=time+d+2.5;fx.pinT=time+d
  artVfx({look:'thornpin',foe:e,x:e.x,y:e.y,r:e.r,life:d})
  return true
