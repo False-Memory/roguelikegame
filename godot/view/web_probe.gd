@@ -57,7 +57,11 @@ func _ready() -> void:
 ## "dialog" prints the dialog's title, "confirm" presses the dialog's first button, "help" opens How to play,
 ## "page:<id>" opens a Sect Hall page, "press:<text>" presses the page's button whose text begins so, "result" ends a run and shows the results,
 ## "salvage_item" opens the first loose Rare or finer (or enhanced) bag item and presses its Salvage, which asks first.
-## Each prints a WEBCALL line.
+## For the touch check (tests/godot/touch-check.cjs), which taps where things are drawn: "where:<what>" prints a
+## WEBWHERE line with the view's size and the rectangle of <what> (the view's units): "button:<text>" (the shown
+## button whose text begins so, the last one drawn), "nav:<page id>" (a tab of the Sect Hall), "card:<i>",
+## "pad:dash", "pad:pause", "slider" (the first shown slider: the master volume in the settings), "chart";
+## "touch" prints a WEBTOUCH line of what touch has done (see _touch_state). Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
@@ -97,8 +101,12 @@ func _call(args: Array) -> void:
 					LobbyArmory.open_item(l, id)
 					LobbyArmory.salvage(l, id)
 					break
+		"touch":
+			print("WEBTOUCH " + _touch_state())
 		_:
-			if cmd.begins_with("page:"):
+			if cmd.begins_with("where:"):
+				print("WEBWHERE %s view=%s rect=%s" % [cmd.substr(6), _size(), _where(cmd.substr(6))])
+			elif cmd.begins_with("page:"):
 				l.open_page(cmd.substr(5))
 			elif cmd.begins_with("press:"):
 				var b: Button = l.find_button(cmd.substr(6))
@@ -204,3 +212,84 @@ func _sound_line() -> void:
 		mx.plays, mx.active(), mx.stolen, mx.renders + mu.renders, mx.render_ms + mu.render_ms, mx.warm_left(),
 		mx.tick_us / 1000.0 / maxi(1, mx.ticks), mu.tick_us / 1000.0 / maxi(1, mu.ticks), mu.notes_played, rec,
 		mx.warm_worst_ms, mu.note_worst_ms, mu.arrive_worst_ms, mx.unready, mu.skipped])
+
+
+func _size() -> String:
+	var v: Vector2 = main.get_viewport().get_visible_rect().size
+	return "%d,%d" % [roundi(v.x), roundi(v.y)]
+
+
+## The rectangle (x,y,w,h in the view's units) of what the touch check wants to tap, or "none".
+func _where(what: String) -> String:
+	var r: Rect2 = Rect2()
+	var hud: FightHud = main.hud
+	if what == "pad:dash":
+		var c: Vector2 = FightHud.TouchPad.dash_at(hud.pad_size())
+		r = Rect2(c - Vector2(20.0, 20.0), Vector2(40.0, 40.0))
+	elif what == "pad:pause":
+		r = FightHud.TouchPad.pause_rect(hud.pad_size())
+	elif what.begins_with("card:"):
+		var i: int = what.substr(5).to_int()
+		if i >= 0 and i < hud.card_buttons.size() and hud.card_buttons[i].is_visible_in_tree():
+			r = hud.card_buttons[i].get_global_rect()
+	elif what.begins_with("nav:"):
+		var nb: Variant = main.menu.nav_buttons.get(what.substr(4), null)
+		if nb is Button and (nb as Button).is_visible_in_tree():
+			r = (nb as Button).get_global_rect()
+	elif what == "chart":
+		var st: Control = main.menu.chart_stage
+		if st != null and is_instance_valid(st) and st.is_visible_in_tree():
+			r = st.get_global_rect()
+	elif what == "slider":
+		var sliders: Array[Control] = []
+		_shown(main, func(n: Node) -> bool: return n is HSlider, sliders)
+		if not sliders.is_empty():
+			r = sliders[0].get_global_rect()
+	elif what.begins_with("button:"):
+		var text: String = what.substr(7)
+		var buttons: Array[Control] = []
+		_shown(main, func(n: Node) -> bool: return n is Button and (n as Button).text.begins_with(text), buttons)
+		if not buttons.is_empty():
+			r = buttons[buttons.size() - 1].get_global_rect()
+	if r.size == Vector2.ZERO:
+		return "none"
+	return "%d,%d,%d,%d" % [roundi(r.position.x), roundi(r.position.y), roundi(r.size.x), roundi(r.size.y)]
+
+
+## The shown controls under n for which test is true, in drawing order (the last is drawn on top).
+func _shown(n: Node, test: Callable, out: Array[Control]) -> void:
+	for c: Node in n.get_children():
+		if c is CanvasItem and not (c as CanvasItem).visible:
+			continue
+		if c is CanvasLayer and not (c as CanvasLayer).visible:
+			continue
+		if c is Control and (c as Control).is_visible_in_tree() and test.call(c) == true:
+			out.append(c as Control)
+		_shown(c, test, out)
+
+
+## What touch has done, for the touch check: whether it is in use, the state, the page, the chart's view, the page's
+## and the open dialog's scroll, the hero's place, the stick, the "turn sideways" hint, Wind Step's charges and the
+## settings' volumes.
+func _touch_state() -> String:
+	var l: Lobby = main.menu
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append("used=%s" % main.touch.used)
+	parts.append("state=%d" % main.state)
+	parts.append("page=%s" % l.page)
+	parts.append("chart=%.4f,%.1f,%.1f" % [l.chart_view.z, l.chart_view.x, l.chart_view.y])
+	parts.append("scroll=%d" % (l.scroll.scroll_vertical if l.scroll != null and is_instance_valid(l.scroll) else -1))
+	if l.scroll != null and is_instance_valid(l.scroll):
+		var bar: VScrollBar = l.scroll.get_v_scroll_bar()
+		parts.append("scroll_top=%d" % roundi(bar.max_value - bar.page))
+	parts.append("dialog=%s" % l.dialog_open())
+	if main.fight != null:
+		var h: FightHero = main.fight.heroes[0]
+		parts.append("hero=%.2f,%.2f" % [h.x, h.y])
+		parts.append("charges=%d" % h.charges)
+		parts.append("cool=%.3f" % h.cool)
+	parts.append("stick=%s" % main.touch.stick_on)
+	parts.append("turn=%s" % (main.turn_hint != null and main.turn_hint.visible))
+	if main.settings != null:
+		parts.append("master=%.3f" % main.settings.master)
+	return " ".join(parts)
