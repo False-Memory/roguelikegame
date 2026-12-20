@@ -61,8 +61,10 @@ var cues: SoundCues = null
 ## Whether the shown hand is choosing the boon auto-select takes (hud.js s.autoing).
 var autoing: bool = false
 var _rank_before: int = -1
-## Whether the world has drawn its warm-up behind the lobby (WorldView.prewarm, once).
+## Whether the world has drawn its warm-up (WorldView.prewarm, once).
 var _warmed: bool = false
+## The plain screen shown over everything while the world warms up; the lobby is hidden and takes no input then.
+var preparing: CanvasLayer = null
 
 
 func _ready() -> void:
@@ -264,9 +266,54 @@ func show_menu() -> void:
 	hud.visible = false
 	hud.reset()
 	world.visible = false
-	if not _warmed:
-		_warmed = true
-		world.prewarm()
+	# The warm-up runs only for a game that draws (in the tree); tests that drive the lobby by hand start it with
+	# warm_up().
+	if not _warmed and is_inside_tree():
+		warm_up()
+
+
+## Draws the world's meshes, materials and the feedback's text once (WorldView.prewarm, a part a frame) behind a
+## plain "Preparing the world" screen, before the lobby is shown: in the web build the first use of each shader
+## stops a frame for seconds, so the lobby takes no input until it is done and no button press stalls.
+func warm_up() -> void:
+	_warmed = true
+	world.prewarm()
+	if preparing == null:
+		preparing = CanvasLayer.new()
+		preparing.name = "Preparing"
+		preparing.layer = 3
+		var back: TextureRect = TextureRect.new()
+		back.texture = GameTheme.backdrop_texture()
+		back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		back.stretch_mode = TextureRect.STRETCH_SCALE
+		back.set_anchors_preset(Control.PRESET_FULL_RECT)
+		back.mouse_filter = Control.MOUSE_FILTER_STOP
+		preparing.add_child(back)
+		var line: Label = Label.new()
+		line.theme_type_variation = "HeadingLabel"
+		line.text = GameFont.shown("Preparing the world…")
+		line.add_theme_font_size_override("font_size", 22)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		line.set_anchors_preset(Control.PRESET_FULL_RECT)
+		back.add_child(line)
+		add_child(preparing)
+	preparing.visible = true
+	menu.visible = false
+
+
+## Whether the warm-up is still running (the lobby is hidden and takes no input).
+func warming() -> bool:
+	return world != null and world.warming > 0
+
+
+func _end_warm_up() -> void:
+	if world.warming > 0:
+		world.end_prewarm()
+	if preparing != null:
+		preparing.visible = false
+	if state == State.MENU:
+		menu.visible = true
 
 
 ## A new fight. seed_in below 0: a seed from the clock.
@@ -296,8 +343,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 		fight.start_ward()
 	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), _kept_arts(), _learned_manuals())
 	driver = FightDriver.new(fight)
-	if world.warming > 0:
-		world.end_prewarm()
+	if preparing != null and preparing.visible:
+		_end_warm_up()
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.fx.cine = settings == null or settings.cine
 	world.fx.running = true
@@ -345,8 +392,10 @@ func _process(_delta: float) -> void:
 
 ## One frame of usec microseconds of real time.
 func frame(usec: int) -> void:
-	if world != null and world.warming > 0:
+	if warming():
 		world.warm_frame()
+		if world.warming == 0:
+			_end_warm_up()
 	if fight != null:
 		_frame_fight(usec)
 	audio_frame(usec / 1000000.0)
@@ -431,6 +480,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func handle_key(code: Key) -> bool:
 	match state:
 		State.MENU:
+			if warming():
+				return true
 			return menu.key(code)
 		State.RUNNING:
 			if code == KEY_SPACE:

@@ -2,7 +2,8 @@ class_name WebProbe
 extends Node
 ## Numbers for the headless browser check (tests/godot/web-check.cjs), only in a web build opened with ?probe in
 ## its address. It prints to the browser console: WEBPROBE once at start (with which characters the default font
-## can draw), WEBSTATE at each change of GameMain's state, WEBSLOW for a frame over 0.25 s, and every 5 s a WEBSTAT line: frame time and the time
+## can draw), WEBSTATE at each change of GameMain's state, WEBREADY once when the lobby takes input (after the
+## world's warm-up), WEBSLOW for a frame over 0.25 s, and every 5 s a WEBSTAT line: frame time and the time
 ## spent in fight steps over those 5 s, and a WEBSOUND line beside it (voices started, sounds still to make, the
 ## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes nothing; the
 ## commands the check and the screenshot script send (window.swornProbe, _call) act as a player would: they press
@@ -25,6 +26,7 @@ var _driver: FightDriver = null
 var _steps0: int = 0
 var _step_us0: int = 0
 var _state: int = -1
+var _ready_told: bool = false
 ## window.swornProbe(command), for the check to reach the Save page's web buttons (see _call).
 var _callback: JavaScriptObject = null
 
@@ -158,6 +160,9 @@ func _process(_delta: float) -> void:
 	if main.state != _state:
 		_state = main.state
 		print("WEBSTATE %s" % GameMain.State.keys()[_state])
+	if not _ready_told and main.state == GameMain.State.MENU and not main.warming() and main.menu.visible:
+		_ready_told = true
+		print("WEBREADY lobby takes input ms=%d" % Time.get_ticks_msec())
 	if main.driver != _driver:
 		_driver = main.driver
 		_steps0 = _driver.steps_run if _driver != null else 0

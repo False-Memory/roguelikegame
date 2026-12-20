@@ -136,14 +136,16 @@ func test_every_art_shows_its_effects() -> void:
 			seen["unknown:" + id] = w[0]
 		if fx.made_numbers == 0:
 			silent.append(str(w[0]))
-		ok(fx.n_fx <= fx.cap_effects and fx.n_text <= fx.cap_important and fx.n_parts <= fx.cap_particles,
+		ok(fx.n_fx - fx.n_bursts <= fx.cap_art and fx.n_bursts <= fx.cap_effects and fx.n_text <= fx.cap_important and fx.n_parts <= fx.cap_particles,
 			str(w[0]) + ": the pools stay within their caps")
 		fx.free()
 	var unknown: PackedStringArray = PackedStringArray()
 	for k: String in seen:
 		unknown.append(k)
 	eq(", ".join(unknown), "", "looks shown that the table lacks")
-	ok(silent.size() <= 6, "nearly every art's hits show numbers (silent: %s)" % ", ".join(silent))
+	# Silent as in the JavaScript game: arts whose damage here comes as quiet ticks (the dome, the lantern, the
+	# rain) or that struck nothing in these few seconds.
+	ok(silent.size() <= 7, "nearly every art's hits show numbers (silent: %s)" % ", ".join(silent))
 
 
 func test_numbers_crits_and_quiet_hits() -> void:
@@ -182,7 +184,9 @@ func test_caps() -> void:
 		evs.append(_ev("hit", e, h, 10.0, "sword"))
 		evs.append(_ev("crit", e, h))
 	fx.take(f, evs)
-	eq(fx.n_text, 630, "critical numbers go on up to 630")
+	eq(fx.n_text, 420, "critical numbers go on past 252, up to the effects cap of 420")
+	fx.float_text(0.0, 0.0, "+1", Color.WHITE)
+	eq(fx.n_text, 421, "an important text still gets through past 420")
 	evs.clear()
 	for i: int in 1000:
 		var v: Dictionary = _ev("vfx", null, h, 50.0, "boom")
@@ -190,7 +194,16 @@ func test_caps() -> void:
 			v[k] = 0.0
 		evs.append(v)
 	fx.take(f, evs)
-	eq(fx.n_fx, 420, "art effects stop at 420")
+	eq(fx.n_fx, 200, "art looks stop at their own cap of 200")
+	fx.begin_fight(f)
+	for i: int in 500:
+		var v: Dictionary = _ev("vfx", null, h, 50.0, "boom")
+		for k: String in ["x", "y", "a", "half", "x2", "y2"]:
+			v[k] = 0.0
+		fx.take(f, [v] as Array[Dictionary])
+	fx.take(f, [_ev("chest", e, h)] as Array[Dictionary])
+	eq(fx.n_bursts, 1, "a full art pool leaves room for a chest's burst")
+	eq(fx.n_fx, 201, "the burst beside 200 art looks")
 	evs.clear()
 	for i: int in 100:
 		evs.append(_ev("kill", e, h, 0.0, "sword"))
@@ -253,13 +266,19 @@ func test_settings_read_the_camera_moments() -> void:
 	ok(s.cine, "only false turns them off")
 
 
-## The lobby hides a warm-up: one of every mesh and material and the feedback's text are drawn behind it for a few
-## frames (so the first fight frame does not stop to compile shaders), then the world is hidden and empty again; a
-## fight started during the warm-up ends it at once.
-func test_warm_up_behind_the_lobby() -> void:
+## Before the lobby, a warm-up behind a plain "Preparing the world" screen: one of every mesh and material and the
+## feedback's text are drawn for a few frames (so the first fight frame does not stop to compile shaders) while the
+## lobby is hidden and takes no keys; then the world is hidden and empty, and the lobby shows. A fight started during
+## the warm-up ends it at once.
+func test_warm_up_before_the_lobby() -> void:
 	var m: GameMain = _main()
-	ok(m.world.visible and m.world.warming > 0, "the world draws behind the lobby at first")
-	eq(m.state, GameMain.State.MENU, "the lobby shows")
+	eq(m.world.warming, 0, "no warm-up for a game outside the tree (the tests')")
+	m.warm_up()
+	ok(m.world.visible and m.world.warming > 0, "the world draws at first")
+	ok(m.preparing.visible and not m.menu.visible, "behind the preparing screen, the lobby hidden")
+	eq(m.state, GameMain.State.MENU, "in the lobby's state")
+	ok(m.handle_key(KEY_ENTER), "a key is taken")
+	eq(m.state, GameMain.State.MENU, "and does nothing: no fight starts")
 	for i: int in WorldView.WARM_PARTS - 1:
 		m.frame(FRAME_US)
 	ok(m.world.visible and m.world.hero_node.visible and m.world.hero_body.visible, "the hero is drawn")
@@ -268,12 +287,19 @@ func test_warm_up_behind_the_lobby() -> void:
 	m.frame(FRAME_US)
 	ok(not m.world.visible and m.world.warming == 0, "hidden after the last part")
 	eq(m.world.ring.mm.visible_instance_count, 0, "and empty")
+	ok(m.menu.visible and not m.preparing.visible, "then the lobby shows")
+	m.handle_key(KEY_ENTER)
+	ok(m.state != GameMain.State.MENU, "and takes its keys")
 	m.show_menu()
 	eq(m.world.warming, 0, "only once")
 	m.free()
 	var m2: GameMain = _main()
+	m2.warm_up()
+	m2.frame(FRAME_US)
 	m2.start_fight(0, 0, 0, 5)
 	ok(m2.world.visible and m2.world.warming == 0, "a fight started during the warm-up ends it")
+	ok(not m2.preparing.visible and not m2.menu.visible, "with neither the preparing screen nor the lobby")
+	ok(m2.world.hero_body.visible, "the hero whole")
 	m2.frame(FRAME_US)
 	ok(m2.world.visible, "and its world stays shown")
 	m2.free()

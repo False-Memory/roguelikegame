@@ -250,6 +250,11 @@ func end_prewarm() -> void:
 	visible = false
 
 
+## A foe's colour by its kind (as it is drawn).
+func foe_color(e: Foe) -> Color:
+	return _foe_cols.get(e.kind.name, Color(0.8, 0.3, 0.3))
+
+
 ## The colour of a weapon or union by its id (the arts' own colours), else one made from the name.
 func source_color(f: Fight, source: String) -> Color:
 	var c: Variant = _colors.get(source)

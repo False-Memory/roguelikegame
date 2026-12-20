@@ -49,6 +49,8 @@ var world: WorldView
 var data: Dictionary = {}
 var looks: Dictionary = {}
 var cap_effects: int = 420
+## The art looks' own cap (arts.js artCaps.vfx); they do not count in the effects list.
+var cap_art: int = 200
 var cap_numbers: int = 252
 var cap_important: int = 630
 var cap_sparks: int = 22
@@ -172,6 +174,7 @@ func _init(w: WorldView = null) -> void:
 	data = table()
 	var caps: Dictionary = _sec("caps")
 	cap_effects = int(_num(caps, "effects", 420.0))
+	cap_art = int(_num(caps, "art_looks", 200.0))
 	cap_numbers = int(_num(caps, "numbers_below", 252.0))
 	cap_important = int(_num(caps, "important_below", 630.0))
 	cap_sparks = int(_num(caps, "sparks_per_frame", 22.0))
@@ -189,22 +192,24 @@ func _init(w: WorldView = null) -> void:
 	_num_col = Color.html(str(num.get("color", "#fff1b7")))
 	_crit_col = Color.html(str(num.get("crit_color", "#ffb14a")))
 	_outline = Color.html(str(num.get("outline", "#061416e6")))
-	# The pools: the art pool also holds the bursts; the text pool holds up to the important cap.
-	_fx_look.resize(cap_effects)
-	_fx_hero.resize(cap_effects)
-	_fx_foe.resize(cap_effects)
+	# The pools: the shape pool holds the art looks (up to their own cap) and the bursts (which count in the
+	# effects list with the numbers and texts); the text pool holds up to the important cap.
+	var shapes: int = cap_art + cap_effects
+	_fx_look.resize(shapes)
+	_fx_hero.resize(shapes)
+	_fx_foe.resize(shapes)
 	# (Packed arrays are values: each is resized by name.)
-	_fx_x.resize(cap_effects)
-	_fx_y.resize(cap_effects)
-	_fx_r.resize(cap_effects)
-	_fx_a.resize(cap_effects)
-	_fx_half.resize(cap_effects)
-	_fx_x2.resize(cap_effects)
-	_fx_y2.resize(cap_effects)
-	_fx_age.resize(cap_effects)
-	_fx_life.resize(cap_effects)
-	_fx_col.resize(cap_effects)
-	_fx_burst.resize(cap_effects)
+	_fx_x.resize(shapes)
+	_fx_y.resize(shapes)
+	_fx_r.resize(shapes)
+	_fx_a.resize(shapes)
+	_fx_half.resize(shapes)
+	_fx_x2.resize(shapes)
+	_fx_y2.resize(shapes)
+	_fx_age.resize(shapes)
+	_fx_life.resize(shapes)
+	_fx_col.resize(shapes)
+	_fx_burst.resize(shapes)
 	_tx_text.resize(cap_important)
 	_tx_x.resize(cap_important)
 	_tx_y.resize(cap_important)
@@ -254,7 +259,7 @@ func begin_fight(f: Fight) -> void:
 	made_texts = 0
 	made_fx = 0
 	unknown_looks.clear()
-	for i: int in cap_effects:
+	for i: int in _fx_hero.size():
 		_fx_hero[i] = null
 		_fx_foe[i] = null
 	_font = ThemeDB.fallback_font
@@ -373,11 +378,11 @@ func _shake_ev(id: String) -> void:
 		add_shake(_num(d, "shake", 0.0))
 
 
-# runNumber: a number only for a crit or while the effect list is under its share (0.6 of the cap).
+# runNumber: a number only for a crit or while the effect list is under its share (0.6 of the cap); either way
+# through runFx, so only while the list is under the cap.
 func _number(e: Foe, n: float, crit: bool) -> void:
-	if not crit and n_text + n_bursts >= cap_numbers:
-		return
-	if n_text >= cap_important:
+	var total: int = n_text + n_bursts
+	if not crit and total >= cap_numbers or total >= cap_effects:
 		return
 	var num: Dictionary = _sec("number")
 	var j: float = _num(num, "jitter", 8.0)
@@ -450,7 +455,7 @@ func _burst(x: float, y: float, r: float, col: Color) -> void:
 
 
 func _fx_slot() -> int:
-	if n_fx >= cap_effects:
+	if n_fx >= _fx_look.size():
 		return -1
 	n_fx += 1
 	return n_fx - 1
@@ -464,6 +469,8 @@ func _vfx(ev: Dictionary) -> void:
 			unknown_looks.append(id)
 		return
 	var look: Look = k
+	if n_fx - n_bursts >= cap_art:
+		return
 	var i: int = _fx_slot()
 	if i < 0:
 		return
@@ -532,7 +539,8 @@ func _debris(e: Foe) -> void:
 	var d: Dictionary = _sec("debris")
 	var n: int = int(_num(d, "n", 8.0))
 	var sp: float = _num(d, "speed", 220.0)
-	var ink: Color = _col(d)
+	# The foe's own colour, a little lighter, so the splash reads on every ground (the table's colour without a world).
+	var ink: Color = _col(d) if world == null else world.foe_color(e).lerp(Color.WHITE, _num(d, "lighten", 0.15))
 	for j: int in n:
 		var a: float = _rand() * TAU
 		var v: float = sp * (0.4 + _rand() * 0.8)
@@ -794,6 +802,7 @@ func _draw() -> void:
 	var rise_n: float = _num(num, "rise", 30.0)
 	var rise_t: float = _num(tx, "rise", 52.0)
 	var fade_t: float = _num(tx, "fade", 0.4)
+	var fade_n: float = _num(num, "fade", 0.15)
 	var ow: int = int(ceilf(_num(num, "outline_w", 3.5)))
 	for i: int in n_text:
 		var is_num: bool = _tx_num[i] == 1
@@ -811,7 +820,7 @@ func _draw() -> void:
 			size = t_size
 			at.y -= (1.0 - k) * rise_t
 		var col: Color = _tx_col[i]
-		var a: float = minf(1.0, left / fade_t)
+		var a: float = minf(1.0, left / (fade_n if is_num else fade_t))
 		col.a = a
 		var oc: Color = _outline
 		oc.a *= a

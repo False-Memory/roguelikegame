@@ -149,10 +149,12 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    bars over hurt and elite foes and over the hero, screen shake from the masters' quake, whirl, cross and cavalry,
    the revive, the talisman, the ambush, a shattered solid and a caught storm, and the lens punch with it (off when
    the 3D view's settings, `mistbound.gfx.v1`, have the camera moments off; read, never written). The caps are the
-   JavaScript game's (420 effects; numbers only below 252 unless a crit, texts up to 630). The fight tells the view
+   JavaScript game's (numbers, texts and bursts in one list of 420, numbers only below 252 unless a crit, important
+   texts up to 630; art looks in their own list of 200, arts.js artCaps.vfx). The fight tells the view
    where a swing lands with a picture-only `vfx` event (position, angle, half width, radius, the look's name), and
-   marks the hits that show no number (`quiet`: burn, venom, the pillar's aura, the lantern's and dawn beam's
-   ticks); the fight's results and traces are unchanged. Every pool is made once (no allocation per frame). Tests:
+   marks the hits that show no number (`quiet`, every JavaScript `artDotOpts` and `quiet:true` hit: burn, venom,
+   the daggers' bleed, zone ticks, the Dome of Silence's ticks, Blossom Rain Waltz's rain, the pillar's aura, the
+   lantern's and dawn beam's ticks); the fight's results and traces are unchanged. Every pool is made once (no allocation per frame). Tests:
    `godot/tests/view/test_fight_fx.gd` (every look has a shape, every look the fight names is in the table, every
    art shows its effects, numbers and crits and quiet hits, the caps, texts and bursts freeze in the pause, the
    shake, the settings, the same fight with and without the feedback, a busy fight's speed). Measured headless (no
@@ -279,9 +281,12 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    mesh is drawn (the script's own work in that frame was 5 ms; the 6.4 s were between two frames), almost all of it
    in the first unshaded mesh and the first lit mesh, about 3 s each. Fixed (20 December 2026) as the JavaScript
    game does (r3core.js r3Prewarm): `WorldView.prewarm` draws one of each mesh and material and the feedback's
-   numbers and texts behind the lobby, one part a frame, then hides the world. Measured after: no slow frame in the
-   fight (worst 63 ms, once); the lobby has two frames of 2.2 and 2.7 s and two of about 0.3 s just after it
-   appears. Headless runs have no GPU and never had the pause. The
+   numbers and texts, one part a frame, then hides the world. It runs before the lobby, behind a plain "Preparing
+   the world…" screen (`GameMain.warm_up`); the lobby is hidden and takes no keys until it is done, and a fight
+   started early ends it. Measured after: no slow frame in the fight (worst 62.5 ms, once); page load to the lobby
+   taking input 12.1 s (the engine's start 5.6 s, then the warm-up's two frames of 3.0 and 2.8 s and two of about
+   0.3 s). `WebProbe` prints WEBREADY when the lobby takes input. Headless runs have no GPU and never had the
+   pause. The
    default font has no ■ □ ◆ or Chinese characters, which show as boxes on the web (the desktop borrows Windows'
    fonts); a font is proposed, not added. `WebProbe` (`godot/view/web_probe.gd`, only with `?probe` in the
    address) prints the numbers for the check, and `FightDriver` now counts the time inside the fight's steps.
@@ -366,8 +371,11 @@ The fight's feedback (`godot/view/fight_fx.gd`, `godot/data/view/effects.json`):
   floating text and also, as before, a line on the HUD.
 - The shake has no setting of its own (none in the JavaScript game either); the lens punch follows the camera
   moments setting.
-- The first fight's shaders are compiled behind the lobby (see the web build above), so the lobby stops for about
-  5 s just after it first appears in the web build.
+- The first fight's shaders are compiled before the lobby, behind a "Preparing the world…" screen (see the web
+  build above): about 6.5 s in the web build before the lobby shows.
+- Damage numbers stay fully opaque until their last 0.15 s (the JavaScript game fades them over their last 0.4 s
+  of 0.5 s, which with the default font left them faint); debris takes the foe's colour, a little lighter, instead
+  of near-black ink.
 
 - Separation runs after all foes moved, through a grid, instead of each foe right after its own move. A foe is
   filed in its grid cell before the pushes and not filed again when pushed; the cell has a 12-unit margin for that.

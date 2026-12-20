@@ -139,7 +139,7 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   table `data/view/effects.json`. A new look is a row in its `looks` (one of the eight shapes); the fight names it
   with `Fight.vfx` (a picture-only event: never let it draw randomness or change a result), and the view test
   `test_every_look_the_fight_names_is_in_the_table` fails until the row is there. A new mesh or material in the
-  world view joins `WorldView.prewarm` (drawn once behind the lobby), or the first fight that shows it stops for
+  world view joins `WorldView.prewarm` (drawn once before the lobby, behind the "Preparing the world" screen), or the first fight that shows it stops for
   seconds in the web build while the browser compiles its shader.
 - The repository keeps LF line endings (`.gitattributes`: no conversion). Python's text mode on Windows writes CRLF:
   write files in binary mode or with `newline="\n"`.

@@ -33,7 +33,7 @@ async function main() {
     }, save)
     await page.goto(base + '?probe')
     const wait = async (re, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (log.some(l => re.test(l))) return true; await sleep(100) } return false }
-    if (!await wait(/^WEBSTATE MENU/, 60000)) throw new Error('the lobby did not come up')
+    if (!await wait(/^WEBREADY/, 60000)) throw new Error('the lobby did not take input')
     await sleep(800)
     const call = async c => { await page.evaluate(x => window.swornProbe(x), c); await sleep(500) }
     const shot = n => page.screenshot({ path: path.join(OUT, 'godot-' + n + '.png') })
