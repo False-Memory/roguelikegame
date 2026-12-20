@@ -3529,6 +3529,882 @@
   2.381150655262293,
   2.381350955729711
  ],
+ "manual_ids": [
+  "knives",
+  "palm",
+  "iron",
+  "lotus",
+  "eye",
+  "shield"
+ ],
+ "arsenal": [
+  [
+   {
+    "id": "sword",
+    "unlock": null,
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "spirit",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "thread",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "myriad",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 0,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "thread",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 0
+     }
+    ]
+   },
+   {
+    "id": "needle",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "loom",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 0,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "swift",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "fan",
+    "unlock": null,
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "ribbon",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "rhythm",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "vermilion",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 1,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "swift",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "parasol",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "waltz",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 1,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "rhythm",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 1
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "staff",
+    "unlock": null,
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "quake",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "goldbell",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "pillar",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 2,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "dew",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "lantern",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "dawn",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 2,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "goldbell",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 2
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "daggers",
+    "unlock": null,
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "shade",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "mark",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "eclipse",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 3,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "thunder",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "thorn",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "briar",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 3,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "mark",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 3
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "guqin",
+    "unlock": null,
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "chord",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "calm",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "duet",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 4,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "giant",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "hush",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "echo",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 4,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "calm",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 4
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "brush",
+    "unlock": null,
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "loop",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "inkstone",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "inksea",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 5,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "scholar",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "writ",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "ledger",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 5,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "inkstone",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 5
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "ringdao",
+    "unlock": null,
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "ram",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "banner",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "gallop",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 6,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "swift",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "parry",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "gate",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 6,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "banner",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 6
+     }
+    ]
+   }
+  ]
+ ],
+ "ranks": {
+  "defaults": {
+   "ascent": false,
+   "vows": false,
+   "vowSets": 0,
+   "vowCap": 0,
+   "restHeal": 0.25,
+   "gifts": 3,
+   "startGift": false,
+   "fallKeep": 0.5,
+   "ascLife": false
+  },
+  "table": [
+   {
+    "k": 7,
+    "perk": {
+     "ascent": true
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 8,
+    "perk": {
+     "vows": true,
+     "vowSets": 1,
+     "vowCap": 8
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 9,
+    "perk": null,
+    "mods": [
+     [
+      "rerolls",
+      "+",
+      1
+     ]
+    ],
+    "tune": null,
+    "gifts": [
+     {
+      "type": "stones",
+      "n": 300
+     }
+    ]
+   },
+   {
+    "k": 10,
+    "perk": {
+     "vowSets": 2,
+     "vowCap": 12
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 11,
+    "perk": {
+     "restHeal": 0.4
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": [
+     {
+      "type": "shards",
+      "n": 10
+     }
+    ]
+   },
+   {
+    "k": 12,
+    "perk": null,
+    "mods": null,
+    "tune": {
+     "jade": 1.05
+    },
+    "gifts": [
+     {
+      "type": "jade",
+      "n": 2500
+     }
+    ]
+   },
+   {
+    "k": 13,
+    "perk": {
+     "vowSets": 3,
+     "vowCap": 16
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 14,
+    "perk": null,
+    "mods": null,
+    "tune": null,
+    "gifts": [
+     {
+      "type": "item",
+      "n": 3
+     }
+    ]
+   },
+   {
+    "k": 15,
+    "perk": {
+     "gifts": 4
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 16,
+    "perk": {
+     "vowSets": 4,
+     "vowCap": 20
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 17,
+    "perk": null,
+    "mods": null,
+    "tune": {
+     "heroXp": 1.1
+    },
+    "gifts": [
+     {
+      "type": "shards",
+      "n": 15
+     }
+    ]
+   },
+   {
+    "k": 18,
+    "perk": null,
+    "mods": [
+     [
+      "startLevel",
+      "+",
+      1
+     ]
+    ],
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 19,
+    "perk": {
+     "vowCap": 24
+    },
+    "mods": null,
+    "tune": {
+     "fame": 1.05
+    },
+    "gifts": []
+   },
+   {
+    "k": 20,
+    "perk": {
+     "startGift": true
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 21,
+    "perk": null,
+    "mods": [
+     [
+      "banishes",
+      "+",
+      1
+     ]
+    ],
+    "tune": null,
+    "gifts": [
+     {
+      "type": "stones",
+      "n": 600
+     }
+    ]
+   },
+   {
+    "k": 22,
+    "perk": {
+     "vowCap": 30
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 23,
+    "perk": null,
+    "mods": null,
+    "tune": {
+     "loot": 1.08
+    },
+    "gifts": [
+     {
+      "type": "item",
+      "n": 4
+     }
+    ]
+   },
+   {
+    "k": 24,
+    "perk": {
+     "fallKeep": 0.6
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 25,
+    "perk": null,
+    "mods": [
+     [
+      "max",
+      "+",
+      15
+     ],
+     [
+      "hp",
+      "copy",
+      "max"
+     ],
+     [
+      "dmgMul",
+      "*",
+      1.03
+     ]
+    ],
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 26,
+    "perk": null,
+    "mods": [
+     [
+      "dashCd",
+      "*",
+      0.92
+     ],
+     [
+      "dashCd",
+      "max",
+      0.4
+     ]
+    ],
+    "tune": null,
+    "gifts": [
+     {
+      "type": "jade",
+      "n": 5000
+     }
+    ]
+   },
+   {
+    "k": 27,
+    "perk": {
+     "ascLife": true
+    },
+    "mods": null,
+    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 28,
+    "perk": null,
+    "mods": null,
+    "tune": null,
+    "gifts": [
+     {
+      "type": "shards",
+      "n": 40
+     },
+     {
+      "type": "item",
+      "n": 4
+     }
+    ]
+   },
+   {
+    "k": 29,
+    "perk": null,
+    "mods": null,
+    "tune": {
+     "jade": 1.1,
+     "fame": 1.1,
+     "heroXp": 1.1
+    },
+    "gifts": []
+   }
+  ],
+  "ward_at": 14,
+  "first_paid": 6,
+  "echo_at": 1000000,
+  "echo_step": 100000,
+  "echo_pay": {
+   "jade": 1500,
+   "stones": 150,
+   "shards": 5
+  }
+ },
  "rules": {
   "clean": {
    "safe_max": 9007199254740991,
@@ -3636,6 +4512,81 @@
    "charge": 20,
    "offence": 16.5,
    "toughness": 1.5
+  },
+  "rolls": {
+   "thresholds": [
+    0.985,
+    0.92,
+    0.76,
+    0.46
+   ],
+   "rarity_of": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "ln_thresholds": [
+    -0.015113637810048184,
+    -0.08338160893905101,
+    -0.2744368457017603,
+    -0.7765287894989963
+   ],
+   "rarity_max": 4,
+   "luck_per_tier": 0.08,
+   "affix_counts": [
+    0,
+    1,
+    2,
+    3,
+    3
+   ],
+   "factor_base": 0.7,
+   "factor_span": 0.6,
+   "legend": 4,
+   "shard_locked_from": 3,
+   "shard_locked_odds": 0.5
+  },
+  "actions": {
+   "enhance_stones": 4,
+   "enhance_jade": 5,
+   "plus_max": 10,
+   "salvage": [
+    2,
+    5,
+    12,
+    30,
+    80
+   ],
+   "salvage_spent": 0.5,
+   "bonus_tier": 3,
+   "bonus_luck": 0,
+   "bonus_min": 3,
+   "bonus_shards": 5,
+   "fresh_cap": 64
+  },
+  "daily": {
+   "seed_start": 7,
+   "seed_mul": 31,
+   "seed_mod": 2147483646,
+   "lcg_mul": 16807,
+   "lcg_mod": 2147483647,
+   "count": 3
+  },
+  "bank": {
+   "win_fame": 50,
+   "elite_fame": 5,
+   "jade_stage": 0.25,
+   "jade_peril": 0.15,
+   "toad": 1.4,
+   "elder": 1.1,
+   "elder_rank": 6,
+   "xp_time": 1.2,
+   "xp_kill": 0.3,
+   "xp_win": 150,
+   "xp_peril": 0.1,
+   "peril_max": 10,
+   "page_jade": 5
   }
  }
 }

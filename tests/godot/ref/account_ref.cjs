@@ -2,7 +2,7 @@
 // Loads the JavaScript game's account code in a Node vm, as the game page holds it after loading: stats.js, data.js,
 // tree.js, meta.js, the feature files that own a saved field (arts.js and artsx0-4.js: arsenal, ranks.js: renown,
 // vows.js, ascent.js) and the `sav` cleaner of saves.js (only its metaExt statement: the rest of saves.js is page code).
-// localStorage is empty, so the live account is a fresh one; Math.random is seeded, though nothing used here draws.
+// and game.js's runTune. localStorage is empty, so the live account is a fresh one; Math.random is seeded.
 // Used by tests/godot/ref/account_data.cjs (the content JSON) and tests/godot/expect/account.cjs (reference outputs).
 //
 //   const game = require('./account_ref.cjs').load(root)   // root: a JavaScript checkout (default: this repository)
@@ -33,6 +33,11 @@ function load(rootIn) {
   const m = /^metaExt\('sav',[\s\S]*?\n(?=\/\/)/m.exec(saves)
   if (!m) throw new Error("account_ref: metaExt('sav', ...) not found in saves.js")
   vm.runInContext(m[0], ctx, { filename: 'saves.js (sav cleaner)' })
+  // game.js's run tunes (ranks.js's run() changes them): the one statement, taken from the file as it is.
+  const game = fs.readFileSync(path.join(root, 'src/fight/game.js'), 'utf8')
+  const t = /^const runTune=\{[\s\S]*?\}\n/m.exec(game)
+  if (!t) throw new Error('account_ref: runTune not found in game.js')
+  vm.runInContext(t[0] + 'function runTuneReset(){for(const k in runTune)runTune[k]=1}', ctx, { filename: 'game.js (runTune)' })
   const run = code => vm.runInContext(code, ctx)
   if (run("metaExts.map(x=>x.key).join()") !== 'arsenal,renown,vows,ascent,sav') throw new Error('account_ref: cleaners are ' + run("metaExts.map(x=>x.key).join()"))
   return { run, ctx, root }

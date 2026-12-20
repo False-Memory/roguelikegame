@@ -42,6 +42,20 @@ var progress: Dictionary = {}
 var gear: Dictionary = {}
 var build: Dictionary = {}
 var power: Dictionary = {}
+## The manuals, in the order nextPage picks from (arts.js manualIds).
+var manual_ids: PackedStringArray = PackedStringArray()
+## Per hero: its arts and unions in artArsenal's order, each {id, unlock (null or {level?, stars?}), hero (null for
+## none), union, awakeners: [{id, unlock, hero}]}.
+var arsenal: Array = []
+## The Renown ranks (ranks.js): {defaults, table: [{k, perk, mods, tune, gifts}], ward_at, first_paid, echo_at,
+## echo_step, echo_pay}.
+var ranks: Dictionary = {}
+## Rank index -> its table entry.
+var rank_by_k: Dictionary = {}
+var rolls: Dictionary = {}
+var actions: Dictionary = {}
+var daily: Dictionary = {}
+var bank: Dictionary = {}
 ## Reasons the file could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 
@@ -106,5 +120,16 @@ func _load(path: String) -> void:
 	gear = rules.get("gear", {})
 	build = rules.get("build", {})
 	power = rules.get("power", {})
-	if heroes.is_empty() or realms.is_empty() or chart_nodes.is_empty() or tier_mul.is_empty():
+	rolls = rules.get("rolls", {})
+	actions = rules.get("actions", {})
+	daily = rules.get("daily", {})
+	bank = rules.get("bank", {})
+	for m: Variant in d.get("manual_ids", []):
+		manual_ids.append(str(m))
+	arsenal = d.get("arsenal", [])
+	ranks = d.get("ranks", {})
+	for r: Dictionary in ranks.get("table", []):
+		rank_by_k[int(num(r, "k"))] = r
+	if heroes.is_empty() or realms.is_empty() or chart_nodes.is_empty() or tier_mul.is_empty() or rank_by_k.is_empty() \
+			or manual_ids.is_empty() or arsenal.is_empty() or rolls.is_empty() or bank.is_empty():
 		errors.append(path + ": a table is missing")

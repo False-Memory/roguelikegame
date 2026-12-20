@@ -1,0 +1,357 @@
+class_name AccountActions
+extends RefCounted
+## The account's named actions (inventory account.md, "Future named actions"): each takes an account and its
+## arguments and gives back a Result holding a new account (the one given is never changed) or a refusal with the
+## reason in a word. No node, clock, page or global randomness inside: the world comes in as an AccountCtx. Each
+## follows the JavaScript game's own function (meta.js, tree.js, hall.js, ranks.js, arts.js) step by step, so the
+## same account, arguments, random values and day give the same save text.
+##
+## Not here yet: the Vows' set and clear (they come with the Vows slice) and the Ascent's banking.
+
+
+class Result extends RefCounted:
+	## Whether the action happened. A refusal keeps the account it was given.
+	var ok: bool = false
+	var account: Dictionary = {}
+	## Why it was refused, in one word ("" when it happened).
+	var reason: String = ""
+	## What the action hands back (a hero, an item, a refund, notes...), or null.
+	var value: Variant = null
+	## How many times the JavaScript game writes the save for this action (each write stamps it once).
+	var writes: int = 1
+
+
+static func _done(acc: Dictionary, value: Variant = null, writes: int = 1) -> Result:
+	var r: Result = Result.new()
+	r.ok = true
+	r.account = acc
+	r.value = value
+	r.writes = writes
+	return r
+
+
+static func _no(acc: Dictionary, reason: String) -> Result:
+	var r: Result = Result.new()
+	r.account = acc
+	r.reason = reason
+	r.writes = 0
+	return r
+
+
+static func _c() -> AccountContent:
+	return AccountContent.shared()
+
+
+static func _a(key: String) -> float:
+	return AccountContent.num(_c().actions, key)
+
+
+static func _hero(acc: Dictionary, i: int) -> Dictionary:
+	var hs: Array = acc.get("heroes", [])
+	var h: Variant = AccountNum.item(hs, i)
+	if h is Dictionary:
+		var d: Dictionary = h
+		return d
+	return {}
+
+
+## meta.js itemById: the bag's item with this id (empty when none).
+static func _item(acc: Dictionary, id: float) -> Dictionary:
+	var bag: Array = acc.get("bag", [])
+	for v: Variant in bag:
+		if v is Dictionary and AccountNum.same(AccountNum.at(v, "id"), id):
+			var it: Dictionary = v
+			return it
+	return {}
+
+
+static func _is_equipped(acc: Dictionary, it: Dictionary) -> bool:
+	var eq: Dictionary = AccountNum.meta_obj(acc.get("equip", null))
+	return AccountNum.same(eq.get(str(it["slot"]), null), it["id"])
+
+
+# ---- Heroes ----
+
+## meta.js gainHeroXp(i, xp): adds the XP (rounded, never below 0) and the levels it pays for up to the level cap;
+## at the cap the XP waits, at most one level's worth. Returns the levels gained.
+static func gain_hero_xp(acc: Dictionary, i: int, xp: float) -> int:
+	var h: Dictionary = _hero(acc, i)
+	var ups: int = 0
+	var r: float = JsNum.math_round(xp)
+	var add: float = r if AccountNum.truthy(r) else 0.0
+	h["xp"] = AccountNum.f(h["xp"]) + JsNum.math_max(0.0, add)
+	while AccountNum.f(h["level"]) < AccountProgress.level_cap(h) \
+			and AccountNum.f(h["xp"]) >= AccountProgress.xp_need(AccountNum.f(h["level"])):
+		h["xp"] = AccountNum.f(h["xp"]) - AccountProgress.xp_need(AccountNum.f(h["level"]))
+		h["level"] = AccountNum.f(h["level"]) + 1.0
+		ups += 1
+	if AccountNum.f(h["level"]) >= AccountProgress.level_cap(h):
+		h["xp"] = JsNum.math_min(AccountNum.f(h["xp"]), AccountProgress.xp_need(AccountNum.f(h["level"])))
+	return ups
+
+
+## meta.js canAscend(i).
+static func can_ascend(acc: Dictionary, i: int) -> bool:
+	var h: Dictionary = _hero(acc, i)
+	if h.is_empty() or AccountNum.f(h.get("stars", null)) >= AccountNum.f(_c().clean.get("stars_max", 0.0)):
+		return false
+	var cost: Dictionary = AccountProgress.star_cost(AccountNum.f(h.get("stars", null)))
+	return not cost.is_empty() and AccountNum.f(h.get("shards", null)) >= AccountNum.f(cost["shards"]) \
+			and AccountNum.f(acc.get("jade", null)) >= AccountNum.f(cost["jade"])
+
+
+## meta.js canRecruit(i).
+static func can_recruit(acc: Dictionary, i: int) -> bool:
+	var h: Dictionary = _hero(acc, i)
+	return not h.is_empty() and not AccountProgress.is_unlocked(acc, i) \
+			and float(i) != AccountContent.num(_c().progress, "rank_hero") \
+			and AccountNum.f(h.get("shards", null)) >= _c().recruit_cost
+
+
+## hall.js hallAscend (meta.js ascend): the next star for its shards and Jade, then the arts the new star unlocks
+## are marked New. value: the ids unlocked.
+static func ascend(acc_in: Dictionary, ctx: AccountCtx, i: int) -> Result:
+	if not can_ascend(acc_in, i):
+		return _no(acc_in, "cannot")
+	var acc: Dictionary = acc_in.duplicate(true)
+	var h: Dictionary = _hero(acc, i)
+	var before: Dictionary = {"level": h["level"], "stars": h["stars"]}
+	var cost: Dictionary = AccountProgress.star_cost(AccountNum.f(h["stars"]))
+	h["shards"] = AccountNum.f(h["shards"]) - AccountNum.f(cost["shards"])
+	acc["jade"] = AccountNum.f(acc["jade"]) - AccountNum.f(cost["jade"])
+	h["stars"] = AccountNum.f(h["stars"]) + 1.0
+	gain_hero_xp(acc, i, 0.0)
+	var got: PackedStringArray = AccountArsenal.unlocks_between(acc, i, before, h, ctx.stored)
+	if not got.is_empty():
+		AccountArsenal.add_fresh(acc, got)
+	return _done(acc, got, 2 if not got.is_empty() else 1)
+
+
+## meta.js recruit(i).
+static func recruit(acc_in: Dictionary, _ctx: AccountCtx, i: int) -> Result:
+	if not can_recruit(acc_in, i):
+		return _no(acc_in, "cannot")
+	var acc: Dictionary = acc_in.duplicate(true)
+	var h: Dictionary = _hero(acc, i)
+	h["shards"] = AccountNum.f(h["shards"]) - _c().recruit_cost
+	h["recruited"] = true
+	return _done(acc)
+
+
+# ---- Gear ----
+
+## meta.js enhanceCost(it): {stones, jade}.
+static func enhance_cost(it: Dictionary) -> Dictionary:
+	var plus1: float = AccountNum.f(it.get("plus", null)) + 1.0
+	var t: float = JsNum.math_floor(AccountNum.f(it.get("tier", null)))
+	return {"stones": _a("enhance_stones") * plus1 * (AccountNum.f(it.get("rarity", null)) + 1.0),
+		"jade": _a("enhance_jade") * plus1 * JsNum.math_max(1.0, t if AccountNum.truthy(t) else 1.0)}
+
+
+## meta.js enhance(it): one more + for stones and Jade (the stones count as spent on it), then the day's forge
+## bounty counts it. value: the item's new +.
+static func enhance(acc_in: Dictionary, ctx: AccountCtx, id: float) -> Result:
+	var it0: Dictionary = _item(acc_in, id)
+	if it0.is_empty():
+		return _no(acc_in, "missing")
+	var c: Dictionary = enhance_cost(it0)
+	if AccountNum.f(it0.get("plus", null)) >= _a("plus_max") or AccountNum.f(acc_in.get("stones", null)) < AccountNum.f(c["stones"]) \
+			or AccountNum.f(acc_in.get("jade", null)) < AccountNum.f(c["jade"]):
+		return _no(acc_in, "cannot")
+	var acc: Dictionary = acc_in.duplicate(true)
+	var it: Dictionary = _item(acc, id)
+	acc["stones"] = AccountNum.f(acc["stones"]) - AccountNum.f(c["stones"])
+	acc["jade"] = AccountNum.f(acc["jade"]) - AccountNum.f(c["jade"])
+	it["spent"] = AccountNum.or0(it.get("spent", null)) + AccountNum.f(c["stones"])
+	it["plus"] = AccountNum.f(it["plus"]) + 1.0
+	Bounties.track(acc, ctx.day, "forge", 1.0)
+	return _done(acc, it["plus"])
+
+
+## meta.js salvage(it): the item breaks into Spirit Stones; a worn or locked item is refused. value: the stones.
+static func salvage(acc_in: Dictionary, _ctx: AccountCtx, id: float) -> Result:
+	var it0: Dictionary = _item(acc_in, id)
+	if it0.is_empty():
+		return _no(acc_in, "missing")
+	if _is_equipped(acc_in, it0) or AccountNum.truthy(it0.get("locked", null)):
+		return _no(acc_in, "kept")
+	var acc: Dictionary = acc_in.duplicate(true)
+	var it: Dictionary = _item(acc, id)
+	var bag: Array = acc["bag"]
+	var rest: Array = []
+	for v: Variant in bag:
+		if not is_same(v, it):
+			rest.append(v)
+	acc["bag"] = rest
+	var n: float = AccountRolls.salvage_value(it)
+	acc["stones"] = AccountNum.f(acc["stones"]) + n
+	return _done(acc, n)
+
+
+## meta.js equip(it): wears the item, or takes it off when it is worn. value: whether it is worn afterwards.
+static func equip(acc_in: Dictionary, _ctx: AccountCtx, id: float) -> Result:
+	if _item(acc_in, id).is_empty():
+		return _no(acc_in, "missing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	var it: Dictionary = _item(acc, id)
+	var eq: Dictionary = acc["equip"]
+	eq[str(it["slot"])] = 0.0 if _is_equipped(acc, it) else it["id"]
+	return _done(acc, _is_equipped(acc, it))
+
+
+## hall.js lock: the item's lock is turned over (a locked item is never salvaged). value: locked afterwards.
+static func lock(acc_in: Dictionary, _ctx: AccountCtx, id: float) -> Result:
+	if _item(acc_in, id).is_empty():
+		return _no(acc_in, "missing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	var it: Dictionary = _item(acc, id)
+	it["locked"] = not AccountNum.truthy(it.get("locked", null))
+	return _done(acc, it["locked"])
+
+
+## hall.js hallOpenItem: opening an item takes its New mark off (written only when it had one).
+static func open_item(acc_in: Dictionary, _ctx: AccountCtx, id: float) -> Result:
+	var it0: Dictionary = _item(acc_in, id)
+	if it0.is_empty():
+		return _no(acc_in, "missing")
+	if not AccountNum.truthy(it0.get("fresh", null)):
+		return _done(acc_in, null, 0)
+	var acc: Dictionary = acc_in.duplicate(true)
+	_item(acc, id)["fresh"] = false
+	return _done(acc)
+
+
+## hall.js seenAll: every item in the bag gets fresh = false (also those that never had the mark).
+static func seen_all(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
+	var acc: Dictionary = acc_in.duplicate(true)
+	for v: Variant in acc["bag"]:
+		if v is Dictionary:
+			var it: Dictionary = v
+			it["fresh"] = false
+	return _done(acc)
+
+
+# ---- The Meridian Chart ----
+
+## tree.js treeBuy(id): an open point for its Jade. The saved list becomes the owned points without the origin,
+## then the new one.
+static func tree_buy(acc_in: Dictionary, _ctx: AccountCtx, id: String) -> Result:
+	var n: Dictionary = MeridianChart.node(id)
+	if n.is_empty() or MeridianChart.state(acc_in, id) != "open" \
+			or AccountNum.f(acc_in.get("jade", null)) < AccountContent.num(n, "cost"):
+		return _no(acc_in, "cannot")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["jade"] = AccountNum.f(acc["jade"]) - AccountContent.num(n, "cost")
+	var list: Array = []
+	for o: String in MeridianChart.owned(acc):
+		if o != MeridianChart.ROOT:
+			list.append(o)
+	list.append(id)
+	acc["tree"] = list
+	return _done(acc)
+
+
+## hall.js hallRespec (tree.js treeRespec): every point but the origin closes and its Jade comes back; refused
+## when nothing was spent, as the button is. value: the Jade returned.
+static func tree_respec(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
+	var jade: float = MeridianChart.spent(acc_in)
+	if not AccountNum.truthy(jade):
+		return _no(acc_in, "nothing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["jade"] = AccountNum.f(acc["jade"]) + jade
+	acc["tree"] = []
+	return _done(acc, jade)
+
+
+# ---- Daily bounties ----
+
+## meta.js daily(): today's bounties dealt when the day changed (claims and counts start again). value: the day.
+## The JavaScript game deals them when the lobby shows them and writes them with the next save (writes 0).
+static func daily_rollover(acc_in: Dictionary, ctx: AccountCtx) -> Result:
+	var acc: Dictionary = acc_in.duplicate(true)
+	Bounties.daily(acc, ctx.day)
+	return _done(acc, ctx.day, 0)
+
+
+## hall.js hallClaim (meta.js claimBounty): a finished bounty pays Jade, stones and shards of a random hero.
+## value: that hero.
+static func claim_bounty(acc_in: Dictionary, ctx: AccountCtx, k: int) -> Result:
+	var acc: Dictionary = acc_in.duplicate(true)
+	var d: Dictionary = Bounties.daily(acc, ctx.day)
+	var list: Array = d["list"]
+	var b: Variant = AccountNum.item(list, k)
+	if not (b is Dictionary):
+		return _no(acc_in, "missing")
+	var bd: Dictionary = b
+	if AccountNum.truthy(bd.get("claimed", null)) or Bounties.progress(acc, ctx.day, bd) < AccountNum.f(bd.get("goal", null)):
+		return _no(acc_in, "cannot")
+	bd["claimed"] = true
+	var hero: int = AccountRolls.random_shard_hero(acc, ctx.rng)
+	var pay: Dictionary = _c().bounty_reward
+	acc["jade"] = AccountNum.f(acc["jade"]) + AccountContent.num(pay, "jade")
+	acc["stones"] = AccountNum.f(acc["stones"]) + AccountContent.num(pay, "stones")
+	var h: Dictionary = _hero(acc, hero)
+	h["shards"] = AccountNum.f(h["shards"]) + AccountContent.num(pay, "shards")
+	return _done(acc, hero)
+
+
+## meta.js claimBonus: with all three claimed, an Epic or better item (or its stones when the bag is full) and
+## five shards of a random hero. value: {item, hero, stored}.
+static func claim_bonus(acc_in: Dictionary, ctx: AccountCtx) -> Result:
+	var acc: Dictionary = acc_in.duplicate(true)
+	var d: Dictionary = Bounties.daily(acc, ctx.day)
+	if AccountNum.truthy(d.get("bonus", null)):
+		return _no(acc_in, "claimed")
+	for b: Variant in d["list"]:
+		if not AccountNum.truthy(AccountNum.at(b, "claimed")):
+			return _no(acc_in, "cannot")
+	d["bonus"] = true
+	var it: Dictionary = AccountRolls.make_item(acc, ctx.rng, _a("bonus_tier"), _a("bonus_luck"), _a("bonus_min"))
+	var hero: int = AccountRolls.random_shard_hero(acc, ctx.rng)
+	var kept: bool = AccountRolls.store_item(acc, it)
+	var h: Dictionary = _hero(acc, hero)
+	h["shards"] = AccountNum.f(h["shards"]) + _a("bonus_shards")
+	return _done(acc, {"item": it.duplicate(true), "hero": hero, "stored": kept})
+
+
+# ---- Notices, the codex, ranks ----
+
+## hall.js hallRefundNotice: the one-time notice of the old upgrades' refund is shown, and the refund cleared.
+## value: the Jade the notice tells of.
+static func refund_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
+	var jade: Variant = acc_in.get("refund", null)
+	if not (AccountNum.is_num(jade) and AccountNum.f(jade) > 0.0):
+		return _no(acc_in, "nothing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["refund"] = 0.0
+	return _done(acc, jade)
+
+
+## hall.js hallHeroArts: hero i's arts page shows its New unlocks once, and they are cleared. value: the ids shown
+## as New (nothing is written when there were none).
+static func arsenal_seen(acc_in: Dictionary, ctx: AccountCtx, i: int) -> Result:
+	var acc: Dictionary = acc_in.duplicate(true)
+	var got: PackedStringArray = AccountArsenal.seen(acc, i, ctx.stored)
+	return _done(acc, got, 1 if not got.is_empty() else 0)
+
+
+## ranks.js rankSettle(hero): every rank gift and Echo owed is paid once (hero: who gets the Echoes' shards).
+## value: the notes. Written only when something was paid.
+static func rank_settle(acc_in: Dictionary, ctx: AccountCtx, hero: int) -> Result:
+	var acc: Dictionary = acc_in.duplicate(true)
+	var notes: Array = Ranks.settle(acc, hero, ctx.rng)
+	return _done(acc, notes, 1 if not notes.is_empty() else 0)
+
+
+## meta.js markSeen(id): the codex knows the art (ids, "fus:<union>", "awk:<art>"). Written with the run's end.
+static func mark_seen(acc_in: Dictionary, _ctx: AccountCtx, id: String) -> Result:
+	var acc: Dictionary = acc_in.duplicate(true)
+	_mark(acc, id)
+	return _done(acc, null, 0)
+
+
+static func _mark(acc: Dictionary, id: String) -> void:
+	if not (acc.get("seen", null) is Dictionary):
+		acc["seen"] = {}
+	var seen: Dictionary = acc["seen"]
+	seen[id] = true
