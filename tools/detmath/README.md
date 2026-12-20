@@ -62,7 +62,10 @@ Godot exits with code 0 even after a script error, so the scripts judge every Go
   bits: `_d(0x…)`, decoded through `PackedByteArray.encode_s64` / `decode_double`.
 - **Hex literals at or above 2^63 are refused** ("Cannot represent…") and the script keeps running with garbage
   values. Write the positive bit pattern and put the sign outside: `-_d(0x3FC…)`.
-- **`-0.0` in source reads as +0.0.** Make negative zero by computation (`-z`, `y * 0.0` with negative y).
+- **`0.0` and `-0.0` share one constant per function: the first one written wins.** After a `0.0`, a later `-0.0`
+  in the same function reads as +0.0 (what `lit.gd` measures). After a `-0.0`, every later `0.0` in that function
+  reads as -0.0 (measured 19 Dec 2026, 8 cases; details in `godot/AGENTS.md`). Never write a negative-zero literal:
+  make negative zero by computation (`-z`, `y * 0.0` with negative y).
 - **`exp(1)`**: V8 returns `Math.E` (2.718281828459045); plain fdlibm returns one unit more. detmath returns V8's.
 - Also kept from V8 (they were bugs found and fixed during the proof): atan2 needs V8's `m &= 1` for k > 60 with
   x < 0; the absolute value inside atan2 is written `q <= 0 ? 0 - q : q` to keep the sign of zero; in `_rem_pio2`
