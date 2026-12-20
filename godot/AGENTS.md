@@ -89,6 +89,23 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   Also errors: a division of two ints, a float put into an int without a conversion, a line that is only an
   expression (`a == 2`), and a lambda that assigns to a local it captured. `--selftest` proves each is refused.
 
+## The view (test build)
+- `view/` holds the only nodes: `GameMain` (main scene `view/main.tscn`: menu, keyboard, clock, the seed),
+  `FightDriver` (60 steps a second of real time, stops while a hand is out, keeps every step's events),
+  `WorldView` (plain shapes through `ViewBatch` multimeshes), `FightHud`, `StartMenu`, `TestAccount` (stand-in for the
+  account slice, reads `data/account/roster.json`). The view reads the fight and calls only its input and choice API.
+- Tests run inside the SceneTree's `_init`: `Engine.get_main_loop()` is null there and the tree has not started, so
+  `godot/tests/view/` keeps the main node outside the tree, calls `setup()` itself and hands keys to
+  `_unhandled_input`. Anything the view does must therefore work outside the tree (no `look_at`, no `get_viewport()`
+  without `is_inside_tree()`). Free every node a test makes, or Godot prints a leak WARNING at exit and the run fails.
+- Export (headless): `mkdir -p godot/build` then `Godot_v4.8-stable_win64_console.exe --headless --path godot
+  --export-release "Windows Desktop" build/SwornToTheEnd.exe` (preset in `export_presets.cfg`; the folder must exist,
+  else "The given export path doesn't exist"). The templates are in `engine/editor_data/export_templates/4.8.stable/`
+  (self-contained mode). Check it with `build/SwornToTheEnd.console.exe --headless --quit-after 300 -- --smoke`: the
+  smoke option starts a fight with nobody at the keys and prints a `SMOKE` line at exit.
+- The repository keeps LF line endings (`.gitattributes`: no conversion). Python's text mode on Windows writes CRLF:
+  write files in binary mode or with `newline="\n"`.
+
 ## Godot 4.8 facts found the hard way
 - Godot exits with code 0 after a script error, parse error or failed load. Only the output tells. The runner scans it.
 - `integer_division` is an error, like the typing warnings: `/` between two ints does not compile. Where a division of
