@@ -122,8 +122,7 @@ static func _at(n: Dictionary, box: Rect2) -> Vector2:
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.label(body, "The Meridian Chart", 14, Lobby.DIM)
-	l.label(body, "Meridians", 26, Lobby.GOLD)
+	l.page_head(body, "The Meridian Chart", "Meridians")
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
@@ -277,6 +276,7 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		var br: Dictionary = _branch(n)
 		var big: bool = str(n.get("kind", "")) in ["root", "keystone"]
 		var b: Button = l.button(stage, str(br.get("glyph", "·")), _pick.bind(l, win, sid))
+		b.theme_type_variation = "ChartNode"
 		b.add_theme_font_size_override("font_size", 18 if big else 13)
 		var side: float = 40.0 if big else 28.0
 		b.custom_minimum_size = Vector2(side, side)
@@ -287,11 +287,12 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		b.set_pressed_no_signal(l.node_id == sid)
 		match st:
 			"owned":
-				b.modulate = Color.html(str(br.get("color", "#deb978")))
+				l.tint(b, Color.html(str(br.get("color", "#deb978"))))
 			"open":
-				b.modulate = Lobby.GOLD if jade >= AccountContent.num(n, "cost") else Color(0.9, 0.9, 0.9)
+				l.tint(b, Lobby.GOLD if jade >= AccountContent.num(n, "cost") else GameTheme.color("text"))
 			_:
-				b.modulate = Color(0.45, 0.45, 0.45)
+				l.tint(b, GameTheme.color("mute"))
+				b.modulate = Color(1.0, 1.0, 1.0, 0.6)
 	_apply(l)
 
 
@@ -310,7 +311,9 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 	col.add_child(chips)
 	for b: int in _c().chart_branches.size():
 		var br: Dictionary = _c().chart_branches[b]
-		l.button(chips, "%s %s" % [br.get("glyph", ""), br.get("name", "")], focus.bind(l, b)).modulate = Color.html(str(br.get("color", "#deb978")))
+		var chip: Button = l.button(chips, "%s %s" % [br.get("glyph", ""), br.get("name", "")], focus.bind(l, b))
+		chip.theme_type_variation = "ChipButton"
+		l.tint(chip, Color.html(str(br.get("color", "#deb978"))))
 	var owned: int = 0
 	for id: Variant in _c().chart_nodes:
 		if MeridianChart.state(acc, str(id)) == "owned":
@@ -318,7 +321,7 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 	l.label(col, "Total bonuses · %d / %d opened" % [owned - 1, _c().chart_nodes.size() - 1], 17, Lobby.GOLD)
 	var lines: PackedStringArray = LobbyText.stat_lines(MeridianChart.totals(acc))
 	l.para(col, "\n".join(lines) if not lines.is_empty() else "No meridians opened yet.", 14, Lobby.DIM if lines.is_empty() else Color(0.9, 0.9, 0.88))
-	l.button(col, "Reset the chart  (full refund · ◆ %s)" % LobbyText.num(spent), func() -> void: respec_dialog(l), true, spent == 0.0)
+	l.role(l.button(col, "Reset the chart  (full refund · ◆ %s)" % LobbyText.num(spent), func() -> void: respec_dialog(l), true, spent == 0.0), "danger")
 
 
 ## hall.js hallNodeDetail.
@@ -342,7 +345,7 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 	elif jade < cost:
 		l.button(col, "Need ◆ %s more  (costs ◆ %s)" % [LobbyText.num(cost - jade), LobbyText.num(cost)], func() -> void: buy(l, id), true, true)
 	else:
-		l.button(col, "Open for ◆ " + LobbyText.num(cost), func() -> void: buy(l, id))
+		l.role(l.button(col, "Open for ◆ " + LobbyText.num(cost), func() -> void: buy(l, id)), "primary")
 
 
 ## A point's button: picks it unless the press was a drag.
@@ -375,7 +378,7 @@ static func respec_dialog(l: Lobby) -> void:
 		return
 	l.open_dialog("Reset the chart", "Close every meridian?",
 			"All points except the origin close, and every piece of Jade invested returns to you. You can reopen them at any time.\n\n◆ %s refunded" % LobbyText.num(spent),
-			[["Reset and refund ◆ " + LobbyText.num(spent), func() -> void: respec(l)], ["Keep my meridians", null]])
+			[["Reset and refund ◆ " + LobbyText.num(spent), func() -> void: respec(l), "danger"], ["Keep my meridians", null, "ghost"]])
 
 
 static func respec(l: Lobby) -> void:

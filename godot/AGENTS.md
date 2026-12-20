@@ -125,6 +125,15 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   let it write the browser game's keys. Code that needs the page goes behind `OS.has_feature("web")`; files the
   player picks go through `WebFiles` (download, file picker), never a typed path. The default font lacks ■ □ ◆ and
   Chinese characters on the web.
+- The look is one theme: `data/view/theme.json` (palette, fonts, boxes, and which boxes and colours each control type
+  and variation uses), built once by `GameTheme` (`view/game_theme.gd`) and merged into Godot's default theme by
+  `GameTheme.install()`, so every Control gets it with no code of its own. A control picks a look by
+  `theme_type_variation` (PrimaryButton, DangerButton, NavButton, ChipButton, TileButton, CardButton, ChartNode,
+  DialogPanel, OverlayPanel, PillPanel, HeadingLabel, TitleLabel, KickerLabel). Change the look in the data, not in
+  the screens; never build boxes per frame. The heading font is `fonts.heading` (empty: Godot's default font).
+  Outside the tree a control is drawn with its base type's boxes, so tests read a variation from the theme itself.
+  `node tests/godot/style-shots.cjs` takes screenshots of the menus and fight screens of the web build into
+  `tests/out/style/` (headless).
 - The repository keeps LF line endings (`.gitattributes`: no conversion). Python's text mode on Windows writes CRLF:
   write files in binary mode or with `newline="\n"`.
 

@@ -18,10 +18,21 @@ const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "b
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
 const FLASH_S: float = 2.6
-const GOLD: Color = Color(0.87, 0.73, 0.47)
-const DIM: Color = Color(0.62, 0.62, 0.6)
-const BAD: Color = Color(1.0, 0.55, 0.45)
-const GOOD: Color = Color(0.55, 0.9, 0.6)
+## The dialog's text width, and the most its text and extras take before they scroll (the rest of the 720 high view
+## holds the dialog's frame, title and buttons).
+const DIALOG_W: float = 600.0
+const DIALOG_TEXT_MAX_H: float = 450.0
+## The top bar's width: the fixed 1280 view less the frame's 18 px sides.
+const TOP_W: float = 1244.0
+## The narrowest the title gets when the purse and the rank need the room.
+const BRAND_MIN_W: float = 120.0
+## The palette's gold, mute, danger and jade (data/view/theme.json; GameTheme), as constants for the pages' code.
+const GOLD: Color = Color(0.87058824, 0.7254902, 0.47058824)
+const DIM: Color = Color(0.6627451, 0.7411765, 0.70980394)
+const BAD: Color = Color(0.8745098, 0.4392157, 0.3529412)
+const GOOD: Color = Color(0.5254902, 0.8745098, 0.7411765)
+## label() and para() with this colour use the theme's text colour.
+const TEXT: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 ## The game that holds the account and the store (account_action, load_save, account_ctx). Null in a lobby made on
 ## its own: then the buttons change nothing.
@@ -49,6 +60,9 @@ var jade_label: Label
 var stones_label: Label
 var shards_label: Label
 var rank_button: Button
+var top_bar: HBoxContainer
+var brand_label: Label
+var help_button: Button
 ## page id -> its nav button
 var nav_buttons: Dictionary = {}
 var flash_label: Label
@@ -66,6 +80,18 @@ var dialog_body: Label
 var dialog_row: HBoxContainer
 var dialog_buttons: Array[Button] = []
 var dialog_extra: VBoxContainer
+var dialog_scroll: ScrollContainer
+## Whether the dialog's height is to be fitted again at the next frame (a page adds to dialog_extra after opening).
+var _fit_dialog: bool = false
+## The dialog button given the focus last (dialog_focus(), or the pressed button found again after a redraw).
+var dialog_focused: Button = null
+## The button pressed last (any of the lobby's): a dialog drawn again finds it again by its text and tooltip.
+var _pressed: Button = null
+## A dialog drawn again while open (hall.js "again"): [text, tooltip, nth] of the button in its extras that was
+## pressed, found and focused at the next frame once the page has added the extras; [] for none.
+var _again_key: Array = []
+## The scroll position a dialog drawn again keeps; -1 for none.
+var _again_scroll: int = -1
 
 # ---- what the pages remember between builds (hall.js hallUi) ----
 ## The item open in the Armory (its id), 0 for none.
@@ -97,11 +123,14 @@ var _trash: Array[Node] = []
 func _init() -> void:
 	name = "Menu"
 	layer = 2
+	GameTheme.install()
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var back: ColorRect = ColorRect.new()
-	back.color = Color(0.07, 0.09, 0.1)
+	var back: TextureRect = TextureRect.new()
+	back.texture = GameTheme.backdrop_texture()
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_SCALE
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(back)
 	var frame: VBoxContainer = VBoxContainer.new()
@@ -109,7 +138,7 @@ func _init() -> void:
 	frame.offset_left = 18.0
 	frame.offset_right = -18.0
 	frame.offset_top = 10.0
-	frame.offset_bottom = -10.0
+	frame.offset_bottom = -8.0
 	frame.add_theme_constant_override("separation", 6)
 	root.add_child(frame)
 	_build_top(frame)
@@ -119,9 +148,15 @@ func _init() -> void:
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	frame.add_child(scroll)
 	_build_dialog()
 	set_account({})
+
+
+## In the tree the bar's boxes take their theme variations (pill, chip): fit the title to those widths.
+func _ready() -> void:
+	_fit_top()
 
 
 func _notification(what: int) -> void:
@@ -140,6 +175,10 @@ func _free_trash() -> void:
 
 func _process(delta: float) -> void:
 	_free_trash()
+	if _fit_dialog:
+		_fit_dialog = false
+		fit_dialog()
+		_dialog_again()
 	if _flash_t > 0.0:
 		_flash_t -= delta
 		if _flash_t <= 0.0:
@@ -147,22 +186,36 @@ func _process(delta: float) -> void:
 
 
 func _build_top(frame: VBoxContainer) -> void:
-	var top: HBoxContainer = row(frame, 14)
-	label(top, "山 Sworn to the End 生死与共 · Sect Hall", 20, GOLD)
-	jade_label = label(top, "", 18, Color(0.55, 0.9, 0.75))
-	stones_label = label(top, "", 18, Color(0.6, 0.8, 1.0))
-	shards_label = label(top, "", 18)
-	rank_button = button(top, "", func() -> void: open_page("ranks"), false)
-	button(top, "?", help, false).tooltip_text = "How to play"
-	flash_label = label(top, "", 17, GOLD)
+	var top: HBoxContainer = row(frame, 8)
+	top_bar = top
+	var brand: Label = label(top, "山 Sworn to the End 生死与共 · Sect Hall", 22)
+	brand.theme_type_variation = "TitleLabel"
+	# The title gives way (ends in "…") when a long rank and a large purse need the room (_fit_top).
+	brand.clip_text = true
+	brand.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	brand_label = brand
+	flash_label = label(top, "", 16, GameTheme.color("gold2"))
 	flash_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var nav: HBoxContainer = row(frame, 4)
+	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flash_label.clip_text = true
+	jade_label = label(pill(top), "", 16, GameTheme.color("jade"))
+	stones_label = label(pill(top), "", 16, GameTheme.color("stone"))
+	shards_label = label(pill(top), "", 16)
+	rank_button = button(top, "", func() -> void: open_page("ranks"), false)
+	rank_button.theme_type_variation = "ChipButton"
+	var q: Button = button(top, "?", help, false)
+	q.theme_type_variation = "ChipButton"
+	q.custom_minimum_size = Vector2(34.0, 0.0)
+	q.tooltip_text = "How to play"
+	help_button = q
+	var nav: HBoxContainer = row(frame, 2)
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
 		var b: Button = button(nav, "", func() -> void: open_page(id), false)
 		b.toggle_mode = true
+		b.theme_type_variation = "NavButton"
 		nav_buttons[id] = b
+	rule(frame, false)
 
 
 func _build_dialog() -> void:
@@ -171,41 +224,107 @@ func _build_dialog() -> void:
 	dialog.visible = false
 	root.add_child(dialog)
 	var scrim: ColorRect = ColorRect.new()
-	scrim.color = Color(0.0, 0.0, 0.0, 0.6)
+	scrim.color = GameTheme.color("backdrop")
 	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dialog.add_child(scrim)
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dialog.add_child(center)
 	var pc: PanelContainer = PanelContainer.new()
+	pc.theme_type_variation = "DialogPanel"
 	pc.custom_minimum_size = Vector2(640.0, 0.0)
 	center.add_child(pc)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	pc.add_child(col)
-	dialog_kicker = label(col, "", 14, DIM)
-	dialog_title = label(col, "", 24, GOLD)
-	dialog_body = label(col, "", 16)
+	dialog_kicker = kicker(col, "")
+	dialog_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialog_title = label(col, "", 28)
+	dialog_title.theme_type_variation = "TitleLabel"
+	dialog_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rule(col, true)
+	# The text and what a page adds under it scroll when they are taller than the screen leaves room for.
+	dialog_scroll = ScrollContainer.new()
+	dialog_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dialog_scroll.follow_focus = true
+	col.add_child(dialog_scroll)
+	var inner: VBoxContainer = VBoxContainer.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_theme_constant_override("separation", 10)
+	dialog_scroll.add_child(inner)
+	dialog_body = label(inner, "", 16)
 	dialog_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialog_body.custom_minimum_size = Vector2(600.0, 0.0)
+	dialog_body.custom_minimum_size = Vector2(DIALOG_W, 0.0)
 	dialog_extra = VBoxContainer.new()
-	col.add_child(dialog_extra)
-	dialog_row = row(col, 8)
+	inner.add_child(dialog_extra)
+	dialog_row = row(col, 10)
+	dialog_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 
 # ---------------------------------------------------------------- building blocks
 
-func label(parent: Control, text: String, size: int = 16, color: Color = Color(0.92, 0.92, 0.9)) -> Label:
+## A line of text. Gold text at 17 points or more is a heading (the theme's heading font); TEXT: the theme's colour.
+func label(parent: Control, text: String, size: int = 16, color: Color = TEXT) -> Label:
 	var l: Label = Label.new()
 	l.text = GameFont.shown(text)
 	l.add_theme_font_size_override("font_size", size)
-	l.modulate = color
+	if color.a > 0.0:
+		l.add_theme_color_override("font_color", color)
+	if color == GOLD and size >= 17:
+		l.theme_type_variation = "HeadingLabel"
 	parent.add_child(l)
 	return l
 
 
+## A small gold line in capitals over a title (only drawn in capitals: the text keeps its case).
+func kicker(parent: Control, text: String) -> Label:
+	var l: Label = Label.new()
+	l.text = GameFont.shown(text)
+	l.theme_type_variation = "KickerLabel"
+	l.uppercase = true
+	parent.add_child(l)
+	return l
+
+
+## A page's kicker and title with the gold rule under them.
+func page_head(parent: Control, kick: String, title: String) -> void:
+	kicker(parent, kick)
+	var t: Label = label(parent, title, 30)
+	t.theme_type_variation = "TitleLabel"
+	rule(parent, false)
+
+
+## The gold rule: a line fading out at both ends (short: a short one, centred, under a centred title).
+func rule(parent: Control, short: bool) -> TextureRect:
+	var r: TextureRect = TextureRect.new()
+	r.texture = GameTheme.rule_texture()
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size = Vector2(240.0 if short else 0.0, GameTheme.rule_height())
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if short else Control.SIZE_FILL
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+	return r
+
+
+## A rounded pill box (the top bar's purse); returns it for its one child.
+func pill(parent: Control) -> PanelContainer:
+	var pc: PanelContainer = PanelContainer.new()
+	pc.theme_type_variation = "PillPanel"
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(pc)
+	return pc
+
+
+## A button's text in a colour (a hero's, a rarity's) in every state, in place of the theme's.
+func tint(b: Button, color: Color) -> void:
+	for item: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(item, color)
+	b.add_theme_color_override("font_disabled_color", Color(color, 0.45))
+
+
 ## A paragraph that wraps.
-func para(parent: Control, text: String, size: int = 15, color: Color = Color(0.82, 0.82, 0.8)) -> Label:
+func para(parent: Control, text: String, size: int = 15, color: Color = TEXT) -> Label:
 	var l: Label = label(parent, text, size, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(200.0, 0.0)
@@ -238,6 +357,7 @@ func panel(parent: Control, heading: String = "") -> VBoxContainer:
 	pc.add_child(col)
 	if heading != "":
 		label(col, heading, 19, GOLD)
+		rule(col, false)
 	return col
 
 
@@ -249,20 +369,38 @@ func button(parent: Control, text: String, on_press: Callable, focus: bool = tru
 	b.focus_mode = Control.FOCUS_ALL if focus else Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 16)
 	b.disabled = disabled
+	b.pressed.connect(func() -> void: _pressed = b)
 	b.pressed.connect(on_press)
 	parent.add_child(b)
 	return b
 
 
+## Gives b the look of the JavaScript game's button class: "primary", "danger", "ghost", or "" for a plain button.
+## Returns b.
+func role(b: Button, kind: String) -> Button:
+	match kind:
+		"primary":
+			b.theme_type_variation = &"PrimaryButton"
+		"danger":
+			b.theme_type_variation = &"DangerButton"
+		"ghost":
+			b.theme_type_variation = &"GhostButton"
+		_:
+			b.theme_type_variation = &""
+	return b
+
+
 ## A bar of width w filled to frac (0 to 1).
 func bar(parent: Control, frac: float, w: float = 240.0, color: Color = GOLD) -> void:
-	var back: ColorRect = ColorRect.new()
-	back.color = Color(0.0, 0.0, 0.0, 0.5)
+	var back: Panel = Panel.new()
+	back.add_theme_stylebox_override("panel", GameTheme.box("bar_back"))
 	back.custom_minimum_size = Vector2(w, 10.0)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	parent.add_child(back)
 	var fill: ColorRect = ColorRect.new()
 	fill.color = color
-	fill.size = Vector2(w * clampf(frac, 0.0, 1.0), 10.0)
+	fill.position = Vector2(1.0, 1.0)
+	fill.size = Vector2(maxf(0.0, (w - 2.0) * clampf(frac, 0.0, 1.0)), 8.0)
 	back.add_child(fill)
 
 
@@ -273,9 +411,17 @@ func flash(text: String) -> void:
 
 # ---------------------------------------------------------------- the dialog
 
-## hall.js hallDialog: actions is a list of [label, Callable or null, disabled?]. Each button closes the dialog and
-## then runs its action. The first enabled button gets the focus.
+## hall.js hallDialog: actions is a list of [label, Callable or null, style, disabled?], style being "primary",
+## "danger", "ghost" or "" as the JavaScript game's button classes (the older [label, Callable or null, disabled?]
+## is still read). Each button closes the dialog and then runs its action. As in hall.js, the first enabled ghost
+## button gets the focus, else the first enabled one, so Enter never confirms something destructive. Called again
+## while open (a page drawing its own dialog again after a press inside it, as the Vows' - and +), the dialog keeps
+## its height, its scroll and the focus on the pressed button.
 func open_dialog(kicker: String, title: String, text: String, actions: Array) -> void:
+	var again: bool = dialog.visible
+	var old_h: float = dialog_scroll.custom_minimum_size.y
+	_again_key = _button_key(_pressed) if again else []
+	_again_scroll = dialog_scroll.scroll_vertical if again else -1
 	for b: Button in dialog_buttons:
 		dialog_row.remove_child(b)
 		_trash.append(b)
@@ -289,15 +435,99 @@ func open_dialog(kicker: String, title: String, text: String, actions: Array) ->
 	for a: Variant in actions:
 		var spec: Array = a
 		var fn: Variant = spec[1] if spec.size() > 1 else null
-		var off: bool = spec.size() > 2 and spec[2] == true
+		var kind: String = ""
+		var off: bool = false
+		if spec.size() > 2 and spec[2] is String:
+			kind = spec[2]
+			off = spec.size() > 3 and spec[3] == true
+		else:
+			off = spec.size() > 2 and spec[2] == true
 		var b: Button = button(dialog_row, str(spec[0]), func() -> void: _dialog_press(fn), true, off)
+		role(b, kind)
 		dialog_buttons.append(b)
 	dialog.visible = true
+	fit_dialog()
+	_fit_dialog = true
+	if again:
+		# The page adds its extras after this: keep the old height until the next frame fits it, so the dialog does
+		# not shrink for one frame and grow back.
+		dialog_scroll.custom_minimum_size.y = maxf(dialog_scroll.custom_minimum_size.y, old_h)
+		dialog_scroll.scroll_vertical = _again_scroll
+	else:
+		dialog_scroll.scroll_vertical = 0
+	if _again_key.is_empty():
+		_focus_dialog(dialog_focus())
+
+
+## The next frame of a dialog drawn again: the scroll it had, and the focus on the pressed button found again (or,
+## when it is gone or turned off, where a new dialog puts it).
+func _dialog_again() -> void:
+	if _again_scroll >= 0:
+		dialog_scroll.scroll_vertical = _again_scroll
+		_again_scroll = -1
+	if _again_key.is_empty():
+		return
+	var key: Array = _again_key
+	_again_key = []
+	var found: Button = null
+	var nth: int = 0
+	for n: Node in dialog_extra.find_children("*", "Button", true, false):
+		var b: Button = n
+		if b.text == key[0] and b.tooltip_text == key[1]:
+			if nth == key[2]:
+				found = b
+				break
+			nth += 1
+	_focus_dialog(found if found != null and not found.disabled else dialog_focus())
+
+
+## [text, tooltip, nth] of a button in the dialog's extras (nth among those with the same text and tooltip), or [].
+func _button_key(b: Button) -> Array:
+	if b == null or not is_instance_valid(b) or not dialog_extra.is_ancestor_of(b):
+		return []
+	var nth: int = 0
+	for n: Node in dialog_extra.find_children("*", "Button", true, false):
+		if n == b:
+			return [b.text, b.tooltip_text, nth]
+		var o: Button = n
+		if o.text == b.text and o.tooltip_text == b.tooltip_text:
+			nth += 1
+	return []
+
+
+func _focus_dialog(b: Button) -> void:
+	dialog_focused = b
+	if b != null and b.is_inside_tree():
+		b.grab_focus()
+
+
+## The dialog button that takes the focus: the first enabled ghost button, else the first enabled one, or null.
+func dialog_focus() -> Button:
+	for b: Button in dialog_buttons:
+		if not b.disabled and b.theme_type_variation == &"GhostButton":
+			return b
 	for b: Button in dialog_buttons:
 		if not b.disabled:
-			if b.is_inside_tree():
-				b.grab_focus()
-			break
+			return b
+	return null
+
+
+## Sizes the dialog's scrolling part to its text and extras, at most DIALOG_TEXT_MAX_H.
+func fit_dialog() -> void:
+	var h: float = 0.0
+	if dialog_body.text != "":
+		var f: Font = dialog_body.get_theme_font("font")
+		var fs: int = dialog_body.get_theme_font_size("font_size")
+		var sz: Vector2 = f.get_multiline_string_size(dialog_body.text, HORIZONTAL_ALIGNMENT_LEFT, DIALOG_W, fs)
+		var lines: float = ceilf(sz.y / maxf(1.0, f.get_height(fs)))
+		h += sz.y + lines * float(dialog_body.get_theme_constant("line_spacing")) + 4.0
+	# An empty extras box would still take the box's separation and make one line of text scroll.
+	dialog_extra.visible = dialog_extra.get_child_count() > 0
+	if dialog_extra.visible:
+		h += 10.0 + dialog_extra.get_combined_minimum_size().y
+	# Once laid out, the scrolled box knows its own height; the estimate above covers the frame before that.
+	h = maxf(h, (dialog_body.get_parent() as Control).get_combined_minimum_size().y)
+	dialog_scroll.custom_minimum_size = Vector2(DIALOG_W + 12.0, minf(h, DIALOG_TEXT_MAX_H))
 
 
 func _dialog_press(fn: Variant) -> void:
@@ -357,7 +587,7 @@ func refund_notice() -> void:
 		return
 	open_dialog("The Meridian Chart", "Your cultivation was refunded",
 			"The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
-			[["Open the Meridian Chart", func() -> void: open_page("tree")], ["Later", null]])
+			[["Open the Meridian Chart", func() -> void: open_page("tree"), "primary"], ["Later", null, "ghost"]])
 
 
 ## hud.js hudHelp: the topics of How to play (glyph, colour, title, text).
@@ -379,7 +609,7 @@ func help() -> void:
 		var a: Array = t
 		parts.append("%s  %s\n%s" % [a[0], a[2], a[3]])
 	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().rule("run_length")), "How to play",
-			"\n\n".join(parts), [["Close", null]])
+			"\n\n".join(parts), [["Close", null, "primary"]])
 
 
 ## ranks.js at the lobby: the ranks and gifts the Renown earned that were paid when the save was read ("Rewards of
@@ -392,7 +622,7 @@ func rank_notice(notes: Array) -> bool:
 		if n is Dictionary:
 			lines.append("• " + FightText.rank_note(n as Dictionary))
 	open_dialog("Path of cultivation", "Rewards of your Renown", "Your Renown has earned these ranks and gifts:\n" + "\n".join(lines),
-			[["View ranks", func() -> void: open_page("ranks")], ["Close", null]])
+			[["View ranks", func() -> void: open_page("ranks"), "primary"], ["Close", null, "ghost"]])
 	return true
 
 
@@ -497,6 +727,38 @@ func refresh() -> void:
 			LobbySaves.build(self, body)
 
 
+## Gives the title the width the rest of the top bar leaves within TOP_W (its whole text when it fits), so a long
+## rank and a large purse never push the help button off the screen.
+func _fit_top() -> void:
+	var others: float = 0.0
+	var n: int = 0
+	for c: Node in top_bar.get_children():
+		var ctl: Control = c as Control
+		if ctl == null or not ctl.visible:
+			continue
+		n += 1
+		if ctl != brand_label:
+			others += min_width(ctl)
+	others += float(maxi(0, n - 1) * top_bar.get_theme_constant("separation"))
+	var f: Font = brand_label.get_theme_font("font")
+	var whole: float = ceilf(f.get_string_size(brand_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			brand_label.get_theme_font_size("font_size")).x) + 2.0
+	brand_label.custom_minimum_size.x = clampf(TOP_W - others, BRAND_MIN_W, whole)
+
+
+## The least width c needs for its text now. Measured afresh: a Control's own cached least size is only brought up
+## to date inside the tree, and the bar is first filled before the lobby is added to it.
+static func min_width(c: Control) -> float:
+	var w: float = c.get_minimum_size().x
+	if c is PanelContainer:
+		var inner: float = 0.0
+		for k: Node in c.get_children():
+			if k is Control and (k as Control).visible:
+				inner = maxf(inner, min_width(k as Control))
+		w = c.get_theme_stylebox("panel").get_minimum_size().x + inner
+	return maxf(w, c.custom_minimum_size.x)
+
+
 func _top_bar() -> void:
 	var empty: bool = account.is_empty()
 	jade_label.text = "◆ %s Jade" % LobbyText.num(AccountNum.f(account.get("jade", 0.0)))
@@ -505,6 +767,7 @@ func _top_bar() -> void:
 	shards_label.text = "%s %s shards" % [LobbyText.num(AccountNum.f(AccountNum.at(ah, "shards"))), TestAccount.hero_name(hero)]
 	var rank: int = AccountProgress.rank_index(account) if not empty else 0
 	rank_button.text = "★ " + LobbyText.realm_name(rank)
+	_fit_top()
 	var badges: Dictionary = {} if empty else badges()
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
@@ -573,8 +836,10 @@ func _court() -> void:
 	var col: VBoxContainer = body
 	if notice_text == "" and main != null and main.store == null and main.read_only:
 		para(col, "This account was opened from a file named on the command line: it is played and never written.", 14, DIM)
-	label(col, "Choose a wanderer  (Left / Right)", 18, GOLD)
-	var hr: HFlowContainer = flow(col)
+	var cols: HBoxContainer = row(col, 14)
+	var left: VBoxContainer = panel(cols, "Choose a wanderer  (Left / Right)")
+	var right: VBoxContainer = panel(cols, "Trial  (Up / Down)")
+	var hr: HFlowContainer = flow(left)
 	for i: int in hero_open.size():
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
 		var txt: String = TestAccount.hero_name(i)
@@ -585,32 +850,47 @@ func _court() -> void:
 		if not account.is_empty() and LobbyText.hero_action(account, i)["ready"] == true:
 			txt = "• " + txt
 		var b: Button = button(hr, txt, select_hero.bind(i), false)
+		b.theme_type_variation = "TileButton"
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == hero)
-		b.modulate = TestAccount.hero_color(i) if i == hero else Color(0.8, 0.8, 0.8)
+		if i == hero:
+			tint(b, TestAccount.hero_color(i))
 		hero_buttons.append(b)
-	hero_info = para(col, LobbyText.hero_card(account, hero), 16, TestAccount.hero_color(hero))
-	label(col, "Trial  (Up / Down)", 18, GOLD)
-	var sr: HFlowContainer = flow(col)
+	# The chosen hero's card: its first line (name and weapon) as a title in the hero's colour, the rest under it.
+	var card: String = LobbyText.hero_card(account, hero)
+	var cut: int = card.find("\n")
+	var hero_title: Label = label(left, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
+	hero_title.theme_type_variation = "TitleLabel"
+	hero_info = para(left, card.substr(cut + 1) if cut >= 0 else "", 16)
+	var sr: GridContainer = GridContainer.new()
+	sr.columns = 3
+	sr.add_theme_constant_override("h_separation", 6)
+	sr.add_theme_constant_override("v_separation", 6)
+	right.add_child(sr)
 	for i: int in stage_open.size():
 		var sub: String = LobbyText.stage_line(account, i) if not account.is_empty() else ""
 		var b: Button = button(sr, "%d  %s%s" % [i + 1, TestAccount.stage_name(i), "\n" + sub if sub != "" else ""],
 				_set_stage.bind(i), false, not stage_open[i])
+		b.theme_type_variation = "TileButton"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == stage)
 		b.tooltip_text = LobbyText.stage_lock(account, i, true) if not stage_open[i] else TestAccount.stage_info(i)
 		stage_buttons.append(b)
-	stage_info = para(col, "", 15)
-	label(col, "Tribulation  (- / +)", 18, GOLD)
-	var pr: HBoxContainer = row(col)
+	stage_info = para(right, "", 15, DIM)
+	label(right, "Tribulation  (- / +)", 18, GOLD)
+	rule(right, false)
+	var pr: HBoxContainer = row(right, 4)
 	for i: int in MAX_PERIL + 1:
 		var b: Button = button(pr, str(i), _set_peril.bind(i), false, i > peril_max[stage])
-		b.custom_minimum_size = Vector2(44.0, 0.0)
+		b.theme_type_variation = "TileButton"
+		b.custom_minimum_size = Vector2(38.0, 0.0)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == peril)
 		peril_buttons.append(b)
 	stage_info.text = LobbyText.peril_line(account, stage, peril)
-	LobbyVows.court(self, col)
+	LobbyVows.court(self, right)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
 	var note: String = "Survive 3:00, then defeat the master."
@@ -620,7 +900,9 @@ func _court() -> void:
 		note = str(act_info.get("note", ""))
 		off = act_info.get("ready", false) != true
 	go_button = button(col, go_text, start, false, off)
+	go_button.theme_type_variation = "PrimaryButton"
 	go_button.add_theme_font_size_override("font_size", 24)
+	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
 		para(col, note, 14, DIM)
 	para(col, "In the fight: WASD or arrows move  ·  Space Wind Step  ·  Esc or P pause  ·  1-4 pick a card  ·  R reroll  ·  B banish", 14, DIM)
@@ -643,7 +925,7 @@ func recruit(i: int) -> void:
 		flash("Not enough shards to recruit " + TestAccount.hero_name(i))
 		return
 	open_dialog("New wanderer recruited", TestAccount.hero_name(i) + " joins the sect", str(TestAccount.hero(i).get("trait", "")),
-			[["Wonderful", null]])
+			[["Wonderful", null, "primary"]])
 
 
 func _set_stage(i: int) -> void:

@@ -12,8 +12,7 @@ static func _c() -> AccountContent:
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.label(body, "The wanderers of your sect", 14, Lobby.DIM)
-	l.label(body, "Wanderers", 26, Lobby.GOLD)
+	l.page_head(body, "The wanderers of your sect", "Wanderers")
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
@@ -33,7 +32,9 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		var b: Button = l.button(roster, txt, l.select_hero.bind(j))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(j == i)
-		b.modulate = TestAccount.hero_color(j) if j == i else Color(0.85, 0.85, 0.85)
+		b.theme_type_variation = "TileButton"
+		if j == i:
+			l.tint(b, TestAccount.hero_color(j))
 	_top(l, body, i)
 	var cols: HBoxContainer = l.row(body, 10)
 	_stats(l, l.panel(cols, "Attributes"), i)
@@ -66,19 +67,19 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 	var ready: bool = act["ready"] == true
 	match str(act["kind"]):
 		"recruit":
-			l.button(r, "%s  (%s / %s shards)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)],
-					func() -> void: l.recruit(i), true, not ready)
+			l.role(l.button(r, "%s  (%s / %s shards)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)],
+					func() -> void: l.recruit(i), true, not ready), "primary")
 		"ascend":
 			var cost: Dictionary = act["cost"]
-			l.button(r, "%s  (%s / %s shards · ◆ %s)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
+			l.role(l.button(r, "%s  (%s / %s shards · ◆ %s)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
 					LobbyText.num(AccountNum.f(cost["shards"])), LobbyText.num(AccountNum.f(cost["jade"]))],
-					func() -> void: ascend(l, i), true, not ready)
+					func() -> void: ascend(l, i), true, not ready), "primary")
 		"max":
 			l.button(r, str(act["label"]), func() -> void: pass, true, true)
 		_:
 			l.button(r, "锁 " + str(act["label"]), func() -> void: pass, true, true)
 	if open:
-		l.button(r, "Train in the courtyard →", func() -> void: l.open_page("court"))
+		l.role(l.button(r, "Train in the courtyard →", func() -> void: l.open_page("court")), "ghost")
 
 
 ## hall.js hallAscend: the next star; the arts it unlocks are named in the flash.

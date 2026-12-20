@@ -2,7 +2,7 @@ class_name FightHud
 extends CanvasLayer
 ## What the player reads during a fight: health, qi and level, time, kills, Jade, Wind Step, the master's bar, the
 ## stage event's warning and banner, announcements, the card panel (level-up, chest, shrine blessing), the pause
-## overlay and the result screen. Built in code, plain boxes and text (the look comes after the port). It reads the
+## overlay and the result screen. Built in code; the look is the game's theme (GameTheme, data/view/theme.json). It reads the
 ## fight and the driver's events; buttons only send signals to GameMain, which calls the fight's choice API.
 ## The JavaScript original is src/screens/hud.js.
 
@@ -15,9 +15,19 @@ signal restart_clicked
 signal menu_clicked
 
 const NOTE_SECS: float = 3.5
+## A level-up card: its width, its least and most height, the space inside its border (left+right, top+bottom),
+## the gap between its lines, and its description's text size (CARD_DESC_SMALL when the text is long).
+const CARD_W: float = 262.0
+const CARD_H: float = 250.0
+const CARD_MAX_H: float = 380.0
+const CARD_PAD_X: float = 36.0
+const CARD_PAD_Y: float = 34.0
+const CARD_SEP: int = 10
+const CARD_DESC: int = 15
+const CARD_DESC_SMALL: int = 13
 
 var root: Control
-var hp_fill: ColorRect
+var hp_fill: Control
 var hp_label: Label
 var xp_fill: ColorRect
 var level_label: Label
@@ -31,7 +41,7 @@ var extra_label: Label
 var build_label: Label
 var master_box: VBoxContainer
 var master_label: Label
-var master_fill: ColorRect
+var master_fill: Control
 var banner: VBoxContainer
 var banner_title: Label
 var banner_desc: Label
@@ -84,29 +94,38 @@ var _bar_w: float = 420.0
 func _init() -> void:
 	name = "Hud"
 	layer = 1
+	GameTheme.install()
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	# A dark shade behind the top row and the bottom, so the numbers read over the courtyard (hud.css #hud::before).
+	var shade_top: TextureRect = _shade(true)
+	shade_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	shade_top.offset_bottom = 128.0
+	var shade_bottom: TextureRect = _shade(false)
+	shade_bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	shade_bottom.offset_top = -110.0
 	moon_tint = _rect(root, Color(0.8, 0.05, 0.05, 0.13))
 	moon_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
 	moon_tint.visible = false
 	hurt_flash = _rect(root, Color(1.0, 0.1, 0.1, 0.0))
 	hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# Qi toward the next level: a strip across the top.
-	var xp_back: ColorRect = _rect(root, Color(0.0, 0.0, 0.0, 0.55))
+	var xp_back: ColorRect = _rect(root, GameTheme.color("field"))
 	xp_back.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	xp_back.offset_bottom = 10.0
-	xp_fill = _rect(xp_back, Color(0.35, 0.85, 1.0))
-	xp_fill.size = Vector2(0.0, 10.0)
+	xp_back.offset_bottom = 8.0
+	xp_fill = _rect(xp_back, GameTheme.color("#5fc8aa"))
+	xp_fill.size = Vector2(0.0, 8.0)
 	# Top left: health, level, lives and ward, and the arts held.
 	var tl: VBoxContainer = VBoxContainer.new()
 	tl.position = Vector2(16.0, 18.0)
 	root.add_child(tl)
 	level_label = _label(tl, "Level 1", 20)
-	var hp_back: ColorRect = _rect(tl, Color(0.0, 0.0, 0.0, 0.6))
+	level_label.add_theme_color_override("font_color", GameTheme.color("gold2"))
+	var hp_back: Panel = _box(tl, "bar_back")
 	hp_back.custom_minimum_size = Vector2(_hp_w, 18.0)
-	hp_fill = _rect(hp_back, Color(0.85, 0.2, 0.2))
+	hp_fill = _box(hp_back, "bar_hp")
 	hp_fill.size = Vector2(_hp_w, 18.0)
 	hp_label = _label(hp_back, "", 14)
 	hp_label.position = Vector2(8.0, -1.0)
@@ -120,13 +139,14 @@ func _init() -> void:
 	tc.offset_top = 16.0
 	tc.alignment = BoxContainer.ALIGNMENT_BEGIN
 	root.add_child(tc)
-	time_label = _label(tc, "0:00", 30)
+	time_label = _label(tc, "0:00", 32)
+	time_label.theme_type_variation = "TitleLabel"
 	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wave_label = _label(tc, "", 14)
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	peril_label = _label(tc, "", 13)
 	peril_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	peril_label.modulate = Color(1.0, 0.6, 0.5)
+	_tint(peril_label, Color(1.0, 0.6, 0.5))
 	kills_label = _label(tc, "", 16)
 	kills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next_label = _label(tc, "", 14)
@@ -134,11 +154,12 @@ func _init() -> void:
 	banner = VBoxContainer.new()
 	tc.add_child(banner)
 	banner_title = _label(banner, "", 24)
+	banner_title.theme_type_variation = "TitleLabel"
 	banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_desc = _label(banner, "", 16)
 	banner_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var bb: ColorRect = _rect(banner, Color(0.0, 0.0, 0.0, 0.5))
+	var bb: ColorRect = _rect(banner, GameTheme.color("shade"))
 	bb.custom_minimum_size = Vector2(440.0, 6.0)
 	banner_fill = _rect(bb, Color(1.0, 0.8, 0.4))
 	banner_fill.size = Vector2(440.0, 6.0)
@@ -151,6 +172,7 @@ func _init() -> void:
 	tr.offset_top = 18.0
 	root.add_child(tr)
 	jade_label = _label(tr, "", 20)
+	jade_label.add_theme_color_override("font_color", GameTheme.color("jade"))
 	jade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	dash_label = _label(tr, "", 18)
 	dash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -165,10 +187,11 @@ func _init() -> void:
 	master_box.offset_bottom = -20.0
 	root.add_child(master_box)
 	master_label = _label(master_box, "", 18)
+	master_label.theme_type_variation = "HeadingLabel"
 	master_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var mb: ColorRect = _rect(master_box, Color(0.0, 0.0, 0.0, 0.6))
+	var mb: Panel = _box(master_box, "bar_back")
 	mb.custom_minimum_size = Vector2(_bar_w, 14.0)
-	master_fill = _rect(mb, Color(0.9, 0.15, 0.25))
+	master_fill = _box(mb, "bar_master")
 	master_fill.size = Vector2(_bar_w, 14.0)
 	master_box.visible = false
 	# Bottom left: announcements.
@@ -193,6 +216,36 @@ func _rect(parent: Control, c: Color) -> ColorRect:
 	return r
 
 
+## A box of the theme's (GameTheme.box) that the mouse passes through: a bar's back or its fill.
+func _box(parent: Control, style: String) -> Panel:
+	var p: Panel = Panel.new()
+	p.add_theme_stylebox_override("panel", GameTheme.box(style))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	return p
+
+
+## A shade of the palette's ink fading out downward (top) or upward (bottom).
+func _shade(top: bool) -> TextureRect:
+	var g: Gradient = Gradient.new()
+	var ink: Color = GameTheme.color("ink")
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	g.colors = PackedColorArray([Color(ink, 0.8 if top else 0.0), Color(ink, 0.0 if top else 0.7)])
+	var t: GradientTexture2D = GradientTexture2D.new()
+	t.gradient = g
+	t.fill_from = Vector2(0.0, 0.0)
+	t.fill_to = Vector2(0.0, 1.0)
+	t.width = 4
+	t.height = 64
+	var r: TextureRect = TextureRect.new()
+	r.texture = t
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(r)
+	return r
+
+
 func _label(parent: Control, text: String, size: int) -> Label:
 	var l: Label = Label.new()
 	l.text = text
@@ -205,19 +258,49 @@ func _label(parent: Control, text: String, size: int) -> Label:
 	return l
 
 
-func _button(parent: Control, text: String) -> Button:
+func _button(parent: Control, text: String, kind: String = "") -> Button:
 	var b: Button = Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
+	b.theme_type_variation = kind
 	b.add_theme_font_size_override("font_size", 18)
 	parent.add_child(b)
 	return b
 
 
-## A dark full-screen backdrop with a centred box; returns the box's column.
-func _overlay(dim: float) -> Array:
+## A kicker: small gold capitals over a title (the text keeps its case).
+func _kicker(parent: Control) -> Label:
+	var l: Label = _label(parent, "", 13)
+	l.theme_type_variation = "KickerLabel"
+	l.uppercase = true
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+## The gold rule under a title.
+## Gives a label its text colour (the theme's colour otherwise; modulate would multiply the theme's cream). Only when
+## it changes, so the per-frame update does not restyle the label.
+static func _tint(l: Label, c: Color) -> void:
+	if l.has_theme_color_override("font_color") and l.get_theme_color("font_color") == c:
+		return
+	l.add_theme_color_override("font_color", c)
+
+
+func _rule(parent: Control, w: float) -> void:
+	var r: TextureRect = TextureRect.new()
+	r.texture = GameTheme.rule_texture()
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size = Vector2(w, GameTheme.rule_height())
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if w > 0.0 else Control.SIZE_FILL
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+
+
+## A dark full-screen backdrop with a centred box (boxed: the framed sheet, else no box); returns the box's column.
+func _overlay(dim: float, boxed: bool = true) -> Array:
 	var back: ColorRect = ColorRect.new()
-	back.color = Color(0.0, 0.0, 0.0, dim)
+	back.color = Color(GameTheme.color("backdrop"), dim)
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(back)
@@ -225,10 +308,11 @@ func _overlay(dim: float) -> Array:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.add_child(center)
 	var panel: PanelContainer = PanelContainer.new()
+	panel.theme_type_variation = "OverlayPanel" if boxed else "ClearPanel"
 	center.add_child(panel)
 	var margin: MarginContainer = MarginContainer.new()
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 22)
+		margin.add_theme_constant_override("margin_" + side, 4)
 	panel.add_child(margin)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
@@ -238,34 +322,52 @@ func _overlay(dim: float) -> Array:
 
 
 func _build_cards() -> void:
-	var o: Array = _overlay(0.45)
+	var o: Array = _overlay(0.8, false)
 	cards_panel = o[0]
 	var col: VBoxContainer = o[1]
-	cards_title = _label(col, "", 28)
+	cards_kicker = _kicker(col)
+	cards_title = _label(col, "", 36)
+	cards_title.theme_type_variation = "TitleLabel"
 	cards_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cards_kicker = _label(col, "", 15)
-	cards_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rule(col, 240.0)
 	cards_row = HBoxContainer.new()
-	cards_row.add_theme_constant_override("separation", 14)
+	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards_row.add_theme_constant_override("separation", 18)
 	col.add_child(cards_row)
 	for i: int in 4:
 		var b: Button = Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(250.0, 230.0)
+		b.theme_type_variation = "CardButton"
+		b.custom_minimum_size = Vector2(CARD_W, CARD_H)
+		# Its own boxes, so its border can take the card's colour (show_cards; not per frame).
+		var normal: StyleBoxFlat = GameTheme.box("card").duplicate() as StyleBoxFlat
+		var hover: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
+		hover.set_border_width_all(2)
+		b.add_theme_stylebox_override("normal", normal)
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("pressed", hover)
 		cards_row.add_child(b)
 		var v: VBoxContainer = VBoxContainer.new()
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
-		v.offset_left = 12.0
-		v.offset_right = -12.0
-		v.offset_top = 10.0
-		v.offset_bottom = -10.0
+		v.offset_left = 18.0
+		v.offset_right = -18.0
+		v.offset_top = 18.0
+		v.offset_bottom = -16.0
+		v.add_theme_constant_override("separation", CARD_SEP)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		var k: Label = _label(v, "", 14)
-		var nm: Label = _label(v, "", 21)
+		var k: Label = _label(v, "", 12)
+		k.theme_type_variation = "KickerLabel"
+		k.uppercase = true
+		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var nm: Label = _label(v, "", 23)
+		nm.theme_type_variation = "TitleLabel"
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var d: Label = _label(v, "", 15)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_rule(v, 120.0)
+		var d: Label = _label(v, "", CARD_DESC)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		d.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card_buttons.append(b)
 		card_kinds.append(k)
@@ -283,6 +385,7 @@ func _build_cards() -> void:
 	descend_button = _button(row, "Descend (D)")
 	descend_button.pressed.connect(func() -> void: descend_clicked.emit())
 	cards_hint = _label(col, "", 14)
+	cards_hint.add_theme_color_override("font_color", GameTheme.color("mute"))
 	cards_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -291,24 +394,27 @@ func _on_card(i: int) -> void:
 
 
 func _build_pause() -> void:
-	var o: Array = _overlay(0.55)
+	var o: Array = _overlay(0.8)
 	pause_panel = o[0]
 	var col: VBoxContainer = o[1]
-	pause_kicker = _label(col, "", 15)
-	pause_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_kicker = _kicker(col)
 	var t: Label = _label(col, "Journey paused", 34)
+	t.theme_type_variation = "TitleLabel"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_cols = _columns(col, 3, Vector2(1040.0, 440.0))
-	pause_info = _label(col, "", 14)
+	_rule(col, 240.0)
+	pause_cols = _columns(col, 3, Vector2(1040.0, 420.0))
+	pause_info = _label(col, "", 13)
+	pause_info.add_theme_color_override("font_color", GameTheme.color("mute"))
+	pause_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_info.custom_minimum_size = Vector2(1040.0, 0.0)
 	pause_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	_button(row, "Resume (Esc)").pressed.connect(func() -> void: resume_clicked.emit())
-	_button(row, "End run and bank, then restart (R)").pressed.connect(func() -> void: restart_clicked.emit())
-	_button(row, "End run and bank, then menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
+	_button(row, "Resume (Esc)", "PrimaryButton").pressed.connect(func() -> void: resume_clicked.emit())
+	_button(row, "End run and bank, then restart (R)", "DangerButton").pressed.connect(func() -> void: restart_clicked.emit())
+	_button(row, "End run and bank, then menu (M)", "DangerButton").pressed.connect(func() -> void: menu_clicked.emit())
 
 
 ## n columns side by side in a scrolling box of the given size.
@@ -340,7 +446,8 @@ func _fill(col: VBoxContainer, sections: Array) -> void:
 		var pair: Array = sec
 		if str(pair[0]) != "":
 			var h: Label = _label(col, str(pair[0]), 18)
-			h.modulate = Color(0.95, 0.82, 0.55)
+			h.theme_type_variation = "HeadingLabel"
+			_rule(col, 0.0)
 		var body: Label = _label(col, str(pair[1]), 15)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -362,21 +469,26 @@ static func _texts(n: Node, out: PackedStringArray) -> void:
 
 
 func _build_result() -> void:
-	var o: Array = _overlay(0.6)
+	var o: Array = _overlay(0.8)
 	result_panel = o[0]
 	var col: VBoxContainer = o[1]
-	result_kicker = _label(col, "", 15)
-	result_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_kicker = _kicker(col)
 	result_title = _label(col, "", 40)
+	result_title.theme_type_variation = "TitleLabel"
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_info = _label(col, "", 17)
+	_rule(col, 240.0)
+	var tally: PanelContainer = PanelContainer.new()
+	tally.theme_type_variation = "PillPanel"
+	tally.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(tally)
+	result_info = _label(tally, "", 17)
 	result_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_cols = _columns(col, 2, Vector2(1040.0, 430.0))
+	result_cols = _columns(col, 2, Vector2(1040.0, 410.0))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	_button(row, "Restart (R / Enter)").pressed.connect(func() -> void: restart_clicked.emit())
+	_button(row, "Restart (R / Enter)", "PrimaryButton").pressed.connect(func() -> void: restart_clicked.emit())
 	_button(row, "Menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
 
 
@@ -398,7 +510,7 @@ func note(text: String, c: Color = Color(1.0, 0.95, 0.8)) -> void:
 	if text == "":
 		return
 	var l: Label = _label(notes_box, text, 18)
-	l.modulate = c
+	_tint(l, c)
 	_notes.append(l)
 	_note_t.append(NOTE_SECS)
 	while _notes.size() > 6:
@@ -566,8 +678,17 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 		card_kinds[i].text = "%d   %s" % [i + 1, str(t["kind"])]
 		card_names[i].text = str(t["name"])
 		var col: Color = t["color"]
-		card_names[i].modulate = col
+		card_names[i].add_theme_color_override("font_color", col)
+		card_kinds[i].add_theme_color_override("font_color", col.lerp(GameTheme.color("mute"), 0.3))
+		var card_box: StyleBoxFlat = GameTheme.box("card") as StyleBoxFlat
+		var normal: StyleBoxFlat = b.get_theme_stylebox("normal") as StyleBoxFlat
+		var hover: StyleBoxFlat = b.get_theme_stylebox("hover") as StyleBoxFlat
+		normal.border_color = col.lerp(card_box.border_color, 0.55)
+		normal.bg_color = card_box.bg_color.lerp(col, 0.08)
+		hover.border_color = col
+		hover.bg_color = card_box.bg_color.lerp(col, 0.14)
 		card_descs[i].text = str(t["desc"])
+	fit_cards()
 	var blessing: bool = not h.hand.is_empty() and ["blessing", "ascent", "gift"].has(str(h.hand[0].get("kind", "")))
 	# A rest after a floor offers the descent too (not the rest before floor 1).
 	descend_button.visible = kind == "gift" and f.asc != null and f.asc.phase == "rest" and not f.asc.first_rest
@@ -577,6 +698,48 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool) -> void:
 	banish_button.disabled = (h.banishes <= 0 or blessing) and not banishing
 	cards_hint.text = ("Banishing: press 1-%d (or click) on the card to remove for this run" % h.hand.size()) if banishing \
 			else "Press 1-%d or click a card" % h.hand.size()
+
+
+## Makes the shown cards tall enough for their text, all the same height (CARD_H to CARD_MAX_H): a long description
+## is set smaller, and past that shows the lines that fit, so no card's text runs under the Reroll row.
+func fit_cards() -> void:
+	var tallest: float = CARD_H
+	for i: int in card_buttons.size():
+		if not card_buttons[i].visible:
+			continue
+		var d: Label = card_descs[i]
+		d.add_theme_font_size_override("font_size", CARD_DESC)
+		d.max_lines_visible = -1
+		var h: float = card_height(i)
+		if h > CARD_MAX_H:
+			d.add_theme_font_size_override("font_size", CARD_DESC_SMALL)
+			h = card_height(i)
+		if h > CARD_MAX_H:
+			var gap: float = float(d.get_theme_constant("line_spacing"))
+			var room: float = CARD_MAX_H - (h - text_height(d, d.text, CARD_W - CARD_PAD_X)) - 2.0
+			var one: float = d.get_theme_font("font").get_height(CARD_DESC_SMALL)
+			d.max_lines_visible = maxi(1, int((room + gap) / (one + gap)))
+			h = CARD_MAX_H
+		tallest = maxf(tallest, h)
+	for b: Button in card_buttons:
+		b.custom_minimum_size = Vector2(CARD_W, tallest)
+
+
+## The height card i's text needs: its kind, name, rule and description with the gaps and the space inside.
+func card_height(i: int) -> float:
+	var w: float = CARD_W - CARD_PAD_X
+	return CARD_PAD_Y + text_height(card_kinds[i], "X", w) + text_height(card_names[i], card_names[i].text, w) \
+			+ GameTheme.rule_height() + text_height(card_descs[i], card_descs[i].text, w) + float(3 * CARD_SEP)
+
+
+## How tall label l draws text wrapped at width w (its font, size and line spacing).
+static func text_height(l: Label, text: String, w: float) -> float:
+	var f: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var one: float = f.get_height(fs)
+	var sz: Vector2 = f.get_multiline_string_size(text if text != "" else "X", HORIZONTAL_ALIGNMENT_LEFT, w, fs)
+	var lines: float = maxf(1.0, roundf(sz.y / maxf(1.0, one)))
+	return lines * one + (lines - 1.0) * float(l.get_theme_constant("line_spacing")) + 2.0
 
 
 func hide_cards() -> void:
@@ -608,7 +771,7 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}) -> voi
 	result_panel.visible = true
 	var won: bool = f.result == "won"
 	result_title.text = "Victory" if won else "The journey ends"
-	result_title.modulate = Color(1.0, 0.85, 0.4) if won else Color(1.0, 0.45, 0.4)
+	result_title.add_theme_color_override("font_color", GameTheme.color("gold2") if won else GameTheme.color("danger"))
 	result_kicker.text = TestAccount.hero_name(f.heroes[0].index) + " · " + FightText.trial(f.stage_index, f.peril)
 	var r: Dictionary = banked
 	if r.is_empty():
@@ -641,7 +804,7 @@ func update(f: Fight, real_dt: float) -> void:
 	hp_fill.size = Vector2(_hp_w * hp_frac, 18.0)
 	hp_label.text = "%d / %d" % [ceili(maxf(h.hp, 0.0)), roundi(mx)]
 	var root_w: float = root.size.x if root.size.x > 0.0 else 1280.0
-	xp_fill.size = Vector2(root_w * clampf(h.xp / maxf(h.goal, 1.0), 0.0, 1.0), 10.0)
+	xp_fill.size = Vector2(root_w * clampf(h.xp / maxf(h.goal, 1.0), 0.0, 1.0), 8.0)
 	level_label.text = "Level %d" % h.level
 	var extra: PackedStringArray = PackedStringArray()
 	if h.lives > 0:
@@ -656,7 +819,7 @@ func update(f: Fight, real_dt: float) -> void:
 	var c: Dictionary = FightText.clock(f)
 	time_label.text = str(c["timer"])
 	wave_label.text = str(c["wave"])
-	wave_label.modulate = Color(1.0, 0.55, 0.45) if c["final"] == true else Color(0.92, 0.88, 0.75)
+	_tint(wave_label, Color(1.0, 0.55, 0.45) if c["final"] == true else Color(0.92, 0.88, 0.75))
 	peril_label.text = "TRIBULATION %d" % f.peril if f.peril > 0 else ""
 	kills_label.text = "%d slain" % f.kills
 	var until: float = f.master_at() - f.time()
@@ -687,7 +850,7 @@ func update(f: Fight, real_dt: float) -> void:
 		else:
 			banner_title.text = s.text if s.text != "" else str(s.def.get("name", s.id))
 			banner_desc.text = s.desc if s.desc != "" else str(s.def.get("desc", ""))
-		banner_title.modulate = col if not warn else Color(1.0, 0.7, 0.35)
+		_tint(banner_title, col if not warn else Color(1.0, 0.7, 0.35))
 		banner_fill.color = col
 		banner_fill.size = Vector2(440.0 * clampf(s.t / maxf(s.len, 0.001), 0.0, 1.0), 6.0)
 	moon_tint.visible = f.moon
