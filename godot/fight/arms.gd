@@ -5,7 +5,7 @@ extends RefCounted
 ## Fight passed in (like FoeAi), so nothing here holds the fight. Every weapon takes its owner hero.
 ## Numbers are in data/fight/weapons.json. The seven signature weapons are here; the eleven any hero may take are in
 ## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd), ArmsHero1
-## (arms_hero1.gd), ArmsHero2 (arms_hero2.gd) and ArmsHero3 (arms_hero3.gd).
+## (arms_hero1.gd), ArmsHero2 (arms_hero2.gd), ArmsHero3 (arms_hero3.gd) and ArmsHero4 (arms_hero4.gd).
 ##
 ## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burns and what hits set off are Afflict's
 ## (afflict.gd); Assassin's Mark and Never-Dry Inkstone (ArmsHero3.mul) are the passives read here (Quiet Mind's lingering
@@ -35,6 +35,7 @@ static func step(f: Fight) -> void:
 			continue
 		# The hero-only weapons' step hooks (the JavaScript game's artX.tick), before the weapons fire.
 		ArmsHero2.tick(f, h)
+		ArmsHero4.tick(f, h)
 		for id: String in h.armory.weapons:
 			var w: WeaponState = h.ws.get(id)
 			if w == null:
@@ -55,7 +56,8 @@ static func step(f: Fight) -> void:
 				h.ws[id] = w
 			var t0: float = w.t
 			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w) and not ArmsHero1.union(f, h, id, w) \
-					and not ArmsHero2.union(f, h, id, w) and not ArmsHero3.union(f, h, id, w):
+					and not ArmsHero2.union(f, h, id, w) and not ArmsHero3.union(f, h, id, w) \
+					and not ArmsHero4.union(f, h, id, w):
 				continue
 			if w.t > t0 or w.fire:
 				w.fire = false
@@ -91,7 +93,7 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 		_:
 			return ArmsCommon.kit(f, h, id, w, lv, awake) or ArmsHero0.kit(f, h, id, w, lv, awake) \
 				or ArmsHero1.kit(f, h, id, w, lv, awake) or ArmsHero2.kit(f, h, id, w, lv, awake) \
-				or ArmsHero3.kit(f, h, id, w, lv, awake)
+				or ArmsHero3.kit(f, h, id, w, lv, awake) or ArmsHero4.kit(f, h, id, w, lv, awake)
 	return true
 
 
@@ -109,6 +111,7 @@ static func on_dash(f: Fight, h: FightHero) -> void:
 	ArmsHero0.on_dash(f, h)
 	ArmsHero2.on_dash(f, h)
 	ArmsHero3.on_dash(f, h)
+	ArmsHero4.on_dash(f, h)
 
 
 # ---------- numbers ----------
@@ -865,13 +868,21 @@ static func _ring_roar(f: Fight, h: FightHero, w: WeaponState, reach: float, dmg
 	for e: Foe in struck:
 		hit(f, h, e, dmg * _n(f, "ringdao", "roar_mul"), "ringdao")
 		if e.hp > 0.0:
-			e.statuses.afflict("stun", _n(f, "ringdao", "roar_stun"))
-			if wide:
-				f.knock(e, h.x, h.y, _n(f, "ringdao", "roar_push"))
+			roar_hit(f, h, e)
 	# Unbroken Escort (Yan Zhaoxue, three stars): the roar heals for each foe struck, up to a cap.
 	if not struck.is_empty() and h.index == 6 and h.stars >= 3:
 		f.heal(h, minf(_n(f, "ringdao", "roar_heal_most"), _n(f, "ringdao", "roar_heal") * struck.size()))
 	w.rings = 0
+	# Escort Banner (ArmsHero4) reads when the last roar sounded.
+	h.roared = f.time()
+
+
+## A roar's hit on a foe still standing (the JavaScript game's artRoarHit): stunned; with Thunder of Nine Rings,
+## pushed away.
+static func roar_hit(f: Fight, h: FightHero, e: Foe) -> void:
+	e.statuses.afflict("stun", _n(f, "ringdao", "roar_stun"))
+	if _flag(h, "ringRoar"):
+		f.knock(e, h.x, h.y, _n(f, "ringdao", "roar_push"))
 
 
 # Wind Step cuts every foe along its path (once per dash) and lights a ring if any was cut.

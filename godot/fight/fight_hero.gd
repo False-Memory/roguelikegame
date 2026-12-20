@@ -55,6 +55,12 @@ var calm_mul: float = 1.0
 ## Lu Mo (ArmsHero3): whether the last circle his cinnabar path closed ended on a point laid by Wind Step (the
 ## JavaScript game's ax3Dashed).
 var loop_dashed: bool = false
+## Yan Zhaoxue (ArmsHero4; the JavaScript game's artRun.roared and artRun.ax4): when a nine-ring roar last sounded
+## (Escort Banner reads it), the move speed Road-Opening Charge, Escort Banner and Nine Rings Open the Road have each
+## added (spd, in that order; taken off exactly when it ends) and the damage multiplier Escort Banner holds now.
+var roared: float = -9.0
+var spd: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0])
+var banner_mul: float = 1.0
 
 
 func alive() -> bool:

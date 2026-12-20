@@ -110,6 +110,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	_armory_events(h)
 	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
 	ArmsHero2.init(h)
+	ArmsHero4.init(h)
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	_master_at = data.rule("run_length")
 	_vanish_at = sqrt(_view_w * _view_w + _view_h * _view_h) * data.rule("vanish_view") + data.rule("vanish_extra")
@@ -351,6 +352,9 @@ func hurt(h: FightHero, n: float, source: String = "") -> void:
 		h.ward_t = h.stats.get_stat("ward_cd")
 		h.inv = data.rule("ward_inv")
 		_emit("ward", null, h, n, source)
+		# The hero-only weapons' ward hooks (the JavaScript game's artX.ward, run on its "ward" event): Yan
+		# Zhaoxue's riposte and counter-roar.
+		ArmsHero4.ward(self, h)
 		return
 	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
 	var amount: float = maxf(1.0, JsNum.math_round(n * world.get_stat("hurt") * (1.0 - armor / 100.0)))
