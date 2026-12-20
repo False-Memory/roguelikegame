@@ -59,6 +59,8 @@ var go_button: Button
 var _fight_hint: Label
 var _hall_hint: Label
 var touch_on: bool = false
+## The "turn your phone sideways" screen is over the hall (GameMain.set_portrait): the chart takes no drags.
+var covered: bool = false
 var hero_open: Array[bool] = []
 var stage_open: Array[bool] = []
 var peril_max: PackedInt32Array = PackedInt32Array()

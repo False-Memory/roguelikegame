@@ -74,6 +74,8 @@ var turn_hint: CanvasLayer = null
 var opened_ms: int = -1000000
 ## The finger Godot turns into the mouse (the first one down), -1 when none is down.
 var _first_finger: int = -1
+## Every finger down, by index (a phone may give a new finger the index of one that let go).
+var _fingers: Dictionary = {}
 
 
 func _ready() -> void:
@@ -487,7 +489,8 @@ func _move() -> Vector2:
 
 ## Pointer events before the GUI sees them: touch, and the mouse that says touch is no longer in use.
 func _input(event: InputEvent) -> void:
-	if touch_event(event) and is_inside_tree():
+	# Under the "turn your phone sideways" screen no key reaches the game or the GUI (a focused button's Enter).
+	if (touch_event(event) or (event is InputEventKey and portrait_shown())) and is_inside_tree():
 		get_viewport().set_input_as_handled()
 
 
@@ -512,7 +515,7 @@ func touch_event(event: InputEvent) -> bool:
 		# A browser also hands the finger's moves on as moves of a mouse of its own (measured: device 32, beside
 		# Godot's emulated mouse at the same place), which would pan the chart twice. While a finger is down only
 		# Godot's emulated mouse moves.
-		if _first_finger >= 0:
+		if not _fingers.is_empty():
 			mm.relative = Vector2.ZERO
 			mm.screen_relative = Vector2.ZERO
 			mm.velocity = Vector2.ZERO
@@ -533,14 +536,16 @@ func touch_event(event: InputEvent) -> bool:
 
 func _screen_touch(st: InputEventScreenTouch) -> bool:
 	if not st.pressed:
+		_fingers.erase(st.index)
 		touch.stick_release(st.index)
 		if st.index == _first_finger:
 			_first_finger = -1
 			touch.scroll_release()
 		return false
+	_fingers[st.index] = true
 	if _first_finger < 0:
 		_first_finger = st.index
-	if turn_hint != null and turn_hint.visible:
+	if portrait_shown():
 		return true
 	if state == State.RUNNING:
 		match hud.touch_hit(st.position):
@@ -580,10 +585,18 @@ func in_grace() -> bool:
 	return g > 0 and Time.get_ticks_msec() - opened_ms < g
 
 
-## "Turn your phone sideways" over everything (on: touch is in use and the screen is taller than wide); a run pauses
-## under it. The JavaScript game plays upright with a narrow view; the port's fight view is a fixed 1280x720.
+## Whether the "turn your phone sideways" screen shows: then no key, tap or chart drag reaches the game.
+func portrait_shown() -> bool:
+	return turn_hint != null and turn_hint.visible
+
+
+## "Turn your phone sideways" over everything (on: touch is in use and the screen is taller than wide; _process asks
+## every frame). A run is kept paused for as long as it shows. The JavaScript game plays upright with a narrow view;
+## the port's fight view is a fixed 1280x720.
 func set_portrait(on: bool) -> void:
-	if on == (turn_hint != null and turn_hint.visible):
+	if on and state == State.RUNNING:
+		pause()
+	if on == portrait_shown():
 		return
 	if on and turn_hint == null:
 		turn_hint = CanvasLayer.new()
@@ -617,11 +630,10 @@ func set_portrait(on: bool) -> void:
 		col.add_child(sub)
 		add_child(turn_hint)
 	turn_hint.visible = on
+	menu.covered = on
 	if on:
 		touch.end_stick()
 		touch.scroll_release()
-		if state == State.RUNNING:
-			pause()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -634,6 +646,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## What a key does in each state. Returns true when it was used.
 func handle_key(code: Key) -> bool:
+	if portrait_shown():
+		return true
 	match state:
 		State.MENU:
 			if warming():
@@ -766,11 +780,13 @@ func _open_choice() -> void:
 	banishing = false
 	autoing = false
 	touch.end_stick()
-	opened_ms = Time.get_ticks_msec()
 	_show_cards()
 
 
+## The hand drawn again. hud.js hudOpen: every deal, reroll and banish redraw restarts the tap grace, so a quick
+## second tap on Reroll does not spend a second reroll and a tap in banish mode cannot take the card just dealt.
 func _show_cards() -> void:
+	opened_ms = Time.get_ticks_msec()
 	hud.show_cards(fight, choice, banishing, (2 if autoing else 1) if all_boons() else 0)
 
 

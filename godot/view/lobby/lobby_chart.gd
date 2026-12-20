@@ -36,10 +36,9 @@ class Stage:
 		add_to_group("touch_drags")
 
 	func _input(event: InputEvent) -> void:
-		if not is_visible_in_tree():
-			return
-		# A dialog over the chart keeps its own wheel and clicks.
-		if lobby.dialog_open():
+		# Hidden, or under a dialog (which keeps its own wheel and clicks) or the "turn your phone sideways" screen:
+		# the chart takes nothing, and the fingers it held are let go (their releases may not come here).
+		if not is_visible_in_tree() or _blocked():
 			_down = false
 			_touches.clear()
 			return
@@ -68,9 +67,13 @@ class Stage:
 	func _over(p: Vector2) -> bool:
 		return get_global_rect().has_point(p) and (lobby.scroll == null or lobby.scroll.get_global_rect().has_point(p))
 
-	## One mouse event; at is its place on the stage. True when the wheel was used. Nothing while a dialog is open.
+	## Whether something is over the chart: a dialog, or the "turn your phone sideways" screen.
+	func _blocked() -> bool:
+		return lobby.dialog_open() or lobby.covered
+
+	## One mouse event; at is its place on the stage. True when the wheel was used. Nothing while _blocked.
 	func handle(event: InputEvent, at: Vector2) -> bool:
-		if lobby.dialog_open():
+		if _blocked():
 			_down = false
 			return false
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -99,8 +102,10 @@ class Stage:
 	## One touch event; at is its place on the stage, over whether it is on the shown chart. hall.js hallPinch: with
 	## two fingers down the chart zooms by how far apart they move, about their midpoint, and pans with the midpoint;
 	## a second finger means no point is picked (moved). One finger pans through the mouse Godot makes from it.
+	## Fingers are kept by index, each added when it presses and removed when it lets go: a phone may give a new
+	## finger the index of one that let go while another is still down (Android takes the lowest free one).
 	func handle_touch(event: InputEvent, at: Vector2, over: bool = true) -> void:
-		if lobby.dialog_open():
+		if _blocked():
 			_touches.clear()
 			return
 		var st: InputEventScreenTouch = event as InputEventScreenTouch
@@ -108,8 +113,6 @@ class Stage:
 			if not st.pressed:
 				_touches.erase(st.index)
 				return
-			if st.index == 0 or _touches.is_empty():
-				_touches.clear()
 			if over or not _touches.is_empty():
 				_touches[st.index] = at
 			if _touches.size() > 1:

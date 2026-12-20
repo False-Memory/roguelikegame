@@ -186,6 +186,40 @@ func test_cards_by_tap_and_the_grace() -> void:
 	m.free()
 
 
+## hud.js hudOpen: every deal, reroll and banish redraw restarts the grace, so a quick second tap on Reroll does not
+## spend a second reroll and a tap in banish mode cannot take the card just dealt in.
+func test_the_grace_restarts_on_every_redraw() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 86)
+	m.set_touch(true)
+	var guard: int = 0
+	while m.state != GameMain.State.CHOOSING and guard < 3000:
+		m.frame(FRAME_US)
+		guard += 1
+	eq(m.state, GameMain.State.CHOOSING, "a hand opens")
+	var h: FightHero = m.fight.heroes[0]
+	h.rerolls = 2
+	h.banishes = 1
+	var tap: InputEventMouseButton = InputEventMouseButton.new()
+	tap.device = InputEvent.DEVICE_ID_EMULATION
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	m.opened_ms = Time.get_ticks_msec() - TouchInput.GRACE_CHOICES_MS - 1
+	ok(not m.touch_event(tap), "long after the deal a tap reaches the buttons")
+	m.reroll()
+	eq(h.rerolls, 1, "Reroll spent one")
+	ok(m.in_grace() and m.touch_event(tap), "the rerolled hand restarts the grace: a quick second tap on Reroll is held back")
+	m.opened_ms = Time.get_ticks_msec() - TouchInput.GRACE_CHOICES_MS - 1
+	m.toggle_banish()
+	ok(m.banishing, "banish mode on")
+	ok(m.in_grace() and m.touch_event(tap), "the banish redraw restarts it too")
+	m.opened_ms = Time.get_ticks_msec() - TouchInput.GRACE_CHOICES_MS - 1
+	m.choose(0)
+	eq(h.banishes, 0, "a card banished")
+	ok(m.in_grace() and m.touch_event(tap), "and the hand drawn after it: a second tap cannot take the card dealt in")
+	m.free()
+
+
 func test_a_finger_scrolls_a_list() -> void:
 	# Outside the tree (the test runs before it starts) the list's size is set by hand: 2000 tall, 200 shown.
 	var sc: ScrollContainer = ScrollContainer.new()
@@ -232,10 +266,24 @@ func test_portrait_asks_to_turn_the_phone() -> void:
 	eq(m.state, GameMain.State.PAUSED, "the run pauses under it")
 	ok(not m.touch.stick_on, "and the stick lets go")
 	ok(_touch(m, 1, Vector2(640.0, 360.0), true), "taps under the hint are used up")
+	ok(m.handle_key(KEY_ESCAPE) and m.handle_key(KEY_P), "keys under the hint are used up (a tablet's keyboard)")
+	eq(m.state, GameMain.State.PAUSED, "and Esc or P do not resume a run nobody can see")
+	m.state = GameMain.State.RUNNING
+	m.set_portrait(true)
+	eq(m.state, GameMain.State.PAUSED, "a run that got going under the hint is paused again at the next frame")
 	eq(GameFont.missing("Turn your phone sideways Sworn to the End is played with the screen held wide. 风"), "", "its text has a font")
 	m.set_portrait(false)
 	ok(not m.turn_hint.visible, "sideways again: the hint goes")
 	eq(m.state, GameMain.State.PAUSED, "the run stays paused until resumed")
+	ok(not m.menu.covered, "the hall is uncovered")
+	m.show_menu()
+	m.set_portrait(true)
+	ok(m.menu.covered, "the hall knows it is covered")
+	var page: String = m.menu.page
+	ok(m.handle_key(KEY_ENTER) and m.handle_key(KEY_RIGHT), "keys in the hall are used up under the hint")
+	eq(m.state, GameMain.State.MENU, "Enter starts no fight")
+	eq(m.menu.page, page, "and no page turns")
+	m.set_portrait(false)
 	m.set_touch(false)
 	m.set_portrait(false)
 	m.free()
@@ -280,6 +328,55 @@ func test_the_chart_pinches() -> void:
 	one.position = Vector2(250.0, 250.0)
 	st.handle_touch(one, one.position)
 	eq(st.view.scale.x, k1, "one finger left: no zoom (it pans through the mouse)")
+	# Android gives a new finger the lowest free index: finger 0 lets go while finger 1 is down, and the next finger
+	# arrives as 0 again. Finger 1 must stay in the pinch.
+	var up0: InputEventScreenTouch = InputEventScreenTouch.new()
+	up0.index = 0
+	up0.pressed = false
+	st.handle_touch(up0, Vector2.ZERO)
+	ok(st._touches.is_empty(), "both fingers up: none held")
+	var f1: InputEventScreenTouch = InputEventScreenTouch.new()
+	f1.index = 1
+	f1.pressed = true
+	f1.position = Vector2(300.0, 300.0)
+	st.handle_touch(f1, f1.position)
+	var f2: InputEventScreenTouch = InputEventScreenTouch.new()
+	f2.index = 2
+	f2.pressed = true
+	f2.position = Vector2(350.0, 300.0)
+	st.handle_touch(f2, f2.position)
+	var f2up: InputEventScreenTouch = InputEventScreenTouch.new()
+	f2up.index = 2
+	f2up.pressed = false
+	st.handle_touch(f2up, Vector2.ZERO)
+	var reused: InputEventScreenTouch = InputEventScreenTouch.new()
+	reused.index = 0
+	reused.pressed = true
+	reused.position = Vector2(400.0, 300.0)
+	st.handle_touch(reused, reused.position)
+	eq(st._touches.size(), 2, "a new finger with index 0 joins the one still down (index 1)")
+	ok(st._touches.has(1) and st._touches.has(0), "both by their own index")
+	var k2: float = st.view.scale.x
+	var spread: InputEventScreenDrag = InputEventScreenDrag.new()
+	spread.index = 0
+	spread.position = Vector2(425.0, 300.0)
+	st.handle_touch(spread, spread.position)
+	ok(is_equal_approx(st.view.scale.x, k2 * 1.25), "and they pinch (%f to %f)" % [k2, st.view.scale.x])
+	# Under the "turn your phone sideways" screen the chart takes nothing.
+	l.covered = true
+	var k3: float = st.view.scale.x
+	var under: InputEventScreenDrag = InputEventScreenDrag.new()
+	under.index = 0
+	under.position = Vector2(700.0, 300.0)
+	st.handle_touch(under, under.position)
+	eq(st.view.scale.x, k3, "covered: a pinch does not zoom")
+	ok(st._touches.is_empty(), "and the fingers are let go")
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	ok(not st.handle(wheel, Vector2(300.0, 300.0)), "nor does the wheel")
+	eq(st.view.scale.x, k3, "the zoom is unchanged")
+	l.covered = false
 	m.free()
 
 

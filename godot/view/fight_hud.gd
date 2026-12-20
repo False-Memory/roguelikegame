@@ -926,8 +926,10 @@ func update(f: Fight, real_dt: float) -> void:
 		var chip: String = GameFont.shown("%s Auto · %s ×" % [am[2], am[0]])
 		if auto_chip.text != chip:
 			auto_chip.text = chip
-			auto_chip.tooltip_text = "Auto-selecting %s on maxed level-ups · click to turn off" % am[1]
 			auto_chip.add_theme_color_override("font_color", Color.html(str(am[3])))
+		var tip: String = "Auto-selecting %s on maxed level-ups · %s to turn off" % [am[1], "tap" if touch_on else "click"]
+		if auto_chip.tooltip_text != tip:
+			auto_chip.tooltip_text = tip
 	build_label.text = FightText.build_bar(f)
 	var full: int = int(h.stats.get_stat("dash_charges"))
 	var marks: String = ""
