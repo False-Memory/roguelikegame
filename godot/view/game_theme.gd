@@ -66,7 +66,13 @@ static func font(which: String) -> Font:
 	var path: String = str(_dict(data().get("fonts", null)).get(which, ""))
 	if path == "":
 		return null
-	return load(path) as Font
+	var f: Font = load(path) as Font
+	# What the font lacks (marks such as ■ or ★ in a serif cut) comes from the default font and the Noto Sans cut.
+	if f != null and ThemeDB.fallback_font != null and not f.fallbacks.has(ThemeDB.fallback_font):
+		var fb: Array[Font] = f.fallbacks.duplicate()
+		fb.append(ThemeDB.fallback_font)
+		f.fallbacks = fb
+	return f
 
 
 ## The gold rule under a heading: a line that fades out at both ends.

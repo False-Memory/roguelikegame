@@ -73,3 +73,13 @@ draws ◇ ★ × in their place (`GameFont.SUBS`).
 
 Licence: SIL Open Font License 1.1. The full text, with the font's copyright line, is `fonts/OFL-NotoSansSC.txt`
 and goes with the font file. Its only Reserved Font Name is "Source", which the cut does not use.
+
+## Noto Serif SC (font)
+
+Used in: `fonts/noto_serif_sc_game.ttf`, a cut of Noto Serif SC (weight 500) holding only the characters the game's
+scripts and data use, made by `../tools/font/subset.py` from Google's `NotoSerifSC[wght].ttf` (not kept in this
+repository). It is the heading font (`data/view/theme.json`, `fonts.heading`); what it lacks is drawn by the
+default font and the Noto Sans SC cut behind it (`view/game_theme.gd`).
+
+Licence: SIL Open Font License 1.1. The full text, with the font's copyright line, is `fonts/OFL-NotoSerifSC.txt`
+and goes with the font file. It names no Reserved Font Name.

@@ -22,7 +22,7 @@
   },
   "fonts": {
     "body": "",
-    "heading": ""
+    "heading": "res://fonts/noto_serif_sc_game.ttf"
   },
   "font_size": 16,
   "backdrop": {
