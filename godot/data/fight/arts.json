@@ -1,0 +1,1601 @@
+{
+ "about": "Written by tests/godot/ref/arts_data.cjs from the JavaScript game. Do not edit by hand: run it again.",
+ "arts": [
+  {
+   "id": "sword",
+   "kind": "weapon",
+   "name": "Jade Sword",
+   "glyph": "剑",
+   "color": "#81ffe1",
+   "max": 5,
+   "desc": "Piercing blades fly at the nearest foe.",
+   "levels": [
+    "A piercing blade flies at the nearest foe every 0.5s",
+    "+20% damage",
+    "Fire one more blade per strike",
+    "Blades pierce two more foes",
+    "Strike 15% faster"
+   ],
+   "awaken": {
+    "name": "Heavenfall",
+    "desc": "Every strike adds a fan of five golden blades.",
+    "needs": "seal"
+   },
+   "hero": 0,
+   "signature": true
+  },
+  {
+   "id": "fan",
+   "kind": "weapon",
+   "name": "Silk Fan",
+   "glyph": "扇",
+   "color": "#ffac92",
+   "max": 5,
+   "desc": "Petals fan out and return, cutting both ways.",
+   "levels": [
+    "Three petals fan out toward the nearest foe and fly back to you",
+    "+20% damage",
+    "Throw one more petal",
+    "+20% damage · petals fly farther",
+    "Throw 15% faster"
+   ],
+   "awaken": {
+    "name": "Phoenix Bloom",
+    "desc": "Returning petals burst into flame around the foes they cut.",
+    "needs": "seal"
+   },
+   "hero": 1,
+   "signature": true
+  },
+  {
+   "id": "staff",
+   "kind": "weapon",
+   "name": "Sun Staff",
+   "glyph": "棍",
+   "color": "#ffda79",
+   "max": 5,
+   "desc": "Sweeps every foe within reach.",
+   "levels": [
+    "Sweep every foe within reach every 0.7s",
+    "+20% damage",
+    "Reach 15% farther",
+    "+20% damage · sweeps knock foes back",
+    "Sweep 15% faster"
+   ],
+   "awaken": {
+    "name": "Solar Wheel",
+    "desc": "A second, wider blazing sweep follows every strike.",
+    "needs": "seal"
+   },
+   "hero": 2,
+   "signature": true
+  },
+  {
+   "id": "daggers",
+   "kind": "weapon",
+   "name": "Twin Daggers",
+   "glyph": "刺",
+   "color": "#c7a6ff",
+   "max": 5,
+   "desc": "Rapid daggers at close range.",
+   "levels": [
+    "Throw two daggers at the nearest close foe every 0.3s",
+    "+20% damage",
+    "Throw one more dagger",
+    "+20% damage · daggers fly farther",
+    "Throw 15% faster"
+   ],
+   "awaken": {
+    "name": "Shadow Lotus",
+    "desc": "Five daggers per throw, and each one ricochets to a new foe.",
+    "needs": "seal"
+   },
+   "hero": 3,
+   "signature": true
+  },
+  {
+   "id": "guqin",
+   "kind": "weapon",
+   "name": "Pine-Wind Guqin",
+   "glyph": "琴",
+   "color": "#9cc4ff",
+   "max": 5,
+   "desc": "Sound waves widen as they fly and pass through every foe.",
+   "levels": [
+    "Pluck a sound wave at the nearest foe every 0.8s; it widens and passes through every foe",
+    "+20% damage",
+    "Play one more wave per note",
+    "+20% damage · waves travel farther",
+    "Play 15% faster"
+   ],
+   "awaken": {
+    "name": "Flowing Water",
+    "desc": "Every third note is also a full ring that slows the foes it strikes.",
+    "needs": "seal"
+   },
+   "hero": 4,
+   "signature": true
+  },
+  {
+   "id": "brush",
+   "kind": "weapon",
+   "name": "Judge’s Brush",
+   "glyph": "笔",
+   "color": "#efe2c0",
+   "max": 5,
+   "desc": "Paints an ink stroke along your path that bursts a moment later.",
+   "levels": [
+    "Paint an ink stroke along your path that bursts and slows foes. Flick ink at the nearest foe, twice as often standing still",
+    "+20% damage",
+    "Strokes 25% wider",
+    "+20% damage · strokes burst a second time",
+    "Paint and flick 15% faster"
+   ],
+   "awaken": {
+    "name": "Dragon-and-Snake Script",
+    "desc": "Strokes burn in cinnabar fire and every burst also flicks ink at a foe.",
+    "needs": "seal"
+   },
+   "hero": 5,
+   "signature": true
+  },
+  {
+   "id": "ringdao",
+   "kind": "weapon",
+   "name": "Nine-Ring Broadsword",
+   "glyph": "刀",
+   "color": "#c3e070",
+   "max": 5,
+   "desc": "Heavy cleaves light nine rings; at nine, a roaring spin stuns all around.",
+   "levels": [
+    "Cleave a wide arc before you every 0.95s, knocking foes back; each cleave lights one of nine rings",
+    "+20% damage",
+    "Wider, longer cleaves",
+    "+20% damage · cleaves hurl foes back",
+    "Cleave 15% faster"
+   ],
+   "awaken": {
+    "name": "Nine Dragons Return",
+    "desc": "Each cleave sends a crescent of blade qi flying ahead, and the roar comes at six rings.",
+    "needs": "seal"
+   },
+   "hero": 6,
+   "signature": true
+  },
+  {
+   "id": "spirit",
+   "kind": "weapon",
+   "name": "Sword Spirit",
+   "glyph": "灵",
+   "color": "#9fe7ff",
+   "max": 5,
+   "desc": "A flying sword circles you and lunges through nearby foes.",
+   "levels": [
+    "A flying sword circles you and lunges through a nearby foe every 1.5s",
+    "+25% damage",
+    "Lunges 25% more often",
+    "A second sword joins the circle",
+    "+25% damage · lunges reach farther"
+   ],
+   "awaken": {
+    "name": "Sovereign Spirit",
+    "desc": "Three radiant swords circle you and lunge in turn.",
+    "needs": "thread"
+   },
+   "hero": 0,
+   "unlock": {
+    "level": 3
+   }
+  },
+  {
+   "id": "ribbon",
+   "kind": "weapon",
+   "name": "Crimson Ribbon",
+   "glyph": "绫",
+   "color": "#ff6f8e",
+   "max": 5,
+   "desc": "Lashes a wide arc in your facing direction, dragging foes.",
+   "levels": [
+    "Lash a 120° arc in your facing direction every 1.3s, dragging foes along",
+    "+25% damage",
+    "A wider, longer arc",
+    "A second lash strikes behind you",
+    "+25% damage · lash 20% faster"
+   ],
+   "awaken": {
+    "name": "Dancing Aurora",
+    "desc": "The ribbon lashes a full circle and leaves drifting petals that cut.",
+    "needs": "swift"
+   },
+   "hero": 1,
+   "unlock": {
+    "level": 3
+   }
+  },
+  {
+   "id": "quake",
+   "kind": "weapon",
+   "name": "Mountain Stomp",
+   "glyph": "岳",
+   "color": "#d9a066",
+   "max": 5,
+   "desc": "A periodic shockwave that knocks foes back and stuns them.",
+   "levels": [
+    "Stomp every 2.5s: a shockwave that knocks foes back and stuns them briefly",
+    "+25% damage",
+    "Shockwave 20% wider",
+    "Stomp 15% more often · stuns last twice as long",
+    "+30% damage"
+   ],
+   "awaken": {
+    "name": "Five Peaks Collapse",
+    "desc": "Five stone peaks erupt around you and two aftershock rings follow.",
+    "needs": "dew"
+   },
+   "hero": 2,
+   "unlock": {
+    "level": 3
+   }
+  },
+  {
+   "id": "shade",
+   "kind": "weapon",
+   "name": "Shadow Clone",
+   "glyph": "影",
+   "color": "#9d7bff",
+   "max": 5,
+   "desc": "A clone trails you and repeats your dagger attacks.",
+   "levels": [
+    "A shadow clone trails you and repeats your dagger throws at half damage",
+    "Clone daggers deal 60% of your dagger damage",
+    "The clone throws one more dagger",
+    "Clone daggers deal 75% of your dagger damage",
+    "Clone hits are 15% more likely to crit"
+   ],
+   "awaken": {
+    "name": "Thousand Shades",
+    "desc": "Two clones, and their hits are far more likely to crit.",
+    "needs": "thunder"
+   },
+   "hero": 3,
+   "unlock": {
+    "level": 3
+   }
+  },
+  {
+   "id": "bell",
+   "kind": "weapon",
+   "name": "Jade Bell",
+   "glyph": "钟",
+   "color": "#a7fbe0",
+   "max": 5,
+   "desc": "A damaging pulse around you every 2 seconds.",
+   "levels": [
+    "Ring a pulse every 2s that damages every foe around you",
+    "+30% damage",
+    "Pulse reaches 15% farther",
+    "+40% damage",
+    "Ring 15% more often"
+   ],
+   "awaken": {
+    "name": "Heaven’s Chime",
+    "desc": "Wider golden pulses that heal you and pull in qi.",
+    "needs": "mist"
+   }
+  },
+  {
+   "id": "knives",
+   "kind": "weapon",
+   "name": "Flying Daggers",
+   "glyph": "匕",
+   "color": "#e6dbff",
+   "max": 5,
+   "desc": "Hurls daggers at random foes.",
+   "levels": [
+    "Hurl two daggers at random foes every second",
+    "Hurl one more dagger",
+    "+25% damage",
+    "Hurl one more dagger",
+    "Daggers pierce one more foe"
+   ],
+   "awaken": {
+    "name": "Storm of Knives",
+    "desc": "Four blades orbit you, shredding anything they touch.",
+    "needs": "eye"
+   },
+   "manual": true
+  },
+  {
+   "id": "palm",
+   "kind": "weapon",
+   "name": "Lightning Palm",
+   "glyph": "雷",
+   "color": "#8fc8ff",
+   "max": 5,
+   "desc": "Lightning strikes random foes.",
+   "levels": [
+    "Lightning strikes two random foes every 2.5s",
+    "+20% damage",
+    "Strike one more foe",
+    "+20% damage",
+    "Strike every 2.1s"
+   ],
+   "awaken": {
+    "name": "Nine Heavens Thunder",
+    "desc": "Lightning strikes twice as often and hits more foes.",
+    "needs": "thunder"
+   },
+   "manual": true
+  },
+  {
+   "id": "gourd",
+   "kind": "weapon",
+   "name": "Drunkard’s Gourd",
+   "glyph": "酒",
+   "color": "#ff9b5e",
+   "max": 5,
+   "desc": "Lobs a gourd that leaves a burning pool.",
+   "levels": [
+    "Lob a gourd every 2.4s; it shatters into a pool of burning wine",
+    "+20% damage · pools burn 1s longer",
+    "Lob one more gourd",
+    "Pools 25% wider",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Dragon’s Breath Wine",
+    "desc": "Bigger golden pools that set foes ablaze; burning foes spread the fire when they fall.",
+    "needs": "dew"
+   }
+  },
+  {
+   "id": "spear",
+   "kind": "weapon",
+   "name": "Dragon Spear",
+   "glyph": "枪",
+   "color": "#7fd4ff",
+   "max": 5,
+   "desc": "Thrusts through a long line in your move direction.",
+   "levels": [
+    "Thrust through a long line in your move direction every 1.5s, knocking foes back",
+    "+20% damage",
+    "Thrusts reach 25% farther",
+    "A second, lighter thrust follows",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Azure Dragon Lunge",
+    "desc": "Thrusts front and back and launches a piercing dragon wave.",
+    "needs": "fang"
+   }
+  },
+  {
+   "id": "talisman",
+   "kind": "weapon",
+   "name": "Paper Talismans",
+   "glyph": "符",
+   "color": "#ffe08a",
+   "max": 5,
+   "desc": "Homing talismans that explode on contact.",
+   "levels": [
+    "Release two homing talismans every 1.6s that explode on contact",
+    "+20% damage",
+    "Release one more talisman",
+    "Explosions 30% wider",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Sunfire Seals",
+    "desc": "Explosions leave burning sun sigils on the ground.",
+    "needs": "scholar"
+   }
+  },
+  {
+   "id": "hammer",
+   "kind": "weapon",
+   "name": "Meteor Hammer",
+   "glyph": "锤",
+   "color": "#d9b27a",
+   "max": 5,
+   "desc": "A heavy hammer orbits you on a chain.",
+   "levels": [
+    "A meteor hammer whirls around you on its chain and lashes out at foes in reach",
+    "+20% damage",
+    "Whirls and lashes 25% faster",
+    "A heavier head: bigger, with stronger knockback",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Falling Star",
+    "desc": "Two blazing hammers that slam down every few seconds.",
+    "needs": "giant"
+   }
+  },
+  {
+   "id": "fang",
+   "kind": "passive",
+   "name": "Tiger Fang",
+   "glyph": "虎",
+   "color": "#ff8a64",
+   "max": 5,
+   "desc": "+2 damage to every hit.",
+   "levels": [
+    "+2 damage",
+    "+2 damage",
+    "+2 damage",
+    "+2 damage",
+    "+2 damage"
+   ]
+  },
+  {
+   "id": "thunder",
+   "kind": "passive",
+   "name": "Thunder Hand",
+   "glyph": "霆",
+   "color": "#d6c2ff",
+   "max": 5,
+   "desc": "Attack 10% faster.",
+   "levels": [
+    "+10% attack speed",
+    "+10% attack speed",
+    "+10% attack speed",
+    "+10% attack speed",
+    "+10% attack speed"
+   ]
+  },
+  {
+   "id": "rain",
+   "kind": "passive",
+   "name": "Sword Rain",
+   "glyph": "雨",
+   "color": "#8fd0ff",
+   "max": 2,
+   "desc": "+1 projectile for every projectile weapon.",
+   "levels": [
+    "+1 projectile",
+    "+1 projectile"
+   ]
+  },
+  {
+   "id": "dew",
+   "kind": "passive",
+   "name": "Spring Dew",
+   "glyph": "露",
+   "color": "#8ef09a",
+   "max": 5,
+   "desc": "+20 max health and restore 45.",
+   "levels": [
+    "+20 max health · restore 45",
+    "+20 max health · restore 45",
+    "+20 max health · restore 45",
+    "+20 max health · restore 45",
+    "+20 max health · restore 45"
+   ]
+  },
+  {
+   "id": "mist",
+   "kind": "passive",
+   "name": "Gathering Mist",
+   "glyph": "雾",
+   "color": "#b8e8ff",
+   "max": 3,
+   "desc": "+55 qi pickup range.",
+   "levels": [
+    "+55 pickup range",
+    "+55 pickup range",
+    "+55 pickup range"
+   ]
+  },
+  {
+   "id": "giant",
+   "kind": "passive",
+   "name": "Mountain Stance",
+   "glyph": "山",
+   "color": "#c9a27a",
+   "max": 5,
+   "desc": "+10% area for every weapon.",
+   "levels": [
+    "+10% area",
+    "+10% area",
+    "+10% area",
+    "+10% area",
+    "+10% area"
+   ]
+  },
+  {
+   "id": "swift",
+   "kind": "passive",
+   "name": "Swallow Step",
+   "glyph": "燕",
+   "color": "#a8f0d0",
+   "max": 5,
+   "desc": "Move faster and recharge Wind Step sooner.",
+   "levels": [
+    "+10 move speed · Wind Step 7% faster",
+    "+10 move speed · Wind Step 7% faster",
+    "+10 move speed · Wind Step 7% faster",
+    "+10 move speed · Wind Step 7% faster",
+    "+10 move speed · Wind Step 7% faster"
+   ]
+  },
+  {
+   "id": "scholar",
+   "kind": "passive",
+   "name": "Scholar’s Insight",
+   "glyph": "书",
+   "color": "#f2e2b0",
+   "max": 5,
+   "desc": "Gain 8% more qi.",
+   "levels": [
+    "+8% qi gained",
+    "+8% qi gained",
+    "+8% qi gained",
+    "+8% qi gained",
+    "+8% qi gained"
+   ]
+  },
+  {
+   "id": "seal",
+   "kind": "passive",
+   "name": "Spirit Seal",
+   "glyph": "印",
+   "color": "#ffd27a",
+   "max": 3,
+   "desc": "+8% attack speed · awakens your signature weapon.",
+   "levels": [
+    "+8% attack speed",
+    "+8% attack speed",
+    "+8% attack speed"
+   ]
+  },
+  {
+   "id": "iron",
+   "kind": "passive",
+   "name": "Iron Shirt",
+   "glyph": "铁",
+   "color": "#b8c4c8",
+   "max": 5,
+   "desc": "Take 5% less damage.",
+   "levels": [
+    "5% damage reduction",
+    "+5% damage reduction",
+    "+5% damage reduction",
+    "+5% damage reduction",
+    "+5% damage reduction"
+   ],
+   "manual": true
+  },
+  {
+   "id": "lotus",
+   "kind": "passive",
+   "name": "Blood Lotus",
+   "glyph": "莲",
+   "color": "#ff7f9b",
+   "max": 5,
+   "desc": "Kills have a chance to heal 2.",
+   "levels": [
+    "5% of kills heal 2",
+    "10% of kills heal 2",
+    "15% of kills heal 2",
+    "20% of kills heal 2",
+    "25% of kills heal 2"
+   ],
+   "manual": true
+  },
+  {
+   "id": "eye",
+   "kind": "passive",
+   "name": "Eagle Eye",
+   "glyph": "鹰",
+   "color": "#ffcf6a",
+   "max": 5,
+   "desc": "+5% crit chance and +15% crit damage.",
+   "levels": [
+    "+5% crit chance · +15% crit damage",
+    "+5% crit chance · +15% crit damage",
+    "+5% crit chance · +15% crit damage",
+    "+5% crit chance · +15% crit damage",
+    "+5% crit chance · +15% crit damage"
+   ],
+   "manual": true
+  },
+  {
+   "id": "shield",
+   "kind": "passive",
+   "name": "Qi Shield",
+   "glyph": "盾",
+   "color": "#7fe0ff",
+   "max": 5,
+   "desc": "A ward blocks one hit and recharges.",
+   "levels": [
+    "A ward blocks one hit · recharges in 15s, or 15% sooner if yours is already faster",
+    "Ward recharges in 13s or 15% sooner, whichever is faster",
+    "Ward recharges in 11s or 15% sooner, whichever is faster",
+    "Ward recharges in 9s or 15% sooner, whichever is faster",
+    "Ward recharges in 7s or 15% sooner, whichever is faster"
+   ],
+   "manual": true
+  },
+  {
+   "id": "thread",
+   "kind": "passive",
+   "name": "Silk Thread",
+   "glyph": "丝",
+   "color": "#f2b8d8",
+   "max": 5,
+   "desc": "Projectiles pierce more foes.",
+   "levels": [
+    "+1 pierce",
+    "+8% damage",
+    "+1 pierce",
+    "+8% damage",
+    "+1 pierce"
+   ],
+   "hero": 0,
+   "unlock": {
+    "level": 6
+   }
+  },
+  {
+   "id": "rhythm",
+   "kind": "passive",
+   "name": "Dancer’s Rhythm",
+   "glyph": "舞",
+   "color": "#ffb3c7",
+   "max": 5,
+   "desc": "Attack speed builds while you keep moving.",
+   "levels": [
+    "Up to +6% attack speed while moving",
+    "Up to +12% attack speed while moving",
+    "Up to +18% attack speed while moving",
+    "Up to +24% attack speed while moving",
+    "Up to +30% attack speed while moving"
+   ],
+   "hero": 1,
+   "unlock": {
+    "level": 6
+   }
+  },
+  {
+   "id": "goldbell",
+   "kind": "passive",
+   "name": "Golden Bell Body",
+   "glyph": "金",
+   "color": "#f7c948",
+   "max": 5,
+   "desc": "Take less damage and reflect harm onto foes that touch you.",
+   "levels": [
+    "4% damage reduction · touching foes take 90% damage",
+    "+4% damage reduction · reflect 120%",
+    "+4% damage reduction · reflect 150%",
+    "+4% damage reduction · reflect 180%",
+    "+4% damage reduction · reflect 210%"
+   ],
+   "hero": 2,
+   "unlock": {
+    "level": 6
+   }
+  },
+  {
+   "id": "mark",
+   "kind": "passive",
+   "name": "Assassin’s Mark",
+   "glyph": "痕",
+   "color": "#b98cff",
+   "max": 5,
+   "desc": "Bonus damage to elites, bosses and unhurt foes.",
+   "levels": [
+    "+8% damage to elites, bosses and foes above 70% health",
+    "+16% to marked foes",
+    "+24% to marked foes",
+    "+32% to marked foes",
+    "+40% to marked foes"
+   ],
+   "hero": 3,
+   "unlock": {
+    "level": 6
+   }
+  },
+  {
+   "id": "flame",
+   "kind": "inscription",
+   "name": "Flame Scripture",
+   "glyph": "火",
+   "color": "#ff7a4e",
+   "max": 3,
+   "desc": "Hits ignite foes, burning them over time.",
+   "levels": [
+    "Hits burn for 30% of their damage per second for 2s",
+    "Burn 45% per second",
+    "Burn 60% per second for 3s"
+   ]
+  },
+  {
+   "id": "frost",
+   "kind": "inscription",
+   "name": "Frost Sutra",
+   "glyph": "霜",
+   "color": "#9fd8ff",
+   "max": 3,
+   "desc": "Hits chill and slow foes, with a chance to freeze.",
+   "levels": [
+    "Hits slow foes · 4% chance to freeze for 1s",
+    "Slow lasts longer · 7% freeze chance",
+    "10% freeze chance · frozen foes take 20% more damage"
+   ]
+  },
+  {
+   "id": "volt",
+   "kind": "inscription",
+   "name": "Thunder Verse",
+   "glyph": "电",
+   "color": "#f4e06a",
+   "max": 3,
+   "desc": "Hits can arc lightning to nearby foes.",
+   "levels": [
+    "10% of hits arc to 2 nearby foes for 50% damage",
+    "15% of hits arc to 3 foes",
+    "20% of hits arc to 4 foes for 70% damage"
+   ]
+  },
+  {
+   "id": "venom",
+   "kind": "inscription",
+   "name": "Venom Canon",
+   "glyph": "毒",
+   "color": "#8fe36a",
+   "max": 3,
+   "desc": "Hits stack poison; poisoned foes take more damage.",
+   "levels": [
+    "Hits add poison (up to 5 stacks) · +2% damage taken per stack",
+    "Up to 8 stacks",
+    "Up to 12 stacks · +3% damage taken per stack"
+   ]
+  },
+  {
+   "id": "gale",
+   "kind": "inscription",
+   "name": "Gale Mantra",
+   "glyph": "风",
+   "color": "#c8f5e0",
+   "max": 3,
+   "desc": "Hits knock foes back; projectiles fly faster and larger.",
+   "levels": [
+    "Hits push foes back · projectiles 15% faster and larger",
+    "Stronger push · projectiles 30% faster and larger",
+    "Strongest push · projectiles 45% faster and larger"
+   ]
+  },
+  {
+   "id": "needle",
+   "kind": "weapon",
+   "name": "Heron’s Needle",
+   "glyph": "针",
+   "color": "#c9f2dc",
+   "max": 5,
+   "desc": "Wind Step leaves a jade needle behind; a thread of sword light ties it to you and cuts what it crosses.",
+   "levels": [
+    "Wind Step leaves a jade needle where you stood: for 2.6s a thread ties it to you and cuts what it crosses, then the needle flies home",
+    "+25% damage",
+    "The thread lasts 3.2s and stretches 20% farther",
+    "Two needles can stand at once",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Heaven-Stitching Needle",
+    "desc": "A third needle, threads run from needle to needle as well, and every thread cuts 40% harder.",
+    "needs": "swift"
+   },
+   "hero": 0,
+   "unlock": {
+    "stars": 2
+   },
+   "snd": "blade"
+  },
+  {
+   "id": "parasol",
+   "kind": "weapon",
+   "name": "Plum-Rain Parasol",
+   "glyph": "伞",
+   "color": "#f7a8b8",
+   "max": 5,
+   "desc": "Tosses a spinning parasol into the crowd: it draws foes in under a rain of needles, then snaps shut.",
+   "levels": [
+    "Toss a spinning parasol into the thickest crowd every 4.2s: it draws foes in under a rain of needles for 2.2s, then snaps shut",
+    "+25% damage",
+    "The parasol spins 20% wider and pulls harder",
+    "Toss 15% more often · the snap stuns for 0.6s",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Blossoms After Rain",
+    "desc": "The closing parasol scatters eight petals that fly home to you through the crowd.",
+    "needs": "rhythm"
+   },
+   "hero": 1,
+   "unlock": {
+    "stars": 2
+   },
+   "snd": "paper"
+  },
+  {
+   "id": "lantern",
+   "kind": "weapon",
+   "name": "Iron Lantern",
+   "glyph": "灯",
+   "color": "#ffb347",
+   "max": 5,
+   "desc": "A lantern casts a beam of sunlight the way you face: foes in the light burn and slow.",
+   "levels": [
+    "A lantern casts a beam of sunlight the way you face; foes in the light burn and are slowed",
+    "+25% damage",
+    "A longer, wider beam",
+    "Foes held in the light for 1.2s catch fire",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Dawn Lantern",
+    "desc": "The beam widens to a full dawn, and foes that die in the light burst into a flare.",
+    "needs": "goldbell"
+   },
+   "hero": 2,
+   "unlock": {
+    "stars": 2
+   },
+   "snd": "fire"
+  },
+  {
+   "id": "thorn",
+   "kind": "weapon",
+   "name": "Shrike’s Thorns",
+   "glyph": "棘",
+   "color": "#7f8fb8",
+   "max": 5,
+   "desc": "Thorns pin the nearest foes in place; every hit on a pinned foe is a critical hit.",
+   "levels": [
+    "Hurl thorns at the two nearest foes every 2.6s: they are pinned for 1.2s, and every hit on a pinned foe is a critical hit",
+    "+25% damage",
+    "Hurl one more thorn",
+    "Throw 15% more often · pins last 1.8s",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Shrike’s Larder",
+    "desc": "One more thorn, and a thorn whose prey dies leaps to the nearest foe and pins it too.",
+    "needs": "mark"
+   },
+   "hero": 3,
+   "unlock": {
+    "stars": 2
+   },
+   "snd": "blade"
+  },
+  {
+   "id": "chord",
+   "kind": "weapon",
+   "name": "Held Chord",
+   "glyph": "弦",
+   "color": "#7fb0ff",
+   "max": 5,
+   "desc": "Charges while you move; the moment you stop it rings out around you.",
+   "levels": [
+    "Charge a chord while you move (full in 2.4s); the moment you stop it rings out around you, harder and wider the longer it was held",
+    "+25% damage",
+    "Charges 20% faster · rings reach 15% farther",
+    "A full chord stuns for 0.8s and rings a second time",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "High Mountain",
+    "desc": "A full chord keeps sounding where it was struck: four fading echoes roll out after it.",
+    "needs": "giant"
+   },
+   "hero": 4,
+   "unlock": {
+    "level": 3
+   },
+   "snd": "string"
+  },
+  {
+   "id": "hush",
+   "kind": "weapon",
+   "name": "Dome of Silence",
+   "glyph": "寂",
+   "color": "#cfe0f5",
+   "max": 5,
+   "desc": "Stand still to raise a dome of silence that slows foes and dissolves arrows; moving or an overhead strike shatters it.",
+   "levels": [
+    "Stand still to raise a dome of silence (full in 3s): slows foes, dissolves arrows, and blocks overhead strikes by shattering",
+    "+25% damage",
+    "The dome grows 20% faster and 15% wider",
+    "A full dome stuns for 0.8s when it shatters",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Silence Before Thunder",
+    "desc": "Wind Step no longer breaks the dome, and the shattering dome hurls eight sound waves outward.",
+    "needs": "calm"
+   },
+   "hero": 4,
+   "unlock": {
+    "stars": 2
+   },
+   "snd": "wind"
+  },
+  {
+   "id": "calm",
+   "kind": "passive",
+   "name": "Quiet Mind",
+   "glyph": "静",
+   "color": "#b8d0ee",
+   "max": 5,
+   "desc": "Stillness lingers after you move, and you strike harder while it lasts.",
+   "levels": [
+    "Stillness lingers 0.25s after you move · +4% damage while still",
+    "Lingers 0.5s · +8% damage while still",
+    "Lingers 0.75s · +12% damage while still",
+    "Lingers 1s · +16% damage while still",
+    "Lingers 1.25s · +20% damage while still"
+   ],
+   "hero": 4,
+   "unlock": {
+    "level": 6
+   }
+  },
+  {
+   "id": "loop",
+   "kind": "weapon",
+   "name": "Cinnabar Circle",
+   "glyph": "勾",
+   "color": "#d8553a",
+   "max": 5,
+   "desc": "A cinnabar line follows your steps; close it into a circle and every foe inside is condemned.",
+   "levels": [
+    "A cinnabar line follows your steps for 3.6s; close it into a circle and every foe inside is struck and slowed",
+    "+25% damage",
+    "The line lasts 4.4s, so wider circles can close",
+    "+25% damage · condemned foes are stunned for 0.5s",
+    "Closing a circle recharges Wind Step by 1s"
+   ],
+   "awaken": {
+    "name": "Sentence Without Appeal",
+    "desc": "The closed circle burns on for 3s as cinnabar fire, then strikes everything still inside a second time.",
+    "needs": "scholar"
+   },
+   "hero": 5,
+   "unlock": {
+    "level": 3
+   },
+   "snd": "ink"
+  },
+  {
+   "id": "writ",
+   "kind": "weapon",
+   "name": "Writ of Judgment",
+   "glyph": "判",
+   "color": "#c9a86a",
+   "max": 5,
+   "desc": "Charges the strongest foe nearby: deal enough damage in time and the verdict strikes it and all around it.",
+   "levels": [
+    "Charge the strongest foe nearby: deal enough damage to it within 4s and the verdict strikes it and everything around it",
+    "+25% damage",
+    "Convictions need 20% less damage",
+    "Each conviction in a row adds 10% to the verdict, up to +50%",
+    "+25% damage · the next charge comes 1s sooner"
+   ],
+   "awaken": {
+    "name": "Double Docket",
+    "desc": "Two foes are charged at once, and a verdict leaves everything it strikes burning in cinnabar for 3s.",
+    "needs": "inkstone"
+   },
+   "hero": 5,
+   "unlock": {
+    "stars": 2
+   },
+   "snd": "blunt"
+  },
+  {
+   "id": "inkstone",
+   "kind": "passive",
+   "name": "Never-Dry Inkstone",
+   "glyph": "砚",
+   "color": "#a39f96",
+   "max": 5,
+   "desc": "Deal more damage to slowed foes. Your ink slows everything it touches.",
+   "levels": [
+    "+5% damage to slowed foes",
+    "+10% damage to slowed foes",
+    "+15% damage to slowed foes",
+    "+20% damage to slowed foes",
+    "+25% damage to slowed foes"
+   ],
+   "hero": 5,
+   "unlock": {
+    "level": 6
+   }
+  },
+  {
+   "id": "ram",
+   "kind": "weapon",
+   "name": "Road-Opening Charge",
+   "glyph": "冲",
+   "color": "#a8c95a",
+   "max": 5,
+   "desc": "Run straight to build momentum; at speed you trample foes aside.",
+   "levels": [
+    "Run in a straight line to build momentum (full in 1.6s; Wind Step fills it at once): at speed you trample foes aside and stun them briefly",
+    "+25% damage",
+    "Momentum builds 25% faster · a wider trample",
+    "At full momentum you move 12% faster",
+    "+25% damage"
+   ],
+   "awaken": {
+    "name": "Thousand-Li Road",
+    "desc": "Turning no longer spills momentum, and at full speed a wedge of wind doubles the width of your trample.",
+    "needs": "swift"
+   },
+   "hero": 6,
+   "unlock": {
+    "level": 3
+   },
+   "snd": "blunt",
+   "sound": "blunt"
+  },
+  {
+   "id": "parry",
+   "kind": "weapon",
+   "name": "Road-Barring Guard",
+   "glyph": "守",
+   "color": "#d9e6a8",
+   "max": 5,
+   "desc": "Raises a guard that blocks one hit and answers with a stunning riposte.",
+   "levels": [
+    "Raise a guard every 9s: it blocks the next hit and answers with a riposte that strikes and stuns all around you and lights two rings",
+    "+25% damage",
+    "The riposte reaches 20% farther and restores 4 health",
+    "Guard returns in 7s",
+    "+25% damage · the riposte lights three rings"
+   ],
+   "awaken": {
+    "name": "Wall of Nine Rings",
+    "desc": "The guard blocks two hits before it breaks, and the riposte is a roar: Thunder of Nine Rings and Unbroken Escort apply.",
+    "needs": "banner"
+   },
+   "hero": 6,
+   "unlock": {
+    "stars": 2
+   },
+   "snd": "bell",
+   "sound": "bell"
+  },
+  {
+   "id": "banner",
+   "kind": "passive",
+   "name": "Escort Banner",
+   "glyph": "旗",
+   "color": "#8fbf4a",
+   "max": 5,
+   "desc": "After the nine-ring roar you strike harder and move faster for 4 seconds.",
+   "levels": [
+    "+6% damage and +3% move speed for 4s after a roar",
+    "+12% damage · +6% move speed",
+    "+18% damage · +9% move speed",
+    "+24% damage · +12% move speed",
+    "+30% damage · +15% move speed"
+   ],
+   "hero": 6,
+   "unlock": {
+    "level": 6
+   }
+  }
+ ],
+ "unions": [
+  {
+   "id": "tribulation",
+   "name": "Tribulation Bell",
+   "glyph": "劫",
+   "color": "#c3a6ff",
+   "needs": [
+    "bell",
+    "palm"
+   ],
+   "desc": "Each toll heals you, pulls in qi and calls a storm of chaining lightning."
+  },
+  {
+   "id": "wildfire",
+   "name": "Samadhi Wildfire",
+   "glyph": "焰",
+   "color": "#7fe3ff",
+   "needs": [
+    "gourd",
+    "talisman"
+   ],
+   "desc": "Blue-fire talismans leave pools of true fire that leap to nearby foes."
+  },
+  {
+   "id": "halberd",
+   "name": "Heaven-Splitting Halberd",
+   "glyph": "戟",
+   "color": "#ffd36b",
+   "needs": [
+    "spear",
+    "hammer"
+   ],
+   "desc": "A full crescent swing around you, then a strike that splits the field in two."
+  },
+  {
+   "id": "tempest",
+   "name": "Iron Tempest",
+   "glyph": "飙",
+   "color": "#c9d3e0",
+   "needs": [
+    "knives",
+    "hammer"
+   ],
+   "desc": "Counter-turning rings of hammers and blades fling knives in every direction."
+  },
+  {
+   "id": "myriad",
+   "name": "Myriad Swords Homecoming",
+   "glyph": "万",
+   "color": "#b8fff0",
+   "needs": [
+    "sword",
+    "spirit"
+   ],
+   "hero": 0,
+   "unlock": {
+    "level": 10
+   },
+   "desc": "A spiral of swords sweeps out and home again while three spirit swords lunge."
+  },
+  {
+   "id": "vermilion",
+   "name": "Vermilion Bird Dance",
+   "glyph": "朱",
+   "color": "#ff6a3d",
+   "needs": [
+    "fan",
+    "ribbon"
+   ],
+   "hero": 1,
+   "unlock": {
+    "level": 10
+   },
+   "desc": "A fire bird circles you, scorching its path and shedding returning feathers."
+  },
+  {
+   "id": "pillar",
+   "name": "Pillar of the Sun",
+   "glyph": "曜",
+   "color": "#ffcf4a",
+   "needs": [
+    "staff",
+    "quake"
+   ],
+   "hero": 2,
+   "unlock": {
+    "level": 10
+   },
+   "desc": "A burning solar aura, and pillars of sunlight that crush and stun."
+  },
+  {
+   "id": "eclipse",
+   "name": "Eclipse Assassination",
+   "glyph": "蚀",
+   "color": "#9a6bff",
+   "needs": [
+    "daggers",
+    "shade"
+   ],
+   "hero": 3,
+   "unlock": {
+    "level": 10
+   },
+   "desc": "Ricocheting shadow daggers, and clones that blink to the strongest foes to execute them."
+  },
+  {
+   "id": "loom",
+   "name": "Heaven’s Loom",
+   "glyph": "织",
+   "color": "#fff0b8",
+   "needs": [
+    "sword",
+    "needle"
+   ],
+   "hero": 0,
+   "unlock": {
+    "stars": 4
+   },
+   "snd": "blade",
+   "desc": "Every blade you fire plants as a needle and stays tied to you: a web of sword light that cuts whatever you drag it through."
+  },
+  {
+   "id": "waltz",
+   "name": "Blossom Rain Waltz",
+   "glyph": "霖",
+   "color": "#ff8fb5",
+   "needs": [
+    "fan",
+    "parasol"
+   ],
+   "hero": 1,
+   "unlock": {
+    "stars": 4
+   },
+   "snd": "paper",
+   "desc": "Two parasols dance from crowd to crowd while you and they throw petals back and forth through everything between."
+  },
+  {
+   "id": "dawn",
+   "name": "Daybreak Vanguard",
+   "glyph": "旭",
+   "color": "#ffd9a0",
+   "needs": [
+    "staff",
+    "lantern"
+   ],
+   "hero": 2,
+   "unlock": {
+    "stars": 4
+   },
+   "snd": "fire",
+   "desc": "An advancing wall of sunlight: a broad burning beam before you, and every sweep hurls back what stands in it."
+  },
+  {
+   "id": "briar",
+   "name": "Night of Thorns",
+   "glyph": "荆",
+   "color": "#d08cff",
+   "needs": [
+    "daggers",
+    "thorn"
+   ],
+   "hero": 3,
+   "unlock": {
+    "stars": 4
+   },
+   "snd": "blade",
+   "desc": "Every dagger leaves a thorn; riddled foes are pinned, and when they fall their thorns burst outward as blades."
+  },
+  {
+   "id": "duet",
+   "name": "High Mountain, Flowing Water",
+   "glyph": "韵",
+   "color": "#a8ccff",
+   "needs": [
+    "guqin",
+    "chord"
+   ],
+   "hero": 4,
+   "unlock": {
+    "level": 10
+   },
+   "snd": "string",
+   "desc": "Notes gather around you as you walk and all fly when you stop; standing still, every third note is a ring."
+  },
+  {
+   "id": "echo",
+   "name": "Hall of Echoes",
+   "glyph": "堂",
+   "color": "#e0ecff",
+   "needs": [
+    "guqin",
+    "hush"
+   ],
+   "hero": 4,
+   "unlock": {
+    "stars": 4
+   },
+   "snd": "string",
+   "desc": "A dome that never falls silent: your sound waves rebound inside it, and overhead strikes smash the dome instead of you."
+  },
+  {
+   "id": "inksea",
+   "name": "Encircling Sea of Ink",
+   "glyph": "墨",
+   "color": "#e0704a",
+   "needs": [
+    "brush",
+    "loop"
+   ],
+   "hero": 5,
+   "unlock": {
+    "level": 10
+   },
+   "snd": "ink",
+   "desc": "Ink that burns wherever you walk, and every circle you close floods with a sea of ink."
+  },
+  {
+   "id": "ledger",
+   "name": "Ledger of Life and Death",
+   "glyph": "簿",
+   "color": "#f4e6b8",
+   "needs": [
+    "brush",
+    "writ"
+   ],
+   "hero": 5,
+   "unlock": {
+    "stars": 4
+   },
+   "snd": "paper",
+   "desc": "Ink indicts every foe it touches; the guilty burst, and every fifth conviction closes the book on all of them."
+  },
+  {
+   "id": "gallop",
+   "name": "Nine Rings Open the Road",
+   "glyph": "驰",
+   "color": "#d4f07a",
+   "needs": [
+    "ringdao",
+    "ram"
+   ],
+   "hero": 6,
+   "unlock": {
+    "level": 10
+   },
+   "snd": "blade",
+   "sound": "blade",
+   "desc": "Charging lights the rings: trample, cleave, and at six rings a roar that hurls nine crescents and carries you on."
+  },
+  {
+   "id": "gate",
+   "name": "One Blade Holds the Pass",
+   "glyph": "镇",
+   "color": "#b9d6a0",
+   "needs": [
+    "ringdao",
+    "parry"
+   ],
+   "hero": 6,
+   "unlock": {
+    "stars": 4
+   },
+   "snd": "bell",
+   "sound": "bell",
+   "desc": "Lit rings become guards: every blocked hit is answered with a roar, and nine rings bring the great one."
+  }
+ ],
+ "boons": [
+  {
+   "id": "ginseng",
+   "name": "Ginseng Root",
+   "glyph": "参",
+   "color": "#ff9a8a",
+   "desc": "Restore 30 health."
+  },
+  {
+   "id": "pouch",
+   "name": "Jade Pouch",
+   "glyph": "玉",
+   "color": "#86dfbd",
+   "desc": "Gain 5 Jade."
+  },
+  {
+   "id": "stone",
+   "name": "Spirit Stone",
+   "glyph": "◈",
+   "color": "#8fc8ff",
+   "desc": "Gain a Spirit Stone."
+  }
+ ],
+ "boon_gain": {
+  "ginseng": {
+   "heal": 30
+  },
+  "pouch": {
+   "jade": 5
+  },
+  "stone": {
+   "stones": 1
+  }
+ },
+ "passives": {
+  "fang": {
+   "each": [
+    [
+     "damage",
+     "+",
+     2
+    ]
+   ]
+  },
+  "thunder": {
+   "each": [
+    [
+     "haste",
+     "+",
+     0.1
+    ]
+   ]
+  },
+  "rain": {
+   "each": [
+    [
+     "count",
+     "+",
+     1
+    ]
+   ]
+  },
+  "dew": {
+   "each": [
+    [
+     "max",
+     "+",
+     20
+    ]
+   ],
+   "heal": 45
+  },
+  "mist": {
+   "each": [
+    [
+     "pickup",
+     "+",
+     55
+    ]
+   ]
+  },
+  "giant": {
+   "each": [
+    [
+     "area",
+     "+",
+     0.1
+    ]
+   ]
+  },
+  "swift": {
+   "each": [
+    [
+     "speed",
+     "+",
+     10
+    ],
+    [
+     "dash_cd",
+     "*",
+     0.93
+    ],
+    [
+     "dash_cd",
+     "max",
+     0.4
+    ]
+   ]
+  },
+  "scholar": {
+   "each": [
+    [
+     "xp_mul",
+     "+",
+     0.08
+    ]
+   ]
+  },
+  "seal": {
+   "each": [
+    [
+     "haste",
+     "+",
+     0.08
+    ]
+   ]
+  },
+  "iron": {
+   "each": [
+    [
+     "armor",
+     "+",
+     5
+    ]
+   ]
+  },
+  "lotus": {
+   "each": []
+  },
+  "eye": {
+   "each": [
+    [
+     "crit",
+     "+",
+     0.05
+    ],
+    [
+     "crit_dmg",
+     "+",
+     0.15
+    ]
+   ]
+  },
+  "shield": {
+   "ward": {
+    "start": 17,
+    "per_level": -2,
+    "none": 99,
+    "keep": 0.85
+   }
+  },
+  "thread": {
+   "levels": [
+    [
+     [
+      "pierce",
+      "+",
+      1
+     ]
+    ],
+    [
+     [
+      "dmg_mul",
+      "*",
+      1.08
+     ]
+    ],
+    [
+     [
+      "pierce",
+      "+",
+      1
+     ]
+    ],
+    [
+     [
+      "dmg_mul",
+      "*",
+      1.08
+     ]
+    ],
+    [
+     [
+      "pierce",
+      "+",
+      1
+     ]
+    ]
+   ]
+  },
+  "rhythm": {
+   "each": []
+  },
+  "goldbell": {
+   "each": [
+    [
+     "armor",
+     "+",
+     4
+    ]
+   ]
+  },
+  "mark": {
+   "each": []
+  },
+  "calm": {
+   "each": []
+  },
+  "inkstone": {
+   "each": []
+  },
+  "banner": {
+   "each": []
+  }
+ },
+ "ward_arts": [
+  "shield",
+  "parry",
+  "gate"
+ ],
+ "deal": {
+  "hand": 3,
+  "owned": 3,
+  "new_inscription": 1.2,
+  "new_hero_only": 1.6,
+  "new": 1,
+  "awaits": 3,
+  "awakener_owned": 1.5,
+  "awakener_new": 1,
+  "union_part": 1.5
+ }
+}

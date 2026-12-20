@@ -28,7 +28,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 | D4 statuses in two shapes | `StatusList` on every foe: `afflict`, `has`, `power`, one `tick`; what a master ignores is in `statuses.json` |
 | D5 several clocks | the fight's step count; `time()` is steps / 60 |
 | D2 four lists of things that hurt | `Attack`: one type with a side (hero or foe) and a shape (shot, ring, area, spokes); `Fight.deal` is the one damage call for every hit on a foe |
-| D7 weapons as mini-systems | after that: weapons as data on top of the attack type |
+| D7 weapons as mini-systems | `Armory` holds what a hero has (levels, awakenings, unions) and deals the cards; the definitions are `godot/data/fight/arts.json`, written from the JavaScript game by `tests/godot/ref/arts_data.cjs` (`--check` tells when they drift apart). Next: each weapon's firing as data on top of the attack type |
 
 ## Order of work
 
@@ -37,7 +37,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    cull, vanishing when far, the spawn director (ordinary foes, elites, the master), winning and losing.
 2. **Attacks and damage** (done in the second slice): one attack type (shot, area, delayed) with a side; one damage call with crits; the
    foes' own ways of moving and attacking (archer, rider, warden, thief, rival, the six masters' attacks).
-3. **Weapons as data** and the level-up card deal.
+3. **Weapons as data** and the level-up card deal. Done: the armory and the deal (hands are card for card the
+   JavaScript game's on the same random stream, `tests/godot/ref/arts_hands.cjs`), passives' stat changes, the
+   ward, rerolls and banishes. Next: the weapons firing, then statuses and inscriptions on hits, then unions.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -58,5 +60,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   reaches them in the step they appear (about 6 units further on).
 - Cavalry picks its extra lanes with an even shuffle; the JavaScript game sorts with a random comparator, which
   is uneven and uses a varying number of draws.
+- Until the account is ported every art counts as unlocked and no manual as learned (`Armory.all_unlocked`,
+  `Armory.learned`); the JavaScript game asks the account for both.
 - A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; nothing sets them
   until the weapons slice (venom, frost inscriptions) and terrain (steel) arrive.

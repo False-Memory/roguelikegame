@@ -8,7 +8,8 @@ extends RefCounted
 ## So far: heroes move and Wind Step; foes enter at the edge of the fight's fixed view (1280 x 720 world units, the
 ## same on every screen), move in their kind's way (FoeAi), push each other apart and hurt by touch; archers and the
 ## six masters attack through Attack; one damage call for heroes' hits (deal); the spawn director sends ordinary
-## foes, elites and the master. Not yet: weapons, drops, events, storms, terrain.
+## foes, elites and the master; each hero's Armory (weapons, passives, inscriptions, unions) and the card deal
+## (offer, pick, reroll, banish_card). Not yet: the weapons firing, drops and XP, events, storms, terrain.
 ## The numbers are in data/fight/; the JavaScript original is src/fight/game.js on main.
 
 var data: FightData
@@ -34,6 +35,9 @@ var spawned: int = 0
 ## Damage the heroes dealt, by source, and in all.
 var damage_by: Dictionary = {}
 var damage_total: float = 0.0
+## Loot found this run that is not a drop on the ground: jade and spirit stones from boons.
+var jade: float = 0.0
+var stones: int = 0
 ## "" while it goes on, then "won" or "lost".
 var result: String = ""
 ## What happened in the last step, for the view and sound: {type, foe, hero, amount, source}. Cleared at each step.
@@ -57,7 +61,9 @@ var _dps_at: float = 0.0
 
 
 ## world_mods change the fight's own rules (see world) before anything reads them, as a vow or the Ascent would.
-func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [], world_mods: Array = []) -> void:
+## hero_i and stars: which hero, and the account's stars for them (the signature weapon and the hero-only arts).
+func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [], world_mods: Array = [],
+		hero_i: int = 0, stars: int = 1) -> void:
 	data = FightData.shared()
 	rng = RngStream.new(seed32)
 	stage_index = stage_i
@@ -70,7 +76,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	_hero_r = data.hero.get("r", 14.0)
 	_knock_keep = DetMathV8.exp_v8(-data.rule("knock_fade") * dt)
 	_dps_ring.resize(32)
-	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0,
+	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0, "heal": 1.0,
 		"spawn_rate": 1.0, "elite_rate": 1.0, "hurt": stage.dmg * _power(data.rule("peril_dmg"), peril)})
 	world.apply(world_mods, "start")
 	var h: FightHero = FightHero.new()
@@ -79,7 +85,16 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.hp = h.stats.get_stat("max")
 	h.lives = int(h.stats.get_stat("lives"))
 	h.charges = int(h.stats.get_stat("dash_charges"))
+	h.index = hero_i
+	h.stars = stars
+	h.rerolls = int(h.stats.get_stat("rerolls"))
+	h.banishes = int(h.stats.get_stat("banishes"))
+	h.ward_t = h.stats.get_stat("ward_cd")
+	h.ward = h.ward_t > 0.0
 	heroes.append(h)
+	h.armory = Armory.new(data, h.stats, hero_i, stars)
+	h.armory.start()
+	_armory_events(h)
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	_master_at = data.rule("run_length")
 	_vanish_at = sqrt(_view_w * _view_w + _view_h * _view_h) * data.rule("vanish_view") + data.rule("vanish_extra")
@@ -129,6 +144,95 @@ func dash(hero_i: int) -> bool:
 		h.dash_inv_at = t
 	_emit("dash", null, h)
 	return true
+
+
+## Deals a hand of cards to a hero (a level-up). The fight waits for pick() before it means anything; the deal
+## draws from the fight's stream, so when it happens is part of the fight.
+func offer(hero_i: int) -> Array[Dictionary]:
+	var h: FightHero = heroes[hero_i]
+	h.hand = h.armory.choices(rng, int(FightData.num(data.deal, "hand")))
+	_emit("offer", null, h)
+	return h.hand
+
+
+## Takes card i of the hand.
+func pick(hero_i: int, i: int) -> bool:
+	var h: FightHero = heroes[hero_i]
+	if i < 0 or i >= h.hand.size():
+		return false
+	var card: Dictionary = h.hand[i]
+	h.hand = []
+	var ok: bool = h.armory.take(card)
+	_armory_events(h)
+	_emit("picked", null, h, 0.0, str(card["id"]))
+	return ok
+
+
+## A whole new hand, for one reroll.
+func reroll(hero_i: int) -> bool:
+	var h: FightHero = heroes[hero_i]
+	if h.hand.is_empty() or h.rerolls <= 0:
+		return false
+	h.rerolls -= 1
+	offer(hero_i)
+	return true
+
+
+## Banishes card i for the rest of the run (weapons, passives and inscriptions only) and puts the first card of a
+## new deal that is not in the hand already in its place.
+func banish_card(hero_i: int, i: int) -> bool:
+	var h: FightHero = heroes[hero_i]
+	if i < 0 or i >= h.hand.size() or h.banishes <= 0:
+		return false
+	var card: Dictionary = h.hand[i]
+	var kind: String = card["kind"]
+	if kind != "weapon" and kind != "passive" and kind != "inscription":
+		return false
+	h.armory.banish(str(card["id"]))
+	h.banishes -= 1
+	h.hand.remove_at(i)
+	var held: Dictionary = {}
+	for c: Dictionary in h.hand:
+		held[str(c["kind"]) + str(c["id"])] = true
+	for c: Dictionary in h.armory.choices(rng, int(FightData.num(data.deal, "hand"))):
+		if not held.has(str(c["kind"]) + str(c["id"])):
+			h.hand.insert(i, c)
+			break
+	return true
+
+
+## Heals a living hero, at most to full.
+func heal(h: FightHero, n: float) -> void:
+	if not (n > 0.0) or not h.alive():
+		return
+	var before: float = h.hp
+	h.hp = minf(h.stats.get_stat("max"), h.hp + n * world.get_stat("heal"))
+	if h.hp > before:
+		_emit("heal", null, h, h.hp - before)
+
+
+# What the armory asks of the fight: healing, the ward's time, boons' loot, and the announcements, passed on.
+func _armory_events(h: FightHero) -> void:
+	for ev: Dictionary in h.armory.events:
+		var type: String = ev["type"]
+		match type:
+			"heal":
+				heal(h, FightData.num(ev, "amount"))
+			"ward_clamp":
+				var cd: float = h.stats.get_stat("ward_cd")
+				if h.ward_t > cd:
+					h.ward_t = cd
+			"boon":
+				var gain: Dictionary = data.boon_gain.get(str(ev["id"]), {})
+				if gain.has("heal"):
+					heal(h, FightData.num(gain, "heal"))
+				if gain.has("jade"):
+					jade += FightData.num(gain, "jade")
+				if gain.has("stones"):
+					stones += int(FightData.num(gain, "stones"))
+			_:
+				_emit(type, null, h, 0.0, str(ev["id"]))
+	h.armory.events.clear()
 
 
 func step() -> void:
@@ -211,6 +315,12 @@ func knock(e: Foe, from_x: float, from_y: float, force: float) -> void:
 ## brings a fallen hero back at half health and strikes the foes around.
 func hurt(h: FightHero, n: float, source: String = "") -> void:
 	if h.inv > 0.0 or not (n > 0.0) or not h.alive():
+		return
+	if h.ward:
+		h.ward = false
+		h.ward_t = h.stats.get_stat("ward_cd")
+		h.inv = data.rule("ward_inv")
+		_emit("ward", null, h, n, source)
 		return
 	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
 	var amount: float = maxf(1.0, JsNum.math_round(n * world.get_stat("hurt") * (1.0 - armor / 100.0)))
@@ -445,6 +555,11 @@ func _move_hero(h: FightHero) -> void:
 		if h.cool <= 0.0:
 			h.charges += 1
 			h.cool = h.cool + maxf(data.rule("dash_inv_gap"), h.stats.get_stat("dash_cd")) if h.charges < most else 0.0
+	# The ward comes back ward_cd seconds after it took a hit.
+	if h.stats.get_stat("ward_cd") > 0.0 and not h.ward:
+		h.ward_t -= dt
+		if h.ward_t <= 0.0:
+			h.ward = true
 
 
 func _move_foes(t: float) -> void:
