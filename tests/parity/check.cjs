@@ -22,16 +22,22 @@ const node = (script, args) => cp.spawnSync(process.execPath, [path.join(__dirna
 const text = r => String(r.stdout || '') + String(r.stderr || '') + (r.error ? '\n' + r.error.message : '')
 const t0 = Date.now(), problems = []
 
-const names = fs.readdirSync(GOLDEN).filter(f => NAME.test(f)).sort()
-const part = i => [...new Set(names.map(f => +f.match(NAME)[i]))].sort((a, b) => a - b)
+// Keep the required coverage independent of the files left in golden/.
+const heroes = [0, 1, 2, 3, 4, 5, 6], stages = [0, 1], seeds = [1, 2, 3]
+const names = []
+for (const h of heroes) for (const s of stages) for (const n of seeds) names.push(`h${h}-s${s}-seed${n}.jsonl`)
+const files = fs.readdirSync(GOLDEN).filter(f => f.endsWith('.jsonl'))
+const absent = names.filter(f => !files.includes(f))
+const extra = files.filter(f => !names.includes(f))
+if (absent.length) problems.push('missing golden recordings: ' + absent.join(', '))
+if (extra.length) problems.push('unexpected golden recordings: ' + extra.join(', '))
 const header = f => JSON.parse(fs.readFileSync(f, 'utf8').split('\n')[0])
-if (!names.length) problems.push('golden/ holds no recording')
-else {
+if (!problems.length) {
   const secs = header(path.join(GOLDEN, names[0])).secs
   for (const dir of [NEW, TUNED]) for (const f of fs.readdirSync(dir)) if (f.endsWith('.jsonl')) fs.unlinkSync(path.join(dir, f))
 
   // 1. play every golden fight again
-  const b = node('batch.cjs', ['--out', NEW, '--heroes', part(1).join(','), '--stages', part(2).join(','), '--seeds', part(3).join(','), '--secs', secs, '--jobs', JOBS])
+  const b = node('batch.cjs', ['--out', NEW, '--heroes', heroes.join(','), '--stages', stages.join(','), '--seeds', seeds.join(','), '--secs', secs, '--jobs', JOBS])
   const said = text(b).trim()
   console.log(said)
   const m = said.match(/done (\d+) fights, (\d+) failed/)

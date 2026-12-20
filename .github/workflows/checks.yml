@@ -29,9 +29,10 @@ jobs:
 
       - name: Game scripts parse
         run: |
-          dir=.
-          if [ -f js-game/game.js ]; then dir=js-game; fi
-          for f in "$dir"/*.js; do
+          shopt -s globstar nullglob
+          scripts=(src/**/*.js)
+          (( ${#scripts[@]} )) || { echo "no game scripts found under src/"; exit 1; }
+          for f in "${scripts[@]}"; do
             node --check "$f"
           done
 
