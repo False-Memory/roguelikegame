@@ -27,7 +27,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 | D1 stat changes from seven sources | `StatSheet`: numbers, flags, and `apply(mods, source)` with the same `[stat, op, value]` modifiers as `statApply` |
 | D4 statuses in two shapes | `StatusList` on every foe: `afflict`, `has`, `power`, one `tick`; what a master ignores is in `statuses.json` |
 | D5 several clocks | the fight's step count; `time()` is steps / 60 |
-| D2 four lists of things that hurt | next: one attack type with a side |
+| D2 four lists of things that hurt | `Attack`: one type with a side (hero or foe) and a shape (shot, ring, area, spokes); `Fight.deal` is the one damage call for every hit on a foe |
 | D7 weapons as mini-systems | after that: weapons as data on top of the attack type |
 
 ## Order of work
@@ -35,7 +35,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 1. **Fight core** (done in the first slice): heroes as a list, foes of every kind as one `Foe` with its data,
    six opening bandits, foes entering at the fixed view's edge, chasing, separation, touch damage with armour and a second life, the cap and
    cull, vanishing when far, the spawn director (ordinary foes, elites, the master), winning and losing.
-2. **Attacks and damage**: one attack type (shot, area, delayed) with a side; one damage call with crits; the
+2. **Attacks and damage** (done in the second slice): one attack type (shot, area, delayed) with a side; one damage call with crits; the
    foes' own ways of moving and attacking (archer, rider, warden, thief, rival, the six masters' attacks).
 3. **Weapons as data** and the level-up card deal.
 4. **Drops, pick-ups, XP.**
@@ -49,7 +49,14 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 - Separation runs after all foes moved, through a grid, instead of each foe right after its own move. A foe is
   filed in its grid cell before the pushes and not filed again when pushed; the cell has a 12-unit margin for that.
 - Distances use `sqrt(x*x + y*y)` (exact in every build) instead of `Math.hypot`.
-- A master's health does not yet rise with the hero's damage (`runMasterHp` in the JavaScript game uses the last
-  30 seconds of damage); comes with the damage slice.
-- The second life does not yet strike the foes around the hero; comes with the damage slice.
-- Archers, riders, wardens, thieves, rivals and masters all walk straight at the hero for now.
+- Wardens and thieves walk straight at the hero for now. A thief's run for the hero's pick-ups comes with the
+  pick-ups slice; a warden's guarding comes with stage events. Archers, riders, rivals and the six masters' moves
+  are in.
+- The shapes of the masters' moves are one attack type each (volley and blink are shots, quake a growing ring,
+  whirl a pulling area, cross two sets of spokes); their numbers are in `godot/data/fight/masters.json`.
+- Riders a master's cavalry brings in move from the next step; in the JavaScript game the loop over the foes
+  reaches them in the step they appear (about 6 units further on).
+- Cavalry picks its extra lanes with an even shuffle; the JavaScript game sorts with a random comparator, which
+  is uneven and uses a varying number of draws.
+- A foe's damage taken is multiplied by `vuln` and the world's `hero_dmg`, as `hit()` does; nothing sets them
+  until the weapons slice (venom, frost inscriptions) and terrain (steel) arrive.

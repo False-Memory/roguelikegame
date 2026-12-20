@@ -24,6 +24,13 @@ func _run(f: Fight, secs: float) -> void:
 		f.step()
 
 
+## Sends the opening bandits away, for tests that need an empty field.
+func _clear(f: Fight) -> void:
+	for e: Foe in f.foes:
+		f.vanish(e)
+	f.foes.clear()
+
+
 func _sturdy() -> Array:
 	return [["max", "=", 1000000000.0]]
 
@@ -147,18 +154,17 @@ func test_stun_and_slow() -> void:
 
 func test_cap_and_cull() -> void:
 	var f: Fight = Fight.new(4)
-	f.foes.clear()
+	_clear(f)
 	for i: int in 219:
 		f.spawn("bandit", false, NAN, false, 100.0 + i, 0.0)
 	var far: Foe = f.spawn("bandit", false, NAN, false, 900.0, 0.0)
-	eq(f.foes.size(), 220, "full")
+	eq(f.alive_count(), 220, "full")
 	var elite: Foe = f.spawn("guard", true)
 	ok(elite != null, "room is made")
-	eq(f.foes.size(), 220, "still 220")
+	eq(f.alive_count(), 220, "still 220")
 	ok(far.gone, "the farthest ordinary foe left")
-	ok(not f.foes.has(far), "and is out of the list")
 	var g: Fight = Fight.new(4)
-	g.foes.clear()
+	_clear(g)
 	for i: int in 220:
 		g.spawn("bandit", true)
 	ok(g.spawn("bandit") == null, "no room when every foe is an elite")
@@ -177,10 +183,10 @@ func test_vanish_when_far() -> void:
 func test_armor_and_second_life() -> void:
 	var f: Fight = Fight.new(6, 0, 0, [["armor", "=", 80.0], ["lives", "=", 1.0]])
 	var h: FightHero = f.heroes[0]
-	f._hurt(h, 50.0)
+	f.hurt(h, 50.0)
 	eq(h.hp, 80.0, "armour stops at 60%")
 	h.inv = 0.0
-	f._hurt(h, 500.0)
+	f.hurt(h, 500.0)
 	eq(h.hp, 50.0, "a second life brings the hero back at half health")
 	eq(h.lives, 0, "and is used up")
 	eq(h.inv, 2.0, "with two seconds of safety")
@@ -236,7 +242,7 @@ func test_stage_peril_and_world_rules() -> void:
 				first = f.steps
 	eq(first, 1350, "twice the elite rate: the first elite at 0:22.5")
 	var g: Fight = Fight.new(1, 0, 0, [], [["foe_dmg", "*", 2.0]])
-	g.foes.clear()
+	_clear(g)
 	g.spawn("bandit", false, NAN, false, 20.0, 0.0)
 	g.step()
 	eq(g.heroes[0].hp, 90.0, "foe damage x2 at the touch")
@@ -248,13 +254,13 @@ func test_stage_peril_and_world_rules() -> void:
 
 func test_master_waits_for_room() -> void:
 	var f: Fight = Fight.new(9, 0, 0, _sturdy())
-	f.foes.clear()
+	_clear(f)
 	for i: int in 220:
 		f.spawn("bandit", true, NAN, false, 100.0 + i, 0.0)
 	f._master_at = 1.0
 	_run(f, 2.0)
 	ok(f.master == null, "no room: no master yet")
-	f.foes.remove_at(0)
-	f.foes.remove_at(0)
+	f.vanish(f.foes[0])
+	f.vanish(f.foes[1])
 	f.step()
 	ok(f.master != null, "the master comes as soon as there is room")
