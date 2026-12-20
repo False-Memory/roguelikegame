@@ -124,6 +124,11 @@ func replace_with(text: String, ctx: AccountCtx) -> bool:
 	return _write_text(text)
 
 
+## Only this build's own key is kept: a browser-game save read in its place is never copied (nor touched).
+func keeps_copy() -> bool:
+	return _text_at(KEY) != ""
+
+
 func kept_text(at: String) -> String:
 	return _text_at(at) if at.begins_with(KEY + ".before-load-") else ""
 

@@ -386,3 +386,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   (the JavaScript game's once per tick by time stamp); fire pools burn with the first hero's damage; the per-cell
   list of breakables (only drawn) is not kept; floating texts, debris and shakes are the view's (events
   `ter_break` and `ter_shatter`).
+- The share of the climb's purse kept on a fall (the rank perk `fallKeep`) is read in `RunBank.bank` after the
+  trial's Renown has been added to the account. When that Renown carries the account across the rank that raises
+  the share, the port may keep a different share than the JavaScript game does for the same run. Found in review
+  and left as it is for now; it only matters on a fall whose own trial Renown crosses that rank.

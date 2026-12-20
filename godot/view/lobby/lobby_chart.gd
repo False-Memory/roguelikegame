@@ -32,6 +32,10 @@ class Stage:
 	func _input(event: InputEvent) -> void:
 		if not is_visible_in_tree():
 			return
+		# A dialog over the chart keeps its own wheel and clicks.
+		if lobby.dialog_open():
+			_down = false
+			return
 		if event is InputEventKey:
 			moved = 0.0
 			return
@@ -39,7 +43,7 @@ class Stage:
 		if mb != null and not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			_down = false
 			return
-		if (mb != null and not get_global_rect().has_point(mb.position)) or (mb == null and not _down):
+		if (mb != null and not _over(mb.position)) or (mb == null and not _down):
 			return
 		if mb != null and handle(mb, get_global_transform().affine_inverse() * mb.position):
 			get_viewport().set_input_as_handled()
@@ -47,8 +51,15 @@ class Stage:
 		if mm != null:
 			handle(mm, Vector2.ZERO)
 
-	## One mouse event; at is its place on the stage. True when the wheel was used.
+	## Whether a screen point is on the part of the chart the page shows (inside the page's scrolled view too).
+	func _over(p: Vector2) -> bool:
+		return get_global_rect().has_point(p) and (lobby.scroll == null or lobby.scroll.get_global_rect().has_point(p))
+
+	## One mouse event; at is its place on the stage. True when the wheel was used. Nothing while a dialog is open.
 	func handle(event: InputEvent, at: Vector2) -> bool:
+		if lobby.dialog_open():
+			_down = false
+			return false
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb != null:
 			if not mb.pressed:

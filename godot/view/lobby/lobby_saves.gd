@@ -274,13 +274,15 @@ static func import_text(l: Lobby, text: String, label: String) -> void:
 		return
 	var keep: String = ""
 	if l.main != null and l.main.store != null:
+		var copy: bool = l.main.store.keeps_copy()
 		if l.main.undo_keeps():
 			keep = " Undo will go back to the progress you had before your last load, not to what you have now."
-		elif l.main.store.stored_text() != "":
+		elif copy:
 			keep = " You can undo it afterwards."
-		keep += "\nYour progress now is kept beside the save as account.json.before-load-<time>, so it can be put back by hand."
-		if l.main.store is WebSaveStore:
-			keep = keep.get_slice("\n", 0) + "\nYour progress now is kept in this browser under %s.before-load-<time>." % WebSaveStore.KEY
+		if copy and l.main.store is WebSaveStore:
+			keep += "\nYour progress now is kept in this browser under %s.before-load-<time>." % WebSaveStore.KEY
+		elif copy:
+			keep += "\nYour progress now is kept beside the save as account.json.before-load-<time>, so it can be put back by hand."
 	l.open_dialog("Save", "Load this progress?", compare_text(l, r, label) + "\n\nLoading replaces your progress now." + keep,
 			[["Load it", func() -> void: apply(l, r)], ["Cancel", null]])
 
@@ -325,8 +327,19 @@ static func apply(l: Lobby, r: SaveImport.Checked) -> void:
 	l.set_notice(l.main.store.notice() if l.main.store != null else "")
 	l.flash("Progress loaded")
 	if l.main.undo_shown():
+		# The rank gifts the loaded save paid are told when this notice is closed with OK.
 		l.open_dialog("Save", "Progress loaded", "Your progress was loaded from the save.",
-				[["OK", null], ["Undo", func() -> void: undo_dialog(l)]])
+				[["OK", func() -> void: _rank_notice(l)], ["Undo", func() -> void: undo_dialog(l)]])
+	else:
+		_rank_notice(l)
+
+
+## The rank gifts paid when the loaded save was read (as show_menu tells them at the lobby): shown now unless
+## another notice is up, then at the next lobby.
+static func _rank_notice(l: Lobby) -> void:
+	var st: SaveStore = l.main.store
+	if st != null and not st.rank_notes.is_empty() and l.rank_notice(st.rank_notes):
+		st.rank_notes = []
 
 
 ## saves.js savUndo: the progress from before the load against the progress now, then asked.
@@ -355,3 +368,4 @@ static func undo(l: Lobby) -> void:
 	l.set_account(l.main.account)
 	l.set_notice(l.main.store.notice() if l.main.store != null else "")
 	l.flash("Progress put back")
+	_rank_notice(l)

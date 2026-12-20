@@ -873,3 +873,78 @@ func test_how_to_play() -> void:
 	_press(l.dialog_button("Close"), "close")
 	ok(not l.dialog_open(), "Close shuts it")
 	_done(m)
+
+
+func test_load_wording_on_the_web_store() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	var mem: WebStorage = WebStorage.new()
+	var browser: Dictionary = _fresh()
+	browser["jade"] = 3.0
+	mem.items[WebSaveStore.BROWSER_KEY] = JsJson.write(browser)
+	m.store = WebSaveStore.new(mem)
+	m.account = m.store.load_account(_ctx())
+	l.set_account(m.account)
+	_key(m, KEY_9)
+	var other: Dictionary = _fresh()
+	other["jade"] = 777.0
+	l.code_in = SaveImport.code(SaveImport.file_text(other, SaveImport.iso_text(1766200000000.0)))
+	_press(l.find_button("Load this code"), "load a code over the browser game's save")
+	eq(l.dialog_title.text, "Load this progress?", "asked")
+	ok(not l.dialog_body.text.contains("undo") and not l.dialog_body.text.contains("before-load"),
+			"no Undo or copy is promised when only the browser game's save is there: " + l.dialog_body.text)
+	_press(l.dialog_button("Load it"), "load it")
+	ok(l.find_button("Undo") == null, "and none is offered")
+	eq(str(mem.items[WebSaveStore.BROWSER_KEY]), JsJson.write(browser), "the browser game's save is untouched")
+	l.close_dialog()
+	l.code_in = SaveImport.code(SaveImport.file_text(browser, SaveImport.iso_text(1766200000000.0)))
+	_press(l.find_button("Load this code"), "load again, over this build's own save")
+	ok(l.dialog_body.text.contains("You can undo it afterwards.") and l.dialog_body.text.contains(WebSaveStore.KEY + ".before-load-<time>"),
+			"now a copy is kept, and the dialog says so: " + l.dialog_body.text)
+	l.close_dialog()
+	_done(m)
+
+
+func test_rank_notice_after_a_load_and_an_undo() -> void:
+	var dir: String = GEN + "rank_load"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var rich: Dictionary = _fresh()
+	rich["fame"] = 60000.0
+	FileAccess.open(dir.path_join("rich.json"), FileAccess.WRITE).store_string(SaveImport.file_text(rich, SaveImport.iso_text(1766200000000.0)))
+	l.import_path = ProjectSettings.globalize_path(dir).path_join("rich.json")
+	_press(l.find_button("Load from a file"), "load a save with rank gifts owed")
+	_press(l.dialog_button("Load it"), "load it")
+	eq(l.dialog_title.text, "Progress loaded", "the load says so first")
+	_press(l.dialog_button("OK"), "OK")
+	eq(l.dialog_title.text, "Rewards of your Renown", "then the rank gifts the loaded save paid")
+	ok(m.store.rank_notes.is_empty(), "told once")
+	l.close_dialog()
+	m.show_menu()
+	ok(not l.dialog_open(), "not again at the next lobby")
+	_done(m, dir)
+
+
+func test_chart_ignores_the_mouse_under_a_dialog() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	l.help()
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	ok(not st.handle(wheel, Vector2(100.0, 100.0)), "the wheel is left to the dialog")
+	var down: InputEventMouseButton = InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	st.handle(down, Vector2(100.0, 100.0))
+	var move: InputEventMouseMotion = InputEventMouseMotion.new()
+	move.relative = Vector2(-40.0, 0.0)
+	st.handle(move, Vector2.ZERO)
+	_key(m, KEY_EQUAL)
+	eq(st.view.scale.x, 1.0, "no zoom under a dialog")
+	eq(st.view.position, Vector2.ZERO, "and no pan")
+	_done(m)
