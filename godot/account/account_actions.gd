@@ -199,6 +199,32 @@ static func equip(acc_in: Dictionary, _ctx: AccountCtx, id: float) -> Result:
 	return _done(acc, _is_equipped(acc, it))
 
 
+## hall.js hallBulkSalvage, one of its three choices: every item that is not worn and not locked, of rarity max or
+## below (0 Common only, 1 Fine and below, 2 Rare and below), is salvaged in bag order (meta.js salvage, which
+## writes the save once for each). Refused when no item qualifies, as the dialog's button is. value: {items, stones}.
+static func bulk_salvage(acc_in: Dictionary, ctx: AccountCtx, rarity_max: int) -> Result:
+	var ids: Array[float] = []
+	for v: Variant in acc_in.get("bag", []):
+		if not (v is Dictionary):
+			continue
+		var it: Dictionary = v
+		if not _is_equipped(acc_in, it) and not AccountNum.truthy(it.get("locked", null)) \
+				and AccountNum.f(it.get("rarity", null)) <= float(rarity_max):
+			ids.append(AccountNum.f(it["id"]))
+	if ids.is_empty():
+		return _no(acc_in, "nothing")
+	var acc: Dictionary = acc_in
+	var stones: float = 0.0
+	var writes: int = 0
+	for id: float in ids:
+		var r: Result = salvage(acc, ctx, id)
+		if r.ok:
+			acc = r.account
+			stones += AccountNum.f(r.value)
+			writes += r.writes
+	return _done(acc, {"items": float(ids.size()), "stones": stones}, writes)
+
+
 ## hall.js lock: the item's lock is turned over (a locked item is never salvaged). value: locked afterwards.
 static func lock(acc_in: Dictionary, _ctx: AccountCtx, id: float) -> Result:
 	if _item(acc_in, id).is_empty():

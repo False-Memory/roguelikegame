@@ -13,7 +13,7 @@
 // The steps are chosen here from the JavaScript account as it goes (an item that is in the bag, a point of the chart
 // that is open), with a generator of their own, so most actions happen and some are refused.
 // The hall's actions that are page code in the JavaScript game (hallAscend, hallHeroArts, the lock, open and
-// "seen all" buttons, the refund notice) are written out below as hall.js does them; keep them equal.
+// "seen all" buttons, the bulk salvage, the refund notice) are written out below as hall.js does them; keep them equal.
 const fs = require('fs'), path = require('path')
 const ROOT = path.resolve(__dirname, '..', '..', '..')
 const FIX = path.join(ROOT, 'tests', 'saves', 'fix')
@@ -100,6 +100,11 @@ function __act(a){
   case 'lock':{const x=it();if(!x)return false;x.locked=!x.locked;save();return true}
   case 'open_item':{const x=it();if(!x)return false;if(x.fresh){x.fresh=false;save()}return true}
   case 'seen_all':for(const x of account.bag)x.fresh=false;save();return true
+  case 'bulk_salvage':{
+   const list=account.bag.filter(it=>!isEquipped(it)&&!it.locked&&it.rarity<=a[1])
+   if(!list.length)return false
+   for(const it of list)salvage(it)
+   return true}
   case 'tree_buy':return treeBuy(a[1])
   case 'tree_respec':if(!treeSpent())return false;treeRespec();return true
   case 'daily':daily();return true
@@ -151,7 +156,7 @@ function chooser(seed) {
 }
 
 const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', 'salvage', 'equip', 'equip', 'lock',
-  'open_item', 'seen_all', 'tree_buy', 'tree_buy', 'tree_respec', 'daily', 'claim_bounty', 'claim_bounty',
+  'open_item', 'seen_all', 'bulk_salvage', 'tree_buy', 'tree_buy', 'tree_respec', 'daily', 'claim_bounty', 'claim_bounty',
   'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank']
 
@@ -186,6 +191,7 @@ function makeSteps(game, g, types, artIds) {
     case 'enhance': case 'salvage': case 'equip': case 'lock': case 'open_item': return [kind, id()]
     case 'tree_buy': return [kind, st.open.length && g() < 0.85 ? g.of(st.open) : g.of(['root', 'nowhere', 'blade_k'])]
     case 'claim_bounty': return [kind, g.int(4)]
+    case 'bulk_salvage': return [kind, g.int(3)]
     case 'mark_seen': return [kind, g.of(['', 'fus:', 'awk:']) + g.of(artIds)]
     case 'track': {
       const t = g.of(types)
