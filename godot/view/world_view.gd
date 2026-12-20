@@ -66,6 +66,10 @@ var _colors: Dictionary = {}
 var _hit_at: Dictionary = {}
 var _foe_cols: Dictionary = {}
 var _clock: float = 0.0
+## Frames left of the warm-up behind the lobby (prewarm); 0: none.
+var warming: int = 0
+## The warm-up's frames: the ground, the hero's nose, its body, the six batches, the feedback's text.
+const WARM_PARTS: int = 10
 
 
 func _init() -> void:
@@ -168,8 +172,19 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	_sun_color = Color.html(STAGE_SUN[_stage])
 	_ambient = Color.html(STAGE_SKY[_stage]).lerp(Color.WHITE, 0.5)
 	env.background_color = Color.html(STAGE_SKY[_stage])
+	ground.material_override = _ground_mat(_stage)
+	hero_mat.albedo_color = hero_color
+	fx.begin_fight(f)
+	_colors.clear()
+	_foe_cols.clear()
+	for k: String in FOE_COLORS:
+		_foe_cols[k] = Color.html(str(FOE_COLORS[k]))
+
+
+## The stage's ground: a two-tone check of its colour.
+static func _ground_mat(stage: int) -> StandardMaterial3D:
 	var gm: StandardMaterial3D = StandardMaterial3D.new()
-	var base: Color = Color.html(STAGE_GROUND[_stage])
+	var base: Color = Color.html(STAGE_GROUND[stage])
 	var img: Image = Image.create(2, 2, false, Image.FORMAT_RGB8)
 	img.set_pixel(0, 0, base)
 	img.set_pixel(1, 1, base)
@@ -178,13 +193,61 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	gm.albedo_texture = ImageTexture.create_from_image(img)
 	gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	gm.uv1_scale = Vector3(25.0, 25.0, 1.0)
-	ground.material_override = gm
-	hero_mat.albedo_color = hero_color
-	fx.begin_fight(f)
-	_colors.clear()
-	_foe_cols.clear()
-	for k: String in FOE_COLORS:
-		_foe_cols[k] = Color.html(str(FOE_COLORS[k]))
+	return gm
+
+
+## Draws one of every mesh and material the fight draws, and the feedback's numbers and texts, while the lobby
+## covers the world, so that the first frame of the first fight does not stop to compile them (r3core.js does the
+## same behind its lobby, r3Prewarm). In the web build that first frame took over 6 s without it, nearly all of it in
+## the first unshaded and the first lit mesh (about 3 s each). One part a frame (warm_frame), so the lobby is drawn
+## between them.
+func prewarm() -> void:
+	env.background_color = Color.html(STAGE_SKY[0])
+	ground.material_override = _ground_mat(0)
+	ground.position = Vector3.ZERO
+	hero_mat.albedo_color = Color(0.8, 0.8, 0.8)
+	hero_node.position = Vector3.ZERO
+	hero_node.visible = false
+	var eye: Vector3 = Vector3(0.0, sin(PITCH) * 1000.0, cos(PITCH) * 1000.0)
+	camera.transform = Transform3D(Basis.looking_at(Vector3(0.0, 18.0, 0.0) - eye, Vector3.UP), eye)
+	camera.fov = FOV
+	for b: ViewBatch in _batches:
+		b.begin()
+		b.end()
+	visible = true
+	warming = WARM_PARTS
+
+
+## The next part of the warm-up (one a frame), and its end after the last.
+func warm_frame() -> void:
+	warming -= 1
+	if warming <= 0:
+		end_prewarm()
+		return
+	var part: int = WARM_PARTS - warming
+	if part == 1:
+		hero_node.visible = true
+		hero_body.visible = false
+	elif part == 2:
+		hero_body.visible = true
+	elif part - 3 < _batches.size():
+		var b: ViewBatch = _batches[part - 3]
+		b.begin()
+		b.add(-150.0 + 60.0 * part, 10.0, 0.0, 20.0, 20.0, 20.0, 0.0, Color(1.0, 1.0, 1.0, 0.6))
+		b.end()
+	else:
+		fx.warm(true)
+
+
+## Ends the warm-up: the world is empty and hidden again.
+func end_prewarm() -> void:
+	warming = 0
+	hero_body.visible = true
+	fx.warm(false)
+	for b: ViewBatch in _batches:
+		b.begin()
+		b.end()
+	visible = false
 
 
 ## The colour of a weapon or union by its id (the arts' own colours), else one made from the name.

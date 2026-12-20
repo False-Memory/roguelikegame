@@ -61,6 +61,8 @@ var cues: SoundCues = null
 ## Whether the shown hand is choosing the boon auto-select takes (hud.js s.autoing).
 var autoing: bool = false
 var _rank_before: int = -1
+## Whether the world has drawn its warm-up behind the lobby (WorldView.prewarm, once).
+var _warmed: bool = false
 
 
 func _ready() -> void:
@@ -262,6 +264,9 @@ func show_menu() -> void:
 	hud.visible = false
 	hud.reset()
 	world.visible = false
+	if not _warmed:
+		_warmed = true
+		world.prewarm()
 
 
 ## A new fight. seed_in below 0: a seed from the clock.
@@ -291,6 +296,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 		fight.start_ward()
 	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), _kept_arts(), _learned_manuals())
 	driver = FightDriver.new(fight)
+	if world.warming > 0:
+		world.end_prewarm()
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.fx.cine = settings == null or settings.cine
 	world.fx.running = true
@@ -338,6 +345,8 @@ func _process(_delta: float) -> void:
 
 ## One frame of usec microseconds of real time.
 func frame(usec: int) -> void:
+	if world != null and world.warming > 0:
+		world.warm_frame()
 	if fight != null:
 		_frame_fight(usec)
 	audio_frame(usec / 1000000.0)

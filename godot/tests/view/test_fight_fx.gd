@@ -253,6 +253,32 @@ func test_settings_read_the_camera_moments() -> void:
 	ok(s.cine, "only false turns them off")
 
 
+## The lobby hides a warm-up: one of every mesh and material and the feedback's text are drawn behind it for a few
+## frames (so the first fight frame does not stop to compile shaders), then the world is hidden and empty again; a
+## fight started during the warm-up ends it at once.
+func test_warm_up_behind_the_lobby() -> void:
+	var m: GameMain = _main()
+	ok(m.world.visible and m.world.warming > 0, "the world draws behind the lobby at first")
+	eq(m.state, GameMain.State.MENU, "the lobby shows")
+	for i: int in WorldView.WARM_PARTS - 1:
+		m.frame(FRAME_US)
+	ok(m.world.visible and m.world.hero_node.visible and m.world.hero_body.visible, "the hero is drawn")
+	for b: ViewBatch in [m.world.cyl, m.world.box, m.world.ball, m.world.disc, m.world.ring, m.world.bar]:
+		eq(b.mm.visible_instance_count, 1, "every batch draws one during the warm-up")
+	m.frame(FRAME_US)
+	ok(not m.world.visible and m.world.warming == 0, "hidden after the last part")
+	eq(m.world.ring.mm.visible_instance_count, 0, "and empty")
+	m.show_menu()
+	eq(m.world.warming, 0, "only once")
+	m.free()
+	var m2: GameMain = _main()
+	m2.start_fight(0, 0, 0, 5)
+	ok(m2.world.visible and m2.world.warming == 0, "a fight started during the warm-up ends it")
+	m2.frame(FRAME_US)
+	ok(m2.world.visible, "and its world stays shown")
+	m2.free()
+
+
 ## The fight plays the same whether the feedback is drawn or not: two runs of one seed, one with the feedback
 ## taking every event and drawing every frame, one with it switched off.
 func test_fight_results_unchanged_with_effects() -> void:

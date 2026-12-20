@@ -118,6 +118,8 @@ var _num_col: Color
 var _crit_col: Color
 var _outline: Color
 var _bar_bg: Color = Color(0.02, 0.06, 0.07, 0.8)
+## The characters drawn once at every size during the warm-up behind the lobby (warm); empty: none.
+var _warm: String = ""
 var _ev: Dictionary = {}
 var _moves: Dictionary = {}
 
@@ -756,7 +758,24 @@ func _arc(w: WorldView, x: float, y: float, r: float, a: float, half: float, col
 		w.bar.add(x + cos(b) * r, 9.0, y + sin(b) * r, maxf(3.0, r * 0.06), 2.0, seg, -b, c)
 
 
+## Draws (or stops drawing) every number and text character at its sizes, with its outline, and a bar, for the
+## warm-up behind the lobby (WorldView.prewarm).
+func warm(yes: bool) -> void:
+	_warm = ""
+	if yes:
+		_warm = "0123456789!+"
+		var evs: Dictionary = _sec("events")
+		for k: String in evs:
+			var d: Dictionary = evs[k]
+			if d.has("text"):
+				_warm += " " + str(d["text"]).replace("%d", "")
+	queue_redraw()
+
+
 func _draw() -> void:
+	if not _warm.is_empty():
+		_draw_warm()
+		return
 	var f: Fight = _f
 	if f == null or world == null or _font == null or not world.visible or not on:
 		return
@@ -799,6 +818,19 @@ func _draw() -> void:
 		var pos: Vector2 = Vector2(at.x - 100.0, at.y)
 		draw_string_outline(_font, pos, _tx_text[i], HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, ow, oc)
 		draw_string(_font, pos, _tx_text[i], HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, col)
+
+
+func _draw_warm() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var num: Dictionary = _sec("number")
+	var ow: int = int(ceilf(_num(num, "outline_w", 3.5)))
+	var oc: Color = Color.html(str(num.get("outline", "#061416e6")))
+	var y: float = 40.0
+	for size: float in [_num(num, "size", 20.0), _num(num, "crit_size", 26.0), _num(_sec("text"), "size", 17.0)]:
+		draw_string_outline(font, Vector2(10.0, y), _warm, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(size), ow, oc)
+		draw_string(font, Vector2(10.0, y), _warm, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(size), Color.WHITE)
+		y += 40.0
+	_bar(Vector2(60.0, y), 64.0, 0.5, Color.WHITE)
 
 
 # game.js's overlay: a bar over every hurt or elite foe that is not a master, and the hero's.
