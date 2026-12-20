@@ -64,3 +64,15 @@ func set_item(key: String, text: String) -> String:
 	if got is String and (got as String) == "ok":
 		return ""
 	return str(got) if got is String else "the browser storage did not answer"
+
+
+## Removes key (nothing when there is none or the storage cannot be reached).
+func remove_item(key: String) -> void:
+	if not _browser:
+		items.erase(key)
+		return
+	if not OS.has_feature("web"):
+		return
+	var k: String = JsJson.write(key)
+	if k != "":
+		JavaScriptBridge.eval("(function(){try{localStorage.removeItem(%s)}catch(e){}})()" % k, true)

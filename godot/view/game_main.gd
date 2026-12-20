@@ -50,9 +50,6 @@ var script_move: Vector2 = Vector2.ZERO
 var _last_us: int = 0
 ## The floors the purse on the HUD was counted for (-1: not counted).
 var _purse_n: String = ""
-## saves.js's Undo for this session: {path (the copy the store kept), at (ms), after ({id, runs, fame} of the
-## progress the load put in place, or {} after an Undo)}; {} when nothing was loaded.
-var undo: Dictionary = {}
 var _smoke: bool = false
 ## The player's settings (sound, auto-select), the sound effects, the music and what makes the sounds.
 var settings: GameSettings = null
@@ -178,8 +175,10 @@ func account_action(f: Callable) -> AccountActions.Result:
 
 
 ## A save the player chose to load (already checked by SaveImport.check; text is its account as save text). With a
-## store the file is replaced (the old one kept beside it as account.json.before-load-<time>) and read back as at
-## start; without one the account is replaced in memory. Returns "" when loaded, else why not.
+## store, saves.js savApply: first the Undo record is written (what the store holds now, or the one from before an
+## earlier load when nothing was played since), then the save is replaced (the store also keeps the old one beside
+## it as account.json.before-load-<time>) and read back as at start; if the replace fails, the record is put back
+## as it was. Without a store the account is replaced in memory. Returns "" when loaded, else why not.
 func load_save(acc: Dictionary, text: String) -> String:
 	var ctx: AccountCtx = account_ctx()
 	if store == null:
@@ -187,28 +186,86 @@ func load_save(acc: Dictionary, text: String) -> String:
 		# Only an account opened from a file (--account) came from a stored save; smoke and tests have none.
 		AccountArsenal.keep(account, read_only)
 		return ""
+	if not store.writable:
+		return "The save could not be written: this session's progress is not saved: nothing was loaded"
+	var undo_was: String = store.undo_read()
+	var old: Dictionary = undo_record() if undo_keeps() else {}
+	var before: Dictionary = _undo_keys()
+	if before[SaveStore.UNDO_ACC] == null:
+		before[SaveStore.UNDO_ACC] = JsJson.write(account)
+	var rec: Dictionary = {"at": old["at"] if not old.is_empty() else ctx.now_ms, "keys": old["keys"] if not old.is_empty() else before,
+			"after": undo_after(acc)}
+	var err: String = store.undo_write(JsJson.write(rec))
+	if err != "":
+		return "The save could not be written: the Undo copy could not be kept (%s): nothing was loaded" % err
 	var seen: int = store.notes.size()
 	if not store.replace_with(text, ctx):
+		_undo_put_back(undo_was)
 		return "The save could not be written: " + "; ".join(store.notes.slice(seen))
+	_reopen()
+	return ""
+
+
+## The store again over the same place, and the account read from it as at start (a page reload in saves.js).
+func _reopen() -> void:
 	var kept: String = store.backup_path
-	var keep_old: bool = undo_keeps()
 	store = store.reopened()
 	store.backup_path = kept
 	account = store.load_account(account_ctx())
 	for n: String in store.notes:
 		print("SAVE " + n)
-	if keep_old:
-		undo["after"] = undo_after(account)
-	elif kept != "":
-		undo = {"path": kept, "at": ctx.now_ms, "after": undo_after(account)}
+
+
+func _undo_put_back(was: String) -> void:
+	if was == "":
+		store.undo_remove()
 	else:
-		undo = {}
-	return ""
+		store.undo_write(was)
+
+
+## saves.js savKeys as they are stored now, in its order: the account's text, the 3D view's and the sound's
+## settings, the set-aside unreadable save; null for what is not stored.
+func _undo_keys() -> Dictionary:
+	var acc_text: String = store.stored_text()
+	var gfx: String = settings.read(GameSettings.GFX_KEY) if settings != null else ""
+	var snd: String = settings.read(GameSettings.AUDIO_KEY) if settings != null else ""
+	return {SaveStore.UNDO_ACC: acc_text if acc_text != "" else null, GameSettings.GFX_KEY: gfx if gfx != "" else null,
+		GameSettings.AUDIO_KEY: snd if snd != "" else null, SaveStore.UNDO_ACC + ".unreadable": store.unreadable_text()}
+
+
+## saves.js savUndoRead: the stored Undo record, checked: {at, keys, acc (the account before the load, as text),
+## after ({id, runs, fame}, or {} when the record has none)}; {} when there is none or it does not hold a readable
+## account.
+func undo_record() -> Dictionary:
+	if store == null:
+		return {}
+	var text: String = store.undo_read()
+	if text == "":
+		return {}
+	var p: JsJson.Parsed = JsJson.parse(text)
+	if not p.ok or not (p.value is Dictionary):
+		return {}
+	var u: Dictionary = p.value
+	var keys: Variant = u.get("keys", null)
+	if not (keys is Dictionary) or not ((keys as Dictionary).get(SaveStore.UNDO_ACC, null) is String):
+		return {}
+	var acc_text: String = (keys as Dictionary)[SaveStore.UNDO_ACC]
+	var pa: JsJson.Parsed = JsJson.parse(acc_text)
+	if not pa.ok or not (pa.value is Dictionary):
+		return {}
+	var af: Variant = u.get("after", null)
+	var after: Dictionary = {}
+	if af is Dictionary:
+		var ad: Dictionary = af
+		after = {"id": ad["id"] if ad.get("id", null) is String else "", "runs": AccountNum.meta_int(ad.get("runs", null)),
+			"fame": AccountNum.meta_int(ad.get("fame", null))}
+	return {"at": AccountNum.meta_int(u.get("at", null)), "keys": keys, "acc": acc_text, "after": after}
 
 
 ## saves.js savUndoKeep: a second load before anything was played keeps the first Undo.
 func undo_keeps() -> bool:
-	return not undo.is_empty() and JsJson.write(undo.get("after", {})) == JsJson.write(undo_after(account))
+	var u: Dictionary = undo_record()
+	return not u.is_empty() and not (u["after"] as Dictionary).is_empty() and JsJson.write(u["after"]) == JsJson.write(undo_after(account))
 
 
 ## saves.js savAfter: what tells the progress a load put in place.
@@ -219,39 +276,51 @@ static func undo_after(a: Dictionary) -> Dictionary:
 
 ## saves.js savUndoShown: the Undo is offered for a week, and only until a run has been played since the load.
 func undo_shown() -> bool:
-	if undo.is_empty() or SaveStore.now_ms() - AccountNum.f(undo.get("at", 0.0)) >= 7.0 * 864e5:
+	var u: Dictionary = undo_record()
+	if u.is_empty() or SaveStore.now_ms() - AccountNum.f(u["at"]) >= 7.0 * 864e5:
 		return false
-	var after: Dictionary = undo.get("after", {})
+	var after: Dictionary = u["after"]
 	return after.is_empty() or AccountNum.meta_int(AccountNum.at(account.get("totals", null), "runs")) <= AccountNum.f(after.get("runs", 0.0))
 
 
-## The progress from before the load (its stored text), "" when the copy is gone.
+## When the shown Undo's load was (ms), 0 when there is none.
+func undo_at() -> float:
+	var u: Dictionary = undo_record()
+	return AccountNum.f(u["at"]) if not u.is_empty() else 0.0
+
+
+## The progress from before the load (its stored text), "" when there is none.
 func undo_text() -> String:
-	return store.kept_text(str(undo.get("path", ""))) if store != null and not undo.is_empty() else ""
+	var u: Dictionary = undo_record()
+	return str(u["acc"]) if not u.is_empty() else ""
 
 
-## saves.js savUndo: puts back the progress from before the load through the store, which keeps the progress it
-## replaces as the next Undo (an Undo can itself be undone). A held store writes nothing. "" when done, else why not.
+## saves.js savUndo: puts back what the record holds (the account through the store, the sound setting through the
+## settings), then stores what it replaced as the next record, with no "after", so an Undo can itself be undone. A
+## held store writes nothing. "" when done, else why not.
 func undo_load() -> String:
-	var text: String = undo_text()
-	if text == "":
+	var u: Dictionary = undo_record()
+	if u.is_empty():
 		return "the progress from before the load is no longer there"
 	if state != State.MENU:
 		return "finish the run first"
+	if not store.writable:
+		return "this session's progress is not saved"
 	var ctx: AccountCtx = account_ctx()
+	var now: Dictionary = _undo_keys()
+	var keys: Dictionary = u["keys"]
 	var seen: int = store.notes.size()
 	var was: String = store.backup_path
-	store.backup_path = ""
-	if not store.replace_with(text, ctx):
+	if not store.replace_with(str(u["acc"]), ctx):
 		store.backup_path = was
 		return "; ".join(store.notes.slice(seen))
-	var kept: String = store.backup_path
-	store = store.reopened()
-	store.backup_path = kept
-	account = store.load_account(account_ctx())
-	for n: String in store.notes:
-		print("SAVE " + n)
-	undo = {"path": kept, "at": ctx.now_ms, "after": {}} if kept != "" else {}
+	var snd: Variant = keys.get(GameSettings.AUDIO_KEY, null)
+	if settings != null and snd is String and str(snd) != settings.read(GameSettings.AUDIO_KEY):
+		settings.apply_loaded_audio(str(snd))
+	var err: String = store.undo_write(JsJson.write({"at": ctx.now_ms, "keys": now}))
+	if err != "":
+		print("SAVE the next Undo could not be kept: " + err)
+	_reopen()
 	return ""
 
 

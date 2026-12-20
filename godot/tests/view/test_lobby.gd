@@ -853,6 +853,93 @@ func test_save_page_undo() -> void:
 	_done(m, dir)
 
 
+## The Undo record (saves.js savApply and savUndo) is kept beside the save as mistbound.saves.undo, with saves.js's
+## layout, so it is still offered after the program is closed and opened again; it ends after a week.
+func test_the_undo_survives_a_restart() -> void:
+	var dir: String = GEN + "undo_restart"
+	var start: Dictionary = _fresh()
+	start["jade"] = 5.0
+	var m: GameMain = _main(start, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var first: String = _stored(m)
+	_load_file(m, dir, 777.0)
+	_press(l.dialog_button("OK"), "OK")
+	var file: String = dir.path_join(SaveStore.UNDO_KEY + ".json")
+	ok(FileAccess.file_exists(file), "the Undo is kept as mistbound.saves.undo")
+	var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(file))
+	ok(p.ok and p.value is Dictionary, "as save text")
+	var rec: Dictionary = p.value
+	eq(rec.keys(), ["at", "keys", "after"], "with saves.js's fields in its order")
+	var keys: Dictionary = rec["keys"]
+	eq(keys.keys(), ["mistbound.survival.v1", "mistbound.gfx.v1", "mistbound.audio.v1", "mistbound.survival.v1.unreadable"],
+			"each of saves.js's keys")
+	eq(keys["mistbound.survival.v1"], first, "the progress from before the load, byte for byte")
+	eq(keys["mistbound.survival.v1.unreadable"], null, "no unreadable save was set aside")
+	eq(JsJson.write(rec["after"]), JsJson.write(GameMain.undo_after(m.account)), "and what the load put in place")
+	# The program is closed and opened again: a new store over the same folder.
+	m.store = SaveStore.new(dir)
+	m.account = m.store.load_account(_ctx())
+	l.account = m.account
+	l.refresh()
+	ok(m.undo_shown(), "the Undo is still offered after a restart")
+	ok(l.page_text().contains("You loaded a save on "), "on the Save page")
+	eq(m.undo_text(), first, "with the progress from before the load")
+	OS.delay_msec(3)
+	_press(l.find_button("Undo"), "Undo after the restart")
+	_press(l.dialog_button("Undo"), "Undo")
+	eq(AccountNum.f(m.account["jade"]), 5.0, "the progress from before the load is back")
+	eq(_stored(m), first, "byte for byte")
+	p = JsJson.parse(FileAccess.get_file_as_string(file))
+	rec = p.value
+	eq(rec.keys(), ["at", "keys"], "the Undo's own record has no after (saves.js savUndo)")
+	ok(m.undo_shown(), "so the Undo can be undone")
+	# A week after the load the offer ends; before that it stays.
+	var now: float = SaveStore.now_ms()
+	rec["at"] = now - 7.0 * 864e5 - 1000.0
+	eq(m.store.undo_write(JsJson.write(rec)), "", "an old record")
+	ok(not m.undo_shown(), "is no longer offered after seven days")
+	l.refresh()
+	ok(not l.page_text().contains("You loaded a save on "), "and the page has no Undo")
+	rec["at"] = now - 6.0 * 864e5
+	m.store.undo_write(JsJson.write(rec))
+	ok(m.undo_shown(), "six days on it still is")
+	# A record that does not hold a readable account is not offered (saves.js savUndoRead).
+	(rec["keys"] as Dictionary)["mistbound.survival.v1"] = "{not a save"
+	m.store.undo_write(JsJson.write(rec))
+	ok(not m.undo_shown() and m.undo_text() == "", "a broken record is not offered")
+	_done(m, dir)
+
+
+## On the web the record is kept in the browser's storage under this build's own key, never the browser game's.
+func test_the_undo_on_the_web() -> void:
+	var mem: WebStorage = WebStorage.new()
+	var start: Dictionary = _fresh()
+	start["jade"] = 5.0
+	var m: GameMain = _main(start)
+	m.store = WebSaveStore.new(mem)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var first: String = str(mem.items[WebSaveStore.KEY])
+	var acc: Dictionary = _fresh()
+	acc["jade"] = 777.0
+	eq(m.load_save(acc, JsJson.write(acc)), "", "a save is loaded")
+	ok(mem.items.has(WebSaveStore.KEY + ".saves.undo"), "the Undo is kept under this build's key")
+	ok(not mem.items.has(SaveStore.UNDO_KEY), "not the browser game's mistbound.saves.undo")
+	m.store = WebSaveStore.new(mem)
+	m.account = m.store.load_account(_ctx())
+	ok(m.undo_shown(), "after the page is opened again the Undo is offered")
+	eq(m.undo_load(), "", "and works")
+	eq(AccountNum.f(m.account["jade"]), 5.0, "the progress from before the load is back")
+	eq(str(mem.items[WebSaveStore.KEY]), first, "byte for byte")
+	# A failed write of the record refuses the load and changes nothing.
+	mem.fail_writes = true
+	eq(m.load_save(acc, JsJson.write(acc)).begins_with("The save could not be written"), true, "a full storage refuses the load")
+	eq(str(mem.items[WebSaveStore.KEY]), first, "and the save is as it was")
+	mem.fail_writes = false
+	_done(m)
+
+
 func test_rank_rewards_notice() -> void:
 	var dir: String = GEN + "rank_notice"
 	var m: GameMain = _main(_fresh(), dir)
@@ -903,16 +990,16 @@ func test_load_wording_on_the_web_store() -> void:
 	l.code_in = SaveImport.code(SaveImport.file_text(other, SaveImport.iso_text(1766200000000.0)))
 	_press(l.find_button("Load this code"), "load a code over the browser game's save")
 	eq(l.dialog_title.text, "Load this progress?", "asked")
-	ok(not l.dialog_body.text.contains("undo") and not l.dialog_body.text.contains("before-load"),
-			"no Undo or copy is promised when only the browser game's save is there: " + l.dialog_body.text)
+	ok(l.dialog_body.text.contains("You can undo it afterwards.") and not l.dialog_body.text.contains("before-load"),
+			"no copy is promised when only the browser game's save is there, but the Undo is: " + l.dialog_body.text)
 	_press(l.dialog_button("Load it"), "load it")
-	ok(l.find_button("Undo") == null, "and none is offered")
+	ok(l.dialog_button("Undo") != null, "and offered")
 	eq(str(mem.items[WebSaveStore.BROWSER_KEY]), JsJson.write(browser), "the browser game's save is untouched")
 	l.close_dialog()
 	l.code_in = SaveImport.code(SaveImport.file_text(browser, SaveImport.iso_text(1766200000000.0)))
 	_press(l.find_button("Load this code"), "load again, over this build's own save")
-	ok(l.dialog_body.text.contains("You can undo it afterwards.") and l.dialog_body.text.contains(WebSaveStore.KEY + ".before-load-<time>"),
-			"now a copy is kept, and the dialog says so: " + l.dialog_body.text)
+	ok(l.dialog_body.text.contains("Undo will go back to the progress you had before your last load") and l.dialog_body.text.contains(WebSaveStore.KEY + ".before-load-<time>"),
+			"now a copy is kept, and the dialog says so, with the first load's Undo kept: " + l.dialog_body.text)
 	l.close_dialog()
 	_done(m)
 
