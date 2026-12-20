@@ -27,6 +27,8 @@ var next_label: Label
 var jade_label: Label
 var dash_label: Label
 var extra_label: Label
+## The arts held (FightText.build_bar), under health.
+var build_label: Label
 var master_box: VBoxContainer
 var master_label: Label
 var master_fill: ColorRect
@@ -95,7 +97,7 @@ func _init() -> void:
 	xp_back.offset_bottom = 10.0
 	xp_fill = _rect(xp_back, Color(0.35, 0.85, 1.0))
 	xp_fill.size = Vector2(0.0, 10.0)
-	# Top left: health, level, lives and ward.
+	# Top left: health, level, lives and ward, and the arts held.
 	var tl: VBoxContainer = VBoxContainer.new()
 	tl.position = Vector2(16.0, 18.0)
 	root.add_child(tl)
@@ -107,6 +109,7 @@ func _init() -> void:
 	hp_label = _label(hp_back, "", 14)
 	hp_label.position = Vector2(8.0, -1.0)
 	extra_label = _label(tl, "", 15)
+	build_label = _label(tl, "", 16)
 	# Top centre: time, kills, the master's clock; the stage event's banner under it.
 	var tc: VBoxContainer = VBoxContainer.new()
 	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -656,6 +659,7 @@ func update(f: Fight, real_dt: float) -> void:
 	next_label.text = ("Master in " + clock_text(until)) if f.master == null and until > 0.0 and until < INF and (f.asc == null or f.asc.phase == "") else ""
 	jade_label.text = "◆ %d" % int(jade_shown(f))
 	chips_label.text = FightText.chips(f, run_start, purse)
+	build_label.text = FightText.build_bar(f)
 	var full: int = int(h.stats.get_stat("dash_charges"))
 	var marks: String = ""
 	for i: int in full:

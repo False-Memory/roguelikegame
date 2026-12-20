@@ -239,6 +239,10 @@ func test_runs_pick_cards_and_pause() -> void:
 						what + ": the pause shows the build with its slots")
 				ok(pt.contains("Loot so far") and pt.contains("Stats") and pt.contains("Attack speed"), what + ": the loot and the stats")
 				ok(m.hud.pause_kicker.text.begins_with(TestAccount.stage_name(stage)), what + ": the trial")
+				var bar: String = m.hud.build_label.text
+				ok(bar.begins_with("武  ") and bar.contains("心  ") and bar.contains("符  "), what + ": the HUD's build bar has its three groups: " + bar)
+				for id: Variant in m.fight.heroes[0].armory.weapons:
+					ok(bar.contains(FightText.glyph(m.fight, str(id)) + str(m.fight.heroes[0].armory.weapons[id])), what + ": each weapon's glyph and level")
 				var at: int = m.fight.steps
 				m.frame(FRAME_US)
 				m.frame(FRAME_US)
