@@ -65,6 +65,9 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   The reader refuses three things JavaScript accepts, because a Godot String cannot hold them or to keep reading
   safe: U+0000 in a string, half of a surrogate pair, and more than 100 containers inside one another. They are
   refused wherever they stand in the text, also inside a value that JavaScript would drop because its key stands twice.
+- A distance is `sqrt(x * x + y * y)`: `sqrt` is exact in every build, so it is allowed in rules (the fight uses it
+  instead of `DetMathV8.hypot_v8` for speed). The fight's rules are in `godot/fight/`, its numbers in
+  `godot/data/fight/`, the plan in `docs/port/godot-by-feature.md`.
 - Number work that must match JavaScript goes through `JsNum` (`core/js/js_num.gd`): `math_round`, `math_floor`,
   `math_ceil`, `math_trunc`, `math_sign`, `math_max`, `math_min`, `mod` (JavaScript's `%`), `i32` (`x | 0`), `u32`
   (`x >>> 0`), `imul32`, `num_text` (`String(x)`), `to_fixed`, `to_radix36`, `read_decimal`. Godot's own `round`,

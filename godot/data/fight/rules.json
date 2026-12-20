@@ -1,0 +1,18 @@
+{
+ "steps_per_second": 60,
+ "view_w": 1280, "view_h": 720,
+ "foe_cap": 220, "spawn_cap": 160, "run_length": 180,
+ "hero": {"max": 100, "speed": 195, "armor": 0, "regen": 0, "lives": 0, "r": 14},
+ "hurt_inv": 0.62, "revive_inv": 2, "revive_hp": 0.5, "armor_cap": 60,
+ "spawn_margin": 45, "near_edge": 0.75, "growth_hp_secs": 170,
+ "elite_hp": 8, "elite_r": 1.45, "elite_speed": 0.85, "elite_dmg": 1.5,
+ "ramp_from": 0.5, "ramp_secs": 90,
+ "elite_first": 45, "elite_every": 40, "elite_every_min": 24, "elite_every_peril": 2, "elite_guard_after": 90,
+ "spawn_every": 0.85, "spawn_every_min": 0.16, "spawn_every_drop": 0.0045, "spawn_peril": 0.05,
+ "double_from": 45, "double_full": 105,
+ "guard_after": 40, "scout_after": 15,
+ "vanish_view": 0.8, "vanish_extra": 160,
+ "slow_pace": 0.65, "separate_push": 0.3, "separate_margin": 12,
+ "opening_angles": [-0.48, 0, 0.48],
+ "peril_hp": 1.4, "peril_dmg": 1.22, "peril_master_hp": 1.5
+}
