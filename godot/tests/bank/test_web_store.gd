@@ -127,3 +127,31 @@ func test_b_cloud_only_and_holds() -> void:
 	var b: WebStorage = WebStorage.browser()
 	eq(b.get_item(K), null, "no browser storage here")
 	ok(b.set_item(K, "x") != "", "and no write")
+
+
+## Review: the cloud-only flag writes nothing at all (no copy set aside either) and its notice is the one shown,
+## whatever else the load finds; a storage that throws on reading holds the store instead of reading as empty.
+func test_c_cloud_only_wins_and_failed_reads() -> void:
+	var ctx: AccountCtx = _ctx()
+	var text: String = JsJson.write(SaveClean.new().fresh())
+	var newer: String = text.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
+	var old: String = FileAccess.get_file_as_string(GEN + "in/old-v1.json")
+	for preview: String in ["{bad", newer, old]:
+		var mem: WebStorage = WebStorage.new()
+		mem.items[WebSaveStore.CLOUD_ONLY_KEY] = "1"
+		mem.items[K] = preview
+		var s: WebSaveStore = WebSaveStore.new(mem)
+		s.load_account(ctx)
+		eq(s.held, "cloud", "cloud only stays the hold (%s)" % preview.left(12))
+		ok(s.notice().begins_with("Your progress is in the cloud"), "the cloud notice (%s)" % preview.left(12))
+		eq(mem.items.size(), 2, "nothing set aside or written (%s)" % preview.left(12))
+		eq(str(mem.items[K]), preview, "the preview save left as it was (%s)" % preview.left(12))
+	var mem2: WebStorage = WebStorage.new()
+	mem2.items[K] = text
+	mem2.fail_reads = true
+	var s2: WebSaveStore = WebSaveStore.new(mem2)
+	var acc2: Dictionary = s2.load_account(ctx)
+	eq(s2.held, "storage", "a storage that cannot be read holds the store")
+	ok(not s2.write(acc2, ctx), "and nothing is written over the preview save")
+	eq(str(mem2.items[K]), text, "which stays as it was")
+	ok(s2.notice().contains("could not be read"), "the menu is told")

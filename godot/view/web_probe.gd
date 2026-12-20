@@ -29,8 +29,8 @@ var _callback: JavaScriptObject = null
 static func attach(m: GameMain) -> void:
 	if not OS.has_feature("web"):
 		return
-	var q: Variant = JavaScriptBridge.eval("location.search", true)
-	if not (q is String) or not (q as String).contains("probe"):
+	var q: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).has('probe')?'yes':'no'", true)
+	if not (q is String) or (q as String) != "yes":
 		return
 	var p: WebProbe = WebProbe.new()
 	p.main = m
@@ -62,7 +62,45 @@ func _call(args: Array) -> void:
 		"confirm":
 			if l.dialog_open() and not l.dialog_buttons.is_empty():
 				l.dialog_buttons[0].pressed.emit()
+		"bench":
+			_bench()
 	print("WEBCALL %s dialog=%s title=%s" % [cmd, l.dialog_open(), l.dialog_title.text])
+
+
+## The fight suites' two heaviest crowd scenes, stepped in the browser with no drawing, so the web build's fight
+## speed can be set beside the desktop's INFO lines: stage 1 to the master at 3:00 with an unarmed hero that cannot
+## fall (test_fight's crowd test, up to about 160 foes), and stage 6 at Tribulation 5 with storms and events for
+## 180 s (test_stage_events' speed test). Prints WEBBENCH lines.
+func _bench() -> void:
+	var f: Fight = Fight.new(11, 0, 0, [["max", "=", float(1000000000)]])
+	for h: FightHero in f.heroes:
+		h.armory.weapons.clear()
+	var most: int = 0
+	var worst: int = 0
+	var t0: int = Time.get_ticks_usec()
+	while f.master == null and f.steps < 200 * 60:
+		var a: float = float(f.steps) / float(240)
+		f.set_move(0, DetMathV8.cos_v8(a), DetMathV8.sin_v8(a))
+		var s0: int = Time.get_ticks_usec()
+		f.step()
+		worst = maxi(worst, Time.get_ticks_usec() - s0)
+		most = maxi(most, f.foes.size())
+	var us: int = Time.get_ticks_usec() - t0
+	print("WEBBENCH crowd: %d steps of stage 1, %.3f ms a step, worst %.2f ms, up to %d foes" % [f.steps,
+			us / float(1000) / f.steps, worst / float(1000), most])
+	var g: Fight = Fight.new(2026, 5, 5)
+	most = 0
+	worst = 0
+	t0 = Time.get_ticks_usec()
+	while g.time() < float(180) and g.result == "":
+		var s1: int = Time.get_ticks_usec()
+		g.step()
+		worst = maxi(worst, Time.get_ticks_usec() - s1)
+		g.heroes[0].hp = g.heroes[0].stats.get_stat("max")
+		most = maxi(most, g.foes.size())
+	us = Time.get_ticks_usec() - t0
+	print("WEBBENCH storms: %d steps of stage 6 at Tribulation 5, %.3f ms a step, worst %.2f ms, up to %d foes" % [
+			g.steps, us / float(1000) / g.steps, worst / float(1000), most])
 
 
 func _process(_delta: float) -> void:

@@ -146,6 +146,13 @@ async function main() {
     if ((await storage(p))[JS_KEY] !== jsSave) fail('mistbound.survival.v1 was changed after the reload')
     // 3. The Save page in the browser: the file offered as a download, then loaded back through the file picker.
     await p.page.focus('canvas')
+    if (process.env.BENCH === '1') {
+      // The fight suites' heaviest crowd scenes, stepped in the browser (WEBBENCH lines from the probe).
+      const b0 = p.log.length
+      await p.page.evaluate(() => window.swornProbe('bench'))
+      if (await waitLine(p, /^WEBBENCH storms/, 600000, b0) < 0) fail('the bench did not finish')
+      for (const m of p.log.slice(b0)) if (/^WEBBENCH/.test(m.text)) console.log('INFO web-check ' + m.text)
+    }
     await p.page.evaluate(() => window.swornProbe('save_page'))
     const dl = p.page.waitForEvent('download', { timeout: 10000 })
     await p.page.evaluate(() => window.swornProbe('download'))

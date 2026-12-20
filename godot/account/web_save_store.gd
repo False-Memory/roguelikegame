@@ -49,7 +49,11 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	if _text_at(CLOUD_ONLY_KEY) == "1":
 		_hold("cloud")
 		notes.append("the browser game keeps its progress in the cloud on this browser: nothing is written")
+	var cloud: bool = held == "cloud"
 	var text: String = _text_at(KEY)
+	if storage.read_failed:
+		_hold("storage")
+		notes.append("the browser's storage could not be read: nothing is written this session")
 	source = KEY if text != "" else ""
 	if text == "":
 		text = _text_at(BROWSER_KEY)
@@ -65,7 +69,9 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 				notes.append("the browser game's save could not be read: a fresh account is played (that save is left as it is)")
 			else:
 				aside_path = KEY + ".unreadable"
-				if not _set_aside_text(text, aside_path):
+				if cloud:
+					notes.append("the preview save could not be read; it is left as it is while the progress is in the cloud")
+				elif not _set_aside_text(text, aside_path):
 					_hold("unreadable")
 					notes.append("the unreadable save could not be set aside as %s: nothing is written this session" % aside_path)
 				else:
@@ -78,7 +84,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 				notes.append("the browser game's save was read; this build keeps its own progress under " + KEY)
 			elif r.version < AccountContent.shared().meta_v:
 				var old_key: String = "%s.v%s" % [KEY, JsNum.num_text(r.version)]
-				if _text_at(old_key) == "" and not _set_aside_text(text, old_key):
+				if not cloud and _text_at(old_key) == "" and not _set_aside_text(text, old_key):
 					_hold("keep-old")
 					notes.append("the version %s save could not be kept as %s: nothing is written this session"
 							% [JsNum.num_text(r.version), old_key])

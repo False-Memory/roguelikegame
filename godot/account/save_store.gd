@@ -125,11 +125,16 @@ func notice() -> String:
 			return "The save could not be opened: progress in this session is not saved."
 		"keep-old":
 			return "The old save could not be copied before its upgrade: progress in this session is not saved."
+		"storage":
+			return "The browser's storage could not be read: progress in this session is not saved."
 	return ""
 
 
+## Holds the store for the session. The first reason stays (on the web the cloud-only notice must not be replaced
+## by a later one).
 func _hold(why: String) -> void:
-	held = why
+	if held == "":
+		held = why
 	writable = false
 
 
