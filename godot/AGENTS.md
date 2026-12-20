@@ -169,7 +169,9 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   down (any index; a browser's first touch had index 1). A second finger gives touch events only, so a Button
   cannot be pressed by it. In a browser each finger move also arrives as a mouse motion of device 32 beside the
   emulated one, and no browser mouse events follow a touch (Godot cancels them). `JavaScriptBridge.eval` of a
-  JavaScript boolean did not come back as a `bool` in the web build: return a string and compare.
+  JavaScript boolean did not come back as a `bool` in the web build: return a string and compare. Keep fingers by
+  index, each added on press and removed on release: Android gives a new finger the lowest free index, so index 0
+  can arrive while another finger is still down.
 - `--script` runs need the global class list: `--import` first (the runner does it), else `class_name` names are unknown.
 - Arguments after `--` reach the script through `OS.get_cmdline_user_args()`.
 - `use_custom_user_dir=true` still makes Godot create `%APPDATA%/SwornToTheEnd/objectdb_snapshots/` (empty) on a

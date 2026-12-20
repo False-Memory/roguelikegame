@@ -148,15 +148,18 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    a tap on a card, Reroll, Banish, Auto-select, Descend, the gifts and the pause's and the results' buttons
    (Godot's emulated mouse, `input_devices/pointing/emulate_mouse_from_touch`, set in `project.godot`; the touch
    events themselves are only read for what the mouse does not do, so a tap never counts twice); hud.js hudGrace
-   (a tap within 350 ms of a hand or 500 ms of the results is held back); a list scrolled by a finger (Godot's own
+   (a tap within 350 ms of a hand or 500 ms of the results is held back, and every deal, reroll and banish redraw
+   starts it again); a list scrolled by a finger (Godot's own
    drag scrolling did not start over the lobby's panels, measured in the browser); the chart's pinch (below). Touch
    is in use from the start when the browser says `(pointer: coarse)` (game.js), or from the first touch, until a
    real mouse click; while it is, the HUD and the Courtyard say "tap" and "drag" in place of the keys and drop the
    keys from button texts (hud.css `@media(hover:none)` hides the keyboard hints). With the phone upright a "Turn
-   your phone sideways" screen covers the game and pauses a run (the fight view is the fixed 1280x720; the
+   your phone sideways" screen covers the game, keeps a run paused for as long as it shows, and takes every key,
+   tap and chart drag (the fight view is the fixed 1280x720; the
    JavaScript game instead plays upright with a narrow view). Tests: `godot/tests/view/test_touch.gd` (the stick
    against the keys, bit for bit for a straight line, within 0.001 for a diagonal; the dead zone; Wind Step and
-   pause by touch; the grace; the hints; a list scrolled; the portrait pause; the pinch), and
+   pause by touch; the grace and its restart at each redraw; the hints; a list scrolled; the portrait pause and its
+   blocked keys; the pinch, also when a phone gives a new finger the index of one that let go), and
    `tests/godot/touch-check.cjs`: the web build in a headless browser as an 844x390 phone with touch (Playwright
    hasTouch, isMobile; fingers through the browser's touch input), tapping through the lobby, the chart (+ once,
    pinch, pan), a list, the settings slider, a fight (stick, Wind Step, cards, pause, upright and back) and out.
@@ -373,7 +376,8 @@ Touch (`godot/view/touch_input.gd`, `GameMain.touch_event`):
   second finger; the pause button is two bars, not the Ⅱ character (no font here has it).
 - The taps' grace (350 ms after a hand opens, 500 ms after the results) holds back taps only; the JavaScript game
   holds back every click. Keys and mouse clicks never wait, so the desktop plays as before.
-- Upright on a phone the port shows "Turn your phone sideways" and pauses a run; the JavaScript game plays in the
+- Upright on a phone the port shows "Turn your phone sideways", keeps a run paused under it and takes no keys,
+  taps or chart drags until the phone is turned; the JavaScript game plays in the
   narrow upright view. Its phone-only layouts (a screen narrower than 760, such as the chart opening at zoom 1.4)
   have no counterpart: the port's view is always at least 1280x720 units, so on an 844x390 phone everything is
   drawn at about 0.54 of its size and small text is small.
