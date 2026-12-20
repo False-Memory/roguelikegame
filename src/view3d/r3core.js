@@ -54,10 +54,8 @@ const r3Layers=[]
 // renderer.render call (r3post.js post-processing); it must render the scene itself. r3Stats.calls/tris read
 // r3Renderer.info.render after it returns.
 const r3Hooks={camera:[],render:null}
-// High-detail character art registry (wave 6). heroes[i] = fn(opts) -> THREE.Group following the r3hModel contract
-// (see SPEC3D "Character detail upgrade"); bosses[key] = fn(opts) -> group following the r3bosses rig contract.
-// r3heroes.js / r3bosses.js use an entry when present and fall back to their own models otherwise.
-const r3Art={heroes:[],bosses:{},kit:null,stages:[]}
+// Stage art registry: stages[i] = the 3D world art of stage i (r3stage3..5.js; see r3world.js "STAGE CONTRACT").
+const r3Art={stages:[]}
 // Paint planes: 2D canvases laid flat in the world. Painters draw with the normal 2D code in WORLD
 // coordinates (the global `c` is swapped to the plane's context while they run).
 // 'under' sits on the ground (zones, auras, telegraphs); 'over' floats at r3OverH (shots, held weapons, status).
@@ -166,10 +164,9 @@ function r3IdleStep(){
  if(r3Idle.full||r3On||!r3Wanted())return
  if(document.hidden||typeof state!=='undefined'&&state==='running')return r3IdleArm(1500)
  try{
-  if(!r3Renderer){r3Init(true);r3PmremIssue();return r3IdleArm(150)}
+  if(!r3Renderer){r3Init(true);return r3IdleArm(150)}
   const l=r3Layers.find(l=>l.init&&!l.__r3i)
   if(l){l.__r3i=true;r3Safe(l,'init',r3Scene);return r3IdleArm(150)}
-  if(!r3PmremReady())return r3IdleArm(150)
   r3Idle.full=true
   r3Renderer.debug.checkShaderErrors=false
   // programs depend on fog and light counts: compile with the in-run fog (r3Begin sets the real one)
@@ -199,7 +196,7 @@ function r3WarmTask(fn){if(!r3Warm.inBegin||!r3Warm.ext)return false;r3Warm.q.pu
 function r3Prewarm(hold){
  if(!r3Renderer||!r3Scene||!r3Camera)return
  const W=r3Warm
- if(hold&&W.ext){r3Stats.warmPh=[];W.on=true;W.t0=performance.now();W.phase=0;W.list=W.tex=W.top=null;W.sh=false;W.i=W.n=0;W.skip=true;r3PmremIssue();return}
+ if(hold&&W.ext){r3Stats.warmPh=[];W.on=true;W.t0=performance.now();W.phase=0;W.list=W.tex=W.top=null;W.sh=false;W.i=W.n=0;W.skip=true;return}
  try{r3Compile(r3Scene,r3Camera)}catch(err){console.error('r3 prewarm',err)}
  if(W.ext&&r3On){ // (no status query: it would wait for the GPU process to translate them all)
   const seen=new Set()
@@ -299,39 +296,6 @@ function r3CompileShadow(list){
  try{return r3Compile(r3Scene,r3Camera,objs)}
  finally{r3Scene.fog=fog;R.setRenderTarget(prev);for(let i=0;i<saved.length;i+=2)saved[i].material=saved[i+1]}
 }
-// Env map converter (cold start, wave 8): the kit's materials carry an equirect env map (r3kit r3rEnvTex), and three
-// turns it into a cube-UV map the first time a compile meets it: it builds its two converter programs (equirect ->
-// cube UV, blur) and draws with them at once (useProgram waited 195 + 63 ms in the first compile slice, cold).
-// This issues the same two programs early, in parallel (same key: same shaders, defines from the same texture size,
-// drawn into a render target with no lights or fog), so that conversion later finds them linked. Uses r149 internals
-// of PMREMGenerator (_setSize, _allocateTargets, _lodPlanes, _blurMaterial, _equirectMaterial); the generator is kept
-// (it holds the programs). Safe to call more than once; does nothing without KHR_parallel_shader_compile.
-function r3PmremIssue(){
- const R=r3Renderer
- if(r3ShadowPw.pm||!R||!r3Warm.ext||typeof r3rEnvTex!=='function'||window.r3NoPmWarm)return // (r3NoPmWarm: test switch)
- try{
-  const tex=r3rEnvTex(),img=tex.image;if(!img||!img.width)return
-  const c=R.compile;R.compile=function(){} // the generator's own compiles wait for each link: only build the materials
-  let pm
-  try{pm=new THREE.PMREMGenerator(R);pm.compileEquirectangularShader();pm._setSize(img.width/4);const t=pm._allocateTargets();if(t&&t.dispose)t.dispose()}
-  finally{R.compile=c}
-  r3ShadowPw.pm=pm
-  if(!pm._blurMaterial||!pm._equirectMaterial||!pm._lodPlanes||!pm._lodPlanes[0])return
-  const g=pm._lodPlanes[0],cam=new THREE.OrthographicCamera(),prev=R.getRenderTarget()
-  if(!r3ShadowPw.rt)r3ShadowPw.rt=new THREE.WebGLRenderTarget(1,1)
-  R.setRenderTarget(r3ShadowPw.rt)
-  try{r3Compile(new THREE.Scene(),cam,[new THREE.Mesh(g,pm._equirectMaterial),new THREE.Mesh(g,pm._blurMaterial)])}finally{R.setRenderTarget(prev)}
-  r3ShadowPw.pmP=[pm._equirectMaterial,pm._blurMaterial].map(m=>{const p=R.properties.get(m).currentProgram;return p&&p.program}).filter(Boolean)
- }catch(err){console.error('r3 pmrem warm',err)}
-}
-// true once those two programs are linked (then they leave r3Warm.unl: a compile that meets the env map must not
-// convert it with a still-linking program's empty uniform table). Ask before the first compile of the scene.
-function r3PmremReady(){
- const P=r3ShadowPw.pmP;if(!P||!P.length)return true
- const gl=r3Renderer.getContext(),k=r3Warm.ext.COMPLETION_STATUS_KHR
- while(P.length){if(!gl.getProgramParameter(P[0],k))return false;if(r3Warm.unl)r3Warm.unl.delete(P[0]);P.shift()}
- return true
-}
 function r3WarmReady(){ // W.k: programs before it are known to be linked (each is asked once)
  const gl=r3Renderer.getContext(),k=r3Warm.ext.COMPLETION_STATUS_KHR,P=r3Renderer.info.programs||[]
  for(;r3Warm.k<P.length;r3Warm.k++){const g=P[r3Warm.k].program;if(g&&!gl.getProgramParameter(g,k))return false;if(g&&r3Warm.unl)r3Warm.unl.delete(g)}
@@ -352,7 +316,6 @@ function r3WarmWait(){
    if(W.skip){W.skip=false;return true} // the click's frame (r3Begin) does no warm-up work of its own
    if(W.phase===0){while(W.q.length&&performance.now()<end){const f=W.q.shift();try{f()}catch(err){console.error('r3 warm task',err)}}if(!W.q.length)W.phase=1}
    else if(W.phase===1){
-    if(!W.list&&!r3PmremReady())return true // the env map converter's programs first (r3PmremIssue)
     if(!W.list){W.list=[];r3Scene.traverse(o=>{if(o.material)W.list.push(o)});W.i=0}
     let made=0
     // Chunks of 4 objects (one object per call cost 0.2 s on a warm start: each call walks the scene for lights); a frame

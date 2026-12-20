@@ -1001,7 +1001,7 @@ function r3wPieceBuild(W,stage,P){
  r3w.group.add(group)
  try{
   const res=a.build({stage,base:W.base,quality:r3w.quality,shadows:!!r3Gfx.shadows&&r3w.quality!=='low',group,scene:r3Scene,
-   pal:P,world:W,rng:r3wRng,hash:r3wHash,chunk:r3wChunk,kit:r3Art.kit,toon:r3Toon,inkMat:r3Ink,glow:r3Glow})||{}
+   pal:P,world:W,rng:r3wRng,hash:r3wHash,chunk:r3wChunk,toon:r3Toon,inkMat:r3Ink,glow:r3Glow})||{}
   if(res.object&&res.object.isObject3D&&!res.object.parent)group.add(res.object)
   r3w.piece={group,res,err:0}
  }catch(err){console.error('r3w stage build '+stage,err);r3Dispose(group)}

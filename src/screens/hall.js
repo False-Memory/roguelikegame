@@ -274,8 +274,15 @@ function hallCourt(){
    '<p class="court-trait">'+hallEsc(h.trait)+'</p>'+
    hallTrial()+
    ext+
-   hallBeginButton()+
+   hallBeginButton()+hallOfflineNote()+
   '</div></section>'
+}
+// Opened from a folder (file://) the browser will not load the animated 3D characters, and there are no other
+// hero or master bodies: say so, and where to play with them.
+function hallOfflineNote(){
+ if(location.protocol!=='file:'||typeof r3Gfx==='undefined'||r3Gfx.mode!=='3d')return ''
+ return '<p class="court-offline">Opened from a folder, the browser blocks the 3D characters. Play at '+
+  '<b>sworntotheend.michaelyklam.me</b>, or open this folder through any local web server. Your progress here is kept.</p>'
 }
 // Extension chips (hallExt.court) between the trial picker and Begin: they wrap so all stay visible (w8.css).
 function hallCourtExt(){

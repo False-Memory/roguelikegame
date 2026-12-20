@@ -173,6 +173,7 @@ body:not(.home) #hall{display:none}
 #hall .court-begin:enabled{animation:courtBegin 2.8s ease-in-out infinite}
 #hall .court-begin:disabled{font-size:16px}
 #hall .court-note{margin-top:7px;font-size:12px;color:var(--mute)}
+#hall .court-offline{margin-top:7px;font-size:12px;line-height:1.35;color:#e8c37a}
 @keyframes courtBegin{50%{box-shadow:0 4px 26px #e0663f88,0 0 0 1px #ffcf9a}}
 @media (min-width:761px) and (max-height:720px){
  #hall .hall-court{padding-top:12px;padding-bottom:12px}
