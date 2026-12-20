@@ -14,6 +14,12 @@ const CAP: int = 18
 const CACHE_MAX: int = 3500000
 const KEEP_RECORDINGS: int = 2
 const REC_IN: float = 2.5
+## After a recording could not be had: asked for again on a piece opened this long after (ms); a missing file waits
+## longer.
+const RETRY_MS: int = 20000
+const RETRY_MISSING_MS: int = 300000
+## Notes made on worker threads at once, at most.
+const NOTE_TASKS: int = 3
 
 ## A piece playing: the composer's deck, its fade, its recording, its sounding notes.
 class Piece:
@@ -68,13 +74,35 @@ var _cache_n: int = 0
 var _pool: Array[AudioStreamPlayer] = []
 var _recs: Dictionary = {}
 var _rec_order: PackedStringArray = []
+## A recording that failed: the time (ms, _ms) from which it may be asked for again.
 var _failed: Dictionary = {}
 var _fetching: Dictionary = {}
+## The desktop's loads in progress: name -> [WorkerThreadPool task id, [the stream when done]].
+var _loading: Dictionary = {}
+## Tests: loads finished are not taken while this is on; the clock of may_try moved by this many ms.
+var hold_loads: bool = false
+var ms_skew: int = 0
+## Notes are made ahead and off the frame (note_step): on worker threads on the desktop, in slices of a frame in a
+## web build (no threads). A note due before it is made is skipped. notes_now (tests): made at once when due, the
+## browser game's way.
+var threaded: bool = not OS.has_feature("web")
+var notes_now: bool = false
+## The longest slice of note-making in a frame (web way), ms.
+var note_worst_ms: float = 0.0
+## The longest a fetched recording took to become a stream and start (web), ms.
+var arrive_worst_ms: float = 0.0
+var _note_q: Array = []
+var _note_pend: Dictionary = {}
+## key -> [WorkerThreadPool task id, [the stream, its ms when done]].
+var _note_tasks: Dictionary = {}
+var _note_job: SoundSynth.Job = null
+var _note_job_k: String = ""
 
 
 func _init(m: SoundMixer) -> void:
 	mixer = m
 	SoundMixer.ensure_buses()
+	MusicComposer.prepare()
 	for i: int in CAP + 4:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.bus = "MusicNotes"
@@ -164,6 +192,8 @@ func tick(state: String, f: Fight) -> void:
 	var t0: int = Time.get_ticks_usec()
 	var now: float = mixer.now
 	var quiet: bool = silent()
+	if not _loading.is_empty():
+		_poll_loads()
 	if now - _poll > POLL:
 		_poll = now
 		var want: String = target(state, f)
@@ -171,7 +201,8 @@ func tick(state: String, f: Fight) -> void:
 		if cur != null and _ps(cur.dk.p, "once") != "" and cur.dk.done and want == cur.key:
 			end_key = "results"
 			want = "results"
-		if cur == null or cur.dead >= 0.0 or (cur.key != want and not (cur.rec_name != "" and cur.rec_name == recording(want))):
+		# The same recording is kept through a master or a level-up only when it is playing (not while it loads).
+		if cur == null or cur.dead >= 0.0 or (cur.key != want and not (cur.rec != null and cur.rec_name == recording(want))):
 			var fade: float = 0.05 if quiet else 1.0 if want.begins_with("master") else 0.5 \
 					if (want.begins_with("win") or want.begins_with("lose")) else 3.0 if want == "results" else 2.5
 			open(want, fade)
@@ -245,6 +276,8 @@ func tick(state: String, f: Fight) -> void:
 					skipped += 1
 				elif _play(pc, e, now, w):
 					voices += 1
+			elif not notes_now:
+				ask_note(ins, m, vr)
 			elif et < now + ahead and Time.get_ticks_usec() < budget and not _cache.has(_key(ins, m, vr)):
 				note(ins, m, vr, true)
 	tick_us += Time.get_ticks_usec() - t0
@@ -264,7 +297,8 @@ static func _key(ins: String, m: int, v: int) -> String:
 	return "%s.%d.%d" % [ins, m, v]
 
 
-## musBuf: a note as a stream, rendered now when sync (else null when it is not ready). Kept, oldest dropped first.
+## musBuf: a note as a stream, or null when it is not made yet (then it is asked for). With notes_now and sync it is
+## rendered now. Kept, oldest dropped first.
 func note(ins: String, m: int, v: int, sync: bool) -> AudioStreamWAV:
 	var k: String = _key(ins, m, v)
 	var got: Variant = _cache.get(k, null)
@@ -272,16 +306,104 @@ func note(ins: String, m: int, v: int, sync: bool) -> AudioStreamWAV:
 		_cache.erase(k)
 		_cache[k] = got
 		return got
-	if not sync:
+	if not (sync and notes_now):
+		ask_note(ins, m, v)
 		return null
 	var t0: int = Time.get_ticks_usec()
-	var a: PackedFloat32Array = MusicComposer.render(ins, m, v)
-	var w: AudioStreamWAV = SoundSynth.stream(a, false)
+	var w: AudioStreamWAV = make_note(ins, m, v)
+	return _keep_note(k, w, (Time.get_ticks_usec() - t0) / 1000.0)
+
+
+## A note as a stream, at once.
+static func make_note(ins: String, m: int, v: int) -> AudioStreamWAV:
+	var w: AudioStreamWAV = SoundSynth.stream(MusicComposer.render(ins, m, v), false)
 	w.mix_rate = MusicComposer.rate()
+	return w
+
+
+## A note to be made by note_step (once).
+func ask_note(ins: String, m: int, v: int) -> void:
+	var k: String = _key(ins, m, v)
+	if _note_pend.has(k) or _cache.has(k):
+		return
+	_note_pend[k] = true
+	_note_q.append([ins, m, v])
+
+
+func notes_left() -> int:
+	return _note_q.size() + _note_tasks.size() + (1 if _note_job != null else 0)
+
+
+## Makes the notes asked for: on the desktop, takes the ones the worker threads have made and starts the next; in a
+## web build, makes them in slices until budget_us has gone. Returns the time it took (us).
+func note_step(budget_us: int) -> int:
+	var t0: int = Time.get_ticks_usec()
+	if threaded:
+		for k: String in _note_tasks.keys():
+			var a: Array = _note_tasks[k]
+			var id: int = a[0]
+			if not WorkerThreadPool.is_task_completed(id):
+				continue
+			WorkerThreadPool.wait_for_task_completion(id)
+			_note_tasks.erase(k)
+			_note_pend.erase(k)
+			var out: Array = a[1]
+			var w: AudioStreamWAV = out[0]
+			var ms: float = out[1]
+			_keep_note(k, w, ms)
+		while _note_tasks.size() < NOTE_TASKS and not _note_q.is_empty():
+			var e: Array = _note_q.pop_front()
+			var ins: String = e[0]
+			var m: int = e[1]
+			var v: int = e[2]
+			var out: Array = []
+			var id: int = WorkerThreadPool.add_task(func() -> void:
+				var t1: int = Time.get_ticks_usec()
+				out.append(MusicPlayer.make_note(ins, m, v))
+				out.append((Time.get_ticks_usec() - t1) / 1000.0))
+			_note_tasks[_key(ins, m, v)] = [id, out]
+		return Time.get_ticks_usec() - t0
+	var until: int = t0 + budget_us
+	var worked: bool = false
+	while Time.get_ticks_usec() < until:
+		worked = true
+		if _note_job == null:
+			if _note_q.is_empty():
+				break
+			var e: Array = _note_q.pop_front()
+			var ins: String = e[0]
+			var m: int = e[1]
+			var v: int = e[2]
+			_note_job = SoundSynth.Job.new()
+			_note_job.limit = until
+			_note_job_k = _key(ins, m, v)
+			(MusicComposer.make as Callable).call(ins, m, v, _note_job)
+		else:
+			_note_job.resume(until)
+		if _note_job.done:
+			_note_pend.erase(_note_job_k)
+			_keep_note(_note_job_k, _note_job.out, 0.0)
+			_note_job = null
+	var used: int = Time.get_ticks_usec() - t0
+	if worked:
+		render_ms += used / 1000.0
+		note_worst_ms = maxf(note_worst_ms, used / 1000.0)
+	return used
+
+
+func _finish_notes() -> void:
+	for k: String in _note_tasks.keys():
+		var a: Array = _note_tasks[k]
+		var id: int = a[0]
+		WorkerThreadPool.wait_for_task_completion(id)
+	_note_tasks.clear()
+
+
+func _keep_note(k: String, w: AudioStreamWAV, ms: float) -> AudioStreamWAV:
 	_cache[k] = w
-	_cache_n += a.size()
+	_cache_n += roundi(w.get_length() * MusicComposer.rate())
 	renders += 1
-	render_ms += (Time.get_ticks_usec() - t0) / 1000.0
+	render_ms += ms
 	while _cache_n > CACHE_MAX and _cache.size() > 8:
 		var k0: String = _cache.keys()[0]
 		var w0: AudioStreamWAV = _cache[k0]
@@ -300,9 +422,15 @@ func open(key: String, fade: float) -> Piece:
 	pc.g1 = 1.0
 	pc.gt = now + 0.08
 	pc.glen = fade
+	for e: Array in _note_q:
+		var ins: String = e[0]
+		var mi: int = e[1]
+		var vi: int = e[2]
+		_note_pend.erase(_key(ins, mi, vi))
+	_note_q.clear()
 	if recordings_on:
 		pc.rec_name = recording(key)
-		if pc.rec_name != "" and _failed.has(pc.rec_name):
+		if pc.rec_name != "" and not may_try(pc.rec_name):
 			pc.rec_name = ""
 		if pc.rec_name != "":
 			_want_recording(pc)
@@ -401,20 +529,27 @@ func _notes_age(pc: Piece, now: float) -> void:
 
 # ---------------------------------------------------------------- recordings
 
-## The recording of a piece: played now when it is at hand, else asked for (web) or the piece stays composed.
+## Whether a recording may be asked for now: not after a failure until its wait is over (music.js asks again on
+## every piece it opens; the wait keeps a missing file from being asked for every few seconds).
+func may_try(name: String) -> bool:
+	var at: int = _failed.get(name, 0)
+	return _ms() >= at
+
+
+func _ms() -> int:
+	return Time.get_ticks_msec() + ms_skew
+
+
+## The recording of a piece: played now when it is at hand, else loaded (the desktop: read and decoded on a worker
+## thread; the web: fetched), the piece composed until it has come.
 func _want_recording(pc: Piece) -> void:
 	var s: AudioStreamMP3 = _recs.get(pc.rec_name, null)
-	if s == null and not OS.has_feature("web"):
-		s = _read_file(pc.rec_name)
-		if s == null:
-			_failed[pc.rec_name] = true
-			pc.rec_name = ""
-			return
-		_keep(pc.rec_name, s)
-	if s == null:
+	if s != null:
+		_start_rec(pc, s, true)
+	elif OS.has_feature("web"):
 		_fetch(pc.rec_name)
-		return
-	_start_rec(pc, s, true)
+	else:
+		_load(pc.rec_name)
 
 
 func _start_rec(pc: Piece, s: AudioStreamMP3, at_once: bool) -> void:
@@ -425,13 +560,74 @@ func _start_rec(pc: Piece, s: AudioStreamMP3, at_once: bool) -> void:
 	add_child(pc.rec)
 	if pc.rec.is_inside_tree():
 		pc.rec.play()
-	# At once: the piece's own fade in; after a wait (a fetch) it comes in over the composed music.
+	# At once: the piece's own fade in; after a wait (a load) it comes in over the composed music.
 	pc.rec_t = -INF if at_once else mixer.now
 	pc.dk.q.clear()
 
 
-func _read_file(name: String) -> AudioStreamMP3:
-	for dir: String in folders:
+## A recording has come: kept, and played by the pieces waiting for it.
+func _arrived(name: String, s: AudioStreamMP3) -> void:
+	s.loop = true
+	_keep(name, s)
+	for pc: Piece in pieces:
+		if pc.rec_name == name and pc.rec == null and pc.dead < 0.0:
+			_start_rec(pc, s, false)
+
+
+## A recording could not be had: asked for again after wait_ms; its pieces stay composed.
+func _failed_now(name: String, wait_ms: int) -> void:
+	_failed[name] = _ms() + wait_ms
+	for pc: Piece in pieces:
+		if pc.rec_name == name and pc.rec == null:
+			pc.rec_name = ""
+
+
+## The desktop: the file read and decoded on a worker thread (about 18 ms a recording on the owner's PC, measured).
+func _load(name: String) -> void:
+	if _loading.has(name):
+		return
+	var out: Array = []
+	var dirs: PackedStringArray = folders
+	var id: int = WorkerThreadPool.add_task(func() -> void: out.append(read_file(dirs, name)))
+	_loading[name] = [id, out]
+
+
+## Each frame: the loads finished.
+func _poll_loads() -> void:
+	if hold_loads:
+		return
+	for name: String in _loading.keys():
+		var a: Array = _loading[name]
+		var id: int = a[0]
+		if not WorkerThreadPool.is_task_completed(id):
+			continue
+		WorkerThreadPool.wait_for_task_completion(id)
+		_loading.erase(name)
+		var out: Array = a[1]
+		var s: AudioStreamMP3 = out[0] if not out.is_empty() else null
+		if s == null:
+			_failed_now(name, RETRY_MISSING_MS)
+		else:
+			_arrived(name, s)
+
+
+## Waits for the loads still running (the node is going away).
+func _finish_loads() -> void:
+	for name: String in _loading.keys():
+		var a: Array = _loading[name]
+		var id: int = a[0]
+		WorkerThreadPool.wait_for_task_completion(id)
+	_loading.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_finish_loads()
+		_finish_notes()
+
+
+static func read_file(dirs: PackedStringArray, name: String) -> AudioStreamMP3:
+	for dir: String in dirs:
 		var path: String = dir.path_join(name + ".mp3")
 		if FileAccess.file_exists(path):
 			var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
@@ -460,7 +656,8 @@ func _keep(name: String, s: AudioStreamMP3) -> void:
 		_recs.erase(old)
 
 
-## Web: music/<name>.mp3 next to the page, fetched once.
+## Web: music/<name>.mp3 next to the page. A missing file (404) is asked for again after RETRY_MISSING_MS, any
+## other failure after RETRY_MS.
 func _fetch(name: String) -> void:
 	if _fetching.has(name) or not is_inside_tree():
 		return
@@ -471,23 +668,18 @@ func _fetch(name: String) -> void:
 		_fetching.erase(name)
 		req.queue_free()
 		var s: AudioStreamMP3 = null
+		var t0: int = Time.get_ticks_usec()
 		if result == HTTPRequest.RESULT_SUCCESS and code == 200 and not body.is_empty():
 			s = AudioStreamMP3.load_from_buffer(body)
 		if s == null:
-			_failed[name] = true
-			for pc: Piece in pieces:
-				if pc.rec_name == name:
-					pc.rec_name = ""
-			return
-		s.loop = true
-		_keep(name, s)
-		for pc: Piece in pieces:
-			if pc.rec_name == name and pc.rec == null and pc.dead < 0.0:
-				_start_rec(pc, s, false))
+			_failed_now(name, RETRY_MISSING_MS if code == 404 else RETRY_MS)
+		else:
+			_arrived(name, s)
+		arrive_worst_ms = maxf(arrive_worst_ms, (Time.get_ticks_usec() - t0) / 1000.0))
 	if req.request(_page_dir() + "music/" + name + ".mp3") != OK:
 		_fetching.erase(name)
 		req.queue_free()
-		_failed[name] = true
+		_failed_now(name, RETRY_MS)
 
 
 static func _page_dir() -> String:

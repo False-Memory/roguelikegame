@@ -18,9 +18,11 @@ const BAD = /SCRIPT ERROR|ERROR|WARNING|Parse Error|Failed to load|Cannot|Invali
 // GDScript warnings that project.godot must turn into errors: Godot prints nothing for a plain warning.
 const STRICT = ['untyped_declaration', 'unsafe_property_access', 'unsafe_method_access', 'unsafe_call_argument', 'integer_division',
   'narrowing_conversion', 'standalone_expression', 'confusable_capture_reassignment']
-// Folders under godot/ whose scripts may use await (a view, a menu). None yet. Rules and tests never wait: code that
+// Folders under godot/ whose scripts may use await (a view, a menu). Rules and tests never wait: code that
 // waits stops there without a word when it is called without await.
-const AWAIT_ALLOWED = []
+// view/audio: SoundSynth's renderer pauses between frames in a build without threads (SoundSynth.make); its
+// synchronous callers (render, stream) give it a Job with no time limit, so it never waits for them.
+const AWAIT_ALLOWED = ['view/audio']
 const rel = p => path.relative(ROOT, p).replace(/\\/g, '/')
 const isGd = name => /\.gd$/i.test(name)
 const linesWith = (code, re) => code.split('\n').map((l, i) => (re.test(l) ? i + 1 : 0)).filter(Boolean)

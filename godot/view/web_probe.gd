@@ -195,6 +195,7 @@ func _sound_line() -> void:
 	for pc: MusicPlayer.Piece in mu.pieces:
 		if pc.dead < 0.0 and pc.rec != null:
 			rec = pc.rec_name
-	print("WEBSOUND voices=%d playing=%d stolen=%d renders=%d render_ms=%.0f warm_left=%d mixer_ms=%.3f music_ms=%.3f notes=%d recording=%s" % [
+	print("WEBSOUND voices=%d playing=%d stolen=%d renders=%d render_ms=%.0f warm_left=%d mixer_ms=%.3f music_ms=%.3f notes=%d recording=%s warm_worst_ms=%.1f note_worst_ms=%.1f arrive_worst_ms=%.1f unready=%d notes_skipped=%d" % [
 		mx.plays, mx.active(), mx.stolen, mx.renders + mu.renders, mx.render_ms + mu.render_ms, mx.warm_left(),
-		mx.tick_us / 1000.0 / maxi(1, mx.ticks), mu.tick_us / 1000.0 / maxi(1, mu.ticks), mu.notes_played, rec])
+		mx.tick_us / 1000.0 / maxi(1, mx.ticks), mu.tick_us / 1000.0 / maxi(1, mu.ticks), mu.notes_played, rec,
+		mx.warm_worst_ms, mu.note_worst_ms, mu.arrive_worst_ms, mx.unready, mu.skipped])

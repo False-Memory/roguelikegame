@@ -16,6 +16,15 @@ const PAN_STEPS: PackedFloat32Array = [-0.75, -0.375, 0.0, 0.375, 0.75]
 const PAN_NAMES: PackedStringArray = ["L2", "L1", "", "R1", "R2"]
 ## Below this a level is silence (the bus is muted).
 const QUIET: float = 0.0001
+## A sound made on the spot when asked for before the warm-up reached it: samples × layers at most this.
+const TINY: float = 4000.0
+## The warm-up's order: the lobby's sounds, then the fight's common ones, the rarer fight sounds, then the rest.
+const WARM_FIRST: PackedStringArray = ["ui_click", "ui_open", "ui_close", "ui_page", "page", "ui_error", "ui_buy",
+	"ui_equip", "ui_upgrade", "ui_claim", "ui_star", "runstart", "hit", "crit", "kill", "killmany", "qi", "levelup",
+	"card", "pick", "hurt", "dash", "ward", "heal", "lowhp", "jade", "w_*", "elite", "elitedie", "chest", "gear0",
+	"evwarn", "evbegin", "bossin", "cast_*", "hit_*", "warn_*", "burst_*", "fissure", "quake", "whirl", "missile",
+	"shard", "vortex", "bossdown", "victory", "defeat", "tally", "rankup", "union", "awaken", "u_*", "gust", "revive",
+	"reroll", "banish"]
 
 ## A voice of the pool.
 class Voice:
@@ -84,6 +93,19 @@ var _thread: Thread = null
 var _mutex: Mutex = Mutex.new()
 var _done: Array = []
 var _stop: bool = false
+## The warm-up was started: sounds not made yet are left to it (ready_stream).
+var _warm_on: bool = false
+## Keys the thread has made.
+var _made: Dictionary = {}
+## Without threads: the render in progress (SoundSynth.make) and its key.
+var _job: SoundSynth.Job = null
+var _job_key: String = ""
+## On a thread (the desktop) or in slices each frame (the web, which has no threads).
+var threaded: bool = not OS.has_feature("web")
+## Plays skipped because their sound was not made yet.
+var unready: int = 0
+## The longest warm_step.
+var warm_worst_ms: float = 0.0
 
 
 func _init() -> void:
@@ -186,50 +208,117 @@ func stream(name: String, v: int) -> AudioStreamWAV:
 	return w
 
 
+## The stream to play now, or null: once the warm-up runs, a sound it has not made yet is not made on the spot
+## (that would stop the frame for up to a quarter of a second, measured) unless it is tiny; it is moved to the
+## front of the warm-up and this play is skipped (counted in unready).
+func ready_stream(name: String, v: int) -> AudioStreamWAV:
+	var key: String = "%s#%d" % [name, v]
+	var s: Variant = _streams.get(key, null)
+	if s is AudioStreamWAV:
+		return s
+	_take_warm()
+	s = _streams.get(key, null)
+	if s is AudioStreamWAV:
+		return s
+	if _warm_on and not tiny(SoundSynth.sound(name)):
+		want(name, v)
+		unready += 1
+		return null
+	return stream(name, v)
+
+
 func is_ready(name: String, v: int) -> bool:
 	return _streams.has("%s#%d" % [name, v])
 
 
-## Starts rendering every sound ahead of use (sndWarmStart: the looping beds first). On the desktop on a thread of
-## its own; in a web build (no threads) a variant at a time from warm_step, and without the ambience beds: each
-## takes about a quarter of a second (measured), so only the stage's own is made, when its fight starts.
-func start_warm() -> void:
-	if not _warm.is_empty() or _thread != null:
-		return
-	var loops: Array = []
-	var rest: Array = []
+## A sound cheap enough to make on the spot (about a millisecond or less, measured on the desktop): its samples
+## times its layers at most TINY.
+static func tiny(def: Dictionary) -> bool:
+	var n: float = SoundSynth._fv(def.get("len", 1.0)) * SoundSynth.rate()
+	return n * maxi(1, (def.get("layers", []) as Array).size()) <= TINY
+
+
+## The order of the warm-up: the names (or name prefixes ending in *) in WARM_FIRST, then the other sounds, then
+## the ambience beds (a stage's own bed is asked for when its fight starts).
+static func warm_order() -> Array:
 	var all: Dictionary = SoundSynth.sounds()
+	var taken: Dictionary = {}
+	var out: Array = []
+	var groups: Array = [[], [], []]
+	for pat: String in WARM_FIRST:
+		for name: String in all:
+			if taken.has(name):
+				continue
+			if name == pat or (pat.ends_with("*") and name.begins_with(pat.left(-1))):
+				taken[name] = true
+				(groups[0] as Array).append(name)
 	for name: String in all:
-		var def: Dictionary = all[name]
-		for v: int in int(SoundSynth._fv(def.get("var", 1))):
-			if def.get("loop", false) == true:
-				loops.append([name, v])
-			else:
-				rest.append([name, v])
-	if OS.has_feature("web"):
-		_warm = rest
+		if not taken.has(name):
+			var def: Dictionary = all[name]
+			(groups[2 if def.get("loop", false) == true else 1] as Array).append(name)
+	for g: Variant in groups:
+		for name: String in (g as Array):
+			var def: Dictionary = all[name]
+			for v: int in maxi(1, int(SoundSynth._fv(def.get("var", 1)))):
+				out.append([name, v])
+	return out
+
+
+## Starts making every sound ahead of use (sndWarmStart), in warm_order. On the desktop on a thread of its own; in
+## a build without threads (the web) from warm_step, a slice of a render at a time under a time budget each frame.
+func start_warm() -> void:
+	if _warm_on:
 		return
-	_warm = loops + rest
-	_thread = Thread.new()
-	_thread.start(_warm_all.bind(_warm.duplicate()))
-	_warm = []
+	_warm_on = true
+	_warm = warm_order()
+	if threaded:
+		_thread = Thread.new()
+		_thread.start(_warm_all)
 
 
-func _warm_all(list: Array) -> void:
-	for it: Variant in list:
-		if _stop:
+## The thread: takes the front of the queue until it is empty (want() may put a sound at the front meanwhile).
+func _warm_all() -> void:
+	while not _stop:
+		_mutex.lock()
+		var it: Variant = _warm.pop_front() if not _warm.is_empty() else null
+		_mutex.unlock()
+		if it == null:
 			return
 		var a: Array = it
 		var name: String = a[0]
 		var v: int = a[1]
+		var key: String = "%s#%d" % [name, v]
+		_mutex.lock()
+		var have: bool = _made.has(key)
+		_mutex.unlock()
+		if have:
+			continue
 		var def: Dictionary = SoundSynth.sound(name)
 		var t0: int = Time.get_ticks_usec()
 		var lp: bool = def.get("loop", false) == true
 		var w: AudioStreamWAV = SoundSynth.stream(SoundSynth.render(def, v), lp)
 		var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
 		_mutex.lock()
-		_done.append(["%s#%d" % [name, v], w, ms])
+		_made[key] = true
+		_done.append([key, w, ms])
 		_mutex.unlock()
+
+
+## A sound wanted now: to the front of the warm-up.
+func want(name: String, v: int) -> void:
+	if not _warm_on:
+		return
+	var key: String = "%s#%d" % [name, v]
+	if key == _job_key:
+		return
+	_mutex.lock()
+	for i: int in _warm.size():
+		var a: Array = _warm[i]
+		if a[0] == name and a[1] == v:
+			_warm.remove_at(i)
+			break
+	_warm.push_front([name, v])
+	_mutex.unlock()
 
 
 func _take_warm() -> void:
@@ -247,20 +336,54 @@ func _take_warm() -> void:
 			renders += 1
 			var ms: float = a[2]
 			render_ms += ms
-	if not _thread.is_alive() and _done.is_empty():
+	if not _thread.is_alive():
 		_thread.wait_to_finish()
 		_thread = null
+		_take_warm_rest()
 
 
-## Web: renders the next variant not rendered yet (one per call).
-func warm_step() -> void:
-	while not _warm.is_empty():
-		var a: Array = _warm.pop_front()
-		var name: String = a[0]
-		var v: int = a[1]
-		if not is_ready(name, v):
-			stream(name, v)
-			return
+func _take_warm_rest() -> void:
+	for it: Variant in _done:
+		var a: Array = it
+		var key: String = a[0]
+		if not _streams.has(key):
+			_streams[key] = a[1]
+			renders += 1
+	_done = []
+
+
+## Without threads: goes on making the warm-up's sounds for budget_us microseconds (a render longer than that
+## goes on at the next call, where it stopped). The time spent is counted in render_ms.
+func warm_step(budget_us: int) -> void:
+	if threaded or not _warm_on:
+		return
+	var t0: int = Time.get_ticks_usec()
+	var end: int = t0 + budget_us
+	while Time.get_ticks_usec() < end:
+		if _job == null:
+			if _warm.is_empty():
+				break
+			var a: Array = _warm.pop_front()
+			var name: String = a[0]
+			var v: int = a[1]
+			if is_ready(name, v):
+				continue
+			_job = SoundSynth.Job.new()
+			_job.limit = end
+			_job_key = "%s#%d" % [name, v]
+			(SoundSynth.make as Callable).call(SoundSynth.sound(name), v, _job)
+		elif not _job.done:
+			_job.resume(end)
+		if _job.done:
+			if not _streams.has(_job_key):
+				_streams[_job_key] = _job.out
+				renders += 1
+			_job = null
+			_job_key = ""
+	var spent: float = (Time.get_ticks_usec() - t0) / 1000.0
+	render_ms += spent
+	if spent > warm_worst_ms:
+		warm_worst_ms = spent
 
 
 ## Waits for the warm-up thread (when the game closes).
@@ -271,8 +394,12 @@ func finish_warm() -> void:
 		_thread = null
 
 
+## Sounds the warm-up has still to make (the one being made included).
 func warm_left() -> int:
-	return _warm.size() + (1 if _thread != null else 0)
+	_mutex.lock()
+	var n: int = _warm.size()
+	_mutex.unlock()
+	return n + (1 if _job != null or _thread != null else 0)
 
 
 # ---------------------------------------------------------------- playing
@@ -329,6 +456,23 @@ func duck(bus: String, level: float, hold: float, release: float) -> void:
 	_ducks.append([bus, level, now + hold, release])
 
 
+## A duck of bus to level taken back at once.
+func unduck(bus: String, level: float) -> void:
+	for i: int in range(_ducks.size() - 1, -1, -1):
+		var a: Array = _ducks[i]
+		if a[0] == bus and a[1] == level:
+			_ducks.remove_at(i)
+
+
+## Delayed plays (play_at) of these sounds dropped.
+func cancel_later(names: PackedStringArray) -> void:
+	for i: int in range(_later.size() - 1, -1, -1):
+		var a: Array = _later[i]
+		var name: String = a[1]
+		if names.has(name):
+			_later.remove_at(i)
+
+
 ## sndDuckOf.
 func duck_of(bus: String) -> float:
 	var v: float = 1.0
@@ -375,6 +519,11 @@ func _voice(name: String, def: Dictionary, gain: float, pan: float, rate: float,
 				old_mine = s
 		if victim == null or s.prio < victim.prio or (s.prio == victim.prio and s.start < victim.start):
 			victim = s
+	var n: int = maxi(1, int(SoundSynth._fv(def.get("var", 1))))
+	var vi: int = v % n if v >= 0 else _rng.randi_range(0, n - 1)
+	var w: AudioStreamWAV = ready_stream(name, vi)
+	if w == null:
+		return false
 	var slot: Voice = free
 	if mine >= poly and old_mine != null:
 		slot = old_mine
@@ -387,9 +536,6 @@ func _voice(name: String, def: Dictionary, gain: float, pan: float, rate: float,
 	if slot.end > now:
 		slot.player.stop()
 		stolen += 1
-	var n: int = maxi(1, int(SoundSynth._fv(def.get("var", 1))))
-	var vi: int = v % n if v >= 0 else _rng.randi_range(0, n - 1)
-	var w: AudioStreamWAV = stream(name, vi)
 	var bus: String = _bus_of(def)
 	slot.name = name
 	slot.prio = prio
@@ -503,7 +649,8 @@ func level(key: String) -> float:
 
 # ---------------------------------------------------------------- ambience
 
-## sndAmbStart: stage i's bed, faded in over 2.5 s from a random point, its first detail 2 s later.
+## sndAmbStart: stage i's bed, faded in over 2.5 s from a random point, its first detail 2 s later. A bed the
+## warm-up has not made yet is asked for first and starts when it is made (_amb_levels).
 func amb_start(i: int) -> void:
 	amb_stop()
 	var ambs: Array = SoundSynth.data().get("ambience", [])
@@ -512,7 +659,18 @@ func amb_start(i: int) -> void:
 	var a: Dictionary = ambs[i]
 	var name: String = a["sound"]
 	var def: Dictionary = SoundSynth.sound(name)
-	var w: AudioStreamWAV = stream(name, 0)
+	_amb_i = i
+	_amb_vol = SoundSynth._fv(def.get("vol", 0.28))
+	_amb_g = 0.0
+	_amb_next = now + 2.0
+	_amb_t0 = now
+	if _warm_on and not is_ready(name, 0):
+		want(name, 0)
+		return
+	_amb_play(stream(name, 0))
+
+
+func _amb_play(w: AudioStreamWAV) -> void:
 	_amb = AudioStreamPlayer.new()
 	_amb.bus = "Amb"
 	_amb.stream = w
@@ -520,20 +678,16 @@ func amb_start(i: int) -> void:
 	add_child(_amb)
 	if _amb.is_inside_tree():
 		_amb.play(fmod(_rng.randf() * 7.0, maxf(0.01, w.get_length())))
-	_amb_i = i
 	_amb_t0 = now
-	_amb_vol = SoundSynth._fv(def.get("vol", 0.28))
-	_amb_g = 0.0
-	_amb_next = now + 2.0
 
 
 ## sndAmbStop: the bed fades out (time constant 0.5 s) and stops 2.5 s later.
 func amb_stop() -> void:
+	_amb_i = -1
 	if _amb == null:
 		return
 	_fading.append([_amb, _amb_g, now])
 	_amb = null
-	_amb_i = -1
 
 
 func amb_index() -> int:
@@ -541,6 +695,10 @@ func amb_index() -> int:
 
 
 func _amb_levels() -> void:
+	if _amb == null and _amb_i >= 0:
+		var name: String = ((SoundSynth.data().get("ambience", []) as Array)[_amb_i] as Dictionary)["sound"]
+		if is_ready(name, 0):
+			_amb_play(stream(name, 0))
 	if _amb != null:
 		_amb_g = _amb_vol * minf(1.0, (now - _amb_t0) / 2.5)
 		_amb.volume_db = linear_to_db(maxf(_amb_g, QUIET))

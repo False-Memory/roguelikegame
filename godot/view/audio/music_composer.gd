@@ -54,6 +54,16 @@ static func _arr(d: Dictionary, k: String) -> Array:
 	return v if v is Array else []
 
 
+## Reads the data and makes the wave tables now, so notes can then be made on worker threads (which only read them).
+static func prepare() -> void:
+	for name: String in _dict(data(), "instruments"):
+		var d: Dictionary = instrument(name)
+		if str(d.get("kind", "")) == "bow":
+			_tab("saw", [1, 0.5, 0.33, 0.25, 0.2, 0.17, 0.14, 0.12, 0.11, 0.1])
+		elif str(d.get("kind", "")) == "wind":
+			_tab(name, _arr(d, "harm"))
+
+
 ## An instrument's definition (musIns).
 static func instrument(name: String) -> Dictionary:
 	return _dict(_dict(data(), "instruments"), name)
@@ -106,7 +116,8 @@ static func _bq(type: String, f: float, q: float) -> PackedFloat64Array:
 
 
 ## musFilt: src filtered, times g, added into dst (or written over it).
-static func _filt(src: PackedFloat32Array, dst: PackedFloat32Array, c: PackedFloat64Array, g: float, replace: bool) -> void:
+static func _filt(src: PackedFloat32Array, dst: PackedFloat32Array, c: PackedFloat64Array, g: float, replace: bool,
+		j: SoundSynth.Job) -> void:
 	var x1: float = 0.0
 	var x2: float = 0.0
 	var y1: float = 0.0
@@ -117,6 +128,8 @@ static func _filt(src: PackedFloat32Array, dst: PackedFloat32Array, c: PackedFlo
 	var c3: float = c[3]
 	var c4: float = c[4]
 	for i: int in src.size():
+		if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+			await j.go
 		var x: float = src[i]
 		var y: float = c0 * x + c1 * x1 + c2 * x2 - c3 * y1 - c4 * y2
 		if y < 1e-18 and y > -1e-18:
@@ -155,7 +168,7 @@ static func _tab(key: String, harm: Array) -> PackedFloat32Array:
 
 ## musKS: a Karplus-Strong string, with an optional slide gl = [from semitones, start, time] and vibrato
 ## vb = [rate, depth, start].
-static func _ks(o: PackedFloat32Array, f: float, d: Dictionary, rnd: RngStream, gl: Array, vb: Array) -> void:
+static func _ks(o: PackedFloat32Array, f: float, d: Dictionary, rnd: RngStream, gl: Array, vb: Array, j: SoundSynth.Job) -> void:
 	var sr: float = float(rate())
 	var n: int = o.size()
 	var m: int = 4095
@@ -172,6 +185,8 @@ static func _ks(o: PackedFloat32Array, f: float, d: Dictionary, rnd: RngStream, 
 	var br: float = _fv(d["br"])
 	var moving: bool = not gl.is_empty() or not vb.is_empty()
 	for i: int in n:
+		if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+			await j.go
 		if moving and (i & 15) == 0:
 			var t: float = i / sr
 			var s: float = 0.0
@@ -207,19 +222,21 @@ static func _ks(o: PackedFloat32Array, f: float, d: Dictionary, rnd: RngStream, 
 
 
 ## musBody: the instrument's body resonances, then a low-pass.
-static func _body(o: PackedFloat32Array, d: Dictionary) -> void:
+static func _body(o: PackedFloat32Array, d: Dictionary, j: SoundSynth.Job) -> void:
 	var t: PackedFloat32Array = PackedFloat32Array()
 	t.resize(o.size())
 	for i: int in o.size():
+		if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+			await j.go
 		t[i] = o[i] * 0.6
 	for b_v: Variant in _arr(d, "body"):
 		var b: Array = b_v as Array
-		_filt(o, t, _bq("bp", _fv(b[0]), _fv(b[1])), _fv(b[2]) * 2.0, false)
-	_filt(t, o, _bq("lp", _fv(d["lp"]), 0.7), 1.0, true)
+		await _filt(o, t, _bq("bp", _fv(b[0]), _fv(b[1])), _fv(b[2]) * 2.0, false, j)
+	await _filt(t, o, _bq("lp", _fv(d["lp"]), 0.7), 1.0, true, j)
 
 
 ## musPartials: decaying sinusoids by recursion, with an optional linear attack of at seconds.
-static func _partials(o: PackedFloat32Array, parts: Array, at: float) -> void:
+static func _partials(o: PackedFloat32Array, parts: Array, at: float, j: SoundSynth.Job) -> void:
 	var sr: float = float(rate())
 	var n: int = o.size()
 	for pa_v: Variant in parts:
@@ -241,6 +258,8 @@ static func _partials(o: PackedFloat32Array, parts: Array, at: float) -> void:
 			amp *= dk
 			o[i] += s * amp * i / na
 		for i: int in range(na, n):
+			if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+				await j.go
 			var s: float = k * s1 - s2
 			s2 = s1
 			s1 = s
@@ -254,6 +273,21 @@ static func _partials(o: PackedFloat32Array, parts: Array, at: float) -> void:
 ## ks: 0 plain, 1 slide up a whole tone, 2 vibrato, 3 harmonic. pipa: 0 pluck, 1 tremolo. bow: v - 5 = portamento
 ## start in semitones. drums, wood, gong: 0/1 strokes.
 static func render(ins: String, m: int, v: int) -> PackedFloat32Array:
+	var r: PackedFloat32Array = (_render as Callable).call(ins, m, v, SoundSynth.Job.new())
+	return r
+
+
+## Starts making a note as a stream under job, as SoundSynth.make does a sound: the caller resumes the job each
+## frame until job.done; the stream is then job.out.
+static func make(ins: String, m: int, v: int, job: SoundSynth.Job) -> void:
+	var a: PackedFloat32Array = await _render(ins, m, v, job)
+	var w: AudioStreamWAV = await SoundSynth._stream(a, false, job)
+	w.mix_rate = rate()
+	job.out = w
+	job.done = true
+
+
+static func _render(ins: String, m: int, v: int, j: SoundSynth.Job) -> PackedFloat32Array:
 	var d: Dictionary = instrument(ins)
 	var sr: float = float(rate())
 	var n: int = floori(_fv(d["len"]) * sr)
@@ -264,17 +298,19 @@ static func render(ins: String, m: int, v: int) -> PackedFloat32Array:
 	var kind: String = str(d["kind"])
 	if kind == "ks":
 		if v == 3:
-			_partials(o, [[f, 1, 0.9], [f * 2, 0.25, 0.35], [f * 3, 0.08, 0.2]], 0.004)
+			await _partials(o, [[f, 1, 0.9], [f * 2, 0.25, 0.35], [f * 3, 0.08, 0.2]], 0.004, j)
 		else:
-			_ks(o, f, d, rnd, [-2, 0.06, 0.16] if v == 1 else [], [4.8, 0.22, 0.35] if v == 2 else [])
-			_body(o, d)
+			await _ks(o, f, d, rnd, [-2, 0.06, 0.16] if v == 1 else [], [4.8, 0.22, 0.35] if v == 2 else [], j)
+			await _body(o, d, j)
 	elif kind == "pipa":
 		var pl: PackedFloat32Array = PackedFloat32Array()
 		pl.resize(floori(0.5 * sr))
-		_ks(pl, f, d, rnd, [], [])
-		_body(pl, d)
+		await _ks(pl, f, d, rnd, [], [], j)
+		await _body(pl, d, j)
 		if v == 0:
 			for i: int in mini(pl.size(), n):
+				if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+					await j.go
 				o[i] = pl[i]
 		else:
 			var t: float = 0.0
@@ -284,6 +320,8 @@ static func render(ins: String, m: int, v: int) -> PackedFloat32Array:
 				var a: float = 0.65 + 0.35 * rnd.next()
 				var i: int = 0
 				while i < plen and at + i < n:
+					if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+						await j.go
 					o[at + i] += pl[i] * a * (1.0 if i < plen - 400 else float(plen - i) / 400.0)
 					i += 1
 				t += 1.0 / (12.5 + 2.0 * rnd.next())
@@ -300,16 +338,20 @@ static func render(ins: String, m: int, v: int) -> PackedFloat32Array:
 		var nz: PackedFloat32Array = PackedFloat32Array()
 		nz.resize(n)
 		for i: int in n:
+			if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+				await j.go
 			nz[i] = rnd.next() * 2.0 - 1.0
 		var nb: PackedFloat32Array = PackedFloat32Array()
 		nb.resize(n)
-		_filt(nz, nb, _bq("bp", 2500.0 if bow else f * 2.1, 0.8 if bow else 1.3), 1.0, true)
+		await _filt(nz, nb, _bq("bp", 2500.0 if bow else f * 2.1, 0.8 if bow else 1.3), 1.0, true, j)
 		var inc: float = 0.0
 		var env: float = 0.0
 		var br: float = 0.0
 		var bz: float = _fv(d.get("buzz", 0))
 		var breath: float = _fv(d.get("breath", 0))
 		for i: int in n:
+			if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+				await j.go
 			if (i & 15) == 0:
 				var t: float = i / sr
 				var s: float
@@ -339,24 +381,28 @@ static func render(ins: String, m: int, v: int) -> PackedFloat32Array:
 			var t2: PackedFloat32Array = PackedFloat32Array()
 			t2.resize(n)
 			for i: int in n:
+				if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+					await j.go
 				t2[i] = o[i] * 0.3
-			_filt(o, t2, _bq("bp", 720.0, 2.2), 1.1, false)
-			_filt(o, t2, _bq("bp", 1550.0, 3.0), 0.8, false)
-			_filt(o, t2, _bq("bp", 2700.0, 4.0), 0.45, false)
-			_filt(t2, o, _bq("lp", 5200.0, 0.7), 1.0, true)
+			await _filt(o, t2, _bq("bp", 720.0, 2.2), 1.1, false, j)
+			await _filt(o, t2, _bq("bp", 1550.0, 3.0), 0.8, false, j)
+			await _filt(o, t2, _bq("bp", 2700.0, 4.0), 0.45, false, j)
+			await _filt(t2, o, _bq("lp", 5200.0, 0.7), 1.0, true, j)
 	elif kind == "bell":
-		_partials(o, [[f, 1, 1.1], [f * 2.76, 0.45, 0.5], [f * 5.4, 0.22, 0.3], [f * 8.93, 0.1, 0.18], [f * 0.5, 0.12, 1.4]], 0.002)
+		await _partials(o, [[f, 1, 1.1], [f * 2.76, 0.45, 0.5], [f * 5.4, 0.22, 0.3], [f * 8.93, 0.1, 0.18], [f * 0.5, 0.12, 1.4]], 0.002, j)
 		for i: int in 300:
 			o[i] += (rnd.next() * 2.0 - 1.0) * 0.15 * (1.0 - i / 300.0)
 	elif kind == "gong":
 		var b: float = 140.0 if v != 0 else 92.0
-		_partials(o, [[b, 1, 2.2], [b * 1.47, 0.6, 1.6], [b * 1.98, 0.5, 1.3], [b * 2.61, 0.38, 1.1], [b * 3.2, 0.3, 0.9],
-				[b * 3.96, 0.24, 0.8], [b * 4.7, 0.18, 0.7], [b * 5.63, 0.14, 0.6], [b * 6.7, 0.1, 0.5], [b * 0.51, 0.4, 2.6]], 0.06)
+		await _partials(o, [[b, 1, 2.2], [b * 1.47, 0.6, 1.6], [b * 1.98, 0.5, 1.3], [b * 2.61, 0.38, 1.1], [b * 3.2, 0.3, 0.9],
+				[b * 3.96, 0.24, 0.8], [b * 4.7, 0.18, 0.7], [b * 5.63, 0.14, 0.6], [b * 6.7, 0.1, 0.5], [b * 0.51, 0.4, 2.6]], 0.06, j)
 		var nz: PackedFloat32Array = PackedFloat32Array()
 		nz.resize(n)
 		for i: int in 4000:
+			if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+				await j.go
 			nz[i] = (rnd.next() * 2.0 - 1.0) * exp(-i / 900.0)
-		_filt(nz, o, _bq("bp", 600.0, 1.0), 0.5, false)
+		await _filt(nz, o, _bq("bp", 600.0, 1.0), 0.5, false, j)
 	elif kind == "fdrum" or kind == "bdrum":
 		var big: bool = kind == "bdrum"
 		var f0: float = (120.0 if v != 0 else 52.0) if big else (170.0 if v != 0 else 88.0)
@@ -364,6 +410,8 @@ static func render(ins: String, m: int, v: int) -> PackedFloat32Array:
 		var dec: float = (0.12 if v != 0 else 0.45) if big else (0.08 if v != 0 else 0.2)
 		var ph: float = 0.0
 		for i: int in n:
+			if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+				await j.go
 			var t: float = i / sr
 			var fr: float = f0 + sw * exp(-t / 0.035)
 			ph += fr / sr
@@ -372,21 +420,27 @@ static func render(ins: String, m: int, v: int) -> PackedFloat32Array:
 		nz.resize(n)
 		var nd: float = 0.06 if big else 0.03
 		for i: int in n:
+			if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+				await j.go
 			nz[i] = (rnd.next() * 2.0 - 1.0) * exp(-i / sr / nd)
 		var ff: float = (1800.0 if v != 0 else 500.0) if big else (2200.0 if v != 0 else 1300.0)
-		_filt(nz, o, _bq("lp" if big else "bp", ff, 1.0), 0.6 if big else (0.8 if v != 0 else 0.45), false)
+		await _filt(nz, o, _bq("lp" if big else "bp", ff, 1.0), 0.6 if big else (0.8 if v != 0 else 0.45), false, j)
 	elif kind == "wood":
-		_partials(o, [[760, 1, 0.04], [1240, 0.5, 0.025]] if v != 0 else [[1150, 1, 0.035], [1830, 0.45, 0.02]], 0.0)
+		await _partials(o, [[760, 1, 0.04], [1240, 0.5, 0.025]] if v != 0 else [[1150, 1, 0.035], [1830, 0.45, 0.02]], 0.0, j)
 		for i: int in 40:
 			o[i] += (rnd.next() * 2.0 - 1.0) * 0.4 * (1.0 - i / 40.0)
 	var pk: float = 0.0
 	for i: int in n:
+		if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+			await j.go
 		var a: float = absf(o[i])
 		if a > pk:
 			pk = a
 	var kk: float = 0.9 / pk if pk > 0.0 else 0.0
 	var fd: int = mini(n, floori(0.03 * sr))
 	for i: int in n:
+		if (i & SoundSynth.SLICE_MASK) == 0 and j.over():
+			await j.go
 		o[i] *= kk
 	for i: int in fd:
 		o[n - 1 - i] *= float(i) / fd

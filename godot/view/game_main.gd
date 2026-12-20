@@ -9,6 +9,9 @@ enum State { MENU, RUNNING, CHOOSING, PAUSED, RESULT }
 
 ## Longest real time one frame may count (a stall longer than this is not caught up).
 const MAX_FRAME_US: int = 250000
+## Without threads (the web): the time each frame may spend making sounds ahead, outside a fight and in one.
+const WARM_MENU_US: int = 4000
+const WARM_FIGHT_US: int = 2000
 
 var state: int = State.MENU
 var fight: Fight
@@ -361,9 +364,8 @@ func _frame_fight(usec: int) -> void:
 
 
 ## The sound of a frame: what the game is doing, the per-frame sounds (low health, the gust, merged kills), the
-## mixer and the music. In a web build (no threads) the sounds are rendered ahead one at a time each frame, as the
-## browser game does in its idle time, except while the fight runs: there a sound not made yet is made when first
-## played, so the warm-up does not slow every frame of the fight's first seconds.
+## mixer and the music. In a web build (no threads) the sounds are made ahead in slices each frame, as the browser
+## game does in its idle time: WARM_MENU_US a frame outside the fight, WARM_FIGHT_US in it.
 func audio_frame(dt: float) -> void:
 	if sound == null:
 		return
@@ -375,8 +377,10 @@ func audio_frame(dt: float) -> void:
 	var ms: String = "running" if state == State.RUNNING else "paused" if state == State.PAUSED \
 			else "choosing" if state == State.CHOOSING else "over" if state == State.RESULT else "lobby"
 	music.tick(ms, fight)
-	if state != State.RUNNING and OS.has_feature("web"):
-		sound.warm_step()
+	# The notes of the composed music first (half the budget while sounds are still to make), the sounds after.
+	var b: int = WARM_FIGHT_US if state == State.RUNNING else WARM_MENU_US
+	var used: int = music.note_step(b if sound.warm_left() == 0 else b >> 1)
+	sound.warm_step(maxi(0, b - used))
 
 
 ## A settings row changed (the pause's or the lobby's): the effects slider plays a click (sound.js sndFx row), the

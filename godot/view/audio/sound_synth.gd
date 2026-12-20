@@ -3,12 +3,17 @@ extends RefCounted
 ## The game's sound effects, made from data: data/sound/sounds.json (written from the JavaScript game by
 ## tests/godot/ref/sound_data.cjs) says what each sound is made of, and this renders it into samples, as sound.js
 ## sndRenderOne, sndLayer, sndBiquad, sndOsc and sndBed do. No audio files: a new sound is a new entry in that file.
-## A variant is rendered on first use (render cost: see docs/port/godot-by-feature.md) and kept.
+## A variant is rendered on first use (render cost: see docs/port/godot-by-feature.md) and kept. render() makes one
+## at once; make() is the same code as a coroutine that pauses whenever its Job's time is spent and goes on when
+## the Job is resumed, so a build without threads can spread a long sound over many frames.
 ## The samples are float32 like the browser's Float32Array, the random numbers mulberry32 like sndRng, so a render
 ## matches the JavaScript one (tests/audio compares them sample by sample).
 
 const PATH: String = "res://data/sound/sounds.json"
 const TAU_JS: float = 6.2832
+
+## How often (in samples) a render looks at the clock.
+const SLICE_MASK: int = 255
 
 static var _data: Dictionary = {}
 static var _read: bool = false
@@ -66,14 +71,48 @@ static func _or(o: Dictionary, k: String, def: float) -> float:
 	return def if f == 0.0 else f
 
 
-## sndRenderOne: variant v of a sound as samples in -peak..peak.
+## A render in progress: it pauses (awaits go) once Time.get_ticks_usec() passes limit (0 = never pauses), and
+## resume() lets it go on until a new limit.
+class Job:
+	signal go
+	var limit: int = 0
+	var done: bool = false
+	var out: AudioStreamWAV = null
+
+	func over() -> bool:
+		return limit > 0 and Time.get_ticks_usec() >= limit
+
+	## Runs the render on until the clock reaches until_us or it is done; true when done.
+	func resume(until_us: int) -> bool:
+		limit = until_us
+		if not done:
+			go.emit()
+		return done
+
+
+## sndRenderOne: variant v of a sound as samples in -peak..peak, at once.
 static func render(def: Dictionary, v: int) -> PackedFloat32Array:
+	var r: PackedFloat32Array = (_render as Callable).call(def, v, Job.new())
+	return r
+
+
+## Starts making variant v of a sound as a stream under job (job.limit set by the caller): it runs until the limit,
+## and the caller resumes the job each frame until job.done; the stream is then job.out.
+static func make(def: Dictionary, v: int, job: Job) -> void:
+	var a: PackedFloat32Array = await _render(def, v, job)
+	var lp: bool = def.get("loop", false) == true
+	var w: AudioStreamWAV = await _stream(a, lp, job)
+	job.out = w
+	job.done = true
+
+
+static func _render(def: Dictionary, v: int, j: Job) -> PackedFloat32Array:
 	var sr: int = rate()
 	var rnd: RngStream = RngStream.new(int(_or(def, "seed", 1.0)) * 7919 + v * 977)
 	var n: int = maxi(64, roundi(_fv(def.get("len", 1.0)) * sr))
 	var out: PackedFloat32Array
 	if def.has("bed"):
-		out = _bed(sr, rnd, n, def["bed"] as Dictionary)
+		out = await _bed(sr, rnd, n, def["bed"] as Dictionary, j)
 	else:
 		out = PackedFloat32Array()
 		out.resize(n)
@@ -81,7 +120,7 @@ static func render(def: Dictionary, v: int) -> PackedFloat32Array:
 		var tmp: PackedFloat32Array = PackedFloat32Array()
 		tmp.resize(n)
 		for l: Variant in def.get("layers", []):
-			_layer(out, tmp, l as Dictionary, rnd, jit, sr)
+			await _layer(out, tmp, l as Dictionary, rnd, jit, sr, j)
 	var len_out: int = out.size()
 	if def.get("loop", false) != true:
 		var f: int = mini(len_out, roundi(sr * 0.01))
@@ -89,22 +128,33 @@ static func render(def: Dictionary, v: int) -> PackedFloat32Array:
 			out[len_out - 1 - i] *= float(i) / f
 	var pk: float = 0.0
 	for i: int in len_out:
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		var a: float = absf(out[i])
 		if a > pk:
 			pk = a
 	if pk > 1e-6:
 		var s: float = _or(def, "peak", 0.8) / pk
 		for i: int in len_out:
+			if (i & SLICE_MASK) == 0 and j.over():
+				await j.go
 			out[i] *= s
 	return out
 
 
 ## The samples as a Godot stream: 16-bit mono at the data's rate.
 static func stream(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
+	var w: AudioStreamWAV = (_stream as Callable).call(samples, loop, Job.new())
+	return w
+
+
+static func _stream(samples: PackedFloat32Array, loop: bool, j: Job) -> AudioStreamWAV:
 	var n: int = samples.size()
 	var bytes: PackedByteArray = PackedByteArray()
 	bytes.resize(n * 2)
 	for i: int in n:
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		bytes.encode_s16(i * 2, roundi(clampf(samples[i], -1.0, 1.0) * 32767.0))
 	var w: AudioStreamWAV = AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
@@ -135,7 +185,8 @@ static func _env(a: float, d: float, tt: float) -> float:
 
 
 ## sndLayer: adds one layer into out (tmp is scratch of out's length).
-static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictionary, rnd: RngStream, jit: float, sr: int) -> void:
+static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictionary, rnd: RngStream, jit: float, sr: int,
+		j: Job) -> void:
 	var srf: float = float(sr)
 	var n: int = out.size()
 	var t0: float = _or(l, "t", 0.0)
@@ -145,6 +196,8 @@ static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictiona
 	if i1 <= i0:
 		return
 	for i: int in range(i0, i1):
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		tmp[i] = 0.0
 	var k: String = str(l.get("k", ""))
 	var f: float = _or(l, "f", 440.0) * jit
@@ -161,6 +214,8 @@ static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictiona
 		var vd: float = _fv(vib[1]) if vib.size() > 1 else 0.0
 		var ratio: float = f1 / f
 		for i: int in range(i0, i1):
+			if (i & SLICE_MASK) == 0 and j.over():
+				await j.go
 			var tt: float = (i - i0) / srf
 			var fr: float = f * pow(ratio, minf(1.0, tt / gl)) * ((1.0 + vd * sin(TAU_JS * vr * tt)) if vd != 0.0 else 1.0)
 			ph += fr / srf
@@ -183,6 +238,8 @@ static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictiona
 		var b2: float = 0.0
 		var br: float = 0.0
 		for i: int in range(i0, i1):
+			if (i & SLICE_MASK) == 0 and j.over():
+				await j.go
 			var wn: float = rnd.next() * 2.0 - 1.0
 			var s: float = wn
 			if col == 1:
@@ -200,18 +257,20 @@ static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictiona
 		ring.resize(nn)
 		var bright: float = _num(l, "bright", 0.5)
 		var prev: float = 0.0
-		for j: int in nn:
+		for q: int in nn:
 			var wn: float = rnd.next() * 2.0 - 1.0
 			prev = prev + (wn - prev) * (0.25 + 0.75 * bright)
-			ring[j] = prev
+			ring[q] = prev
 		var fb: float = pow(0.001, 1.0 / (_or(l, "d", 1.0) * srf / nn))
-		var j: int = 0
+		var ri: int = 0
 		for i: int in range(i0, i1):
-			var nj: int = (j + 1) % nn
-			var y: float = ring[j]
-			ring[j] = fb * (0.5 * (y + ring[nj]))
+			if (i & SLICE_MASK) == 0 and j.over():
+				await j.go
+			var nj: int = (ri + 1) % nn
+			var y: float = ring[ri]
+			ring[ri] = fb * (0.5 * (y + ring[nj]))
 			tmp[i] = y
-			j = nj
+			ri = nj
 	elif k == "bell":
 		var parts: Array = l.get("parts", (data().get("parts", {}) as Dictionary).get("bell", [])) as Array
 		var dd: float = _or(l, "d", 1.0)
@@ -220,13 +279,15 @@ static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictiona
 			var fr: float = f * _fv(pa[0])
 			if fr > srf * 0.45:
 				continue
-			_osc(tmp, i0, i1, 6.2832 * fr / srf, rnd.next() * 6.28, _fv(pa[1]), exp(-1.0 / (srf * dd * _fv(pa[2]))), roundi(srf * 0.002))
+			await _osc(tmp, i0, i1, j, 6.2832 * fr / srf, rnd.next() * 6.28, _fv(pa[1]), exp(-1.0 / (srf * dd * _fv(pa[2]))), roundi(srf * 0.002))
 	elif k == "crack" or k == "jingle":
 		var cnt: int = int(_or(l, "n", 8.0))
 		var span: int = i1 - i0
 		var skew: float = _or(l, "skew", 1.0)
 		var ring_parts: Array = (data().get("parts", {}) as Dictionary).get("ring", []) as Array
 		for m: int in cnt:
+			if j.over():
+				await j.go
 			var s0: int = i0 + floori(pow(rnd.next(), skew) * span * 0.85)
 			var amp: float = 0.35 + 0.65 * rnd.next()
 			if k == "crack":
@@ -243,23 +304,28 @@ static func _layer(out: PackedFloat32Array, tmp: PackedFloat32Array, l: Dictiona
 					var pa: Array = pa_v as Array
 					if fr * _fv(pa[0]) > srf * 0.45:
 						continue
-					_osc(tmp, s0, s0 + jl, 6.2832 * fr * _fv(pa[0]) / srf, 0.0, amp * _fv(pa[1]), exp(-1.0 / (srf * ddj * _fv(pa[2]))), 8)
+					await _osc(tmp, s0, s0 + jl, j, 6.2832 * fr * _fv(pa[0]) / srf, 0.0, amp * _fv(pa[1]), exp(-1.0 / (srf * ddj * _fv(pa[2]))), 8)
 		if d != 0.0:
 			for i: int in range(i0, i1):
+				if (i & SLICE_MASK) == 0 and j.over():
+					await j.go
 				tmp[i] *= exp(-(i - i0) / srf / d)
 	var flt: String = str(l.get("flt", ""))
 	if flt != "":
 		var ff: float = _or(l, "ff", 1000.0)
-		_biquad(tmp, i0, i1, flt, ff, _or(l, "ff1", ff), _or(l, "q", 0.707), sr)
+		await _biquad(tmp, i0, i1, flt, ff, _or(l, "ff1", ff), _or(l, "q", 0.707), sr, j)
 	var g: float = _num(l, "g", 1.0)
 	var fade: int = mini(i1 - i0, roundi(srf * 0.004))
 	for i: int in range(i0, i1):
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		var r: int = i1 - i
 		out[i] += tmp[i] * g * (float(r) / fade if r < fade else 1.0)
 
 
 ## sndBiquad: an RBJ filter over buf[i0..i1) whose frequency sweeps from f0 to f1 (exponentially, every 32 samples).
-static func _biquad(buf: PackedFloat32Array, i0: int, i1: int, type: String, f0: float, f1: float, q: float, sr: int) -> void:
+static func _biquad(buf: PackedFloat32Array, i0: int, i1: int, type: String, f0: float, f1: float, q: float, sr: int,
+		j: Job) -> void:
 	var x1: float = 0.0
 	var x2: float = 0.0
 	var y1: float = 0.0
@@ -275,6 +341,8 @@ static func _biquad(buf: PackedFloat32Array, i0: int, i1: int, type: String, f0:
 	var kind: int = 0 if type == "lp" else 1 if type == "hp" else 2
 	for i: int in range(i0, i1):
 		if ((i - i0) & 31) == 0:
+			if ((i - i0) & SLICE_MASK) == 0 and j.over():
+				await j.go
 			var fq: float = minf(srf * 0.45, f0 * pow(ratio, float(i - i0) / n))
 			var w: float = 2.0 * PI * fq / srf
 			var cs: float = cos(w)
@@ -304,13 +372,16 @@ static func _biquad(buf: PackedFloat32Array, i0: int, i1: int, type: String, f0:
 
 
 ## sndOsc: adds amp*sin(ph+w*i)*dk^i (by rotation) with a short linear attack.
-static func _osc(buf: PackedFloat32Array, i0: int, i1: int, w: float, ph: float, amp: float, dk: float, att: int) -> void:
+static func _osc(buf: PackedFloat32Array, i0: int, i1: int, j: Job, w: float, ph: float, amp: float, dk: float,
+		att: int) -> void:
 	var c: float = cos(ph)
 	var s: float = sin(ph)
 	var e: float = amp
 	var cw: float = cos(w)
 	var sw: float = sin(w)
 	for i: int in range(i0, i1):
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		var k: int = i - i0
 		buf[i] += s * e * (float(k) / att if k < att else 1.0)
 		var nc: float = c * cw - s * sw
@@ -322,7 +393,7 @@ static func _osc(buf: PackedFloat32Array, i0: int, i1: int, w: float, ph: float,
 
 
 ## sndBed: an ambience bed of len samples that loops without a seam (noise, slow swells, filters, crossfade).
-static func _bed(sr: int, rnd: RngStream, len: int, o: Dictionary) -> PackedFloat32Array:
+static func _bed(sr: int, rnd: RngStream, len: int, o: Dictionary, j: Job) -> PackedFloat32Array:
 	var srf: float = float(sr)
 	var xf: int = roundi(srf * 0.5)
 	var n: int = len + xf
@@ -335,6 +406,8 @@ static func _bed(sr: int, rnd: RngStream, len: int, o: Dictionary) -> PackedFloa
 	var br: float = 0.0
 	var brown: bool = o.get("brown", false) == true
 	for i: int in n:
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		var w: float = rnd.next() * 2.0 - 1.0
 		b0 = 0.99765 * b0 + w * 0.099
 		b1 = 0.963 * b1 + w * 0.2965
@@ -350,17 +423,23 @@ static func _bed(sr: int, rnd: RngStream, len: int, o: Dictionary) -> PackedFloa
 		var depth: float = _fv(sw[1])
 		var ph: float = _fv(sw[2])
 		for i: int in len:
+			if (i & SLICE_MASK) == 0 and j.over():
+				await j.go
 			env[i] += depth * sin(w * i + ph)
 	for i: int in n:
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		a[i] *= maxf(0.05, env[i % len])
 	if o.has("lp"):
-		_biquad(a, 0, n, "lp", _fv(o["lp"]), _fv(o["lp"]), 0.7, sr)
+		await _biquad(a, 0, n, "lp", _fv(o["lp"]), _fv(o["lp"]), 0.7, sr, j)
 	if o.has("bp"):
-		_biquad(a, 0, n, "bp", _fv(o["bp"]), _fv(o["bp"]), _or(o, "q", 0.8), sr)
+		await _biquad(a, 0, n, "bp", _fv(o["bp"]), _fv(o["bp"]), _or(o, "q", 0.8), sr, j)
 	if o.has("hp"):
-		_biquad(a, 0, n, "hp", _fv(o["hp"]), _fv(o["hp"]), 0.7, sr)
+		await _biquad(a, 0, n, "hp", _fv(o["hp"]), _fv(o["hp"]), 0.7, sr, j)
 	var out: PackedFloat32Array = a.slice(0, len)
 	for i: int in xf:
+		if (i & SLICE_MASK) == 0 and j.over():
+			await j.go
 		var k: float = float(i) / xf
 		out[i] = a[i] * k + a[len + i] * (1.0 - k)
 	return out
