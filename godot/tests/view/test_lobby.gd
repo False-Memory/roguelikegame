@@ -356,3 +356,75 @@ func test_meridians_buy_and_respec() -> void:
 	eq(_text(m.account), _text(back.account), "as tree_respec() does")
 	eq(AccountNum.f(m.account["jade"]), 1000.0, "all the Jade is back")
 	_done(m, dir)
+
+
+# ---------------------------------------------------------------- Bounties, Library, Records, Ranks
+
+func test_bounties_claim_and_bonus() -> void:
+	var dir: String = GEN + "bounties"
+	var day: String = SaveStore.today()
+	var acc: Dictionary = _fresh()
+	var list: Array = Bounties.daily(acc, day)["list"]
+	var first: Dictionary = list[0]
+	Bounties.track(acc, day, str(first["type"]), AccountNum.f(first["goal"]))
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	eq(l.badges().get("bounties", 0), 1, "one bounty to claim")
+	_key(m, KEY_6)
+	eq(l.page, "bounties", "6 opens the Bounties")
+	ok(l.page_text().contains(LobbyText.bounty(first)), "the bounty is described")
+	# An unfinished one is refused.
+	var before: String = JsJson.write(m.account)
+	LobbyBooks.claim(l, 1)
+	eq(JsJson.write(m.account), before, "an unfinished bounty changes nothing")
+	ok(not FileAccess.file_exists(m.store.path()), "and writes nothing")
+	ok(l.flash_label.text.contains("cannot be claimed"), "the refusal shows")
+	m.account_rng = RngStream.new(7)
+	var want: AccountActions.Result = AccountActions.claim_bounty(m.account, AccountCtx.new(RngStream.new(7), day, 0.0), 0)
+	_press(l.find_button("Claim"), "claim")
+	eq(_text(m.account), _text(want.account), "as claim_bounty() does")
+	ok(l.page_text().contains("✓ Claimed"), "the bounty shows claimed")
+	eq(_stored(m), JsJson.write(m.account), "the save was written")
+	# The bonus, once all three are claimed.
+	for b: Variant in (m.account["daily"] as Dictionary)["list"]:
+		(b as Dictionary)["claimed"] = true
+	l.set_account(m.account)
+	m.account_rng = RngStream.new(8)
+	want = AccountActions.claim_bonus(m.account, AccountCtx.new(RngStream.new(8), day, 0.0))
+	_press(l.find_button("Claim reward"), "bonus")
+	eq(_text(m.account), _text(want.account), "as claim_bonus() does")
+	ok(l.dialog_open(), "the reward is shown")
+	_press(l.dialog_button("View in the armory"), "view it")
+	eq(l.page, "armory", "the Armory opens")
+	eq(l.item_id, AccountNum.f(((want.value as Dictionary)["item"] as Dictionary)["id"]), "on the new item")
+	_done(m, dir)
+
+
+func test_library_records_and_ranks() -> void:
+	var acc: Dictionary = _fresh()
+	acc["fame"] = 2000.0
+	(acc["seen"] as Dictionary)["sword"] = true
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_key(m, KEY_5)
+	eq(l.page, "library", "5 opens the Library")
+	var sword: String = str((FightData.shared().arts["sword"] as Dictionary)["name"])
+	ok(l.page_text().contains(sword), "a seen art is named")
+	ok(l.page_text().contains("Undiscovered"), "unseen ones are not")
+	var before: String = JsJson.write(m.account)
+	var card: Button = l.find_button("%s %s" % [(FightData.shared().arts["sword"] as Dictionary)["glyph"], sword])
+	_press(card, "open the card")
+	eq(l.lib_open, "sword", "the card opens to its levels")
+	ok(l.page_text().contains("\n  1. "), "the levels are listed")
+	_press(l.find_button("Manuals"), "manuals tab")
+	ok(l.page_text().contains("pages"), "the manuals count their pages")
+	eq(JsJson.write(m.account), before, "reading changes nothing")
+	_key(m, KEY_7)
+	for want: String in ["Lifetime", "Renown", "Trials and tribulations", "Master undefeated"]:
+		ok(l.page_text().contains(want), "Records show " + want)
+	_press(l.find_button("All "), "all ranks")
+	eq(l.page, "ranks", "the Records lead to the Ranks")
+	var rank: int = AccountProgress.rank_index(m.account)
+	ok(l.page_text().contains("Rank %d · " % (rank + 1)), "the Ranks page names the rank")
+	ok(l.page_text().contains("Renown to "), "and the way to the next")
+	_done(m)

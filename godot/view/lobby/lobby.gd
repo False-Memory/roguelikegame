@@ -75,6 +75,8 @@ var bag_sort: String = "rarity"
 ## The Meridian Chart's chosen point.
 var node_id: String = ""
 var lib_tab: String = "weapon"
+## The Library card open to its levels (an art id), "" for none.
+var lib_open: String = ""
 ## Arts shown New on the Wanderers page this session (hall.js hallArsNow).
 var ars_now: PackedStringArray = PackedStringArray()
 ## The Save page's fields.
