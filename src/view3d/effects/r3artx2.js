@@ -91,7 +91,21 @@ function r3x2Looks(){
    r3vLine(A,lx,h,lz,tx,h+hl,tz,2.2,0,false,k,k)
    r3vLine(A,tx,h+hl,tz,rx,h,rz,2.2,0,false,k,k)
   }
-  if(!f.big&&p.awake?.hush){
+  if(f.smashed){
+   // Overhead mortar smashing the dome at the exact 3D impact point: bright impact ring, flash and fracture rays.
+   const ix=f.ix!=null?f.ix:f.x,iy=f.iy!=null?f.iy:f.y
+   const baseY=f.ih!=null?f.ih:Math.max(24,R*r3x2DomeH)
+   const hitY=Math.max(12,baseY*(1-.3*u))
+   r3vC('#ffffff')
+   r3vGlowBill(A,ix,hitY+4,iy,(36+R*.35)*k,.9*k)
+   r3vRing(A,ix,iy,hitY,14+R*.55*u,4.5*k+1,.85*k)
+   r3vC(col)
+   for(let i=0;i<6;i++){
+    const b=sp+i*r3x2Tau/6+.25,d=R*(.35+.5*u)
+    r3vLine(A,ix,hitY,iy,ix+Math.cos(b)*d,Math.max(4,hitY*(1-.6*u)-8),iy+Math.sin(b)*d,2.6*k+.8,1,false,.85*k,.2*k)
+   }
+  }
+  if(!f.big&&!f.noWaves&&p.awake?.hush){
    // Eight bright seams of the canopy uncurl into the outgoing notes.
    for(let i=0;i<8;i++){
     const b=i*r3x2Tau/8+sp
@@ -111,6 +125,23 @@ function r3x2Looks(){
   const A=r3vA,r=5+14*u
   r3vC('#ffffff');r3vGlowBill(A,f.x,22,f.y,r*1.2,.7*k)
   r3vC('#cfe0f5');r3vRing(A,f.x,f.y,20,r,2,k)
+ }
+ // A falling mortar caught mid-air by the dome canopy: elevated deflection ring + burst deflected outward & upward.
+ r3vLooks.mortarcatch=function(f,k,u){
+  const A=r3vA,h=Math.max(12,f.h||44),R=(f.r||48)*(.35+.85*u),sp=f.spin||0
+  const col=f.lookKind==='spout'?'#8ee6ff':f.lookKind==='ice'?'#d8f0ff':f.lookKind==='arrows'?'#e6c07b':'#ff8a42'
+  const hot=f.lookKind==='spout'?'#e8fbff':f.lookKind==='ice'?'#ffffff':f.lookKind==='arrows'?'#fff1c4':'#ffe399'
+  r3vC('#ffffff');r3vGlowBill(A,f.x,h+2,f.y,(30+R*.65)*k,.95*k)
+  r3vRing(A,f.x,f.y,h,R,4*k+1.2,.9*k)
+  r3vC('#cfe0f5');r3vRing(A,f.x,f.y,h+2,R*1.18,2.5*k+.6,.65*k)
+  r3vC(col);r3vGlowBill(A,f.x,h+6*u,f.y,(22+R*.55)*k,.75*k)
+  for(let i=0;i<8;i++){
+   const b=sp+i*r3x2Tau/8,cb=Math.cos(b),sb=Math.sin(b)
+   const d0=R*.22,d1=R*(.65+.65*u),lift=(14+24*r3x2H(i,5.7))*u*(1-.35*u)
+   r3vC(i&1?hot:col)
+   r3vLine(A,f.x+cb*d0,h+2,f.y+sb*d0,f.x+cb*d1,h+lift,f.y+sb*d1,3*k+.8,1,false,.9*k,.15*k)
+  }
+  if(u<.25)r3vFlash(f.x,h+12,f.y,col,2.1*(1-u/.25))
  }
  // A wave rebounds off the echo dome: the rim flashes there, a bright line runs up the dome's meridian.
  r3vLooks.echoflash=function(f,k,u){

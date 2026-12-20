@@ -385,6 +385,8 @@ function r3dFoes(dt){
  }
 }
 const r3dFire={wine:1,dragonfire:1,embers:.7,scorch:1,sigil:.8,samadhi:.8}
+const r3dStormHits=[]
+if(typeof gameOn==='function')gameOn('hazard',(type,h)=>{if(type==='storm'&&h&&r3dStormHits.length<16)r3dStormHits.push({x:h.x,y:h.y,r:h.r||70})})
 function r3dScars(dt){
  if(typeof artRun==='undefined'||!artRun||dt<=0)return
  const pal=r3dPalNow
@@ -423,11 +425,13 @@ function r3dScars(dt){
    if(r3dSeenH.has(h))continue
    r3dSeenH.add(h);r3dC.set(pal.soot)
    r3dScarPut(h.x,h.y,Math.max(170,Math.min(420,(h.r||40)*5)),24,.85,r3dTile.crack,r3dC,Math.random()*6.28);budget--
-  }else if(h.type==='storm'){
-   if(h.life>.18||r3dSeenH.has(h))continue
-   r3dSeenH.add(h);r3dC.set(pal.soot)
-   r3dScarPut(h.x,h.y,Math.max(70,(h.r||70)*1.6),14,.7,r3dTile.scorch,r3dC,Math.random()*6.28);budget--
   }
+ }
+ // Mortar ground impacts (queued on actual ground detonation so dome-caught mortars leave no ground scorch).
+ while(r3dStormHits.length&&budget>0){
+  const h=r3dStormHits.shift()
+  r3dC.set(pal.soot)
+  r3dScarPut(h.x,h.y,Math.max(70,(h.r||70)*1.6),14,.7,r3dTile.scorch,r3dC,Math.random()*6.28);budget--
  }
  // frost rime under newly frozen foes
  const sick=artRun.sick
@@ -445,7 +449,7 @@ r3Layer({name:'decals',order:12,
  begin(stage){
   if(!r3dGroup)return
   r3dResetSet(r3dTrail);r3dResetSet(r3dScar)
-  r3dT=0;r3dTi=0;r3dSi=0;r3dHok=false;r3dHa=0;r3dScarsNow=0;r3dRecent.length=0
+  r3dT=0;r3dTi=0;r3dSi=0;r3dHok=false;r3dHa=0;r3dScarsNow=0;r3dRecent.length=0;r3dStormHits.length=0
   r3dWalk.clear();r3dElites.length=0
   const SL=typeof r3wStageLook==='function'
   const pal=r3dPalNow=(SL?r3wStageLook(stage,'decals',r3dPal):r3dPal[stage])||r3dPal[0]

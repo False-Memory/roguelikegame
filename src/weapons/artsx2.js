@@ -6,7 +6,9 @@
 // ---- Shared movement tracker (artX.tick, Su Wanqing only) ----
 // "Moving" = real displacement faster than 20 units/s (walking into a wall is not moving).
 // still = seconds since she last moved, move = seconds of continuous movement, dashT = time of the last Wind Step.
-const ax2S={on:false,x:0,y:0,still:0,move:0,moving:false,dashT:-9}
+const ax2DomeH=.45                      // dome height / radius (matches r3x2DomeH in r3artx2.js)
+const ax2S={on:false,x:0,y:0,still:0,move:0,moving:false,dashT:-9,stormBlockT:-9,blockX:0,blockY:0,blockR:0,blockH:0}
+const ax2MP={}
 function ax2Step(dt){
  if(!p||p.hero!==4||!(dt>0))return
  const S=ax2S
@@ -26,7 +28,7 @@ function ax2Step(dt){
 }
 // "Still" for the guqin's faster play, Still Water and the unions' plucking: 0.5s still, or Quiet Mind lingering.
 const ax2Still=()=>ax2S.still>=.5||artRun.calm>0
-function ax2Init(){ax2S.on=false;ax2S.dashT=-9}
+function ax2Init(){ax2S.on=false;ax2S.dashT=-9;ax2S.stormBlockT=-9;ax2S.blockR=0}
 function ax2Dash(){ax2S.dashT=time}
 
 // ---- Shared hit helpers (module state instead of per-call closures) ----
@@ -106,10 +108,12 @@ function ax2Chord(w,lv,dt,awake){
  })
 }
 
-// ---- Dome of Silence: grows while she stands, shatters outward when she moves ----
-// State {r,R,x,y,k,n}: r = growth 0..1, R = radius, k = dome tick timer, n = shatters (Mountain Echo).
+// ---- Dome of Silence: grows while she stands, shatters outward when she moves or an overhead strike smashes it ----
+// State {r,R,x,y,k,n,brk}: r = growth 0..1, R = radius, k = dome tick timer, n = shatters (Mountain Echo),
+// brk = brief recovery pause after an overhead storm smashes the dome.
 function ax2Hush(w,lv,dt,awake){
- if(w.r===undefined){w.r=0;w.R=0;w.k=0;w.n=0;w.x=p.x;w.y=p.y}
+ if(w.r===undefined){w.r=0;w.R=0;w.k=0;w.n=0;w.brk=0;w.x=p.x;w.y=p.y}
+ if(w.brk>0){w.brk=Math.max(0,w.brk-dt);w.r=0;w.R=0;return}
  // Silence Before Thunder: for 0.3s after Wind Step movement is ignored (the dome follows her through the step).
  const moving=ax2S.moving&&!(awake&&time-ax2S.dashT<.3)
  if(moving){if(w.r>0)ax2HushBreak(w,lv,awake);w.r=0;w.R=0;return}
@@ -119,18 +123,94 @@ function ax2Hush(w,lv,dt,awake){
  if((w.k-=dt)<=0){w.k=.5;ax2Dome(w.x,w.y,w.R,artBase('hush')*.2*ax2M(lv)*(awake?1.6:1),'hush',.6)}
  ax2Dissolve(w,w.x,w.y,w.R*.95,dt)
 }
-function ax2HushBreak(w,lv,awake){
+function ax2HushBreak(w,lv,awake,smashed,hit){
  const r=w.r,x=w.x,y=w.y,R=w.R
- if(r<.3){artVfx({look:'hushbreak',x,y,r:R,weak:true,life:.3});return}
+ if(r<.3){
+  artVfx({look:'hushbreak',x,y,r:smashed?R*1.2:R,weak:!smashed,smashed:!!smashed,ix:hit?hit.x:x,iy:hit?hit.y:y,ih:hit?hit.h:Math.max(24,R*ax2DomeH),noWaves:true,life:smashed?.4:.3,spin:Math.random()*artTau})
+  if(smashed)w.fire=true
+  return
+ }
  const M=ax2M(lv),D=artBase('hush')
  ax2Blast(x,y,R*1.2,D*(.3+2.2*r*r)*M*(1+.1*p.count),'hush',40+90*r,lv>=4&&r>=1?.8:0)
- artVfx({look:'hushbreak',x,y,r:R*1.2,life:.45,spin:Math.random()*artTau})
+ artVfx({look:'hushbreak',x,y,r:R*1.2,life:.45,spin:Math.random()*artTau,smashed:!!smashed,ix:hit?hit.x:x,iy:hit?hit.y:y,ih:hit?hit.h:Math.max(24,R*ax2DomeH)})
  w.fire=true
  const echo=p.hero===4&&p.stars>=3&&++w.n%4===0
  if(!awake)return
  const n=8+p.count,turn=Math.random()*artTau
  for(let i=0;i<n;i++)artShoot({x,y,a:turn+i*artTau/n,v:400,life:echo?1.5:.7,r:16,grow:80,dmg:D*M,src:'hush',pierce:Infinity,
   look:'wave',out:.55,backMul:.6,steer:echo?artWaveEcho:artWaveGrow,onHit:artWavePush})
+}
+// Falling mortar blasts (fire mortars, water bombs, icefalls, arrow volleys) physically intersect Su Wanqing's 3D
+// Dome of Silence or Hall of Echoes canopy in mid-air, shattering the dome at the impact point before the mortar can
+// reach the ground. Other mortars from the same volley hitting the dome footprint within 0.25s are caught together.
+function ax2InterceptMortar(h,prevLife){
+ if(!artRun||!artRun.ws||!p||typeof runStormPos!=='function')return false
+ const ws=artRun.ws
+ const echo=p.fused?.echo&&ws.echo&&ws.echo.r>0?ws.echo:null
+ const hush=!echo&&p.weapons?.hush&&ws.hush&&ws.hush.r>0?ws.hush:null
+ const w=echo||hush
+ const grace=!w&&time-ax2S.stormBlockT<.25&&ax2S.blockR>0
+ if(!w&&!grace)return false
+ const cx=w?w.x:ax2S.blockX,cy=w?w.y:ax2S.blockY
+ const R=w?w.R:ax2S.blockR,H=w?Math.max(24,R*ax2DomeH):ax2S.blockH
+ const reach=R+320
+ if(Math.abs(h.x-cx)>reach||Math.abs(h.y-cy)>reach)return false
+ const max=h.max||1.35
+ const u0=Math.max(0,Math.min(1,1-prevLife/max)),u1=Math.max(0,Math.min(1,1-h.life/max))
+ const rLim=R+14,hLim=H+12
+ let hit=false
+ for(let s=1;s<=8;s++){
+  const u=u0+(u1-u0)*(s/8)
+  runStormPos(h,ax2MP,u)
+  const dx=(ax2MP.x-cx)/rLim,dy=(ax2MP.y-cy)/rLim,dh=ax2MP.h/hLim
+  if(dx*dx+dy*dy+dh*dh<=1){hit=true;break}
+ }
+ if(!hit)return false
+ const ix=ax2MP.x,iy=ax2MP.y,ih=Math.max(10,ax2MP.h)
+ if(w){
+  ax2S.stormBlockT=time;ax2S.blockX=cx;ax2S.blockY=cy;ax2S.blockR=R;ax2S.blockH=H
+  const pt={x:ix,y:iy,h:ih}
+  if(echo){
+   ax2EchoBreak(w,artHeroD(),true,pt)
+   w.r=0;w.R=0;w.mv=0;w.brk=1.2
+  }else{
+   ax2HushBreak(w,p.weapons.hush,!!p.awake.hush,true,pt)
+   w.r=0;w.R=0;w.brk=1.2
+  }
+  if(typeof runShake==='function')runShake(.18)
+ }
+ artVfx({look:'mortarcatch',x:ix,y:iy,h:ih,lookKind:h.look||'fire',r:Math.max(34,(h.r||72)*.68),life:.42,spin:Math.random()*artTau})
+ if(typeof gameEmit==='function')gameEmit('hazard','stormCatch',h)
+ return true
+}
+// Ground-shockwave fallback: if a mortar lands just outside a tiny dome and its blast radius still clips the hero
+// inside her dome (or during the 0.25s volley-absorption window), the dome absorbs the blast instead of hurting her.
+function ax2CatchStorm(h){
+ if(!artRun||!artRun.ws||!p)return false
+ if(time-ax2S.stormBlockT<.25){
+  if(h)artVfx({look:'mortarcatch',x:h.x,y:h.y,h:24,lookKind:h.look||'fire',r:Math.max(30,(h.r||72)*.55),life:.36,spin:Math.random()*artTau})
+  return true
+ }
+ const ws=artRun.ws
+ const echo=p.fused?.echo&&ws.echo&&ws.echo.r>0?ws.echo:null
+ const hush=!echo&&p.weapons?.hush&&ws.hush&&ws.hush.r>0?ws.hush:null
+ const w=echo||hush
+ if(!w)return false
+ const dx=p.x-w.x,dy=p.y-w.y,lim=w.R+16
+ if(dx*dx+dy*dy>lim*lim)return false
+ const H=Math.max(24,w.R*ax2DomeH)
+ ax2S.stormBlockT=time;ax2S.blockX=w.x;ax2S.blockY=w.y;ax2S.blockR=w.R;ax2S.blockH=H
+ if(echo){
+  ax2EchoBreak(w,artHeroD(),true)
+  w.r=0;w.R=0;w.mv=0;w.brk=1.2
+ }else{
+  ax2HushBreak(w,p.weapons.hush,!!p.awake.hush,true)
+  w.r=0;w.R=0;w.brk=1.2
+ }
+ if(h)artVfx({look:'mortarcatch',x:h.x,y:h.y,h:Math.max(24,H*.6),lookKind:h.look||'fire',r:Math.max(32,(h.r||72)*.6),life:.38,spin:Math.random()*artTau})
+ if(typeof runShake==='function')runShake(.18)
+ if(typeof gameEmit==='function')gameEmit('hazard','stormCatch',h)
+ return true
 }
 
 // ---- High Mountain, Flowing Water (guqin + chord) ----
@@ -167,15 +247,16 @@ function ax2DuetBurst(w,H){
 // ---- Hall of Echoes (guqin + hush) ----
 // State {r,R,x,y,n,k,mv}: dome growth/radius/centre, plucks (Mountain Echo), dome tick, seconds of real walking.
 function ax2Echo(w,dt){
- if(w.r===undefined){w.r=0;w.R=0;w.k=0;w.n=0;w.mv=0;w.x=p.x;w.y=p.y}
+ if(w.r===undefined){w.r=0;w.R=0;w.k=0;w.n=0;w.mv=0;w.brk=0;w.x=p.x;w.y=p.y}
  const H=artHeroD(),calm=artRun.calm>0
  // Short steps and Wind Step carry the dome along; walking on for more than 0.35s shatters it.
  if(!ax2S.moving)w.mv=0
  else if(!calm&&time-ax2S.dashT>=.3)w.mv+=dt
  w.x=p.x;w.y=p.y
- if(w.mv>.35){if(w.r>0)ax2EchoBreak(w,H);w.r=0}
+ if(w.brk>0){w.brk=Math.max(0,w.brk-dt);w.r=0;w.mv=0}
+ else if(w.mv>.35){if(w.r>0)ax2EchoBreak(w,H);w.r=0}
  else if(!ax2S.moving||calm)w.r=Math.min(1,w.r+dt/1.6)
- w.R=(110+110*w.r)*p.area
+ w.R=w.r>0?(110+110*w.r)*p.area:0
  if(w.r>0){
   if((w.k-=dt)<=0){w.k=.5;ax2Dome(w.x,w.y,w.R,H*.8,'echo',.8)}
   ax2Dissolve(w,w.x,w.y,w.R,dt)
@@ -189,10 +270,15 @@ function ax2Echo(w,dt){
  artVolley(p,artAngleTo(p,target),2+p.count,.35,{v:400,life:.8,r:16,grow:80,dmg:H*1.9,pierce:Infinity,look:'wave',
   onHit:artWavePush,steer:ax2Rebound,bn:0,bmax,src:'echo'})
 }
-function ax2EchoBreak(w,H){
- if(w.r<.5){artVfx({look:'hushbreak',x:w.x,y:w.y,r:w.R,weak:true,big:true,life:.3});return}
+function ax2EchoBreak(w,H,smashed,hit){
+ const ix=hit?hit.x:w.x,iy=hit?hit.y:w.y,ih=hit?hit.h:Math.max(24,w.R*ax2DomeH)
+ if(w.r<.5){
+  artVfx({look:'hushbreak',x:w.x,y:w.y,r:smashed?w.R*1.2:w.R,weak:!smashed,big:true,smashed:!!smashed,ix,iy,ih,life:smashed?.45:.3,spin:Math.random()*artTau})
+  if(smashed)w.fire=true
+  return
+ }
  ax2Blast(w.x,w.y,w.R*1.3,H*5*w.r,'echo',120,.6)
- artVfx({look:'hushbreak',x:w.x,y:w.y,r:w.R*1.3,big:true,life:.55,spin:Math.random()*artTau})
+ artVfx({look:'hushbreak',x:w.x,y:w.y,r:w.R*1.3,big:true,smashed:!!smashed,ix,iy,ih,life:.55,spin:Math.random()*artTau})
  for(const s of artRun.shots)if(s.src==='echo')s.bn=99
  w.fire=true
 }
@@ -279,12 +365,31 @@ const ax2Fx={
    c.moveTo(f.x+Math.cos(b-w)*r,f.y+Math.sin(b-w)*r);c.lineTo(x+ox,y+oy);c.lineTo(f.x+Math.cos(b+w)*r,f.y+Math.sin(b+w)*r);c.lineTo(x-ox*.4,y-oy*.4);c.closePath()
   }
   c.fill();c.stroke()
+  if(f.smashed){
+   c.globalAlpha=.85*k;artRing(f.x,f.y,f.r*(.15+.55*t),'#ffffff',3.5*k+1)
+   c.globalAlpha=.35*k;artDisc(f.x,f.y,f.r*(.28*(1-t)+.08),'#eef5ff')
+  }
  },
  // An arrow dissolving in the dome: a small white puff.
  hushpop(f,k){
   const r=5+14*(1-k)
   c.globalAlpha=k;artRing(f.x,f.y,r,'#ffffff',1.5)
   c.globalAlpha=.5*k;artDisc(f.x,f.y,r*.5,'#cfe0f5')
+ },
+ // A falling mortar caught mid-air by the dome canopy: expanding deflection ring + scattered sparks.
+ mortarcatch(f,k){
+  const t=1-k,sy=f.y-(f.h||40)*.72,R=(f.r||48)*(.35+.85*t)
+  const col=f.lookKind==='spout'?'#8ee6ff':f.lookKind==='ice'?'#d8f0ff':f.lookKind==='arrows'?'#e6c07b':'#ff8a42'
+  c.globalAlpha=.85*k;artRing(f.x,sy,R,'#ffffff',3*k+1)
+  c.globalAlpha=.55*k;artRing(f.x,sy,R*.78,col,2.5*k+1)
+  c.globalAlpha=.3*k;artDisc(f.x,sy,R*.4*(1-t)+8,'#eef5ff')
+  const sp=f.spin||0
+  c.strokeStyle=col;c.lineWidth=2;c.globalAlpha=.85*k;c.beginPath()
+  for(let i=0;i<8;i++){
+   const a=sp+i*artTau/8,r1=R*.35,r2=R*(.7+.45*t)
+   c.moveTo(f.x+Math.cos(a)*r1,sy+Math.sin(a)*r1);c.lineTo(f.x+Math.cos(a)*r2,sy+Math.sin(a)*r2)
+  }
+  c.stroke()
  },
  // A wave rebounds off the echo dome: its rim flashes there.
  echoflash(f,k){
@@ -301,8 +406,8 @@ if(typeof artX!=='undefined'&&typeof arts!=='undefined'){
   {name:'High Mountain',desc:'A full chord keeps sounding where it was struck: four fading echoes roll out after it.',needs:'giant'},
   {hero:4,unlock:{level:3},snd:'string'})
  arts.hush=artWeapon('hush','Dome of Silence','寂','#cfe0f5',
-  'Stand still to raise a dome of silence that slows foes and dissolves arrows; it shatters outward when you move.',
-  ['Stand still to raise a dome of silence (full in 3s): it slows foes and dissolves arrows, and shatters outward when you move',
+  'Stand still to raise a dome of silence that slows foes and dissolves arrows; moving or an overhead strike shatters it.',
+  ['Stand still to raise a dome of silence (full in 3s): slows foes, dissolves arrows, and blocks overhead strikes by shattering',
    '+25% damage','The dome grows 20% faster and 15% wider','A full dome stuns for 0.8s when it shatters','+25% damage'],
   {name:'Silence Before Thunder',desc:'Wind Step no longer breaks the dome, and the shattering dome hurls eight sound waves outward.',needs:'calm'},
   {hero:4,unlock:{stars:2},snd:'wind'})
@@ -313,7 +418,7 @@ if(typeof artX!=='undefined'&&typeof arts!=='undefined'){
  fusions.push({id:'duet',name:'High Mountain, Flowing Water',glyph:'韵',color:'#a8ccff',needs:['guqin','chord'],hero:4,
   unlock:{level:10},snd:'string',desc:'Notes gather around you as you walk and all fly when you stop; standing still, every third note is a ring.'})
  fusions.push({id:'echo',name:'Hall of Echoes',glyph:'堂',color:'#e0ecff',needs:['guqin','hush'],hero:4,
-  unlock:{stars:4},snd:'string',desc:'A dome that never falls silent: your sound waves rebound inside it again and again.'})
+  unlock:{stars:4},snd:'string',desc:'A dome that never falls silent: your sound waves rebound inside it, and overhead strikes smash the dome instead of you.'})
  artKits.chord=ax2Chord
  artKits.hush=ax2Hush
  artPassiveFx.calm=()=>{}
