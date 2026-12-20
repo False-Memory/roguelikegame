@@ -430,7 +430,7 @@ static func _waltz(f: Fight, h: FightHero, w: WeaponState) -> void:
 			for e: Foe in Arms.within(f, par.x, par.y, big):
 				if not Arms.cooled(f, e, "waltz", cd):
 					continue
-				Arms.hit(f, h, e, rain, "waltz", 0, false)
+				Arms.hit(f, h, e, rain, "waltz", 0, false, true)
 				if e.hp > 0.0:
 					e.statuses.afflict("slow", slow)
 	# The petal exchange on the beat, the direction alternating.

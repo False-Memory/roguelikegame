@@ -155,7 +155,7 @@ static func _blast(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: fl
 # A dome's tick: damage over time and a slow on every foe inside (ax2Dome).
 static func _dome(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: float, source: String, slow: float) -> void:
 	for e: Foe in Arms.within(f, x, y, r):
-		Arms.hit(f, h, e, dmg, source, 0, false)
+		Arms.hit(f, h, e, dmg, source, 0, false, true)
 		if e.hp > 0.0:
 			e.statuses.afflict("slow", slow)
 

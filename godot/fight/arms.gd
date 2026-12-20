@@ -540,7 +540,7 @@ static func _step_zone(f: Fight, z: Attack) -> void:
 	for e: Foe in within(f, z.x, z.y, z.r):
 		if not cooled(f, e, z.look, z.every * _sh(f, "zone_cd")):
 			continue
-		hit(f, h, e, z.dmg, z.source, 0, false)
+		hit(f, h, e, z.dmg, z.source, 0, false, true)
 		if z.burn > 0.0 and e.hp > 0.0:
 			Afflict.ignite(f, h, e, z.burn, _sh(f, "burn_secs"), z.source, z.spread)
 		if z.slow > 0.0 and e.hp > 0.0:
