@@ -1,0 +1,223 @@
+extends PortTest
+## The account rules (godot/account/) against the JavaScript game itself. tests/godot/expect/account.cjs writes into
+## gen/ every save fixture of tests/saves/fix/ (and a few odd saves), metaRestore's text of each, and the numbers the
+## JavaScript game computes on it (buildHero, power, itemStats, gearTotals, the Meridian Chart, progress). This file
+## cleans every save, compares text and numbers, and writes its cleaned text to gen/got/ for Node to compare again.
+
+const GEN: String = "res://tests/account/gen/"
+
+
+func _text(path: String) -> String:
+	return FileAccess.get_file_as_string(GEN + path)
+
+
+func _names() -> Array:
+	var parsed: JsJson.Parsed = JsJson.parse(_text("list.json"))
+	ok(parsed.ok and parsed.value is Array, "gen/list.json reads")
+	return parsed.value if parsed.value is Array else []
+
+
+## Numbers as "h:" + their 64 bits (whole numbers too), the lists as plain arrays: the shape account.cjs writes.
+func _hexed(v: Variant) -> Variant:
+	if v is float:
+		var x: float = v
+		return "h:" + bits_hex(x)
+	if v is int:
+		var i: int = v
+		return "h:" + bits_hex(float(i))
+	if v is PackedStringArray:
+		var out: Array = []
+		for s: String in v:
+			out.append(s)
+		return out
+	if v is Array:
+		var out: Array = []
+		for x: Variant in v:
+			out.append(_hexed(x))
+		return out
+	if v is Dictionary:
+		var d: Dictionary = v
+		var out: Dictionary = {}
+		for k: Variant in d:
+			out[k] = _hexed(d[k])
+		return out
+	return v
+
+
+func _units(acc: Dictionary, newer: bool) -> Dictionary:
+	var c: AccountContent = AccountContent.shared()
+	var stages: Array = []
+	for i: int in c.stages.size():
+		stages.append(AccountProgress.stage_unlocked(acc, i))
+	var unlocked: Array = []
+	for i: int in c.heroes.size():
+		unlocked.append(AccountProgress.is_unlocked(acc, i))
+	var caps: Array = []
+	var needs: Array = []
+	var costs: Array = []
+	for h: Variant in acc["heroes"]:
+		var hd: Dictionary = h
+		caps.append(AccountProgress.level_cap(hd))
+		needs.append(AccountProgress.xp_need(AccountNum.f(hd["level"])))
+		var stars: float = AccountNum.f(hd["stars"])
+		costs.append(AccountProgress.star_cost(stars) if stars < 5 else null)
+	var learned: Array = []
+	for id: String in ["iron", "lotus", "knives", "palm", "eye", "shield"]:
+		learned.append(AccountProgress.learned(acc, id))
+	var items: Array = []
+	for it: Dictionary in acc["bag"]:
+		items.append(AccountGear.item_stats(it))
+	var states: Array = []
+	for id: String in c.chart_nodes:
+		states.append(MeridianChart.state(acc, id))
+	var heroes: Array = []
+	for i: int in c.heroes.size():
+		var p: Dictionary = HeroBuild.build(acc, i)
+		p["power"] = HeroBuild.power(p)
+		heroes.append(p)
+	return {"rank": AccountProgress.rank_index(acc), "stages": stages, "unlocked": unlocked, "levelCap": caps,
+		"xpNeed": needs, "starCost": costs, "learned": learned, "items": items, "gear": AccountGear.totals(acc),
+		"tree": MeridianChart.totals(acc), "spent": MeridianChart.spent(acc), "states": states, "heroes": heroes,
+		"newer": newer}
+
+
+func _store(path: String, text: String) -> void:
+	var f: FileAccess = FileAccess.open(GEN + path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+## Every save: the cleaned text equals metaRestore's, cleaning the clean account again changes nothing, the text
+## read is left as it was, and every number the rules give on the account equals the JavaScript game's.
+func test_a_every_save() -> void:
+	var names: Array = _names()
+	var cleaner: SaveClean = SaveClean.new()
+	for n: Variant in names:
+		var name: String = n
+		var text: String = _text("in/" + name + ".json")
+		var before: String = text
+		var r: SaveClean.Read = cleaner.read(text)
+		var got: String = JsJson.write(r.account)
+		_store("got/" + name + ".json", got)
+		eq(got, _text("want/" + name + ".json"), name + ": cleaned text")
+		var want_tree: JsJson.Parsed = JsJson.parse(_text("want/" + name + ".json"))
+		var want_value: Variant = want_tree.value
+		var same_tree: bool = want_tree.ok and want_value is Dictionary and r.account == want_value
+		ok(same_tree, name + ": cleaned tree")
+		eq(text, before, name + ": the text read is unchanged")
+		var reread: Dictionary = JsJson.parse(got).value
+		var again: Dictionary = cleaner.restore(reread)
+		eq(JsJson.write(again), got, name + ": cleaning twice changes nothing")
+		var units: String = JsJson.write(_hexed(_units(r.account, r.status == "newer")))
+		var want_units: String = _text("want/" + name + ".units.json")
+		if units != want_units:
+			var at: int = 0
+			while at < units.length() and at < want_units.length() and units[at] == want_units[at]:
+				at += 1
+			ok(false, "%s: numbers differ from the JavaScript game near ...%s... (expected ...%s...)" % [name,
+				units.substr(maxi(0, at - 120), 200), want_units.substr(maxi(0, at - 120), 200)])
+		else:
+			ok(true, name + ": numbers")
+	check("saves", str(names.size()))
+
+
+## A save from a newer version is read as "newer", and nothing of the stored text changes.
+func test_b_newer_refused() -> void:
+	var cleaner: SaveClean = SaveClean.new()
+	for name: String in ["future", "today-future"]:
+		var text: String = _text("in/" + name + ".json")
+		var r: SaveClean.Read = cleaner.read(text)
+		eq(r.status, "newer", name + ": read as newer")
+		ok(r.version > AccountContent.shared().meta_v, name + ": version above this code's")
+	eq(cleaner.read("").status, "fresh", "no text: fresh")
+	eq(cleaner.read("[1]").status, "unreadable", "a list: unreadable")
+	eq(cleaner.read("{").status, "unreadable", "broken text: unreadable")
+	eq(cleaner.read("{\"v\":0}").status, "ok", "an older save: ok")
+	eq(cleaner.read("{\"v\":1}").status, "ok", "a save of this version: ok")
+	eq(cleaner.read("{\"v\":2}").status, "newer", "a save one version on: newer")
+
+
+## The numbers docs/port/inventory/account.md section K measured.
+func test_c_section_k_numbers() -> void:
+	var cleaner: SaveClean = SaveClean.new()
+	var fresh: Dictionary = cleaner.read(_text("in/empty.json")).account
+	var p: Dictionary = HeroBuild.build(fresh, 0)
+	check("fresh_max", bits_hex(AccountNum.f(p["max"])))
+	check("fresh_damage", bits_hex(AccountNum.f(p["damage"])))
+	check("fresh_speed", bits_hex(AccountNum.f(p["speed"])))
+	check("fresh_dash_cd", bits_hex(AccountNum.f(p["dashCd"])))
+	for i: int in 7:
+		check("fresh_power_%d" % i, bits_hex(HeroBuild.power(HeroBuild.build(fresh, i))))
+	var now: Dictionary = cleaner.read(_text("in/now.json")).account
+	var q: Dictionary = HeroBuild.build(now, 0)
+	check("now_dmg_mul", bits_hex(AccountNum.f(q["dmgMul"])))
+	check("now_max", bits_hex(AccountNum.f(q["max"])))
+	var bag: Array = now["bag"]
+	var first: Dictionary = bag[0]
+	var st: Dictionary = AccountGear.item_stats(first)
+	for k: String in ["dmg", "pickup", "crit", "dash"]:
+		check("now_item0_" + k, bits_hex(AccountNum.f(st[k])))
+	eq(", ".join(PackedStringArray(st.keys())), "dmg, pickup, crit, dash", "itemStats keys in order")
+
+
+## fixed2 (+x.toFixed(2)) on 10,000 numbers against the JavaScript engine.
+func test_d_fixed2() -> void:
+	var parsed: JsJson.Parsed = JsJson.parse(_text("fixed2.json"))
+	var rows: Array = parsed.value
+	var bad: int = 0
+	for row: Variant in rows:
+		var r: Array = row
+		var x_hex: String = r[0]
+		var want: String = r[1]
+		var x: float = float_of_hex(x_hex)
+		var got: String = bits_hex(AccountNum.fixed2(x))
+		if got != want and bad < 5:
+			bad += 1
+			ok(false, "fixed2 of %s gives %s, expected %s" % [r[0], got, r[1]])
+	ok(bad == 0, "fixed2 on every number")
+	check("fixed2", str(rows.size()))
+
+
+## The fight's stat changes from a built hero: every stat the fight knows, set to the built value.
+func test_e_fight_mods() -> void:
+	var fresh: Dictionary = SaveClean.new().fresh()
+	var mods: Array = HeroBuild.fight_mods(HeroBuild.build(fresh, 0))
+	var seen: Dictionary = {}
+	for m: Variant in mods:
+		var row: Array = m
+		seen[row[0]] = row[2]
+	eq(seen.get("max"), 100.0, "max")
+	eq(seen.get("dash_cd"), HeroBuild.build(fresh, 0)["dashCd"], "dash_cd")
+	ok(seen.has("start_level") and seen.has("ward_cd") and seen.has("dmg_mul"), "names the fight uses")
+
+
+## What the fight does with the account's foe health (enemyHp) and starting arts (startWith): every foe and the
+## master get the factor before the master's raise toward the heroes' damage, and the starting arts are held at once.
+func test_g_fight_takes_enemy_hp_and_start_with() -> void:
+	var plain: Fight = Fight.new(7, 0, 0, [], [], 0, 1)
+	var wager: Fight = Fight.new(7, 0, 0, [["enemy_hp", "=", 1.25]], [], 0, 1, PackedStringArray(["bell"]))
+	var a: Foe = plain.spawn("bandit", false, 0.0)
+	var b: Foe = wager.spawn("bandit", false, 0.0)
+	eq(a.hp, 13.0, "a bandit's health at the start")
+	eq(b.hp, 17.0, "times enemyHp, rounded up as the JavaScript game does (13 x 1.25 = 16.25)")
+	var ma: Foe = plain.spawn("master", false, 0.0)
+	var mb: Foe = wager.spawn("master", false, 0.0)
+	eq(mb.hp, ma.hp * 1.25, "the master's health times enemyHp")
+	eq(wager.heroes[0].armory.weapons.get("bell", 0), 1, "the Jade Bell held from the start")
+	eq(plain.heroes[0].armory.weapons.has("bell"), false, "no bell without startWith")
+	var rank5: Dictionary = SaveClean.new().fresh()
+	rank5["fame"] = 260000
+	var built: Dictionary = HeroBuild.build(rank5, 0)
+	var sw: PackedStringArray = built["startWith"]
+	eq(sw.has("bell"), true, "rank 5 starts with the bell")
+
+
+## The test build's account (TestAccount.load_account): a save named on the command line is read and cleaned, the
+## file left as it was; without one the account is fresh.
+func test_f_test_build_account() -> void:
+	var path: String = ProjectSettings.globalize_path(GEN + "in/now.json")
+	var before: String = FileAccess.get_file_as_string(path)
+	var acc: Dictionary = TestAccount.load_account(PackedStringArray(["--smoke", "--account=" + path]))
+	eq(JsJson.write(acc), _text("want/now.json"), "the named save, cleaned")
+	eq(FileAccess.get_file_as_string(path), before, "the save file is unchanged")
+	eq(JsJson.write(TestAccount.load_account(PackedStringArray())), JsJson.write(SaveClean.new().fresh()), "no save: fresh")

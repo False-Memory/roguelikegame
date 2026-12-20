@@ -1,0 +1,436 @@
+class_name SaveClean
+extends RefCounted
+## Turns a parsed save of any version into a clean account: meta.js metaUp (with metaSteps), metaRestore and its
+## helpers (metaHero, metaItem, metaBag, metaDaily, metaCounts, metaRankRefund), then the cleaners of the features
+## that own a saved field, in the JavaScript game's order: arsenal (arts.js), renown (ranks.js), vows (vows.js),
+## ascent (ascent.js) and sav (saves.js). The aim is exact equality with the JavaScript game, key order included
+## (JsJson.write then gives the same text): fields of the save come first in the save's order, the missing ones
+## after them in the order the JavaScript code adds them; unknown fields pass through untouched; the version is
+## never lowered. Nothing here reads or writes a file.
+
+## What reading a save's text gave (meta.js metaLoad without the storage): status is "fresh" (no text), "unreadable"
+## (not a JSON object: the JavaScript game sets the text aside and starts a fresh account), "ok", or "newer" (the
+## save's version is above this code's: the account is played but must never be written over the stored text).
+class Read:
+	extends RefCounted
+	var status: String = ""
+	var version: float = 0.0
+	var account: Dictionary = {}
+
+
+var c: AccountContent
+
+
+func _init(content: AccountContent = null) -> void:
+	c = content if content != null else AccountContent.shared()
+
+
+func read(text: String) -> Read:
+	var r: Read = Read.new()
+	if text == "":
+		r.status = "fresh"
+		r.account = fresh()
+		return r
+	var parsed: JsJson.Parsed = JsJson.parse(text)
+	if not parsed.ok or not (parsed.value is Dictionary):
+		r.status = "unreadable"
+		r.account = fresh()
+		return r
+	var old: Dictionary = parsed.value
+	r.version = version_of(old)
+	r.status = "newer" if r.version > c.meta_v else "ok"
+	r.account = restore(old)
+	return r
+
+
+## meta.js metaVer: a whole number >= 0, else 0.
+static func version_of(o: Variant) -> float:
+	var v: Variant = AccountNum.at(o, "v")
+	if v is float:
+		var x: float = v
+		if not is_inf(x) and not is_nan(x) and JsNum.math_floor(x) == x and x >= 0.0:
+			return x
+	return 0.0
+
+
+## meta.js metaFresh: a new account (with every feature's field).
+func fresh() -> Dictionary:
+	var zero: float = 0.0
+	var one: float = 1.0
+	var hs: Array = []
+	for i: int in c.heroes.size():
+		hs.append({"level": one, "xp": zero, "stars": one, "shards": zero, "recruited": false})
+	var equip: Dictionary = {}
+	for s: String in c.slot_ids:
+		equip[s] = zero
+	var peril: Array = []
+	for i: int in c.stages.size():
+		peril.append(zero)
+	var a: Dictionary = {"v": c.meta_v, "jade": zero, "best": zero, "fame": zero, "wins": zero, "stones": zero,
+		"heroes": hs, "bag": [], "equip": equip, "pages": {}, "nextId": one, "peril": peril, "daily": null,
+		"totals": _fresh_totals(), "tree": [], "seen": {}, "refund": zero, "arsenal": {"v": one, "keep": [], "fresh": []}}
+	_clean_exts(a)
+	return a
+
+
+func _fresh_totals() -> Dictionary:
+	var zero: float = 0.0
+	return {"runs": zero, "kills": zero, "elites": zero, "items": zero, "bosses": zero}
+
+
+## meta.js metaUp: a shallow copy with v first, the upgrade steps run, v set (never lowered).
+func upgrade(old: Dictionary) -> Dictionary:
+	var o: Dictionary = {"v": 0.0}
+	for k: Variant in old:
+		o[k] = old[k]
+	var n: float = version_of(o)
+	while n < c.meta_v:
+		_step(int(n), o)
+		n += 1.0
+	o["v"] = JsNum.math_max(c.meta_v, version_of(old))
+	return o
+
+
+## metaSteps[n]: frozen once shipped, like the JavaScript ones.
+func _step(n: int, o: Dictionary) -> void:
+	match n:
+		0:
+			# 0->1: arts a pre-wave-8 save already had stay unlocked for good.
+			var ars: Variant = o.get("arsenal", null)
+			if not (AccountNum.at(ars, "keep") is Array):
+				var fr: Variant = AccountNum.at(ars, "fresh")
+				o["arsenal"] = {"v": 1.0, "keep": c.keep_arts.duplicate(), "fresh": fr if fr is Array else []}
+		_:
+			push_error("SaveClean: no upgrade step %d" % n)
+
+
+## meta.js metaRestore: any parsed save -> a clean account. old is not changed; fields this code does not know are
+## the same values as in old (shared, as Object.assign shares them).
+func restore(old_in: Dictionary) -> Dictionary:
+	var old: Dictionary = upgrade(old_in)
+	var fr: Dictionary = fresh()
+	var a: Dictionary = old.duplicate()
+	var bag: Array = []
+	var next: float = _bag(old.get("bag", null), old.get("nextId", null), bag)
+	for k: String in ["jade", "best", "fame", "wins", "stones"]:
+		a[k] = AccountNum.meta_int(old.get(k, null))
+	var old_heroes: Array = []
+	if old.get("heroes", null) is Array:
+		old_heroes = old["heroes"]
+	var hs: Array = []
+	var fresh_heroes: Array = fr["heroes"]
+	for i: int in fresh_heroes.size():
+		hs.append(hero(AccountNum.item(old_heroes, i)))
+	for i: int in range(fresh_heroes.size(), old_heroes.size()):
+		hs.append(hero(old_heroes[i]))
+	a["heroes"] = hs
+	a["bag"] = bag
+	a["nextId"] = next
+	var old_equip: Variant = old.get("equip", null)
+	var equip: Dictionary = {}
+	for s: String in c.slot_ids:
+		var want: Variant = AccountNum.at(old_equip, s)
+		var found: bool = false
+		for it: Dictionary in bag:
+			if it["slot"] == s and AccountNum.same(it["id"], want):
+				found = true
+				break
+		equip[s] = want if found else 0.0
+	a["equip"] = equip
+	a["pages"] = counts(old.get("pages", null))
+	var peril: Array = []
+	var old_peril: Variant = old.get("peril", null)
+	var fresh_peril: Array = fr["peril"]
+	for i: int in fresh_peril.size():
+		peril.append(AccountNum.meta_int(AccountNum.at(old_peril, str(i)), 0.0, 0.0, AccountContent.num(c.clean, "peril_max")))
+	a["peril"] = peril
+	a["daily"] = daily(old.get("daily", null))
+	var totals: Dictionary = fr["totals"]
+	var extra: Dictionary = counts(old.get("totals", null))
+	for k: Variant in extra:
+		totals[k] = extra[k]
+	a["totals"] = totals
+	var tree: Array = []
+	var seen_ids: Dictionary = {}
+	if old.get("tree", null) is Array:
+		var old_tree: Array = old["tree"]
+		for id: Variant in old_tree:
+			if id is String and not seen_ids.has(id):
+				seen_ids[id] = true
+				tree.append(id)
+	a["tree"] = tree
+	var seen: Dictionary = {}
+	var old_seen: Dictionary = AccountNum.meta_obj(old.get("seen", null))
+	for k: Variant in old_seen:
+		if AccountNum.truthy(old_seen[k]):
+			seen[k] = true
+	a["seen"] = seen
+	var refund: float = 0.0
+	if old.get("ranks", null) is Array:
+		var ranks: Array = old["ranks"]
+		refund = rank_refund(ranks)
+	a.erase("ranks")
+	a["jade"] = AccountNum.f(a["jade"]) + refund
+	a["refund"] = AccountNum.meta_int(old.get("refund", null)) + refund
+	a["v"] = old["v"]
+	_clean_exts(a)
+	return a
+
+
+## meta.js metaHero
+func hero(raw: Variant) -> Dictionary:
+	var o: Dictionary = AccountNum.meta_obj(raw)
+	var cl: Dictionary = c.clean
+	var stars: float = AccountNum.meta_int(o.get("stars", null), AccountContent.num(cl, "stars_min"),
+			AccountContent.num(cl, "stars_min"), AccountContent.num(cl, "stars_max"))
+	var h: Dictionary = o.duplicate()
+	h["level"] = AccountNum.meta_int(o.get("level", null), 1.0, 1.0, stars * AccountContent.num(cl, "level_per_star"))
+	h["xp"] = AccountNum.meta_int(o.get("xp", null))
+	h["stars"] = stars
+	h["shards"] = AccountNum.meta_int(o.get("shards", null))
+	h["recruited"] = AccountNum.truthy(o.get("recruited", null))
+	return h
+
+
+## meta.js metaItem: a clean item, or null when its slot is unknown.
+func item(raw: Variant) -> Variant:
+	var o: Dictionary = AccountNum.meta_obj(raw)
+	var slot_v: Variant = o.get("slot", null)
+	if not (slot_v is String) or not c.slot_by_id.has(slot_v):
+		return null
+	var slot: Dictionary = c.slot_by_id[slot_v]
+	var cl: Dictionary = c.clean
+	var affixes: Array = []
+	if o.get("affixes", null) is Array:
+		var list: Array = o["affixes"]
+		for e: Variant in list:
+			if not (e is Array):
+				continue
+			var a: Array = e
+			var key: Variant = AccountNum.item(a, 0)
+			var k: String = AccountNum.prop_key(key)
+			if not c.stats.has(k):
+				continue
+			var st: Dictionary = c.stats[k]
+			if not AccountNum.truthy(st.get("roll", null)):
+				continue
+			var fac: Variant = AccountNum.item(a, 1)
+			if not AccountNum.is_num(fac):
+				continue
+			affixes.append([key, JsNum.math_min(AccountContent.num(cl, "factor_max"),
+					JsNum.math_max(AccountContent.num(cl, "factor_min"), AccountNum.f(fac)))])
+	var it: Dictionary = o.duplicate()
+	it["id"] = AccountNum.meta_int(o.get("id", null))
+	it["rarity"] = AccountNum.meta_int(o.get("rarity", null), 0.0, 0.0, AccountContent.num(cl, "rarity_max"))
+	it["tier"] = AccountNum.meta_int(o.get("tier", null), AccountContent.num(cl, "tier_min"),
+			AccountContent.num(cl, "tier_min"), AccountContent.num(cl, "tier_max"))
+	it["plus"] = AccountNum.meta_int(o.get("plus", null), 0.0, 0.0, AccountContent.num(cl, "plus_max"))
+	it["spent"] = AccountNum.meta_int(o.get("spent", null))
+	it["affixes"] = affixes
+	var name: Variant = o.get("name", null)
+	var bases: Array = slot["bases"]
+	it["name"] = name if name is String and str(name) != "" else bases[0]
+	it["locked"] = AccountNum.truthy(o.get("locked", null))
+	it["fresh"] = AccountNum.truthy(o.get("fresh", null))
+	var known: bool = false
+	var us: Array = c.uniques[slot_v]
+	for u: Dictionary in us:
+		if AccountNum.same(u["id"], it.get("unique", null)):
+			known = true
+	if not known:
+		it.erase("unique")
+	return it
+
+
+## meta.js metaBag: fills bag with the clean items (unreadable ones dropped, missing or repeated ids renumbered) and
+## returns the next free id.
+func _bag(raw: Variant, saved_next: Variant, bag: Array) -> float:
+	if raw is Array:
+		var list: Array = raw
+		for e: Variant in list:
+			var it: Variant = item(e)
+			if it != null:
+				bag.append(it)
+	var top: float = 0.0
+	for it: Dictionary in bag:
+		top = JsNum.math_max(top, AccountNum.f(it["id"]))
+	var next: float = JsNum.math_max(AccountNum.meta_int(saved_next, 1.0, 1.0), 1.0 + top)
+	var ids: Dictionary = {}
+	for it: Dictionary in bag:
+		var id: float = it["id"]
+		if id == 0.0 or ids.has(id):
+			it["id"] = next
+			next += 1.0
+		ids[it["id"]] = true
+	return next
+
+
+## meta.js metaCounts: the non-negative numbers of a saved {key: count} object.
+static func counts(raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	var o: Dictionary = AccountNum.meta_obj(raw)
+	for k: Variant in o:
+		var v: Variant = o[k]
+		if AccountNum.is_num(v) and AccountNum.f(v) >= 0.0:
+			out[k] = v
+	return out
+
+
+## meta.js metaDaily: the daily record when it is intact, else null.
+func daily(raw: Variant) -> Variant:
+	var d: Dictionary = AccountNum.meta_obj(raw)
+	if not (d.get("day", null) is String) or not (d.get("list", null) is Array):
+		return null
+	var raw_list: Array = d["list"]
+	if raw_list.is_empty():
+		return null
+	var list: Array = []
+	for e: Variant in raw_list:
+		var b: Dictionary = AccountNum.meta_obj(e)
+		var t: Variant = b.get("type", null)
+		if not (t is String and c.bounty_types.has(t)) or not (AccountNum.meta_int(b.get("goal", null)) > 0.0):
+			return null
+		list.append(b)
+	var out_list: Array = []
+	for b: Dictionary in list:
+		out_list.append({"type": b["type"], "goal": b.get("goal", null), "claimed": AccountNum.truthy(b.get("claimed", null))})
+	return {"day": d["day"], "list": out_list, "stats": counts(d.get("stats", null)), "bonus": AccountNum.truthy(d.get("bonus", null))}
+
+
+## meta.js metaRankRefund: the Jade an old (v1/v2) `ranks` list is worth.
+func rank_refund(ranks: Array) -> float:
+	var jade: float = 0.0
+	for i: int in c.old_ranks.size():
+		var row: Dictionary = c.old_ranks[i]
+		var prices: Array = row["prices"]
+		var n: float = AccountNum.meta_int(AccountNum.item(ranks, i), 0.0, 0.0, AccountContent.num(row, "top"))
+		var r: int = 0
+		while float(r) < n:
+			jade += AccountNum.f(prices[r])
+			r += 1
+	return jade
+
+
+## meta.js metaExtAll with the five cleaners: a field that is missing gets its fresh value.
+func _clean_exts(a: Dictionary) -> void:
+	a["arsenal"] = _arsenal(a["arsenal"]) if a.has("arsenal") else {"v": 1.0, "keep": null, "fresh": []}
+	a["renown"] = _renown(a["renown"]) if a.has("renown") else {"paid": c.renown_first_paid, "echo": 0.0}
+	a["vows"] = _vows(a["vows"]) if a.has("vows") else _vows_fresh()
+	a["ascent"] = _ascent(a["ascent"]) if a.has("ascent") else _ascent_fresh()
+	a["sav"] = _sav(a["sav"]) if a.has("sav") else {"id": "", "n": 0.0, "at": 0.0, "play": 0.0}
+
+
+## arts.js artArsIds: unique strings, at most 64; null when raw is not a list.
+static func _ars_ids(raw: Variant) -> Variant:
+	if not (raw is Array):
+		return null
+	var list: Array = raw
+	var out: Array = []
+	var seen: Dictionary = {}
+	for id: Variant in list:
+		if id is String and not seen.has(id):
+			seen[id] = true
+			out.append(id)
+	return out.slice(0, 64)
+
+
+func _arsenal(raw: Variant) -> Dictionary:
+	var fr: Variant = _ars_ids(AccountNum.at(raw, "fresh"))
+	return {"v": 1.0, "keep": _ars_ids(AccountNum.at(raw, "keep")), "fresh": fr if fr != null else []}
+
+
+func _renown(raw: Variant) -> Dictionary:
+	var first: float = c.renown_first_paid
+	return {"paid": AccountNum.meta_int(AccountNum.at(raw, "paid"), first, first, float(c.realms.size() - 1)),
+		"echo": AccountNum.meta_int(AccountNum.at(raw, "echo"), 0.0, 0.0)}
+
+
+func _vows_fresh() -> Dictionary:
+	var best: Array = []
+	for i: int in int(AccountContent.num(c.clean, "vow_best")):
+		best.append(0.0)
+	return {"on": {}, "best": best, "seals": {}}
+
+
+func _vows(raw: Variant) -> Dictionary:
+	var on: Dictionary = {}
+	var seals: Dictionary = {}
+	var src: Dictionary = AccountNum.meta_obj(AccountNum.at(raw, "on"))
+	var sl: Dictionary = AccountNum.meta_obj(AccountNum.at(raw, "seals"))
+	for id: String in c.vow_pts:
+		var pts: Array = c.vow_pts[id]
+		var d: float = AccountNum.meta_int(src.get(id, null), 0.0, 0.0, float(pts.size()))
+		if d != 0.0:
+			on[id] = d
+		var s: float = AccountNum.meta_int(sl.get(id, null), 0.0, 0.0, float(pts.size()))
+		if s != 0.0:
+			seals[id] = s
+	var b: Array = []
+	if AccountNum.at(raw, "best") is Array:
+		b = AccountNum.at(raw, "best")
+	var best: Array = []
+	for i: int in int(AccountContent.num(c.clean, "vow_best")):
+		best.append(AccountNum.meta_int(AccountNum.item(b, i), 0.0, 0.0, AccountContent.num(c.clean, "vow_best_max")))
+	_vow_trim(on, AccountContent.num(c.clean, "vow_cap"))
+	return {"on": on, "best": best, "seals": seals}
+
+
+func _vow_cost(id: String, d: float) -> float:
+	if d == 0.0:
+		return 0.0
+	var pts: Array = c.vow_pts[id]
+	return AccountNum.f(pts[int(d) - 1])
+
+
+## vows.js vowTrim: drops the most expensive vow (the first of equals) until the total fits the cap.
+func _vow_trim(on: Dictionary, cap: float) -> void:
+	while true:
+		var sum: float = 0.0
+		for id: String in on:
+			sum += _vow_cost(id, AccountNum.f(on[id]))
+		if not (sum > cap):
+			return
+		var worst: String = ""
+		for id: String in on:
+			if worst == "" or _vow_cost(id, AccountNum.f(on[id])) > _vow_cost(worst, AccountNum.f(on[worst])):
+				worst = id
+		on.erase(worst)
+
+
+func _ascent_fresh() -> Dictionary:
+	return _ascent({})
+
+
+func _ascent(raw: Variant) -> Dictionary:
+	var o: Dictionary = AccountNum.meta_obj(raw)
+	var cl: Dictionary = c.clean
+	var top: float = AccountContent.num(cl, "ascent_max")
+	return {"best": _ascent_list(o.get("best", null), maxi(int(AccountContent.num(cl, "ascent_best")), c.stages.size()), top),
+		"hero": _ascent_list(o.get("hero", null), c.heroes.size(), top),
+		"climbs": AccountNum.meta_int(o.get("climbs", null)), "floors": AccountNum.meta_int(o.get("floors", null))}
+
+
+static func _ascent_list(a: Variant, n: int, top: float) -> Array:
+	var out: Array = []
+	var list: Array = a if a is Array else []
+	for i: int in n:
+		out.append(AccountNum.meta_int(AccountNum.item(list, i), 0.0, 0.0, top))
+	return out
+
+
+func _sav(raw: Variant) -> Dictionary:
+	var raw_id: Variant = AccountNum.at(raw, "id")
+	var id: String = raw_id if raw_id is String else ""
+	return {"id": id if _sav_id_ok(id) else "", "n": AccountNum.meta_int(AccountNum.at(raw, "n")),
+		"at": AccountNum.meta_int(AccountNum.at(raw, "at")), "play": AccountNum.meta_int(AccountNum.at(raw, "play"))}
+
+
+## /^[a-z0-9]{1,24}$/
+func _sav_id_ok(id: String) -> bool:
+	if id.length() < 1 or id.length() > int(AccountContent.num(c.clean, "sav_id_max")):
+		return false
+	for j: int in id.length():
+		var ch: int = id.unicode_at(j)
+		if not ((ch >= 97 and ch <= 122) or (ch >= 48 and ch <= 57)):
+			return false
+	return true

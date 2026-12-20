@@ -1,0 +1,110 @@
+class_name AccountContent
+extends RefCounted
+## The account's content: data/account/account.json, written from the JavaScript game by
+## tests/godot/ref/account_data.cjs (--check tells when they drift apart). Read through JsJson, so every number is
+## exactly the one written there; numbers in the account rules come from here, never from .gd text.
+## Read once and shared: nothing in here changes.
+
+const FILE: String = "res://data/account/account.json"
+
+var meta_v: float = 0.0
+var heroes: Array = []
+var recruit_cost: float = 0.0
+var pages_per_manual: float = 0.0
+var bag_cap: float = 0.0
+var realms: Array = []
+var stages: Array = []
+## STATS: key -> {name, pct, roll, ...}
+var stats: Dictionary = {}
+var slots: Array = []
+## slot id -> slot record
+var slot_by_id: Dictionary = {}
+var slot_ids: PackedStringArray = PackedStringArray()
+var rarities: Array = []
+## slot id -> Array of {id, name, desc}
+var uniques: Dictionary = {}
+## bounty type id -> record
+var bounty_types: Dictionary = {}
+var bounty_reward: Dictionary = {}
+## The Meridian Chart: node id -> node {id, branch, kind, name, desc, cost, stats, x, y, links}, in the game's order.
+var chart_nodes: Dictionary = {}
+var chart_branches: Array = []
+## old v1/v2 `ranks`: Array of {top, prices}
+var old_ranks: Array = []
+var keep_arts: Array = []
+var renown_first_paid: float = 0.0
+## vow id -> points per degree (Array), in the game's order
+var vow_pts: Dictionary = {}
+## tier_mul[t - 1] for t = 1 .. tier_mul.size()
+var tier_mul: PackedFloat64Array = PackedFloat64Array()
+var clean: Dictionary = {}
+var progress: Dictionary = {}
+var gear: Dictionary = {}
+var build: Dictionary = {}
+var power: Dictionary = {}
+## Reasons the file could not be read; empty when all is well.
+var errors: PackedStringArray = PackedStringArray()
+
+static var _shared: AccountContent = null
+
+
+static func shared() -> AccountContent:
+	if _shared == null:
+		_shared = AccountContent.new()
+		_shared._load(FILE)
+	return _shared
+
+
+## A number from a record (0 when missing or not a number).
+static func num(d: Dictionary, key: String) -> float:
+	var v: Variant = d.get(key, 0.0)
+	if v is float:
+		var f: float = v
+		return f
+	return 0.0
+
+
+func _load(path: String) -> void:
+	var parsed: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(path))
+	if not parsed.ok or not (parsed.value is Dictionary):
+		errors.append("%s: %s" % [path, parsed.error])
+		return
+	var d: Dictionary = parsed.value
+	meta_v = num(d, "meta_v")
+	heroes = d.get("heroes", [])
+	recruit_cost = num(d, "recruit_cost")
+	pages_per_manual = num(d, "pages_per_manual")
+	bag_cap = num(d, "bag_cap")
+	realms = d.get("realms", [])
+	stages = d.get("stages", [])
+	stats = d.get("stats", {})
+	slots = d.get("slots", [])
+	for s: Dictionary in slots:
+		var sid: String = s["id"]
+		slot_by_id[sid] = s
+		slot_ids.append(sid)
+	rarities = d.get("rarities", [])
+	uniques = d.get("uniques", {})
+	for b: Dictionary in d.get("bounty_types", []):
+		bounty_types[b["id"]] = b
+	bounty_reward = d.get("bounty_reward", {})
+	var chart: Dictionary = d.get("chart", {})
+	chart_branches = chart.get("branches", [])
+	for n: Dictionary in chart.get("nodes", []):
+		chart_nodes[n["id"]] = n
+	old_ranks = d.get("old_ranks", [])
+	keep_arts = d.get("keep_arts", [])
+	renown_first_paid = num(d, "renown_first_paid")
+	for v: Dictionary in d.get("vows", []):
+		vow_pts[v["id"]] = v["pts"]
+	for t: Variant in d.get("tier_mul", []):
+		var f: float = t
+		tier_mul.append(f)
+	var rules: Dictionary = d.get("rules", {})
+	clean = rules.get("clean", {})
+	progress = rules.get("progress", {})
+	gear = rules.get("gear", {})
+	build = rules.get("build", {})
+	power = rules.get("power", {})
+	if heroes.is_empty() or realms.is_empty() or chart_nodes.is_empty() or tier_mul.is_empty():
+		errors.append(path + ": a table is missing")

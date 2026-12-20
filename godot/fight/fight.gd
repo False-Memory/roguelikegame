@@ -109,10 +109,15 @@ var _dps_n: int = 0
 var _dps_at: float = 0.0
 
 
+## The account's foe health factor (hero stat enemy_hp), set at the start.
+var _enemy_hp: float = 1.0
+
+
 ## world_mods change the fight's own rules (see world) before anything reads them, as a vow or the Ascent would.
 ## hero_i and stars: which hero, and the account's stars for them (the signature weapon and the hero-only arts).
+## start_with: arts the account gives at the start (buildHero's startWith: the Jade Bell from rank 5).
 func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [], world_mods: Array = [],
-		hero_i: int = 0, stars: int = 1) -> void:
+		hero_i: int = 0, stars: int = 1, start_with: PackedStringArray = PackedStringArray()) -> void:
 	data = FightData.shared()
 	rng = RngStream.new(seed32)
 	stage_index = stage_i
@@ -136,6 +141,9 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.stats = StatSheet.new(data.hero)
 	h.stats.apply(hero_mods, "start")
 	h.hp = h.stats.get_stat("max")
+	# The account's foe health (the Meridian Chart's wagers, buildHero's enemyHp); the first hero's, as the
+	# JavaScript game has one hero.
+	_enemy_hp = h.stats.get_stat("enemy_hp")
 	h.lives = int(h.stats.get_stat("lives"))
 	h.charges = int(h.stats.get_stat("dash_charges"))
 	h.index = hero_i
@@ -148,7 +156,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.goal = FightData.num(data.loot, "goal")
 	heroes.append(h)
 	h.armory = Armory.new(data, h.stats, hero_i, stars)
-	h.armory.start()
+	h.armory.start(start_with)
 	_armory_events(h)
 	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
 	ArmsHero2.init(h)
@@ -534,7 +542,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 		hp = _master_hp(k)
 	else:
 		hp = (k.hp * (1.0 if k.fixed else 1.0 + g / data.rule("growth_hp_secs")) * stage.hp
-			* _power(data.rule("peril_hp"), peril) * (data.rule("elite_hp") if elite else 1.0) * world.get_stat("foe_hp"))
+			* _power(data.rule("peril_hp"), peril) * (data.rule("elite_hp") if elite else 1.0) * _enemy_hp * world.get_stat("foe_hp"))
 	var e: Foe = Foe.new()
 	e.kind = k
 	e.elite = elite
@@ -564,7 +572,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 ## Master health: its base for the stage and tribulation, raised toward master_dps times the heroes' recent damage a
 ## second, at most master_cap times the base, so a strong build still gets a real fight.
 func _master_hp(k: FightData.FoeKind) -> float:
-	var base: float = k.hp * stage.hp * _power(data.rule("peril_master_hp"), peril)
+	var base: float = k.hp * stage.hp * _power(data.rule("peril_master_hp"), peril) * _enemy_hp
 	var cap: float = base * minf(data.rule("master_cap"), data.rule("master_cap_base") + data.rule("master_cap_peril") * peril)
 	return maxf(base, minf(data.rule("master_dps") * dps30(), cap)) * world.get_stat("master_hp")
 
