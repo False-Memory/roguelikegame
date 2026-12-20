@@ -145,8 +145,13 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    composed music are data (`godot/data/sound/sounds.json` and `music.json`, written from `src/sound/sound.js` and
    `music.js` by `tests/godot/ref/sound_data.cjs`) and are rendered in GDScript into AudioStreamWAV: all 241 sound
    variants and the composer's notes are bit for bit the JavaScript renders (the suite `audio`). Rendering all of
-   them takes about 5.9 s (measured on the owner's PC; the six ambience beds about 0.23 s each), so the desktop
-   makes them on a thread at start and a sound not made yet is made when first played. `SoundCues` hears the
+   them takes about 6.8 s (measured on the owner's PC; the six ambience beds about 0.25 s each), and a composed
+   note about 20 ms, so nothing is rendered inside a frame: the desktop makes the sounds on a thread from the
+   start (the interface's and the fight's common sounds first) and the notes on worker threads a couple of
+   seconds before they play, and reads and decodes a recording on a worker thread (about 18 ms each when it was
+   on the main thread). A sound asked for before it is made is skipped and made next (a tiny one, under 4,000
+   samples, is made at once); a note not made in time is skipped. A render can pause every 256 samples and go
+   on in a later frame (used by the web build), and gives the same samples either way. `SoundCues` hears the
    fight's events each frame in the view (the fight never calls sound) and asks for the sounds sound.js's sndListen
    asks for; `SoundMixer` merges a frame's requests per sound, keeps the minimum gaps, per-sound voices and the cap
    of 28 voices (the least important stolen), the ducks, the density leveller, the buses (effects, interface,
@@ -159,8 +164,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    on a hand of boons only, then the boon; the pref `autoBoon`; the HUD chip and Esc turn it off. Tests:
    `godot/tests/audio/` (the settings' layouts, the mixer's merging and limits, the sounds and music of a real
    fight, auto-select, the settings rows, a save file carrying the sound setting). Measured headless with about
-   180 foes after the warm-up: the mixer 0.02 ms a frame, the music 0.2 ms (its note renders included), the cues
-   under 0.01 ms; Godot's own mixing of the voices is on its audio thread and not in these numbers. Not ported:
+   180 foes after the warm-up: the mixer 0.02 ms a frame, the music 0.03 ms, the cues under 0.01 ms; with the
+   warm-up running, frames paced at 60 a second, the worst frame was 0.2 ms in the lobby and 5.1 ms in the first
+   ten seconds of a fight on the desktop, and 4.4 ms and 8.0 ms the web build's way (slices, below); Godot's own mixing of the voices is on its audio thread and not in these numbers. Not ported:
    the developer's auto-dodge (`src/dev/autododge.js`).
 7. **Account, saves (reading the existing save files), menus.** First part done (folder `godot/account/`; content
    in `godot/data/account/account.json`, written from the JavaScript game by `tests/godot/ref/account_data.cjs`,
@@ -273,13 +279,16 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    then crosses to the recording; `serve-web.cjs` answers `music/` from `assets/music/`, and a site serving the
    build has to put that folder beside it. Measured: the web download is 33.53 MB (`index.wasm` 32,012,415 bytes,
    `index.pck` 1,181,092, `index.js` 282,807) against 33.35 MB before the sound (`index.pck` 1,000,904); the music
-   adds nothing to it. The web build has no threads, so it makes the sound effects one per frame outside the
-   fight and the stage's ambience bed when the fight starts (about 0.25 s, beside the first frame's 4 s that was
-   there before). It mixes as the desktop does (`audio/general/default_playback_type.web` = Stream): the browser
+   adds nothing to it. The web build has no threads, so it makes the sounds and the notes in slices: at most
+   4 ms a frame outside the fight and 2 ms in it (a slice ends within about 0.3 ms of its time), the notes first;
+   the whole warm-up takes about 30 s of play, and the stage's ambience bed starts once it is made. Turning a
+   fetched recording into a stream costs one frame about 22 ms (measured) when it arrives. It mixes as the desktop does (`audio/general/default_playback_type.web` = Stream): the browser
    sample mode froze the fight for 0.7 s when a recording started and skips the buses' effects. The web check
-   prints WEBSOUND lines and fails when no recording was fetched; measured in 40 s of play (averages since the
-   start, its renders included): the mixer 2.0 ms a frame after 5 s, 0.09 ms after 40 s, the music 1.6 ms and
-   0.03 ms; frames 4.2 ms (p99 4.3 ms) as before; the largest frame after the start 84 ms. Not checked: what a player hears (the check runs muted), and phones.
+   prints WEBSOUND lines and fails when no recording was fetched; measured in 40 s of play (going into the fight
+   almost at once): the mixer 0.03 ms a frame and the music 0.01 ms; frames 4.18 ms on average (p95 4.3 ms, p99
+   5.5 ms); the worst after the first frame 33 ms and 27 ms (each when a recording arrived), every other
+   5-second window at most 17 ms; the warm-up finished about 25 s into the fight, and 20 sounds were skipped
+   because they were not made yet. Not checked: what a player hears (the check runs muted), and phones.
 8. **The Ascent and the Vows** as director rules and modifiers. Done (20 December 2026, branch
    `godot-vows-ascent`). Account side: the Vows' list and numbers are in `godot/data/account/account.json` (from
    the JavaScript files by `tests/godot/ref/account_data.cjs`); `account/vows.gd` has the named actions `vow_step`
@@ -315,6 +324,10 @@ Sound (`godot/view/audio/`):
   effects set near the JavaScript numbers, not the same filters.
 - Sounds the JavaScript game places by a position it has (arrows, storms, pick-ups) are centred when the fight's
   event carries no position; gear picked up plays the first gear sound for every tier.
+- A sound or a note asked for before it is made is skipped instead of made at once (in GDScript that would stop
+  the frame for 20 to 250 ms); in the web build the warm-up takes about 30 s, so the first fight can lose a few.
+  A recording that could not be fetched is asked for again on a piece opened 20 s later, a missing one (404)
+  after 5 minutes.
 - The sound fades for a hidden page only when the program is minimised; Undo of a loaded save does not put the
   sound setting back. The auto-select's floating text over the hero is a toast line on the HUD.
 
