@@ -79,6 +79,7 @@ static func _deg(d: float) -> float:
 # A flare: every foe within r is struck, setting off no inscription (artBlast with artNoProc).
 static func _flare(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: float, source: String) -> void:
 	Arms.ground(f, x, y, r, dmg)
+	f.vfx("lanternflare_dawn" if source == "dawn" else "lanternflare", h, x, y, r)
 	for e: Foe in Arms.within(f, x, y, r):
 		Arms.hit(f, h, e, dmg, source, -1, false)
 
@@ -143,7 +144,8 @@ static func _lantern(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: boo
 			continue
 		lit += 1
 		var n: int = _light(f, e)
-		Arms.hit(f, h, e, dmg, "lantern")
+		# A beam tick: procs and crits as usual but no damage number (the JavaScript game's ax1Quiet).
+		Arms.hit(f, h, e, dmg, "lantern", -1, true, true)
 		if not _alive(e):
 			continue
 		e.statuses.afflict("slow", _n(f, "lantern", "slow"))
@@ -195,7 +197,7 @@ static func _dawn(f: Fight, h: FightHero, w: WeaponState) -> void:
 			if not _alive(e):
 				continue
 			_light(f, e)
-			Arms.hit(f, h, e, s * _n(f, "dawn", "mul"), "dawn")
+			Arms.hit(f, h, e, s * _n(f, "dawn", "mul"), "dawn", -1, true, true)
 			if not _alive(e):
 				continue
 			e.statuses.afflict("slow", _n(f, "dawn", "slow"))
@@ -224,6 +226,7 @@ static func _dawn(f: Fight, h: FightHero, w: WeaponState) -> void:
 	# The sweep's front half strikes the breakables there (the JavaScript game's terStrike in its sweep).
 	Arms.ground(f, h.x + DetMathV8.cos_v8(w.a) * w.sweep_r / 2.0, h.y + DetMathV8.sin_v8(w.a) * w.sweep_r / 2.0,
 		w.sweep_r / 2.0, s * _n(f, "dawn", "sweep_mul"))
+	f.vfx("dawnsweep_stun" if stun else "dawnsweep", h, h.x, h.y, w.sweep_r, w.a, w.sweep_half)
 	if struck > 0 and Arms._flag(h, "staffHeal"):
 		f.heal(h, _n(f, "dawn", "heal"))
 
@@ -315,6 +318,8 @@ static func _pin(f: Fight, e: Foe, dur: float, fresh: bool) -> bool:
 	e.statuses.afflict("stun", d)
 	e.pin_no = t + d + _n(f, "thorn", "pin_wait")
 	e.statuses.put("pinned", d)
+	# The pin's picture lasts as long as the pin: its length rides in the radius slot.
+	f.vfx("thornpin", null, e.x, e.y, d, 0.0, 0.0, 0.0, 0.0, e)
 	return true
 
 
@@ -386,6 +391,7 @@ static func _briar_kill(f: Fight, h: FightHero, e: Foe) -> void:
 	w.flares -= n
 	var hd: float = ArmsUnion._hero_dmg(f, h)
 	var a0: float = f.rng.next() * TAU
+	f.vfx("briarburst", h, e.x, e.y, 60.0, a0, float(n))
 	for i: int in n:
 		var s: Attack = Arms.shoot(f, h, e.x, e.y, a0 + i * TAU / n, _n(f, "briar", "burst_v"), _n(f, "briar", "burst_life"),
 			_n(f, "briar", "burst_r"), hd * _n(f, "briar", "burst_mul"), "briar", int(_n(f, "briar", "burst_pierce")), "thorn")

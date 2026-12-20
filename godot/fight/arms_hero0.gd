@@ -208,6 +208,7 @@ static func _plant(f: Fight, h: FightHero, w: WeaponState, x: float, y: float) -
 	w.idle = 0.0
 	w.fire = true
 	Arms.blast(f, h, x, y, _n(f, "needle", "plant_r") * _area(h), d * m, "needle")
+	f.vfx("needleplant", h, x, y, _n(f, "needle", "plant_r") * _area(h))
 	# Lin Yue's Thousand Blades (three stars): every fourth needle also throws the ring of eight blades.
 	if h.index == 0 and h.stars >= 3:
 		w.n += 1
@@ -234,6 +235,7 @@ static func _needle(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 			if e != null:
 				w.idle = 0.0
 				w.toss_t = f.time() + _n(f, "needle", "toss")
+				f.vfx("needletoss", h, h.x, h.y, 0.0, 0.0, 0.0, e.x, e.y)
 				Arms.later(f, _n(f, "needle", "toss"), {"kind": Arms.Later.NEEDLE_TOSS, "hero": h.seat, "w": w, "x": e.x, "y": e.y})
 	if w.pins.is_empty():
 		return
@@ -268,6 +270,7 @@ static func shuttle_steer(f: Fight, s: Attack, h: FightHero) -> void:
 	var w: WeaponState = h.ws.get("loom")
 	if w != null and h.armory.fused.has("loom"):
 		_loom_pin(f, h, w, s.x, s.y, _n(f, "loom", "pin_life"))
+		f.vfx("needleplant_warm", h, s.x, s.y)
 
 
 ## Heaven's Loom: volleys of shuttles that plant as needles, every needle tied to the hero by a cutting thread.
@@ -319,6 +322,7 @@ static func _parasol(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: boo
 	var m: float = Arms._step_mul(f, lv, "parasol")
 	var big: float = (_n(f, "parasol", "r3") if lv >= 3 else _n(f, "parasol", "r")) * _area(h)
 	for i: int in range(0, picks.size(), 2):
+		f.vfx("parasoltoss", h, h.x, h.y, big, 0.0, 0.0, picks[i], picks[i + 1])
 		Arms.later(f, _n(f, "parasol", "toss"), {"kind": Arms.Later.PARASOL_OPEN, "hero": h.seat, "x": picks[i], "y": picks[i + 1],
 			"r": big, "d": d, "m": m, "lv": lv, "awake": awake})
 
@@ -343,6 +347,7 @@ static func parasol_pull(f: Fight, z: Attack) -> void:
 
 static func _parasol_snap(f: Fight, h: FightHero, z: Attack, big: float, d: float, m: float, lv: int, awake: bool) -> void:
 	Arms.ground(f, z.x, z.y, big * _n(f, "parasol", "snap_r"), d * _n(f, "parasol", "snap_mul") * m)
+	f.vfx("parasnap", h, z.x, z.y, big)
 	for e: Foe in Arms.within(f, z.x, z.y, big * _n(f, "parasol", "snap_r")):
 		Arms.hit(f, h, e, d * _n(f, "parasol", "snap_mul") * m, "parasol")
 		if lv >= 4 and e.hp > 0.0:
@@ -398,6 +403,7 @@ static func _waltz(f: Fight, h: FightHero, w: WeaponState) -> void:
 			par.x = par.tx
 			par.y = par.ty
 			Arms.ground(f, par.x, par.y, _n(f, "waltz", "land_r") * _area(h), hd * _n(f, "waltz", "land_mul"))
+			f.vfx("parasnap_land", h, par.x, par.y, _n(f, "waltz", "land_r") * _area(h))
 			for e: Foe in Arms.within(f, par.x, par.y, _n(f, "waltz", "land_r") * _area(h)):
 				Arms.hit(f, h, e, hd * _n(f, "waltz", "land_mul"), "waltz")
 				if e.hp > 0.0:
@@ -424,7 +430,7 @@ static func _waltz(f: Fight, h: FightHero, w: WeaponState) -> void:
 			for e: Foe in Arms.within(f, par.x, par.y, big):
 				if not Arms.cooled(f, e, "waltz", cd):
 					continue
-				Arms.hit(f, h, e, rain, "waltz", 0, false)
+				Arms.hit(f, h, e, rain, "waltz", 0, false, true)
 				if e.hp > 0.0:
 					e.statuses.afflict("slow", slow)
 	# The petal exchange on the beat, the direction alternating.
@@ -457,6 +463,7 @@ static func _waltz(f: Fight, h: FightHero, w: WeaponState) -> void:
 	hop.tx = at[0]
 	hop.ty = at[1]
 	hop.toss = toss
+	f.vfx("parasoltoss", h, hop.x, hop.y, _n(f, "waltz", "land_r") * _area(h), 0.0, 0.0, hop.tx, hop.ty)
 
 
 static func _waltz_petals(f: Fight, h: FightHero, par: WeaponState.Orb, n: int, hd: float, home: bool) -> void:

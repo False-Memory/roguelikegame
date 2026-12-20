@@ -202,6 +202,7 @@ static func _cleave(f: Fight, h: FightHero, w: WeaponState, a: float, half: floa
 			w.ring_crit = true
 		if e.hp > 0.0:
 			f.knock(e, h.x, h.y, push)
+	f.vfx("cleave", h, h.x, h.y, reach, a, half)
 	return n
 
 
@@ -289,6 +290,9 @@ static func _trample(f: Fight, h: FightHero, w: WeaponState, r: float, dmg: floa
 		if e.hp > 0.0:
 			f.knock(e, h.x - w.hx * back, h.y - w.hy * back, push)
 			e.statuses.afflict("stun", stun)
+		# The first eight trampled foes a step show the hoof strike (the JavaScript game's ramhit).
+		if n <= 8:
+			f.vfx("ramhit", h, e.x, e.y, 0.0, DetMathV8.atan2_v8(w.hy, w.hx))
 	if n > 0 and f.time() >= w.beat:
 		w.fire = true
 		w.beat = f.time() + cd
@@ -371,6 +375,9 @@ static func _riposte(f: Fight, h: FightHero, w: WeaponState) -> void:
 	if awake:
 		_escort(f, h, n)
 		h.roared = f.time()
+	f.vfx("riposte", h, h.x, h.y, big)
+	if awake:
+		f.vfx("roar", h, h.x, h.y, big)
 	w.fire = true
 	w.left -= 1
 	if w.left <= 0:
@@ -435,6 +442,7 @@ static func _gallop_roar(f: Fight, h: FightHero, w: WeaponState, hd: float) -> v
 	w.rings = 0
 	w.fire = true
 	h.roared = f.time()
+	f.vfx("roar", h, h.x, h.y, big)
 
 
 # ---------- gate · One Blade Holds the Pass (ringdao + parry) ----------
@@ -508,6 +516,7 @@ static func _gate_roar(f: Fight, h: FightHero, w: WeaponState) -> void:
 	w.rings = 0
 	w.fire = true
 	h.roared = f.time()
+	f.vfx("roar_big", h, h.x, h.y, big)
 
 
 # A spent guard: the counter-roar, and fury for a while (ax4GateCounter).
@@ -519,3 +528,5 @@ static func _gate_counter(f: Fight, h: FightHero, w: WeaponState) -> void:
 	h.roared = f.time()
 	w.fury = _n(f, "gate", "fury")
 	w.fire = true
+	f.vfx("riposte", h, h.x, h.y, big)
+	f.vfx("roar", h, h.x, h.y, big)

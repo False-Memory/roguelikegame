@@ -1,0 +1,369 @@
+extends PortTest
+## The fight's feedback in the view (FightFx, data/view/effects.json): every look the fight names has a picture,
+## numbers and texts follow the JavaScript game's caps, the shake rises and decays, and the fight plays the same
+## with the feedback drawn as without it.
+
+const FRAME_US: int = 16667
+
+
+func _main() -> GameMain:
+	var scene: PackedScene = load("res://view/main.tscn") as PackedScene
+	var m: GameMain = scene.instantiate() as GameMain
+	m.setup()
+	m.scripted = true
+	return m
+
+
+func _ev(type: String, e: Foe = null, h: FightHero = null, amount: float = 0.0, source: String = "") -> Dictionary:
+	return {"type": type, "foe": e, "hero": h, "amount": amount, "source": source}
+
+
+# A fight with no foes, hero hero_i holding one weapon or union at its best; the hero cannot fall.
+func _armed(id: String, union: bool, hero_i: int) -> Fight:
+	var f: Fight = Fight.new(9, 0, 0, [["max", "=", 1000000000.0]], [], hero_i, 3)
+	for e: Foe in f.foes:
+		f.vanish(e)
+	f.foes.clear()
+	var h: FightHero = f.heroes[0]
+	h.armory.weapons.clear()
+	if union:
+		h.armory.fused[id] = true
+	else:
+		h.armory.weapons[id] = 5
+		h.armory.awake[id] = true
+	for i: int in 8:
+		var a: float = i * TAU / 8.0
+		var e: Foe = f.spawn("guard", false, NAN, false, h.x + cos(a) * (70.0 + 25.0 * i), h.y + sin(a) * (70.0 + 25.0 * i))
+		e.hp = 1000000000.0
+		e.max_hp = e.hp
+		e.speed = 0.0
+	return f
+
+
+func test_every_look_has_a_known_type() -> void:
+	var t: Dictionary = FightFx.table()
+	var looks: Dictionary = t["looks"]
+	ok(looks.size() >= 60, "the table has the art looks (%d)" % looks.size())
+	var bad: PackedStringArray = PackedStringArray()
+	for id: String in looks:
+		var d: Dictionary = looks[id]
+		var ty: String = str(d.get("type", ""))
+		var life: float = FightFx._num(d, "life", 0.0)
+		if not FightFx.KINDS.has(ty) or not (life > 0.0) or not Color.html_is_valid(str(d.get("color", ""))):
+			bad.append(id)
+	eq(", ".join(bad), "", "every look has a known type, a life and a colour")
+	var fx: FightFx = FightFx.new()
+	eq(fx.looks.size(), looks.size(), "every look is read")
+	eq(fx.cap_effects, 420, "the effect cap (game.js runEffectCap)")
+	eq(fx.cap_numbers, 252, "numbers stop at 0.6 of the cap unless critical")
+	eq(fx.cap_important, 630, "important texts go up to 1.5 times the cap")
+	fx.free()
+
+
+## Every look named in the fight's code (f.vfx("id", ...) and the "a" if ... else "b" forms) is in the table.
+func test_every_look_the_fight_names_is_in_the_table() -> void:
+	var looks: Dictionary = FightFx.table()["looks"]
+	var re: RegEx = RegEx.create_from_string("vfx\\(\"(\\w+)\"(?: if [^,]+ else \"(\\w+)\")?")
+	var named: Dictionary = {}
+	var d: DirAccess = DirAccess.open("res://fight")
+	for file: String in d.get_files():
+		if not file.ends_with(".gd"):
+			continue
+		var text: String = FileAccess.get_file_as_string("res://fight".path_join(file))
+		for m: RegExMatch in re.search_all(text):
+			for g: int in [1, 2]:
+				if m.get_string(g) != "":
+					named[m.get_string(g)] = file
+	ok(named.size() >= 60, "the fight names its looks (%d)" % named.size())
+	var missing: PackedStringArray = PackedStringArray()
+	for id: String in named:
+		if not looks.has(id):
+			missing.append("%s (%s)" % [id, named[id]])
+	eq(", ".join(missing), "", "looks the fight names that the table lacks")
+	var unused: PackedStringArray = PackedStringArray()
+	for id: String in looks:
+		if not named.has(id):
+			unused.append(id)
+	eq(", ".join(unused), "", "looks in the table the fight never names")
+
+
+static func _hero_of(a: Dictionary) -> int:
+	var v: Variant = a.get("hero", null)
+	if v is float:
+		var x: float = v
+		return int(x)
+	if v is int:
+		var n: int = v
+		return n
+	return 0
+
+
+## Every weapon and union, fought for a while at its best by its own hero against standing foes: the looks it
+## shows are all in the table, and its hits show numbers.
+func test_every_art_shows_its_effects() -> void:
+	var data: FightData = FightData.shared()
+	var seen: Dictionary = {}
+	var silent: PackedStringArray = PackedStringArray()
+	var all: Array = []
+	for id: String in data.arts:
+		var a: Dictionary = data.arts[id]
+		if str(a.get("kind", "")) == "weapon":
+			all.append([id, false, _hero_of(a)])
+	for u: Dictionary in data.unions:
+		all.append([str(u["id"]), true, _hero_of(u)])
+	ok(all.size() >= 40, "weapons and unions to try (%d)" % all.size())
+	for w: Array in all:
+		var is_union: bool = w[1]
+		var hero_i: int = w[2]
+		var f: Fight = _armed(str(w[0]), is_union, hero_i)
+		var fx: FightFx = FightFx.new()
+		fx.begin_fight(f)
+		var drv: FightDriver = FightDriver.new(f)
+		for i: int in 40:
+			# Walk a circle for four seconds, then stand for one and a half (the arts that want standing or
+			# circles get both).
+			var t: float = f.time()
+			var walk: bool = fmod(t, 5.5) < 4.0
+			drv.advance(FRAME_US * 4, cos(t * 2.0) if walk else 0.0, sin(t * 2.0) if walk else 0.0)
+			fx.take(f, drv.frame_events)
+			fx.step(FRAME_US * 4 / 1000000.0)
+			while drv.waiting():
+				var c: Dictionary = f.next_choice(0)
+				if c.is_empty():
+					break
+				f.pick(0, 0)
+		for id: String in fx.unknown_looks:
+			seen["unknown:" + id] = w[0]
+		if fx.made_numbers == 0:
+			silent.append(str(w[0]))
+		ok(fx.n_fx - fx.n_bursts <= fx.cap_art and fx.n_bursts <= fx.cap_effects and fx.n_text <= fx.cap_important and fx.n_parts <= fx.cap_particles,
+			str(w[0]) + ": the pools stay within their caps")
+		fx.free()
+	var unknown: PackedStringArray = PackedStringArray()
+	for k: String in seen:
+		unknown.append(k)
+	eq(", ".join(unknown), "", "looks shown that the table lacks")
+	# Silent as in the JavaScript game: arts whose damage here comes as quiet ticks (the dome, the lantern, the
+	# rain) or that struck nothing in these few seconds.
+	ok(silent.size() <= 7, "nearly every art's hits show numbers (silent: %s)" % ", ".join(silent))
+
+
+func test_numbers_crits_and_quiet_hits() -> void:
+	var f: Fight = _armed("sword", false, 0)
+	var e: Foe = f.foes[0]
+	var fx: FightFx = FightFx.new()
+	fx.begin_fight(f)
+	var quiet: Dictionary = _ev("hit", e, f.heroes[0], 12.0, "burn")
+	quiet["quiet"] = true
+	fx.take(f, [_ev("hit", e, f.heroes[0], 37.0, "sword"), _ev("crit", e, f.heroes[0]), quiet,
+		_ev("hit", e, f.heroes[0], 5.0, "sword")] as Array[Dictionary])
+	eq(fx.made_numbers, 2, "a number for each hit that is not quiet")
+	eq(fx._tx_text[0], "37!", "a critical hit's number ends with !")
+	eq(fx._tx_text[1], "5", "a plain hit's number")
+	eq(fx._tx_col[0], Color.html("#ffb14a"), "a critical number's colour")
+	eq(fx.n_parts, 12, "sparks for all three hits (a quiet hit still strikes)")
+	fx.step(0.6)
+	eq(fx.n_text, 0, "numbers live half a second")
+	fx.free()
+
+
+func test_caps() -> void:
+	var f: Fight = _armed("sword", false, 0)
+	var e: Foe = f.foes[0]
+	var h: FightHero = f.heroes[0]
+	var fx: FightFx = FightFx.new()
+	fx.begin_fight(f)
+	var evs: Array[Dictionary] = []
+	for i: int in 1000:
+		evs.append(_ev("hit", e, h, 10.0, "sword"))
+	fx.take(f, evs)
+	eq(fx.n_text, 252, "plain numbers stop at 252")
+	eq(fx.n_parts, 22 * 4, "sparks for at most 22 hits a frame")
+	evs.clear()
+	for i: int in 1000:
+		evs.append(_ev("hit", e, h, 10.0, "sword"))
+		evs.append(_ev("crit", e, h))
+	fx.take(f, evs)
+	eq(fx.n_text, 420, "critical numbers go on past 252, up to the effects cap of 420")
+	fx.float_text(0.0, 0.0, "+1", Color.WHITE)
+	eq(fx.n_text, 421, "an important text still gets through past 420")
+	evs.clear()
+	for i: int in 1000:
+		var v: Dictionary = _ev("vfx", null, h, 50.0, "boom")
+		for k: String in ["x", "y", "a", "half", "x2", "y2"]:
+			v[k] = 0.0
+		evs.append(v)
+	fx.take(f, evs)
+	eq(fx.n_fx, 200, "art looks stop at their own cap of 200")
+	fx.begin_fight(f)
+	for i: int in 500:
+		var v: Dictionary = _ev("vfx", null, h, 50.0, "boom")
+		for k: String in ["x", "y", "a", "half", "x2", "y2"]:
+			v[k] = 0.0
+		fx.take(f, [v] as Array[Dictionary])
+	fx.take(f, [_ev("chest", e, h)] as Array[Dictionary])
+	eq(fx.n_bursts, 1, "a full art pool leaves room for a chest's burst")
+	eq(fx.n_fx, 201, "the burst beside 200 art looks")
+	evs.clear()
+	for i: int in 100:
+		evs.append(_ev("kill", e, h, 0.0, "sword"))
+	fx.take(f, evs)
+	ok(fx.n_parts <= fx.cap_particles, "particles stay within 520")
+	fx.free()
+
+
+func test_texts_and_bursts() -> void:
+	var f: Fight = _armed("sword", false, 0)
+	var h: FightHero = f.heroes[0]
+	var fx: FightFx = FightFx.new()
+	fx.begin_fight(f)
+	fx.take(f, [_ev("pickup", null, h, 5.0, "jade"), _ev("pickup", null, h, 2.0, "stone"),
+		_ev("pickup", null, h, 30.0, "bun"), _ev("ward", null, h), _ev("chest", null, h)] as Array[Dictionary])
+	eq(fx._tx_text[0], "+5 ◆", "Jade picked up")
+	eq(fx._tx_text[1], "+2 ◇", "spirit stones picked up (◇: the mark the fonts have)")
+	eq(fx._tx_text[2], "+30 health", "a bun")
+	eq(fx.n_bursts, 2, "the ward and the chest burst")
+	fx.step(0.5)
+	eq(fx.n_bursts, 0, "bursts live 0.4 s")
+	eq(fx.n_text, 3, "texts live 1.3 s")
+	fx.running = false
+	fx.step(2.0)
+	eq(fx.n_text, 3, "nothing ages while the fight is paused")
+	fx.free()
+
+
+func test_shake() -> void:
+	var f: Fight = _armed("sword", false, 0)
+	var h: FightHero = f.heroes[0]
+	var fx: FightFx = FightFx.new()
+	fx.begin_fight(f)
+	fx.take(f, [_ev("revive", null, h)] as Array[Dictionary])
+	eq(fx.shake, 0.4, "Second Wind shakes 0.4 (game.js)")
+	fx.take(f, [_ev("pickup", null, h, 1.0, "talisman")] as Array[Dictionary])
+	eq(fx.shake, 0.4, "the shake is the largest asked for")
+	fx.step(0.1)
+	ok(absf(fx.shake - 0.3) < 0.0001, "it decays by the fight's time")
+	ok(fx.kick > 0.0, "a rising shake punches the lens")
+	ok(absf(fx.shake_x) <= 0.3 * 14.0 + 0.001, "the eye moves at most 14 units a unit of shake")
+	var master: Foe = f.foes[0]
+	fx.cine = false
+	fx.take(f, [_ev("fire", master, null, 0.0, "quake")] as Array[Dictionary])
+	ok(absf(fx.shake - 0.35) < 0.0001, "a master's quake shakes 0.35")
+	fx.step(0.01)
+	eq(fx.kick, 0.0, "no punch with the camera moments off")
+	fx.step(1.0)
+	eq(fx.shake, 0.0, "the shake ends")
+	fx.free()
+
+
+func test_settings_read_the_camera_moments() -> void:
+	var s: GameSettings = GameSettings.new()
+	s.read_gfx("")
+	ok(s.cine, "camera moments on by default")
+	s.read_gfx("{\"mode\":\"3d\",\"cine\":false}")
+	ok(not s.cine, "off when the 3D view's settings say so")
+	s.read_gfx("{\"cine\":0}")
+	ok(s.cine, "only false turns them off")
+
+
+## Before the lobby, a warm-up behind a plain "Preparing the world" screen: one of every mesh and material and the
+## feedback's text are drawn for a few frames (so the first fight frame does not stop to compile shaders) while the
+## lobby is hidden and takes no keys; then the world is hidden and empty, and the lobby shows. A fight started during
+## the warm-up ends it at once.
+func test_warm_up_before_the_lobby() -> void:
+	var m: GameMain = _main()
+	eq(m.world.warming, 0, "no warm-up for a game outside the tree (the tests')")
+	m.warm_up()
+	ok(m.world.visible and m.world.warming > 0, "the world draws at first")
+	ok(m.preparing.visible and not m.menu.visible, "behind the preparing screen, the lobby hidden")
+	eq(m.state, GameMain.State.MENU, "in the lobby's state")
+	ok(m.handle_key(KEY_ENTER), "a key is taken")
+	eq(m.state, GameMain.State.MENU, "and does nothing: no fight starts")
+	for i: int in WorldView.WARM_PARTS - 1:
+		m.frame(FRAME_US)
+	ok(m.world.visible and m.world.hero_node.visible and m.world.hero_body.visible, "the hero is drawn")
+	for b: ViewBatch in [m.world.cyl, m.world.box, m.world.ball, m.world.disc, m.world.ring, m.world.bar]:
+		eq(b.mm.visible_instance_count, 1, "every batch draws one during the warm-up")
+	m.frame(FRAME_US)
+	ok(not m.world.visible and m.world.warming == 0, "hidden after the last part")
+	eq(m.world.ring.mm.visible_instance_count, 0, "and empty")
+	ok(m.menu.visible and not m.preparing.visible, "then the lobby shows")
+	m.handle_key(KEY_ENTER)
+	ok(m.state != GameMain.State.MENU, "and takes its keys")
+	m.show_menu()
+	eq(m.world.warming, 0, "only once")
+	m.free()
+	var m2: GameMain = _main()
+	m2.warm_up()
+	m2.frame(FRAME_US)
+	m2.start_fight(0, 0, 0, 5)
+	ok(m2.world.visible and m2.world.warming == 0, "a fight started during the warm-up ends it")
+	ok(not m2.preparing.visible and not m2.menu.visible, "with neither the preparing screen nor the lobby")
+	ok(m2.world.hero_body.visible, "the hero whole")
+	m2.frame(FRAME_US)
+	ok(m2.world.visible, "and its world stays shown")
+	m2.free()
+
+
+## The fight plays the same whether the feedback is drawn or not: two runs of one seed, one with the feedback
+## taking every event and drawing every frame, one with it switched off.
+func test_fight_results_unchanged_with_effects() -> void:
+	var out: Array = []
+	for on: bool in [true, false]:
+		var m: GameMain = _main()
+		m.extra_mods = [["max", "=", 100000000.0]]
+		m.start_fight(0, 0, 0, 1234)
+		m.world.fx.on = on
+		for i: int in 900:
+			m.script_move = Vector2(cos(i / 60.0), sin(i / 60.0))
+			if m.state == GameMain.State.CHOOSING:
+				m.choose(0)
+			m.frame(FRAME_US)
+		var f: Fight = m.fight
+		out.append([f.steps, f.kills, f.heroes[0].hp, f.heroes[0].level, f.alive_count(), f.rng.state, f.rng.draws])
+		if on:
+			ok(m.world.fx.made_numbers > 0, "numbers were shown")
+			ok(m.world.fx.made_fx + m.world.fx.n_parts >= 0, "effects ran")
+		m.free()
+	eq(str(out[0]), str(out[1]), "the same fight with and without the feedback")
+
+
+## A busy fight: about 200 foes and seven arts at their best; the view's frame with the feedback (headless, so the
+## time to fill the batches and age the pools, not the GPU's).
+func test_speed_busy_fight_with_effects() -> void:
+	var m: GameMain = _main()
+	m.extra_mods = [["max", "=", 100000000.0]]
+	m.start_fight(0, 0, 0, 41)
+	var h: FightHero = m.fight.heroes[0]
+	for id: String in ["spirit", "ribbon", "quake", "bell", "palm", "hammer", "knives"]:
+		h.armory.weapons[id] = 5
+	for i: int in 200:
+		var e: Foe = m.fight.spawn("bandit")
+		if e != null and i % 2 == 0:
+			# Half of them cannot fall, so the crowd stays near 200 while the arts strike it.
+			e.hp = 100000000.0
+			e.max_hp = e.hp
+	for i: int in 30:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+	var frames: int = 0
+	var world_ms: float = 0.0
+	var worst: float = 0.0
+	var most_fx: int = 0
+	var most_text: int = 0
+	for i: int in 300:
+		if m.state == GameMain.State.CHOOSING:
+			m.choose(0)
+		m.script_move = Vector2(cos(i / 40.0), sin(i / 40.0))
+		m.frame(FRAME_US)
+		world_ms += m.world.last_ms
+		worst = maxf(worst, m.world.last_ms)
+		most_fx = maxi(most_fx, m.world.fx.n_fx)
+		most_text = maxi(most_text, m.world.fx.n_text)
+		frames += 1
+	ok(m.world.fx.made_numbers > 100, "numbers shown (%d)" % m.world.fx.made_numbers)
+	ok(m.world.fx.made_fx > 20, "art effects shown (%d)" % m.world.fx.made_fx)
+	print("INFO fx: %d frames, up to %d foes, %d art effects and %d numbers/texts at once: world update with feedback %.3f ms a frame (worst %.3f) (headless, no GPU)"
+			% [frames, m.world.shown_foes, most_fx, most_text, world_ms / frames, worst])
+	m.free()

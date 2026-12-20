@@ -94,12 +94,15 @@ async function main() {
     if ((await waitLine(p, /^SAVE .* read as ok/, 5000)) < 0) fail('the save was not read as ok')
     if ((await waitLine(p, /^SAVE the browser game's save was read/, 1000)) < 0) fail('the browser game\'s save was not the one read')
     if ((await waitLine(p, /^WEBSTATE MENU/, 5000)) < 0) fail('the lobby did not come up')
+    // The world's shaders are compiled behind a "Preparing the world" screen; the lobby takes input after it.
+    if ((await waitLine(p, /^WEBREADY/, 60000)) < 0) fail('the lobby did not take input in 60 s')
+    const readyMs = Date.now() - p.t0
     const gl = await p.page.evaluate(() => {
       const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 'no webgl2'
       const x = c.getExtension('WEBGL_debug_renderer_info'); return x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER)
     })
     const ver = browser.version()
-    console.log(`INFO web-check browser=${ver} gl="${gl}" load_to_lobby_ms=${loadMs}`)
+    console.log(`INFO web-check browser=${ver} gl="${gl}" load_to_lobby_ms=${loadMs} lobby_input_ms=${readyMs}`)
     await p.page.focus('canvas')
     await p.page.keyboard.press('Enter')
     const run = await waitLine(p, /^WEBSTATE (RUNNING|CHOOSING)/, 10000)
@@ -147,7 +150,7 @@ async function main() {
     const mark = p.log.length
     await p.page.reload()
     if ((await waitLine(p, /^SAVE .* read as ok/, 60000, mark)) < 0) fail('the reload did not read the save')
-    await waitLine(p, /^WEBSTATE MENU/, 5000, mark)
+    await waitLine(p, /^WEBREADY/, 60000, mark)
     if (p.log.slice(mark).some(m => /the browser game's save was read/.test(m.text))) fail('the reload read the browser game\'s key, not the preview key')
     if ((await storage(p))[JS_KEY] !== jsSave) fail('mistbound.survival.v1 was changed after the reload')
     // 3. The Save page in the browser: the file offered as a download, then loaded back through the file picker.
@@ -196,7 +199,7 @@ async function main() {
     // 4. Cloud only: nothing written.
     const c = await open(browser, base, { [JS_KEY]: jsSave, [CLOUD]: '1' })
     if ((await waitLine(c, /^SAVE the browser game keeps its progress in the cloud/, 60000)) < 0) fail('the cloud-only flag was not seen')
-    await waitLine(c, /^WEBSTATE MENU/, 5000)
+    await waitLine(c, /^WEBREADY/, 60000)
     await c.page.focus('canvas')
     await c.page.keyboard.press('Enter')
     const cr = await waitLine(c, /^WEBSTATE (RUNNING|CHOOSING)/, 10000)

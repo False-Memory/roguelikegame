@@ -42,6 +42,8 @@ var ground: MeshInstance3D
 var hero_node: Node3D
 var hero_body: MeshInstance3D
 var hero_mat: StandardMaterial3D
+## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
+var fx: FightFx
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -64,6 +66,10 @@ var _colors: Dictionary = {}
 var _hit_at: Dictionary = {}
 var _foe_cols: Dictionary = {}
 var _clock: float = 0.0
+## Frames left of the warm-up behind the lobby (prewarm); 0: none.
+var warming: int = 0
+## The warm-up's frames: the ground, the hero's nose, its body, the six batches, the feedback's text.
+const WARM_PARTS: int = 10
 
 
 func _init() -> void:
@@ -141,6 +147,8 @@ func _init() -> void:
 	nose_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	nose.material_override = nose_mat
 	hero_node.add_child(nose)
+	fx = FightFx.new(self)
+	add_child(fx)
 
 
 static func _mat(alpha: bool, unshaded: bool) -> StandardMaterial3D:
@@ -164,8 +172,19 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	_sun_color = Color.html(STAGE_SUN[_stage])
 	_ambient = Color.html(STAGE_SKY[_stage]).lerp(Color.WHITE, 0.5)
 	env.background_color = Color.html(STAGE_SKY[_stage])
+	ground.material_override = _ground_mat(_stage)
+	hero_mat.albedo_color = hero_color
+	fx.begin_fight(f)
+	_colors.clear()
+	_foe_cols.clear()
+	for k: String in FOE_COLORS:
+		_foe_cols[k] = Color.html(str(FOE_COLORS[k]))
+
+
+## The stage's ground: a two-tone check of its colour.
+static func _ground_mat(stage: int) -> StandardMaterial3D:
 	var gm: StandardMaterial3D = StandardMaterial3D.new()
-	var base: Color = Color.html(STAGE_GROUND[_stage])
+	var base: Color = Color.html(STAGE_GROUND[stage])
 	var img: Image = Image.create(2, 2, false, Image.FORMAT_RGB8)
 	img.set_pixel(0, 0, base)
 	img.set_pixel(1, 1, base)
@@ -174,12 +193,66 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	gm.albedo_texture = ImageTexture.create_from_image(img)
 	gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	gm.uv1_scale = Vector3(25.0, 25.0, 1.0)
-	ground.material_override = gm
-	hero_mat.albedo_color = hero_color
-	_colors.clear()
-	_foe_cols.clear()
-	for k: String in FOE_COLORS:
-		_foe_cols[k] = Color.html(str(FOE_COLORS[k]))
+	return gm
+
+
+## Draws one of every mesh and material the fight draws, and the feedback's numbers and texts, while the lobby
+## covers the world, so that the first frame of the first fight does not stop to compile them (r3core.js does the
+## same behind its lobby, r3Prewarm). In the web build that first frame took over 6 s without it, nearly all of it in
+## the first unshaded and the first lit mesh (about 3 s each). One part a frame (warm_frame), so the lobby is drawn
+## between them.
+func prewarm() -> void:
+	env.background_color = Color.html(STAGE_SKY[0])
+	ground.material_override = _ground_mat(0)
+	ground.position = Vector3.ZERO
+	hero_mat.albedo_color = Color(0.8, 0.8, 0.8)
+	hero_node.position = Vector3.ZERO
+	hero_node.visible = false
+	var eye: Vector3 = Vector3(0.0, sin(PITCH) * 1000.0, cos(PITCH) * 1000.0)
+	camera.transform = Transform3D(Basis.looking_at(Vector3(0.0, 18.0, 0.0) - eye, Vector3.UP), eye)
+	camera.fov = FOV
+	for b: ViewBatch in _batches:
+		b.begin()
+		b.end()
+	visible = true
+	warming = WARM_PARTS
+
+
+## The next part of the warm-up (one a frame), and its end after the last.
+func warm_frame() -> void:
+	warming -= 1
+	if warming <= 0:
+		end_prewarm()
+		return
+	var part: int = WARM_PARTS - warming
+	if part == 1:
+		hero_node.visible = true
+		hero_body.visible = false
+	elif part == 2:
+		hero_body.visible = true
+	elif part - 3 < _batches.size():
+		var b: ViewBatch = _batches[part - 3]
+		b.begin()
+		b.add(-150.0 + 60.0 * part, 10.0, 0.0, 20.0, 20.0, 20.0, 0.0, Color(1.0, 1.0, 1.0, 0.6))
+		b.end()
+	else:
+		fx.warm(true)
+
+
+## Ends the warm-up: the world is empty and hidden again.
+func end_prewarm() -> void:
+	warming = 0
+	hero_body.visible = true
+	fx.warm(false)
+	for b: ViewBatch in _batches:
+		b.begin()
+		b.end()
+	visible = false
+
+
+## A foe's colour by its kind (as it is drawn).
+func foe_color(e: Foe) -> Color:
+	return _foe_cols.get(e.kind.name, Color(0.8, 0.3, 0.3))
 
 
 ## The colour of a weapon or union by its id (the arts' own colours), else one made from the name.
@@ -199,8 +272,9 @@ func source_color(f: Fight, source: String) -> Color:
 	return out
 
 
-## Notes the hits of a step's events (the foe flashes for a moment).
+## Notes the hits of a step's events (the foe flashes for a moment) and passes them to the feedback.
 func note_events(f: Fight, evs: Array[Dictionary]) -> void:
+	fx.take(f, evs)
 	for ev: Dictionary in evs:
 		if str(ev["type"]) == "hit":
 			var e: Foe = ev["foe"]
@@ -212,6 +286,7 @@ func update(f: Fight, real_dt: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	_clock += real_dt
 	var h: FightHero = f.heroes[0]
+	fx.step(real_dt)
 	_place_camera(h, real_dt)
 	var light: Color = _sun_color
 	var amb: Color = _ambient
@@ -236,6 +311,7 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_attacks(f)
 	_draw_hero_side(f)
 	_draw_event(f, h)
+	fx.draw3d(self)
 	for b: ViewBatch in _batches:
 		b.end()
 	if _hit_at.size() > 2000:
@@ -261,8 +337,12 @@ func _place_camera(h: FightHero, real_dt: float) -> void:
 	var k: float = 1.0 - exp(-maxf(real_dt, 0.0) * FOLLOW)
 	_cam_x += (h.x - _cam_x) * k
 	_cam_y += (h.y - _cam_y) * k
-	var eye: Vector3 = Vector3(_cam_x, sin(PITCH) * dist, _cam_y + cos(PITCH) * dist)
-	camera.transform = Transform3D(Basis.looking_at(Vector3(_cam_x, 18.0, _cam_y) - eye, Vector3.UP), eye)
+	# The shake moves the eye and what it looks at together (r3core.js r3UpdateCamera); the punch widens the lens.
+	var cx: float = _cam_x + fx.shake_x
+	var cy: float = _cam_y + fx.shake_y
+	var eye: Vector3 = Vector3(cx, sin(PITCH) * dist, cy + cos(PITCH) * dist)
+	camera.transform = Transform3D(Basis.looking_at(Vector3(cx, 18.0, cy) - eye, Vector3.UP), eye)
+	camera.fov = FOV + fx.kick
 
 
 func _draw_terrain(f: Fight) -> void:

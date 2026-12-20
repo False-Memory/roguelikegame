@@ -149,6 +149,7 @@ static func _gold_bell(f: Fight, h: FightHero) -> void:
 		if not cooled(f, e, "goldbell", _n(f, "goldbell", "cd")):
 			continue
 		hit(f, h, e, dmg, "goldbell", -1, false)
+		f.vfx("goldbell", h, h.x, h.y, 0.0, angle_to(h.x, h.y, e.x, e.y))
 
 
 # ---------- numbers ----------
@@ -190,7 +191,8 @@ static func base(f: Fight, h: FightHero, id: String) -> float:
 ## Every weapon hit goes through here: Assassin's Mark on elites, masters and foes still near full health, then
 ## the fight's one damage call. crit: 1 always, 0 never, -1 roll. proc false: the hit sets off no inscription;
 ## with crit 0 too (damage over time, arcs) Exposed does not make it critical either.
-static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: int = -1, proc: bool = true) -> float:
+static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: int = -1, proc: bool = true,
+		quiet: bool = false) -> float:
 	if not (e.hp > 0.0) or e.dead:
 		return 0.0
 	var mark: int = h.armory.passives.get("mark", 0)
@@ -204,7 +206,7 @@ static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: 
 	# The Mark is held while the hit runs, so Afflict.on_hit can take it back out of the damage.
 	var prev: float = f.mark_now
 	f.mark_now = m
-	var dealt: float = f.deal(e, n * m, source, h.seat, crit, proc)
+	var dealt: float = f.deal(e, n * m, source, h.seat, crit, proc, quiet)
 	f.mark_now = prev
 	return dealt
 
@@ -501,6 +503,7 @@ static func _on_hit(f: Fight, h: FightHero, s: Attack, e: Foe) -> void:
 				return
 			s.bursts -= 1
 			blast(f, h, e.x, e.y, _n(f, "fan", "burst_r") * h.stats.get_stat("area"), s.dmg * _n(f, "fan", "burst_mul"), s.source)
+			f.vfx("bloomBurst", h, e.x, e.y, _n(f, "fan", "burst_r") * h.stats.get_stat("area"))
 		OnHit.WAVE_PUSH:
 			if e.hp > 0.0 and not s.back:
 				f.knock(e, h.x, h.y, _n(f, "guqin", "push"))
@@ -537,7 +540,7 @@ static func _step_zone(f: Fight, z: Attack) -> void:
 	for e: Foe in within(f, z.x, z.y, z.r):
 		if not cooled(f, e, z.look, z.every * _sh(f, "zone_cd")):
 			continue
-		hit(f, h, e, z.dmg, z.source, 0, false)
+		hit(f, h, e, z.dmg, z.source, 0, false, true)
 		if z.burn > 0.0 and e.hp > 0.0:
 			Afflict.ignite(f, h, e, z.burn, _sh(f, "burn_secs"), z.source, z.spread)
 		if z.slow > 0.0 and e.hp > 0.0:
@@ -577,6 +580,7 @@ static func _step_later(f: Fight) -> void:
 				var dmg: float = rec["dmg"]
 				var push: float = rec["push"]
 				_sweep(f, h, reach, dmg, false, push)
+				f.vfx("wheel", h, h.x, h.y, reach)
 			Later.QIN_RING:
 				var x: float = rec["x"]
 				var y: float = rec["y"]
@@ -680,6 +684,7 @@ static func _staff(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 		w.n += 1
 		stun = w.n % int(_n(f, "staff", "stun_every")) == 0
 	_sweep(f, h, reach, dmg, stun, push)
+	f.vfx("sweep_stun" if stun else "sweep", h, h.x, h.y, reach)
 	if awake:
 		later(f, _n(f, "staff", "wheel_after"), {"kind": Later.STAFF_WHEEL, "hero": h.seat,
 			"reach": reach * _n(f, "staff", "wheel_reach"), "dmg": dmg, "push": push + _n(f, "staff", "wheel_push")})
@@ -773,6 +778,7 @@ static func _qin_rings(f: Fight, h: FightHero, x: float, y: float, dmg: float, s
 		var big: float = (step_r + step_r * i) * h.stats.get_stat("area")
 		later(f, i * _n(f, "guqin", "ring_gap"), {"kind": Later.QIN_RING, "hero": h.seat, "x": x, "y": y, "r": big, "dmg": dmg,
 			"src": source})
+	f.vfx("qinring", h, x, y, step_r * int(_n(f, "guqin", "rings")) * h.stats.get_stat("area"))
 
 
 static func _qin_ring(f: Fight, h: FightHero, x: float, y: float, big: float, dmg: float, source: String = "guqin") -> void:
@@ -886,6 +892,7 @@ static func _ringdao(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: boo
 	var a: float = angle_to(h.x, h.y, target.x, target.y)
 	var half: float = (_n(f, "ringdao", "half3") if lv >= 3 else _n(f, "ringdao", "half")) * PI / 180.0
 	var push: float = _n(f, "ringdao", "push4") if lv >= 4 else _n(f, "ringdao", "push")
+	f.vfx("cleave", h, h.x, h.y, reach, a, half)
 	var crit: bool = false
 	var n: int = 0
 	for e: Foe in f.foes:
@@ -922,6 +929,7 @@ static func _ring_roar(f: Fight, h: FightHero, w: WeaponState, reach: float, dmg
 	if not struck.is_empty() and h.index == 6 and h.stars >= 3:
 		f.heal(h, minf(_n(f, "ringdao", "roar_heal_most"), _n(f, "ringdao", "roar_heal") * struck.size()))
 	w.rings = 0
+	f.vfx("roar", h, h.x, h.y, big)
 	# Escort Banner (ArmsHero4) reads when the last roar sounded.
 	h.roared = f.time()
 

@@ -105,6 +105,7 @@ static func run_later(f: Fight, h: FightHero, kind: int, rec: Dictionary) -> voi
 			var big: float = rec["r"]
 			var dmg: float = rec["dmg"]
 			Arms.blast(f, h, x, y, big, dmg, "loop")
+			f.vfx("loopseal_fire", h, x, y, big)
 			var w: WeaponState = h.ws.get("loop")
 			if w != null:
 				w.fire = true
@@ -372,6 +373,7 @@ static func _loop(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 	var x: float = c.cx
 	var y: float = c.cy
 	var r: float = sqrt(c.area / PI)
+	f.vfx("loopseal", h, x, y, r)
 	if awake:
 		# Sentence Without Appeal: the circle burns on as cinnabar fire, then strikes again.
 		var z: Attack = Arms.zone(f, h, x, y, r, _n(f, "loop", "fire_life"), _n(f, "loop", "fire_every"),
@@ -470,12 +472,14 @@ static func _writ(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 					o.statuses.afflict("slow", _n(f, "writ", "slow"))
 					if ign > 0.0:
 						Afflict.ignite(f, h, o, ign, _n(f, "writ", "burn_secs"), "writ")
+			f.vfx("verdict", h, x, y, _n(f, "writ", "blast_r") * _area(h))
 			w.streak += 1
 			w.fire = true
 			_case_drop(w, i)
 			w.wait = _n(f, "writ", "wait5") if lv >= 5 else _n(f, "writ", "wait")
 		elif k.t <= 0.0:
 			# Acquitted.
+			f.vfx("acquit", h, e.x, e.y, e.r, 0.0, 0.0, 0.0, 0.0, e)
 			w.streak = 0
 			_case_drop(w, i)
 			w.wait = _n(f, "writ", "wait5") if lv >= 5 else _n(f, "writ", "wait")
@@ -561,6 +565,7 @@ static func _inksea(f: Fight, h: FightHero, w: WeaponState) -> void:
 			e.statuses.afflict("slow", _n(f, "inksea", "slow"))
 			e.statuses.afflict("stun", _n(f, "inksea", "stun"))
 	w.fire = true
+	f.vfx("loopseal_ink", h, c.cx, c.cy, sqrt(c.area / PI))
 	_flood(f, h, w, c.cx, c.cy, sqrt(c.area / PI), c.poly)
 
 
@@ -630,6 +635,7 @@ static func _ledger(f: Fight, h: FightHero, w: WeaponState) -> void:
 			if not dead:
 				Arms.hit(f, h, e, hd * _n(f, "ledger", "verdict"), "ledger", 1)
 			Arms.blast(f, h, x, y, _n(f, "ledger", "blast_r") * _area(h), hd * _n(f, "ledger", "blast"), "ledger")
+			f.vfx("verdict_ledger", h, x, y, _n(f, "ledger", "blast_r") * _area(h))
 			# The guilty burst: a ring of heavy dots where a convicted foe fell (a foe that survives gets none).
 			if not (e.hp > 0.0):
 				var ring: int = int(_n(f, "ledger", "ring_n"))
@@ -644,9 +650,11 @@ static func _ledger(f: Fight, h: FightHero, w: WeaponState) -> void:
 			_case_drop(w, i)
 			w.tally += 1
 			if w.tally % int(_n(f, "ledger", "book_every")) == 0:
+				f.vfx("bookclose", h, h.x, h.y, _n(f, "ledger", "book_r"))
 				for o: Foe in Arms.within(f, h.x, h.y, _n(f, "ledger", "book_r")):
 					_book_close(f, h, o, hd)
 		elif k.t <= 0.0:
+			f.vfx("acquit", h, e.x, e.y, e.r, 0.0, 0.0, 0.0, 0.0, e)
 			w.waits[k.slot] = _n(f, "ledger", "slot_wait")
 			_case_drop(w, i)
 		i -= 1

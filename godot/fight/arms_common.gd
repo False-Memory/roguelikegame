@@ -55,6 +55,7 @@ static func run_later(f: Fight, h: FightHero, kind: int, rec: Dictionary) -> voi
 			var stun: float = rec["stun"]
 			var push: float = rec["push"]
 			_stomp(f, h, x, y, r, dmg, stun, push)
+			f.vfx("after", h, x, y, r)
 		Arms.Later.SPEAR_THRUST:
 			var ang: float = rec["ang"]
 			var length: float = rec["len"]
@@ -131,11 +132,13 @@ static func land(f: Fight, h: FightHero, s: Attack) -> void:
 		"dragonfire" if s.awake else "wine")
 	z.burn = s.dmg * _n(f, "gourd", "burn_mul") if s.awake else 0.0
 	z.spread = "dragon" if s.awake else ""
+	f.vfx("splash_awake" if s.awake else "splash", h, s.x, s.y, s.pool_r)
 
 
 ## A talisman bursts on the first foe it touches; awakened, it leaves a burning sigil.
 static func boom(f: Fight, h: FightHero, s: Attack) -> void:
 	Arms.blast(f, h, s.x, s.y, s.blast, s.dmg, s.source)
+	f.vfx("boom_sigil" if s.awake else "boom", h, s.x, s.y, s.blast)
 	if s.awake:
 		Arms.zone(f, h, s.x, s.y, s.blast * _n(f, "talisman", "sigil_r"), _n(f, "talisman", "sigil_life"),
 			_n(f, "talisman", "sigil_every"), s.dmg * _n(f, "talisman", "sigil_mul"), s.source, "sigil")
@@ -247,6 +250,9 @@ static func _arc_has(f: Fight, h: FightHero, a: float, reach: float, half: float
 
 static func _lash(f: Fight, h: FightHero, ang: float, reach: float, half: float, dmg: float) -> void:
 	var spin: float = 1.0 if f.rng.next() < 0.5 else -1.0
+	# Awakened, the lash is a full circle (half PI): the aurora picture.
+	# The picture reads the swing's turn (1 or -1) from x2.
+	f.vfx("aurora" if half >= PI else "ribbon", h, h.x, h.y, reach, ang, half, spin)
 	var drag: float = _n(f, "ribbon", "drag")
 	for e: Foe in f.foes:
 		if not (e.hp > 0.0) or e.dead or not Arms.in_arc(e, h.x, h.y, reach, ang, half):
@@ -272,6 +278,7 @@ static func _quake(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 	var x: float = h.x
 	var y: float = h.y
 	_stomp(f, h, x, y, big, dmg, stun, _n(f, "quake", "push"))
+	f.vfx("collapse" if awake else "stomp", h, x, y, big)
 	if not awake:
 		return
 	var turn: float = f.rng.next() * TAU
@@ -281,6 +288,7 @@ static func _quake(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 		var px: float = x + DetMathV8.cos_v8(a) * big * _n(f, "quake", "peak_at")
 		var py: float = y + DetMathV8.sin_v8(a) * big * _n(f, "quake", "peak_at")
 		Arms.ground(f, px, py, _n(f, "quake", "peak_r") * _area(h), dmg * _n(f, "quake", "peak_mul"))
+		f.vfx("peak", h, px, py, _n(f, "quake", "peak_r") * _area(h))
 		for e: Foe in Arms.within(f, px, py, _n(f, "quake", "peak_r") * _area(h)):
 			Arms.hit(f, h, e, dmg * _n(f, "quake", "peak_mul"), "quake")
 			if e.hp > 0.0:
@@ -355,6 +363,7 @@ static func _bell(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 	var r: float = _n(f, "bell", "r") * _area(h) * (_n(f, "bell", "r3") if lv >= 3 else 1.0) * (_n(f, "bell", "awake_r") if awake else 1.0)
 	Arms.blast(f, h, h.x, h.y, r, Arms.base(f, h, "bell") * _n(f, "bell", "mul") * Arms._step_mul(f, lv, "bell")
 		* (_n(f, "bell", "awake_mul") if awake else 1.0), "bell")
+	f.vfx("chime" if awake else "bell", h, h.x, h.y, r)
 	if awake:
 		f.heal(h, _n(f, "bell", "heal"))
 		Loot.pull_qi(f, h, _n(f, "bell", "pull"))
@@ -404,6 +413,7 @@ static func _palm(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 	w.t = (_n(f, "palm", "cd5") if lv >= 5 else _n(f, "palm", "cd")) * (_n(f, "palm", "awake_cd") if awake else 1.0) / h.stats.get_stat("haste")
 	var dmg: float = Arms.base(f, h, "palm") * _n(f, "palm", "mul") * Arms._step_mul(f, lv, "palm") * (_n(f, "palm", "awake_mul") if awake else 1.0)
 	for e: Foe in targets:
+		f.vfx("heavens" if awake else "bolt", h, e.x, e.y)
 		Arms.hit(f, h, e, dmg, "palm")
 
 
@@ -485,6 +495,7 @@ static func _thrust(f: Fight, h: FightHero, ang: float, length: float, dmg: floa
 	if both:
 		dirs.append(ang + PI)
 	for a: float in dirs:
+		f.vfx("azure" if both else "thrust", h, h.x, h.y, length, a)
 		for e: Foe in Arms.in_line(f, h.x, h.y, a, length, _n(f, "spear", "width")):
 			Arms.hit(f, h, e, dmg, "spear")
 			if e.hp > 0.0:
@@ -539,6 +550,7 @@ static func _hammer(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 		return
 	w.t = _n(f, "hammer", "star_cd") / h.stats.get_stat("haste")
 	for hd: WeaponState.Orb in w.orbs:
+		f.vfx("meteor", h, hd.x, hd.y, star_r)
 		Arms.ground(f, hd.x, hd.y, star_r, dmg * _n(f, "hammer", "star_mul"))
 		for e: Foe in Arms.within(f, hd.x, hd.y, star_r):
 			Arms.hit(f, h, e, dmg * _n(f, "hammer", "star_mul"), "hammer")
