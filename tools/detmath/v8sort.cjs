@@ -1,6 +1,7 @@
 // V8's Array.prototype.sort for short arrays (third_party/v8/builtins/array-sort.tq: TimSort; arrays shorter than
 // 64 are one run: CountAndMakeRun, then BinaryInsertionSort). Written out so a random comparator consumes the same
 // draws in the same order as V8. Test: 200,000 sorts of length 2..8 with a seeded random comparator.
+// That file of V8 comes from Python's list sort. The notices this code has to carry: THIRD_PARTY_NOTICES.md here.
 'use strict'
 function v8ShortSort(a, cmp) {
   const n = a.length
