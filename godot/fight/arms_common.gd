@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Shifts from the JavaScript game, on purpose: the random draws for where things go come from the fight's stream
 ## (the JavaScript game uses Math.random); pictures draw none (the quake's and palm's pictures do in the JavaScript
-## game); the awakened Jade Bell's pull on loose qi comes with the pick-ups slice.
+## game); the awakened Jade Bell pulls loose qi (Loot.pull_qi).
 
 
 static func kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, awake: bool) -> bool:
@@ -355,6 +355,7 @@ static func _bell(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 		* (_n(f, "bell", "awake_mul") if awake else 1.0), "bell")
 	if awake:
 		f.heal(h, _n(f, "bell", "heal"))
+		Loot.pull_qi(f, h, _n(f, "bell", "pull"))
 
 
 ## Storm of Knives: knives at random foes nearby; awakened, four blades also circle the hero.

@@ -35,6 +35,13 @@ var ward_arts: PackedStringArray = PackedStringArray()
 var deal: Dictionary = {}
 ## weapons.json: each weapon's numbers (id -> name -> number), and "shared" for the numbers every weapon uses.
 var weapons: Dictionary = {}
+## loot.json: drops, pick-ups and level-ups (Loot); drop_tables: loot table name -> Array of LootRoll, the base
+## table already scaled for each ordinary kind; loot_kinds, valuable, swept: type -> true.
+var loot: Dictionary = {}
+var drop_tables: Dictionary = {}
+var loot_kinds: Dictionary = {}
+var valuable: Dictionary = {}
+var swept: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -70,6 +77,17 @@ class FoeKind:
 	## Health does not grow with time.
 	var fixed: bool
 	var boss: bool
+
+
+## One roll of a drop table: a drop of type with chance (1 or more: certain), its value (0: the type's own) and,
+## for gear, the lowest rarity.
+class LootRoll:
+	var type: String
+	var chance: float
+	var value: float = 0.0
+	var min: float = 0.0
+	## Gear, chests, shards and pages: their odds follow the world's loot tune.
+	var loot_kind: bool = false
 
 
 class StageRules:
@@ -197,9 +215,53 @@ func _load(dir: String) -> void:
 		for v: Variant in ad.get("ward_arts", []):
 			ward_arts.append(str(v))
 		deal = ad.get("deal", {})
+	var lt: Variant = _read("loot.json")
+	if lt is Dictionary:
+		loot = lt
+		_load_loot()
 	var wp: Variant = _read("weapons.json")
 	if wp is Dictionary:
 		weapons = wp
+
+
+func _load_loot() -> void:
+	for key: String in ["loot_kinds", "valuable", "swept"]:
+		var into: Dictionary = {}
+		var list: Array = loot.get(key, [])
+		for v: Variant in list:
+			into[str(v)] = true
+		set(key, into)
+	var base: Array = loot.get("base", [])
+	var scale: Dictionary = loot.get("scale", {})
+	for name: String in scale:
+		var m: float = scale[name]
+		drop_tables[name] = _loot_rolls(base, m, name)
+	var tables: Dictionary = loot.get("tables", {})
+	for name: String in tables:
+		var list: Array = tables[name]
+		drop_tables[name] = _loot_rolls(list, 1.0, name)
+
+
+# A table's rolls; each chance times m (runScaled in the JavaScript game multiplies, so m 1 keeps it exact).
+func _loot_rolls(list: Array, m: float, name: String) -> Array:
+	var out: Array = []
+	for v: Variant in list:
+		var row: Array = v
+		var r: LootRoll = LootRoll.new()
+		r.type = str(row[0])
+		var c: Variant = row[1]
+		if not (c is float):
+			errors.append("loot.json: " + name + " has a chance that is not a number")
+			continue
+		var cf: float = c
+		r.chance = cf * m
+		if row.size() > 2:
+			var opts: Dictionary = row[2]
+			r.value = opts.get("value", 0.0)
+			r.min = opts.get("min", 0.0)
+		r.loot_kind = loot_kinds.has(r.type)
+		out.append(r)
+	return out
 
 
 func _num(d: Dictionary, key: String, owner: String) -> float:

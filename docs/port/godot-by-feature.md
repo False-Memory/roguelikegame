@@ -63,7 +63,24 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    up to 84 tough foes, measured). The two passives that act in the fight rather than change a stat: Dancer's
    Rhythm (haste that builds while moving; Wind Step fills it) and Golden Bell Body (pressing foes struck twice a
    second), in `Arms._rhythm` and `Arms._gold_bell`. Every weapon, union and passive now fights.
-4. **Drops, pick-ups, XP.**
+4. **Drops, pick-ups, XP.** Done (`godot/fight/loot.gd`, class `Loot`; numbers and drop tables in
+   `godot/data/fight/loot.json`; a thing on the ground is a `Drop` in `Fight.drops`): the kill's Jade (every 4th kill
+   from the first, and every kill of a Jade kind), the qi orb, each kind's drop table with luck, the loot tune and the
+   Blood Moon's odds, an elite's 6 Jade and certain chest, the mercy bun, the qi cap folding into the last orb;
+   pick-up at 24, drift at 460 a second inside the pickup range or when pulled, far qi dropped beyond 2100, and every
+   pick-up (qi to XP times `xp_mul` and the qi tune, Jade, stones by stage and Tribulation, the bun's 30 health, the
+   vortex, the thunder talisman, the chest's goods and free art); the awakened Jade Bell's and Heavenly Tribulation's
+   pull on qi; XP, levels (goal 5, then 5 more each level, heal 5) and `start_level`; the master's loot, the win's 40
+   Jade and the sweep of the field. Level-ups and chests queue a choice on the hero (`FightHero.choices`: kind
+   "level" or "chest", with the HUD's title and kicker); the fight does not pause itself: the caller takes the
+   oldest with `Fight.next_choice` (which deals the hand) and answers with `pick`, `reroll` or `banish_card`.
+   The fight has no account: gear, shards and pages are rolled with the JavaScript game's odds and recorded in
+   `Fight.loot` (`{type: "gear", tier, luck, min}`, `{type: "shard", n, own}`, `{type: "page"}`); the account slice
+   turns them into items (makeItem, randomShardHero, nextPage, and a page's 5 Jade when every manual is complete).
+   Waiting: the gear uniques (moon's heal on qi, toad's double stones, ember, dragon) for the gear slice; the Blood
+   Moon (the flag `Fight.moon`, double qi and triple odds) for the events slice; the thief's run for the pick-ups
+   for its AI; the auto-choice and the HUD for the view. 0.75 ms a step for a 150 s fight with the signature weapon,
+   drops, pick-ups and level-up picks (198 kills, up to 131 drops, measured).
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
 7. **Account, saves (reading the existing save files), menus.**
@@ -74,8 +91,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
 - Separation runs after all foes moved, through a grid, instead of each foe right after its own move. A foe is
   filed in its grid cell before the pushes and not filed again when pushed; the cell has a 12-unit margin for that.
 - Distances use `sqrt(x*x + y*y)` (exact in every build) instead of `Math.hypot`.
-- Wardens and thieves walk straight at the hero for now. A thief's run for the hero's pick-ups comes with the
-  pick-ups slice; a warden's guarding comes with stage events. Archers, riders, rivals and the six masters' moves
+- Wardens and thieves walk straight at the hero for now. A thief's run for the hero's pick-ups comes with its AI
+  (its drop table is in); a warden's guarding comes with stage events. Archers, riders, rivals and the six masters' moves
   are in.
 - The shapes of the masters' moves are one attack type each (volley and blink are shots, quake a growing ring,
   whirl a pulling area, cross two sets of spokes); their numbers are in `godot/data/fight/masters.json`.
@@ -91,15 +108,14 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   game), a fallen hero does not fire in its last step, the foes in reach are gathered first and then struck, and
   the caps on shots, zones and delayed strikes are per fight.
 - The common weapons take their random draws (which foes, where a gourd lands, a ribbon's swing) from the fight's
-  stream; the JavaScript game uses Math.random for them. The awakened Jade Bell's pull on loose qi comes with the
-  pick-ups slice.
+  stream; the JavaScript game uses Math.random for them. The awakened Jade Bell pulls loose qi (`Loot.pull_qi`).
 - Inscriptions and damage over time (`godot/fight/afflict.gd`): burn, venom, Viper Venom, chill and ice are counted
   down by Afflict at the end of the weapons' step (`"clock": "own"` in `statuses.json`), as artStepSick does. The
   freeze, arc and Blood Lotus draws come from the fight's stream (Math.random in the JavaScript game). With more
   than one hero, damage over time is counted with the hero who last afflicted the foe. Hits on an Exposed foe are
   critical (unless damage over time or an arc); nothing exposes foes until the hero-only weapons.
 - The unions (`godot/fight/arms_union.gd`) take their random draws from the fight's stream, draw none for
-  pictures, and leave the Heavenly Tribulation's pull on loose qi to the pick-ups slice.
+  pictures; the Heavenly Tribulation pulls loose qi (`Loot.pull_qi`).
 - The first hero-only weapons (`godot/fight/arms_hero0.gd`): the parasols' crowd picker draws its random foes from
   the fight's stream; a parasol's spin is only drawn, so it takes no random number (the JavaScript game draws one
   per opened parasol and two when the waltz begins); the threads' cut sparks are left to the view.
@@ -126,3 +142,10 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   gathered first and then struck, and a trampled foe that fell meanwhile is skipped; a weapon's state is made when
   Wind Step finds it missing; the pictures are the view's. The riposte's and the roars' blasts strike no breakables
   until terrain comes.
+- Drops, pick-ups and XP (`godot/fight/loot.gd`): every roll and spread comes from the fight's stream in the
+  JavaScript game's order (Math.random there), but a gear drop or chest draws nothing for its item and a shard drop
+  only its 60% draw, because makeItem and randomShardHero wait for the account; only the odds match. With more than
+  one hero, a drop drifts toward and is picked up by its nearest living hero, each hero has its own XP, level, goal,
+  pickup range and choices, the killer's luck counts (the first hero's for a kill with no hero), the mercy bun comes
+  when any living hero is under 40% health, and the master's loot is rolled with the first hero's luck. Loot,
+  Jade and stones are the fight's. The level-up choice waits on the hero instead of pausing the fight.

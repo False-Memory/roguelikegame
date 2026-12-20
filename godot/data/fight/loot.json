@@ -1,0 +1,35 @@
+{
+ "about": "Drops, pick-ups, XP and level-ups (Loot). From src/fight/game.js: kill, runBaseDrops, dropTables, runRollDrops, runDrop, runPickups, runChestLoot, runCollect, runBossLoot, runSweepField, runLevelUp.",
+ "drop_cap": 380,
+ "pickup_at": 24, "drift": 460, "qi_far": 2100,
+ "pouch": 3, "value": 1,
+ "kill_jade_every": 4, "elite_jade": 6,
+ "mercy_hp": 0.4, "mercy_every": 20, "mercy_first": -99,
+ "bun_heal": 30,
+ "goal": 5, "goal_step": 5, "level_heal": 5,
+ "talisman": 40, "talisman_damage": 2,
+ "spread": 22, "thief_spread": 60, "shard_own": 0.6,
+ "moon_qi": 2, "moon_odds": 3,
+ "stone_stage": 2, "stone_peril": 3,
+ "chest_min": 1, "chest_shards_roll": 2, "chest_shards_peril": 4, "chest_page": 0.35,
+ "boss_items": 2, "boss_items_peril": 3, "boss_min": 2, "boss_min_high": 3, "boss_min_peril": 6,
+ "boss_shards": 5, "boss_stones": 20, "boss_stones_peril": 5,
+ "win_jade": 40,
+ "base": [["gear", 0.001], ["shard", 0.002], ["page", 0.0003], ["jade", 0.01], ["stone", 0.014],
+  ["bun", 0.002], ["vortex", 0.001], ["talisman", 0.0012]],
+ "scale": {"bandit": 1, "scout": 0.9, "archer": 1.2, "rider": 0.8, "guard": 2.5, "warden": 2.5},
+ "tables": {
+  "elite": [["chest", 1], ["jade", 0.6], ["stone", 0.5], ["shard", 0.15], ["gear", 0.04]],
+  "rival": [["chest", 1], ["jade", 1], ["jade", 1], ["stone", 1], ["shard", 0.4], ["gear", 0.3]],
+  "thief": [["gear", 1, {"min": 1}], ["jade", 1, {"value": 8}], ["jade", 1, {"value": 8}], ["jade", 1, {"value": 8}],
+   ["jade", 1, {"value": 8}], ["stone", 1], ["stone", 1], ["stone", 1], ["shard", 0.5]],
+  "master": []
+ },
+ "loot_kinds": ["gear", "chest", "shard", "page"],
+ "valuable": ["qi", "gear", "shard", "page", "jade", "stone"],
+ "swept": ["gear", "shard", "page", "jade", "stone"],
+ "choices": {
+  "level": {"title": "Choose an art", "kicker": "LEVEL {level} · THIS RUN ONLY"},
+  "chest": {"title": "Treasure chest", "kicker": "A FREE ART FROM THE ELITE’S HOARD"}
+ }
+}
