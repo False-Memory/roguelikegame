@@ -215,3 +215,29 @@ func test_all_weapons_repeatable_and_fast() -> void:
 	ok(a.kills > 20, "they fell tough foes too (%d kills)" % a.kills)
 	print("INFO weapons: 120 s with all eleven common weapons and the daggers, two fights side by side, took %.2f s (%.3f ms a step each, up to %d foes)"
 		% [us / 1e6, us / 2000.0 / a.steps, most])
+
+
+func test_numbers_reach_the_foes() -> void:
+	# Jade Bell at level 1: 13 damage x 1.6 = 20.8, rounded to 21.
+	var f: Fight = _fight("bell")
+	_dummy(f, 100.0, 0.0)
+	f.step()
+	eq(f.damage_by["bell"], 21.0, "the bell's level 1 strike")
+	# Thunder Palm: two foes struck at level 1, three at level 3.
+	for lv: int in [1, 3]:
+		var g: Fight = _fight("palm", lv)
+		var row: Array[Foe] = []
+		for i: int in 5:
+			row.append(_dummy(g, 100.0 + 50.0 * i, 0.0))
+		g.step()
+		var struck: int = 0
+		for e: Foe in row:
+			if e.hp < e.max_hp:
+				struck += 1
+		eq(struck, 2 if lv == 1 else 3, "palm at level %d" % lv)
+	# A talisman bursts on the foe it touches and strikes the one beside it too.
+	var t: Fight = _fight("talisman")
+	var a: Foe = _dummy(t, 200.0, 0.0)
+	var b: Foe = _dummy(t, 200.0, 30.0)
+	_run(t, 90)
+	ok(a.hp < a.max_hp and b.hp < b.max_hp, "the talisman's burst strikes both")

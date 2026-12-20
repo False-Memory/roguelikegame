@@ -7,8 +7,8 @@ extends RefCounted
 ## ArmsCommon (arms_common.gd).
 ##
 ## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burn is put on the foe (StatusList) but its
-## damage comes with the statuses slice; Assassin's Mark is the only passive read here; Shadow Clone echoes,
-## Dancer's Rhythm, the calm that quickens the guqin and the extension hooks (artX) come with their parts; the arc test's asin is
+## damage comes with the statuses slice; Assassin's Mark is the only passive read here; Dancer's Rhythm, the
+## calm that quickens the guqin and the extension hooks (artX) come with their parts; the arc test's asin is
 ## atan2(x, sqrt(1 - x*x)) on the project's own atan2; pictures (vfx) are left to the view, so the staff sweep's
 ## picture draws no random number (the JavaScript game still draws one from Math.random); a hero that fell this step
 ## does not fire (the JavaScript game fires once more before it ends the run); hits on an Exposed foe are not yet

@@ -1,5 +1,5 @@
 {
- "about": "Each weapon's numbers, from the JavaScript game's artKits (src/weapons/arts.js). Read by godot/fight/arms.gd. Times in seconds, distances in world units, speeds in units a second, angles in degrees.",
+ "about": "Each weapon's numbers, from the JavaScript game's artKits (src/weapons/arts.js). Read by godot/fight/arms.gd. Times in seconds, distances in world units, speeds in units a second; angles in degrees where the key says half, otherwise in radians.",
  "shared": {"steps": [0, 1, 1.2, 1.2, 1.4, 1.4], "fast": 1.15, "gale": 0.15, "shot_r": 10, "star_damage": 1.25,
   "mark": 0.08, "mark_hp": 0.7, "crit_cap": 0.9, "zone_tick": 0.1, "zone_cd": 0.9, "burn_secs": 2,
   "home_box": 20, "home_reach": 420, "max_shots": 240, "max_zones": 34, "max_later": 160},
