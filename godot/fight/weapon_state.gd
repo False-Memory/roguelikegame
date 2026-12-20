@@ -42,6 +42,17 @@ var pull_t: float = 0.0
 var rain_t: float = 0.0
 var turn: int = 0
 var odd: bool = false
+## Iron Lantern and Daybreak Vanguard: the beam's angle (NAN until it first turns), reach and half-width, the
+## dawn sweep's reach and half-width, seconds to the next beam tick, flares left this second (NAN until it first
+## fills; Night of Thorns keeps its burst blades here), and when the lantern may beat again (the fire event).
+var a: float = NAN
+var r: float = 0.0
+var half: float = 0.0
+var sweep_r: float = 0.0
+var sweep_half: float = 0.0
+var tick_t: float = 0.0
+var flares: float = NAN
+var beat_t: float = -INF
 
 
 ## One orbiting thing: mode 0 in orbit (or following), 1 flying out to (tx, ty), 2 coming back.

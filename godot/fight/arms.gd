@@ -4,7 +4,8 @@ extends RefCounted
 ## weapon's kit once a step, then the weapon shots, then the ground zones, then the delayed strikes. Static, with the
 ## Fight passed in (like FoeAi), so nothing here holds the fight. Every weapon takes its owner hero.
 ## Numbers are in data/fight/weapons.json. The seven signature weapons are here; the eleven any hero may take are in
-## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd).
+## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd) and ArmsHero1
+## (arms_hero1.gd).
 ##
 ## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burns and what hits set off are Afflict's
 ## (afflict.gd); Assassin's Mark is the only passive read here; Dancer's Rhythm, the
@@ -15,7 +16,7 @@ extends RefCounted
 ## hit moves or adds no other foe; the caps on shots, zones and delayed strikes are per fight.
 
 enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD, SHUTTLE }
-enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER }
+enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER, THORN, BRIAR }
 enum OnTick { NONE, INK_BURST, WILD_LEAP, PARASOL_PULL }
 enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY, HALBERD_SWING, HALBERD_SPLIT,
 	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP }
@@ -51,7 +52,7 @@ static func step(f: Fight) -> void:
 				w = WeaponState.new()
 				h.ws[id] = w
 			var t0: float = w.t
-			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w):
+			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w) and not ArmsHero1.union(f, h, id, w):
 				continue
 			if w.t > t0 or w.fire:
 				w.fire = false
@@ -85,7 +86,8 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 		"ringdao":
 			_ringdao(f, h, w, lv, awake)
 		_:
-			return ArmsCommon.kit(f, h, id, w, lv, awake) or ArmsHero0.kit(f, h, id, w, lv, awake)
+			return ArmsCommon.kit(f, h, id, w, lv, awake) or ArmsHero0.kit(f, h, id, w, lv, awake) \
+				or ArmsHero1.kit(f, h, id, w, lv, awake)
 	return true
 
 
@@ -391,6 +393,10 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 			ArmsCommon.boom(f, h, s)
 			s.life = 0.0
 			return
+		if s.on_hit == OnHit.THORN:
+			ArmsHero1.thorn_hit(f, h, s, e)
+			s.life = 0.0
+			return
 		var crit: int = -1
 		if s.crit > 0.0:
 			crit = 1 if f.rng.next() < minf(_sh(f, "crit_cap"), h.stats.get_stat("crit") + s.crit) else 0
@@ -447,6 +453,8 @@ static func _on_hit(f: Fight, h: FightHero, s: Attack, e: Foe) -> void:
 				Afflict.ignite(f, h, e, s.burn, _sh(f, "burn_secs"), "brush")
 		OnHit.FEATHER:
 			ArmsUnion.feather_hit(f, h, s, e)
+		OnHit.BRIAR:
+			ArmsHero1.briar_stack(f, h, e)
 		OnHit.RICOCHET:
 			if s.bounce <= 0:
 				return

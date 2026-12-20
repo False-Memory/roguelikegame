@@ -11,7 +11,8 @@ extends RefCounted
 ## Shifts from the JavaScript game, on purpose: the random draws (Frost Script's freeze, Thunder Verse's arcs,
 ## Lotus Heart's heal) come from the fight's own stream; with more than one hero the damage over time on a foe is
 ## counted with the hero who last afflicted it (sick_by), and a kill's effects belong to the hero who struck it;
-## the extension hooks (artX) and the Exposed status's sources come with the hero-exclusive weapons.
+## the extension hooks (artX) come with the hero-only weapons (the kill hook so far: ArmsHero1.on_kill, whose thorns
+## are the first source of the Exposed status).
 
 
 static func _n(f: Fight, key: String) -> float:
@@ -125,6 +126,8 @@ static func on_kill(f: Fight, h: FightHero, e: Foe, crit: bool) -> void:
 		f.heal(h, _n(f, "lotus_heal"))
 	if e.spread != "" and e.statuses.has("burn"):
 		spread_fire(f, h, e, e.spread)
+	# The hero-only weapons' kill hooks (the JavaScript game's artX.kill), in the order their files load.
+	ArmsHero1.on_kill(f, h, e)
 
 
 static func spread_fire(f: Fight, h: FightHero, e: Foe, kind: String) -> void:
