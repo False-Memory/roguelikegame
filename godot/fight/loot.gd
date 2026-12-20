@@ -109,12 +109,19 @@ static func collect(f: Fight) -> void:
 	var at: float = _n(f, "pickup_at")
 	var step: float = _n(f, "drift") * f.dt
 	var far: float = _n(f, "qi_far")
-	var got: Array[Drop] = []
-	var by: Array[FightHero] = []
+	# Reused lists (as the JavaScript game's runGot), emptied after use; with one hero, its place and pickup range
+	# are read once a step.
+	var got: Array[Drop] = f._got
+	var by: Array[FightHero] = f._got_by
+	var solo: bool = f.heroes.size() == 1
+	var h: FightHero = f.heroes[0]
+	var reach: float = h.stats.get_stat("pickup")
 	var w: int = 0
 	for i: int in n:
 		var o: Drop = f.drops[i]
-		var h: FightHero = f.nearest_hero(o.x, o.y)
+		if not solo:
+			h = f.nearest_hero(o.x, o.y)
+			reach = h.stats.get_stat("pickup")
 		var ax: float = h.x - o.x
 		var ay: float = h.y - o.y
 		var d: float = sqrt(ax * ax + ay * ay)
@@ -122,7 +129,7 @@ static func collect(f: Fight) -> void:
 			got.append(o)
 			by.append(h)
 			continue
-		if o.pull or d < h.stats.get_stat("pickup"):
+		if o.pull or d < reach:
 			var s: float = minf(d, step)
 			o.x += ax / d * s
 			o.y += ay / d * s
@@ -130,9 +137,12 @@ static func collect(f: Fight) -> void:
 			f.drops[w] = o
 			w += 1
 	f.drops.resize(w)
-	for j: int in got.size():
+	var g: int = got.size()
+	for j: int in g:
 		pick(f, by[j], got[j])
 		f._emit("pickup", null, by[j], got[j].value, got[j].type)
+	got.clear()
+	by.clear()
 
 
 ## What picking up o does for hero h.
@@ -144,8 +154,9 @@ static func pick(f: Fight, h: FightHero, o: Drop) -> void:
 		"gear", "shard":
 			f.loot.append(o.item.duplicate())
 		"page":
-			# The account decides which manual (nextPage); a page when every manual is complete is 5 Jade there.
-			f.loot.append({"type": "page"})
+			# The account decides which manual (nextPage); a page picked up from the ground when every manual is
+			# complete is 5 Jade there (a chest's or the master's page is then nothing), so it is marked.
+			f.loot.append({"type": "page", "ground": true})
 		"jade":
 			f.jade += o.value
 		"stone":

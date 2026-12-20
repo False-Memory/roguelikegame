@@ -57,6 +57,9 @@ var stones: int = 0
 ## later: {type: "gear", tier, luck, min}, {type: "shard", n, own (the hero played, else a random one)}, {type: "page"}.
 var drops: Array[Drop] = []
 var loot: Array[Dictionary] = []
+## Loot.collect's reused lists of the drops picked up this step and by whom (empty between steps).
+var _got: Array[Drop] = []
+var _got_by: Array[FightHero] = []
 var elites: int = 0
 ## The Blood Moon is up (double qi, triple drop odds). Nothing sets it until the events slice.
 var moon: bool = false

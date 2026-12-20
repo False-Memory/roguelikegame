@@ -331,7 +331,7 @@ func test_stones_by_stage_and_peril() -> void:
 	Loot.pick(j, j.heroes[0], _put(j, "jade", 0.0, 0.0, 8.0))
 	eq(j.jade, 8.0, "a pouch's Jade")
 	Loot.pick(j, j.heroes[0], _put(j, "page", 0.0, 0.0))
-	eq(str(j.loot), str([{"type": "page"}]), "a page is recorded")
+	eq(str(j.loot), str([{"type": "page", "ground": true}]), "a page picked up is recorded as found on the ground")
 
 
 func _buns_at(f: Fight, x: float, y: float) -> int:
