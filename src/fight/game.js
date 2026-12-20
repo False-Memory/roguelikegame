@@ -185,7 +185,12 @@ window.addEventListener('keydown',e=>{
  else if(k==='escape'||k==='p'){e.preventDefault();pauseGame()}
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
-window.addEventListener('blur',()=>{keys.clear();stick=null;pauseGame()})
+function runOnUnfocus(){
+ keys.clear();stick=null
+ if(typeof hudPrefs!=='object'||hudPrefs.pauseOnUnfocus!==false)pauseGame()
+}
+window.addEventListener('blur',runOnUnfocus)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)runOnUnfocus()})
 // A drag anywhere on the canvas is a virtual joystick (runs only; the lobby never starts a run).
 canvas.addEventListener('pointerdown',e=>{
  if(state!=='running'||stick||modal.open)return

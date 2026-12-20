@@ -89,6 +89,12 @@ const ok=(name,cond,info)=>{if(!cond)fails++;console.log((cond?'ok   ':'FAIL ')+
  await press('#hallDialog','fpsShow',showWas?'On':'Off')
  const sl=await pg.evaluate(()=>{const i=document.querySelector('#hallDialog [data-set-row="sndMusic"] input');if(!i)return null;i.value=.35;i.dispatchEvent(new Event('input',{bubbles:true}));return {set:sndSet.music,out:i.closest('[data-set-row]').querySelector('output').textContent}})
  ok('a slider row works',!!sl&&Math.abs(sl.set-.35)<1e-9&&sl.out==='35%',sl)
+ // pause on unfocus toggle in lobby Settings dialog
+ ok('pause on unfocus defaults to On',(await pg.evaluate(()=>hudPrefs.pauseOnUnfocus===true))&&(await row('#hallDialog','pauseOnUnfocus'))?.join()==='On*,Off',await row('#hallDialog','pauseOnUnfocus'))
+ await press('#hallDialog','pauseOnUnfocus','Off')
+ ok('pause on unfocus toggles Off and saves to prefs',await pg.evaluate(()=>hudPrefs.pauseOnUnfocus===false&&JSON.parse(localStorage.getItem('mistbound.prefs.v1')||'{}').pauseOnUnfocus===false),await row('#hallDialog','pauseOnUnfocus'))
+ await press('#hallDialog','pauseOnUnfocus','On')
+ ok('pause on unfocus toggles back On',await pg.evaluate(()=>hudPrefs.pauseOnUnfocus===true&&JSON.parse(localStorage.getItem('mistbound.prefs.v1')||'{}').pauseOnUnfocus===true),await row('#hallDialog','pauseOnUnfocus'))
  await pg.evaluate(()=>hallCloseDialog())
 
  // 2. the measured display rate near 48 and 72 Hz
@@ -125,8 +131,17 @@ const ok=(name,cond,info)=>{if(!cond)fails++;console.log((cond?'ok   ':'FAIL ')+
  await press('#overlay','fpsCap','30')
  const q2=await now()
  ok('pause menu: the next press sets what the button shows',q2.fps===30,q2.fps)
+ await press('#overlay','pauseOnUnfocus','Off')
  await pretend(s0.hz)
  await pg.evaluate(()=>{r3SetGfx({fps:'auto'});resume()});await pg.waitForFunction(()=>state==='running',null,{timeout:10000})
+ const blurOff=await pg.evaluate(()=>{keys.add('w');window.dispatchEvent(new Event('blur'));return {state,keys:keys.size}})
+ ok('with pause on unfocus Off, window blur clears inputs without pausing',blurOff.state==='running'&&blurOff.keys===0,blurOff)
+ await pg.evaluate(()=>pauseGame());await pg.waitForSelector('#overlay [data-set-row="pauseOnUnfocus"] button',{timeout:10000})
+ await press('#overlay','pauseOnUnfocus','On')
+ await pg.evaluate(()=>resume());await pg.waitForFunction(()=>state==='running',null,{timeout:10000})
+ const blurOn=await pg.evaluate(()=>{window.dispatchEvent(new Event('blur'));return state})
+ ok('with pause on unfocus On, window blur pauses the run',blurOn==='paused',blurOn)
+ await pg.evaluate(()=>resume());await pg.waitForFunction(()=>state==='running',null,{timeout:10000})
 
  // 4. effect detail by quality setting and automatic level, and the vertices three heavy effects draw
  const fx=await pg.evaluate(()=>{
@@ -165,7 +180,11 @@ const ok=(name,cond,info)=>{if(!cond)fails++;console.log((cond?'ok   ':'FAIL ')+
  ok('in play at automatic level 5 the frame loop draws effects at Low detail',l5.level===5&&l5.qm===.5,l5)
  const l0=await live(0)
  ok('and at the detail of the quality setting again at level 0',l0.level===0&&l0.qm===fx.full,l0)
- await pg.evaluate(()=>{r3GovOpts.pin=-1})
+ await pg.evaluate(()=>{r3GovOpts.pin=-1;hudSetPauseOnUnfocus(false)})
+ await pg.reload();await pg.waitForFunction(()=>typeof hudPrefs==='object',null,{timeout:20000})
+ await pg.evaluate(()=>hallSettings());await pg.waitForSelector('#hallDialog [data-set-row="pauseOnUnfocus"] button',{timeout:10000})
+ ok('pause on unfocus Off persists across reload',(await pg.evaluate(()=>hudPrefs.pauseOnUnfocus===false))&&(await row('#hallDialog','pauseOnUnfocus'))?.join()==='On,Off*',await row('#hallDialog','pauseOnUnfocus'))
+ await press('#hallDialog','pauseOnUnfocus','On')
  ok('no page errors',errs.length===0,errs.slice(0,5))
  await b.close()
  console.log(fails?fails+' SETTINGS CHECKS FAILED':'ALL SETTINGS CHECKS PASSED')

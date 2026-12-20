@@ -106,7 +106,7 @@
 @keyframes hud-toast{0%{opacity:0;transform:translateX(-12px)}7%,84%{opacity:1;transform:none}100%{opacity:0}}
 
 /* ---------- overlay: shared panel look (pause, results, help), the same frame as the lobby's #hallDialog ---------- */
-#overlay{width:min(780px,96vw);max-width:none;max-height:94dvh;margin:auto;padding:26px 30px 0;overflow:auto;overscroll-behavior:contain;
+#overlay{width:min(780px,96vw);max-width:none;max-height:94dvh;margin:auto;padding:26px 30px 0;overflow:auto;overscroll-behavior:contain;scroll-padding-bottom:100px;
  color:var(--text);font:15px/1.45 var(--serif);text-align:left;border:1px solid var(--gold);border-radius:var(--radius);
  background:var(--sheet);box-shadow:var(--lift);outline:1px solid var(--frame);outline-offset:-7px}
 #overlay::backdrop{background:var(--backdrop)}
@@ -187,7 +187,7 @@
 @keyframes hud-sheen{from{background-position:130% 0}to{background-position:-130% 0}}
 
 /* ---------- pause ---------- */
-#overlay.ov-pause{width:min(880px,96vw);padding-top:20px}
+#overlay.ov-pause{width:min(880px,96vw);padding-top:20px;scroll-padding-bottom:240px}
 #overlay.ov-pause .ov-head{margin-bottom:12px}
 #overlay.ov-pause .ov-head h2{font-size:30px}
 #overlay.ov-pause .ov-body{row-gap:14px}
