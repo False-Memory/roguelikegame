@@ -1,0 +1,55 @@
+# The Godot build, feature by feature
+
+Decided by the owner on 19 and 20 December 2026: the Godot version is not a line-for-line copy of the JavaScript
+game. It is built feature by feature, with the parts that the JavaScript game repeats merged into one system each
+(the duplicates D1 to D7 in `architecture-review.md`). The JavaScript game stays as it is, apart from the fixed
+fight view, and is the reference for how the game should feel and what it contains. Small shifts in numbers are
+allowed; what must match is the gameplay.
+
+This replaces the exact-copy plan (`blueprint.md`, `phase0-determinism.md`) for the fight. Still taken from that
+plan: the core tools on the `port` branch (`RngStream`, `DetMathV8`, `JsNum`, `JsJson`, the Godot test runner) and
+the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the branch `port-h2-export`.
+
+## How it is built
+
+- Rules are plain classes in `godot/fight/` with no nodes, no input device, no clock and no screen size. A view
+  (added later) steps the fight 60 times a second, passes what the player asks, and reads the fight.
+- Numbers live in `godot/data/fight/*.json`, read through `JsJson` so that every number is exactly the one written.
+- One random stream per fight, the clock is the step count, and the view is a fixed 1280 x 720 world units.
+- Every fight milestone measures its speed on the real code (`INFO fight:` line in the test log).
+- Tests are behaviour tests in `godot/tests/fight/`: what a player would notice (where foes enter, how fast they
+  walk, when the hero is hurt), plus "the same seed gives the same fight".
+
+## The merged systems
+
+| JavaScript game (review) | Godot |
+|---|---|
+| D1 stat changes from seven sources | `StatSheet`: numbers, flags, and `apply(mods, source)` with the same `[stat, op, value]` modifiers as `statApply` |
+| D4 statuses in two shapes | `StatusList` on every foe: `afflict`, `has`, `power`, one `tick`; what a master ignores is in `statuses.json` |
+| D5 several clocks | the fight's step count; `time()` is steps / 60 |
+| D2 four lists of things that hurt | next: one attack type with a side |
+| D7 weapons as mini-systems | after that: weapons as data on top of the attack type |
+
+## Order of work
+
+1. **Fight core** (done in the first slice): heroes as a list, foes of every kind as one `Foe` with its data,
+   six opening bandits, foes entering at the fixed view's edge, chasing, separation, touch damage with armour and a second life, the cap and
+   cull, vanishing when far, the spawn director (ordinary foes, elites, the master), winning and losing.
+2. **Attacks and damage**: one attack type (shot, area, delayed) with a side; one damage call with crits; the
+   foes' own ways of moving and attacking (archer, rider, warden, thief, rival, the six masters' attacks).
+3. **Weapons as data** and the level-up card deal.
+4. **Drops, pick-ups, XP.**
+5. **Stage events, storms, terrain**, on the director's one timeline.
+6. **The 3D view and the HUD**, reading the fight.
+7. **Account, saves (reading the existing save files), menus.**
+8. **The Ascent and the Vows** as director rules and modifiers.
+
+## Known shifts from the JavaScript game (allowed, listed so they are chosen and not accidents)
+
+- Separation runs after all foes moved, through a grid, instead of each foe right after its own move. A foe is
+  filed in its grid cell before the pushes and not filed again when pushed; the cell has a 12-unit margin for that.
+- Distances use `sqrt(x*x + y*y)` (exact in every build) instead of `Math.hypot`.
+- A master's health does not yet rise with the hero's damage (`runMasterHp` in the JavaScript game uses the last
+  30 seconds of damage); comes with the damage slice.
+- The second life does not yet strike the foes around the hero; comes with the damage slice.
+- Archers, riders, wardens, thieves, rivals and masters all walk straight at the hero for now.

@@ -1,0 +1,144 @@
+class_name FightData
+extends RefCounted
+## The fight's numbers, read from data/fight/*.json through JsJson, so every number is exactly the one written there.
+## Content numbers live in those files and never in .gd text (godot/AGENTS.md, "Numbers written in code").
+## Read once and shared: nothing in here changes during a fight.
+
+const DIR: String = "res://data/fight/"
+
+var rules: Dictionary = {}
+var hero: Dictionary = {}
+## name -> FoeKind
+var kinds: Dictionary = {}
+var stages: Array[StageRules] = []
+## status kind -> "immune" | "double" | "normal" (what a master does with it)
+var status_on_master: Dictionary = {}
+## Reasons the files could not be read; empty when all is well.
+var errors: PackedStringArray = PackedStringArray()
+var _dir: String = DIR
+
+static var _shared: FightData = null
+
+
+static func shared() -> FightData:
+	if _shared == null:
+		_shared = FightData.new()
+		_shared._load(DIR)
+	return _shared
+
+
+class FoeKind:
+	var name: String
+	var hp: float
+	var r: float
+	var speed: float
+	var growth: float
+	var dmg: float
+	var qi: float
+	var ai: String
+	var solid: bool
+	var jade: bool
+	## Health does not grow with time.
+	var fixed: bool
+	var boss: bool
+
+
+class StageRules:
+	var name: String
+	var hp: float
+	var speed: float
+	var dmg: float
+	## Chances: guard, archer, scout (see Fight._pick_kind).
+	var mix: PackedFloat64Array
+	var archer_after: float
+
+
+func rule(key: String) -> float:
+	if not rules.has(key):
+		push_error("FightData: no rule " + key)
+		return NAN
+	var v: float = rules[key]
+	return v
+
+
+func kind(name: String) -> FoeKind:
+	var k: FoeKind = kinds.get(name)
+	if k == null:
+		push_error("FightData: no foe kind " + name)
+	return k
+
+
+func _read(file: String) -> Variant:
+	var text: String = FileAccess.get_file_as_string(_dir + file)
+	if text == "":
+		errors.append(file + ": missing or empty")
+		return null
+	var parsed: JsJson.Parsed = JsJson.parse(text)
+	if not parsed.ok:
+		errors.append(file + ": " + parsed.error)
+		return null
+	return parsed.value
+
+
+func _load(dir: String) -> void:
+	_dir = dir
+	var r: Variant = _read("rules.json")
+	if r is Dictionary:
+		rules = r
+		var h: Variant = rules.get("hero")
+		if h is Dictionary:
+			hero = h
+		else:
+			errors.append("rules.json: no hero")
+	var f: Variant = _read("foes.json")
+	if f is Dictionary:
+		var fd: Dictionary = f
+		for name: String in fd:
+			var d: Dictionary = fd[name]
+			var k: FoeKind = FoeKind.new()
+			k.name = name
+			k.hp = _num(d, "hp", name)
+			k.r = _num(d, "r", name)
+			k.speed = _num(d, "speed", name)
+			k.growth = _num(d, "growth", name)
+			k.dmg = _num(d, "dmg", name)
+			k.qi = _num(d, "qi", name)
+			k.ai = str(d.get("ai", "chase"))
+			k.solid = d.get("solid", false) == true
+			k.jade = d.get("jade", false) == true
+			k.fixed = d.get("fixed", false) == true
+			k.boss = d.get("boss", false) == true
+			kinds[name] = k
+	var s: Variant = _read("stages.json")
+	if s is Array:
+		var sa: Array = s
+		for v: Variant in sa:
+			var d: Dictionary = v
+			var st: StageRules = StageRules.new()
+			st.name = str(d.get("name", ""))
+			st.hp = _num(d, "hp", st.name)
+			st.speed = _num(d, "speed", st.name)
+			st.dmg = _num(d, "dmg", st.name)
+			st.archer_after = _num(d, "archer_after", st.name)
+			var mix: Array = d.get("mix", [])
+			for m: Variant in mix:
+				var mf: float = m
+				st.mix.append(mf)
+			if st.mix.size() != 3:
+				errors.append("stages.json: " + st.name + " needs three mix numbers")
+			stages.append(st)
+	var t: Variant = _read("statuses.json")
+	if t is Dictionary:
+		var td: Dictionary = t
+		for name: String in td:
+			var d: Dictionary = td[name]
+			status_on_master[name] = str(d.get("on_master", "normal"))
+
+
+func _num(d: Dictionary, key: String, owner: String) -> float:
+	var v: Variant = d.get(key)
+	if not (v is float):
+		errors.append(owner + ": " + key + " is not a number")
+		return NAN
+	var f: float = v
+	return f
