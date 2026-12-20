@@ -12,8 +12,7 @@ static func _c() -> AccountContent:
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.label(body, "The wanderers of your sect", 14, Lobby.DIM)
-	l.label(body, "Wanderers", 26, Lobby.GOLD)
+	l.page_head(body, "The wanderers of your sect", "Wanderers")
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
@@ -33,7 +32,9 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		var b: Button = l.button(roster, txt, l.select_hero.bind(j))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(j == i)
-		b.modulate = TestAccount.hero_color(j) if j == i else Color(0.85, 0.85, 0.85)
+		b.theme_type_variation = "TileButton"
+		if j == i:
+			l.tint(b, TestAccount.hero_color(j))
 	_top(l, body, i)
 	var cols: HBoxContainer = l.row(body, 10)
 	_stats(l, l.panel(cols, "Attributes"), i)

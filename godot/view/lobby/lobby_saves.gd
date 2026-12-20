@@ -12,8 +12,7 @@ extends RefCounted
 
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
-	l.label(body, "Keep your progress", 14, Lobby.DIM)
-	l.label(body, "Save", 26, Lobby.GOLD)
+	l.page_head(body, "Keep your progress", "Save")
 	var store: SaveStore = l.main.store if l.main != null else null
 	if store != null and store.held != "":
 		var warn: VBoxContainer = l.panel(body, "Your progress is not being saved")

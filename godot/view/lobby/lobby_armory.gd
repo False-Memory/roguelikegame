@@ -15,8 +15,7 @@ static func _c() -> AccountContent:
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.label(body, "Equipment kept between runs", 14, Lobby.DIM)
-	l.label(body, "Armory", 26, Lobby.GOLD)
+	l.page_head(body, "Equipment kept between runs", "Armory")
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
@@ -54,7 +53,7 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 		var id: float = AccountNum.f(it["id"])
 		var b: Button = l.button(col, "%s %s · %s · %s" % [s["glyph"], s["name"], _name(it), LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))],
 				func() -> void: open_item(l, id))
-		b.modulate = LobbyText.rarity_color(it)
+		l.tint(b, LobbyText.rarity_color(it))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.label(col, "Combined bonuses", 17, Lobby.GOLD)
 	var tot: Dictionary = AccountGear.totals(acc)
@@ -148,7 +147,7 @@ static func _bag(l: Lobby, col: VBoxContainer) -> void:
 		if AccountNum.truthy(it.get("locked", null)):
 			txt += "  锁"
 		var b: Button = l.button(grid, txt, func() -> void: open_item(l, id))
-		b.modulate = LobbyText.rarity_color(it)
+		l.tint(b, LobbyText.rarity_color(it))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(l.item_id == id)
 		b.tooltip_text = LobbyText.item_line(it)

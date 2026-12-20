@@ -122,8 +122,7 @@ static func _at(n: Dictionary, box: Rect2) -> Vector2:
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.label(body, "The Meridian Chart", 14, Lobby.DIM)
-	l.label(body, "Meridians", 26, Lobby.GOLD)
+	l.page_head(body, "The Meridian Chart", "Meridians")
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
@@ -277,6 +276,7 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		var br: Dictionary = _branch(n)
 		var big: bool = str(n.get("kind", "")) in ["root", "keystone"]
 		var b: Button = l.button(stage, str(br.get("glyph", "·")), _pick.bind(l, win, sid))
+		b.theme_type_variation = "ChartNode"
 		b.add_theme_font_size_override("font_size", 18 if big else 13)
 		var side: float = 40.0 if big else 28.0
 		b.custom_minimum_size = Vector2(side, side)
@@ -287,11 +287,12 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		b.set_pressed_no_signal(l.node_id == sid)
 		match st:
 			"owned":
-				b.modulate = Color.html(str(br.get("color", "#deb978")))
+				l.tint(b, Color.html(str(br.get("color", "#deb978"))))
 			"open":
-				b.modulate = Lobby.GOLD if jade >= AccountContent.num(n, "cost") else Color(0.9, 0.9, 0.9)
+				l.tint(b, Lobby.GOLD if jade >= AccountContent.num(n, "cost") else GameTheme.color("text"))
 			_:
-				b.modulate = Color(0.45, 0.45, 0.45)
+				l.tint(b, GameTheme.color("mute"))
+				b.modulate = Color(1.0, 1.0, 1.0, 0.6)
 	_apply(l)
 
 
@@ -310,7 +311,9 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 	col.add_child(chips)
 	for b: int in _c().chart_branches.size():
 		var br: Dictionary = _c().chart_branches[b]
-		l.button(chips, "%s %s" % [br.get("glyph", ""), br.get("name", "")], focus.bind(l, b)).modulate = Color.html(str(br.get("color", "#deb978")))
+		var chip: Button = l.button(chips, "%s %s" % [br.get("glyph", ""), br.get("name", "")], focus.bind(l, b))
+		chip.theme_type_variation = "ChipButton"
+		l.tint(chip, Color.html(str(br.get("color", "#deb978"))))
 	var owned: int = 0
 	for id: Variant in _c().chart_nodes:
 		if MeridianChart.state(acc, str(id)) == "owned":

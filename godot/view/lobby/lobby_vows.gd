@@ -56,6 +56,8 @@ static func court(l: Lobby, col: VBoxContainer) -> void:
 				open_ascent.bind(l), false)
 	else:
 		l.button(r, "登 Ascent: reach Summit Seeker", open_ascent.bind(l), false)
+	for c: Node in r.get_children():
+		(c as Button).theme_type_variation = "ChipButton"
 	if Vows.perk(acc, "vows") != 0.0:
 		var on2: Dictionary = Vows.sworn(acc, HeroBuild.build(acc, l.hero))
 		if not on2.is_empty():

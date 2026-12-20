@@ -16,8 +16,7 @@ static func _seen(acc: Dictionary, key: String) -> bool:
 
 
 static func _head(l: Lobby, body: VBoxContainer, kicker: String, title: String) -> bool:
-	l.label(body, kicker, 14, Lobby.DIM)
-	l.label(body, title, 26, Lobby.GOLD)
+	l.page_head(body, kicker, title)
 	if l.account.is_empty():
 		l.para(body, "No account is open.")
 		return false
@@ -168,7 +167,7 @@ static func _card(l: Lobby, col: VBoxContainer, a: Dictionary) -> void:
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.custom_minimum_size = Vector2(600.0, 0.0)
 	if seen:
-		b.modulate = Color.html(str(a.get("color", "#ffffff"))).lerp(Color.WHITE, 0.5)
+		l.tint(b, Color.html(str(a.get("color", "#ffffff"))).lerp(Color.WHITE, 0.5))
 
 
 ## hall.js hallUnionHtml.

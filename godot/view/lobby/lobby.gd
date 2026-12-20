@@ -18,10 +18,17 @@ const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "b
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
 const FLASH_S: float = 2.6
-const GOLD: Color = Color(0.87, 0.73, 0.47)
-const DIM: Color = Color(0.62, 0.62, 0.6)
-const BAD: Color = Color(1.0, 0.55, 0.45)
-const GOOD: Color = Color(0.55, 0.9, 0.6)
+## The dialog's text width, and the most its text and extras take before they scroll (the rest of the 720 high view
+## holds the dialog's frame, title and buttons).
+const DIALOG_W: float = 600.0
+const DIALOG_TEXT_MAX_H: float = 450.0
+## The palette's gold, mute, danger and jade (data/view/theme.json; GameTheme), as constants for the pages' code.
+const GOLD: Color = Color(0.87058824, 0.7254902, 0.47058824)
+const DIM: Color = Color(0.6627451, 0.7411765, 0.70980394)
+const BAD: Color = Color(0.8745098, 0.4392157, 0.3529412)
+const GOOD: Color = Color(0.5254902, 0.8745098, 0.7411765)
+## label() and para() with this colour use the theme's text colour.
+const TEXT: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 ## The game that holds the account and the store (account_action, load_save, account_ctx). Null in a lobby made on
 ## its own: then the buttons change nothing.
@@ -66,6 +73,9 @@ var dialog_body: Label
 var dialog_row: HBoxContainer
 var dialog_buttons: Array[Button] = []
 var dialog_extra: VBoxContainer
+var dialog_scroll: ScrollContainer
+## Whether the dialog's height is to be fitted again at the next frame (a page adds to dialog_extra after opening).
+var _fit_dialog: bool = false
 
 # ---- what the pages remember between builds (hall.js hallUi) ----
 ## The item open in the Armory (its id), 0 for none.
@@ -97,11 +107,14 @@ var _trash: Array[Node] = []
 func _init() -> void:
 	name = "Menu"
 	layer = 2
+	GameTheme.install()
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var back: ColorRect = ColorRect.new()
-	back.color = Color(0.07, 0.09, 0.1)
+	var back: TextureRect = TextureRect.new()
+	back.texture = GameTheme.backdrop_texture()
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_SCALE
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(back)
 	var frame: VBoxContainer = VBoxContainer.new()
@@ -109,7 +122,7 @@ func _init() -> void:
 	frame.offset_left = 18.0
 	frame.offset_right = -18.0
 	frame.offset_top = 10.0
-	frame.offset_bottom = -10.0
+	frame.offset_bottom = -8.0
 	frame.add_theme_constant_override("separation", 6)
 	root.add_child(frame)
 	_build_top(frame)
@@ -119,6 +132,7 @@ func _init() -> void:
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	frame.add_child(scroll)
 	_build_dialog()
 	set_account({})
@@ -140,6 +154,9 @@ func _free_trash() -> void:
 
 func _process(delta: float) -> void:
 	_free_trash()
+	if _fit_dialog:
+		_fit_dialog = false
+		fit_dialog()
 	if _flash_t > 0.0:
 		_flash_t -= delta
 		if _flash_t <= 0.0:
@@ -147,22 +164,30 @@ func _process(delta: float) -> void:
 
 
 func _build_top(frame: VBoxContainer) -> void:
-	var top: HBoxContainer = row(frame, 14)
-	label(top, "山 Sworn to the End 生死与共 · Sect Hall", 20, GOLD)
-	jade_label = label(top, "", 18, Color(0.55, 0.9, 0.75))
-	stones_label = label(top, "", 18, Color(0.6, 0.8, 1.0))
-	shards_label = label(top, "", 18)
-	rank_button = button(top, "", func() -> void: open_page("ranks"), false)
-	button(top, "?", help, false).tooltip_text = "How to play"
-	flash_label = label(top, "", 17, GOLD)
+	var top: HBoxContainer = row(frame, 8)
+	var brand: Label = label(top, "山 Sworn to the End 生死与共 · Sect Hall", 22)
+	brand.theme_type_variation = "TitleLabel"
+	flash_label = label(top, "", 16, GameTheme.color("gold2"))
 	flash_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var nav: HBoxContainer = row(frame, 4)
+	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flash_label.clip_text = true
+	jade_label = label(pill(top), "", 16, GameTheme.color("jade"))
+	stones_label = label(pill(top), "", 16, GameTheme.color("stone"))
+	shards_label = label(pill(top), "", 16)
+	rank_button = button(top, "", func() -> void: open_page("ranks"), false)
+	rank_button.theme_type_variation = "ChipButton"
+	var q: Button = button(top, "?", help, false)
+	q.theme_type_variation = "ChipButton"
+	q.custom_minimum_size = Vector2(34.0, 0.0)
+	q.tooltip_text = "How to play"
+	var nav: HBoxContainer = row(frame, 2)
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
 		var b: Button = button(nav, "", func() -> void: open_page(id), false)
 		b.toggle_mode = true
+		b.theme_type_variation = "NavButton"
 		nav_buttons[id] = b
+	rule(frame, false)
 
 
 func _build_dialog() -> void:
@@ -171,41 +196,107 @@ func _build_dialog() -> void:
 	dialog.visible = false
 	root.add_child(dialog)
 	var scrim: ColorRect = ColorRect.new()
-	scrim.color = Color(0.0, 0.0, 0.0, 0.6)
+	scrim.color = GameTheme.color("backdrop")
 	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dialog.add_child(scrim)
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dialog.add_child(center)
 	var pc: PanelContainer = PanelContainer.new()
+	pc.theme_type_variation = "DialogPanel"
 	pc.custom_minimum_size = Vector2(640.0, 0.0)
 	center.add_child(pc)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	pc.add_child(col)
-	dialog_kicker = label(col, "", 14, DIM)
-	dialog_title = label(col, "", 24, GOLD)
-	dialog_body = label(col, "", 16)
+	dialog_kicker = kicker(col, "")
+	dialog_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialog_title = label(col, "", 28)
+	dialog_title.theme_type_variation = "TitleLabel"
+	dialog_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rule(col, true)
+	# The text and what a page adds under it scroll when they are taller than the screen leaves room for.
+	dialog_scroll = ScrollContainer.new()
+	dialog_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dialog_scroll.follow_focus = true
+	col.add_child(dialog_scroll)
+	var inner: VBoxContainer = VBoxContainer.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_theme_constant_override("separation", 10)
+	dialog_scroll.add_child(inner)
+	dialog_body = label(inner, "", 16)
 	dialog_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialog_body.custom_minimum_size = Vector2(600.0, 0.0)
+	dialog_body.custom_minimum_size = Vector2(DIALOG_W, 0.0)
 	dialog_extra = VBoxContainer.new()
-	col.add_child(dialog_extra)
-	dialog_row = row(col, 8)
+	inner.add_child(dialog_extra)
+	dialog_row = row(col, 10)
+	dialog_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 
 # ---------------------------------------------------------------- building blocks
 
-func label(parent: Control, text: String, size: int = 16, color: Color = Color(0.92, 0.92, 0.9)) -> Label:
+## A line of text. Gold text at 17 points or more is a heading (the theme's heading font); TEXT: the theme's colour.
+func label(parent: Control, text: String, size: int = 16, color: Color = TEXT) -> Label:
 	var l: Label = Label.new()
 	l.text = GameFont.shown(text)
 	l.add_theme_font_size_override("font_size", size)
-	l.modulate = color
+	if color.a > 0.0:
+		l.add_theme_color_override("font_color", color)
+	if color == GOLD and size >= 17:
+		l.theme_type_variation = "HeadingLabel"
 	parent.add_child(l)
 	return l
 
 
+## A small gold line in capitals over a title (only drawn in capitals: the text keeps its case).
+func kicker(parent: Control, text: String) -> Label:
+	var l: Label = Label.new()
+	l.text = GameFont.shown(text)
+	l.theme_type_variation = "KickerLabel"
+	l.uppercase = true
+	parent.add_child(l)
+	return l
+
+
+## A page's kicker and title with the gold rule under them.
+func page_head(parent: Control, kick: String, title: String) -> void:
+	kicker(parent, kick)
+	var t: Label = label(parent, title, 30)
+	t.theme_type_variation = "TitleLabel"
+	rule(parent, false)
+
+
+## The gold rule: a line fading out at both ends (short: a short one, centred, under a centred title).
+func rule(parent: Control, short: bool) -> TextureRect:
+	var r: TextureRect = TextureRect.new()
+	r.texture = GameTheme.rule_texture()
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size = Vector2(240.0 if short else 0.0, 1.0)
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if short else Control.SIZE_FILL
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+	return r
+
+
+## A rounded pill box (the top bar's purse); returns it for its one child.
+func pill(parent: Control) -> PanelContainer:
+	var pc: PanelContainer = PanelContainer.new()
+	pc.theme_type_variation = "PillPanel"
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(pc)
+	return pc
+
+
+## A button's text in a colour (a hero's, a rarity's) in every state, in place of the theme's.
+func tint(b: Button, color: Color) -> void:
+	for item: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(item, color)
+	b.add_theme_color_override("font_disabled_color", Color(color, 0.45))
+
+
 ## A paragraph that wraps.
-func para(parent: Control, text: String, size: int = 15, color: Color = Color(0.82, 0.82, 0.8)) -> Label:
+func para(parent: Control, text: String, size: int = 15, color: Color = TEXT) -> Label:
 	var l: Label = label(parent, text, size, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(200.0, 0.0)
@@ -238,6 +329,7 @@ func panel(parent: Control, heading: String = "") -> VBoxContainer:
 	pc.add_child(col)
 	if heading != "":
 		label(col, heading, 19, GOLD)
+		rule(col, false)
 	return col
 
 
@@ -256,13 +348,15 @@ func button(parent: Control, text: String, on_press: Callable, focus: bool = tru
 
 ## A bar of width w filled to frac (0 to 1).
 func bar(parent: Control, frac: float, w: float = 240.0, color: Color = GOLD) -> void:
-	var back: ColorRect = ColorRect.new()
-	back.color = Color(0.0, 0.0, 0.0, 0.5)
+	var back: Panel = Panel.new()
+	back.add_theme_stylebox_override("panel", GameTheme.box("bar_back"))
 	back.custom_minimum_size = Vector2(w, 10.0)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	parent.add_child(back)
 	var fill: ColorRect = ColorRect.new()
 	fill.color = color
-	fill.size = Vector2(w * clampf(frac, 0.0, 1.0), 10.0)
+	fill.position = Vector2(1.0, 1.0)
+	fill.size = Vector2(maxf(0.0, (w - 2.0) * clampf(frac, 0.0, 1.0)), 8.0)
 	back.add_child(fill)
 
 
@@ -291,13 +385,32 @@ func open_dialog(kicker: String, title: String, text: String, actions: Array) ->
 		var fn: Variant = spec[1] if spec.size() > 1 else null
 		var off: bool = spec.size() > 2 and spec[2] == true
 		var b: Button = button(dialog_row, str(spec[0]), func() -> void: _dialog_press(fn), true, off)
+		if dialog_buttons.is_empty() and actions.size() > 1:
+			b.theme_type_variation = "PrimaryButton"
 		dialog_buttons.append(b)
 	dialog.visible = true
+	fit_dialog()
+	_fit_dialog = true
+	dialog_scroll.scroll_vertical = 0
 	for b: Button in dialog_buttons:
 		if not b.disabled:
 			if b.is_inside_tree():
 				b.grab_focus()
 			break
+
+
+## Sizes the dialog's scrolling part to its text and extras, at most DIALOG_TEXT_MAX_H.
+func fit_dialog() -> void:
+	var h: float = 0.0
+	if dialog_body.text != "":
+		var f: Font = dialog_body.get_theme_font("font")
+		var fs: int = dialog_body.get_theme_font_size("font_size")
+		var sz: Vector2 = f.get_multiline_string_size(dialog_body.text, HORIZONTAL_ALIGNMENT_LEFT, DIALOG_W, fs)
+		var lines: float = ceilf(sz.y / maxf(1.0, f.get_height(fs)))
+		h += sz.y + lines * float(dialog_body.get_theme_constant("line_spacing")) + 4.0
+	if dialog_extra.get_child_count() > 0:
+		h += 10.0 + dialog_extra.get_combined_minimum_size().y
+	dialog_scroll.custom_minimum_size = Vector2(DIALOG_W + 12.0, minf(h, DIALOG_TEXT_MAX_H))
 
 
 func _dialog_press(fn: Variant) -> void:
@@ -573,8 +686,10 @@ func _court() -> void:
 	var col: VBoxContainer = body
 	if notice_text == "" and main != null and main.store == null and main.read_only:
 		para(col, "This account was opened from a file named on the command line: it is played and never written.", 14, DIM)
-	label(col, "Choose a wanderer  (Left / Right)", 18, GOLD)
-	var hr: HFlowContainer = flow(col)
+	var cols: HBoxContainer = row(col, 14)
+	var left: VBoxContainer = panel(cols, "Choose a wanderer  (Left / Right)")
+	var right: VBoxContainer = panel(cols, "Trial  (Up / Down)")
+	var hr: HFlowContainer = flow(left)
 	for i: int in hero_open.size():
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
 		var txt: String = TestAccount.hero_name(i)
@@ -585,32 +700,47 @@ func _court() -> void:
 		if not account.is_empty() and LobbyText.hero_action(account, i)["ready"] == true:
 			txt = "• " + txt
 		var b: Button = button(hr, txt, select_hero.bind(i), false)
+		b.theme_type_variation = "TileButton"
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == hero)
-		b.modulate = TestAccount.hero_color(i) if i == hero else Color(0.8, 0.8, 0.8)
+		if i == hero:
+			tint(b, TestAccount.hero_color(i))
 		hero_buttons.append(b)
-	hero_info = para(col, LobbyText.hero_card(account, hero), 16, TestAccount.hero_color(hero))
-	label(col, "Trial  (Up / Down)", 18, GOLD)
-	var sr: HFlowContainer = flow(col)
+	# The chosen hero's card: its first line (name and weapon) as a title in the hero's colour, the rest under it.
+	var card: String = LobbyText.hero_card(account, hero)
+	var cut: int = card.find("\n")
+	var hero_title: Label = label(left, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
+	hero_title.theme_type_variation = "TitleLabel"
+	hero_info = para(left, card.substr(cut + 1) if cut >= 0 else "", 16)
+	var sr: GridContainer = GridContainer.new()
+	sr.columns = 3
+	sr.add_theme_constant_override("h_separation", 6)
+	sr.add_theme_constant_override("v_separation", 6)
+	right.add_child(sr)
 	for i: int in stage_open.size():
 		var sub: String = LobbyText.stage_line(account, i) if not account.is_empty() else ""
 		var b: Button = button(sr, "%d  %s%s" % [i + 1, TestAccount.stage_name(i), "\n" + sub if sub != "" else ""],
 				_set_stage.bind(i), false, not stage_open[i])
+		b.theme_type_variation = "TileButton"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == stage)
 		b.tooltip_text = LobbyText.stage_lock(account, i, true) if not stage_open[i] else TestAccount.stage_info(i)
 		stage_buttons.append(b)
-	stage_info = para(col, "", 15)
-	label(col, "Tribulation  (- / +)", 18, GOLD)
-	var pr: HBoxContainer = row(col)
+	stage_info = para(right, "", 15, DIM)
+	label(right, "Tribulation  (- / +)", 18, GOLD)
+	rule(right, false)
+	var pr: HBoxContainer = row(right, 4)
 	for i: int in MAX_PERIL + 1:
 		var b: Button = button(pr, str(i), _set_peril.bind(i), false, i > peril_max[stage])
-		b.custom_minimum_size = Vector2(44.0, 0.0)
+		b.theme_type_variation = "TileButton"
+		b.custom_minimum_size = Vector2(38.0, 0.0)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == peril)
 		peril_buttons.append(b)
 	stage_info.text = LobbyText.peril_line(account, stage, peril)
-	LobbyVows.court(self, col)
+	LobbyVows.court(self, right)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
 	var note: String = "Survive 3:00, then defeat the master."
@@ -620,7 +750,9 @@ func _court() -> void:
 		note = str(act_info.get("note", ""))
 		off = act_info.get("ready", false) != true
 	go_button = button(col, go_text, start, false, off)
+	go_button.theme_type_variation = "PrimaryButton"
 	go_button.add_theme_font_size_override("font_size", 24)
+	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
 		para(col, note, 14, DIM)
 	para(col, "In the fight: WASD or arrows move  ·  Space Wind Step  ·  Esc or P pause  ·  1-4 pick a card  ·  R reroll  ·  B banish", 14, DIM)
