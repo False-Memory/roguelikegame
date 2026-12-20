@@ -16,7 +16,8 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	if store != null and store.held != "":
 		var warn: VBoxContainer = l.panel(body, "Your progress is not being saved")
 		l.para(warn, store.notice(), 15, Lobby.BAD)
-		l.para(warn, "Save to a file below to keep what you play this session.", 14)
+		l.para(warn, "Save to a file below to keep what you play this session. Loading a file or code is not possible "
+				+ "while the save is held like this: the game will not write over a save it has not copied safely.", 14)
 	elif l.main != null and l.main.read_only:
 		l.para(body, "This account was opened from a file named on the command line: it is played and never written.", 14, Lobby.DIM)
 	var shown: Dictionary = shown_account(l)
@@ -141,6 +142,33 @@ static func export_file(l: Lobby) -> void:
 		return
 	if to.is_relative_path():
 		to = default_path(l).get_base_dir().path_join(to)
+	if is_save_file(l, to):
+		l.open_dialog("Save", "Not saved", "%s is the game's own save or one of its copies: choose another name.\nNothing was written." % to.get_file(),
+				[["OK", null]])
+		return
+	if FileAccess.file_exists(to):
+		l.open_dialog("Save", "Replace that file?", to + "\n\nA file with this name is already there. Saving replaces it.",
+				[["Replace it", func() -> void: write_export(l, to)], ["Cancel", null]])
+		return
+	write_export(l, to)
+
+
+## Whether a path is the store's save (account.json in its folder; the user folder's when there is no store) or one
+## of its copies (account.json.<anything>: .tmp, .v<n>, .unreadable, .before-load-<time>). Paths are compared
+## whole and resolved, and without case on Windows, whose file names ignore it.
+static func is_save_file(l: Lobby, to: String) -> bool:
+	var save: String = l.main.store.path() if l.main != null and l.main.store != null else "user://".path_join(SaveStore.FILE)
+	var a: String = _resolved(to)
+	var b: String = _resolved(save)
+	return a == b or a.begins_with(b + ".")
+
+
+static func _resolved(path: String) -> String:
+	var p: String = ProjectSettings.globalize_path(path).replace("\\", "/").simplify_path()
+	return p.to_lower() if OS.get_name() == "Windows" else p
+
+
+static func write_export(l: Lobby, to: String) -> void:
 	var text: String = file_text(l)
 	var err: String = "The progress could not be written as a file." if text == "" else SaveStore.write_file(to, text)
 	if err != "":
@@ -184,6 +212,20 @@ static func import_code(l: Lobby) -> void:
 	import_text(l, u.text, "This code")
 
 
+## Why a load cannot be written now ("" when it can): the store holds the save (newer, unreadable and not set
+## aside, could not be opened, or its old version could not be copied), so it writes nothing this session. The
+## browser game loads over a held save; this one refuses, because the held file has not been copied aside and
+## checked, and a load would write over it.
+static func load_blocked(l: Lobby) -> String:
+	if l.main == null or l.main.store == null:
+		return ""
+	if l.main.store.held != "":
+		return "Loading is not possible while the save is held. " + l.main.store.notice()
+	if not l.main.store.writable:
+		return "Loading is not possible: this session's progress is not saved."
+	return ""
+
+
 ## saves.js savRefuse.
 static func refuse(l: Lobby, err: String) -> void:
 	l.open_dialog("Save", "Not loaded", err + "\nNothing was changed.", [["OK", null]])
@@ -193,6 +235,10 @@ static func refuse(l: Lobby, err: String) -> void:
 static func import_text(l: Lobby, text: String, label: String) -> void:
 	if l.main != null and l.main.state != GameMain.State.MENU:
 		refuse(l, "Finish the run first: progress can only be loaded in the Sect Hall.")
+		return
+	var why: String = load_blocked(l)
+	if why != "":
+		refuse(l, why)
 		return
 	var r: SaveImport.Checked = SaveImport.check(text)
 	if not r.ok:

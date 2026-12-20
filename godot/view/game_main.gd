@@ -132,10 +132,12 @@ func load_save(acc: Dictionary, text: String) -> String:
 	var ctx: AccountCtx = account_ctx()
 	if store == null:
 		account = acc
-		AccountArsenal.keep(account, not read_only)
+		# Only an account opened from a file (--account) came from a stored save; smoke and tests have none.
+		AccountArsenal.keep(account, read_only)
 		return ""
+	var seen: int = store.notes.size()
 	if not store.replace_with(text, ctx):
-		return "The save could not be written: " + "; ".join(store.notes)
+		return "The save could not be written: " + "; ".join(store.notes.slice(seen))
 	var kept: String = store.backup_path
 	store = SaveStore.new(store.folder)
 	store.backup_path = kept
@@ -159,6 +161,7 @@ func show_menu() -> void:
 	driver = null
 	menu.set_account(account)
 	menu.visible = true
+	menu.refund_notice()
 	hud.visible = false
 	hud.reset()
 	world.visible = false

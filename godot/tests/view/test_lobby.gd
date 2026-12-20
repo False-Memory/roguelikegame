@@ -514,3 +514,115 @@ func test_save_page_import() -> void:
 	ok(kept != "", "the progress replaced is kept beside the save")
 	eq(FileAccess.get_file_as_string(kept), stored, "byte for byte")
 	_done(m, dir)
+
+
+func test_save_page_export_guards() -> void:
+	var dir: String = GEN + "save_guard"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var stored: String = _stored(m)
+	var home: String = ProjectSettings.globalize_path(dir)
+	var guarded: Array[String] = ["account.json", home.path_join("account.json"), "account.json.v3",
+		"account.json.before-load-1", "account.json.unreadable", "./sub/../account.json"]
+	if OS.get_name() == "Windows":
+		guarded.append(home.path_join("ACCOUNT.JSON"))
+		guarded.append(home.replace("/", "\\").path_join("Account.Json.tmp"))
+	for p: String in guarded:
+		l.export_path = p
+		_press(l.find_button("Save to a file"), "save over " + p)
+		eq(l.dialog_title.text, "Not saved", p + " is the save or a copy of it: refused")
+		l.close_dialog()
+		eq(_stored(m), stored, "the save is untouched by " + p)
+	eq(DirAccess.get_files_at(dir).size(), 1, "and no copy was written")
+	l.export_path = "out.json"
+	_press(l.find_button("Save to a file"), "a new file")
+	eq(l.dialog_title.text, "Progress saved to a file", "a new name is written at once")
+	l.close_dialog()
+	FileAccess.open(dir.path_join("out.json"), FileAccess.WRITE).store_string("mine")
+	_press(l.find_button("Save to a file"), "the same name again")
+	eq(l.dialog_title.text, "Replace that file?", "an existing file is asked about")
+	_press(l.dialog_button("Cancel"), "cancel")
+	eq(FileAccess.get_file_as_string(dir.path_join("out.json")), "mine", "Cancel keeps the file")
+	_press(l.find_button("Save to a file"), "and again")
+	_press(l.dialog_button("Replace it"), "replace it")
+	ok(SaveImport.check(FileAccess.get_file_as_string(dir.path_join("out.json"))).ok, "Replace writes the save file")
+	eq(_stored(m), stored, "the save itself is never touched")
+	_done(m, dir)
+
+
+func test_save_page_held_save() -> void:
+	var dir: String = GEN + "save_held"
+	var m: GameMain = _main(_fresh(), dir)
+	var l: Lobby = m.menu
+	var held: Dictionary = _fresh()
+	held["v"] = AccountContent.shared().meta_v + 1.0
+	var held_text: String = JsJson.write(held)
+	FileAccess.open(dir.path_join("account.json"), FileAccess.WRITE).store_string(held_text)
+	m.store = SaveStore.new(dir)
+	m.account = m.store.load_account(_ctx())
+	eq(m.store.held, "newer", "the save is held as newer")
+	l.set_account(m.account)
+	l.set_notice(m.store.notice())
+	_key(m, KEY_9)
+	ok(l.page_text().contains("Loading a file or code is not possible"), "the page says loading cannot work")
+	var other: Dictionary = _fresh()
+	other["jade"] = 777.0
+	FileAccess.open(dir.path_join("other.json"), FileAccess.WRITE).store_string(
+			SaveImport.file_text(other, SaveImport.iso_text(1766200000000.0)))
+	l.import_path = "other.json"
+	_press(l.find_button("Load from a file"), "load over a held save")
+	eq(l.dialog_title.text, "Not loaded", "it is refused before asking")
+	ok(l.dialog_body.text.contains("held"), "and says why")
+	ok(l.dialog_button("Load it") == null, "no Load it is offered")
+	l.close_dialog()
+	eq(FileAccess.get_file_as_string(dir.path_join("account.json")), held_text, "the held save is untouched")
+	var err: String = m.load_save(other, JsJson.write(other))
+	ok(err != "", "the game itself refuses too")
+	ok(not err.contains("newer version"), "with only this attempt's reason, not the notes from loading: " + err)
+	eq(FileAccess.get_file_as_string(dir.path_join("account.json")), held_text, "still untouched")
+	_done(m, dir)
+
+
+func test_refund_notice() -> void:
+	var dir: String = GEN + "refund"
+	var acc: Dictionary = _fresh()
+	acc["refund"] = 1200.0
+	var want: AccountActions.Result = AccountActions.refund_ack(acc.duplicate(true), _ctx())
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	ok(l.dialog_open(), "the lobby opens with the refund notice")
+	eq(l.dialog_title.text, "Your cultivation was refunded", "it is the refund notice")
+	ok(l.dialog_body.text.contains("1,200 Jade refunded") or l.dialog_body.text.contains("1200 Jade refunded"), "it names the Jade: " + l.dialog_body.text)
+	eq(_text(m.account), _text(want.account), "the refund is cleared as refund_ack does")
+	var p: JsJson.Parsed = JsJson.parse(_stored(m))
+	ok(p.ok and AccountNum.f((p.value as Dictionary).get("refund", null)) == 0.0, "and saved")
+	_press(l.dialog_button("Open the Meridian Chart"), "open the chart")
+	eq(l.page, "tree", "the notice leads to the chart")
+	var file: String = _stored(m)
+	m.show_menu()
+	ok(not l.dialog_open(), "the notice shows once")
+	eq(_stored(m), file, "and writes nothing more")
+	_done(m, dir)
+
+
+func test_bulk_salvage_keeps_locked() -> void:
+	var dir: String = GEN + "bulk_lock"
+	var m: GameMain = _main(_geared(), dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_3)
+	var ids: Array[float] = _bag_ids(m.account)
+	LobbyArmory.lock(l, ids[1])
+	ok(AccountNum.truthy(AccountGear.item_by_id(m.account, ids[1]).get("locked", null)), "the Fine item is locked")
+	_press(l.find_button("Salvage…"), "bulk")
+	var tier: Button = l.dialog_button("Rare and below")
+	ok(tier != null and tier.text.contains("(2 items"), "the locked item is not counted")
+	var want: AccountActions.Result = AccountActions.bulk_salvage(m.account, _ctx(), 2)
+	_press(tier, "rare and below")
+	eq(_text(m.account), _text(want.account), "as bulk_salvage() does")
+	ok(not AccountGear.item_by_id(m.account, ids[1]).is_empty(), "the locked item is kept")
+	ok(AccountGear.item_by_id(m.account, ids[0]).is_empty(), "the Common item is gone")
+	ok(AccountGear.item_by_id(m.account, ids[2]).is_empty(), "the Rare item is gone")
+	ok(not AccountGear.item_by_id(m.account, ids[3]).is_empty(), "finer ones are kept")
+	_done(m, dir)

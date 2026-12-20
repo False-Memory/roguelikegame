@@ -342,6 +342,19 @@ func set_account(acc: Dictionary) -> void:
 	refresh()
 
 
+## hall.js hallRefundNotice: once, when the lobby opens with Jade refunded from the old cultivation paths, the
+## refund is cleared through refund_ack (saved, as the JavaScript game saves) and told.
+func refund_notice() -> void:
+	if not (AccountNum.f(account.get("refund", null)) > 0.0):
+		return
+	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.refund_ack(a, c))
+	if not r.ok:
+		return
+	open_dialog("The Meridian Chart", "Your cultivation was refunded",
+			"The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
+			[["Open the Meridian Chart", func() -> void: open_page("tree")], ["Later", null]])
+
+
 func set_notice(text: String) -> void:
 	notice_text = text
 	notice_label.text = text
