@@ -1,0 +1,300 @@
+class_name GameMain
+extends Node
+## The test build's main node: the start menu, then a fight drawn by WorldView and FightHud and run by FightDriver.
+## This is the only place that reads the keyboard and the clock. It passes the player's wishes to the fight through
+## the fight's own input and choice calls (set_move, dash, next_choice, pick, reroll, banish_card) and never writes
+## the fight's state. The fight's seed comes from the clock here.
+
+enum State { MENU, RUNNING, CHOOSING, PAUSED, RESULT }
+
+## Longest real time one frame may count (a stall longer than this is not caught up).
+const MAX_FRAME_US: int = 250000
+
+var state: int = State.MENU
+var fight: Fight
+var driver: FightDriver
+var world: WorldView
+var hud: FightHud
+var menu: StartMenu
+var fight_seed: int = 0
+var hero_i: int = 0
+var stage_i: int = 0
+var peril_n: int = 0
+## Extra stat changes for hero 0 (tests use them; the menu passes none).
+var extra_mods: Array = []
+## The choice being answered (Fight.next_choice), and whether the next card chosen is banished.
+var choice: Dictionary = {}
+var banishing: bool = false
+## Tests drive the fight with script_move instead of the keyboard.
+var scripted: bool = false
+var script_move: Vector2 = Vector2.ZERO
+
+var _last_us: int = 0
+var _smoke: bool = false
+
+
+func _ready() -> void:
+	setup()
+	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
+	# a circle and takes the first card of every hand (the test build's own check; a player never passes it).
+	if OS.get_cmdline_user_args().has("--smoke"):
+		_smoke = true
+		scripted = true
+		start_fight(0, 0, 0)
+
+
+## Builds the world, the HUD and the menu (once).
+func setup() -> void:
+	if world != null:
+		return
+	world = WorldView.new()
+	add_child(world)
+	hud = FightHud.new()
+	add_child(hud)
+	menu = StartMenu.new()
+	add_child(menu)
+	menu.start_pressed.connect(func() -> void: start_fight(menu.hero, menu.stage, menu.peril))
+	hud.card_clicked.connect(choose)
+	hud.reroll_clicked.connect(reroll)
+	hud.banish_clicked.connect(toggle_banish)
+	hud.resume_clicked.connect(resume)
+	hud.restart_clicked.connect(restart)
+	hud.menu_clicked.connect(show_menu)
+	show_menu()
+
+
+func _exit_tree() -> void:
+	if _smoke and fight != null:
+		print("SMOKE fight steps=%d foes=%d drawn=%d level=%d kills=%d state=%d world_ms=%.3f" % [fight.steps,
+				fight.alive_count(), world.shown_foes, fight.heroes[0].level, fight.kills, state, world.last_ms])
+
+
+func show_menu() -> void:
+	state = State.MENU
+	fight = null
+	driver = null
+	menu.visible = true
+	hud.visible = false
+	hud.reset()
+	world.visible = false
+
+
+## A new fight. seed_in below 0: a seed from the clock.
+func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
+	hero_i = hero
+	stage_i = stage
+	peril_n = peril
+	fight_seed = seed_in if seed_in >= 0 else clock_seed()
+	fight = Fight.new(fight_seed, stage, peril, TestAccount.hero_mods(hero) + extra_mods, [], hero, 1)
+	driver = FightDriver.new(fight)
+	world.begin_fight(fight, TestAccount.hero_color(hero))
+	world.visible = true
+	hud.reset()
+	hud.visible = true
+	menu.visible = false
+	state = State.RUNNING
+	banishing = false
+	hud.note("Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
+	if driver.waiting():
+		_open_choice()
+	world.update(fight, 0.0)
+	hud.update(fight, 0.0)
+
+
+func restart() -> void:
+	start_fight(hero_i, stage_i, peril_n)
+
+
+static func clock_seed() -> int:
+	return (Time.get_ticks_usec() * 2654435761 + int(Time.get_unix_time_from_system())) & 0xFFFFFFFF
+
+
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_usec()
+	var us: int = now - _last_us if _last_us > 0 else 16667
+	_last_us = now
+	if _smoke and fight != null:
+		var a: float = fight.time() / 1.5
+		script_move = Vector2(cos(a), sin(a))
+		if state == State.CHOOSING:
+			choose(0)
+		elif state == State.RESULT:
+			restart()
+	frame(mini(us, MAX_FRAME_US))
+
+
+## One frame of usec microseconds of real time.
+func frame(usec: int) -> void:
+	if fight == null:
+		return
+	var dt: float = usec / 1000000.0
+	if state == State.RUNNING:
+		var mv: Vector2 = _move()
+		driver.advance(usec, mv.x, mv.y)
+		world.note_events(fight, driver.frame_events)
+		hud.take_events(fight, driver.frame_events)
+		if fight.result != "":
+			_show_result()
+		elif driver.waiting():
+			_open_choice()
+	world.update(fight, dt)
+	hud.update(fight, dt if state == State.RUNNING else 0.0)
+
+
+func _move() -> Vector2:
+	if scripted:
+		return script_move
+	var v: Vector2 = Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		v.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		v.x += 1.0
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		v.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		v.y += 1.0
+	return v
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var k: InputEventKey = event as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	if handle_key(k.keycode) and is_inside_tree():
+		get_viewport().set_input_as_handled()
+
+
+## What a key does in each state. Returns true when it was used.
+func handle_key(code: Key) -> bool:
+	match state:
+		State.MENU:
+			return menu.key(code)
+		State.RUNNING:
+			if code == KEY_SPACE:
+				driver.press_dash()
+				return true
+			if code == KEY_ESCAPE or code == KEY_P:
+				pause()
+				return true
+		State.CHOOSING:
+			if code >= KEY_1 and code <= KEY_4:
+				choose(code - KEY_1)
+				return true
+			if code >= KEY_KP_1 and code <= KEY_KP_4:
+				choose(code - KEY_KP_1)
+				return true
+			if code == KEY_R:
+				reroll()
+				return true
+			if code == KEY_B:
+				toggle_banish()
+				return true
+		State.PAUSED:
+			if code == KEY_ESCAPE or code == KEY_P:
+				resume()
+				return true
+			if code == KEY_R:
+				restart()
+				return true
+			if code == KEY_M:
+				show_menu()
+				return true
+		State.RESULT:
+			if code == KEY_R or code == KEY_ENTER or code == KEY_KP_ENTER:
+				restart()
+				return true
+			if code == KEY_M or code == KEY_ESCAPE:
+				show_menu()
+				return true
+	return false
+
+
+func pause() -> void:
+	if state != State.RUNNING:
+		return
+	state = State.PAUSED
+	hud.show_pause(fight, fight_seed, TestAccount.hero_name(hero_i), TestAccount.stage_name(stage_i))
+
+
+func resume() -> void:
+	if state != State.PAUSED:
+		return
+	state = State.RUNNING
+	hud.hide_pause()
+	driver.reset_clock()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.RUNNING:
+		pause()
+
+
+## Opens the next waiting choice (deals its hand), or goes back to the fight when none waits.
+func _open_choice() -> void:
+	var h: FightHero = fight.heroes[0]
+	while h.hand.is_empty():
+		if h.choices.is_empty():
+			_back_to_fight()
+			return
+		var before: int = fight.events.size()
+		choice = fight.next_choice(0)
+		_take_loose_events(before)
+	state = State.CHOOSING
+	banishing = false
+	hud.show_cards(fight, choice, banishing)
+
+
+func _back_to_fight() -> void:
+	state = State.RUNNING
+	banishing = false
+	hud.hide_cards()
+	driver.reset_clock()
+
+
+## Card i of the hand: taken, or banished in banish mode.
+func choose(i: int) -> void:
+	if state != State.CHOOSING:
+		return
+	var h: FightHero = fight.heroes[0]
+	if i < 0 or i >= h.hand.size():
+		return
+	var before: int = fight.events.size()
+	if banishing:
+		fight.banish_card(0, i)
+		banishing = false
+		_take_loose_events(before)
+		hud.show_cards(fight, choice, banishing)
+		return
+	fight.pick(0, i)
+	_take_loose_events(before)
+	_open_choice()
+
+
+func reroll() -> void:
+	if state != State.CHOOSING:
+		return
+	var before: int = fight.events.size()
+	if fight.reroll(0):
+		banishing = false
+	_take_loose_events(before)
+	hud.show_cards(fight, choice, banishing)
+
+
+func toggle_banish() -> void:
+	if state != State.CHOOSING:
+		return
+	var h: FightHero = fight.heroes[0]
+	banishing = not banishing and h.banishes > 0
+	hud.show_cards(fight, choice, banishing)
+
+
+## Events the fight made outside a step (a pick's union or heal): the HUD hears them too.
+func _take_loose_events(before: int) -> void:
+	if fight.events.size() > before:
+		hud.take_events(fight, fight.events.slice(before))
+
+
+func _show_result() -> void:
+	state = State.RESULT
+	hud.hide_cards()
+	hud.show_result(fight)

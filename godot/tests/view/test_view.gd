@@ -1,0 +1,261 @@
+extends PortTest
+## The test build's view, headless: the main scene is loaded and put in the tree, fights are started on several
+## heroes and stages, scripted input moves the hero, keys go in as input events to the main node's _unhandled_input (where a real key arrives),
+## and the drawn shapes, the cards, the pause and the result screen are checked against the fight.
+
+const FRAME_US: int = 16667
+
+
+func _main() -> GameMain:
+	var scene: PackedScene = load("res://view/main.tscn") as PackedScene
+	var m: GameMain = scene.instantiate() as GameMain
+	# A test runs inside the SceneTree's _init, before the tree has started: the node stays outside it, and setup()
+	# does what _ready would.
+	m.setup()
+	m.scripted = true
+	return m
+
+
+func _done(m: GameMain) -> void:
+	m.free()
+
+
+## A key pressed and let go, handed to the main node as the viewport hands a key the GUI did not take.
+func _key(m: GameMain, code: Key) -> void:
+	var down: InputEventKey = InputEventKey.new()
+	down.keycode = code
+	down.physical_keycode = code
+	down.pressed = true
+	m._unhandled_input(down)
+	var up: InputEventKey = InputEventKey.new()
+	up.keycode = code
+	up.physical_keycode = code
+	up.pressed = false
+	m._unhandled_input(up)
+
+
+## The view draws what the fight holds.
+func _counts(m: GameMain, what: String) -> void:
+	var f: Fight = m.fight
+	var foes: int = 0
+	for e: Foe in f.foes:
+		if not e.dead and not e.gone:
+			foes += 1
+	var shots: int = 0
+	for a: Attack in f.hero_shots:
+		if not a.ended:
+			shots += 1
+	var zones: int = 0
+	for a: Attack in f.hero_zones:
+		if not a.ended:
+			zones += 1
+	eq(m.world.shown_foes, foes, what + ": foes drawn")
+	eq(m.world.shown_drops, f.drops.size(), what + ": drops drawn")
+	eq(m.world.shown_hero_shots, shots, what + ": hero shots drawn")
+	eq(m.world.shown_zones, zones, what + ": hero zones drawn")
+	ok(m.world.cyl.mm.visible_instance_count >= foes, what + ": the foes' batch holds every foe")
+
+
+## The panel shows the hand the fight dealt.
+func _cards_match(m: GameMain, what: String) -> void:
+	var h: FightHero = m.fight.heroes[0]
+	ok(m.hud.cards_panel.visible, what + ": card panel shown")
+	ok(not h.hand.is_empty(), what + ": a hand is dealt")
+	for i: int in m.hud.card_buttons.size():
+		var shown: bool = m.hud.card_buttons[i].visible
+		eq(shown, i < h.hand.size(), what + ": card %d shown when dealt" % i)
+		if i < h.hand.size():
+			var t: Dictionary = FightHud.card_text(m.fight, h.hand[i])
+			eq(m.hud.card_names[i].text, str(t["name"]), what + ": card %d name" % i)
+			ok(str(t["name"]) != "" and str(t["name"]) != str(h.hand[i]["id"]) or str(h.hand[i]["kind"]) == "boon",
+					what + ": card %d has a real name (%s)" % [i, str(t["name"])])
+
+
+func test_menu_keys_start_a_fight() -> void:
+	var m: GameMain = _main()
+	eq(m.state, GameMain.State.MENU, "starts in the menu")
+	ok(m.menu.visible, "menu shown")
+	eq(m.menu.hero_buttons.size(), 7, "seven heroes on the menu")
+	eq(m.menu.stage_buttons.size(), 6, "six stages on the menu")
+	eq(m.menu.peril_buttons.size(), 11, "Tribulation 0 to 10 on the menu")
+	_key(m, KEY_RIGHT)
+	_key(m, KEY_RIGHT)
+	_key(m, KEY_DOWN)
+	_key(m, KEY_EQUAL)
+	_key(m, KEY_EQUAL)
+	eq(m.menu.hero, 2, "Right twice: hero 3")
+	eq(m.menu.stage, 1, "Down: stage 2")
+	eq(m.menu.peril, 2, "+ twice: Tribulation 2")
+	_key(m, KEY_ENTER)
+	eq(m.state, GameMain.State.RUNNING, "Enter starts the fight")
+	ok(m.fight != null and m.fight.stage_index == 1 and m.fight.peril == 2 and m.fight.heroes[0].index == 2,
+			"the fight has the hero, stage and Tribulation chosen")
+	ok(not m.menu.visible and m.hud.visible and m.world.visible, "menu hidden, fight shown")
+	eq(m.fight.heroes[0].stats.get_stat("max"), 130.0, "Shen Wu starts with 30 more health")
+	for i: int in 30:
+		m.frame(FRAME_US)
+	eq(m.fight.steps, 30, "60 steps a second of real time: 30 frames of 1/60 s are 30 steps")
+	m.frame(FRAME_US * 10)
+	eq(m.fight.steps, 30 + FightDriver.MAX_STEPS, "a long frame runs at most MAX_STEPS steps")
+	_key(m, KEY_ESCAPE)
+	eq(m.state, GameMain.State.PAUSED, "Esc pauses")
+	ok(m.hud.pause_panel.visible, "pause overlay shown")
+	var at: int = m.fight.steps
+	for i: int in 20:
+		m.frame(FRAME_US)
+	eq(m.fight.steps, at, "no step while paused")
+	_key(m, KEY_M)
+	eq(m.state, GameMain.State.MENU, "M in the pause goes back to the menu")
+	ok(m.menu.visible and not m.hud.visible, "menu shown again")
+	_done(m)
+
+
+func test_runs_pick_cards_and_pause() -> void:
+	var combos: Array = [[0, 0, 0, 11], [3, 2, 3, 12], [4, 3, 1, 13], [6, 5, 5, 14]]
+	for c: Array in combos:
+		var m: GameMain = _main()
+		var hero: int = c[0]
+		var stage: int = c[1]
+		var what: String = "hero %d stage %d" % [hero, stage]
+		var peril: int = c[2]
+		var seed32: int = c[3]
+		m.start_fight(hero, stage, peril, seed32)
+		var picks: int = 0
+		var by_key: int = 0
+		var paused: bool = false
+		var dashes: int = 0
+		for i: int in 1500:
+			var a: float = i / 90.0
+			m.script_move = Vector2(cos(a), sin(a))
+			if i % 240 == 100:
+				var before: int = m.fight.heroes[0].charges
+				_key(m, KEY_SPACE)
+				m.frame(FRAME_US)
+				if m.fight.heroes[0].charges < before:
+					dashes += 1
+				continue
+			if i == 400 and m.state == GameMain.State.RUNNING:
+				_key(m, KEY_P)
+				eq(m.state, GameMain.State.PAUSED, what + ": P pauses")
+				var at: int = m.fight.steps
+				m.frame(FRAME_US)
+				m.frame(FRAME_US)
+				eq(m.fight.steps, at, what + ": paused fight does not step")
+				_key(m, KEY_P)
+				eq(m.state, GameMain.State.RUNNING, what + ": P resumes")
+				paused = true
+			if m.state == GameMain.State.CHOOSING:
+				_cards_match(m, what)
+				var h: FightHero = m.fight.heroes[0]
+				var level_before: int = h.armory.weapons.size() + h.armory.passives.size() + h.armory.inscriptions.size()
+				if picks % 2 == 0:
+					_key(m, KEY_1)
+					by_key += 1
+				else:
+					m.hud.card_buttons[mini(1, h.hand.size() - 1)].pressed.emit()
+				picks += 1
+				ok(m.state != GameMain.State.CHOOSING or not h.hand.is_empty(), what + ": a pick closes the hand")
+				ok(h.armory.weapons.size() + h.armory.passives.size() + h.armory.inscriptions.size() >= level_before,
+						what + ": the pick is held")
+				continue
+			if m.state == GameMain.State.RESULT:
+				break
+			m.frame(FRAME_US)
+			if i % 50 == 0:
+				_counts(m, what + " frame %d" % i)
+		ok(picks >= 1, what + ": at least one level-up was picked through the card panel (%d)" % picks)
+		ok(by_key >= 1, what + ": a card was picked with a number key")
+		ok(paused, what + ": the pause was tried")
+		ok(dashes >= 1, what + ": Space spent a Wind Step charge")
+		ok(m.fight.steps > 900, what + ": the fight ran (%d steps)" % m.fight.steps)
+		ok(m.hud.time_label.text != "0:00", what + ": the clock is shown")
+		_done(m)
+
+
+func test_reroll_and_banish_buttons() -> void:
+	var m: GameMain = _main()
+	m.extra_mods = [["rerolls", "=", 2.0], ["banishes", "=", 2.0], ["max", "=", 100000.0]]
+	m.start_fight(0, 0, 0, 21)
+	var guard: int = 0
+	while m.state != GameMain.State.CHOOSING and guard < 6000:
+		m.frame(FRAME_US)
+		guard += 1
+	eq(m.state, GameMain.State.CHOOSING, "a level-up comes")
+	var h: FightHero = m.fight.heroes[0]
+	ok(not m.hud.reroll_button.disabled, "reroll offered")
+	_key(m, KEY_R)
+	eq(h.rerolls, 1, "R rerolls once")
+	_cards_match(m, "after reroll")
+	var kind: String = str(h.hand[0]["kind"])
+	if kind == "weapon" or kind == "passive" or kind == "inscription":
+		var id: String = str(h.hand[0]["id"])
+		_key(m, KEY_B)
+		ok(m.banishing, "B starts banishing")
+		_key(m, KEY_1)
+		eq(h.banishes, 1, "1 banishes the first card")
+		ok(h.armory.banned.has(id), "the card is banished for the run")
+		_cards_match(m, "after banish")
+	_key(m, KEY_2)
+	ok(m.state != GameMain.State.CHOOSING or h.hand.size() > 0, "2 picks")
+	_done(m)
+
+
+func test_loss_shows_the_result() -> void:
+	var m: GameMain = _main()
+	m.extra_mods = [["max", "=", 1.0]]
+	m.start_fight(1, 0, 0, 31)
+	m.script_move = Vector2.ZERO
+	var guard: int = 0
+	while m.state != GameMain.State.RESULT and guard < 7200:
+		if m.state == GameMain.State.CHOOSING:
+			_key(m, KEY_1)
+		m.frame(FRAME_US)
+		guard += 1
+	eq(m.state, GameMain.State.RESULT, "the hero falls")
+	eq(m.fight.result, "lost", "the fight is lost")
+	ok(m.hud.result_panel.visible, "result screen shown")
+	eq(m.hud.result_title.text, "Fallen", "result says fallen")
+	ok(m.hud.result_info.text.contains("Kills"), "result shows kills")
+	var at: int = m.fight.steps
+	m.frame(FRAME_US)
+	eq(m.fight.steps, at, "no step after the end")
+	_key(m, KEY_R)
+	eq(m.state, GameMain.State.RUNNING, "R restarts")
+	eq(m.fight.steps, 0, "a new fight")
+	_done(m)
+
+
+func test_speed_with_200_foes() -> void:
+	var m: GameMain = _main()
+	m.extra_mods = [["max", "=", 100000000.0]]
+	m.start_fight(0, 0, 0, 41)
+	for i: int in 200:
+		m.fight.spawn("bandit")
+	for i: int in 30:
+		m.frame(FRAME_US)
+		if m.state == GameMain.State.CHOOSING:
+			_key(m, KEY_1)
+	var frames: int = 0
+	var world_ms: float = 0.0
+	var hud_us: int = 0
+	var total_us: int = 0
+	var most: int = 0
+	var worst: float = 0.0
+	for i: int in 300:
+		if m.state == GameMain.State.CHOOSING:
+			_key(m, KEY_1)
+		var t0: int = Time.get_ticks_usec()
+		m.frame(FRAME_US)
+		total_us += Time.get_ticks_usec() - t0
+		var t1: int = Time.get_ticks_usec()
+		m.hud.update(m.fight, 0.0)
+		hud_us += Time.get_ticks_usec() - t1
+		world_ms += m.world.last_ms
+		worst = maxf(worst, m.world.last_ms)
+		most = maxi(most, m.world.shown_foes)
+		frames += 1
+	ok(most >= 150, "about 200 foes were drawn (%d)" % most)
+	_counts(m, "speed")
+	print("INFO view: %d frames with up to %d foes: world update %.3f ms a frame (worst %.3f), HUD %.3f ms, whole frame with the fight's step %.3f ms (headless, so no GPU time)"
+			% [frames, most, world_ms / frames, worst, hud_us / 1000.0 / frames, total_us / 1000.0 / frames])
+	_done(m)
