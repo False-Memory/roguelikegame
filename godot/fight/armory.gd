@@ -84,7 +84,7 @@ func grant(id: String) -> bool:
 
 
 func forge(u: Dictionary) -> bool:
-	if not forgeable(u):
+	if u.is_empty() or not forgeable(u):
 		return false
 	var needs: Array = u["needs"]
 	for v: Variant in needs:

@@ -87,6 +87,25 @@ func test_start_and_levels() -> void:
 	eq(b.stats.get_stat("ward_cd"), 12.8, "then 15 x 0.85 rounded to a tenth, as the JavaScript game gives")
 
 
+func test_thread_and_unlocks() -> void:
+	var a: Armory = _armory(0, 1, 1.0)
+	ok(a.grant("thread"), "Lin Yue's own passive")
+	eq(a.stats.get_stat("pierce"), 1.0, "Thread level 1: pierce one more")
+	a.grant("thread")
+	eq(a.stats.get_stat("dmg_mul"), 1.08, "level 2: 8% more damage")
+	a.grant("thread")
+	eq(a.stats.get_stat("pierce"), 2.0, "level 3: pierce again")
+	var b: Armory = _armory(0, 1, 1.0)
+	b.all_unlocked = false
+	ok(not b.offerable("spirit"), "an art that needs hero level 3 waits for it")
+	b.hero_level = 3
+	ok(b.offerable("spirit"), "and is offered at level 3")
+	ok(not b.offerable("needle"), "one that needs two stars waits for them")
+	b.keep.append("needle")
+	ok(b.offerable("needle"), "unless the account keeps it unlocked")
+	ok(not b.take({"id": "nothing", "kind": "union", "level": 1}), "an unknown union is refused")
+
+
 func test_awakening_and_union() -> void:
 	var a: Armory = _armory(0, 1, 1.0)
 	for i: int in 4:

@@ -5,6 +5,10 @@
 //
 //   node tests/godot/ref/arts_data.cjs [root of a JavaScript checkout] [--check]
 //
+// Not read from the game, so --check cannot see them change: Golden Shield's ward rule, Dew of Life's heal, the
+// boons' payouts and the deal's weights below are copied by hand from artPassiveMods.shield, artPassiveAfter,
+// artBoonList and artWeight. Compare them by eye when those change.
+//
 // With --check it writes nothing and fails when the file in the port differs from what the game says now.
 const vm = require('vm'), fs = require('fs'), path = require('path')
 const args = process.argv.slice(2), check = args.includes('--check')
