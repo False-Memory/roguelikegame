@@ -54,7 +54,10 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    Chord and Dome of Silence, her passive Quiet Mind, her unions High Mountain, Flowing Water and Hall of Echoes, with
    her movement tracker and the start, step and Wind Step hooks (`godot/fight/arms_hero2.gd`; 0.45 ms a step with all
    five on one hero among up to 103 tough foes, measured). Waiting for the storms: the domes catching falling mortars
-   and storm blasts. Next: the other hero-only weapons.
+   and storm blasts. Fourth group: Lu Mo's Cinnabar Circle and Writ of Judgment, his passive Never-Dry Inkstone, his
+   unions Encircling Sea of Ink and Ledger of Life and Death, with the damage, hit and Wind Step hooks
+   (`godot/fight/arms_hero3.gd`; 0.33 ms a step with all five on one hero among up to 46 tough foes, measured). Next:
+   the other hero-only weapons.
 4. **Drops, pick-ups, XP.**
 5. **Stage events, storms, terrain**, on the director's one timeline.
 6. **The 3D view and the HUD**, reading the fight.
@@ -106,3 +109,9 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
   domes dissolve foe shots and keep no count of the puffs they draw; Hall of Echoes' break stops the rebounds of its
   own hero's waves only. Waiting for the storms: a dome catching a falling mortar or a storm blast instead of the hero
   (the JavaScript game's ax2InterceptMortar and ax2CatchStorm) comes with the storms.
+- The fourth hero-only weapons (`godot/fight/arms_hero3.gd`): whether the last closed circle was drawn by Wind Step
+  (the JavaScript game's global ax3Dashed, which the first sea at forging still reads) is kept on each hero; the
+  path's points and the cases are kept without the spare-object pools; an indictment is the status "indicted" counted
+  down by the foe's clock instead of a time stamp; the foes in a verdict's blast or under the closing book are
+  gathered first and then struck; a round sea's corners (for the view) use the project's own cos and sin; the
+  pictures are the view's. The circle's and the verdicts' blasts strike no breakables until terrain comes.

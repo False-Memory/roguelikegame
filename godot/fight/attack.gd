@@ -104,6 +104,9 @@ var fresh: bool = false
 ## A Hall of Echoes wave: rebounds off the dome's rim so far, and at most.
 var bn: int = 0
 var bmax: int = 0
+## Lu Mo's zones (ArmsHero3): the closed circle's corners (x, y pairs) for the view; a sea of ink's drop damage.
+var pts: PackedFloat64Array = PackedFloat64Array()
+var drop: float = 0.0
 ## Who it already hurt, when it hurts each one once: foe id or -(hero index + 1).
 var hit: Dictionary = {}
 var ended: bool = false

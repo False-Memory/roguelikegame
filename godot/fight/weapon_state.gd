@@ -66,6 +66,28 @@ var brk: float = 0.0
 var notes: float = 0.0
 var wn: int = 0
 var walk: float = 0.0
+## Lu Mo's weapons (ArmsHero3). The cinnabar path (Cinnabar Circle, Encircling Sea of Ink; has_pos, px, py and d are
+## its start, last position and distance since the last point): its points, oldest first (x, y, when laid, 1 if laid
+## by Wind Step), and the seconds it pauses after a circle closes. The awakened brush's trail in the unions: started,
+## last position, distance since the last dot (still and heavy are its standing time and heavy stroke). Encircling Sea
+## of Ink: whether the first sea flooded, and the seas standing. Writ of Judgment and the Ledger: the open cases, the
+## seconds to the next charge and the convictions in a row (Writ), each slot's wait and the convictions (Ledger).
+var pts_x: PackedFloat64Array = PackedFloat64Array()
+var pts_y: PackedFloat64Array = PackedFloat64Array()
+var pts_t: PackedFloat64Array = PackedFloat64Array()
+var pts_dash: PackedByteArray = PackedByteArray()
+var hold: float = 0.0
+var trail_on: bool = false
+var tx: float = 0.0
+var ty: float = 0.0
+var td: float = 0.0
+var flooded: bool = false
+var seas: Array[Attack] = []
+var cases: Array[Case] = []
+var wait: float = 0.0
+var streak: int = 0
+var waits: PackedFloat64Array = PackedFloat64Array()
+var tally: int = 0
 
 
 ## One orbiting thing: mode 0 in orbit (or following), 1 flying out to (tx, ty), 2 coming back.
@@ -92,3 +114,15 @@ class Pin:
 	var y: float = 0.0
 	var t: float = 0.0
 	var max_t: float = 0.0
+
+
+## A case of Writ of Judgment or the Ledger: the accused, seconds left of big_t, the health it must lose from hp0,
+## whether Wind Step's heavy stroke convicted it at once, and the Ledger's slot.
+class Case:
+	var foe: Foe = null
+	var t: float = 0.0
+	var big_t: float = 0.0
+	var need: float = 0.0
+	var hp0: float = 0.0
+	var now: bool = false
+	var slot: int = 0

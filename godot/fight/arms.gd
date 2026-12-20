@@ -5,10 +5,10 @@ extends RefCounted
 ## Fight passed in (like FoeAi), so nothing here holds the fight. Every weapon takes its owner hero.
 ## Numbers are in data/fight/weapons.json. The seven signature weapons are here; the eleven any hero may take are in
 ## ArmsCommon (arms_common.gd); the hero-only weapons and their unions in ArmsHero0 (arms_hero0.gd), ArmsHero1
-## (arms_hero1.gd) and ArmsHero2 (arms_hero2.gd).
+## (arms_hero1.gd), ArmsHero2 (arms_hero2.gd) and ArmsHero3 (arms_hero3.gd).
 ##
 ## Shifts from the JavaScript game, on purpose: no terrain hooks yet; burns and what hits set off are Afflict's
-## (afflict.gd); Assassin's Mark is the only passive read here (Quiet Mind's lingering
+## (afflict.gd); Assassin's Mark and Never-Dry Inkstone (ArmsHero3.mul) are the passives read here (Quiet Mind's lingering
 ## stillness, h.calm, quickens the guqin; ArmsHero2 keeps it); Dancer's Rhythm comes with its part; the arc test's asin is
 ## atan2(x, sqrt(1 - x*x)) on the project's own atan2; pictures (vfx) are left to the view, so the staff sweep's
 ## picture draws no random number (the JavaScript game still draws one from Math.random); a hero that fell this step
@@ -17,9 +17,9 @@ extends RefCounted
 
 enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD, SHUTTLE, REBOUND }
 enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER, THORN, BRIAR }
-enum OnTick { NONE, INK_BURST, WILD_LEAP, PARASOL_PULL }
+enum OnTick { NONE, INK_BURST, WILD_LEAP, PARASOL_PULL, INK_SEA }
 enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY, HALBERD_SWING, HALBERD_SPLIT,
-	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP, CHORD_BLAST, CHORD_PULL }
+	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP, CHORD_BLAST, CHORD_PULL, LOOP_AGAIN }
 
 ## Pierces every foe.
 const ALL: int = 1 << 30
@@ -55,7 +55,7 @@ static func step(f: Fight) -> void:
 				h.ws[id] = w
 			var t0: float = w.t
 			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w) and not ArmsHero1.union(f, h, id, w) \
-					and not ArmsHero2.union(f, h, id, w):
+					and not ArmsHero2.union(f, h, id, w) and not ArmsHero3.union(f, h, id, w):
 				continue
 			if w.t > t0 or w.fire:
 				w.fire = false
@@ -90,7 +90,8 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 			_ringdao(f, h, w, lv, awake)
 		_:
 			return ArmsCommon.kit(f, h, id, w, lv, awake) or ArmsHero0.kit(f, h, id, w, lv, awake) \
-				or ArmsHero1.kit(f, h, id, w, lv, awake) or ArmsHero2.kit(f, h, id, w, lv, awake)
+				or ArmsHero1.kit(f, h, id, w, lv, awake) or ArmsHero2.kit(f, h, id, w, lv, awake) \
+				or ArmsHero3.kit(f, h, id, w, lv, awake)
 	return true
 
 
@@ -107,6 +108,7 @@ static func on_dash(f: Fight, h: FightHero) -> void:
 	# The hero-only weapons' Wind Step hooks (the JavaScript game's artX.dash), in the order their files load.
 	ArmsHero0.on_dash(f, h)
 	ArmsHero2.on_dash(f, h)
+	ArmsHero3.on_dash(f, h)
 
 
 # ---------- numbers ----------
@@ -155,6 +157,8 @@ static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: 
 	var m: float = 1.0
 	if mark > 0 and (e.elite or e.boss or e.hp >= e.max_hp * _sh(f, "mark_hp")):
 		m = 1.0 + _sh(f, "mark") * mark
+	# The hero-only weapons' damage hooks (the JavaScript game's artX.mul): Never-Dry Inkstone.
+	m *= ArmsHero3.mul(f, h, e)
 	if (proc or crit != 0) and e.statuses.has("exposed"):
 		crit = 1
 	# The Mark is held while the hit runs, so Afflict.on_hit can take it back out of the damage.
@@ -498,6 +502,8 @@ static func _step_zone(f: Fight, z: Attack) -> void:
 		ArmsUnion.wild_leap(f, h, z)
 	elif z.on_tick == OnTick.PARASOL_PULL:
 		ArmsHero0.parasol_pull(f, z)
+	elif z.on_tick == OnTick.INK_SEA:
+		ArmsHero3.sea_tick(f, h, z)
 
 
 static func _step_later(f: Fight) -> void:
@@ -535,6 +541,8 @@ static func _step_later(f: Fight) -> void:
 				ArmsHero0.run_later(f, h, kind, rec)
 			Later.CHORD_BLAST, Later.CHORD_PULL:
 				ArmsHero2.run_later(f, h, kind, rec)
+			Later.LOOP_AGAIN:
+				ArmsHero3.run_later(f, h, kind, rec)
 			_:
 				ArmsCommon.run_later(f, h, kind, rec)
 
