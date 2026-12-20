@@ -294,7 +294,19 @@ function runSummonBoss(){
  announce(b.name+' approaches')
  gameEmit('boss',boss)
 }
-// Each trial lays its storm out its own way (stageMods.storm.pattern); the danger ring is the same everywhere.
+// Returns mortar shell 3D position {x, y (world z), h (altitude), vx, vy, vh, u} for a 'storm' hazard.
+// Parabolic gravity descent: crests near u=0.07 at peak height, then accelerates steeply down to (h.x, h.y, 0) at u=1.
+const runStormP={},runStormP2={}
+function runStormPos(h,out,uOverride){
+ const u=uOverride!==undefined?uOverride:Math.max(0,Math.min(1,1-h.life/(h.max||1.35)))
+ const inv=1-u,ox=h.ox||0,oy=h.oy||0,peak=h.peak||440
+ const o=out||{}
+ o.x=h.x+ox*inv;o.y=h.y+oy*inv
+ o.h=Math.max(0,peak*inv*(1+1.15*u))
+ o.vx=-ox;o.vy=-oy;o.vh=peak*(.15-2.3*u);o.u=u
+ return o
+}
+// Each trial lays its storm out its own way (stageMods.storm.pattern); each strike drops as a falling mortar blast.
 // spiral: around and on you · ring: around you, the centre is safe (one on you in the boss fight) ·
 // line: a wall across your path, keep moving along it · rain: where you are heading, plus a scatter.
 function runStorm(){
@@ -302,7 +314,19 @@ function runStorm(){
  // +4% storm rate per tribulation, and ×0.7 interval in the last minute before the master (not in his fight).
  run.nextStorm=time+(boss?3:st.every/(1+.04*peril)*(time>=run.bossAt-60?.7:1))/runTune.storm
  gameEmit('storm')
- const at=(x,y)=>hazards.push({type:'storm',x,y,life:1.35,max:1.35,r:st.r,look})
+ // Bias the volley's incoming angle into the upper hemisphere (-Z / +-X) so shells visibly arc across the view.
+ // Derived deterministically from time and target coordinates so gameplay RNG order stays untouched.
+ const vh=Math.sin(time*17.3+run.nextStorm*3.7)*43758.5453
+ const volleyA=-Math.PI*.5+(vh-Math.floor(vh)-.5)*2.2
+ let idx=0
+ const at=(x,y)=>{
+  const s1=Math.sin(x*.037+y*.051+idx*12.9898+time*7.13)*43758.5453,f1=s1-Math.floor(s1)
+  const s2=Math.sin(x*.071-y*.029+idx*78.233+time*3.91)*43758.5453,f2=s2-Math.floor(s2)
+  const s3=Math.sin(x*.019+y*.083+idx*41.17+time*5.47)*43758.5453,f3=s3-Math.floor(s3)
+  idx++
+  const a=volleyA+(f1-.5)*.32,drift=150+f2*90,peak=410+f3*85
+  hazards.push({type:'storm',x,y,ox:Math.cos(a)*drift,oy:Math.sin(a)*drift,peak,life:1.35,max:1.35,r:st.r,look})
+ }
  if(st.pattern==='ring'){
   const n=boss?Math.max(3,st.n-2):st.n
   for(let i=0;i<n;i++){const a=i/n*Math.PI*2+time;at(p.x+Math.cos(a)*110,p.y+Math.sin(a)*110)}
@@ -570,9 +594,10 @@ function runHazard(h){hazards.push(h);gameEmit('hazard',h.type,h)}
 // A storm burst on the hero: at least 12% (T0) to 22% (T10) of max health before armour, never less than 15.
 // It ignores the grace of an ordinary hit (not dash i-frames, a ward, a revive or another storm), and a burst within
 // 80 units of where the previous one caught the hero, less than 20 s ago, deals double (rooted).
-function runStormHit(){
+function runStormHit(h){
  if(p.inv>0&&time+p.inv<=(p.hitInv??-9)+1e-4&&time-(p.dashInvAt??-9)>=.32)p.inv=0
  if(p.inv>0)return
+ if(typeof ax2CatchStorm==='function'&&ax2CatchStorm(h))return
  const rooted=Math.hypot(p.x-run.stormX,p.y-run.stormY)<80&&time-run.stormT<20
  run.stormX=p.x;run.stormY=p.y;run.stormT=time
  hurt(Math.max(15,(.12+.01*peril)*p.max/diff.dmg)*(rooted?2:1)*runTune.foeDmg)
@@ -580,10 +605,13 @@ function runStormHit(){
 }
 const runHazardKinds={
  storm(h,dt){
-  if((h.life-=dt)>0)return true
+  const prevLife=h.life
+  h.life-=dt
+  if(typeof ax2InterceptMortar==='function'&&ax2InterceptMortar(h,prevLife))return false
+  if(h.life>0)return true
   runStormBurst(h)
   gameEmit('hazard','storm',h)
-  if(dist(h,p)<h.r)runStormHit()
+  if(dist(h,p)<h.r)runStormHit(h)
   return false
  },
  quake(h,dt){
@@ -622,19 +650,22 @@ const runHazardKinds={
   return (h.life-=dt)>0
  }
 }
-// The storm's burst in the trial's flavour: fire, a water spout, an icefall or an arrow volley.
+// The storm's burst in the trial's flavour: fire mortar, water bomb, icefall or arrow volley.
 function runStormBurst(h){
  const look=h.look
  if(look==='spout'){
-  burst(h,h.r,'#dff4ff')
+  runFx({x:h.x,y:h.y,r:h.r,color:'#dff4ff',life:.42,max:.42,mortar:'spout'})
   for(let i=0;i<6;i++){const a=i*1.05+Math.random()*.5,r=h.r*(.3+Math.random()*.6);runFx({x:h.x+Math.cos(a)*r,y:h.y+Math.sin(a)*r,spark:'#bfe8ff',life:.5,max:.5})}
  }else if(look==='ice'){
-  burst(h,h.r,'#eef6ff')
+  runFx({x:h.x,y:h.y,r:h.r,color:'#eef6ff',life:.42,max:.42,mortar:'ice'})
   for(let i=0;i<5;i++){const a=Math.random()*Math.PI*2,r=Math.random()*h.r*.8;runFx({x:h.x+Math.cos(a)*r,y:h.y+Math.sin(a)*r,spark:'#ffffff',life:.45,max:.45})}
  }else if(look==='arrows'){
-  burst(h,h.r,'#d8b880')
+  runFx({x:h.x,y:h.y,r:h.r,color:'#d8b880',life:.42,max:.42,mortar:'arrows'})
   for(let i=0;i<8;i++){const a=Math.random()*Math.PI*2,r=Math.random()*h.r*.85;runFx({x:h.x+Math.cos(a)*r,y:h.y+Math.sin(a)*r,spark:'#5a4630',life:.6,max:.6})}
- }else burst(h,h.r,'#ff784e')
+ }else{
+  runFx({x:h.x,y:h.y,r:h.r,color:'#ff784e',life:.42,max:.42,mortar:'fire'})
+  for(let i=0;i<5;i++){const a=i*1.2566+h.x*.03,r=h.r*(.35+(i%3)*.2);runFx({x:h.x+Math.cos(a)*r,y:h.y+Math.sin(a)*r,spark:'#ffae4a',life:.45,max:.45})}
+ }
 }
 function runHazards(dt){
  hazards=hazards.filter(h=>runHazardKinds[h.type](h,dt))
@@ -1473,16 +1504,40 @@ function runDrawHero(){
 }
 const runDrawHazard={
  storm(h){
+  const k=Math.max(0,Math.min(1,1-h.life/(h.max||1.35)))
   if(runR3()&&r3On){
    // 3D: the paint plane sits on lit ground, so keep the telegraph a thin salmon ring with a light fill.
    circle(h.x,h.y,h.r,'#ff7a5c2e')
    circle(h.x,h.y,h.r,'#ff7a5c',3)
-   circle(h.x,h.y,h.r*(1-h.life/h.max),'#ff7a5cb0',2)
+   circle(h.x,h.y,h.r*k,'#ff7a5cb0',2)
    return
   }
   circle(h.x,h.y,h.r,'#e43a273d')
   circle(h.x,h.y,h.r,'#ff8e6b',2)
-  circle(h.x,h.y,h.r*(1-h.life/h.max),'#ffcc7b',3)
+  circle(h.x,h.y,h.r*k,'#ffcc7b',3)
+  // Classic 2D: draw the falling mortar shell arcing down into the target circle.
+  const pos=runStormPos(h,runStormP),sy=pos.y-pos.h*.72
+  const tailCol=h.look==='spout'?'#7be0ff':h.look==='ice'?'#c8ecff':h.look==='arrows'?'#e0b870':'#ff8a3d'
+  const coreCol=h.look==='spout'?'#e6fbff':h.look==='ice'?'#ffffff':h.look==='arrows'?'#fff0c2':'#ffe599'
+  const shellCol=h.look==='spout'?'#237e8f':h.look==='ice'?'#a8d8ff':h.look==='arrows'?'#6e4c2a':'#34221d'
+  // Ground shadow converging on the target
+  c.fillStyle='rgba(7,25,28,'+(.15+.4*k).toFixed(2)+')'
+  c.beginPath();c.ellipse(pos.x,pos.y,6+8*(1-k),3+4*(1-k),0,0,7);c.fill()
+  // Curved smoke & ember trail along the arc
+  c.strokeStyle=tailCol;c.lineCap='round'
+  let px=pos.x,py=sy
+  for(let i=1;i<=4;i++){
+   const pu=Math.max(0,k-i*.055)
+   const q=runStormPos(h,runStormP2,pu),qy=q.y-q.h*.72
+   c.globalAlpha=(1-i/5)*.7;c.lineWidth=Math.max(1.5,8-i*1.6)
+   c.beginPath();c.moveTo(px,py);c.lineTo(q.x,qy);c.stroke()
+   px=q.x;py=qy
+  }
+  c.globalAlpha=1
+  // Mortar shell body + glowing core
+  circle(pos.x,sy,13,tailCol+'66')
+  circle(pos.x,sy,8,shellCol)
+  circle(pos.x,sy,4.5,coreCol)
  },
  quake(h){
   c.globalAlpha=Math.max(0,1-h.r/h.max)

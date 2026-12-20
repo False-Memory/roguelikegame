@@ -644,6 +644,7 @@ function sndListen(){
  on('storm',()=>{const l=sndStormLook[runMod?.storm?.look]||'fire';sndQ('warn_'+l,NaN,1)})
  on('hazard',(type,h)=>{
   if(type==='storm'){sndQ('burst_'+(sndStormLook[h&&h.look]||'fire'),h?h.x:NaN,1);return}
+  if(type==='stormCatch'){sndQ('ward',h?h.x:NaN,.85);return}
   if(type==='quake'||type==='whirl'||type==='fissure'){sndQ(type,h?h.x:NaN,1);return}
   if(type==='missile')sndQ('missile',h?h.x:NaN,1)
  })

@@ -177,11 +177,13 @@ function r3tlGlow(x,y,r,hex,alpha=1){r3tlPut(3,x,y,r,r,1,0,hex,alpha,r,0,0,0,0,0
 function r3tlHazards(){
  for(const h of hazards){
   if(h.type==='storm'){
-   const k=1-h.life/h.max
+   const k=Math.max(0,Math.min(1,1-h.life/(h.max||1.35)))
    r3tlCircle(h.x,h.y,h.r,'#ff7a5c',.24)
-   r3tlCircle(h.x,h.y,h.r*k,'#ff7a5c',.14)                         // fills in as the strike nears
+   r3tlCircle(h.x,h.y,h.r*k,'#ff7a5c',.14)                         // fills in as the mortar nears impact
    r3tlCircle(h.x,h.y,h.r,'#ff7a5c',1,3,5,0,0,0,1,.25,.35)
    r3tlCircle(h.x,h.y,h.r*k,'#ff7a5c',.69,2,0,0,0,0,1,0,.3)
+   // Converging landing-point pip shrinks to lock onto the exact mortar strike spot.
+   r3tlCircle(h.x,h.y,Math.max(7,h.r*(1-k)*.32),'#ffd4a3',.65,2)
   }else if(h.type==='quake'){
    const a=Math.max(0,1-h.r/h.max)
    r3tlCircle(h.x,h.y,h.r,'#ff7a5c',a,5,8,0,0,0,1,0,.2)

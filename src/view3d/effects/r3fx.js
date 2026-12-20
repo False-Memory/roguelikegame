@@ -11,6 +11,7 @@ let r3xGroup=null,r3xLight=null,r3xFid=0,r3xLite=0,r3xT=0
 let r3xCam=null,r3xU=1
 const r3xSeen=new WeakSet()
 const r3xRecs=new Map()
+const r3xMP1={},r3xMP2={}
 // particles (struct of arrays)
 const r3xPN=520
 const r3xP={n:0,x:new Float32Array(r3xPN),y:new Float32Array(r3xPN),z:new Float32Array(r3xPN),vx:new Float32Array(r3xPN),
@@ -348,6 +349,80 @@ function r3xMissiles(){
  }
 }
 
+// ---- hazards: falling mortar blasts (storm) ----
+function r3xStorms(dt,t){
+ if(typeof runStormPos!=='function')return
+ const cx=r3Cam.x,cy=r3Cam.y,L2=2100*2100
+ for(const h of hazards){
+  if(h.type!=='storm'||!(h.life>0))continue
+  const cdx=h.x-cx,cdy=h.y-cy
+  if(cdx*cdx+cdy*cdy>L2)continue
+  runStormPos(h,r3xMP1)
+  const mx=r3xMP1.x,mh=r3xMP1.h,mz=r3xMP1.y,u=r3xMP1.u
+  const vlen=Math.hypot(r3xMP1.vx,r3xMP1.vh,r3xMP1.vy)||1
+  const dx=r3xMP1.vx/vlen,dy=r3xMP1.vh/vlen,dz=r3xMP1.vy/vlen
+  const yaw=Math.atan2(dx,dz),pitch=-Math.asin(Math.max(-1,Math.min(1,dy)))
+  const look=h.look||'fire'
+  const trailCol=r3xC(look==='spout'?'#8ee6ff':look==='ice'?'#c4ecff':look==='arrows'?'#e6b974':'#ff7d32')
+  const smokeCol=r3xC(look==='spout'?'#c8eef8':look==='ice'?'#e2f3ff':look==='arrows'?'#bfa37e':'#594038')
+  const sparkCol=r3xC(look==='spout'?'#c8f4ff':look==='ice'?'#eef8ff':look==='arrows'?'#ffd898':'#ffb454')
+
+  // Curved ballistic arc trail + billowing smoke behind the shell
+  let px=mx,py=mh,pz=mz,prevU=u
+  const steps=r3xLite?3:5
+  for(let i=1;i<=steps;i++){
+   const pu=Math.max(0,u-i*.048)
+   if(pu>=prevU-.001)break
+   runStormPos(h,r3xMP2,pu)
+   const f=1-i/(steps+1)
+   r3xSeg('segA',px,py,pz,r3xMP2.x,r3xMP2.h,r3xMP2.y,1.8+6.2*f,trailCol,.72*f)
+   if(!r3xLite||(i&1))r3xBill('smoke',r3xMP2.x,r3xMP2.h,r3xMP2.y,16+i*6.5,smokeCol,1)
+   px=r3xMP2.x;py=r3xMP2.h;pz=r3xMP2.y;prevU=pu
+  }
+
+  // Overhead ground shadow tracking directly beneath the falling shell
+  const shS=28*(1.25-.55*u)
+  r3xPut('decal',mx,2.1,mz,shS,1,shS,0,r3xInk())
+
+  // Stage-styled falling mortar projectile
+  if(look==='spout'){
+   r3xPut('sph',mx,mh,mz,11.5,11.5,16,yaw,r3xC('#1c707e'),1,pitch,0)
+   r3xPut('octB',mx+dx*10,mh+dy*10,mz+dz*10,6.5,6.5,10,yaw,r3xC('#cef6ff'),1,pitch,0)
+   r3xBill('halo',mx,mh,mz,62+18*u,r3xC('#7be0ff'),.85)
+  }else if(look==='ice'){
+   const spin=t*4.5+h.x*.05
+   r3xPut('oct',mx,mh,mz,13.5,18,12.5,spin,r3xC('#a6dcff'),1,spin*.7,spin*.4)
+   r3xPut('octB',mx,mh,mz,8.5,12,8.5,spin,r3xC('#ffffff'),1,spin*.7,spin*.4)
+   r3xBill('halo',mx,mh,mz,64+16*u,r3xC('#bce8ff'),.85)
+  }else if(look==='arrows'){
+   // Tight plunging cluster of five war-arrows riding the mortar arc
+   const rl=Math.hypot(-dz,dx)
+   const ux=rl>1e-3?-dz/rl:1,uz=rl>1e-3?dx/rl:0
+   const vx=-uz*dy,vy=uz*dx-ux*dz,vz=ux*dy
+   for(let j=0;j<5;j++){
+    const ang=j*1.5708,rad=j?11:0,ca=Math.cos(ang)*rad,sa=Math.sin(ang)*rad
+    const ax=mx+ca*ux+sa*vx,ay=mh+sa*vy,az=mz+ca*uz+sa*vz
+    r3xSeg('segS',ax-dx*24,ay-dy*24,az-dz*24,ax+dx*10,ay+dy*10,az+dz*10,2.2,r3xC('#dfba82'),1)
+    r3xPut('octB',ax+dx*12,ay+dy*12,az+dz*12,3.4,3.4,7.5,yaw,r3xC('#ffae4a'),1,pitch,0)
+   }
+   r3xBill('halo',mx,mh,mz,54+14*u,r3xC('#ffba68'),.75)
+  }else{
+   // Fire mortar bomb: cast-iron ovoid shell with glowing ember warhead & hot tail flare
+   r3xPut('sph',mx,mh,mz,11.5,11.5,15.5,yaw,r3xC('#2e201d'),1,pitch,0)
+   r3xPut('oct',mx-dx*10,mh-dy*10,mz-dz*10,7,7,8,yaw,r3xC('#6b3c29'),1,pitch,0)
+   r3xPut('octB',mx+dx*11,mh+dy*11,mz+dz*11,7.5,7.5,10,yaw,r3xC('#ff8c34'),1,pitch,0)
+   r3xPut('octB',mx+dx*13,mh+dy*13,mz+dz*13,4.2,4.2,6,yaw,r3xC('#fff1b8'),1,pitch,0)
+   r3xBill('halo',mx,mh,mz,66+20*u,r3xC('#ff6e2a'),.9)
+  }
+
+  // Shed trailing embers / mist droplets in flight
+  if(dt>0&&!r3xLite&&Math.random()<dt*24){
+   r3xSpawn(0,mx-dx*10,mh-dy*10,mz-dz*10,(Math.random()-.5)*65,20+Math.random()*55,(Math.random()-.5)*65,
+    .25+Math.random()*.18,7+Math.random()*5,sparkCol,160)
+  }
+ }
+}
+
 // ---- hazards: Mistress Wan's whirlpool and Abbot Huiyan's frost fissures (wave 7) ----
 function r3xWhirlFissure(t){
  for(const h of hazards){
@@ -445,7 +520,25 @@ function r3xEffects(t){
    r3xPut('ring',f.x,3.4,f.y,R*.91,1,R*.91,0,r3xC('#fffacc'),k*.8)
    if(R>8)r3xPut('beam',f.x,0,f.y,R,10+22*k,R,0,col,k*.7)
    if(k>.45)r3xBill('halo',f.x,10,f.y,(f.r||40)*1.2*(.6+.4*e),col,(k-.45)*1.3)
-   r3xFlashAt(f.x,f.y,col,k*(f.r>=80?1.4:.7))
+   if(f.mortar){
+    // Mortar ground impact fireball/plume & debris fountain
+    const bh=16+e*34
+    r3xBill('halo',f.x,bh,f.y,(f.r||70)*1.35*(.5+.5*e),col,k*1.1)
+    if(k>.35)r3xBill('halo',f.x,bh*.7,f.y,(f.r||70)*.75,r3xC('#fff6d4'),(k-.35)*1.4)
+    if(fresh){
+     const n=r3xLite?4:10,sCol=r3xC(f.mortar==='spout'?'#c8f4ff':f.mortar==='ice'?'#ffffff':f.mortar==='arrows'?'#e6c07b':'#ffae4a')
+     const smCol=r3xC(f.mortar==='spout'?'#c8eef8':f.mortar==='ice'?'#e0f0ff':'#5a423a')
+     for(let i=0;i<n;i++){
+      const a=Math.random()*6.283,sp=50+Math.random()*190
+      r3xSpawn(0,f.x,10,f.y,Math.cos(a)*sp,130+Math.random()*190,Math.sin(a)*sp,.32+Math.random()*.24,7+Math.random()*6,sCol,640)
+     }
+     for(let i=0;i<(r3xLite?2:4);i++){
+      const a=Math.random()*6.283,sp=20+Math.random()*55
+      r3xSpawn(3,f.x+Math.cos(a)*16,12,f.y+Math.sin(a)*16,Math.cos(a)*sp,45+Math.random()*55,Math.sin(a)*sp,.45+Math.random()*.25,(f.r||70)*.55,smCol,0)
+     }
+    }
+   }
+   r3xFlashAt(f.x,f.y,col,k*(f.mortar?2.1:f.r>=80?1.4:.7))
   }
  }
 }
@@ -486,6 +579,7 @@ r3Layer({name:'fx',order:60,
   r3xWatch(dt)
   r3xDrops(t);r3xU=1
   r3xMissiles()
+  r3xStorms(dt,t)
   r3xWhirlFissure(t)
   r3xEffects(t)
   r3xParticles(dt)
