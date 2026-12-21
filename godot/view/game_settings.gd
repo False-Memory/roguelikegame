@@ -81,6 +81,16 @@ func write(key: String, text: String) -> String:
 	return SaveStore.write_file(_path(key), text)
 
 
+## Removes what is stored under key (nothing when there is none).
+func remove(key: String) -> void:
+	if web != null:
+		web.remove_item(key)
+	elif folder == "":
+		memory.erase(key)
+	elif FileAccess.file_exists(_path(key)):
+		DirAccess.remove_absolute(_path(key))
+
+
 func load_all() -> void:
 	read_audio(read(AUDIO_KEY))
 	read_prefs(read(PREFS_KEY))
@@ -181,6 +191,13 @@ func apply_loaded_audio(text: String) -> void:
 		return
 	last_error = write(AUDIO_KEY, text)
 	read_audio(text)
+
+
+## saves.js savUndo for a record that held no sound setting: the stored one is removed and the defaults played, as
+## the browser game does after its reload.
+func clear_audio() -> void:
+	remove(AUDIO_KEY)
+	read_audio("")
 
 
 ## saves.js savPayload: the stored sound setting as a value for a save file's data ({} when none is stored, so

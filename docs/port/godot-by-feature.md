@@ -431,8 +431,10 @@ Menus and saves (`godot/view/lobby/`, `godot/view/glyph_icon.gd`, `godot/view/he
 - The Undo record is kept by the desktop store as the file `mistbound.saves.undo.json` beside the save, and by the
   web store under `mistbound.godot.preview.v1.saves.undo`, not `mistbound.saves.undo`: the browser game on the same
   address reads that key and would offer an Undo of the port's load over its own save (convention 22). The record's
-  text is saves.js's. An Undo puts back the account and the sound setting; the 3D-view settings (the port has no
-  such settings) and a set-aside unreadable save are kept in the record but not put back.
+  text is saves.js's; the desktop file is written through a temporary file and renamed, as the save is. An Undo
+  puts back the account and the sound setting (removing a stored sound setting when the record holds none, as
+  saves.js savUndo does); the 3D-view settings (the port has no such settings) and a set-aside unreadable save are
+  kept in the record but not put back.
 - The load question promises "You can undo it afterwards." whenever the store writes, as saves.js does, also over a
   browser-game save read in place of the port's own (the Undo then writes that progress under the port's key).
 - The rail names its pages in capitals with their key number; the JavaScript rail shows the name only.

@@ -210,11 +210,20 @@ func undo_read() -> String:
 	return FileAccess.get_file_as_string(p) if FileAccess.file_exists(p) else ""
 
 
-## Stores the Undo record (read back). "" when done, else why not; nothing is written while the store may not write.
+## Stores the Undo record (through a temporary file, read back). "" when done, else why not; nothing is written while the store may not write.
 func undo_write(text: String) -> String:
 	if not writable:
 		return "this session's progress is not saved"
-	return write_file(undo_where(), text)
+	# As the account is written (_write_text): a temporary file, read back, then renamed over the record, so a crash
+	# never leaves half a record.
+	var tmp: String = undo_where() + ".tmp"
+	var err: String = write_file(tmp, text)
+	if err != "":
+		return err
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null or d.rename(tmp, undo_where()) != OK:
+		return "could not move %s over %s" % [tmp, undo_where()]
+	return ""
 
 
 ## Removes the Undo record (saves.js puts back "no record" when a load fails part-way).

@@ -314,9 +314,12 @@ func undo_load() -> String:
 	if not store.replace_with(str(u["acc"]), ctx):
 		store.backup_path = was
 		return "; ".join(store.notes.slice(seen))
+	# saves.js savUndo: each key is written back, and removed when the record holds no string for it.
 	var snd: Variant = keys.get(GameSettings.AUDIO_KEY, null)
 	if settings != null and snd is String and str(snd) != settings.read(GameSettings.AUDIO_KEY):
 		settings.apply_loaded_audio(str(snd))
+	elif settings != null and not (snd is String) and settings.read(GameSettings.AUDIO_KEY) != "":
+		settings.clear_audio()
 	var err: String = store.undo_write(JsJson.write({"at": ctx.now_ms, "keys": now}))
 	if err != "":
 		print("SAVE the next Undo could not be kept: " + err)

@@ -14,6 +14,8 @@ func _main(acc: Dictionary = {}, dir: String = "") -> GameMain:
 	var m: GameMain = scene.instantiate() as GameMain
 	m.account = acc
 	m.account_rng = RngStream.new(4242)
+	# Settings in memory: the tests never read or write the player's own settings files.
+	m.settings = GameSettings.new()
 	if dir != "":
 		_clear(dir)
 		DirAccess.make_dir_recursive_absolute(dir)
@@ -883,6 +885,7 @@ func test_the_undo_survives_a_restart() -> void:
 	_press(l.dialog_button("OK"), "OK")
 	var file: String = dir.path_join(SaveStore.UNDO_KEY + ".json")
 	ok(FileAccess.file_exists(file), "the Undo is kept as mistbound.saves.undo")
+	ok(not FileAccess.file_exists(file + ".tmp"), "written through a temporary file that is gone")
 	var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(file))
 	ok(p.ok and p.value is Dictionary, "as save text")
 	var rec: Dictionary = p.value
@@ -892,6 +895,7 @@ func test_the_undo_survives_a_restart() -> void:
 			"each of saves.js's keys")
 	eq(keys["mistbound.survival.v1"], first, "the progress from before the load, byte for byte")
 	eq(keys["mistbound.survival.v1.unreadable"], null, "no unreadable save was set aside")
+	eq(keys["mistbound.audio.v1"], null, "no sound setting was stored before the load")
 	eq(JsJson.write(rec["after"]), JsJson.write(GameMain.undo_after(m.account)), "and what the load put in place")
 	# The program is closed and opened again: a new store over the same folder.
 	m.store = SaveStore.new(dir)
@@ -901,15 +905,26 @@ func test_the_undo_survives_a_restart() -> void:
 	ok(m.undo_shown(), "the Undo is still offered after a restart")
 	ok(l.page_text().contains("You loaded a save on "), "on the Save page")
 	eq(m.undo_text(), first, "with the progress from before the load")
+	# A sound setting stored since the load: the record holds none, so the Undo removes it (saves.js savUndo).
+	var snd: String = "{\"master\":0.2,\"music\":0.55,\"effects\":0.7,\"mute\":true}"
+	m.settings.apply_loaded_audio(snd)
 	OS.delay_msec(3)
 	_press(l.find_button("Undo"), "Undo after the restart")
 	_press(l.dialog_button("Undo"), "Undo")
 	eq(AccountNum.f(m.account["jade"]), 5.0, "the progress from before the load is back")
 	eq(_stored(m), first, "byte for byte")
+	eq(m.settings.read(GameSettings.AUDIO_KEY), "", "the sound setting the record did not hold is removed")
+	ok(m.settings.master == 0.7 and not m.settings.mute, "and the default sound is played")
 	p = JsJson.parse(FileAccess.get_file_as_string(file))
 	rec = p.value
 	eq(rec.keys(), ["at", "keys"], "the Undo's own record has no after (saves.js savUndo)")
 	ok(m.undo_shown(), "so the Undo can be undone")
+	eq(str((rec["keys"] as Dictionary)["mistbound.audio.v1"]), snd, "holding the sound setting it removed")
+	eq(m.undo_load(), "", "undo the Undo")
+	eq(m.settings.read(GameSettings.AUDIO_KEY), snd, "which puts the sound setting back")
+	ok(m.settings.master == 0.2 and m.settings.mute, "and plays it")
+	p = JsJson.parse(FileAccess.get_file_as_string(file))
+	rec = p.value
 	# A week after the load the offer ends; before that it stays.
 	var now: float = SaveStore.now_ms()
 	rec["at"] = now - 7.0 * 864e5 - 1000.0
