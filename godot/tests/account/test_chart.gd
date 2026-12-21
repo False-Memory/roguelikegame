@@ -27,7 +27,7 @@ const NOW: Dictionary = {"dmg": 85.0, "critDmg": 195.0, "haste": 30.0, "atk": 10
 	"runJade": 92.0, "luck": 90.0, "heroXp": 138.0, "rerolls": 4.0, "banishes": 4.0, "runLoot": 8.0, "runFame": 15.0,
 	"runHeroXp": 20.0, "enemyHp": 25.0, "jade": 20.0, "xp": 117.0, "hp": 217.0, "sigStart": 1.0, "startLevel": 3.0,
 	"armor": 12.0, "passiveSlots": 1.0, "regen": 3.4, "wardStart": 1.0, "ward": 20.0, "lives": 1.0, "area": 60.0,
-	"restHeal": 15.0, "fallKeep": 10.0, "ascLife": 1.0, "inscriptionSlots": 1.0}
+	"restHeal": 15.0, "fallKeep": 10.0, "ascLife": 1.0, "inscriptionSlots": 1.0, "armorPen": 22.0}
 ## The least distance between two points, in chart units (the largest point is drawn 40 across).
 const MIN_GAP: float = 48.0
 
@@ -126,6 +126,12 @@ func test_c_the_whole_chart_gives_the_balanced_totals() -> void:
 		if (n["stats"] as Dictionary).has("crit") and (str(n["kind"]) != "major" or int(AccountContent.num(n, "branch")) != 0):
 			bad.append(str(n["id"]))
 	eq(", ".join(bad), "", "crit chance only on Blade's major points")
+	# Armor penetration too (the owner, 21 December 2026: Blade's major points and attack gear, no prestige layers).
+	for n: Dictionary in _c().chart_nodes.values():
+		if (n["stats"] as Dictionary).has("armorPen") and (str(n["kind"]) != "major" or int(AccountContent.num(n, "branch")) != 0):
+			bad.append(str(n["id"]))
+	eq(", ".join(bad), "", "armor penetration only on Blade's major points")
+	ok(not JsJson.write(_c().chart_prestige).contains("armorPen"), "and in no prestige layer")
 	ok(AccountNum.f(now["crit"]) <= 11.0, "crit chance from the whole chart at most 11%")
 	eq(AccountNum.f(now["weaponSlots"]), 2.0, "the whole chart: 2 more weapon slots (5 in all)")
 	eq(AccountNum.f(now["passiveSlots"]), 1.0, "and 1 more passive slot (5 in all)")

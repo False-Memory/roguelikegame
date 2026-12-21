@@ -295,7 +295,8 @@ func test_f_the_built_hero() -> void:
 	var p3: Dictionary = HeroBuild.build(deep, 0)
 	ok(not p0.has("armorFlat"), "a hero without Armor is built as before (no armorFlat)")
 	_near(AccountNum.f(p3["armorFlat"]), AccountNum.f(t3["armorFlat"]), 1e-9, "the built hero carries the Armor")
-	eq((p3.keys() as Array).back(), "armorFlat", "last")
+	# Armor, then the Blade points' armor penetration, come after every older stat.
+	eq(JsJson.write((p3.keys() as Array).slice(-2)), JsJson.write(["armorFlat", "armorPen"]), "last")
 	ok(AccountNum.f(p3["max"]) > AccountNum.f(p0["max"]) and AccountNum.f(p3["dmgMul"]) > AccountNum.f(p0["dmgMul"]), "more health and damage")
 	ok(HeroBuild.power(p3) > HeroBuild.power(p0), "and a higher Power figure")
 	var flat: float = AccountNum.f(p3["armorFlat"])

@@ -106,6 +106,7 @@ const PHRASE = {
   fallKeep: v => `a fall in the Ascent keeps +${v}% of the purse (${ASC_FALL}% → ${ASC_FALL + v}%)`,
   ascLife: () => 'the first Ascent rest of a run grants a revive',
   armorFlat: v => `+${v} Armor`,
+  armorPen: v => `+${v}% armor penetration`,
 }
 function describe(stats) {
   const parts = Object.entries(stats).map(([k, v]) => {
@@ -129,10 +130,12 @@ const MINOR_RENAME = { jade: ['runJade', 3] }
 const MINOR_DROP = new Set(['crit'])
 // Major points whose stats change, so that each stays worth at least two minor points of its branch: +1 base damage
 // becomes +2, a splittable stat is at least twice its branch's largest minor point of it, and crit chance (scarce:
-// +9% in all) is on five Blade majors only.
+// +9% in all) is on five Blade majors only. Armor penetration (the owner, 21 December 2026: from Blade's major points
+// and attack gear only, never from prestige layers) is on three of them, 22% in all; with a charm's 25% at most it
+// stays below the fight's cap of 50% (data/fight/rules.json hero_pen_cap).
 const MAJOR_STATS = {
-  blade_t1: { atk: 2, crit: 1 }, blade_a1: { atk: 2, crit: 2 }, blade_t3_w: { atk: 2, crit: 2 },
-  blade_t5_w: { pierce: 1, atk: 2, crit: 2 }, blade_a3: { count: 1, dmg: -10, crit: 2 }, sect_t2: { atk: 2 },
+  blade_t1: { atk: 2, crit: 1 }, blade_a1: { atk: 2, crit: 2, armorPen: 5 }, blade_t3_w: { atk: 2, crit: 2, armorPen: 7 },
+  blade_t5_w: { pierce: 1, atk: 2, crit: 2, armorPen: 10 }, blade_a3: { count: 1, dmg: -10, crit: 2 }, sect_t2: { atk: 2 },
   rank_vessel: { hp: 22, dmg: 10 }, rank_jade: { runJade: 6 },
 }
 function rebalance(n, b) {
