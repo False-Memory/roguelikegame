@@ -85,6 +85,23 @@ async function main() {
     const settle = Date.now() + 6000
     while (Date.now() < settle) { await pick(); await sleep(250) }
     await shot('crowd')
+    // Close up (a third of the distance), for judging the foes' models by eye.
+    await call('lookset:zoom=0.33')
+    await sleep(700)
+    await shot('crowd-near')
+    await call('lookset:zoom=1')
+    await page.evaluate(() => { window.__ft = []; let last = performance.now(); const f = t => { window.__ft.push(t - last); last = t; if (window.__ft.length < 100000) requestAnimationFrame(f) }; requestAnimationFrame(f) })
+    const from = log.length
+    const end = Date.now() + LOOK_S * 1000
+    const keys = ['KeyD', 'KeyS', 'KeyA', 'KeyW']
+    for (let i = 0; Date.now() < end; i++) {
+      await pick()
+      const k = keys[i % 4]
+      await page.keyboard.down(k); await sleep(600); await page.keyboard.up(k)
+    }
+    const ft = (await page.evaluate(() => window.__ft)).slice(5).sort((a, b) => a - b)
+    await shot('crowd-late')
+    const stats = log.slice(from).filter(l => /^WEBSTAT/.test(l))
     // The master's model (masters come from the web host's bosses/ folder) and a rival, close up.
     let master = ''
     const masterBy = Date.now() + 30000
@@ -114,23 +131,6 @@ async function main() {
       console.log('INFO look-check ' + master)
       if (!/rivals_came=[1-9]/.test(master)) bad.push('the rival is drawn without its hero model: ' + master)
     }
-    // Close up (a third of the distance), for judging the foes' models by eye.
-    await call('lookset:zoom=0.33')
-    await sleep(700)
-    await shot('crowd-near')
-    await call('lookset:zoom=1')
-    await page.evaluate(() => { window.__ft = []; let last = performance.now(); const f = t => { window.__ft.push(t - last); last = t; if (window.__ft.length < 100000) requestAnimationFrame(f) }; requestAnimationFrame(f) })
-    const from = log.length
-    const end = Date.now() + LOOK_S * 1000
-    const keys = ['KeyD', 'KeyS', 'KeyA', 'KeyW']
-    for (let i = 0; Date.now() < end; i++) {
-      await pick()
-      const k = keys[i % 4]
-      await page.keyboard.down(k); await sleep(600); await page.keyboard.up(k)
-    }
-    const ft = (await page.evaluate(() => window.__ft)).slice(5).sort((a, b) => a - b)
-    await shot('crowd-late')
-    const stats = log.slice(from).filter(l => /^WEBSTAT/.test(l))
     for (const l of stats) console.log('INFO look-check ' + l)
     const avg = ft.length ? (ft.reduce((a, b) => a + b, 0) / ft.length).toFixed(2) : 'NaN'
     console.log(`INFO look-check crowd raf_frames=${ft.length} frame_avg_ms=${avg} frame_p50_ms=${quant(ft, 0.5)} frame_p95_ms=${quant(ft, 0.95)} frame_p99_ms=${quant(ft, 0.99)} frame_max_ms=${quant(ft, 1)} over_20ms=${ft.filter(t => t > 20).length}`)

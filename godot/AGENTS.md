@@ -145,6 +145,14 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   `test_every_look_the_fight_names_is_in_the_table` fails until the row is there. A new mesh or material in the
   world view joins `WorldView.prewarm` (drawn once before the lobby, behind the "Preparing the world" screen), or the first fight that shows it stops for
   seconds in the web build while the browser compiles its shader.
+- The fight's 3D look (`docs/godot/fight-look.md`): the hero is `HeroFigure`, the foes `FoeCrowd` (baked `.ef`
+  poses in `art/enemies/`, one MultiMesh per kind and detail), the masters and rivals `MasterView`, the shots and
+  status marks `ShotView`, the stage's look `StageLook` and the props `PropModels`. Every per-foe, per-master,
+  per-shot and per-stage number is in `data/view/*.json` (foe_look, master_look, shot_look, stage_look, props):
+  new content is a row there. Hero and master models are never packed: `HeroModels` loaders fetch them from
+  `heroes/` and `bosses/` beside the page (the web host copies `assets/heroes` and `assets/bosses` there, with
+  `assets/music` as `music/`), or on the desktop from those folders beside the program, else the repository's
+  `assets/`. A figure whose model has not come is drawn plain (capsule, cylinder) and must keep working that way.
 - The repository keeps LF line endings (`.gitattributes`: no conversion). Python's text mode on Windows writes CRLF:
   write files in binary mode or with `newline="\n"`.
 
@@ -197,6 +205,10 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
 - `static var` tables that are built from one another work when they are declared in that order.
 - A script error in `_init` of the `--script` SceneTree before `quit()` leaves headless Godot running for ever
   (measured). `run_all.gd` therefore runs each suite through `call("_run_suite", s)`: an error then ends that suite only.
+- Godot's own glTF WebP reader (`EXT_texture_webp`) takes a GLB's WebP pictures before any GLTFDocumentExtension
+  sees them, decodes them at once with no mipmaps, and in the web build made the masters' bodies fail to load
+  (measured, 4.8). `HeroModels.claim_webp` renames their type in the read bytes so the loader's own picture step
+  decodes them, one a frame.
 - A Godot String cannot hold U+0000 or half of a surrogate pair. `String.chr(0xDC00)` prints "Unicode parsing error"
   and gives U+FFFD, `char(0)` ends the string, and a zero byte inside UTF-8 text cuts the String there without a
   word. The runner treats "Unicode parsing error" in the output as a failure. U+FFFF and a U+FEFF that is not the
