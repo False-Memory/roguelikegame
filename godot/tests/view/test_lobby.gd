@@ -693,6 +693,20 @@ func test_chart_notice_for_an_old_rank() -> void:
 	var told: AccountActions.Result = AccountActions.refund_ack(a, _ctx())
 	ok(told.ok and AccountNum.f(told.account["rankNotice"]) == 0.0 and AccountNum.f(told.account["refund"]) == 0.0, "told once")
 	ok(not AccountActions.refund_ack(told.account, _ctx()).ok, "and not again")
+	# A JavaScript save numbered 2 (no chartRefund: the port's step never ran on it) is marked the same way.
+	var js2: Dictionary = _old_at(18000.0)
+	js2["v"] = 2.0
+	var r2: Dictionary = SaveClean.new().read(JsJson.write(js2)).account
+	eq(r2["legacyRank"], 9.0, "a JavaScript save numbered 2 keeps its rank too")
+	eq(r2["rankNotice"], 1.0, "and gets the notice")
+	ok(Ranks.ascent_open(r2, 5), "and the Ascent on every trial")
+	# legacyRank is never above the rank the account's Renown gives.
+	var high: Dictionary = _fresh_at(18000.0)
+	high["legacyRank"] = 25.0
+	eq(SaveClean.new().read(JsJson.write(high)).account["legacyRank"], 9.0, "a legacyRank above the Renown's rank is lowered")
+	var under: Dictionary = _fresh_at(80000.0)
+	under["legacyRank"] = 9.0
+	eq(SaveClean.new().read(JsJson.write(under)).account["legacyRank"], 9.0, "one below it is kept")
 	# A rank-4 save with no points: nothing was affected, so no notice.
 	var low: Dictionary = _fresh()
 	low.erase("chartRefund")
@@ -702,6 +716,18 @@ func test_chart_notice_for_an_old_rank() -> void:
 	ok(not lr.has("rankNotice") and AccountNum.f(lr["refund"]) == 0.0, "an unaffected save gets no notice")
 	ok(not AccountActions.refund_ack(lr, _ctx()).ok, "and refund_ack has nothing to tell")
 
+
+## Without notices.json (or with a text missing or holding the wrong number of %s) the notice still has every text.
+func test_notice_texts_fall_back() -> void:
+	var none: Dictionary = Lobby.notice_texts({})["chart_change"]
+	for k: Variant in Lobby.NOTICE_FALLBACK:
+		ok(none.get(k, null) is String and str(none[k]) != "", "no file: the text %s is there" % k)
+	var part: Dictionary = Lobby.notice_texts({"chart_change": {"title": "T", "chart": "no number"}})["chart_change"]
+	eq(part["title"], "T", "a text the file gives is used")
+	eq(part["chart"], Lobby.NOTICE_FALLBACK["chart"], "one without its %s is not")
+	eq(part["close"], "Close", "and one it lacks falls back")
+	var file: Dictionary = Lobby.notices()["chart_change"]
+	eq(file["title"], "The Meridian Chart has changed", "the file's own texts are read")
 
 func test_bulk_salvage_keeps_locked() -> void:
 	var dir: String = GEN + "bulk_lock"
@@ -752,7 +778,7 @@ func test_vows_dialog_and_ascent_info() -> void:
 	var want: AccountActions.Result = Vows.vow_step(m.account, _ctx(), l.hero, first, 1.0)
 	_press(_extra_button(l, "+"), "raise the first vow")
 	eq(_text(m.account), _text(want.account), "the account is as vow_step() makes it")
-	ok(l.dialog_open() and l.dialog_body.text.begins_with("1 points · no limit"), "the dialog shows the points")
+	ok(l.dialog_open() and l.dialog_body.text.begins_with("1 point · no limit"), "the dialog shows the points (one point)")
 	ok(l.find_button("誓 Vows ·").text.contains("pts"), "the chip too")
 	# The themed look (w8.css vow-row, vow-step, vow-chip, vow-mini), from theme.json's roles.
 	var plus: Button = _extra_button(l, "+")

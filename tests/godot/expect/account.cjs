@@ -92,6 +92,11 @@ const ODD = {
   'legacy-rank-10': { v: 1, fame: 18000, vows: { on: { iron: 3, beggar: 2, twin: 1, incense: 2 } }, tree: ['body_t1'] },
   'legacy-rank-11': { v: 1, fame: 22000, vows: { on: { bowl: 1, rain: 2, pond: 1 } } },
   'legacy-rank-17': { v: 1, fame: 80000, vows: { on: { breath: 1, blade: 2, stars: 1 } } },
+  // A save of the JavaScript game numbered 2 or more (a later step of its own) still gets its rank kept, as it gets
+  // its chart refunded (no chartRefund field); a legacyRank above the rank the save's Renown gives is lowered to it.
+  'legacy-js-v2': { v: 2, fame: 18000, tree: ['body_t1'] },
+  'legacy-js-v3': { v: 3, fame: 80000 },
+  'legacy-rank-high': { v: 2, fame: 18000, chartRefund: 0, legacyRank: 25, rankNotice: 1 },
   'legacy-rank-text': { v: 2, fame: 18000, chartRefund: 0, legacyRank: '9', rankNotice: 1 },
   'new-rank-10': { v: 2, fame: 18000, chartRefund: 0, vows: { on: { iron: 3, beggar: 2, twin: 1, incense: 2 } } },
   'vows-full': { v: 2, fame: 2000000, chartRefund: 0, vows: { on: { iron: 3, silk: 3, thunder: 2, swift: 2, beggar: 2,

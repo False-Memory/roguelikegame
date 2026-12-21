@@ -50,6 +50,11 @@ static func rank_line(k: int) -> String:
 	return "rank %d · %s" % [k + 1, rank_name(k + 1)] if k >= 0 else "a higher rank"
 
 
+## Points in words: "1 point", "N points".
+static func points_text(n: float) -> String:
+	return "%d point%s" % [roundi(n), "" if roundi(n) == 1 else "s"]
+
+
 ## The vow limit in words: "N points", or "no limit" once it holds every vow at its highest degree.
 static func cap_text(acc: Dictionary) -> String:
 	return "no limit" if Vows.no_limit(acc) else "%d points" % roundi(Vows.perk(acc, "vowCap"))
@@ -140,11 +145,13 @@ static func open_vows(l: Lobby) -> void:
 	var cap: float = Vows.perk(acc, "vowCap")
 	var q: Dictionary = HeroBuild.build(acc, l.hero)
 	var on: Dictionary = (acc["vows"] as Dictionary)["on"]
-	var p: float = Vows.sum(Vows.sworn(acc, q))
+	var in_force: Dictionary = Vows.sworn(acc, q)
+	var p: float = Vows.sum(in_force)
+	var total: float = Vows.sum(Vows.saved(acc))
 	var open: bool = Vows.perk(acc, "vows") != 0.0
 	var head: String
 	if open:
-		var of: String = "%d points · no limit" % roundi(p) if Vows.no_limit(acc) else "%d of %d points" % [roundi(p), roundi(cap)]
+		var of: String = ("%s · no limit" % points_text(p)) if Vows.no_limit(acc) else "%d of %d points" % [roundi(p), roundi(cap)]
 		head = "%s · %s\nIf the master does not fall: only the loot bonus (%s)." % [of,
 				bonus_text(p, true), pct(AccountNum.f(Vows.bonus(p, false)[3]))]
 		if Vows.sleeps(acc, l.stage):
@@ -160,7 +167,7 @@ static func open_vows(l: Lobby) -> void:
 	# indented under it with the current one lit (vow-degs li.cur) and why it is locked (vow-why).
 	var tools: HBoxContainer = l.row(x)
 	tools.alignment = BoxContainer.ALIGNMENT_END
-	l.role(l.button(tools, "Clear all", clear_vows.bind(l), true, p == 0.0), "ghost")
+	l.role(l.button(tools, "Clear all", clear_vows.bind(l), true, total == 0.0), "ghost")
 	var vow: Color = GameTheme.color("vow")
 	for v: Variant in _c().vow_defs:
 		var def: Dictionary = v
@@ -170,7 +177,7 @@ static func open_vows(l: Lobby) -> void:
 		var free: bool = not Vows.allowed(id, q)
 		var d: int = 0 if locked else int(AccountNum.or0(on.get(id, null)))
 		var next_cost: float = (AccountNum.f(pts[d]) - Vows.pts_of(id, float(d))) if d < pts.size() else 0.0
-		var can_up: bool = not locked and not free and d < pts.size() and p + next_cost <= cap
+		var can_up: bool = not locked and not free and d < pts.size() and total + next_cost <= cap
 		var box: PanelContainer = PanelContainer.new()
 		box.theme_type_variation = "VowRowSworn" if d > 0 else "VowRow"
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -220,6 +227,8 @@ static func open_vows(l: Lobby) -> void:
 			l.para(col, "Opens at " + rank_line(Vows.open_rank(id)), 12, Lobby.DIM)
 		elif free:
 			l.para(col, "This wanderer has no revive or ward to give up", 12, Lobby.DIM)
+		elif d > 0 and not in_force.has(id):
+			l.para(col, "Over the vow limit: not in force for this wanderer", 12, Lobby.DIM)
 
 
 ## hallActs.vowStep: one degree up or down, then the dialog again.

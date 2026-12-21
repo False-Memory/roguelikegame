@@ -76,17 +76,19 @@ function load(rootIn) {
 // The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
 const PORT_V = 2
 const PORT_STEPS = `({
- // 1->2: the Meridian Chart was redrawn. The old chart's points are refunded by __oldChart after the steps, for a
- // save of any version (SaveClean.old_chart). The Renown ranks were redrawn too (PORT_PERKS): legacyRank keeps the
- // rank the save had, so every Ascent map and vow the old table gave there stays open (account.json ranks.legacy);
- // rankNotice: 1 when that rank had stat bonuses (rank 5 on, now points of the chart), for the lobby's notice.
- 1:o=>{let k=-1;const f=metaInt(o.fame);realms.forEach((r,i)=>{if(f>=r[0])k=i});o.legacyRank=k;if(k>=__oldBonusFrom)o.rankNotice=1}
+ // 1->2: the Meridian Chart and the Renown ranks were redrawn. Nothing is done here: __oldChart, after the steps,
+ // refunds the old chart and records the old rank for a save of any version (SaveClean.old_chart).
+ 1:o=>{}
 })`
 
-// SaveClean.old_chart: a save without chartRefund holds the old chart's points: each refunded at its old price, the
-// list emptied, the Jade to jade and refund, and chartRefund written (the Jade given back; 0 with no points).
+// SaveClean.old_chart: a save without chartRefund comes from the JavaScript game, whatever its version. Its rank
+// then is kept (PORT_PERKS redrew the ranks): legacyRank, so every Ascent map and vow the old table gave there stays
+// open (account.json ranks.legacy), and rankNotice: 1 when that rank had stat bonuses (rank 5 on, now points of the
+// chart), for the lobby's notice. Its old chart's points are refunded, each at its old price, the list emptied, the
+// Jade to jade and refund, and chartRefund written (the Jade given back; 0 with no points).
 const OLD_CHART = `o=>{
   if(typeof o.chartRefund==='number'&&isFinite(o.chartRefund))return
+  const k=__rankOf(metaInt(o.fame));o.legacyRank=k;if(k>=__oldBonusFrom)o.rankNotice=1
   let jade=0
   if(Array.isArray(o.tree)&&o.tree.length){
    for(const id of new Set(o.tree.filter(id=>typeof id==='string')))if(Object.hasOwn(__oldCost,id))jade+=__oldCost[id]
@@ -104,10 +106,14 @@ function port(ctx, run) {
   ctx.__oldCost = Object.fromEntries(old.nodes.map(n => [n.id, n.cost]))
   ctx.__chart = JSON.parse(fs.readFileSync(path.join(data, 'chart.json'), 'utf8'))
   run('treeNodes.length=0;treeNodes.push(...__chart.nodes);treeIndex.clear();for(const n of treeNodes)treeIndex.set(n.id,n)')
-  run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS},__oldChart=${OLD_CHART},__fresh=metaFresh;metaFresh=function(){return Object.assign(__fresh(),{chartRefund:0})};metaUp=function(old){const o=Object.assign({v:0},old)
+  run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS},__oldChart=${OLD_CHART},__fresh=metaFresh;metaFresh=function(){return Object.assign(__fresh(),{chartRefund:0})};var __rankOf=function(f){let k=-1;realms.forEach((r,i)=>{if(f>=r[0])k=i});return k};metaUp=function(old){const o=Object.assign({v:0},old)
    for(let n=metaVer(o);n<__portV;n++)(n<metaV?metaSteps[n]:__portSteps[n])(o)
    __oldChart(o)
-   o.v=Math.max(__portV,metaVer(old));return o}`)
+   o.v=Math.max(__portV,metaVer(old));return o}
+   // legacyRank is never above the rank the account's own Renown gives (SaveClean.restore).
+   var __restore=metaRestore;metaRestore=function(raw){const a=__restore(raw)
+    if(typeof a.legacyRank==='number'&&isFinite(a.legacyRank)){const k=__rankOf(a.fame);if(a.legacyRank>k)a.legacyRank=k}
+    return a}`)
   portRanks(ctx, run)
 }
 
@@ -147,7 +153,7 @@ const PORT_VOW_ORDER = ['iron', 'silk', 'thunder', 'swift', 'beggar', 'twin', 'r
 // The peak vows, appended to vowDefs (set 5: no set of the old table opens them). Each switches off one pillar of the
 // hero's growth for the run (PORT_PILLAR: buildHero leaves it out), so the fight needs no rule of its own.
 const PORT_PEAK = [
- ['stars', { set: 5, name: 'Unlit Stars', glyph: '曜', deg: ['Your wanderer fights at one star: no star bonuses to health, damage, revives or the signature art'], pts: [5] }],
+ ['stars', { set: 5, name: 'Unlit Stars', glyph: '曜', deg: ['Your wanderer fights at one star in everything: health, damage, revives, the signature art, the star powers and the arts offered that need stars'], pts: [5] }],
  ['heart', { set: 5, name: 'Unlearned Heart', glyph: '心', deg: ["Your wanderer's level talents are forgotten this run"], pts: [6] }],
  ['robe', { set: 5, name: 'Plain Robe', glyph: '衣', deg: ['Worn gear gives nothing: no stats and no unique powers'], pts: [7] }],
  ['sealed', { set: 5, name: 'Sealed Meridians', glyph: '锁', deg: ['The Meridian Chart gives your wanderer nothing: no stats, no head starts and no ward'], pts: [8] }],
@@ -285,10 +291,12 @@ function portRanks(ctx, run) {
    }
    // The rank kept from the JavaScript game's table (save step 1->2), or -1.
    function __portLegacyRank(){const L=account.legacyRank;return typeof L==='number'&&Number.isFinite(L)?Math.floor(L):-1}
+   // A run under Sealed Meridians: the chart's Ascent perks (restHeal, fallKeep, ascLife) count for nothing.
+   var __portSealed=false
    var __portPerk=rankPerk
    rankPerk=function(key){
     let v=__portPerk(key)
-    if(__portChart.perks.includes(key)){
+    if(!__portSealed&&__portChart.perks.includes(key)){
      const t=treeTotals()[key]||0
      v=typeof rankDefaults[key]==='boolean'?(!!v||t>0):v+t/100
     }
@@ -311,7 +319,9 @@ function portRanks(ctx, run) {
     const [id,s]=String(arg).split(':'),def=vowDefs[id]
     if(!def)return
     const on=account.vows.on,cur=on[id]||0,next=Math.max(0,Math.min(def.pts.length,cur+(+s||0)))
-    const trial={...vowSworn()};if(next)trial[id]=next;else delete trial[id]
+    // Every open vow saved counts, whatever the hero, so switching heroes never lets the total pass the cap.
+    const trial={};for(const v of vowIds){const d=on[v];if(d&&__portVowOpen(v))trial[v]=d}
+    if(next)trial[id]=next;else delete trial[id]
     if(next>cur&&(!__portVowOpen(id)||!vowAllowed(id)||vowSum(trial)>vowPerk('vowCap'))){hallSay('error');return}
     if(next)on[id]=next;else delete on[id]
     save();hallRefresh();vowDialog()
@@ -330,24 +340,38 @@ function portRanks(ctx, run) {
    }
    // The Ascent of the trial played: open on the first ascentMaps stages.
    ascOpen=function(){return stage<rankPerk('ascentMaps')}
-   // The pillars the peak vows sworn for a run leave out (none while the Vows are closed or asleep).
-   function __portOff(q){
-    if(!vowPerk('vows')||vowSleeps())return []
-    const deg=vowSworn(q)
-    return vowIds.filter(id=>deg[id]&&__portPillar[id]).map(id=>__portPillar[id])
-   }
-   // vows.js 'prestart', after the hero is built again without the pillars its peak vows leave out.
-   function __portVowsPrestart(f){return function(){const off=__portOff(p);if(off.length)p=buildHero(chosen,off);return f.apply(this,arguments)}}
+   // The vows in force for a run, picked once on the hero built whole (as the Courtyard shows them for this hero),
+   // or {} while the Vows are closed or asleep; the pillars their peak vows leave out.
+   var __portRunDeg={}
+   function __portPick(q){return !vowPerk('vows')||vowSleeps()?{}:vowSworn(q)}
+   function __portOff(deg){return vowIds.filter(id=>deg[id]&&__portPillar[id]).map(id=>__portPillar[id])}
+   // vows.js 'prestart' with the pick made in the ranks' 'prestart' (before it, on the whole hero): the hero is built
+   // again without the pillars the peak vows leave out, and the listener reads that pick, not one on the new hero.
+   function __portVowsPrestart(f){return function(){
+    const deg=__portRunDeg,off=__portOff(deg)
+    if(off.length)p=buildHero(chosen,off)
+    const sw=vowSworn;vowSworn=()=>({...deg})
+    try{return f.apply(this,arguments)}finally{vowSworn=sw}
+   }}
+   // The ranks' 'prestart': the run's vows picked, then the chart's run stats raise the tunes (none under Sealed
+   // Meridians).
    function __portPrestart(){
     rankUi.start=rankIndex()
+    __portSealed=false
+    __portRunDeg=__portPick(p)
+    __portSealed=__portOff(__portRunDeg).includes('chart')
+    if(__portSealed)return
     const t=treeTotals()
     for(const [k,key] of Object.entries(__portChart.tunes))if(t[k])runTune[key]*=1+t[k]/100
    }
-   function __portStart(){if(__portWhole(__portChart.ward)>0&&!__portOff(p).includes('chart'))p.ward=true}`)
+   function __portStart(){if(__portWhole(__portChart.ward)>0&&!__portSealed)p.ward=true}
+   // The ranks' 'end': the run is over, the chart counts again.
+   function __portEnd(f){return function(){__portSealed=false;return f.apply(this,arguments)}}`)
   // The ranks' own 'prestart' and 'start' listeners become the port's.
   for (const e of ctx.__on) if (e.file === 'src/account/ranks.js') {
     if (e.name === 'prestart') e.fn = ctx.__portPrestart
     else if (e.name === 'start') e.fn = ctx.__portStart
+    else if (e.name === 'end') e.fn = ctx.__portEnd(e.fn)
   } else if (e.file === 'src/fight/vows.js' && e.name === 'prestart') e.fn = ctx.__portVowsPrestart(e.fn)
 }
 

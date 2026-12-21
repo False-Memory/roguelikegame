@@ -109,20 +109,49 @@ static func sworn(acc: Dictionary, q: Dictionary) -> Dictionary:
 	return trim(out, perk(acc, "vowCap"))
 
 
-## The pillars of the hero's growth the peak vows in force leave out of a run in stage (rules.vows "off": "stars",
-## "talents", "gear", "chart"; account_ref.cjs __portOff), in the vows' order; none while the Vows are closed or
-## asleep. q: the hero built whole.
-static func pillars(acc: Dictionary, q: Dictionary, stage: int) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
+## The saved vows that are open to the account, for every hero ({id: degree} in the game's order, not trimmed):
+## what the limit is checked against when a vow is raised, so the total never passes it whichever hero is chosen.
+static func saved(acc: Dictionary) -> Dictionary:
+	var on: Dictionary = (acc["vows"] as Dictionary)["on"]
+	var out: Dictionary = {}
+	for v: Variant in _c().vow_defs:
+		var id: String = (v as Dictionary)["id"]
+		var d: Variant = on.get(id, null)
+		if AccountNum.truthy(d) and is_open(acc, id):
+			out[id] = d
+	return out
+
+
+## The vows in force for a run in stage ({id: degree}, in the game's order), picked once on the hero built whole (q)
+## and trimmed to the limit: {} while the Vows are closed or asleep. The Courtyard shows the same pick
+## (sworn on the lobby's hero), and the run start makes its pillars, its tunes and its points from this one pick.
+static func pick(acc: Dictionary, q: Dictionary, stage: int) -> Dictionary:
 	if not AccountNum.truthy(perk(acc, "vows")) or sleeps(acc, stage):
-		return out
-	var deg: Dictionary = sworn(acc, q)
+		return {}
+	return sworn(acc, q)
+
+
+## The pillars of the hero's growth the peak vows of a pick leave out (rules.vows "off": "stars", "talents", "gear",
+## "chart"; account_ref.cjs __portOff), in the vows' order.
+static func pillars_of(deg: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
 	var off: Dictionary = _r().get("off", {})
 	for v: Variant in _c().vow_defs:
 		var id: String = (v as Dictionary)["id"]
 		if AccountNum.truthy(deg.get(id, null)) and off.has(id):
 			out.append(str(off[id]))
 	return out
+
+
+## The pillars the peak vows in force leave out of a run in stage, for the hero built whole (q).
+static func pillars(acc: Dictionary, q: Dictionary, stage: int) -> PackedStringArray:
+	return pillars_of(pick(acc, q, stage))
+
+
+## Whether the Meridian Chart counts in a run whose Vows in force are vows ({} or {deg, ...}: apply_start's value):
+## not under Sealed Meridians, which leaves out its stats, its run tunes and its Ascent perks.
+static func chart_on(vows: Dictionary) -> bool:
+	return not pillars_of(vows.get("deg", {}) as Dictionary).has("chart")
 
 
 ## vowSleeps(stage): the vows sleep in a trial whose master has never fallen.
@@ -141,14 +170,13 @@ static func bonus(points: float, won: bool) -> Array:
 	return [1.0 + AccountNum.f(b[0]) * pc, 1.0 + AccountNum.f(b[1]) * pc, 1.0 + AccountNum.f(b[2]) * pc, loot]
 
 
-## vows.js 'prestart' (and 'start'), after the ranks' run perks: the vows in force for a run in stage, their run
+## vows.js 'prestart' (and 'start'), after the ranks' run perks: the vows picked for the run (deg: pick, made on the
+## hero built whole, so a peak vow that takes away a revive or a ward does not change what is in force), their run
 ## tunes multiplied into tune and their stat changes made on the built hero p. Returns {} when none are in force,
 ## else {deg: {id: degree}, list: [[id, degree]], pts}. Single Breath's "no ward" is the caller's (the ward at the
 ## start is RunBank.start's).
-static func apply_start(acc: Dictionary, p: Dictionary, tune: Dictionary, stage: int) -> Dictionary:
-	if not AccountNum.truthy(perk(acc, "vows")) or sleeps(acc, stage):
-		return {}
-	var deg: Dictionary = sworn(acc, p)
+static func apply_start(p: Dictionary, tune: Dictionary, deg_in: Dictionary) -> Dictionary:
+	var deg: Dictionary = deg_in.duplicate()
 	var points: float = sum(deg)
 	if not AccountNum.truthy(points):
 		return {}
@@ -216,7 +244,8 @@ static func end_listener(acc: Dictionary, vows: Dictionary, won: bool, stage: in
 
 
 ## hall.js hallActs.vowStep(id + ":" + delta) for the lobby's hero: raises or lowers vow id by one degree. A raise is
-## refused when the vow is not open, the hero cannot swear it, or the total would pass the cap. writes: 1 (the
+## refused when the vow is not open, the hero cannot swear it, or the total of every open vow saved (saved: whatever
+## the hero, so switching heroes never lets the total pass it) would pass the cap. writes: 1 (the
 ## game saves even when nothing changed); an unknown vow is refused with none.
 static func vow_step(acc_in: Dictionary, _ctx: AccountCtx, hero: int, id: String, delta: float) -> AccountActions.Result:
 	if not _c().vow_by_id.has(id):
@@ -226,7 +255,7 @@ static func vow_step(acc_in: Dictionary, _ctx: AccountCtx, hero: int, id: String
 	var cur: float = AccountNum.or0(on_in.get(id, null))
 	var next: float = JsNum.math_max(0.0, JsNum.math_min(float((def["pts"] as Array).size()), cur + delta))
 	var q: Dictionary = HeroBuild.build(acc_in, hero)
-	var trial: Dictionary = sworn(acc_in, q)
+	var trial: Dictionary = saved(acc_in)
 	if AccountNum.truthy(next):
 		trial[id] = next
 	else:

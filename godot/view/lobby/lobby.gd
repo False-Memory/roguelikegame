@@ -823,13 +823,37 @@ static var _notices: Dictionary = {}
 ## data/view/notices.json.
 static func notices() -> Dictionary:
 	if _notices.is_empty():
+		var file: Dictionary = {}
 		var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string("res://data/view/notices.json"))
 		if p != null and p.ok and p.value is Dictionary:
-			_notices = p.value
+			file = p.value
 		else:
 			push_error("Lobby: data/view/notices.json could not be read")
-			_notices = {"chart_change": {}}
+		_notices = notice_texts(file)
 	return _notices
+
+
+## The notices' texts from file (notices.json as read, or {}): every text the notice reads is there, and one the
+## file lacks, or whose %s count is wrong, falls back to NOTICE_FALLBACK's plain one.
+static func notice_texts(file: Dictionary) -> Dictionary:
+	var chart: Dictionary = NOTICE_FALLBACK.duplicate()
+	var got: Variant = file.get("chart_change", null)
+	if got is Dictionary:
+		for k: Variant in chart:
+			var t: Variant = (got as Dictionary).get(k, null)
+			if t is String and (t as String).count("%s") == (chart[k] as String).count("%s"):
+				chart[k] = t
+	return {"chart_change": chart}
+
+
+## The notice's texts when data/view/notices.json cannot give them (see notices()).
+const NOTICE_FALLBACK: Dictionary = {"eyebrow": "The Meridian Chart", "title": "The Meridian Chart has changed",
+	"intro": "The Meridian Chart has been rebuilt.", "chart": "The Jade you spent on your old chart was returned: %s.",
+	"paths": "The Jade you spent on the cultivation paths was returned: %s.",
+	"ranks": "Renown ranks now open features, and their stat bonuses are chart points. Your rank gave you:",
+	"keeps": "You keep:", "keep_maps": "The Ascent on every trial", "keep_vows": "The vows %s",
+	"keep_cap": "A vow limit of %s points", "item": "- %s", "total": "%s Jade refunded",
+	"open": "Open the Meridian Chart", "close": "Close"}
 
 
 ## The notice's title and text for account acc as it was before the notice (refund, chartRefund, rankNotice,

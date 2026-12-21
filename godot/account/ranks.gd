@@ -24,10 +24,11 @@ static func _chart() -> Dictionary:
 
 
 ## ranks.js rankPerk(key): the defaults, overwritten by the perks of every rank up to the account's. A perk the
-## chart gives (restHeal, fallKeep, ascLife) adds the chart's stat: a number by stat / 100, true or false by stat > 0.
+## chart gives (restHeal, fallKeep, ascLife) adds the chart's stat: a number by stat / 100, true or false by stat > 0
+## (not when chart is false: a run under Sealed Meridians).
 ## Then the old table's perks up to the account's legacyRank (account.json ranks.legacy: an account upgraded from the
 ## JavaScript game keeps the Ascent and vows it had): true wins, and a number takes the higher.
-static func perk(acc: Dictionary, key: String) -> Variant:
+static func perk(acc: Dictionary, key: String, chart: bool = true) -> Variant:
 	var defaults: Dictionary = _c().ranks["defaults"]
 	var out: Dictionary = defaults.duplicate()
 	var top: int = AccountProgress.rank_index(acc)
@@ -37,7 +38,7 @@ static func perk(acc: Dictionary, key: String) -> Variant:
 		if p is Dictionary:
 			out.merge(p as Dictionary, true)
 	var v: Variant = out.get(key, null)
-	if (_chart()["perks"] as Array).has(key):
+	if chart and (_chart()["perks"] as Array).has(key):
 		var t: float = AccountNum.or0(MeridianChart.totals(acc).get(key, null))
 		if defaults.get(key, null) is bool:
 			v = AccountNum.truthy(v) or t > 0.0

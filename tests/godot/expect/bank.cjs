@@ -108,6 +108,7 @@ function __bank(s){
  r.ranks=notes
  if(notes.length)save()
  __emit('end','vows',r)
+ __portSealed=false  // the ranks' 'end' as the port has it (account_ref.cjs __portEnd): the chart counts again
  if(account.sav)account.sav.play+=Math.round(time||0)
  artArsEnd(r)
  save()
