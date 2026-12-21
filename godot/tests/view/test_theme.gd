@@ -201,3 +201,7 @@ func test_headings_are_serif() -> void:
 	for c: String in ["S", "生", "死", "与", "共"]:
 		ok(f.has_char(c.unicode_at(0)), "the serif has %s" % c)
 	eq(GameTheme.theme().get_font("font", "TitleLabel"), f, "titles use it")
+	# A curly apostrophe is about as wide as a straight one (the cut's own is a full square wide).
+	var straight: float = f.get_string_size("Scholar's", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var curly: float = f.get_string_size("Scholar’s", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	ok(curly < straight + 6.0, "a curly apostrophe leaves no gap (%.0f against %.0f)" % [curly, straight])
