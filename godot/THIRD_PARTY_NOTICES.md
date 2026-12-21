@@ -98,3 +98,17 @@ EIA-0196217.
 
 Terms: use in commercial products is allowed; selling the motion data itself, in any format, is not
 (https://mocap.cs.cmu.edu/).
+
+## The hero models themselves (meshes, rigs, props and pictures)
+
+The terms above cover the captured motion only. `../assets/heroes/SOURCES.md` ("Models") says where the rest of each
+model comes from, and names no licence or permission for it. Its words:
+
+> The body meshes and skin bindings come from the project's Meshy rig exports. Blender simplified copies of the run
+> files, using Lin Yue's corrected version. The generated Kimodo motion in those files was replaced by the captured
+> stride above. The project’s Pixal props were simplified and aligned to the hands. The fan and guqin use the
+> existing gear reference art for their surface detail. These motion permissions cover the capture data only.
+
+So the bodies and skins were made with Meshy, the props with Pixal, and the fan's and the guqin's surfaces from the
+project's own gear reference art; Blender was used to simplify them. The terms under which those tools' output may be
+used are not recorded in this repository and are not stated here.
