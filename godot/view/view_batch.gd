@@ -115,4 +115,7 @@ func end() -> void:
 	if n > 0:
 		mm.buffer = _buf
 	mm.visible_instance_count = n
+	# An empty batch is hidden, so that the renderer neither culls nor counts it (many looks are idle most frames).
+	if _shown < 0 or (n > 0) != (_shown > 0):
+		node.visible = n > 0
 	_shown = n

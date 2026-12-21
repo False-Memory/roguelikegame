@@ -210,6 +210,16 @@ func _call(args: Array) -> void:
 							continue
 						e.statuses.put(st[n], 4.0, 9.0 if st[n] == "venom" else 1.0)
 						n += 1
+			elif cmd.begins_with("fx:"):
+				# For the look check's pictures of the effects: fx:hits and fx:kills show a hit's and a kill's picture
+				# on the twelve nearest foes (the view's own events: the fight does not change), fx:bursts a burst of
+				# every colour, fx:<look> one art look at the hero and fx:looks:<from> twelve looks of the table from
+				# <from> on in a ring, fx:zones the ten zone looks in a ring and fx:auras the hero's three auras; fx:hazards a storm, a quake, a
+				# whirlpool and two fissures, fx:cast=<move> the master's wind-up, fx:ev=<id> an event's warning, fx:gust the wind,
+				# fx:held and fx:held2 the held weapons;
+				# fx:hold and fx:go stop and restart the effects' ageing, fx:age=<s> ages them by s seconds at once.
+				if main.fight != null:
+					_fx_show(cmd.substr(3))
 			elif cmd.begins_with("crowd:"):
 				# For the look check: <n> foes of every ordinary kind around the hero, every tenth an elite.
 				if main.fight != null:
@@ -233,10 +243,184 @@ static func checks_allowed() -> bool:
 static func _for_checks(cmd: String) -> bool:
 	if cmd == "master" or cmd == "volley":
 		return true
-	for p: String in ["look:", "crowd:", "rival:", "lookset:"]:
+	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
 		if cmd.begins_with(p):
 			return true
 	return false
+
+
+func _fx_show(what: String) -> void:
+	var f: Fight = main.fight
+	var fx: FightFx = main.world.fx
+	var h: FightHero = f.heroes[0]
+	var evs: Array[Dictionary] = []
+	match what:
+		"hold":
+			# The fight stops too (no level-up comes over the picture), without the pause menu.
+			fx.hold = true
+			if main.state == GameMain.State.RUNNING:
+				main.state = GameMain.State.PAUSED
+		"go":
+			fx.hold = false
+			if main.state == GameMain.State.PAUSED:
+				main.state = GameMain.State.RUNNING
+		_ when what.begins_with("age="):
+			# Held effects aged by the given seconds at once (the picture of a moment in their lives).
+			var dt: float = clampf(what.substr(4).to_float(), 0.0, 5.0)
+			fx._age_fx(dt)
+			fx._age_text(dt)
+			fx._age_parts(dt)
+			fx._age_decals(dt)
+		"hits", "kills":
+			var near: Array[Foe] = []
+			for e: Foe in f.foes:
+				if not e.dead and not e.gone:
+					near.append(e)
+			near.sort_custom(func(a: Foe, b: Foe) -> bool:
+				return (a.x - h.x) * (a.x - h.x) + (a.y - h.y) * (a.y - h.y) < (b.x - h.x) * (b.x - h.x) + (b.y - h.y) * (b.y - h.y))
+			for i: int in mini(12, near.size()):
+				evs.append({"type": "hit" if what == "hits" else "kill", "foe": near[i], "hero": h, "amount": 20.0,
+					"source": "sword", "quiet": true})
+		"zones":
+			# The ten zone looks in a ring around the hero, long-lived (the fight lays them, as its weapons do).
+			var names: PackedStringArray = PackedStringArray(["wine", "dragonfire", "samadhi", "embers", "scorch",
+				"petals", "sigil", "ink", "inkheavy", "inkfire"])
+			for i: int in names.size():
+				var a: float = float(i) * TAU / float(names.size())
+				Arms.zone(f, h, h.x + cos(a) * 230.0, h.y + sin(a) * 230.0 * 0.75, 55.0, 30.0, 0.5, 0.0, "brush", names[i])
+		"auras":
+			# The solar pillar's aura, the Golden Bell and a full Dancer's Rhythm on the hero.
+			h.armory.fused["pillar"] = true
+			h.armory.passives["goldbell"] = 1
+			h.armory.passives["rhythm"] = 1
+			h.flow = 1.0
+		"hazards":
+			# A storm shell on its way, a quake ring, a whirlpool, a frost fissure waiting and one struck.
+			var st: Attack = Attack.new()
+			st.shape = Attack.Shape.STORM
+			st.x = h.x - 260.0
+			st.y = h.y - 120.0
+			st.r = 80.0
+			st.life = 0.6
+			st.max_life = 1.35
+			st.peak = 420.0
+			st.look = "fire"
+			f.attacks.append(st)
+			var q: Attack = Attack.new()
+			q.shape = Attack.Shape.RING
+			q.x = h.x
+			q.y = h.y
+			q.r = 170.0
+			q.max_r = 560.0
+			q.band = 18.0
+			f.attacks.append(q)
+			var wh: Attack = Attack.new()
+			wh.shape = Attack.Shape.AREA
+			wh.x = h.x + 280.0
+			wh.y = h.y - 60.0
+			wh.r = 150.0
+			wh.core = 46.0
+			wh.life = 2.0
+			f.attacks.append(wh)
+			for k: int in 2:
+				var c: Attack = Attack.new()
+				c.shape = Attack.Shape.SPOKES
+				c.x = h.x - 40.0
+				c.y = h.y + 200.0
+				c.n = 4
+				c.angle = 0.3 + k * PI / 4.0
+				c.length = 620.0
+				c.width = 30.0
+				c.life = 0.2
+				c.delay = 0.5 * k
+				f.attacks.append(c)
+		"shells":
+			# A falling storm shell of every look, eight tenths of the way down, in a row before the hero.
+			var looks: PackedStringArray = PackedStringArray(["fire", "spout", "ice", "arrows"])
+			for i: int in looks.size():
+				var sh: Attack = Attack.new()
+				sh.shape = Attack.Shape.STORM
+				sh.x = h.x - 300.0 + 200.0 * i
+				sh.y = h.y + 120.0
+				sh.ox = 120.0
+				sh.oy = -60.0
+				sh.r = 70.0
+				sh.life = 0.27
+				sh.max_life = 1.35
+				sh.peak = 300.0
+				sh.look = looks[i]
+				f.attacks.append(sh)
+		"held", "held2":
+			# The held weapons: swords, hammers, clones, the awakened knives' ring, Iron Tempest and the bird; held2
+			# awakens the swords, hammers and clones and adds Myriad Swords and Eclipse.
+			for id: String in ["spirit", "hammer", "shade", "knives"]:
+				h.armory.weapons[id] = 5
+			h.armory.awake["knives"] = true
+			h.armory.fused["tempest"] = true
+			h.armory.fused["vermilion"] = true
+			if what == "held2":
+				for id: String in ["spirit", "hammer", "shade"]:
+					h.armory.awake[id] = true
+				h.armory.fused["myriad"] = true
+				h.armory.fused["eclipse"] = true
+		"gust":
+			f.gust_on = true
+			f.gust_t = 3.0
+			f.gust_dx = 0.8
+			f.gust_dy = 0.6
+		_ when what.begins_with("cast="):
+			# The master (called with "master" first) winding up the given move, six tenths through.
+			for e: Foe in f.foes:
+				if e.boss and not e.dead and not e.gone:
+					var move: String = what.substr(5)
+					var sp: Dictionary = e.spec.duplicate()
+					sp["attack"] = move
+					e.spec = sp
+					e.wind_max = 1.0
+					e.wind = 0.4
+					e.move_a = atan2(h.y - e.y, h.x - e.x)
+					e.move_x = h.x + (170.0 if move == "blink" else 0.0)
+					e.move_y = h.y
+					if move == "cross":
+						e.move_x = e.x
+						e.move_y = e.y
+					var offs: Array[int] = [0, 1]
+					e.lanes = f.lanes_at(h, e.move_a + PI / 2.0, offs)
+					break
+		_ when what.begins_with("ev="):
+			# A stage event begins (its warning), its spot beside the hero.
+			StageEvents.begin(f, what.substr(3))
+			f.ev.spot_x = h.x + 160.0
+			f.ev.spot_y = h.y - 40.0
+		"bursts":
+			var ids: PackedStringArray = PackedStringArray(["ward", "revive", "chest", "vortex", "talisman", "elite_kill"])
+			for i: int in ids.size():
+				var a: float = float(i) * TAU / float(ids.size())
+				fx._burst_ev(ids[i], h.x + cos(a) * 260.0, h.y + sin(a) * 200.0)
+		_:
+			var ids: Array = []
+			if what.begins_with("looks:"):
+				var all: Array = fx.looks.keys()
+				var from: int = all.find(what.substr(6))
+				for i: int in range(maxi(0, from), mini(all.size(), maxi(0, from) + 12)):
+					ids.append(all[i])
+			else:
+				ids.append(what)
+			for i: int in ids.size():
+				var a: float = float(i) * TAU / float(ids.size())
+				var d: float = 0.0 if ids.size() == 1 else 330.0
+				var x: float = h.x + cos(a) * d
+				var y: float = h.y + sin(a) * d * 0.75
+				var k: Variant = fx.looks.get(ids[i])
+				var r: float = (k as FightFx.Look).r if k is FightFx.Look else 0.0
+				var half: float = (k as FightFx.Look).half if k is FightFx.Look else 0.0
+				# As the browser game's check passes them: a lash turns the positive way (its x2) and a fan is 0.9 wide.
+				var lash: bool = k is FightFx.Look and (k as FightFx.Look).draw in [ArtLooks.RIBBON, ArtLooks.AURORA]
+				evs.append({"type": "vfx", "foe": null, "hero": null, "amount": r if r > 0.0 else 120.0,
+					"source": str(ids[i]), "x": x, "y": y, "a": a + 0.6, "half": half if half > 0.0 else 0.9,
+					"x2": 1.0 if lash else x + 140.0, "y2": y - 60.0})
+	if not evs.is_empty():
+		fx.take(f, evs)
 
 
 ## The fight suites' two heaviest crowd scenes, stepped in the browser with no drawing, so the web build's fight
@@ -318,6 +502,18 @@ func _process(_delta: float) -> void:
 		GameMain.State.keys()[main.state], f.time() if f != null else 0.0, _frames, _frame_us / 1000.0 / _frames,
 		_frame_max / 1000.0, steps, step_us / 1000.0 / steps if steps > 0 else 0.0, step_max / 1000.0,
 		main.world.last_ms if main.world != null else 0.0, f.alive_count() if f != null else 0])
+	if main.world != null and main.world.prof_frames > 0:
+		var w: WorldView = main.world
+		var parts: PackedStringArray = PackedStringArray()
+		for i: int in w.prof.size():
+			parts.append("%s=%.2f" % [WorldView.PROF_NAMES[i], float(w.prof[i]) / 1000.0 / w.prof_frames])
+			w.prof[i] = 0
+		w.prof_frames = 0
+		parts.append("draws=%d objects=%d ribbon_kb=%.0f" % [
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+			float(w.art.sent_bytes) / 1024.0 if w.art != null else 0.0])
+		print("WEBPROF " + " ".join(parts))
 	_sound_line()
 	_win_start = now
 	_frames = 0

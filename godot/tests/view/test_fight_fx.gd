@@ -161,7 +161,7 @@ func test_numbers_crits_and_quiet_hits() -> void:
 	eq(fx._tx_text[0], "37!", "a critical hit's number ends with !")
 	eq(fx._tx_text[1], "5", "a plain hit's number")
 	eq(fx._tx_col[0], Color.html("#ffb14a"), "a critical number's colour")
-	eq(fx.n_parts, 12, "sparks for all three hits (a quiet hit still strikes)")
+	eq(fx.n_parts, 15, "a flash and four sparks for each of the three hits (a quiet hit still strikes)")
 	fx.step(0.6)
 	eq(fx.n_text, 0, "numbers live half a second")
 	fx.free()
@@ -178,7 +178,7 @@ func test_caps() -> void:
 		evs.append(_ev("hit", e, h, 10.0, "sword"))
 	fx.take(f, evs)
 	eq(fx.n_text, 252, "plain numbers stop at 252")
-	eq(fx.n_parts, 22 * 4, "sparks for at most 22 hits a frame")
+	eq(fx.n_parts, 22 * 5, "a flash and sparks for at most 22 hits a frame")
 	evs.clear()
 	for i: int in 1000:
 		evs.append(_ev("hit", e, h, 10.0, "sword"))
@@ -284,6 +284,8 @@ func test_warm_up_before_the_lobby() -> void:
 	ok(m.world.visible and m.world.hero_node.visible and m.world.hero_body.visible, "the hero is drawn")
 	for b: ViewBatch in [m.world.cyl, m.world.box, m.world.ball, m.world.disc, m.world.ring, m.world.bar]:
 		eq(b.mm.visible_instance_count, 1, "every batch draws one during the warm-up")
+	for b: ViewBatch in m.world.art._all:
+		ok(b.mm.visible_instance_count >= 1, "every art batch draws during the warm-up")
 	m.frame(FRAME_US)
 	ok(not m.world.visible and m.world.warming == 0, "hidden after the last part")
 	eq(m.world.ring.mm.visible_instance_count, 0, "and empty")
@@ -303,6 +305,74 @@ func test_warm_up_before_the_lobby() -> void:
 	m2.frame(FRAME_US)
 	ok(m2.world.visible, "and its world stays shown")
 	m2.free()
+
+
+## r3fx.js's hit and kill pictures: a flash and four sparks on a hit, ink, wisps, smoke, a flash and a stain on a
+## kill (twice the ink and a wider stain for a master); ink that lands now and then stains the ground; the stains
+## stop at their cap, the oldest making room; with the art batches they draw as glowing sprites and stains, without
+## them every particle is a small ball.
+func test_hit_and_kill_pictures() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var fx: FightFx = m.world.fx
+	var e: Foe = f.foes[0]
+	var h: FightHero = f.heroes[0]
+	fx.begin_fight(f)
+	fx.take(f, [_ev("kill", e, h)] as Array[Dictionary])
+	eq(fx.n_parts, 11 + 6 + 2, "a kill: eleven ink balls, six wisps, a puff and a flash")
+	eq(fx.n_decals, 1, "and a stain where it stood")
+	var small: float = fx._dc[2]
+	e.boss = true
+	fx.take(f, [_ev("kill", e, h)] as Array[Dictionary])
+	eq(fx.n_parts, 19 + 22 + 6 + 2, "a master's: twice the ink")
+	ok(fx._dc[FightFx.DF + 2] > small * 2.0, "and a wider stain")
+	e.boss = false
+	# Under a large crowd the browser game's low-effects counts: two sparks a hit, six ink balls and three wisps.
+	fx.begin_fight(f)
+	fx.lite_foes = 1
+	fx.take(f, [_ev("hit", e, h), _ev("kill", e, h)] as Array[Dictionary])
+	ok(fx.lite, "a crowd at the mark thins the effects")
+	eq(fx.n_parts, 1 + 2 + 6 + 3 + 2, "a hit's flash and two sparks; a kill's six ink balls, three wisps, puff, flash")
+	fx.lite_foes = 120
+	fx.lite_off = 0
+	fx.take(f, [] as Array[Dictionary])
+	ok(fx.lite, "it stays thinned until the crowd falls below the lower mark")
+	fx.lite_off = 100
+	fx.take(f, [] as Array[Dictionary])
+	ok(not fx.lite, "a smaller crowd has the full effects")
+	var stains: int = fx.n_decals
+	for i: int in 90:
+		fx.step(1.0 / 60.0)
+	eq(fx.n_parts, 0, "every particle has gone after a second and a half")
+	ok(fx.n_decals >= 0 and fx.n_decals <= stains + 33, "landing ink left at most a stain each")
+	fx.begin_fight(f)
+	for i: int in 200:
+		fx._decal(float(i), 0.0, 10.0, 5.0)
+	eq(fx.n_decals, fx.cap_decals, "the stains stop at their cap")
+	var oldest: float = INF
+	for i: int in fx.cap_decals:
+		oldest = minf(oldest, fx._dc[i * FightFx.DF])
+	eq(oldest, 200.0 - fx.cap_decals, "the oldest made room")
+	fx.begin_fight(f)
+	fx.take(f, [_ev("hit", e, h, 5.0, "sword"), _ev("kill", e, h)] as Array[Dictionary])
+	var w: WorldView = m.world
+	for b: ViewBatch in w._batches:
+		b.begin()
+	w.art.begin(w.camera)
+	fx.draw3d(w)
+	eq(w.ball.n, 11, "with the art batches only the ink is balls")
+	eq(w.art.bill.n, 5 + 6 + 1, "the hit's flash and sparks, the wisps and the kill's flash glow")
+	eq(w.art.smoke.n, 1, "the puff of smoke")
+	eq(w.art.blot.n, 1, "the stain")
+	var art: ArtDraw = w.art
+	w.art = null
+	for b: ViewBatch in w._batches:
+		b.begin()
+	fx.draw3d(w)
+	eq(w.ball.n, fx.n_parts, "without them every particle is a ball")
+	w.art = art
+	m.free()
 
 
 ## The fight plays the same whether the feedback is drawn or not: two runs of one seed, one with the feedback
@@ -367,3 +437,355 @@ func test_speed_busy_fight_with_effects() -> void:
 	print("INFO fx: %d frames, up to %d foes, %d art effects and %d numbers/texts at once: world update with feedback %.3f ms a frame (worst %.3f) (headless, no GPU)"
 			% [frames, m.world.shown_foes, most_fx, most_text, world_ms / frames, worst])
 	m.free()
+
+
+# Every look with a "draw" is drawn with the art batches (the browser game's look), within their caps, and the same
+# each time; without the art batches it falls back on its generic kind. The view's drawing leaves the fight as it was.
+func test_art_looks() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var fx: FightFx = m.world.fx
+	var w: WorldView = m.world
+	var h: FightHero = f.heroes[0]
+	var before: String = "%s %s %d" % [h.x, h.y, f.foes.size()]
+	var drawn: int = 0
+	for id: String in fx.looks:
+		var look: FightFx.Look = fx.looks[id]
+		if look.draw == ArtLooks.NONE:
+			continue
+		drawn += 1
+		fx.begin_fight(f)
+		fx.take(f, [{"type": "vfx", "foe": null, "hero": h, "amount": 120.0, "source": id, "x": h.x + 40.0,
+			"y": h.y, "a": 0.5, "half": 0.9, "x2": h.x + 200.0, "y2": h.y - 60.0}] as Array[Dictionary])
+		for i: int in 3:
+			fx.step(1.0 / 60.0)
+		var counts: PackedInt32Array = PackedInt32Array()
+		for pass_i: int in 2:
+			for b: ViewBatch in w._batches:
+				b.begin()
+			w.art.begin(w.camera)
+			fx.draw3d(w)
+			var art_n: int = 0
+			for b: ViewBatch in w.art._all:
+				art_n += b.n
+				ok(b.n <= b.limit, "%s stays within its batch's cap" % id)
+			var plain_n: int = w.ring.n + w.bar.n + w.cyl.n + w.disc.n
+			counts.append(art_n)
+			ok(art_n > 0, "%s draws with the art batches" % id)
+			eq(plain_n, 0, "%s draws no generic shapes" % id)
+			w.art.end()
+			for b: ViewBatch in w._batches:
+				b.end()
+		eq(counts[0], counts[1], "%s draws the same twice" % id)
+		var art: ArtDraw = w.art
+		w.art = null
+		for b: ViewBatch in w._batches:
+			b.begin()
+		fx.draw3d(w)
+		ok(w.ring.n + w.bar.n + w.cyl.n + w.disc.n + w.ball.n > 0, "%s falls back on its generic kind" % id)
+		for b: ViewBatch in w._batches:
+			b.end()
+		w.art = art
+	ok(drawn >= 38, "the browser game's art looks are drawn (%d)" % drawn)
+	eq("%s %s %d" % [h.x, h.y, f.foes.size()], before, "drawing changed nothing in the fight")
+	m.free()
+
+
+func test_zone_looks() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var w: WorldView = m.world
+	var z: ZoneDraw = w.zones
+	var h: FightHero = f.heroes[0]
+	ok(z != null and z.on, "the zones are drawn by their own shaders")
+	var looks: Array[String] = ["wine", "dragonfire", "samadhi", "embers", "scorch", "petals", "sigil", "ink",
+		"inkheavy", "inkfire"]
+	for look: String in looks:
+		ok(z.has_look(look), "%s has a shader look" % look)
+	ok(not z.has_look("parasol"), "a look not in the data is left to the plain disc")
+	f.hero_zones.clear()
+	w.update(f, 1.0 / 60.0)
+	var base: int = w.disc.n
+	var i: int = 0
+	for look: String in looks:
+		var a: Attack = Arms.zone(f, h, h.x - 300.0 + 60.0 * i, h.y + 80.0, 40.0, 3.0, 0.5, 0.0, "brush", look)
+		a.burn = 1.0 if look == "inkheavy" else 0.0
+		i += 1
+	Arms.zone(f, h, h.x, h.y - 80.0, 40.0, 3.0, 0.5, 0.0, "parasol", "parasol")
+	var before: String = _zone_state(f)
+	for k: int in 3:
+		w.update(f, 1.0 / 60.0)
+	eq(z.shown, looks.size(), "every shader zone has a slot")
+	eq(z.disc.n, looks.size(), "one disc each")
+	eq(z.particles, looks.size() * ZoneDraw.PER, "and its particles")
+	eq(w.shown_zones, looks.size() + 1, "every zone counted")
+	eq(w.disc.n - base, 1, "only the parasol falls to the plain disc")
+	eq(_zone_state(f), before, "drawing changed nothing in the fight")
+	# A zone that vanishes fades out of its slot (r3zFrame), and its slot comes free.
+	f.hero_zones.remove_at(0)
+	w.update(f, 0.1)
+	eq(z.shown, looks.size(), "a vanished zone still fades")
+	for k: int in 3:
+		w.update(f, 0.1)
+	eq(z.shown, looks.size() - 1, "and is gone after a fifth of a second")
+	# The auras: the solar pillar's ring and curtain, the bell over the hero, the rhythm's petals.
+	h.armory.fused["pillar"] = true
+	h.armory.passives["goldbell"] = 1
+	w.update(f, 1.0 / 60.0)
+	ok(z.wall.visible and z.bell.visible, "the pillar's curtain and the bell show")
+	h.armory.fused.erase("pillar")
+	h.armory.passives.erase("goldbell")
+	for k: int in 20:
+		w.update(f, 0.1)
+	ok(not z.wall.visible and not z.bell.visible, "and fade when gone")
+	# Off: every zone is the plain disc again.
+	z.on = false
+	w.update(f, 1.0 / 60.0)
+	eq(z.disc.n + z.part.n, 0, "off draws nothing of its own")
+	eq(w.disc.n - base, f.hero_zones.size(), "and the plain discs come back")
+	m.free()
+
+
+func _zone_state(f: Fight) -> String:
+	var out: String = ""
+	for a: Attack in f.hero_zones:
+		out += "%s %s %s %s %s|" % [a.x, a.y, a.r, a.life, a.tick]
+	return out + "%d %d" % [f.rng.state, f.rng.draws]
+
+
+func test_tele_warnings() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var w: WorldView = m.world
+	var t: TeleDraw = w.tele
+	var h: FightHero = f.heroes[0]
+	ok(t != null and t.on, "the warnings are drawn by their own shader")
+	f.attacks.clear()
+	f.ev = null
+	w.update(f, 1.0 / 60.0)
+	eq(t.shown, 0, "nothing to warn of draws nothing")
+	# The hazards: a storm shell on its way, a quake ring, a whirlpool, a fissure waiting and one struck.
+	var s: Attack = Attack.new()
+	s.shape = Attack.Shape.STORM
+	s.x = h.x + 200.0
+	s.y = h.y
+	s.r = 80.0
+	s.life = 0.6
+	s.max_life = 1.35
+	s.look = "fire"
+	s.peak = 420.0
+	s.ox = 60.0
+	f.attacks.append(s)
+	var q: Attack = Attack.new()
+	q.shape = Attack.Shape.RING
+	q.x = h.x
+	q.y = h.y
+	q.r = 100.0
+	q.max_r = 560.0
+	q.band = 18.0
+	f.attacks.append(q)
+	var wh: Attack = Attack.new()
+	wh.shape = Attack.Shape.AREA
+	wh.x = h.x - 200.0
+	wh.y = h.y
+	wh.r = 150.0
+	wh.core = 46.0
+	wh.life = 2.0
+	f.attacks.append(wh)
+	for k: int in 2:
+		var c: Attack = Attack.new()
+		c.shape = Attack.Shape.SPOKES
+		c.x = h.x
+		c.y = h.y + 150.0
+		c.n = 4
+		c.angle = k * PI / 4.0
+		c.length = 620.0
+		c.width = 30.0
+		c.life = 0.2
+		c.delay = 0.5 * k
+		f.attacks.append(c)
+	var before: String = _tele_state(f)
+	var rings: int = w.ring.n
+	for k: int in 3:
+		w.update(f, 1.0 / 60.0)
+	# 3 for the storm (its two fills are not drawn, as in the browser game) and its shell's shadow, 2 the quake, 4 and 30 arm pieces the whirlpool, 4 dashed lines the waiting fissure, 4 arms of
+	# 12 pieces twice the struck one.
+	eq(t.shown, 3 + 1 + 2 + 34 + 4 + 96 + 1 + 12 + 4,
+			"every hazard's shapes, with true-size bands for the quake ring and both sets of fissures")
+	t.true_size = false
+	w.update(f, 1.0 / 60.0)
+	eq(t.shown, 3 + 1 + 2 + 34 + 4 + 96, "the browser game's look has no bands")
+	t.true_size = true
+	eq(t.spikes.n, 40 + 1, "and the struck fissure's spikes (and the fire shell's tail)")
+	eq(t.sph.n, 1, "the storm's shell falls")
+	ok(t.halo.n == 1 and t.smoke.n > 0 and t.seg_a.n > 0 and t.oct_b.n == 2, "with its halo, smoke, trail and head")
+	eq(w.ring.n, rings, "no plain ring for them")
+	eq(_tele_state(f), before, "drawing changed nothing in the fight")
+	t.on = false
+	w.update(f, 1.0 / 60.0)
+	eq(t.shown + t.spikes.n, 0, "off draws nothing of its own")
+	ok(w.ring.n > rings, "and the plain rings come back")
+	t.on = true
+	# Every master's wind-up.
+	f.attacks.clear()
+	var e: Foe = f.spawn("bandit")
+	e.boss = true
+	e.x = h.x + 100.0
+	e.y = h.y
+	e.move_x = h.x - 100.0
+	e.move_y = h.y
+	e.lanes = PackedFloat64Array([h.x - 300.0, h.y + 60.0, 1.0, 0.0, 600.0])
+	for move: String in ["volley", "quake", "blink", "whirl", "cross", "cavalry"]:
+		e.spec = {"attack": move}
+		e.wind_max = 1.0
+		e.wind = 0.4
+		w.update(f, 1.0 / 60.0)
+		ok(t.shown > 0, "the %s wind-up shows" % move)
+	# True to size the cross's lanes are as wide as they hurt ((w + spoke_reach) * 2, the second set too); the
+	# browser game's look draws them 52 wide at most.
+	e.spec = {"attack": "cross"}
+	e.wind = 0.4
+	var cm: Dictionary = f.data.moves["cross"]
+	var hurt_w: float = (FightData.num(cm, "w") + FightData.num(f.data.shot, "spoke_reach")) * 2.0
+	w.update(f, 1.0 / 60.0)
+	ok(absf(_widest(t) - (hurt_w * 0.5 + 3.0)) < 0.001, "the cross's lanes drawn as wide as they hurt")
+	t.true_size = false
+	w.update(f, 1.0 / 60.0)
+	ok(absf(_widest(t) - (52.0 * 0.6 * 0.5 + 3.0)) < 0.001, "the browser game's lanes (52 wide at the wind-up's end)")
+	t.true_size = true
+	e.wind = 0.0
+	# Every stage event's marks.
+	for id: String in ["ambush", "encircle", "thief", "shrine", "rival", "stampede"]:
+		StageEvents.begin(f, id)
+		f.ev.spot_x = h.x + 120.0
+		f.ev.spot_y = h.y
+		if id == "stampede":
+			f.ev.lanes = PackedFloat64Array([h.x - 300.0, h.y, 1.0, 0.0, 600.0])
+		before = _tele_state(f)
+		w.update(f, 1.0 / 60.0)
+		ok(t.shown > 0, "the %s event's marks show" % id)
+		eq(t.lamp.visible, id == "shrine", "the lantern only at the shrine (%s)" % id)
+		eq(_tele_state(f), before, "and the fight is unchanged (%s)" % id)
+	f.ev = null
+	# The desert gust eases in, and out once it has passed.
+	f.gust_on = true
+	f.gust_t = 4.0
+	f.gust_dx = 1.0
+	f.gust_dy = 0.0
+	for k: int in 10:
+		w.update(f, 0.1)
+	ok(t.wind.visible and t.wind_a > 0.9, "the gust's streaks show")
+	f.gust_on = false
+	for k: int in 10:
+		w.update(f, 0.1)
+	ok(not t.wind.visible, "and go")
+	m.free()
+
+
+func test_held_weapons() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var w: WorldView = m.world
+	var d: HeldDraw = w.held
+	var h: FightHero = f.heroes[0]
+	ok(d != null and d.on, "the held weapons have their own drawing")
+	h.armory.weapons.clear()
+	h.armory.fused.clear()
+	h.armory.awake.clear()
+	w.update(f, 1.0 / 60.0)
+	eq(d.shown, 0, "no held weapon draws nothing")
+	# Combinations a run can hold (a union takes the place of the weapons it is made of). First: swords, hammers,
+	# clones, the awakened knives' ring and the Vermilion Bird (made of the fan and the ribbon).
+	for id: String in ["spirit", "hammer", "shade", "knives"]:
+		h.armory.weapons[id] = 5
+	h.armory.awake["knives"] = true
+	h.armory.fused["vermilion"] = true
+	for k: int in 40:
+		f.step()
+	var swords: int = mini(4, (h.ws["spirit"] as WeaponState).orbs.size())
+	var heads: int = (h.ws["hammer"] as WeaponState).orbs.size()
+	var clones: int = (h.ws["shade"] as WeaponState).orbs.size()
+	ok(swords > 0 and heads > 0 and clones > 0, "the fight has swords, heads and clones to show")
+	var before: String = _held_state(f)
+	for k: int in 3:
+		w.update(f, 1.0 / 60.0)
+	eq(_held_state(f), before, "drawing changed nothing in the fight")
+	eq(d.sword_j.n, swords, "a jade sword for each spirit sword")
+	eq(d.sword_ink_j.n, swords, "each with its ink outline")
+	eq(d.sword_g.n, 0, "no gold ones before the awakening")
+	eq(d.ham_ball.n, heads, "a head for each hammer")
+	eq(d.hot.n, 0, "none fiery before the awakening")
+	ok(d.link.n > 0, "on chains")
+	eq(d.knife.n, 4, "the knives' ring of four")
+	eq(d.bird_body.n + d.wing_l.n + d.wing_r.n, 3, "the bird and its two wings")
+	eq(d.clone.n, clones, "a clone for each")
+	eq(d.armour.n, 0, "unarmoured before the awakening")
+	ok(d.rib.n > 0 and d.glow.n > 0 and d.shadow.n > 0, "with trails, glows and shadows")
+	# Awakened: gold swords with the sovereign's arcs, fiery hammers, armoured clones.
+	h.armory.weapons.erase("knives")
+	h.armory.awake.erase("knives")
+	h.armory.fused.erase("vermilion")
+	for id: String in ["spirit", "hammer", "shade"]:
+		h.armory.awake[id] = true
+	for k: int in 40:
+		f.step()
+	w.update(f, 1.0 / 60.0)
+	eq(d.sword_j.n, 0, "the jade swords turn gold")
+	eq(d.sword_g.n, mini(4, (h.ws["spirit"] as WeaponState).orbs.size()), "four gold swords at most")
+	eq(d.hot.n, (h.ws["hammer"] as WeaponState).orbs.size(), "the hammers burn")
+	eq(d.armour.n, (h.ws["shade"] as WeaponState).orbs.size(), "every clone armoured")
+	eq(d.knife.n + d.bird_body.n, 0, "the knives and the bird are gone with their weapons")
+	# The unions in their place: Iron Tempest (knives and hammer), Myriad Swords (sword and spirit) and Eclipse
+	# (daggers and shade), each taking its weapons away.
+	for id: String in ["spirit", "hammer", "shade"]:
+		h.armory.weapons.erase(id)
+		h.armory.awake.erase(id)
+	for id: String in ["tempest", "myriad", "eclipse"]:
+		h.armory.fused[id] = true
+	for k: int in 40:
+		f.step()
+	w.update(f, 1.0 / 60.0)
+	var myriad: int = mini(4, (h.ws["myriad"] as WeaponState).sub.orbs.size())
+	eq(d.sword_g.n, myriad, "Myriad's gold swords")
+	eq(d.sword_j.n, 0, "and no jade ones")
+	eq(d.ham_ball.n, (h.ws["tempest"] as WeaponState).orbs.size(), "the tempest's heads")
+	eq(d.knife.n, 6, "the tempest's blade ring of six")
+	eq(d.armour.n, (h.ws["eclipse"] as WeaponState).orbs.size(), "the eclipse's clones armoured")
+	ok(myriad > 0 and d.armour.n > 0 and d.ham_ball.n > 0, "the unions have pieces to show")
+	# Off: nothing.
+	d.on = false
+	w.update(f, 1.0 / 60.0)
+	eq(d.shown, 0, "off draws nothing")
+	m.free()
+
+
+# The widest shape drawn this frame: its half width plus its margin (the basis' y.x, see TeleDraw._put).
+func _widest(t: TeleDraw) -> float:
+	var most: float = 0.0
+	for i: int in t.sdf.n:
+		most = maxf(most, t.sdf._buf[i * t.sdf.floats + 1])
+	return most
+
+
+func _held_state(f: Fight) -> String:
+	var out: String = ""
+	var h: FightHero = f.heroes[0]
+	for id: Variant in h.ws:
+		var ws: WeaponState = h.ws[id]
+		out += "%s %s %s %s|" % [id, ws.spin, ws.spin2, ws.t]
+		for o: WeaponState.Orb in ws.orbs:
+			out += "%s %s %s %s %s," % [o.x, o.y, o.a, o.mode, o.flash]
+	return out + "%d %d %d" % [f.steps, f.rng.state, f.rng.draws]
+
+
+func _tele_state(f: Fight) -> String:
+	var out: String = ""
+	for a: Attack in f.attacks:
+		out += "%s %s %s %s %s|" % [a.x, a.y, a.r, a.life, a.delay]
+	if f.ev != null:
+		out += "%s %s %s|" % [f.ev.phase, f.ev.t, f.ev.hold]
+	return out + "%d %d" % [f.rng.state, f.rng.draws]
