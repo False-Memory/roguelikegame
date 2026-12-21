@@ -18,7 +18,11 @@
     "frame": "#c6b27840",
     "backdrop": "#04090bcc",
     "shade": "#0b1719e6",
-    "field": "#071617"
+    "field": "#071617",
+    "vow": "#e3866a",
+    "vow_text": "#ffd2c0",
+    "vow_cur": "#ffe3d6",
+    "vow_mini": "#f0c3b2"
   },
   "fonts": {
     "body": "",
@@ -78,6 +82,11 @@
     "node_hover": {"like": "node", "border": "gold", "bg": "#172d30"},
     "node_on": {"like": "node", "border": "gold2", "width": 2, "bg": "#deb97833"},
     "pill": {"bg": "#0b1719cc", "border": "line", "width": 1, "radius": 99, "pad": [11, 3, 11, 3]},
+    "vow_row": {"bg": "#0b171966", "border": "line", "width": 1, "radius": 8, "pad": [10, 8, 10, 8]},
+    "vow_row_sworn": {"like": "vow_row", "bg": "#2a120c66", "border": "vow"},
+    "vow_chip": {"like": "chip", "bg": "#3a171088", "border": "vow"},
+    "vow_mini": {"bg": "#00000000", "border": "#e3866a66", "width": 1, "radius": 99, "pad": [8, 1, 8, 1]},
+    "vow_mini_sleep": {"like": "vow_mini", "border": "#e3866a33"},
     "badge": {"bg": "#c64a32", "radius": 9, "pad": [5, 0, 5, 0]}
   },
   "types": {
@@ -133,6 +142,11 @@
     "OverlayPanel": {"base": "PanelContainer", "styles": {"panel": "overlay"}},
     "ClearPanel": {"base": "PanelContainer", "styles": {"panel": "clear"}},
     "PillPanel": {"base": "PanelContainer", "styles": {"panel": "pill"}},
+    "VowRow": {"base": "PanelContainer", "styles": {"panel": "vow_row"}},
+    "VowRowSworn": {"base": "PanelContainer", "styles": {"panel": "vow_row_sworn"}},
+    "VowMini": {"base": "PanelContainer", "styles": {"panel": "vow_mini"}},
+    "VowMiniSleep": {"base": "PanelContainer", "styles": {"panel": "vow_mini_sleep"}},
+    "VowChipButton": {"base": "ChipButton", "styles": {"normal": "vow_chip", "hover": "chip_hover", "pressed": "chip_hover", "hover_pressed": "chip_hover"}, "colors": {"font_color": "vow_text", "font_hover_color": "vow_text", "font_pressed_color": "vow_text", "font_focus_color": "vow_text"}},
     "HeadingLabel": {"base": "Label", "colors": {"font_color": "gold"}, "font": "heading"},
     "TitleLabel": {"base": "Label", "colors": {"font_color": "text"}, "font": "heading"},
     "KickerLabel": {"base": "Label", "colors": {"font_color": "gold"}, "font_size": 12, "spacing": 2},

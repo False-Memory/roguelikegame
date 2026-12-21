@@ -1066,6 +1066,7 @@ func _court() -> void:
 		peril_buttons.append(b)
 	stage_info.text = LobbyText.peril_line(account, stage, peril)
 	LobbyVows.court(self, right)
+	LobbySaves.court(self, right)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
 	var note: String = "Survive 3:00, then defeat the master."

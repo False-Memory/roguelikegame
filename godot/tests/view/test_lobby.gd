@@ -669,6 +669,21 @@ func test_vows_dialog_and_ascent_info() -> void:
 	eq(_text(m.account), _text(want.account), "the account is as vow_step() makes it")
 	ok(l.dialog_open() and not l.dialog_body.text.begins_with("0 of "), "the dialog shows the points")
 	ok(l.find_button("誓 Vows ·").text.contains("pts"), "the chip too")
+	# The themed look (w8.css vow-row, vow-step, vow-chip, vow-mini), from theme.json's roles.
+	var plus: Button = _extra_button(l, "+")
+	var box: PanelContainer = plus.get_parent().get_parent().get_parent() as PanelContainer
+	ok(box != null and box.theme_type_variation == &"VowRowSworn", "the sworn vow's row is boxed in the vow colour")
+	ok(plus.custom_minimum_size == Vector2(34, 34) and _extra_button(l, "−").theme_type_variation == &"GhostButton",
+			"with 34 px steppers, the lower one a ghost")
+	eq(GameTheme.theme().get_type_variation_base(&"VowRowSworn"), &"PanelContainer", "a role of the theme")
+	eq(l.find_button("誓 Vows ·").theme_type_variation, &"VowChipButton", "the chip is lit while points are sworn")
+	var tag: String = "%s %s I" % [(AccountContent.shared().vow_defs[0] as Dictionary)["glyph"], (AccountContent.shared().vow_defs[0] as Dictionary)["name"]]
+	var mini: bool = false
+	for n: Node in l.find_children("*", "PanelContainer", true, false):
+		var pc: PanelContainer = n as PanelContainer
+		if String(pc.theme_type_variation).begins_with("VowMini") and pc.get_child_count() > 0 and (pc.get_child(0) as Label).text == GameFont.shown(tag):
+			mini = true
+	ok(mini, "and the Courtyard tags the sworn vow")
 	_press(_extra_button(l, "Clear all"), "Clear all")
 	eq((m.account["vows"] as Dictionary)["on"], {}, "every vow unsworn")
 	l.close_dialog()
@@ -937,6 +952,23 @@ func test_the_undo_on_the_web() -> void:
 	eq(m.load_save(acc, JsJson.write(acc)).begins_with("The save could not be written"), true, "a full storage refuses the load")
 	eq(str(mem.items[WebSaveStore.KEY]), first, "and the save is as it was")
 	mem.fail_writes = false
+	_done(m)
+
+
+## saves.js hallExt.court: a held save puts a "Not saving" chip in the Courtyard that opens the Save page.
+func test_the_not_saving_chip() -> void:
+	var mem: WebStorage = WebStorage.new()
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	m.store = WebSaveStore.new(mem)
+	l.open_page("court")
+	ok(l.find_button("存 Not saving") == null, "no chip while the save is written")
+	m.store.writable = false
+	m.store.held = "newer"
+	l.open_page("court")
+	_press(l.find_button("存 Not saving"), "the chip while the save is held")
+	eq(l.page, "saves", "it opens the Save page")
+	ok(l.page_text().contains("Your progress is not being saved"), "which says why")
 	_done(m)
 
 

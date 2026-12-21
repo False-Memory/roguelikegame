@@ -69,6 +69,18 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	l.button(code, "Load this code", func() -> void: import_code(l))
 
 
+## saves.js hallExt.court: while the store holds the save (nothing is written this session) the Courtyard has a chip
+## that opens the Save page, where the page says why (the linked file's chips and the first-run card are the
+## browser's linked file and saves.v1 setting, which this build does not have).
+static func court(l: Lobby, col: VBoxContainer) -> void:
+	if l.main == null or l.main.store == null or l.main.store.held == "":
+		return
+	var r: HFlowContainer = l.flow(col)
+	var b: Button = l.button(r, "存 Not saving", func() -> void: l.open_page("saves"), false)
+	b.theme_type_variation = "ChipButton"
+	b.tooltip_text = "Your progress is not being saved: open Save to see why"
+
+
 ## The desktop's rows: a typed path to save to, and one to load from.
 static func _path_rows(l: Lobby, file: VBoxContainer) -> void:
 	if l.export_path == "":
