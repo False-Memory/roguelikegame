@@ -852,6 +852,7 @@ static func gear_notice_text(acc: Dictionary, paid: Dictionary) -> Array:
 	var stones: float = AccountNum.or0(paid.get("stones", null))
 	var jade: float = AccountNum.or0(paid.get("jade", null))
 	out.append(str(w["refund"]) % [LobbyText.num(stones), LobbyText.num(jade)] if stones > 0.0 or jade > 0.0 else str(w["none"]))
+	out.append(str(w["rules"]))
 	return [str(w["title"]), "\n\n".join(out)]
 
 
@@ -898,9 +899,10 @@ const NOTICE_FALLBACK: Dictionary = {"eyebrow": "The Meridian Chart", "title": "
 
 
 ## The gear notice's texts when data/view/notices.json cannot give them.
-const GEAR_FALLBACK: Dictionary = {"eyebrow": "The Armory", "title": "Upgrades now belong to the slots",
+const GEAR_FALLBACK: Dictionary = {"eyebrow": "The Armory", "title": "Gear has new rules",
 	"intro": "Enhancing now upgrades an equipment slot, not an item.", "levels": "Your slots:", "slot": "- %s +%s",
 	"refund": "Paid back: %s Spirit Stones and %s Jade.", "none": "Nothing needed paying back.",
+	"rules": "Upgrades raise the main stat only; items now come from merit at the end of a run.",
 	"open": "Open the Armory", "close": "Close"}
 
 

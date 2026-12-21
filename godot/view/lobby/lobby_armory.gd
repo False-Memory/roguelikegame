@@ -218,7 +218,7 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	l.label(col, "%s %s · Tier %s%s" % [rar["name"], s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))),
 			" · Equipped" if worn else ""], 14, Lobby.DIM)
 	var lines: PackedStringArray = stat_lines(acc, it)
-	l.label(col, ("Base stats  →  in the %s slot at +%s" if level > 0.0 else "Base stats  (the %s slot is at +%s)")
+	l.label(col, ("Main stat  →  in the %s slot at +%s" if level > 0.0 else "Main stat  (the %s slot is at +%s)")
 			% [s.get("name", ""), LobbyText.num(level)], 14, Lobby.GOLD)
 	l.para(col, "\n".join(lines), 16)
 	var u: Variant = it.get("unique", null)
@@ -238,18 +238,22 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 			LobbyText.num(AccountNum.f(acc.get("stones", 0.0)))], 14, Lobby.DIM)
 
 
-## The open item's stat lines: each base value, and with the slot's level after an arrow when the slot has one
-## (AccountGear.item_stats at 0 and AccountGear.stats_in_slot).
+## The open item's stat lines: the main stat's base value, with the slot's level after an arrow when the slot has
+## one (AccountGear.item_stats at 0 and AccountGear.stats_in_slot), then the substats, which never grow.
 static func stat_lines(acc: Dictionary, it: Dictionary) -> PackedStringArray:
 	var level: float = AccountGear.slot_level(acc, str(it.get("slot", "")))
 	var base: Dictionary = AccountGear.item_stats(it, 0.0)
 	var up: Dictionary = AccountGear.stats_in_slot(acc, it)
 	var out: PackedStringArray = PackedStringArray()
+	var first: bool = true
 	for k: Variant in base:
 		var t: String = LobbyText.stat(str(k), AccountNum.f(base[k]))
-		if level > 0.0:
+		if first and level > 0.0:
 			t += "   →   " + LobbyText.stat(str(k), AccountNum.or0(up.get(k, null)))
-		out.append(t)
+		if first and base.size() > 1:
+			t += "\nSubstats (they never grow with upgrades):"
+		out.append(t if first else "   " + t)
+		first = false
 	return out
 
 

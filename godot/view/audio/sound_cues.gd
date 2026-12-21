@@ -244,8 +244,8 @@ func _pickup(kind: String) -> void:
 		var step: float = SoundSynth._fv(penta[mini(qi_streak >> 1, 7)])
 		mixer.q("qi", NAN, 1.0, pow(2.0, step / 12.0))
 		return
-	if kind == "gear":
-		# A drop in the fight carries no rarity yet: the plainest gear sound.
+	if kind == "merit":
+		# A merit seal (what a gear drop was): the plainest gear sound.
 		mixer.q("gear0")
 		return
 	var n: String = str(_map("pick").get(kind, ""))

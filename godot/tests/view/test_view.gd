@@ -501,7 +501,7 @@ func test_a_climb_from_the_game() -> void:
 	var kept_j: float = AccountNum.f(((m.banked["ascent"] as Dictionary)["kept"] as Dictionary)["jade"])
 	eq("◆ %d" % int(AccountNum.f(m.banked["jade"]) - kept_j), shown, "the HUD showed the trial Jade the bank paid")
 	eq(m.fight.result, "won", "the run ended as a win")
-	ok((m.banked["items"] as Array).size() >= 2, "the master's loot is banked: at least its 2 gear pieces (got %d)" % (m.banked["items"] as Array).size())
+	eq((m.banked["items"] as Array).size(), 4, "the run's merit, with the master felled, rolls 4 items")
 	ok((m.account["bag"] as Array).size() > items_before, "and they reach the account")
 	var rec: Dictionary = m.account["ascent"]
 	eq(AccountNum.f(rec["climbs"]), 1.0, "one climb on the account")

@@ -246,12 +246,12 @@ func test_armory_item_actions() -> void:
 	ok(_slot_button(l, sid).text.begins_with("Upgrade +2"), "the next level is offered")
 	# Swap a different item into the slot: the level stays on the slot and the new item gets it.
 	var main: String = str((AccountContent.shared().slot_by_id[sid] as Dictionary)["main"])
-	var before_swap: float = AccountNum.f(AccountGear.totals(m.account)["t"].get(main, 0.0))
+	var before_swap: float = AccountNum.f((AccountGear.totals(m.account)["t"] as Dictionary).get(main, 0.0))
 	LobbyArmory.equip(l, AccountNum.f(other["id"]))
 	eq(AccountGear.slot_level(m.account, sid), 1.0, "a swap keeps the slot's level")
 	var worn_now: Dictionary = AccountGear.equipped(m.account)[0]
 	eq(worn_now["id"], other["id"], "the other item is worn")
-	eq(AccountNum.f(AccountGear.totals(m.account)["t"].get(main, 0.0)),
+	eq(AccountNum.f((AccountGear.totals(m.account)["t"] as Dictionary).get(main, 0.0)),
 			AccountNum.f(AccountGear.item_stats(other, 1.0)[main]), "and counts at +1")
 	ok(before_swap > 0.0, "the first item counted too")
 	LobbyArmory.equip(l, ids[0])
@@ -683,7 +683,7 @@ func test_gear_notice() -> void:
 	var m: GameMain = _main(acc, dir)
 	var l: Lobby = m.menu
 	ok(l.dialog_open(), "the lobby opens with the gear notice")
-	eq(l.dialog_title.text, "Upgrades now belong to the slots", "it is the gear notice")
+	eq(l.dialog_title.text, "Gear has new rules", "it is the gear notice")
 	ok(l.dialog_body.text.contains("Charm +10"), "it names the slot's level: " + l.dialog_body.text)
 	ok(l.dialog_body.text.contains("408 Spirit Stones") and l.dialog_body.text.contains("510 Jade"), "and what was paid back")
 	eq(AccountNum.f(m.account["slotNotice"]), 0.0, "it is marked told")

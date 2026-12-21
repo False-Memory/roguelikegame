@@ -636,7 +636,9 @@ func take_events(f: Fight, evs: Array[Dictionary]) -> void:
 					"bell":
 						note("The bell stuns the foes around", Color(1.0, 0.9, 0.4))
 			"pickup":
-				if src == "gear" or src == "shard" or src == "page" or src == "chest" or src == "talisman" or src == "vortex":
+				if src == "merit":
+					note("Picked up: a merit seal", Color(0.85, 1.0, 0.85))
+				elif src == "shard" or src == "page" or src == "chest" or src == "talisman" or src == "vortex":
 					note("Picked up: " + src, Color(0.85, 1.0, 0.85))
 
 
