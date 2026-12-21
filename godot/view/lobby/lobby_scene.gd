@@ -1,6 +1,6 @@
 class_name LobbyScene
 extends RefCounted
-## The lobby scene's data (data/view/lobby_scene.json): the painted landscape behind the Courtyard (LobbyScenery)
+## The lobby scene's data (data/view/lobby_scene.json): the sect hall picture behind the Courtyard (LobbyScenery)
 ## and the hero's turning figure beside the menu (HeroShowcase). Read once.
 
 const PATH: String = "res://data/view/lobby_scene.json"

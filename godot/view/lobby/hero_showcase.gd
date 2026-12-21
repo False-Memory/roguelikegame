@@ -1,7 +1,7 @@
 class_name HeroShowcase
 extends Control
 ## The chosen hero's animated figure beside the menu (src/view3d/r3lobby.js): on the Courtyard it stands on the
-## painted ledge and sways ("court"); on the Wanderers page it turns by itself in its box ("hero"). A drag (the mouse
+## terrace and sways ("court"); on the Wanderers page it turns by itself in its box ("hero"). A drag (the mouse
 ## or one finger) turns it, a fling keeps turning and slows, and after a moment the idle motion comes back; a new
 ## hero eases in. A halo in the hero's colour behind it, a soft shadow under it, mist at its feet, motes rising and
 ## leaves in the hero's colours drifting past. Until its model has come (HeroModels: fetched on first need, never

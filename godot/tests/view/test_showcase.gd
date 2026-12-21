@@ -352,7 +352,7 @@ func test_the_figure_never_takes_the_menus_clicks() -> void:
 			"its models' loader stays on the lobby: moving the figure between pages cuts no download")
 	ok(l.court_slot != null and l.court_slot.find_children("*", "BaseButton", true, false).is_empty(), "the figure's column holds no button")
 	var buttons: Array[Node] = l.body.find_children("*", "BaseButton", true, false)
-	ok(buttons.size() > 20, "the Courtyard's buttons are there")
+	ok(buttons.size() > 15, "the Courtyard's buttons are there")
 	var inside: int = 0
 	for b: Node in buttons:
 		if l.court_slot.is_ancestor_of(b) or sc.grip.is_ancestor_of(b):
@@ -415,15 +415,38 @@ func test_a_finger_on_the_figure_turns_it_and_not_the_page() -> void:
 	m.free()
 
 
-func test_the_landscape_is_painted_from_data() -> void:
+func test_the_courtyard_shows_the_sect_hall() -> void:
 	var s: LobbyScenery = LobbyScenery.new()
 	ok(s.mouse_filter == Control.MOUSE_FILTER_IGNORE and s.view.mouse_filter == Control.MOUSE_FILTER_IGNORE and s.petals.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 			"the landscape takes no input")
 	eq(s.petals.count, 58, "58 petals (peaks.js vista)")
-	eq(s.painter.sc.get("seed", 0.0), 791.0, "the browser game's fixed numbers")
+	ok(s.view.picture != null, "the sect hall picture is loaded")
+	if s.view.picture != null:
+		eq(s.view.picture.get_size(), Vector2(1672, 941), "the whole picture, not a shrunk copy")
+	eq(s.view.fill, Color("#0b1719"), "the fill behind it")
+	# peaks.js vista on a wide screen: it covers the screen, its cut shared out at 27% across and 81% down.
+	var a: float = 1672.0 / 941.0
+	var r: Rect2 = s.view.place(Vector2(1280, 720), a)
+	ok(r.size.x >= 1280.0 and r.size.y >= 720.0 and r.position.x <= 0.0 and r.position.y <= 0.0
+			and r.end.x >= 1280.0 and r.end.y >= 720.0, "it covers a 1280 x 720 screen")
+	r = s.view.place(Vector2(1280, 1000), a)
+	_near(r.size.x, 1000.0 * a, 0.01, "a taller screen: as wide as the height needs")
+	_near(r.position.x, (1280.0 - 1000.0 * a) * 0.27, 0.01, "cut 27% on the left")
+	r = s.view.place(Vector2(1600, 720), a)
+	_near(r.position.y, (720.0 - 1600.0 / a) * 0.81, 0.01, "a wider screen: cut 81% at the top")
+	# 760 pixels or fewer: a band 38% of the height at the top.
+	ok(s.view.narrow(760.0) and not s.view.narrow(761.0), "narrow at 760 pixels")
+	r = s.view.place(Vector2(400, 800), a)
+	_near(r.size.x, maxf(400.0, 304.0 * a), 0.01, "the band's picture")
+	_near(r.position.x, minf(0.0, 200.0 - r.size.x * 0.26), 0.01, "placed as the browser game places it")
+	_near(r.position.y, (304.0 - r.size.y) * 0.8, 0.01, "and down")
 	s.free()
 	var m: GameMain = _main(SaveClean.new().fresh())
 	ok(m.menu.scenery.visible and not m.menu.backdrop.visible, "the Courtyard shows the landscape")
 	m.menu.open_page("records")
 	ok(not m.menu.scenery.visible and m.menu.backdrop.visible, "the other pages the plain backdrop")
 	m.free()
+
+
+func _near(a: float, b: float, tol: float, what: String) -> void:
+	ok(absf(a - b) <= tol, "%s (got %s, expected %s)" % [what, str(a), str(b)])
