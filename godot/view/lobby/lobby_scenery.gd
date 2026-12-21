@@ -3,9 +3,9 @@ extends Control
 ## The painted landscape behind the Courtyard (src/screens/peaks.js): the sky, the sun, the clouds, five ridges of
 ## mountains with their trees, the pagoda, the birds, the ledge the hero stands on, the grass and the blossoming
 ## branches, painted once into a panorama (the same fixed random numbers, so the same picture) and scaled to the
-## screen, with its grain; the Courtyard's veil over it and the falling petals drawn each frame (peaks.js leaves).
-## Its colours and counts are data (data/view/lobby_scene.json "scenery", "veil", "petals"). Painted again only when
-## the screen's shape changes. Takes no input.
+## screen, with its grain; the Courtyard's veil and the backing of the side bar and the title over it, and the
+## falling petals drawn each frame (peaks.js leaves). Its colours and counts are data (data/view/lobby_scene.json
+## "scenery", "veil", "backing", "petals"). Painted again only when the screen's shape changes. Takes no input.
 
 const GRAIN_SHADER: String = """shader_type canvas_item;
 uniform vec2 cells = vec2(1600.0, 900.0);
@@ -72,9 +72,44 @@ func _init() -> void:
 		t.fill_to = Vector2(0.5, 1.0)
 		veil.texture = t
 	add_child(veil)
+	_build_backing(LobbyScene.part("backing"))
 	petals = Petals.new()
 	petals.setup(LobbyScene.part("petals"))
 	add_child(petals)
+
+
+## A dark backing behind the side bar and along the top (lobby_scene.json "backing"), so their labels and the title
+## read against the bright sky; it fades out, so the painting shows through.
+func _build_backing(d: Dictionary) -> void:
+	var c: Color = LobbyScene.col(d, "color", Color("#0b1719"))
+	var left: TextureRect = _shade_rect("Backing left", c, LobbyScene.num(d, "left_alpha", 0.72), LobbyScene.num(d, "left_hold", 0.55), true)
+	left.anchor_bottom = 1.0
+	left.offset_right = LobbyScene.num(d, "left", 150.0)
+	add_child(left)
+	var top: TextureRect = _shade_rect("Backing top", c, LobbyScene.num(d, "top_alpha", 0.6), 0.0, false)
+	top.anchor_right = 1.0
+	top.offset_bottom = LobbyScene.num(d, "top", 66.0)
+	add_child(top)
+
+
+## A rect shaded from c at alpha (held to hold of its size) to clear, across (across) or down.
+static func _shade_rect(n: String, c: Color, alpha: float, hold: float, across: bool) -> TextureRect:
+	var g: Gradient = Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, clampf(hold, 0.0, 0.99), 1.0])
+	g.colors = PackedColorArray([Color(c, alpha), Color(c, alpha), Color(c, 0.0)])
+	var t: GradientTexture2D = GradientTexture2D.new()
+	t.gradient = g
+	t.width = 128 if across else 4
+	t.height = 4 if across else 128
+	t.fill_from = Vector2(0.0, 0.5) if across else Vector2(0.5, 0.0)
+	t.fill_to = Vector2(1.0, 0.5) if across else Vector2(0.5, 1.0)
+	var r: TextureRect = TextureRect.new()
+	r.name = n
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.texture = t
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	return r
 
 
 ## The grain over the panorama (peaks.js: each pixel lighter or darker by up to amount of 255).
