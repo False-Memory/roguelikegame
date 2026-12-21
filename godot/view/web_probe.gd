@@ -91,6 +91,21 @@ func _call(args: Array) -> void:
 		"confirm":
 			if l.dialog_open() and not l.dialog_buttons.is_empty():
 				l.dialog_buttons[0].pressed.emit()
+		"cloud":
+			# The cloud sync's state, for tests/godot/cloud-check.cjs.
+			var c: CloudSync = main.cloud
+			if c == null:
+				print("WEBCLOUD none")
+			else:
+				print("WEBCLOUD on=%s ready=%s session=%s number=%s revision=%s syncing=%s only=%s title=%s msg=%s" % [c.on, c.ready,
+						c.session if c.session != "" else "-", JsNum.num_text(c.number), JsNum.num_text(c.revision), c.syncing,
+						c.cloud_only, CloudRules.title(c.number), c.message])
+		"dialog_text":
+			print("WEBDIALOG " + l.dialog_body.text.replace("\n", " | "))
+		"touch_save":
+			# For the cloud check: the account written as it is (only its save stamp changes), as any account
+			# action writes it.
+			main.cloud_write()
 		"bench":
 			_bench()
 		"help":
@@ -226,6 +241,11 @@ func _call(args: Array) -> void:
 					var kinds: PackedStringArray = PackedStringArray(["bandit", "scout", "guard", "archer", "rider", "warden"])
 					for i: int in clampi(int(cmd.substr(6)), 0, 400):
 						main.fight.spawn(kinds[i % kinds.size()], i % 10 == 9)
+			elif cmd.begins_with("dpress:"):
+				# The open dialog's button whose text begins so.
+				var db: Button = l.dialog_button(cmd.substr(7)) if l.dialog_open() else null
+				if db != null and not db.disabled:
+					db.pressed.emit()
 			elif cmd.begins_with("press:"):
 				var b: Button = l.find_button(cmd.substr(6))
 				# As a click: a disabled button does nothing.
@@ -241,7 +261,7 @@ static func checks_allowed() -> bool:
 
 ## Whether cmd is one of the look check's commands, which no player could do.
 static func _for_checks(cmd: String) -> bool:
-	if cmd == "master" or cmd == "volley":
+	if cmd == "master" or cmd == "volley" or cmd == "touch_save":
 		return true
 	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
 		if cmd.begins_with(p):
