@@ -346,15 +346,15 @@ func test_meridians_buy_and_respec() -> void:
 	ok(l.page_text().contains("Total bonuses · 0 / "), "nothing opened yet")
 	ok(l.find_button("Reset the chart").disabled, "nothing to reset")
 	# A sealed point: its button is off, and buying it is refused.
-	LobbyChart.select(l, "blade_t3")
+	LobbyChart.select(l, "blade_t3_1")
 	ok(l.find_button("Sealed").disabled, "a sealed point cannot be bought")
-	LobbyChart.buy(l, "blade_t3")
+	LobbyChart.buy(l, "blade_t3_1")
 	eq(JsJson.write(m.account), JsJson.write(acc), "a refused purchase changes nothing")
 	ok(not FileAccess.file_exists(m.store.path()), "and writes nothing")
 	ok(l.flash_label.text.begins_with("Cannot open"), "the refusal shows")
 	# An open point.
-	LobbyChart.select(l, "blade_t1")
-	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), "blade_t1")
+	LobbyChart.select(l, "blade_t2_1")
+	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), "blade_t2_1")
 	_press(l.find_button("Open for"), "open")
 	eq(_text(m.account), _text(want.account), "as tree_buy() does")
 	ok(l.page_text().contains("✓ Opened"), "the point shows opened")
@@ -734,6 +734,73 @@ func test_records_vows_and_ascent() -> void:
 	_done(m)
 
 
+func test_meridians_double_click_buys() -> void:
+	var dir: String = GEN + "chart2"
+	var acc: Dictionary = _fresh()
+	acc["jade"] = 1000.0
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	var first: String = "blade_t2_1"
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	var pulse: LobbyChart.Pulse = st.pulse as LobbyChart.Pulse
+	var can: int = 0
+	for id: Variant in AccountContent.shared().chart_nodes:
+		if LobbyChart.buyable(m.account, str(id)):
+			can += 1
+	eq(can, 6, "the six points next to the origin can be bought")
+	eq(pulse.rings.size(), can, "each has a pulsing ring")
+	eq(pulse.colors[0].a, 1.0, "in its branch's colour")
+	# One click chooses; a second soon after buys, as the Open button does.
+	LobbyChart.tap(l, first, 1000)
+	eq(l.node_id, first, "a click chooses the point")
+	eq(AccountNum.f(m.account["jade"]), 1000.0, "and buys nothing")
+	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), first)
+	LobbyChart.tap(l, first, 1400)
+	eq(_text(m.account), _text(want.account), "a second click within half a second buys it, as tree_buy() does")
+	eq(MeridianChart.state(m.account, first), "owned", "the point is opened")
+	eq(_stored(m), JsJson.write(m.account), "the save was written")
+	var b: Button = _chart_button(l, first)
+	ok(b != null and (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == LobbyChart.branch_color(MeridianChart.node(first)),
+			"an opened point is filled with its branch's colour")
+	var c: Button = _chart_button(l, "wind_t1_1")
+	ok(c != null and (c.get_theme_stylebox("normal") as StyleBoxFlat).border_color == LobbyChart.dim(LobbyChart.branch_color(MeridianChart.node("wind_t1_1"))),
+			"a point not opened is edged in its colour greyed")
+	LobbyChart.tap(l, first, 1600)
+	eq(_text(m.account), _text(want.account), "a third click buys nothing more")
+	# Too slow: two clicks.
+	var next: String = "blade_t2_2"
+	var jade: float = AccountNum.f(m.account["jade"])
+	LobbyChart.tap(l, next, 5000)
+	LobbyChart.tap(l, next, 5000 + LobbyChart.DOUBLE_MS + 1)
+	eq(AccountNum.f(m.account["jade"]), jade, "two clicks far apart buy nothing")
+	LobbyChart.tap(l, next, 5000 + LobbyChart.DOUBLE_MS + 200)
+	eq(MeridianChart.state(m.account, next), "owned", "the click after the second, soon enough, buys it")
+	# A sealed point: a double click only chooses it.
+	var before: String = _text(m.account)
+	LobbyChart.tap(l, "blade_k", 9000)
+	LobbyChart.tap(l, "blade_k", 9100)
+	eq(_text(m.account), before, "a sealed point is not bought")
+	eq(l.node_id, "blade_k", "but chosen")
+	# The point's own button, pressed twice at once (a double click; a double tap comes as the same presses).
+	var third: String = "wind_t1_1"
+	_chart_button(l, third).pressed.emit()
+	_chart_button(l, third).pressed.emit()
+	eq(MeridianChart.state(m.account, third), "owned", "a double click on a point's button buys it")
+	_done(m, dir)
+
+
+## The chart's button for point id, or null.
+func _chart_button(l: Lobby, id: String) -> Button:
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	if st == null:
+		return null
+	for ch: Node in st.view.get_children():
+		if ch is Button and ch.get_meta("chart_id", "") == id:
+			return ch as Button
+	return null
+
+
 func test_meridians_zoom_and_pan() -> void:
 	var m: GameMain = _main(_fresh())
 	var l: Lobby = m.menu
@@ -749,9 +816,9 @@ func test_meridians_zoom_and_pan() -> void:
 	for i: int in 3:
 		_press(l.find_button("−"), "zoom out more")
 	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MIN), "no further out than 0.8")
-	for i: int in 12:
+	for i: int in 16:
 		_key(m, KEY_EQUAL)
-	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than 4")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than 6")
 	var before: Vector2 = st.view.position
 	_key(m, KEY_LEFT)
 	eq(st.view.position, before + Vector2(LobbyChart.KEY_PAN, 0.0), "the left arrow moves the chart 60 pixels right")
@@ -779,11 +846,11 @@ func test_meridians_zoom_and_pan() -> void:
 	move.relative = Vector2(-30.0, 0.0)
 	st.handle(move, at)
 	eq(st.view.position, Vector2(-30.0, 0.0), "a drag of 30 pixels moves the chart 30 pixels")
-	LobbyChart._pick(l, st, "blade_t1")
+	LobbyChart._pick(l, st, "blade_t2_1")
 	eq(l.node_id, "", "a drag picks no point")
 	st.handle(down, at)
-	LobbyChart._pick(l, st, "blade_t1")
-	eq(l.node_id, "blade_t1", "a plain press picks it")
+	LobbyChart._pick(l, st, "blade_t2_1")
+	eq(l.node_id, "blade_t2_1", "a plain press picks it")
 	# The view stays when the page is built again; a branch chip centres on its branch.
 	st = l.chart_stage as LobbyChart.Stage
 	eq(st.view.position, Vector2(-30.0, 0.0), "the view is kept across a refresh")

@@ -17,6 +17,10 @@ signal start_pressed
 signal ui(kind: String)
 
 const MAX_PERIL: int = 10
+## The Tribulation selector's arrows: square, big enough for a finger.
+const PERIL_ARROW: float = 44.0
+## The Tribulation selector's width (its arrows and the widest title, "Tribulation 10 · LOCKED").
+const PERIL_W: float = 290.0
 const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves"]
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
@@ -64,7 +68,11 @@ var stage: int = 0
 var peril: int = 0
 var hero_buttons: Array[Button] = []
 var stage_buttons: Array[Button] = []
-var peril_buttons: Array[Button] = []
+## The Tribulation selector: the level shown (peril, which may be above the stage's highest open one) between its
+## two arrows.
+var peril_prev: Button
+var peril_next: Button
+var peril_view: Label
 var hero_info: Label
 var stage_info: Label
 var go_button: Button
@@ -133,6 +141,9 @@ var node_id: String = ""
 var chart_view: Vector3 = Vector3.ZERO
 ## The chart's window on the page now, or null.
 var chart_stage: Control
+## The point last clicked on the chart and when (milliseconds): a second click on it soon after buys it.
+var chart_tap_id: String = ""
+var chart_tap_ms: int = -1
 var lib_tab: String = "weapon"
 ## The Library card open to its levels (an art id), "" for none.
 var lib_open: String = ""
@@ -147,7 +158,7 @@ var code_out: String = ""
 var _flash_t: float = 0.0
 ## Nodes taken off the screen; freed at the next frame (a button may still be inside its own signal) or with the lobby.
 var _trash: Array[Node] = []
-## The painted landscape behind the Courtyard (LobbyScenery) and the plain backdrop behind every other page.
+## The sect hall picture behind the Courtyard (LobbyScenery) and the plain backdrop behind every other page.
 var scenery: LobbyScenery
 var backdrop: TextureRect
 ## The chosen hero's turning figure (HeroShowcase): drawn under the menu on the Courtyard (beside it, on the ledge)
@@ -784,8 +795,9 @@ func set_account(acc: Dictionary) -> void:
 	refresh()
 
 
-## hall.js hallRefundNotice: once, when the lobby opens with Jade refunded from the old cultivation paths, the
-## refund is cleared through refund_ack (saved, as the JavaScript game saves) and told.
+## hall.js hallRefundNotice: once, when the lobby opens with Jade refunded (from the old cultivation paths of a
+## version 0 save, or from the old Meridian Chart by the save step 1->2), the refund is cleared through refund_ack
+## (saved, as the JavaScript game saves) and told.
 func refund_notice() -> void:
 	if not (AccountNum.f(account.get("refund", null)) > 0.0):
 		return
@@ -793,7 +805,7 @@ func refund_notice() -> void:
 	if not r.ok:
 		return
 	open_dialog("The Meridian Chart", "Your cultivation was refunded",
-			"The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
+			"The Meridian Chart has been redrawn as a larger web of smaller steps, and your old points have been cleared. Every piece of Jade you spent on your cultivation has been returned: open the new chart as you like.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
 			[["Open the Meridian Chart", func() -> void: open_page("tree"), "primary"], ["Later", null, "ghost"]])
 
 
@@ -922,7 +934,6 @@ func refresh() -> void:
 	scroll.add_child(body)
 	hero_buttons.clear()
 	stage_buttons.clear()
-	peril_buttons.clear()
 	court_slot = null
 	hero_slot = null
 	court_bar.visible = false
@@ -975,7 +986,7 @@ func _show_scene() -> void:
 
 
 ## Lays the figure over its place on the page, each frame (the page scrolls, the window changes size). The
-## Courtyard's figure stands on the painted ledge (lobby_scene.json scenery.ground) in the figure column, drawn past
+## Courtyard's figure stands on the terrace (lobby_scene.json scenery.ground) in the figure column, drawn past
 ## it on each side (court_box.reach) and under the menu; the Wanderers page's fills its box and scrolls with it.
 func place_showcase() -> void:
 	if not visible:
@@ -1228,18 +1239,29 @@ func _court() -> void:
 		b.set_pressed_no_signal(i == stage)
 		b.tooltip_text = LobbyText.stage_lock(account, i, true) if not stage_open[i] else TestAccount.stage_info(i)
 		stage_buttons.append(b)
-	stage_info = para(right, "", 15, DIM)
-	label(right, "Tribulation  (- / +)", 18, GOLD)
-	rule(right, false)
-	var pr: HBoxContainer = row(right, 4)
-	for i: int in MAX_PERIL + 1:
-		var b: Button = button(pr, str(i), _set_peril.bind(i), false, i > peril_max[stage])
+	# The stage's line at the left, the Tribulation selector at the right: one level at a time between two arrows; a
+	# level above the stage's highest open one can be looked at, shown locked, with what opens it.
+	var trial_row: HBoxContainer = row(right, 14)
+	stage_info = para(trial_row, "", 14, DIM)
+	stage_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tri: VBoxContainer = VBoxContainer.new()
+	tri.add_theme_constant_override("separation", 2)
+	tri.custom_minimum_size = Vector2(PERIL_W, 0.0)
+	trial_row.add_child(tri)
+	label(tri, "Tribulation  (- / +)", 14, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pr: HBoxContainer = row(tri, 6)
+	peril_prev = button(pr, "◀", _set_peril.bind(peril - 1), false, peril <= 0)
+	var open: bool = peril_open()
+	peril_view = label(pr, LobbyText.peril_title(peril, open), 17, GOLD if open else DIM)
+	peril_view.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	peril_view.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	peril_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	peril_next = button(pr, "▶", _set_peril.bind(peril + 1), false, peril >= MAX_PERIL)
+	for b: Button in [peril_prev, peril_next]:
 		b.theme_type_variation = "TileButton"
-		b.custom_minimum_size = Vector2(38.0, 0.0)
-		b.toggle_mode = true
-		b.set_pressed_no_signal(i == peril)
-		peril_buttons.append(b)
-	stage_info.text = LobbyText.peril_line(account, stage, peril)
+		b.custom_minimum_size = Vector2(PERIL_ARROW, PERIL_ARROW)
+	stage_info.text = LobbyText.peril_line(account, stage, peril) if open \
+			else LobbyText.peril_lock(stage, peril, peril_max[stage])
 	LobbyVows.court(self, right)
 	LobbySaves.court(self, right)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
@@ -1250,6 +1272,9 @@ func _court() -> void:
 		go_text = str(act_info.get("label", "Locked"))
 		note = str(act_info.get("note", ""))
 		off = act_info.get("ready", false) != true
+	elif not peril_open():
+		note = LobbyText.peril_title(peril, false)
+		off = true
 	court_bar.visible = true
 	court_gap.custom_minimum_size.x = court_slot.custom_minimum_size.x
 	go_button = button(court_go, go_text, start, false, off)
@@ -1258,8 +1283,8 @@ func _court() -> void:
 	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
 		para(court_go, note, 14, DIM)
-	_fight_hint = para(col, "", 14, DIM)
-	_hall_hint = para(col, "", 14, DIM)
+	_fight_hint = para(col, "", 13, DIM)
+	_hall_hint = para(col, "", 13, DIM)
 	_hints()
 
 
@@ -1317,6 +1342,10 @@ func _hints() -> void:
 
 ## Begin (hall.js hallBegin): a run with an unlocked hero; a locked hero that can be recruited is recruited.
 func start() -> void:
+	if is_hero_open(hero) and not peril_open():
+		say("error")
+		flash(LobbyText.peril_title(peril, false))
+		return
 	if is_hero_open(hero):
 		start_pressed.emit()
 	elif not account.is_empty() and AccountActions.can_recruit(account, hero):
@@ -1361,9 +1390,19 @@ func _set_stage(i: int) -> void:
 	refresh()
 
 
+## Shows Tribulation i (0 to MAX_PERIL): a level the stage has not opened can be looked at, not entered.
 func _set_peril(i: int) -> void:
-	peril = clampi(i, 0, peril_max[stage])
+	var to: int = clampi(i, 0, MAX_PERIL)
+	if to == peril:
+		return
+	peril = to
 	refresh()
+
+
+## Whether the Tribulation shown is open on the chosen stage (the account's peril for it: a win at the highest
+## opens the next).
+func peril_open() -> bool:
+	return stage >= 0 and stage < peril_max.size() and peril <= peril_max[stage]
 
 
 # ---------------------------------------------------------------- keys

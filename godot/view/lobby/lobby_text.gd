@@ -101,7 +101,7 @@ static func hero_card(acc: Dictionary, i: int) -> String:
 	var rec: Dictionary = _hero_rec(acc, i)
 	var lv: Dictionary = level(acc, i)
 	out += "\n%s   %s   %s" % [stars(int(AccountNum.f(rec.get("stars", 1.0)))), str(lv["text"]), str(lv["xp"])]
-	out += "\nPower %s" % num(HeroBuild.power(HeroBuild.build(acc, i)))
+	out += "   ·   Power %s" % num(HeroBuild.power(HeroBuild.build(acc, i)))
 	if not AccountProgress.is_unlocked(acc, i):
 		out += "   ·   Locked"
 	return out
@@ -152,6 +152,22 @@ static func peril_line(acc: Dictionary, stage: int, peril: int) -> String:
 	if top > 0.0:
 		return "No tribulation · %s\nGear tier %d" % [info, tier]
 	return "No tribulation · %s\nDefeat this trial's master to unlock tribulations" % info
+
+
+## The Tribulation selector's title: "No tribulation", "Tribulation 3", or "Tribulation 4 · LOCKED".
+static func peril_title(peril: int, open: bool) -> String:
+	var t: String = "Tribulation %d" % peril if peril > 0 else "No tribulation"
+	return t if open else t + " · LOCKED"
+
+
+## What opens Tribulation peril on a stage whose highest open one is top (game.js: a win on the stage at its highest
+## Tribulation, below 10, opens the next one).
+static func peril_lock(stage: int, peril: int, top: int) -> String:
+	var need: String = "Tribulation %d" % (peril - 1) if peril > 1 else "no tribulation"
+	if peril == top + 1:
+		return "Locked · %s\nDefeat this trial's master on %s to open it" % [TestAccount.stage_name(stage), need]
+	return "Locked · %s\nOpen the levels below it first: defeat this trial's master on %s, then on each level above" \
+			% [TestAccount.stage_name(stage), "Tribulation %d" % top if top > 0 else "no tribulation"]
 
 
 ## meta.js fmtStat(k, v): "+12% Damage", "+1 Projectile", "−4% Wind Step cooldown".

@@ -47,6 +47,18 @@ async function main() {
       if (p === 'heroes') await sleep(700)  // the figure's ease-in when it moves to this page
       await shot('page-' + p)
     }
+    // The chart zoomed in; the Courtyard on a Tribulation the stage has not opened (now.json opens 1 at most), and on
+    // larger windows.
+    await call('page:tree'); await call('press:+'); await call('press:+'); await shot('page-tree-zoom')
+    await call('page:court')
+    for (let i = 0; i < 11; i++) await page.keyboard.press('Minus')
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Equal')
+    await sleep(400); await shot('court-tribulation-locked')
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Minus')
+    for (const [w, h] of [[1600, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width: w, height: h }); await sleep(1200); await shot('court-' + w)
+    }
+    await page.setViewportSize({ width: 1280, height: 720 }); await sleep(1200)
     await call('page:court'); await call('help'); await shot('dialog-help')
     await page.keyboard.press('Escape'); await sleep(300)
     await call('page:armory'); await call('press:Salvage'); await shot('dialog-salvage')
