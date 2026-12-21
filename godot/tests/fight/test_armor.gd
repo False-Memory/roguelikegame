@@ -77,17 +77,17 @@ func test_b_foe_armor_by_depth() -> void:
 	eq(_near(s1, "guard").armor, 0.0, "nor a guard")
 	eq(_near(s1, "master").armor, 0.0, "nor the master")
 	var s1p: Fight = Fight.new(3, 0, 10)
-	eq(_near(s1p, "bandit").armor, 4.0, "stage 1 at Tribulation 10: depth 1, a bandit's 4")
-	eq(_near(s1p, "master").armor, 40.0, "the master's 40")
+	eq(_near(s1p, "bandit").armor, 6.0, "stage 1 at Tribulation 10: depth 1, a bandit's 6")
+	eq(_near(s1p, "master").armor, 60.0, "the master's 60")
 	var s6: Fight = Fight.new(3, 5)
-	eq(_near(s6, "bandit").armor, 5.0, "stage 6: depth 1.25")
-	eq(_near(s6, "guard", true).armor, 12.0 * 1.25 * 1.5, "an elite guard: 1.5 times a guard's")
-	eq(_near(s6, "master").armor, 50.0, "the master")
+	eq(_near(s6, "bandit").armor, 7.5, "stage 6: depth 1.25")
+	eq(_near(s6, "guard", true).armor, 18.0 * 1.25 * 1.5, "an elite guard: 1.5 times a guard's")
+	eq(_near(s6, "master").armor, 75.0, "the master")
 	eq(_near(s6, "scout").armor, 0.0, "scouts never have Armor")
 	var asc: Fight = Fight.new(3, 5)
 	asc.asc = FightAscent.new(asc)
 	asc.asc.n = 20
-	eq(_near(asc, "master").armor, 40.0 * (1.25 + 2.0), "Ascent floor 20 of stage 6: depth 3.25")
+	eq(_near(asc, "master").armor, 60.0 * (1.25 + 2.0), "Ascent floor 20 of stage 6: depth 3.25")
 
 
 func test_c_a_heros_hit_is_cut_and_penetration_helps() -> void:
@@ -96,23 +96,23 @@ func test_c_a_heros_hit_is_cut_and_penetration_helps() -> void:
 	_clear(f)
 	var g: Foe = _near(f, "guard")
 	var hp: float = g.hp
-	eq(f.deal(g, 20.0, "test", 0, 0), 17.0, "20 against 15 Armor: 15 / (15 + 100) off, 17.4 rounds to 17")
-	eq(g.hp, hp - 17.0, "and the guard loses 17")
+	eq(f.deal(g, 20.0, "test", 0, 0), 16.0, "20 against 22.5 Armor: 22.5 / (22.5 + 100) off, 16.3 rounds to 16")
+	eq(g.hp, hp - 16.0, "and the guard loses 16")
 	var p: Fight = Fight.new(4, 5, 0, [["armor_pen", "=", 0.5]])
 	_unarmed(p)
 	_clear(p)
-	eq(p.deal(_near(p, "guard"), 20.0, "test", 0, 0), 19.0, "50% penetration: 7.5 / 107.5 off, 18.6 rounds to 19")
+	eq(p.deal(_near(p, "guard"), 20.0, "test", 0, 0), 18.0, "50% penetration: 11.25 / 111.25 off, 18.0 rounds to 18")
 	var q: Fight = Fight.new(4, 5, 0, [["armor_pen", "=", 3.0]])
 	_unarmed(q)
 	_clear(q)
-	eq(q.deal(_near(q, "guard"), 20.0, "test", 0, 0), 19.0, "penetration stops at hero_pen_cap (50%)")
+	eq(q.deal(_near(q, "guard"), 20.0, "test", 0, 0), 18.0, "penetration stops at hero_pen_cap (50%)")
 	var off: Fight = Fight.new(4, 5)
 	off.foe_armor = false
 	_unarmed(off)
 	_clear(off)
 	eq(off.deal(_near(off, "guard"), 20.0, "test", 0, 0), 20.0, "foe_armor off: the whole hit")
 	var big: Foe = _near(f, "master")
-	eq(f.deal(big, 200.0, "test", 0, 0), JsNum.math_round(200.0 * (1.0 - 50.0 / 1050.0)), "a big hit is cut less")
+	eq(f.deal(big, 200.0, "test", 0, 0), JsNum.math_round(200.0 * (1.0 - 75.0 / 1075.0)), "a big hit is cut less")
 	eq(f.deal(big, 1.0, "test", 0, 0), 1.0, "a hit still takes at least 1")
 
 
