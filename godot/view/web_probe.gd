@@ -149,7 +149,8 @@ func _call(args: Array) -> void:
 				main.extra_mods = []
 			elif cmd.begins_with("lookset:"):
 				# For tuning the look by eye: lookset:<what>=<number> (post, exposure, glow, zoom: the camera's distance
-				# times the number, ink: the foes' outline 0 off).
+				# times the number, ink: the foes' outline 0 off, sink: how far
+				# the outline is sunk behind them).
 				var kv: PackedStringArray = cmd.substr(8).split("=")
 				if kv.size() == 2:
 					var w: WorldView = main.world
@@ -170,6 +171,11 @@ func _call(args: Array) -> void:
 								for i: int in kd.mats.size():
 									kd.mats[i].next_pass = kd.inks[i] if v > 0.0 else null
 									kd.inks[i].set_shader_parameter("push", 0.144 * v)
+						"sink":
+							for k: Variant in w.crowd.kinds:
+								var kd: FoeCrowd.Kind = w.crowd.kinds[k]
+								for m: ShaderMaterial in kd.inks:
+									m.set_shader_parameter("sink", v)
 			elif cmd.begins_with("rival:"):
 				# For the look check: a rival copying hero <n> beside the hero.
 				if main.fight != null:

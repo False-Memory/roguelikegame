@@ -31,7 +31,9 @@ void vertex() {
 	v_col = COLOR.rgb * 2.0;
 }
 void fragment() {
-	vec3 n = normalize(NORMAL);
+	// The baked models are folded in places, so a triangle facing away can lie on the side seen: it keeps its
+	// vertices' outward normal (Godot turns a back face's normal round), else it shows as a dark fleck.
+	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float k = dot(wn, l_sun_dir) * 0.5 + 0.5;
 	float ramp = k < 1.0 / 3.0 ? 0.2745 : (k < 2.0 / 3.0 ? 0.5882 : 1.0);
@@ -42,16 +44,22 @@ void fragment() {
 }
 """
 
-## The dark outline: the back faces pushed out along the posed normal (r3foes.js's ink pass).
+## The dark outline: the back faces pushed out along the posed normal (r3foes.js's ink pass), and sunk away from
+## the camera by sink world units, so a fold's back face in front of the body stays hidden behind the body's own
+## surface and the outline shows only around the edges (in the browser game it shows through as dark flecks).
 const INK_SHADER: String = """shader_type spatial;
 render_mode unshaded, cull_front;
 %s
 %s
 uniform vec3 ink = vec3(0.004, 0.008, 0.009);
 uniform float push = 0.144;
+uniform float sink = 3.0;
 void vertex() {
 	float vi = UV.x;
 	VERTEX = f_pose(0.0, vi, INSTANCE_CUSTOM) + normalize(f_pose(1.0, vi, INSTANCE_CUSTOM)) * push;
+	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	at.xyz += normalize(at.xyz) * sink;
+	POSITION = PROJECTION_MATRIX * at;
 }
 void fragment() {
 	ALBEDO = l_finish(ink, -VERTEX.z);
@@ -214,6 +222,7 @@ var _rise: float = 0.7
 var _spread: float = 0.3
 var _ink: Color = Color("#0b1719")
 var _ink_w: float = 0.8
+var _ink_sink: float = 3.0
 var _shadow_k: float = 0.5
 var _shadow: float = 2.7
 var _ride_shadow: Vector2 = Vector2(3.6, 2.2)
@@ -324,6 +333,7 @@ func _read(d: Dictionary) -> void:
 	var ink: Dictionary = ViewData.part(d, "ink")
 	_ink = ViewData.col(ink, "color", _ink)
 	_ink_w = ViewData.num(ink, "width", _ink_w)
+	_ink_sink = ViewData.num(ink, "sink", _ink_sink)
 	var sh: Dictionary = ViewData.part(d, "shadow")
 	_shadow_k = ViewData.num(sh, "opacity", _shadow_k)
 	_shadow = ViewData.num(sh, "size", _shadow)
@@ -361,6 +371,7 @@ func _material(b: Baked, action: int) -> ShaderMaterial:
 	var lin: Color = _ink.srgb_to_linear()
 	ink.set_shader_parameter("ink", Vector3(lin.r, lin.g, lin.b))
 	ink.set_shader_parameter("push", _ink_w * 0.18)
+	ink.set_shader_parameter("sink", _ink_sink)
 	m.set_meta("ink", ink)
 	if _ink_w > 0.0:
 		m.next_pass = ink
@@ -447,9 +458,9 @@ func _parse(path: String, frames_want: int, k: Kind) -> Baked:
 		var i2: int = b.decode_u16(28 + t * 6 + 4)
 		if i0 >= count or i1 >= count or i2 >= count:
 			return null
-		# The files' triangles wind both ways (the browser game draws both sides, and its outline shows through
-		# about half of them as dark flecks). Each is turned to face the way its vertices' normals point, so the
-		# outline only draws behind: Godot's front faces wind clockwise seen from the front.
+		# Each triangle is turned to face the way its vertices' normals point (tools/fix-enemy-normals.py made
+		# them point out of the body), so the outline only draws behind: Godot's front faces wind clockwise seen
+		# from the front.
 		var cr: Vector3 = (verts[i1] - verts[i0]).cross(verts[i2] - verts[i0])
 		var out_ccw: bool = cr.dot(norms[i0] + norms[i1] + norms[i2]) > 0.0
 		idx[t * 3] = i0

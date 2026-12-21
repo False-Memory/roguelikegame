@@ -24,6 +24,9 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float metal = 0.0;
 uniform vec3 flash = vec3(0.0);
 uniform float fade = 1.0;
+// 1 for a one-sided glTF material (the masters' bodies and props): a triangle wound the wrong way keeps its own
+// normal instead of Godot's flipped one, else about one in ten of a master's triangles shows dark.
+uniform float one_side = 0.0;
 %s
 void fragment() {
 	// Fading out (a master's death): a share of the pixels left out, so the body stays opaque and sorted.
@@ -32,7 +35,8 @@ void fragment() {
 	}
 	vec4 a = texture(tex, UV) * tint;
 	float m = metal * texture(orm, UV).b;
-	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 nv = one_side > 0.5 && !FRONT_FACING ? -NORMAL : NORMAL;
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nv, 0.0)).xyz);
 	// A metal part's colour is mostly what it reflects, which nothing here gives: kept at a quarter of its light.
 	vec3 hdr = a.rgb * l_light(n) * (1.0 - 0.75 * m) + flash;
 	ALBEDO = l_finish(hdr, -VERTEX.z);
@@ -243,6 +247,7 @@ static func _material(src: BaseMaterial3D) -> ShaderMaterial:
 			m.set_shader_parameter("tex", src.albedo_texture)
 		m.set_shader_parameter("tint", src.albedo_color)
 		m.set_shader_parameter("metal", src.metallic)
+		m.set_shader_parameter("one_side", 1.0 if src.cull_mode == BaseMaterial3D.CULL_BACK else 0.0)
 		if src.metallic_texture != null:
 			m.set_shader_parameter("orm", src.metallic_texture)
 	return m

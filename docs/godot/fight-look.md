@@ -96,9 +96,16 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   the elite's purple cloth and gold glow, the thief's glow, the rider's dust. The 30 nearest of more than 60 foes
   (and every elite) get the detailed model, foes off to the side the plain one, foes far off screen none.
 - Lit like three.js's toon material: the sun in three steps, the sky and ground light, the stage's rim light.
-- One difference on purpose: the files' triangles face both ways, and in the browser game the dark outline shows
-  through about half of them as dark flecks. Here each triangle is turned to face the way its normals point, so
-  the outline only shows at the edges.
+- One difference on purpose: in the browser game the foes are speckled with dark triangles. The baking
+  (`tools/bake-enemy-poses.py`) merges nearby vertices and averages their normals, and a merge often holds the
+  front and the back of a thin part, so about two thirds of the triangles got normals pointing opposite ways; the
+  triangles also face both ways. Lit, that looks like crumpled paper, and the dark outline (pushed out along those
+  normals) shows through the body. The Godot copies in `godot/art/enemies/` were put through
+  `tools/fix-enemy-normals.py`: each piece's triangles wound one way and facing out of the body, and every pose's
+  normals recomputed from its triangles. Run it again on any newly baked file. The models are still folded in
+  places, so the shader keeps a triangle's outward normal when it faces away, and the outline is sunk 3 world
+  units behind the body (`ink.sink` in `foe_look.json`), so it shows only around the edges. With proper normals
+  the foes take more of the sun and look a little lighter than the browser game's.
 - A kind whose file is missing is drawn as the old cylinder; an unknown kind as a bandit. The rival and the masters
   are drawn by the masters' view (below).
 - Not ported: the archer's procedural bow and the elite's extra gear (banner, shoulder plates) that the browser
@@ -128,6 +135,10 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - The masters' pictures are WebP. Godot's own WebP reader would decode them all in one frame (and without
   mipmaps), and in the web build it made the body fail to load. The loader renames their type in the file it
   has read (`HeroModels.claim_webp`), so they are decoded by the loader's own picture step, one per frame.
+- The masters' models are one-sided, and 6 to 18 % of their triangles are wound the wrong way. The browser game
+  leaves those out (small holes); Godot drew them as back faces with their normal turned round, so they showed as
+  dark triangles. The model shader keeps such a triangle's own normal for a one-sided material (`one_side`), so
+  it is lit like the cloth around it. The heroes' models are two-sided and drawn as before.
 - Not ported: the robe-floor trick in the browser game's shader (it keeps a master's robe from sinking into the
   ground on a slope; the Godot ground is flat); the shadow-casting proxy.
 - Measured in the web build (headless Edge with its GPU on this PC, `tests/godot/look-check.cjs`): all 15 master
