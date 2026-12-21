@@ -50,11 +50,15 @@ static func rank_name(r: int) -> String:
 
 
 ## The chips under the Courtyard's trial: Vows (with the vows sworn, asleep or not) and the Ascent.
-static func court(l: Lobby, col: VBoxContainer) -> void:
+static func court(l: Lobby, col: Container, tags_col: Container = null) -> void:
 	if l.account.is_empty():
 		return
 	var acc: Dictionary = l.account
 	var r: HFlowContainer = l.flow(col)
+	# In a heading's row (the Courtyard's Trial): the chips take the row's room, at its right.
+	if col is HBoxContainer:
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.alignment = FlowContainer.ALIGNMENT_END
 	if Vows.perk(acc, "vows") == 0.0:
 		l.button(r, "誓 Vows: reach " + rank_name(Vows.set_rank(1)), open_vows.bind(l), false)
 	else:
@@ -82,7 +86,7 @@ static func court(l: Lobby, col: VBoxContainer) -> void:
 		if not on2.is_empty():
 			# vow-mini: one small tag per sworn vow, faded (with a fainter edge) while the trial's master never fell.
 			var sleep: bool = Vows.sleeps(acc, l.stage)
-			var tags: HFlowContainer = l.flow(col)
+			var tags: HFlowContainer = l.flow(tags_col if tags_col != null else col)
 			for v: Variant in _c().vow_defs:
 				var def: Dictionary = v
 				var id: String = def["id"]

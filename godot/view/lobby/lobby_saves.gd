@@ -72,7 +72,7 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 ## saves.js hallExt.court: while the store holds the save (nothing is written this session) the Courtyard has a chip
 ## that opens the Save page, where the page says why (the linked file's chips and the first-run card are the
 ## browser's linked file and saves.v1 setting, which this build does not have).
-static func court(l: Lobby, col: VBoxContainer) -> void:
+static func court(l: Lobby, col: Container) -> void:
 	if l.main == null or l.main.store == null or l.main.store.held == "":
 		return
 	var r: HFlowContainer = l.flow(col)

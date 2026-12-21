@@ -47,6 +47,12 @@ async function main() {
       if (p === 'heroes') await sleep(700)  // the figure's ease-in when it moves to this page
       await shot('page-' + p)
     }
+    // The Courtyard fits a 1280x720 window with no scrolling.
+    await call('page:court'); await call('scroll')
+    const sc = log.filter(l => /^WEBSCROLL page=court/.test(l)).pop() || ''
+    const m = /content=(\d+) view=(\d+)/.exec(sc)
+    if (!m) console.log('FAIL no WEBSCROLL line for the Courtyard')
+    else console.log((+m[1] <= +m[2] ? 'PASS' : 'FAIL') + ' the Courtyard at 1280x720: ' + m[1] + ' px of page in ' + m[2] + ' px')
     // The chart zoomed in; the Courtyard on a Tribulation the stage has not opened (now.json opens 1 at most), and on
     // larger windows.
     await call('page:tree'); await call('press:+'); await call('press:+'); await shot('page-tree-zoom')

@@ -173,9 +173,10 @@ var over: Control
 var court_slot: Control = null
 var hero_slot: Control = null
 ## The Courtyard's Begin and its line, under the page beside the figure, so that it is in sight however far the
-## page is scrolled: court_gap stands for the figure's column, court_go holds the button, court_end the scroll bar.
+## page is scrolled: court_gap stands for the figure's column (the keys' two hint lines, under the figure's feet),
+## court_go holds the button, court_end the scroll bar.
 var court_bar: HBoxContainer
-var court_gap: Control
+var court_gap: VBoxContainer
 var court_go: VBoxContainer
 var court_end: Control
 
@@ -237,8 +238,10 @@ func _init() -> void:
 	court_bar = row(page_col, 14)
 	court_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	court_bar.visible = false
-	court_gap = Control.new()
+	court_gap = VBoxContainer.new()
 	court_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	court_gap.alignment = BoxContainer.ALIGNMENT_END
+	court_gap.add_theme_constant_override("separation", 2)
 	court_bar.add_child(court_gap)
 	court_go = VBoxContainer.new()
 	court_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -937,9 +940,10 @@ func refresh() -> void:
 	court_slot = null
 	hero_slot = null
 	court_bar.visible = false
-	for c: Node in court_go.get_children():
-		court_go.remove_child(c)
-		_trash.append(c)
+	for box: Control in [court_go, court_gap]:
+		for c: Node in box.get_children():
+			box.remove_child(c)
+			_trash.append(c)
 	_top_bar()
 	match page:
 		"court":
@@ -1183,7 +1187,12 @@ func _court() -> void:
 	cols.add_child(menu_col)
 	col = menu_col
 	var left: VBoxContainer = panel(menu_col, "Choose a wanderer  (Left / Right)")
-	var right: VBoxContainer = panel(menu_col, "Trial  (Up / Down)")
+	# The Trial's heading carries the Vows and Ascent chips (and "Not saving") at its right, so that the page needs no
+	# scrolling at 1280x720.
+	var right: VBoxContainer = panel(menu_col)
+	var trial_head: HBoxContainer = row(right, 10)
+	label(trial_head, "Trial  (Up / Down)", 19, GOLD)
+	rule(right, false)
 	var hr: HFlowContainer = flow(left)
 	for i: int in hero_open.size():
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
@@ -1215,12 +1224,22 @@ func _court() -> void:
 	# The chosen hero's card: its first line (name and weapon) as a title in the hero's colour, the rest under it.
 	var card: String = LobbyText.hero_card(account, hero)
 	var cut: int = card.find("\n")
-	var hero_title: Label = label(left, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
+	# The card's last line (stars, level, Power) at the title's right, the trait under them.
+	var title_row: HBoxContainer = row(left, 12)
+	var hero_title: Label = label(title_row, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
 	hero_title.theme_type_variation = "TitleLabel"
 	# Wraps rather than widening the column: the rail leaves the page less room than the full width.
 	hero_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_title.custom_minimum_size = Vector2(200.0, 0.0)
-	hero_info = para(left, card.substr(cut + 1) if cut >= 0 else "", 16)
+	hero_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rest: PackedStringArray = (card.substr(cut + 1) if cut >= 0 else "").split("\n")
+	if rest.size() > 1:
+		var standing: Label = label(title_row, rest[rest.size() - 1], 16)
+		standing.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		standing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		standing.size_flags_vertical = Control.SIZE_FILL
+		rest.resize(rest.size() - 1)
+	hero_info = para(left, "\n".join(rest), 16)
 	var sr: GridContainer = GridContainer.new()
 	sr.columns = 3
 	sr.add_theme_constant_override("h_separation", 6)
@@ -1241,9 +1260,13 @@ func _court() -> void:
 		stage_buttons.append(b)
 	# The stage's line at the left, the Tribulation selector at the right: one level at a time between two arrows; a
 	# level above the stage's highest open one can be looked at, shown locked, with what opens it.
+	# Under the stage's line, the sworn vows' tags (and "Not saving").
 	var trial_row: HBoxContainer = row(right, 14)
-	stage_info = para(trial_row, "", 14, DIM)
-	stage_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var trial_left: VBoxContainer = VBoxContainer.new()
+	trial_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trial_left.add_theme_constant_override("separation", 4)
+	trial_row.add_child(trial_left)
+	stage_info = para(trial_left, "", 14, DIM)
 	var tri: VBoxContainer = VBoxContainer.new()
 	tri.add_theme_constant_override("separation", 2)
 	tri.custom_minimum_size = Vector2(PERIL_W, 0.0)
@@ -1262,8 +1285,8 @@ func _court() -> void:
 		b.custom_minimum_size = Vector2(PERIL_ARROW, PERIL_ARROW)
 	stage_info.text = LobbyText.peril_line(account, stage, peril) if open \
 			else LobbyText.peril_lock(stage, peril, peril_max[stage])
-	LobbyVows.court(self, right)
-	LobbySaves.court(self, right)
+	LobbyVows.court(self, trial_head, trial_left)
+	LobbySaves.court(self, trial_left)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
 	var note: String = "Survive 3:00, then defeat the master."
@@ -1283,8 +1306,12 @@ func _court() -> void:
 	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
 		para(court_go, note, 14, DIM)
-	_fight_hint = para(col, "", 13, DIM)
-	_hall_hint = para(col, "", 13, DIM)
+	# The keys' hints under the figure, beside Begin: outlined, as they lie over the picture.
+	_fight_hint = para(court_gap, "", 12, DIM)
+	_hall_hint = para(court_gap, "", 12, DIM)
+	for h: Label in [_fight_hint, _hall_hint]:
+		h.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.06, 0.9))
+		h.add_theme_constant_override("outline_size", 4)
 	_hints()
 
 
