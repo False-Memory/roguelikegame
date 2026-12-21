@@ -151,8 +151,8 @@ function ax0Crowd(x,y,range,want,gap,ax,ay,ad){
 // Pull every foe in reach toward (ax0PX, ax0PY) by ax0PF (artEach callback, no allocation).
 let ax0PX=0,ax0PY=0,ax0PF=0
 function ax0PullOne(e){artPull(e,ax0PX,ax0PY,ax0PF)}
-function ax0Stun6(e){e.stun=Math.max(e.stun||0,.6)}
-function ax0Stun5(e){e.stun=Math.max(e.stun||0,.5)}
+function ax0Stun6(e){foeAfflict(e,'stun',.6)}
+function ax0Stun5(e){foeAfflict(e,'stun',.5)}
 
 // ---- Plum-Rain Parasol (Mei Lan, third weapon) ----
 // State w: {t, n}. The open parasols are artRun.zones with look 'parasol' (z.rot, z.pull).
@@ -197,7 +197,7 @@ let ax0RainDmg=0,ax0RainSlow=.5
 function ax0RainOne(e){
  if(!artCooled(e,'waltz',.22))return
  artDeal(e,ax0RainDmg,'waltz',artDotOpts)
- if(e.hp>0)e.slow=Math.max(e.slow||0,ax0RainSlow)
+ if(e.hp>0)foeAfflict(e,'slow',ax0RainSlow)
 }
 function ax0WaltzPetals(w,par,n,H,home){
  const d=Math.hypot(p.x-par.x,p.y-par.y)

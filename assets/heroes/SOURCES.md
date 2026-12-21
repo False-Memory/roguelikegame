@@ -37,7 +37,7 @@ The first clip in each set has no numeric suffix. The remaining clips use a spac
 
 ## Models
 
-The body meshes and skin bindings come from the project's Meshy rig exports. Blender simplified copies of the run files, using Lin Yue's corrected version. The generated Kimodo motion in those files was replaced by the captured stride above. The project’s Pixal props were simplified and aligned to the hands. The fan and guqin use the existing gear reference art for their surface detail. These motion permissions cover the capture data only.
+The runtime bodies use the original Meshy surfaces simplified with meshoptimizer 1.3.0, preserving texture seams at a maximum of 29,000 triangles per body. Skin weights were transferred from the animated exports, including Lin Yue's corrected version. Vertices split for texture coordinates share identical positions and skin weights. The generated Kimodo motion in those files was replaced by the captured stride above. The project’s Pixal props were simplified and aligned to the hands. The fan and guqin use the existing gear reference art for their surface detail. These motion permissions cover the capture data only.
 
 Cloth uses skeletal deformation. Wide cuffs, long hems, fingers and weapon contacts can still intersect at some angles. The guqin floats in front of Su Wanqing as she plays. Props have separate baked transform tracks, so changing the body animation independently requires updating the prop animation too.
 

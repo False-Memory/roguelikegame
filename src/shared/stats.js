@@ -1,3 +1,5 @@
+// Stat changes of the hero, and statuses of foes: one way to make each.
+
 // ---- Stat changes: one way for every source ----
 // A hero's numbers (damage, haste, area, armor, Wind Step recharge...) start from buildHero (meta.js: level, stars,
 // gear and the Meridian Chart). Everything that changes them afterwards (talents, passives, spirit boons, Renown
@@ -37,4 +39,28 @@ function statApply(p,mods,source){
 // Everything recorded as changing one stat: statTrace(p,'haste') -> [{op,value,source}, ...]
 function statTrace(p,stat){
  return (p.mods||[]).filter(m=>m.stat===stat).map(({op,value,source})=>({op,value,source}))
+}
+
+// ---- Foe statuses ----
+// Every status a foe can carry, in one list: what it does and where it lives. The core part for the Godot build is
+// one status list per foe; here stun and slow are seconds left on the foe itself, and the arts' statuses are in e.fx.
+// Apply stun and slow with foeAfflict (a status never gets shorter: the longer one wins), ask with foeHas.
+const foeStatusKinds={
+ stun:'e.stun seconds: cannot move or hurt by touch; masters are immune (foeStatusTick)',
+ slow:'e.slow seconds: moves at 65%; masters shake it off twice as fast (foeStatusTick)',
+ burn:'e.fx.burnT seconds at e.fx.burn damage a second, may spread (artIgnite, arts.js)',
+ venom:'e.fx.psnT seconds, e.fx.psn stacks: damage over time and more damage taken (artInscribe, artVuln)',
+ daggers:'e.fx.vipT seconds at e.fx.vip damage a second (Viper daggers)',
+ chill:'e.fx.chillT seconds: shown as frost, comes with a slow (Frost inscription)',
+ ice:'e.fx.iceT seconds: frozen, comes with a stun, takes more damage (Frost inscription level 3); e.fx.thaw blocks refreezing',
+ exposed:'e.fx.openT until a time: every direct hit is critical (thorns)',
+ lit:'e.fx.lit sparks, e.fx.litT last spark time (Thunder lantern chains)',
+ pinned:'e.fx.pinT until a time, e.fx.pinNo blocks re-pinning (pinning thorn)'
+}
+function foeAfflict(e,kind,secs){e[kind]=Math.max(e[kind]||0,secs)}
+function foeHas(e,kind){return e[kind]>0}
+// Count stun and slow down. Masters lose any stun at once and their slow at double speed.
+function foeStatusTick(e,dt){
+ if(e.boss){e.stun=0;e.slow-=dt}
+ e.slow-=dt;e.stun-=dt
 }

@@ -137,7 +137,7 @@ Breakable jars and crates are not solid. They break when you walk into them or y
 - Clear Mind (+30% qi) in Moon Shrine
 - a stunning bell in Frostbell Monastery
 
-**Sound and music.** After the first interaction, the Sect Hall plays the ACE-Step loading theme. Each trial streams its own ACE Music V1 Flash score from `assets/music/` and keeps playing through the boss fight. Web Audio synthesises effects, result cues and fallback music if a track fails to load. Settings has a sound on/off toggle and sliders for master volume, music and effects.
+**Sound and music.** After the first interaction, the Sect Hall plays the ACE-Step loading theme. Each trial streams a relaxed ACE Music V1 Flash level score from `assets/music/`, ducks with a low-pass sweep into *Crimson Eclipse* during a Blood Moon (resuming where it paused afterward), and sweeps into its high-energy boss peak cut synced to the `0.9s` bronze gong when the Master arrives. Web Audio synthesises effects, result cues and fallback music if a track fails to load. Settings has a sound on/off toggle and sliders for master volume, music and effects.
 
 **Graphics.** The game has two renderers, a 3D view built on three.js and Classic 2D, and you can switch between them in the pause menu or in Settings. The 3D view has High, Medium and Low quality, shadows, post effects, cinematic camera moments and three camera distances (Far, Near, Close). An automatic quality governor keeps the 3D view near 60 fps by lowering the render scale, anti-aliasing, post effects and shadow updates when frames run slow. It does this only while you play and never changes your saved quality choice.
 

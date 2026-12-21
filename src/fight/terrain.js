@@ -262,7 +262,7 @@ function terBreak(b){
   if(ter.mindT<=0)runTune.qi*=1.3
   ter.mindT=12;float(b.x,b.y-40,'Clear Mind +30% qi','#a9deff')
  }else if(ef==='bell'){
-  for(const e of foes)if(!e.dead&&(e.x-b.x)**2+(e.y-b.y)**2<220*220)e.stun=Math.max(e.stun,1.2)
+  for(const e of foes)if(!e.dead&&(e.x-b.x)**2+(e.y-b.y)**2<220*220)foeAfflict(e,'stun',1.2)
   burst(b,220,'#ffd88a');float(b.x,b.y-40,'The bell rings','#ffd88a')
  }
  gameEmit('terrain','break',b)
@@ -300,7 +300,7 @@ runSolids=dt=>{
   e.kx=e.ky=0
   const tx=-terNY,ty=terNX,hx=p.x-e.x,hy=p.y-e.y,hd=Math.hypot(hx,hy)||1,dot=(tx*hx+ty*hy)/hd
   const side=Math.abs(dot)<.1?(e.seed<4.5?1:-1):dot>0?1:-1
-  const step=e.stun>0?0:.9*e.speed*dt*side
+  const step=foeHas(e,'stun')?0:.9*e.speed*dt*side
   if(step){e.x+=tx*step;e.y+=ty*step;terPush(e,e.r)}
  }
  // 4. enemy missiles stop at solids (cover)

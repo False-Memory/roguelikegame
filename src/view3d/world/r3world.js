@@ -925,6 +925,15 @@ function r3wBuild(stage){
  // ground
  const px=low?1024:2048,{cv,em}=r3wStageGround(W,stage,px)
  r3w.groundTex=r3wTex(cv);r3w.groundEm=em?r3wTex(em):null
+ // Keep the separate emissive map and the shader's world-space variation.
+ const tex=r3w.groundTex
+ const applyPainting=()=>{
+  if(tex!==r3w.groundTex||!courtPaintingUsable())return
+  paintGround(cv.getContext('2d'),stage,px)
+  tex.needsUpdate=true
+ }
+ if(courtPainting.complete)applyPainting()
+ else courtPainting.addEventListener('load',applyPainting,{once:true})
  if(r3w.groundEm)r3w.groundEm.encoding=THREE.sRGBEncoding
  r3w.groundMat=r3wGroundMat(stage,r3w.groundTex,r3w.groundEm)
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),r3w.groundMat)

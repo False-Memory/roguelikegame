@@ -116,7 +116,7 @@ function ax3Loop(w,lv,dt,awake){
   const e=ax3In[i]
   if(!(e.hp>0))continue
   artDeal(e,dmg,'loop')
-  if(e.hp>0){e.slow=Math.max(e.slow||0,1.5);if(lv>=4)e.stun=Math.max(e.stun||0,.5)}
+  if(e.hp>0){foeAfflict(e,'slow',1.5);if(lv>=4)foeAfflict(e,'stun',.5)}
  }
  ax3In.length=0
  if(lv>=5)p.cool-=1
@@ -171,7 +171,7 @@ function ax3Accuse(w,range,indicted){
 }
 const ax3Boss=()=>typeof boss!=='undefined'?boss:null
 function ax3WritEach(e){
- e.slow=Math.max(e.slow||0,1.5)
+ foeAfflict(e,'slow',1.5)
  if(ax3Ign>0)artIgnite(e,ax3Ign,3,'writ')
 }
 function ax3Writ(w,lv,dt,awake){
@@ -242,7 +242,7 @@ function ax3Inksea(w,dt){
   const e=ax3In[i]
   if(!(e.hp>0))continue
   artDeal(e,dmg,'inksea')
-  if(e.hp>0){e.slow=Math.max(e.slow||0,1.5);e.stun=Math.max(e.stun||0,.6)}
+  if(e.hp>0){foeAfflict(e,'slow',1.5);foeAfflict(e,'stun',.6)}
  }
  ax3In.length=0
  w.fire=true
@@ -306,7 +306,7 @@ function ax3Ledger(w,dt){
 function ax3BookClose(e){
  if(!(e.fx&&e.fx.ind>time))return
  artDeal(e,artHeroD()*5,'ledger')
- if(e.hp>0)e.stun=Math.max(e.stun||0,.6)
+ if(e.hp>0)foeAfflict(e,'stun',.6)
 }
 // Indictment: every hit of the brush's ink or the Ledger marks the foe for 4s.
 function ax3Struck(e,dmg,crit,src){
@@ -337,7 +337,7 @@ function ax3Dash(){
 // Never-Dry Inkstone: more damage to slowed foes.
 function ax3Mul(e){
  const lv=p.passives.inkstone
- return lv&&e.slow>0?1+.05*lv:1
+ return lv&&foeHas(e,'slow')?1+.05*lv:1
 }
 
 // ---- Classic 2D drawing ----
