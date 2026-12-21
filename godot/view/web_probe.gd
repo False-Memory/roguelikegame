@@ -214,7 +214,8 @@ func _call(args: Array) -> void:
 				# For the look check's pictures of the effects: fx:hits and fx:kills show a hit's and a kill's picture
 				# on the twelve nearest foes (the view's own events: the fight does not change), fx:bursts a burst of
 				# every colour, fx:<look> one art look at the hero and fx:looks:<from> twelve looks of the table from
-				# <from> on in a ring, fx:zones the ten zone looks in a ring and fx:auras the hero's three auras;
+				# <from> on in a ring, fx:zones the ten zone looks in a ring and fx:auras the hero's three auras; fx:hazards a storm, a quake, a
+				# whirlpool and two fissures, fx:cast=<move> the master's wind-up, fx:ev=<id> an event's warning, fx:gust the wind;
 				# fx:hold and fx:go stop and restart the effects' ageing, fx:age=<s> ages them by s seconds at once.
 				if main.fight != null:
 					_fx_show(cmd.substr(3))
@@ -292,6 +293,75 @@ func _fx_show(what: String) -> void:
 			h.armory.passives["goldbell"] = 1
 			h.armory.passives["rhythm"] = 1
 			h.flow = 1.0
+		"hazards":
+			# A storm shell on its way, a quake ring, a whirlpool, a frost fissure waiting and one struck.
+			var st: Attack = Attack.new()
+			st.shape = Attack.Shape.STORM
+			st.x = h.x - 260.0
+			st.y = h.y - 120.0
+			st.r = 80.0
+			st.life = 0.6
+			st.max_life = 1.35
+			st.peak = 420.0
+			st.look = "fire"
+			f.attacks.append(st)
+			var q: Attack = Attack.new()
+			q.shape = Attack.Shape.RING
+			q.x = h.x
+			q.y = h.y
+			q.r = 170.0
+			q.max_r = 560.0
+			q.band = 18.0
+			f.attacks.append(q)
+			var wh: Attack = Attack.new()
+			wh.shape = Attack.Shape.AREA
+			wh.x = h.x + 280.0
+			wh.y = h.y - 60.0
+			wh.r = 150.0
+			wh.core = 46.0
+			wh.life = 2.0
+			f.attacks.append(wh)
+			for k: int in 2:
+				var c: Attack = Attack.new()
+				c.shape = Attack.Shape.SPOKES
+				c.x = h.x - 40.0
+				c.y = h.y + 200.0
+				c.n = 4
+				c.angle = 0.3 + k * PI / 4.0
+				c.length = 620.0
+				c.width = 30.0
+				c.life = 0.2
+				c.delay = 0.5 * k
+				f.attacks.append(c)
+		"gust":
+			f.gust_on = true
+			f.gust_t = 3.0
+			f.gust_dx = 0.8
+			f.gust_dy = 0.6
+		_ when what.begins_with("cast="):
+			# The master (called with "master" first) winding up the given move, six tenths through.
+			for e: Foe in f.foes:
+				if e.boss and not e.dead and not e.gone:
+					var move: String = what.substr(5)
+					var sp: Dictionary = e.spec.duplicate()
+					sp["attack"] = move
+					e.spec = sp
+					e.wind_max = 1.0
+					e.wind = 0.4
+					e.move_a = atan2(h.y - e.y, h.x - e.x)
+					e.move_x = h.x + (170.0 if move == "blink" else 0.0)
+					e.move_y = h.y
+					if move == "cross":
+						e.move_x = e.x
+						e.move_y = e.y
+					var offs: Array[int] = [0, 1]
+					e.lanes = f.lanes_at(h, e.move_a + PI / 2.0, offs)
+					break
+		_ when what.begins_with("ev="):
+			# A stage event begins (its warning), its spot beside the hero.
+			StageEvents.begin(f, what.substr(3))
+			f.ev.spot_x = h.x + 160.0
+			f.ev.spot_y = h.y - 40.0
 		"bursts":
 			var ids: PackedStringArray = PackedStringArray(["ward", "revive", "chest", "vortex", "talisman", "elite_kill"])
 			for i: int in ids.size():

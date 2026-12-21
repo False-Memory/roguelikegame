@@ -115,6 +115,21 @@
 		"looks": {"wine": 0, "dragonfire": 1, "samadhi": 2, "embers": 3, "scorch": 4, "petals": 5, "sigil": 6,
 			"ink": 10, "inkheavy": 11, "inkfire": 12}
 	},
+	"tele": {
+		"about": "The warnings on the ground (TeleDraw, the browser game's r3tele.js and r3fx.js r3xWhirlFissure): cap is the most shapes drawn in a frame; fills draws the filled circles (false: as the browser game, which gives them no size, so only their rims show); colors are each warning's colour (storm and quake hazards, the masters' wind-ups, the stage events, the shrine lantern, the desert gust's sand and streaks).",
+		"cap": 640,
+		"fills": false,
+		"colors": {
+			"storm": "#ff7a5c", "storm_pip": "#ffd4a3", "quake": "#ff7a5c", "quake_edge": "#ffb09c",
+			"volley": "#9be37a", "cast_quake": "#ff8a4a", "cast_quake_edge": "#ffb070", "whirl": "#ff8fc8",
+			"whirl_pale": "#ffe6f2", "cross": "#a98bff", "fissure_warn": "#ff7a5c", "fissure_white": "#f4f8ff",
+			"cavalry": "#40e8d0", "blink": "#9cdcff", "blink_core": "#e6f6ff", "ambush": "#ff6a4a",
+			"stampede": "#e0a050", "stampede_ink": "#2a1206", "stampede_edge": "#ffd28c", "encircle": "#b07cff",
+			"thief": "#ffd27a", "thief_stun": "#fff3b0", "shrine": "#86dfbd", "shrine_core": "#e9fff4",
+			"rival": "#ff5a46", "rival_line": "#ffd0c4", "rival_glint": "#ff7a6a", "sand": "#c49a5c",
+			"streak": "#fff6e0"
+		}
+	},
 	"looks": {
 		"cleave": {
 			"draw": "cleave",

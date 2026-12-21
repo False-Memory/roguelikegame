@@ -110,6 +110,8 @@ var fx: FightFx
 var art: ArtDraw
 ## The weapons' lingering ground and the hero's auras (null or off: the plain discs).
 var zones: ZoneDraw
+## The warnings on the ground: storms, quakes, the masters' wind-ups, the stage events, the gust (r3tele.js).
+var tele: TeleDraw
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -151,7 +153,7 @@ var _clock: float = 0.0
 var warming: int = 0
 ## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
 ## the foes' models, the masters' glow, the feedback's text.
-const WARM_PARTS: int = 18
+const WARM_PARTS: int = 19
 
 
 
@@ -280,6 +282,12 @@ func _init() -> void:
 		zone_table = zt
 	zones = ZoneDraw.new(zone_table)
 	add_child(zones)
+	var tele_table: Dictionary = {}
+	var tt: Variant = FightFx.table().get("tele", {})
+	if tt is Dictionary:
+		tele_table = tt
+	tele = TeleDraw.new(tele_table)
+	add_child(tele)
 	fx = FightFx.new(self)
 	add_child(fx)
 
@@ -322,6 +330,8 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	fx.begin_fight(f)
 	if zones != null:
 		zones.reset()
+	if tele != null:
+		tele.reset()
 	_colors.clear()
 	_foe_cols.clear()
 	for k: String in FOE_COLORS:
@@ -457,6 +467,9 @@ func warm_frame() -> void:
 	elif part - 9 == _batches.size():
 		if zones != null:
 			zones.warm(true)
+	elif part - 10 == _batches.size():
+		if tele != null:
+			tele.warm(true)
 	else:
 		fx.warm(true)
 
@@ -472,6 +485,8 @@ func end_prewarm() -> void:
 	art.warm(false)
 	if zones != null:
 		zones.warm(false)
+	if tele != null:
+		tele.warm(false)
 	crowd.warm(false)
 	masters.warm(false)
 	shots.warm(false)
@@ -571,6 +586,8 @@ func update(f: Fight, real_dt: float) -> void:
 	for b: ViewBatch in _batches:
 		b.begin()
 	art.begin(camera)
+	if tele != null:
+		tele.begin(float(f.steps) * f.dt)
 	_draw_hero_marks(f, h)
 	_draw_terrain(f)
 	_draw_drops(f)
@@ -582,6 +599,8 @@ func update(f: Fight, real_dt: float) -> void:
 	shots.draw(f, self, float(f.steps) * f.dt, PITCH)
 	_draw_event(f, h)
 	fx.draw3d(self)
+	if tele != null:
+		tele.finish(f, _clock, real_dt, _cam_x, _cam_y)
 	for b: ViewBatch in _batches:
 		b.end()
 	art.end()
@@ -753,6 +772,8 @@ func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
 
 ## A master's wind-up: where the move he is about to make will land.
 func _draw_wind(f: Fight, e: Foe) -> void:
+	if tele != null and tele.cast(f, e):
+		return
 	if not (e.wind > 0.0):
 		return
 	var u: float = 1.0 - e.wind / maxf(e.wind_max, 0.001)
@@ -809,6 +830,8 @@ func _draw_attacks(f: Fight) -> void:
 		if a.ended:
 			continue
 		shown_foe_attacks += 1
+		if tele != null and tele.hazard(f, a):
+			continue
 		var warn: bool = a.delay > 0.0
 		match a.shape:
 			Attack.Shape.SHOT:
@@ -881,6 +904,8 @@ func _draw_hero_side(f: Fight) -> void:
 func _draw_event(f: Fight, h: FightHero) -> void:
 	var s: StageEvent = f.ev
 	if s == null:
+		return
+	if tele != null and tele.event(f, h):
 		return
 	var col: Color = Color.html(str(s.def.get("color", "#ffffff")))
 	match s.id:

@@ -23,7 +23,7 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 | Foes | 7 kinds, each a baked vertex-animation model (`assets/enemies/<kind>-hi.ef` and `-lo.ef`: 14 files) drawn as one instanced draw per kind and detail level, a toon shader with a rim light and an ink outline; run cycle blended by speed, lean, bob, roll, hit squash, frost tint, spawn rise, a topple-and-sink death with an ink splash, blob shadows, stun stars, rider dust, elite purple and gold glow; the 30 nearest of a big crowd in the detailed model (`r3foes.js`) | Coloured cylinders | The same files and the same idea: one MultiMesh per kind and detail level, a shader that reads the baked poses from a texture; the motions, tints, deaths and shadows as JS |
 | Elites, rivals | Elites recoloured purple with a gold glow; a rival is the dark hero model | A gold-tinted cylinder; rivals a cylinder | Elite recolour and glow; rival as a dark capsule first, the hero model later |
 | Masters | Six rigged GLBs with props (`assets/bosses/`, manifest), clips Idle, Running, Charge Windup, Charge, Special Windup, Special Release, Defeat driven by the master's clocks; glow and wind-up tells (`r3bosses.js`, `r3boss-clips.js`) | A tall cylinder with a ring | The body GLB and its weapon in its hand, the same clip choice from the same clocks, fetched like the heroes; the cylinder while it loads |
-| Telegraphs | Native 3D telegraphs for storms, quake, casts, events (`r3tele.js`) | Flat rings and bars | Keep, improve later |
+| Telegraphs | Native 3D telegraphs for storms, quake, casts, events (`r3tele.js`) | The same shapes, one shader (`tele_draw.gd`) | Done (see below) |
 | Effects | Projectiles with modelled parts (`r3shots.js`), zones with shaders (`r3zones.js`), art effects with brush shaders (`r3artfx.js`, `r3artx0-4.js`), status marks (`r3status.js`), decals (`r3decals.js`), sparks and splashes (`r3fx.js`), bloom and grade (`r3post.js`), cinematic moments (`r3cine.js`) | Balls, discs, rings and flat shapes (`fight_fx.gd`, `effects.json`) | Glowing additive sprites for shots and sparks, status marks on foes, kill ink splashes; bloom where the web build holds 60 fps |
 
 ## Where the models come from
@@ -233,9 +233,30 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - Not ported: the bell's rune band (the game's font has two of its seven characters), and the looks the browser
   game draws in its own layers (`parasol`, `loopfire`, `inksea`: still plain discs).
 
+### The warnings on the ground
+
+- `godot/view/world/tele_draw.gd` (TeleDraw): `r3tele.js` ported. One batch of flat shapes on the ground, each a
+  circle, a line, an arrow or a glow worked out in one shader (the browser game's signed distances, line for line:
+  flowing dashes, an arc drawn in, a shimmer, a soft halo and a white core). It draws the storms' danger circles
+  with the pip closing on the landing point, the quake's ring, every master's wind-up (the volley fan filling out,
+  the quake ring, the blink mark, the whirlpool and its arms, the frost cross with its flowing edges, the cavalry
+  lanes with their running arrows), the stage events' marks (the ambush arrows closing in, the stampede lanes with
+  their ink edges, the encircling marks and ring, the thief's and the rival's glints, the rival's dash lane, the
+  shrine's circle with its hold filling and the stone lantern rising out of the ground) and the desert gust's
+  streaks and blown sand (720 of them, moved by their shader only).
+- The whirlpool and the frost fissures, once they strike, as `r3fx.js` r3xWhirlFissure: rims and a spiral of three
+  arms, then the dashed fissure warnings and the zigzag cracks with crystal spikes.
+- The browser game passes no width to its filled circles (the storm's danger fill, the wind-ups' fills, the
+  thief's and the shrine's discs), so they come out the size of nothing there and only the rims show. The port does
+  the same; `effects.json` "tele" "fills": true draws them as they were meant.
+- Off (`tele.on = false`), the plain rings and bars of before come back. The view takes no random number from the
+  fight and writes nothing to it (`test_tele_warnings`). Colours: `effects.json` "tele".
+- Measured in the web build: 104 foes on stage 6, a stampede, the cavalry wind-up, the hazards and the gust at once,
+  frames 16.89 ms on average (the 3D view 1.8 ms). Side by side: `tests/out/style/fx-side-hazards.png`,
+  `fx-side-casts.png`, `fx-side-events.png`, `fx-side-ambush.png`.
+
 ### Not ported (the effects)
 
 - The art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
   still use the generic shapes of `effects.json`), the
-  ground decals (`r3decals.js`), the storm and hazard models (`r3fx.js` mortars, whirlpools, fissures; the
-  telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.
+  ground decals (`r3decals.js`), the falling storm shells (`r3fx.js` r3xStorms: still a ball), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.

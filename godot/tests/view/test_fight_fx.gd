@@ -537,3 +537,120 @@ func _zone_state(f: Fight) -> String:
 	for a: Attack in f.hero_zones:
 		out += "%s %s %s %s %s|" % [a.x, a.y, a.r, a.life, a.tick]
 	return out + "%d %d" % [f.rng.state, f.rng.draws]
+
+
+func test_tele_warnings() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var w: WorldView = m.world
+	var t: TeleDraw = w.tele
+	var h: FightHero = f.heroes[0]
+	ok(t != null and t.on, "the warnings are drawn by their own shader")
+	f.attacks.clear()
+	f.ev = null
+	w.update(f, 1.0 / 60.0)
+	eq(t.shown, 0, "nothing to warn of draws nothing")
+	# The hazards: a storm shell on its way, a quake ring, a whirlpool, a fissure waiting and one struck.
+	var s: Attack = Attack.new()
+	s.shape = Attack.Shape.STORM
+	s.x = h.x + 200.0
+	s.y = h.y
+	s.r = 80.0
+	s.life = 0.6
+	s.max_life = 1.35
+	s.look = "fire"
+	f.attacks.append(s)
+	var q: Attack = Attack.new()
+	q.shape = Attack.Shape.RING
+	q.x = h.x
+	q.y = h.y
+	q.r = 100.0
+	q.max_r = 560.0
+	f.attacks.append(q)
+	var wh: Attack = Attack.new()
+	wh.shape = Attack.Shape.AREA
+	wh.x = h.x - 200.0
+	wh.y = h.y
+	wh.r = 150.0
+	wh.core = 46.0
+	wh.life = 2.0
+	f.attacks.append(wh)
+	for k: int in 2:
+		var c: Attack = Attack.new()
+		c.shape = Attack.Shape.SPOKES
+		c.x = h.x
+		c.y = h.y + 150.0
+		c.n = 4
+		c.angle = k * PI / 4.0
+		c.length = 620.0
+		c.width = 30.0
+		c.life = 0.2
+		c.delay = 0.5 * k
+		f.attacks.append(c)
+	var before: String = _tele_state(f)
+	var rings: int = w.ring.n
+	for k: int in 3:
+		w.update(f, 1.0 / 60.0)
+	# 3 for the storm (its two fills are not drawn, as in the browser game), 2 the quake, 4 and 30 arm pieces the whirlpool, 4 dashed lines the waiting fissure, 4 arms of
+	# 12 pieces twice the struck one.
+	eq(t.shown, 3 + 2 + 34 + 4 + 96, "every hazard's shapes")
+	eq(t.spikes.n, 40, "and the struck fissure's spikes")
+	eq(w.ring.n, rings, "no plain ring for them")
+	eq(_tele_state(f), before, "drawing changed nothing in the fight")
+	t.on = false
+	w.update(f, 1.0 / 60.0)
+	eq(t.shown + t.spikes.n, 0, "off draws nothing of its own")
+	ok(w.ring.n > rings, "and the plain rings come back")
+	t.on = true
+	# Every master's wind-up.
+	f.attacks.clear()
+	var e: Foe = f.spawn("bandit")
+	e.boss = true
+	e.x = h.x + 100.0
+	e.y = h.y
+	e.move_x = h.x - 100.0
+	e.move_y = h.y
+	e.lanes = PackedFloat64Array([h.x - 300.0, h.y + 60.0, 1.0, 0.0, 600.0])
+	for move: String in ["volley", "quake", "blink", "whirl", "cross", "cavalry"]:
+		e.spec = {"attack": move}
+		e.wind_max = 1.0
+		e.wind = 0.4
+		w.update(f, 1.0 / 60.0)
+		ok(t.shown > 0, "the %s wind-up shows" % move)
+	e.wind = 0.0
+	# Every stage event's marks.
+	for id: String in ["ambush", "encircle", "thief", "shrine", "rival", "stampede"]:
+		StageEvents.begin(f, id)
+		f.ev.spot_x = h.x + 120.0
+		f.ev.spot_y = h.y
+		if id == "stampede":
+			f.ev.lanes = PackedFloat64Array([h.x - 300.0, h.y, 1.0, 0.0, 600.0])
+		before = _tele_state(f)
+		w.update(f, 1.0 / 60.0)
+		ok(t.shown > 0, "the %s event's marks show" % id)
+		eq(t.lamp.visible, id == "shrine", "the lantern only at the shrine (%s)" % id)
+		eq(_tele_state(f), before, "and the fight is unchanged (%s)" % id)
+	f.ev = null
+	# The desert gust eases in, and out once it has passed.
+	f.gust_on = true
+	f.gust_t = 4.0
+	f.gust_dx = 1.0
+	f.gust_dy = 0.0
+	for k: int in 10:
+		w.update(f, 0.1)
+	ok(t.wind.visible and t.wind_a > 0.9, "the gust's streaks show")
+	f.gust_on = false
+	for k: int in 10:
+		w.update(f, 0.1)
+	ok(not t.wind.visible, "and go")
+	m.free()
+
+
+func _tele_state(f: Fight) -> String:
+	var out: String = ""
+	for a: Attack in f.attacks:
+		out += "%s %s %s %s %s|" % [a.x, a.y, a.r, a.life, a.delay]
+	if f.ev != null:
+		out += "%s %s %s|" % [f.ev.phase, f.ev.t, f.ev.hold]
+	return out + "%d %d" % [f.rng.state, f.rng.draws]
