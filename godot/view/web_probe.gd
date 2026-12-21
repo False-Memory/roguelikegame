@@ -66,7 +66,9 @@ func _ready() -> void:
 ## "hero:<i>" (the Courtyard's tile of hero i), "figure" (where a drag turns the lobby's hero figure); "show" prints
 ## a WEBSHOW line (see _show_state);
 ## "touch" prints a WEBTOUCH line of what touch has done (see _touch_state); "scroll" prints a WEBSCROLL line of the
-## page's height and the height it is shown in. Each prints a WEBCALL line.
+## page's height and the height it is shown in. For the look check (tests/godot/look-check.cjs), which are not a
+## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now.
+## Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
@@ -110,6 +112,10 @@ func _call(args: Array) -> void:
 			print("WEBTOUCH " + _touch_state())
 		"show":
 			print("WEBSHOW " + _show_state())
+		"master":
+			# For the look check (tests/godot/look-check.cjs): the stage's master arrives at the next step.
+			if main.fight != null:
+				main.fight.set_master_at(main.fight.time())
 		"scroll":
 			# Whether the page shown needs scrolling: its content's height against the scroll box's (view units).
 			print("WEBSCROLL page=%s content=%d view=%d" % [l.page, roundi(l.body.size.y), roundi(l.scroll.size.y)])
@@ -118,6 +124,32 @@ func _call(args: Array) -> void:
 				print("WEBWHERE %s view=%s rect=%s" % [cmd.substr(6), _size(), _where(cmd.substr(6))])
 			elif cmd.begins_with("page:"):
 				l.open_page(cmd.substr(5))
+			elif cmd.begins_with("look:"):
+				# For the look check: a fight on stage <n> (0 to 5) with the first hero, who cannot fall, on a fixed
+				# seed (the check picks the level-up cards).
+				main.extra_mods = [["max", "=", float(100000000)]]
+				main.start_fight(0, clampi(int(cmd.substr(5)), 0, 5), 0, 7)
+				main.extra_mods = []
+			elif cmd.begins_with("lookset:"):
+				# For tuning the look by eye: lookset:<what>=<number> (post, exposure, glow).
+				var kv: PackedStringArray = cmd.substr(8).split("=")
+				if kv.size() == 2:
+					var w: WorldView = main.world
+					var v: float = kv[1].to_float()
+					match kv[0]:
+						"post":
+							w.post.rect.visible = v > 0.5
+						"exposure":
+							for m: ShaderMaterial in w.look_mats:
+								m.set_shader_parameter("l_expo", v)
+						"glow":
+							w.env.glow_enabled = v > 0.5
+			elif cmd.begins_with("crowd:"):
+				# For the look check: <n> foes of every ordinary kind around the hero, every tenth an elite.
+				if main.fight != null:
+					var kinds: PackedStringArray = PackedStringArray(["bandit", "scout", "guard", "archer", "rider", "warden"])
+					for i: int in clampi(int(cmd.substr(6)), 0, 400):
+						main.fight.spawn(kinds[i % kinds.size()], i % 10 == 9)
 			elif cmd.begins_with("press:"):
 				var b: Button = l.find_button(cmd.substr(6))
 				# As a click: a disabled button does nothing.

@@ -36,3 +36,34 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   must copy `assets/bosses/` to `bosses/` beside the page, as it copies `assets/heroes/` to `heroes/` and
   `assets/music/` to `music/`. On the desktop a folder `bosses` beside the program, else the repository's
   `assets/bosses`.
+
+
+## Done
+
+### Map (ground, light, props, grade)
+
+- Ground: each stage's painting and veil, tiled in world space, with the browser game's noise shading, dark blots,
+  worn patches and colour grade (`godot/view/world_view.gd` GROUND_SHADER, numbers in
+  `godot/data/view/stage_look.json`).
+- Light, tone and fog: done in the fight's own shaders (`godot/view/world/look_shader.gd`), not by Godot's lights.
+  Measured in the web build (pixel samples of screenshots): Godot's sun gives about a third (1/PI) of three.js's
+  legacy light, its ambient light did nothing until the sky's share was set to 0, changing the tone mapper at run
+  time had no visible effect, and an unshaded colour reaches the screen as it is (no sRGB encoding with the linear
+  tone mapper). So the ground, the props and the medallion are unshaded to Godot and compute three.js r149's
+  hemisphere and sun light on a Lambert surface, three.js's ACES curve at exposure 1.05, the sRGB encoding and the
+  fog mixed in after it. Effects (pickups, telegraphs, arts) show their data colour as it is, as in the browser
+  game, where they are not tone mapped.
+- Terrain: a model per terrain type (30 solids, 18 breakables) built from boxes, cylinders, cones, pyramids and
+  balls listed in `godot/data/view/props.json`, one MultiMesh per type; breakables flash and squash when hit.
+  A type with no model is drawn as a plain cylinder or box.
+- The medallion where the fight starts: disc, rings, trigrams and the stage's glyph (`view/world/emblem_view.gd`).
+- The picture's grade after drawing: split tone, lift, gamma, gain, contrast, saturation and a painted vignette
+  per stage (`view/world/post_grade.gd`); bloom is Godot's glow.
+- Pixel comparison with the browser game at 1280x720 (measured, region means): stage 1 ground (71, 90, 80) against
+  (75, 90, 81) in the browser game; stage 2 (82, 39, 28) against (91, 51, 37); stage 3 (54, 60, 110) against
+  (57, 67, 110). Stages 4 to 6 come out 10 to 30 brighter at the edges and the bottom: the browser game darkens
+  them more (vignette, tilt-shift, its scenery). Its camera also sits nearer by default (its zoom setting), which
+  makes the ground's tiles and the medallion look larger there.
+- Not ported (later): the scenery around the field (bamboo, rocks, grass, pines, walls by chunks of the world), the
+  glow sprites and lantern light pools, the sky dome and weather, ambience particles (leaves, embers, snow), paper
+  grain and tilt-shift, the camera's zoom setting.
