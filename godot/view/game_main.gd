@@ -357,6 +357,7 @@ func show_menu() -> void:
 	hud.visible = false
 	hud.reset()
 	world.visible = false
+	world.leave()
 	# The warm-up runs only for a game that draws (in the tree); tests that drive the lobby by hand start it with
 	# warm_up().
 	if not _warmed and is_inside_tree():

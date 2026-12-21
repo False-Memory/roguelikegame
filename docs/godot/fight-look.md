@@ -121,6 +121,10 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   `godot/data/view/master_look.json`: which model each master wears, its colour, height, clip names, the props and
   how the weapon sits in the hand). The body, its weapon and its props are fetched from `bosses/` by a second
   model loader, only the stage's master first; an Ascent master's body when it is called.
+- Only two masters' models stay loaded (`keep_models` in `master_look.json`): the ones on the field, then the
+  latest asked for. The rest are let go, so an Ascent that calls all six never holds them all (about 414 MB once
+  built, estimated by the review). Back in the lobby every figure goes and only the last master's model stays.
+  A model already loaded is taken without asking the loader again, so it never cuts off another download.
 - As `r3bosses.js` and `r3boss-clips.js`: the clip chosen from the master's clocks (Idle, Running when it moves,
   Charge Windup in the last 0.6 s before a lunge, Charge during it, Special Windup over the wind-up, Special Release
   for half a second after it, Defeat when it falls), the head and hat following the head bone, Qing's orbiting

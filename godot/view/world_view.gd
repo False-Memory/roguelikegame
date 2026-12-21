@@ -274,6 +274,11 @@ static func _mat(alpha: bool, unshaded: bool) -> StandardMaterial3D:
 	return m
 
 
+## The fight is over and the lobby is back: the masters' figures go, and their models but the last.
+func leave() -> void:
+	masters.release()
+
+
 ## Sets the stage's colours and the hero's colour for a new fight.
 func begin_fight(f: Fight, hero_color: Color) -> void:
 	_stage = maxi(f.stage_index, 0)

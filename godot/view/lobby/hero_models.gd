@@ -210,6 +210,20 @@ func _ms() -> int:
 	return Time.get_ticks_msec() + ms_skew
 
 
+## The model of file when it has come, else null. Unlike want it asks for nothing and lets nothing go.
+func model(file: String) -> Model:
+	if not _models.has(file):
+		return null
+	_order.erase(file)
+	_order.append(file)
+	return _models[file]
+
+
+## How many models are kept.
+func count() -> int:
+	return _models.size()
+
+
 ## Lets go of the models shown longest ago, keeping at most keep and never the one on show (r3lobby.js r3lTrim).
 func trim(showing: String, keep: int = KEEP) -> void:
 	var i: int = 0
@@ -218,13 +232,36 @@ func trim(showing: String, keep: int = KEEP) -> void:
 		if f == showing:
 			i += 1
 			continue
-		_order.remove_at(i)
-		var m: Model = _models[f]
-		_models.erase(f)
-		if m.root != null:
-			if m.root.get_parent() != null:
-				m.root.get_parent().remove_child(m.root)
-			m.root.free()
+		_forget(f)
+
+
+## Lets go of every model not in files, and of any download or half-made model of another file.
+func keep_only(files: PackedStringArray) -> void:
+	for f: String in _order.duplicate():
+		if not files.has(f):
+			_forget(f)
+	for f: String in _fetching.keys():
+		if not files.has(f):
+			var req: HTTPRequest = _fetching[f]
+			_fetching.erase(f)
+			req.cancel_request()
+			_dropped.append(req)
+			cut_n += 1
+	for f: String in _bytes.keys():
+		if not files.has(f):
+			_bytes.erase(f)
+	if _job != null and not files.has(_job.file):
+		_drop_job()
+
+
+func _forget(f: String) -> void:
+	_order.erase(f)
+	var m: Model = _models.get(f, null)
+	_models.erase(f)
+	if m != null and m.root != null:
+		if m.root.get_parent() != null:
+			m.root.get_parent().remove_child(m.root)
+		m.root.free()
 
 
 func _process(_delta: float) -> void:

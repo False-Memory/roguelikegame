@@ -70,6 +70,49 @@ func test_every_master_has_its_model_and_weapon() -> void:
 	v.free()
 
 
+## The Ascent asks for every master in turn: only the latest two masters' models stay loaded (master_look.json
+## keep_models), and back in the lobby only the last one does.
+func test_only_the_latest_masters_stay_loaded() -> void:
+	var v: MasterView = MasterView.new()
+	v.make_loaders()
+	var fd: FightData = FightData.shared()
+	var keys: Array[String] = []
+	for spec: Dictionary in fd.masters:
+		var e: Foe = Foe.new()
+		e.spec = spec
+		var key: String = v.key_of(e)
+		if not keys.has(key):
+			keys.append(key)
+	eq(keys.size(), 6, "six masters to ask for")
+	var peak: int = 0
+	for i: int in keys.size():
+		v._want(keys[i])
+		for file: String in v.files_of(keys[i]):
+			if not v.bosses.has(file):
+				var m: HeroModels.Model = HeroModels.Model.new()
+				m.root = Node3D.new()
+				v.bosses._take(file, m, 0)
+		ok(v.ready(keys[i]), "%s is ready once its files have come" % keys[i])
+		peak = maxi(peak, v.bosses.count())
+		if i > 0:
+			var both: int = v.files_of(keys[i]).size() + v.files_of(keys[i - 1]).size()
+			ok(v.bosses.count() <= both, "after %s at most the files of two masters are kept (%d <= %d)"
+					% [keys[i], v.bosses.count(), both])
+			for file: String in v.files_of(keys[i - 1]):
+				ok(v.bosses.has(file), "the master before (%s) keeps %s" % [keys[i - 1], file])
+			if i > 1:
+				for file: String in v.files_of(keys[i - 2]):
+					if not v.files_of(keys[i]).has(file) and not v.files_of(keys[i - 1]).has(file):
+						ok(not v.bosses.has(file), "%s's %s is let go" % [keys[i - 2], file])
+	var all: int = 0
+	for k: String in keys:
+		all += v.files_of(k).size()
+	ok(peak < all, "never all six masters at once (%d of %d files)" % [peak, all])
+	v.release()
+	eq(v.bosses.count(), v.files_of(keys[keys.size() - 1]).size(), "back in the lobby only the last master stays")
+	v.free()
+
+
 ## Without its model (no loader: the tests' world) a master is a plain cylinder, and its effects still show.
 func test_a_master_without_its_model_is_drawn_plain() -> void:
 	var m: GameMain = _main()

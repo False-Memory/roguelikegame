@@ -192,8 +192,54 @@ func reset(f: Fight) -> void:
 
 
 func _want(key: String) -> void:
-	if key != "" and not _wanted.has(key):
-		_wanted.append(key)
+	if key == "":
+		return
+	_wanted.erase(key)
+	_wanted.append(key)
+	_prune(int(ViewData.num(_data, "keep_models", 2.0)))
+
+
+## Keeps the models of the masters on the field (and dying) and of the latest asked for, up to keep in all, and
+## lets the loader go of every other master's files (in the Ascent all six would otherwise stay, hundreds of MB).
+func _prune(keep: int) -> void:
+	var need: Array[String] = []
+	for id: int in _rigs:
+		var r: Rig = _rigs[id]
+		if r.boss and r.key != "" and not need.has(r.key):
+			need.append(r.key)
+	for r: Rig in _dying:
+		if r.boss and r.key != "" and not need.has(r.key):
+			need.append(r.key)
+	var i: int = _wanted.size() - 1
+	while i >= 0 and need.size() < keep:
+		if not need.has(_wanted[i]):
+			need.append(_wanted[i])
+		i -= 1
+	var kept: Array[String] = []
+	for k: String in _wanted:
+		if need.has(k):
+			kept.append(k)
+	_wanted = kept
+	if bosses == null:
+		return
+	var files: PackedStringArray = PackedStringArray()
+	for k: String in need:
+		files.append_array(files_of(k))
+	bosses.keep_only(files)
+
+
+## Back to the lobby: every figure gone, and only the last master's model kept (the next fight is likely on the
+## same stage); the rivals' loader keeps one model.
+func release() -> void:
+	for id: int in _rigs:
+		_free(_rigs[id] as Rig)
+	_rigs.clear()
+	for r: Rig in _dying:
+		_free(r)
+	_dying.clear()
+	_prune(1)
+	if heroes != null:
+		heroes.trim("", 1)
 
 
 ## The next file the masters wanted still lack is asked for (one at a time: the loader lets go of any other).
@@ -409,11 +455,15 @@ func _take_body(r: Rig) -> void:
 	var file: String = LobbyScene.hero_model(r.hero)
 	if file == "":
 		return
+	# Taken without asking when either loader has it; else asked of the rivals' loader only while it is idle or
+	# already on this file, so two rivals copying different heroes never cut off each other's download.
 	var src: HeroModels.Model = null
 	if lobby != null and lobby.has(file):
-		src = lobby.want(file, LobbyScene.hero_clip(r.hero))
+		src = lobby.model(file)
 	elif heroes != null:
-		src = heroes.want(file, LobbyScene.hero_clip(r.hero))
+		src = heroes.model(file)
+		if src == null and (heroes.loading() == 0 or heroes.busy(file)) and heroes.may_try(file):
+			src = heroes.want(file, LobbyScene.hero_clip(r.hero))
 	if src == null:
 		return
 	if r.figure == null:
@@ -642,7 +692,7 @@ func _draw(r: Rig) -> void:
 ## A master's body from its loaded files (r3BossClipLoad): null when a clip, its hand or its head is missing.
 func _build(r: Rig) -> Body:
 	var m: Dictionary = ViewData.part(ViewData.part(_data, "models"), r.key)
-	var src: HeroModels.Model = bosses.want(str(m.get("body", "")), "")
+	var src: HeroModels.Model = bosses.model(str(m.get("body", "")))
 	if src == null or src.root == null:
 		return null
 	var holder: Node3D = src.root.duplicate() as Node3D
@@ -681,7 +731,7 @@ func _build(r: Rig) -> Body:
 	_dress(holder, made)
 	for p: Variant in ViewData.list(m, "props"):
 		var spec: Dictionary = p
-		var ps: HeroModels.Model = bosses.want(str(spec.get("file", "")), "")
+		var ps: HeroModels.Model = bosses.model(str(spec.get("file", "")))
 		if ps == null or ps.root == null:
 			continue
 		var role: String = str(spec.get("role", ""))
