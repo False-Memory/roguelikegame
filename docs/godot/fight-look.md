@@ -19,11 +19,11 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 | Breakables | Jars, crates, stands per stage, squash and flash on a hit, debris on a break | Coloured cylinders | Same data-built models, flash and squash on a hit |
 | Scenery off the field | Chunks of bamboo, rocks, grass, emblems around the camera (`r3world.js`) | None | Later (not part of the fight's rules) |
 | Player hero | The hero's animated GLB (`assets/heroes/`), clips Idle, Steady Run, Dash, Attacking 1-4, Running Attack 1-4, Knocked Back, Victory, Defeat; turns smoothly to its way; halo ring in its colour, blob shadow, hurt flash, ward bubble, dash afterimages (`r3heroes.js`, `r3hero-clips.js`) | A capsule with a nose | The GLB from the lobby's loader with the same clips and turning; capsule while it loads or when missing; halo, shadow, flash, ward |
-| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | Plain balls | Later |
+| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | The browser game's own built shapes (`held_draw.gd`) | Done, except the GLB models and the awakened weapons' painted silk |
 | Foes | 7 kinds, each a baked vertex-animation model (`assets/enemies/<kind>-hi.ef` and `-lo.ef`: 14 files) drawn as one instanced draw per kind and detail level, a toon shader with a rim light and an ink outline; run cycle blended by speed, lean, bob, roll, hit squash, frost tint, spawn rise, a topple-and-sink death with an ink splash, blob shadows, stun stars, rider dust, elite purple and gold glow; the 30 nearest of a big crowd in the detailed model (`r3foes.js`) | Coloured cylinders | The same files and the same idea: one MultiMesh per kind and detail level, a shader that reads the baked poses from a texture; the motions, tints, deaths and shadows as JS |
 | Elites, rivals | Elites recoloured purple with a gold glow; a rival is the dark hero model | A gold-tinted cylinder; rivals a cylinder | Elite recolour and glow; rival as a dark capsule first, the hero model later |
 | Masters | Six rigged GLBs with props (`assets/bosses/`, manifest), clips Idle, Running, Charge Windup, Charge, Special Windup, Special Release, Defeat driven by the master's clocks; glow and wind-up tells (`r3bosses.js`, `r3boss-clips.js`) | A tall cylinder with a ring | The body GLB and its weapon in its hand, the same clip choice from the same clocks, fetched like the heroes; the cylinder while it loads |
-| Telegraphs | Native 3D telegraphs for storms, quake, casts, events (`r3tele.js`) | Flat rings and bars | Keep, improve later |
+| Telegraphs | Native 3D telegraphs for storms, quake, casts, events (`r3tele.js`) | The same shapes, one shader (`tele_draw.gd`) | Done (see below) |
 | Effects | Projectiles with modelled parts (`r3shots.js`), zones with shaders (`r3zones.js`), art effects with brush shaders (`r3artfx.js`, `r3artx0-4.js`), status marks (`r3status.js`), decals (`r3decals.js`), sparks and splashes (`r3fx.js`), bloom and grade (`r3post.js`), cinematic moments (`r3cine.js`) | Balls, discs, rings and flat shapes (`fight_fx.gd`, `effects.json`) | Glowing additive sprites for shots and sparks, status marks on foes, kill ink splashes; bloom where the web build holds 60 fps |
 
 ## Where the models come from
@@ -81,7 +81,7 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   colour, the ward's bubble and its pop, the motes of an awakened weapon, the blob shadow and the halo.
 - Lit by the stage's light in its own shader. Not yet: the model's normal maps and the shine of its metal parts
   (the browser game's standard material reflects; here metal is kept at a quarter of its light), the rival's
-  dark copy of the hero, the held weapons (flying swords, meteor hammers).
+  dark copy of the hero. The held weapons: see "The weapons around the hero" below.
 
 ### The foes
 
@@ -178,10 +178,126 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - Measured in the web build (`tests/godot/look-check.cjs`, the same run as above): the crowd test kept frame
   average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the view's own update 1.6 to 2.4 ms.
 
+### Sparks, kill splashes and bursts
+
+- `godot/view/world/art_draw.gd` (ArtDraw): the brush and light batches every ported effect draws with. Each band,
+  ring, wall, ribbon, brush cut or sprite is ONE copy in an instanced draw whose shader makes the shape from a few
+  numbers (GDScript is too slow to write the browser game's vertices each frame). Light added, colour over it, ink
+  over that, sprites (soft fan, glow, four-rayed spark), smoke, the sweep's brush cut (`r3vMakeCuts`' shader),
+  ink stains and spikes; every batch capped (`effects.json` "art_draw").
+- Hit sparks and kill splashes as `r3fx.js` r3xHitFx and r3xKillFx (`fight_fx.gd`, numbers in `effects.json`
+  "spark", "debris", "stain"): a glowing flash and four glowing sparks that fall and bounce on a hit; on a kill
+  eleven ink balls (22 for a master), six rising jade wisps, a puff of smoke, a flash and an ink stain, with a stain
+  now and then where an ink ball lands (96 stains kept, the oldest making room). From 120 foes alive
+  (`effects.json` "lite", until fewer than 100 are left) a hit throws two sparks and a kill six ink balls and three wisps, the counts of the
+  browser game's low-effects setting (`r3xLite`), so that a large crowd costs less.
+- Bursts (game.js burst: wards, revives, chests, the vortex and talisman, elite kills, union and awakening) as
+  `r3fx.js`' ring effect: a glowing ring widening, a pale ring inside it, a beam of light up from it and a flash.
+- Side by side with the browser game: `tests/out/style/fx-side-hits.png`, `fx-side-kills.png`, `fx-side-bursts.png`
+  (made by hand, not committed). The flashes are a little dimmer than the browser game's, which also lights the
+  ground and the foes around a flash with a point light (not ported: the Godot view's lit surfaces use their own
+  shaders).
+
+### The art looks of swings, sweeps, bolts and quakes
+
+- `godot/view/world/art_looks.gd` (ArtLooks): the 30 looks of `r3artfx.js` line for line (bell, chime, tribulation,
+  sweep, wheel, ribbon, aurora, stomp, collapse, after, peak, thrust, azure, crescent, split, bolt, heavens, chain,
+  leap, boom, bloomBurst, splash, meteor, pillarFall, pillar, eclipse, goldbell, cleave, roar, qinring), drawn on
+  the three layers of the browser game (light added, colour over it, ink over that; a light band or ribbon also
+  drawn as colour under it, `r3vDual`), with the brush cut's flecks and glint, bolts with forks, spikes with shaded
+  faces. 38 entries of `effects.json` name one with `"draw"` (variants pass the browser game's `tint` or `stun`);
+  their generic type stays as the fallback when the art batches are off. The spin of a sweep, wheel or crescent
+  and the roll of a quake or bolt come from the view's own generator.
+- A ribbon of more than two points is ONE copy: its points go up once a frame in a float texture (`effects.json`
+  "art_draw" "points") and the shader builds it. The texture is the smallest of a few sizes (1, 2, 4 ... rows of
+  1024 points) that holds the frame's points, so a frame with a few ribbons sends a few kilobytes instead of the
+  whole 256 KB; it grows at once and shrinks after two quiet seconds. Measured in the web build with 124 foes and 200 art looks at once
+  (the art looks' cap): the 3D view took 9.4 ms a frame (19.5 ms when every ribbon segment was a copy) and frames
+  stayed at 16.7 ms on average.
+- Side by side: `tests/out/style/fx-side-looks-1.png` to `-4.png` (12 looks of the table each, in a ring around the
+  hero; the Godot camera is nearer, so the outer ones are cut off). Not ported: `r3vFlash`'s point lights, and the
+  browser game's lower detail when its frame-time governor steps down (`r3vDetail`).
+
+### The lingering ground and the auras
+
+- `godot/view/world/zone_draw.gd` (ZoneDraw): `r3zones.js` ported. Every zone of a look named in `effects.json`
+  "zones" (wine, dragonfire and samadhi pools, vermilion embers, the pillar's scorch, ribbon petals, the sun sigil,
+  the brush's ink, heavy ink and burning ink) is a disc on the ground painted by one shader (the browser game's,
+  line for line: noise flames, the dragons chasing the pearl, the sun compass, the wet brush dab with its tick
+  ring), with 16 sprites over it made by a second shader drawn twice (flames, sparks, glows and bubbles added;
+  petals, fire seals and ink drops over the picture). The sun, fire and dragon signs are filled from the browser
+  game's own outlines into a small texture, so no font is needed.
+- A zone keeps its slot to its end (34 slots, "cap"); one that vanishes early fades out of it. What the view keeps
+  per slot (an ink dab's heading, whether it has struck yet, the petals' turn) it works out from what it sees: it
+  takes no random number from the fight and writes nothing to it (`test_zone_looks`).
+- The auras: the solar pillar's ring and its curtain of light, the Golden Bell Body (a bell of light over the hero
+  that flares when it strikes back) and Dancer's Rhythm (five petals circling the feet).
+- Measured in the web build: 108 foes, 30 zones and the three auras at once, frames 16.67 ms on average (the 3D view
+  1.8 ms). Side by side: `tests/out/style/fx-side-zones.png`.
+- Not ported: the bell's rune band (the game's font has two of its seven characters), and the looks the browser
+  game draws in its own layers (`parasol`, `loopfire`, `inksea`: still plain discs).
+
+### The warnings on the ground
+
+- `godot/view/world/tele_draw.gd` (TeleDraw): `r3tele.js` ported. One batch of flat shapes on the ground, each a
+  circle, a line, an arrow or a glow worked out in one shader (the browser game's signed distances, line for line:
+  flowing dashes, an arc drawn in, a shimmer, a soft halo and a white core). It draws the storms' danger circles
+  with the pip closing on the landing point, the quake's ring, every master's wind-up (the volley fan filling out,
+  the quake ring, the blink mark, the whirlpool and its arms, the frost cross with its flowing edges, the cavalry
+  lanes with their running arrows), the stage events' marks (the ambush arrows closing in, the stampede lanes with
+  their ink edges, the encircling marks and ring, the thief's and the rival's glints, the rival's dash lane, the
+  shrine's circle with its hold filling and the stone lantern rising out of the ground) and the desert gust's
+  streaks and blown sand (720 of them, moved by their shader only).
+- The falling storm shells as `r3fx.js` r3xStorms, by the stage's look: the fire mortar (an iron shell with a
+  glowing head), the water spout, the spinning ice crystal and the cluster of five war-arrows, each on its arc
+  with a trail and puffs of smoke behind it, a halo and a shadow below. Not ported: the embers they shed, which the
+  browser game throws with its own random numbers.
+- The whirlpool and the frost fissures, once they strike, as `r3fx.js` r3xWhirlFissure: rims and a spiral of three
+  arms, then the dashed fissure warnings and the zigzag cracks with crystal spikes.
+- The browser game passes no width to its filled circles (the storm's danger fill, the wind-ups' fills, the
+  thief's and the shrine's discs), so they come out the size of nothing there and only the rims show. The port does
+  the same; `effects.json` "tele" "fills": true draws them as they were meant.
+- True to size (`effects.json` "tele_true_size", true by default): the browser game draws some warnings smaller
+  than what hurts. With the switch on, the frost cross's lanes are as wide as they hit (`w` plus the shot's
+  `spoke_reach`, both sides), the second set of fissures shows as bands with flowing edges while it waits (and
+  both sets keep a faint band while they strike), the quake's wind-up fills out to where its ring stops (`max`
+  plus `band`) and the ring is drawn as wide as its band, and the rival's dash lane is as wide as his touch (his
+  radius plus the hero's). Every size is read from the fight's data or state. Off, the browser game's look comes
+  back (its own numbers in "tele" "js_look"). The rival's lane length (dash seconds times dash speed) and the
+  ambush arrows' ring (a share of the view's shorter side) are read from the fight in both cases.
+- Under a large crowd (FightFx's lite, see the sparks) the shells draw three trail steps and a smoke puff on every
+  other step instead of five and five, as the browser game's low setting does.
+- Off (`tele.on = false`), the plain rings and bars of before come back. The view takes no random number from the
+  fight and writes nothing to it (`test_tele_warnings`). Colours: `effects.json` "tele".
+- Measured in the web build: 104 foes on stage 6, a stampede, the cavalry wind-up, the hazards and the gust at once,
+  frames 16.89 ms on average (the 3D view 1.8 ms). Side by side: `tests/out/style/fx-side-hazards.png`,
+  `fx-side-casts.png`, `fx-side-events.png`, `fx-side-ambush.png`, `fx-side-shells.png`.
+
+### The weapons around the hero
+
+- `view/world/held_draw.gd` draws what `r3held.js` draws, from the hero's weapon state: the flying swords (jade, or
+  gold with the sovereign's three arcs once Spirit Swords awakens, and Myriad Swords' spirit swords), the meteor
+  hammers on their chains (iron, fiery with gold bands once awakened, and Iron Tempest's pale ones), the blade rings
+  (Storm of Knives awakened with its icy arcs and glints, Iron Tempest's six with its three wind arcs), the
+  Vermilion Bird with beating wings and three tail plumes, and the shadow clones (Shadow Clone, armoured once
+  awakened, and Eclipse). Each has its ink outline, shadow, glow and trail ribbon, as in the browser game (four
+  trailed swords or hammers at most, as there).
+- The shapes are the ones the browser game builds itself (`r3mSwordGeo`, `r3mKnifeGeo`, the spiked head, the hooded
+  clone, the bird), which it shows when the weapon models cannot load. Over http the browser game shows the four
+  modelled weapons of `assets/weapons/` instead; those are not in the Godot project yet.
+- Not ported: the painted silk, fire and wind of the awakened weapons (`r3mPennant`, `r3mSquall`, `r3mComet`,
+  `r3mMantle`: the gold swords' pennants, the knives' gusts, the fiery hammers' comet tails, the dark clones' wings),
+  and the chains starting from the model's hand (they start at the hero's chest, the browser game's fallback).
+- Off (`held.on = false`), nothing is drawn, as before. The view takes no random number from the fight and writes
+  nothing to it (`test_held_weapons`). Colours and sizes: `effects.json` "held".
+- Measured in the web build: stage 6, Spirit Swords, Meteor Hammer and Shadow Clone awakened, the awakened knives,
+  Iron Tempest, Myriad Swords, the Vermilion Bird and Eclipse at once, with the fight's foes: frames 8.70 ms on
+  average (the 3D view 2.8 ms). Side by side (browser game shown with its built shapes, `?weaponModels=classic`):
+  `tests/out/style/fx-side-held.png`, `fx-side-held2.png`.
+
 ### Not ported (the effects)
 
-- The zones' shaders (`r3zones.js`: the brush's ink pools, fire fields and the rest are still flat discs and rings),
-  the art effects of swings and sweeps beyond the shapes in `effects.json` (`r3artfx.js`, `r3artx0-4.js`), the
-  ground decals (`r3decals.js`), the storm and hazard models (`r3fx.js` mortars, whirlpools, fissures; the
-  telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather. Hit
-  sparks and kill splashes are still `fight_fx.gd`'s small balls (the browser game's are glowing sprites).
+- The art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
+  still use the generic shapes of `effects.json`), the
+  ground decals (`r3decals.js`), the awakened held weapons' painted silk and fire (`r3held.js`), the sky dome and
+  weather.
