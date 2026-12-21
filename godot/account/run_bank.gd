@@ -119,6 +119,7 @@ static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 	run["master_fell"] = f.master_fell
 	# For what is paid at the run's end beyond the bank (gear drops): the stage and Tribulation by number, and the kills
 	# by kind (grunts + elites + bosses = kills).
+	run["run_seconds"] = f.time()
 	run["stage_number"] = float(f.stage_index + 1)
 	run["tribulation"] = float(f.peril)
 	run["kills_grunts"] = float(f.kills - f.elites - f.boss_kills)
@@ -134,7 +135,7 @@ static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 		run["ascent_from"] = float(f.asc.from)
 		run["ascent_top"] = float(f.asc.cleared)
 		run["ascent_floors_cleared"] = float(f.asc.cleared - f.asc.from)
-		run["ascent_floors"] = f.asc.floors_summary()
+		run["ascent_floors"] = f.asc.floors_summary(f)
 	elif f.asc != null and f.asc.began:
 		run["sealed"] = f.asc.sealed.duplicate()
 		if f.asc.on:

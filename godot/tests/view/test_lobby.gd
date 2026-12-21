@@ -800,7 +800,12 @@ func test_vows_dialog_and_ascent_info() -> void:
 	l.close_dialog()
 	_press(l.find_button("登 Ascent ·"), "the Ascent chip")
 	eq(l.dialog_title.text, "The Ascent", "the Ascent's dialog")
-	ok(l.dialog_body.text.contains("none yet"), "no climb yet")
+	var look_b: Button = _extra_button(l, TestAccount.stage_name(0))
+	ok(look_b != null and look_b.text.contains("no climb yet"), "no climb yet")
+	var start_said: bool = false
+	for n: Node in l.dialog_extra.find_children("*", "Label", true, false):
+		start_said = start_said or (n as Label).text.begins_with("Start  ·  no checkpoint yet")
+	ok(start_said, "and no checkpoint yet")
 	_done(m)
 
 
@@ -1335,7 +1340,7 @@ func test_how_to_play() -> void:
 	var l: Lobby = m.menu
 	l.help()
 	eq(l.dialog_title.text, "How to play", "the ? button opens How to play")
-	eq(l.dialog_kicker.text, "SURVIVE 3:00 · DEFEAT THE MASTER", "with the run's length")
+	eq(l.dialog_kicker.text, "SURVIVE 5:00 · DEFEAT THE MASTER", "with the run's length")
 	for t: Variant in Lobby.HELP_TOPICS:
 		var a: Array = t
 		ok(l.dialog_body.text.contains(str(a[2])) and l.dialog_body.text.contains(str(a[3])), "topic " + str(a[2]))

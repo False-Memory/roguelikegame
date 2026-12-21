@@ -52,6 +52,8 @@ var pay: Array = []
 ## Per floor climbed this run, in order: {floor, guardian_down} (a floor is cleared when its guardians are down; the
 ## floor the run ended on, if it was begun and not cleared, is last with guardian_down false). Read by the summary.
 var floors_run: Array = []
+## When the current floor began (fight seconds); floor_seconds() is the time on it.
+var floor_at: float = 0.0
 ## The hero's Jade find and hero experience factor at the summit (the trial's reward is fixed there).
 var jade_find: float = 0.0
 var hero_xp_mul: float = 1.0
@@ -68,6 +70,16 @@ func _init(f: Fight) -> void:
 
 func _n(key: String) -> float:
 	return FightData.num(_g, key)
+
+
+## Seconds of a floor's wave before its guardian (the mode's own, longer one; the Ascent after a master: wave).
+func wave_secs() -> float:
+	return mode_wave(_g) if mode else _n("wave")
+
+
+## The Ascent mode's wave from the ascent rules (data/fight/ascent.json mode.wave), for the lobby too.
+static func mode_wave(g: Dictionary) -> float:
+	return FightData.num(g.get("mode", {}) as Dictionary, "wave")
 
 
 func _text(key: String) -> String:
@@ -88,12 +100,28 @@ func record() -> Dictionary:
 	return r
 
 
-## The climb's floors for the run's summary: those cleared, then the floor the run ended on if it was not cleared.
-func floors_summary() -> Array:
+## The climb's floors for the run's summary, {floor, guardian_down, seconds}: those cleared, then the floor the run
+## ended on if it was not cleared.
+func floors_summary(f: Fight) -> Array:
 	var out: Array = floors_run.duplicate(true)
 	if on and n > cleared:
-		out.append({"floor": float(n), "guardian_down": false})
+		out.append({"floor": float(n), "guardian_down": false, "seconds": floor_seconds(f)})
 	return out
+
+
+## Seconds on the current floor (0 before the first floor begins).
+func floor_seconds(f: Fight) -> float:
+	return f.time() - floor_at if on else 0.0
+
+
+## The Ascent mode's damage by time (ascent.json mode.time, the owner, 21 December 2026): a run that has lasted r minutes
+## and a floor that has lasted m minutes hurt by (1 + run_k x r) x (1 + floor_a x m + floor_b x m x m). A climb from
+## a checkpoint starts at r = 0, so its floors are milder than the same floors at the end of a long climb.
+func time_hurt(f: Fight) -> float:
+	var tm: Dictionary = (_g.get("mode", {}) as Dictionary).get("time", {})
+	var r: float = f.time() / 60.0
+	var m: float = floor_seconds(f) / 60.0
+	return (1.0 + FightData.num(tm, "run_k") * r) * (1.0 + FightData.num(tm, "floor_a") * m + FightData.num(tm, "floor_b") * m * m)
 
 
 ## How often a gift was taken this climb.
@@ -175,6 +203,8 @@ static func _free(f: Fight) -> bool:
 
 ## After the step's own work and the Vows' (the 'tick' listener).
 func tick(f: Fight, _now: float) -> void:
+	if mode:
+		f.hurt_time = time_hurt(f)
 	match phase:
 		"interlude":
 			t -= f.dt
@@ -186,7 +216,7 @@ func tick(f: Fight, _now: float) -> void:
 					_summit(f)
 		"wave":
 			t += f.dt
-			if t >= _n("wave"):
+			if t >= wave_secs():
 				_guardian(f)
 		"guardian":
 			if not guards.is_empty():
@@ -234,6 +264,7 @@ func _next_floor(f: Fight) -> void:
 		_tune[stat] = tn[stat]
 	phase = "wave"
 	t = 0.0
+	floor_at = f.time()
 	guards = []
 	echo = null
 	f.ev_slots = PackedFloat64Array([f.time() + _n("event_after")])
@@ -332,7 +363,7 @@ func _guardian(f: Fight) -> void:
 	# A guardian the foe cap could not place comes back on the next step.
 	if (g < 2 and guards.is_empty()) or (g == 2 and echo == null):
 		phase = "wave"
-		t = _n("retry_at")
+		t = FightData.num(_g.get("mode", {}) as Dictionary, "retry_at") if mode else _n("retry_at")
 
 
 func _floor_clear(f: Fight) -> void:
@@ -357,7 +388,7 @@ func _floor_clear(f: Fight) -> void:
 	if n % int(_n("page_every")) == 0:
 		f.loot.append({"type": "page"})
 	pay.append([float(n), bonus_j, bonus_f])
-	floors_run.append({"floor": float(n), "guardian_down": true})
+	floors_run.append({"floor": float(n), "guardian_down": true, "seconds": f.time() - floor_at})
 	StageEvents.announce(f, _text("cleared_text").replace("{n}", str(n)))
 
 

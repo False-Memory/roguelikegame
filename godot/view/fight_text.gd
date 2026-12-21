@@ -66,7 +66,7 @@ static func clock(f: Fight) -> Dictionary:
 			return {"timer": FightHud.clock_text(now), "wave": "FLOOR %d · ASCENT" % (a.n + 1), "progress": 0.0, "final": false}
 		if not a.on:
 			return {"timer": FightHud.clock_text(now), "wave": "MASTER DEFEATED", "progress": 1.0, "final": false}
-		var wave: float = FightData.num(f.data.ascent, "wave")
+		var wave: float = a.wave_secs()
 		match a.phase:
 			"wave":
 				return {"timer": FightHud.clock_text(maxf(0.0, wave - a.t)), "wave": "FLOOR %d · ASCENT" % a.n,

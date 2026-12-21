@@ -445,7 +445,8 @@ func test_a_climb_from_the_game() -> void:
 	eq(m.state, GameMain.State.RUNNING, "the climb runs")
 	ok(m.fight.asc.on and m.fight.asc.n == 1, "on its first floor")
 	eq(m.hud.wave_label.text, "FLOOR 1 · ASCENT", "the HUD's clock shows the floor")
-	var wave: float = FightData.num(m.fight.data.ascent, "wave")
+	var wave: float = m.fight.asc.wave_secs()
+	eq(wave, 60.0, "the mode's floor lasts a minute")
 	eq(m.hud.time_label.text, FightHud.clock_text(wave - m.fight.asc.t), "and the floor's time left")
 	ok(m.hud.chips_label.text.contains("◆ 0 · ★ 0"), "the purse chip, empty before a floor is cleared: " + m.hud.chips_label.text)
 	# A floor cleared (as the fight records it): the chip counts the purse as the bank would pay it.

@@ -93,9 +93,10 @@ func test_the_climb_begins_at_once_with_no_master_and_no_summit() -> void:
 	for c: Dictionary in f.heroes[0].choices:
 		ok(str(c.get("kind", "")) != "summit", "no summit is offered")
 	for i: int in 60 * 60:
+		f.heroes[0].hp = f.heroes[0].stats.get_stat("max")
 		f.step()
 		_answer(f)
-	ok(f.asc.phase == "guardian" or f.asc.phase == "cleared" or f.asc.phase == "rest", "the floor's guardian came: " + f.asc.phase)
+	ok(f.asc.cleared >= 1 or f.asc.phase == "guardian", "the floor's guardian came (phase %s, floors cleared %d)" % [f.asc.phase, f.asc.cleared])
 	eq(f.master_fell, false, "no trial master")
 
 
@@ -149,8 +150,16 @@ func test_the_bank_keeps_the_best_floor_and_the_purse() -> void:
 	eq(run["ascent_from"], 5.0, "the run began at the checkpoint 5")
 	eq(run["ascent_top"], 8.0, "and cleared up to floor 8")
 	eq(run["ascent_floors_cleared"], 3.0, "three floors cleared this run")
-	eq(JsJson.write(run["ascent_floors"]), JsJson.write([{"floor": 6.0, "guardian_down": true}, {"floor": 7.0, "guardian_down": true},
-		{"floor": 8.0, "guardian_down": true}, {"floor": 9.0, "guardian_down": false}]), "floor by floor: 6 to 8 cleared, 9 not")
+	var fl: Array = run["ascent_floors"]
+	var said: Array = []
+	var timed: bool = true
+	for v: Variant in fl:
+		var e: Dictionary = v
+		said.append([e["floor"], e["guardian_down"]])
+		timed = timed and AccountNum.f(e["seconds"]) >= 0.0
+	eq(JsJson.write(said), JsJson.write([[6.0, true], [7.0, true], [8.0, true], [9.0, false]]), "floor by floor: 6 to 8 cleared, 9 not")
+	ok(timed, "each with its seconds")
+	eq(run["run_seconds"], f.time(), "and the run's seconds")
 	eq(run["stage_number"], 2.0, "in stage 2's look")
 	eq(run["tribulation"], 0.0, "with no Tribulation")
 	eq(AccountNum.f(run["kills_grunts"]) + AccountNum.f(run["kills_elites"]) + AccountNum.f(run["kills_bosses"]), run["kills"],
@@ -186,3 +195,54 @@ func test_a_master_no_longer_opens_the_climb() -> void:
 	f.ascent_rules(AccountNum.truthy(a["open"]), 3.0, 0.0, false, false)
 	ok(not f.asc.open, "the Ascent is not offered when a stage's master falls")
 	ok(not f.asc.gate(f, null), "the master's fall ends the run as before")
+
+
+func test_getting_hit_grows_more_lethal_with_time() -> void:
+	var f: Fight = Fight.new(9, 0, 0, [["max", "=", 1000000000.0]])
+	f.ascent_rules(true, 3.0, 0.0, false, false)
+	f.ascent_mode(0)
+	eq(f.hurt_time, 1.0, "no time yet")
+	for i: int in 60 * 4:
+		f.step()
+		_answer(f)
+	ok(f.asc.on and f.asc.n == 1, "on floor 1")
+	ok(f.hurt_time > 1.0 and f.hurt_time < 1.02, "a few seconds in: barely more (got %s)" % f.hurt_time)
+	# The formula at fixed times: floor minutes m, run minutes r.
+	var tm: Dictionary = (f.data.ascent["mode"] as Dictionary)["time"]
+	var want: Array = [[1.0, 1.0, 1.05 * 1.22], [5.0, 5.0, 1.25 * 2.5], [10.0, 10.0, 1.5 * 5.0], [15.0, 15.0, 1.75 * 8.5]]
+	for w: Variant in want:
+		var row: Array = w
+		var r: float = row[0]
+		var m: float = row[1]
+		var x: float = row[2]
+		var got: float = (1.0 + FightData.num(tm, "run_k") * r) * (1.0 + FightData.num(tm, "floor_a") * m + FightData.num(tm, "floor_b") * m * m)
+		ok(absf(got - x) < 1e-9, "%d minutes on one floor: hits x%s" % [roundi(m), x])
+	# The factor reaches the hero's hits: the same hit hurts more once the climb has lasted.
+	var h: FightHero = f.heroes[0]
+	h.inv = 0.0
+	h.ward = false
+	f.hurt_time = 1.0
+	var before: float = h.hp
+	f.hurt(h, 100.0, "test")
+	var base: float = before - h.hp
+	h.inv = 0.0
+	h.ward = false
+	f.hurt_time = 2.5
+	before = h.hp
+	f.hurt(h, 100.0, "test")
+	ok(absf((before - h.hp) - JsNum.math_round(base * 2.5)) <= 1.0, "x2.5 time: the hit hurts 2.5 times as much (%s, then %s)" % [base, before - h.hp])
+	# A checkpoint start begins at minute 0: its floor is milder than the same floor late in a long climb.
+	var g: Fight = Fight.new(9, 0, 0, [["max", "=", 1000000000.0]])
+	g.ascent_rules(true, 3.0, 0.0, false, false)
+	g.ascent_mode(10)
+	for i: int in 60 * 4:
+		g.step()
+		_answer(g)
+	var late: Fight = Fight.new(9, 0, 0, [["max", "=", 1000000000.0]])
+	late.ascent_rules(true, 3.0, 0.0, false, false)
+	late.ascent_mode(10)
+	late.steps = 60 * 60 * 12
+	late.asc.floor_at = late.time()
+	ok(g.asc.time_hurt(g) < late.asc.time_hurt(late), "floor 11 from the checkpoint (x%s) is milder than after a 12-minute climb (x%s)"
+			% [g.asc.time_hurt(g), late.asc.time_hurt(late)])
+	eq(Fight.new(9, 0, 0).hurt_time, 1.0, "a stage's fight has no time factor")

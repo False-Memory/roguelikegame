@@ -55,7 +55,7 @@ static func open(l: Lobby) -> void:
 	var s: int = l.asc_look
 	var text: String
 	if any:
-		var wave: int = roundi(FightData.num(FightData.shared().ascent, "wave"))
+		var wave: int = roundi(FightAscent.mode_wave(FightData.shared().ascent))
 		text = "Endless floors in a stage's look: a %d s wave, then a guardian; foes grow stronger every floor. No Tribulation." % wave
 		text += "\nEach floor cleared fills a purse: descend at a rest to keep it all, fall and keep part. Items, shards and stones are always kept."
 		text += "\nA checkpoint every %d floors: clear floor %d in a look and later climbs there may start on floor %d." % [AscentMode.every(), AscentMode.every(), AscentMode.every() + 1]
