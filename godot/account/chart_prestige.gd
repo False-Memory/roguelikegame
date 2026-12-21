@@ -5,8 +5,8 @@ extends RefCounted
 ## chart.json "prestige", written by tools/chart/make_chart.cjs), the same points every layer: the stats in a point's
 ## "stats" are given again by every layer, those in its "fade" halve each layer (floored to tenths, so they add up to
 ## at most twice the first layer's). Prices are worked out here: a layer's point of tier t costs first x growth^t
-## (two significant figures), layer 1's first is start x the branch's dearest point, layer N + 1's is next x layer N's
-## dearest. Wind has no layers.
+## (two significant figures), layer 1's first is start x the branch's dearest point, layer N + 1's is step x layer N's
+## first (two significant figures again; the owner asked for a gentler rise, 21 December 2026). Wind has no layers.
 ## The save holds one optional field, "prestige": {branch id: {"done": layers completed, "cur": [the points of the
 ## layer under way, in the order bought]}}; an account without it has none (no version step). Reads a clean account
 ## and changes nothing; tests/godot/ref/account_ref.cjs is its JavaScript twin.
@@ -92,16 +92,9 @@ static func first(bid: String, layer: int) -> float:
 		_firsts[bid] = [nice(_cost_rule("start") * dear)]
 	var list: Array = _firsts[bid]
 	while list.size() < layer:
-		var top: float = list[list.size() - 1]
-		list.append(nice(_cost_rule("next") * cost_of(top, _top_tier(bid))))
+		var last: float = list[list.size() - 1]
+		list.append(nice(_cost_rule("step") * last))
 	return list[layer - 1]
-
-
-static func _top_tier(bid: String) -> int:
-	var t: int = 0
-	for p: Variant in points(bid):
-		t = maxi(t, int(AccountContent.num(p as Dictionary, "tier")))
-	return t
 
 
 ## first x growth^tier, two significant figures (the power by repeated multiplication).
@@ -126,8 +119,9 @@ static func layer_cost(bid: String, layer: int) -> float:
 	return sum
 
 
-## The most layers a branch counts: every layer up to it, and the base chart, cost no more than the safe integer
-## together, so Jade sums stay exact.
+## The most layers a branch counts: its layers up to it cost no more than an equal share (one for each branch with
+## layers) of what the safe integer leaves over the whole base chart, so that the base chart and every branch's
+## layers together, the Jade spent and refunded, stay exact.
 static func max_layers(bid: String) -> int:
 	if branch(bid).is_empty():
 		return 0
@@ -135,11 +129,12 @@ static func max_layers(bid: String) -> int:
 		var base: float = 0.0
 		for id: Variant in AccountContent.shared().chart_nodes:
 			base += AccountContent.num(AccountContent.shared().chart_nodes[id] as Dictionary, "cost")
-		var sum: float = base
+		var limit: float = (float(AccountNum.SAFE_MAX_INT) - base) / float(ids().size())
+		var sum: float = 0.0
 		var n: int = 0
 		while n < LAYER_GUARD:
 			sum += layer_cost(bid, n + 1)
-			if not (sum <= float(AccountNum.SAFE_MAX_INT)):
+			if not (sum <= limit):
 				break
 			n += 1
 		_max[bid] = n

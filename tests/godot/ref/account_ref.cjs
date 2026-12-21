@@ -153,21 +153,20 @@ function portPrestige(ctx, run) {
    const pts=bid=>(br(bid)||{points:[]}).points
    const pt=(bid,pid)=>pts(bid).find(p=>p.id===pid)||null
    const nice=x=>{if(!Number.isFinite(x))return Infinity;let p=1;while(x/p>=100)p*=10;return Math.round(x/p)*p}
-   const topTier=bid=>pts(bid).reduce((t,p)=>Math.max(t,p.tier),0)
    const costOf=(f,tier)=>{let x=f;for(let i=0;i<tier;i++)x*=P.cost.growth;return nice(x)}
    function first(bid,layer){
     if(layer<1||!br(bid))return Infinity
     if(!firsts[bid]){const b=bindex(bid);let dear=0;for(const n of treeNodes)if(n.branch===b)dear=Math.max(dear,n.cost);firsts[bid]=[nice(P.cost.start*dear)]}
     const list=firsts[bid]
-    while(list.length<layer)list.push(nice(P.cost.next*costOf(list[list.length-1],topTier(bid))))
+    while(list.length<layer)list.push(nice(P.cost.step*list[list.length-1]))
     return list[layer-1]
    }
    const cost=(bid,layer,pid)=>costOf(first(bid,layer),pt(bid,pid).tier)
    const layerCost=(bid,layer)=>{let s=0;const f=first(bid,layer);for(const p of pts(bid))s+=costOf(f,p.tier);return s}
    function maxLayers(bid){
     if(!br(bid))return 0
-    if(!(bid in maxes)){let sum=0;for(const n of treeNodes)sum+=n.cost;let n=0
-     while(n<1000){sum+=layerCost(bid,n+1);if(!(sum<=Number.MAX_SAFE_INTEGER))break;n++}
+    if(!(bid in maxes)){let base=0;for(const n of treeNodes)base+=n.cost;const limit=(Number.MAX_SAFE_INTEGER-base)/ids.length;let sum=0,n=0
+     while(n<1000){sum+=layerCost(bid,n+1);if(!(sum<=limit))break;n++}
      maxes[bid]=n}
     return maxes[bid]
    }

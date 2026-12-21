@@ -2,8 +2,8 @@ extends PortTest
 ## The Meridian Chart's prestige layers (account/chart_prestige.gd, data/account/chart.json "prestige"): the data
 ## (each layer a small tree of its own, linked both ways, every point reachable from its gate, no two points on each
 ## other, a layer giving its share of the branch's own totals, only the stats that may grow), the prices (the first
-## point half the branch's dearest, x1.8 a tier, the next layer from half the last one's dearest, never past the safe
-## integer), the named action (buy, refuse, a full layer opening the next, the chart's reset refunding every layer),
+## point half the branch's dearest, x1.8 a tier, each layer's first x1.8 the last one's, every price whole, every
+## branch's layers together never past the safe integer), the named action (buy, refuse, a full layer opening the next, the chart's reset refunding every layer),
 ## the save (the one optional field through the cleaner and the file store, bad values cleaned) and the built hero
 ## (layers adding up, Armor, Sealed Meridians switching them off). The JavaScript twin is compared in test_account
 ## and the bank suite.
@@ -167,23 +167,37 @@ func test_c_prices() -> void:
 		tiers.append(ChartPrestige.cost_of(15000.0, t))
 	eq(tiers, [15000.0, 27000.0, 49000.0, 87000.0], "x1.8 a tier, two significant figures")
 	eq(ChartPrestige.layer_cost("blade", 1), 514000.0, "Blade's first layer in all")
-	eq(ChartPrestige.first("blade", 2), 44000.0, "the second layer starts at half the first one's dearest (87000)")
-	eq(ChartPrestige.layer_cost("blade", 2), 1496000.0, "Blade's second layer in all")
+	eq(ChartPrestige.first("blade", 2), 27000.0, "the second layer starts at 1.8 times the first one's first point")
+	eq(ChartPrestige.layer_cost("blade", 2), 927000.0, "Blade's second layer in all")
+	eq(ChartPrestige.first("blade", 3), 49000.0, "the third at 1.8 times the second's (48600, two figures)")
+	eq(ChartPrestige.first("body", 5), 150000.0, "Body's fifth")
+	eq(ChartPrestige.layer_cost("blade", 10), 105900000.0, "Blade's tenth layer in all")
 	eq(ChartPrestige.first("wind", 1), INF, "Wind: no price")
+	var base: float = 0.0
+	for id: Variant in _c().chart_nodes:
+		base += AccountContent.num(_c().chart_nodes[id] as Dictionary, "cost")
+	var all: float = base
 	for bid: String in ChartPrestige.ids():
 		var top: int = ChartPrestige.max_layers(bid)
-		ok(top >= 20, bid + ": at least 20 layers counted (" + str(top) + ")")
+		eq(top, 37, bid + ": 37 layers counted")
 		var rising: bool = true
+		var whole: bool = true
 		var sum: float = 0.0
-		for id: Variant in _c().chart_nodes:
-			sum += AccountContent.num(_c().chart_nodes[id] as Dictionary, "cost")
 		for l: int in range(1, top + 1):
 			sum += ChartPrestige.layer_cost(bid, l)
 			if l > 1 and not (ChartPrestige.layer_cost(bid, l) > ChartPrestige.layer_cost(bid, l - 1)):
 				rising = false
+			for p: Variant in ChartPrestige.points(bid):
+				var c: float = ChartPrestige.cost(bid, l, str((p as Dictionary)["id"]))
+				if c != floorf(c):
+					whole = false
 		ok(rising, bid + ": every layer costs more than the last")
-		ok(sum <= float(AccountNum.SAFE_MAX_INT), bid + ": the base chart and every layer counted stay a safe integer")
-		ok(sum + ChartPrestige.layer_cost(bid, top + 1) > float(AccountNum.SAFE_MAX_INT), bid + ": one more would not")
+		ok(whole, bid + ": every price a whole number")
+		var share: float = (float(AccountNum.SAFE_MAX_INT) - base) / float(ChartPrestige.ids().size())
+		ok(sum <= share, bid + ": its layers stay within its share of the safe integer")
+		ok(sum + ChartPrestige.layer_cost(bid, top + 1) > share, bid + ": one more would not")
+		all += sum
+	ok(all <= float(AccountNum.SAFE_MAX_INT), "the base chart and every branch's every layer together stay a safe integer")
 
 
 func test_d_buy_complete_and_reset() -> void:
@@ -227,14 +241,14 @@ func test_d_buy_complete_and_reset() -> void:
 	eq(AccountNum.f(acc["jade"]), jade0 - 514000.0, "the layer cost 514000 in all")
 	eq(ChartPrestige.state(acc, "blade", "blade_p1"), "open", "layer 2's gate opens")
 	r = AccountActions.prestige_buy(acc, ctx, "blade", "blade_p1")
-	eq(AccountNum.f(r.account["jade"]), jade0 - 514000.0 - 44000.0, "at layer 2's price")
+	eq(AccountNum.f(r.account["jade"]), jade0 - 514000.0 - 27000.0, "at layer 2's price")
 	acc = r.account
 	r = AccountActions.prestige_buy(acc, ctx, "body", "body_p1")
 	acc = r.account
-	eq(MeridianChart.spent(acc), spent0 + 514000.0 + 44000.0 + 14000.0, "the chart's Jade spent counts every layer")
+	eq(MeridianChart.spent(acc), spent0 + 514000.0 + 27000.0 + 14000.0, "the chart's Jade spent counts every layer")
 	r = AccountActions.tree_respec(acc, ctx)
 	ok(r.ok, "the chart's reset")
-	eq(r.value, spent0 + 572000.0, "refunds the base points and every layer")
+	eq(r.value, spent0 + 555000.0, "refunds the base points and every layer")
 	eq(AccountNum.f(r.account["jade"]), jade0 + spent0, "to the Jade")
 	ok(not r.account.has(ChartPrestige.KEY), "and the layers close with the base points")
 	# The last layer counted: nothing more to buy.
