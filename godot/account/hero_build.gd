@@ -17,7 +17,7 @@ const FIGHT_STATS: Dictionary = {"max": "max", "speed": "speed", "armor": "armor
 	"pickup": "pickup", "xpMul": "xp_mul", "luck": "luck", "wardCd": "ward_cd", "weaponSlots": "weapon_slots",
 	"passiveSlots": "passive_slots", "inscriptionSlots": "inscription_slots", "rerolls": "rerolls",
 	"banishes": "banishes", "sigStart": "sig_start", "startLevel": "start_level", "enemyHp": "enemy_hp",
-	"jadeFind": "jade_find", "heroXpMul": "hero_xp_mul"}
+	"jadeFind": "jade_find", "heroXpMul": "hero_xp_mul", "armorFlat": "armor_flat"}
 
 
 static func _b(key: String) -> float:
@@ -141,6 +141,10 @@ static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedString
 		for id: Variant in sw:
 			start_with.append(str(id))
 		p["startWith"] = start_with
+	# Armor (the chart's prestige layers): only on a hero who has some, last, so every other hero is built as before.
+	var flat: float = _bonus(gear, tree, "armorFlat")
+	if flat > 0.0:
+		p["armorFlat"] = flat
 	return p
 
 
@@ -193,7 +197,12 @@ static func power(p: Dictionary) -> float:
 	var offence: float = _n(p, "damage") * _n(p, "dmgMul") * crit * _n(p, "haste") * volley * sqrt(_n(p, "area")) \
 			* arsenal / _n(p, "enemyHp")
 	var ward: float = _n(p, "wardCd")
-	var toughness: float = _n(p, "max") * (1.0 + _n(w, "lives") * _n(p, "lives")) \
+	# Armor counts as more health: max / (1 - its share of a hit of armor_flat_hit, as the fight takes it).
+	var mx: float = _n(p, "max")
+	var flat: float = _n(p, "armorFlat")
+	if flat > 0.0:
+		mx = mx / (1.0 - JsNum.math_min(_n(w, "armor_flat_cap"), flat / (flat + _n(w, "armor_flat_k") * _n(w, "armor_flat_hit"))))
+	var toughness: float = mx * (1.0 + _n(w, "lives") * _n(p, "lives")) \
 			/ (1.0 - JsNum.math_min(_n(w, "armor_cap"), _n(p, "armor")) / AccountContent.num(b, "pct")) \
 			+ _n(p, "regen") * _n(w, "regen") + (_n(w, "ward") / ward if AccountNum.truthy(ward) else 0.0)
 	var mobility: float = _n(p, "speed") * _n(w, "speed") + _n(w, "charge") * (_n(p, "dashCharges") - 1.0)

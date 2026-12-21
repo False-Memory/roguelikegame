@@ -49,6 +49,8 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 			return AccountActions.tree_buy(acc, ctx, str(arg))
 		"tree_respec":
 			return AccountActions.tree_respec(acc, ctx)
+		"prestige_buy":
+			return AccountActions.prestige_buy(acc, ctx, str(arg), str(s[2]))
 		"daily":
 			return AccountActions.daily_rollover(acc, ctx)
 		"claim_bounty":

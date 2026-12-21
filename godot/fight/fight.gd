@@ -563,7 +563,12 @@ func hurt(h: FightHero, n: float, source: String = "") -> void:
 		ArmsHero4.ward(self, h)
 		return
 	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
-	var amount: float = maxf(1.0, JsNum.math_round(n * world.get_stat("hurt") * (1.0 - armor / 100.0)))
+	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
+	# Armor (armor_flat, from the chart's prestige layers) after damage reduction; 0 for every hero by default.
+	var flat: float = h.stats.get_stat("armor_flat")
+	if flat > 0.0:
+		raw *= 1.0 - armor_cut(raw, flat, 0.0)
+	var amount: float = maxf(1.0, JsNum.math_round(raw))
 	h.hp = maxf(0.0, h.hp - amount)
 	h.inv = data.rule("hurt_inv")
 	h.hit_inv = time() + h.inv
@@ -580,6 +585,17 @@ func hurt(h: FightHero, n: float, source: String = "") -> void:
 			# Measured to the foe's edge, as foesWithin does in the JavaScript game.
 			if not e.dead and sqrt(_d2(e.x, e.y, h.x, h.y)) - e.r <= reach:
 				deal(e, hit_n, "revive", hi)
+
+
+## Armor's share of a hit (the owner, 21 December 2026): the attacker's penetration pen (a share, at most pen_cap;
+## 0 for every foe today) first takes that share of the armor away, then the armor left takes
+## armor / (armor + armor_flat_k x hit) off the hit, never more than armor_flat_cap. A larger hit is cut less, so
+## armor keeps meaning something as foes hit harder, and at least half of every hit always lands.
+func armor_cut(hit: float, armor: float, pen: float) -> float:
+	var a: float = armor * (1.0 - clampf(pen, 0.0, data.rule("pen_cap")))
+	if not (a > 0.0) or not (hit > 0.0):
+		return 0.0
+	return minf(data.rule("armor_flat_cap"), a / (a + data.rule("armor_flat_k") * hit))
 
 
 ## Hero damage a second over the last dps_secs seconds (the master's health is raised to match it).
