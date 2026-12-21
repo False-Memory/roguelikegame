@@ -714,6 +714,15 @@
   },
   "armorFlat": {
    "name": "Armor"
+  },
+  "armorPen": {
+   "name": "Armor penetration",
+   "pct": true,
+   "roll": 3,
+   "cap": 25,
+   "slots": [
+    "charm"
+   ]
   }
  },
  "slots": [
@@ -3333,7 +3342,8 @@
     "bell"
    ],
    "dash_min": 0.4,
-   "turtle_ward": 10
+   "turtle_ward": 10,
+   "armor_pen_max": 50
   },
   "power": {
    "crit_cap": 0.75,

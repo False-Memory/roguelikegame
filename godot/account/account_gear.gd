@@ -40,7 +40,17 @@ static func plus_affix(plus: float) -> float:
 	return _plus(ab, plus)
 
 
-## meta.js itemStats: the item's stat values, main stat first, then its affixes in order.
+## Whether a gear stat may be on an item of slot slot_id: a stat with a "slots" list (armor penetration: the charm,
+## the one attack-stat slot) only on those, every other stat on any (account.json stats).
+static func rolls_on(stat: Dictionary, slot_id: String) -> bool:
+	if not stat.has("slots"):
+		return true
+	var on: Array = stat["slots"]
+	return on.has(slot_id)
+
+
+## meta.js itemStats: the item's stat values, main stat first, then its affixes in order. A stat with a "cap" stops
+## there (armor penetration: 25% an item).
 static func item_stats(it: Dictionary) -> Dictionary:
 	var c: AccountContent = _c()
 	var out: Dictionary = {}
@@ -58,6 +68,10 @@ static func item_stats(it: Dictionary) -> Dictionary:
 		var stat: Dictionary = c.stats[k]
 		var add: float = AccountContent.num(stat, "roll") * m * AccountNum.f(a[1]) * plus_affix(plus)
 		out[k] = AccountNum.or0(out.get(k, null)) + add
+	for k: Variant in out:
+		var cs: Dictionary = c.stats[k]
+		if cs.has("cap"):
+			out[k] = JsNum.math_min(AccountContent.num(cs, "cap"), AccountNum.f(out[k]))
 	return out
 
 
