@@ -178,10 +178,27 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - Measured in the web build (`tests/godot/look-check.cjs`, the same run as above): the crowd test kept frame
   average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the view's own update 1.6 to 2.4 ms.
 
+### Sparks, kill splashes and bursts
+
+- `godot/view/world/art_draw.gd` (ArtDraw): the brush and light batches every ported effect draws with. Each band,
+  ring, wall, ribbon, brush cut or sprite is ONE copy in an instanced draw whose shader makes the shape from a few
+  numbers (GDScript is too slow to write the browser game's vertices each frame). Light added, colour over it, ink
+  over that, sprites (soft fan, glow, four-rayed spark), smoke, the sweep's brush cut (`r3vMakeCuts`' shader),
+  ink stains and spikes; every batch capped (`effects.json` "art_draw").
+- Hit sparks and kill splashes as `r3fx.js` r3xHitFx and r3xKillFx (`fight_fx.gd`, numbers in `effects.json`
+  "spark", "debris", "stain"): a glowing flash and four glowing sparks that fall and bounce on a hit; on a kill
+  eleven ink balls (22 for a master), six rising jade wisps, a puff of smoke, a flash and an ink stain, with a stain
+  now and then where an ink ball lands (96 stains kept, the oldest making room).
+- Bursts (game.js burst: wards, revives, chests, the vortex and talisman, elite kills, union and awakening) as
+  `r3fx.js`' ring effect: a glowing ring widening, a pale ring inside it, a beam of light up from it and a flash.
+- Side by side with the browser game: `tests/out/style/fx-side-hits.png`, `fx-side-kills.png`, `fx-side-bursts.png`
+  (made by hand, not committed). The flashes are a little dimmer than the browser game's, which also lights the
+  ground and the foes around a flash with a point light (not ported: the Godot view's lit surfaces use their own
+  shaders).
+
 ### Not ported (the effects)
 
 - The zones' shaders (`r3zones.js`: the brush's ink pools, fire fields and the rest are still flat discs and rings),
   the art effects of swings and sweeps beyond the shapes in `effects.json` (`r3artfx.js`, `r3artx0-4.js`), the
   ground decals (`r3decals.js`), the storm and hazard models (`r3fx.js` mortars, whirlpools, fissures; the
-  telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather. Hit
-  sparks and kill splashes are still `fight_fx.gd`'s small balls (the browser game's are glowing sprites).
+  telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.

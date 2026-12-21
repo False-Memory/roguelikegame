@@ -58,6 +58,8 @@ var cap_debris: int = 12
 var cap_particles: int = 520
 ## When false (the fight paused or choosing) nothing ages and no shake decays.
 var running: bool = true
+## When true nothing ages either (the look check's pictures of the effects hold them still).
+var hold: bool = false
 ## When false the feedback takes no events and draws nothing (tests compare the fight with and without it).
 var on: bool = true
 ## The field-of-view punch on big hits (r3cine.js), off when the player's camera moments are off.
@@ -93,11 +95,21 @@ var _tx_col: PackedColorArray = PackedColorArray()
 var _tx_num: PackedByteArray = PackedByteArray()
 var _tx_crit: PackedByteArray = PackedByteArray()
 
-## Sparks and debris (n_parts in use).
+## Sparks and debris (n_parts in use): r3fx.js's particles, each x, y, z, its speed, age, life, size, gravity and
+## type (P_HALO a glow that shrinks and fades, P_INK an ink ball that may stain the ground where it lands, P_WISP a
+## rising glow, P_SMOKE a puff that widens).
 var n_parts: int = 0
 var _p: PackedFloat32Array = PackedFloat32Array()
 var _p_col: PackedColorArray = PackedColorArray()
-const PF: int = 9
+const PF: int = 11
+enum { P_HALO, P_INK, P_WISP, P_SMOKE }
+
+## Ink stains on the ground (r3fx.js decals, n_decals in use, the oldest recycled at the cap): x, z, size, how far
+## it has spread (0 to 1), life left and its turn.
+var n_decals: int = 0
+var cap_decals: int = 96
+var _dc: PackedFloat32Array = PackedFloat32Array()
+const DF: int = 6
 
 ## The shake (run.shake: seconds-long amount that decays by the fight's time) and the punch.
 var shake: float = 0.0
@@ -120,6 +132,7 @@ var _num_col: Color
 var _crit_col: Color
 var _outline: Color
 var _bar_bg: Color = Color(0.02, 0.06, 0.07, 0.8)
+var _pale: Color = Color.html("#fffacc")
 ## The characters drawn once at every size during the warm-up behind the lobby (warm); empty: none.
 var _warm: String = ""
 var _ev: Dictionary = {}
@@ -180,6 +193,7 @@ func _init(w: WorldView = null) -> void:
 	cap_sparks = int(_num(caps, "sparks_per_frame", 22.0))
 	cap_debris = int(_num(caps, "debris_per_frame", 12.0))
 	cap_particles = int(_num(caps, "particles", 520.0))
+	cap_decals = int(_num(caps, "decals", 96.0))
 	var all_looks: Dictionary = _sec("looks")
 	for id: String in all_looks:
 		var d: Dictionary = all_looks[id]
@@ -220,6 +234,7 @@ func _init(w: WorldView = null) -> void:
 	_tx_crit.resize(cap_important)
 	_p.resize(cap_particles * PF)
 	_p_col.resize(cap_particles)
+	_dc.resize(cap_decals * DF)
 
 
 ## A look from its table entry (a type the view does not know draws as a ring).
@@ -250,6 +265,7 @@ func begin_fight(f: Fight) -> void:
 	n_bursts = 0
 	n_text = 0
 	n_parts = 0
+	n_decals = 0
 	shake = 0.0
 	kick = 0.0
 	shake_x = 0.0
@@ -295,7 +311,7 @@ func take(f: Fight, evs: Array[Dictionary]) -> void:
 					_number(e, _fv(ev["amount"]), _crit_next(evs, i, e))
 				if sparks < cap_sparks:
 					sparks += 1
-					_sparks(e, world.source_color(f, str(ev["source"])) if world != null else Color.WHITE)
+					_sparks(e)
 			"kill":
 				var e: Foe = ev["foe"]
 				if e == null:
@@ -522,33 +538,69 @@ func _ter_shatter(f: Fight, id: int) -> void:
 			return
 
 
-# r3fx.js hit sparks: a few bright chips thrown up from the struck foe.
-func _sparks(e: Foe, col: Color) -> void:
+# r3fx.js r3xHitFx: a short flash on the struck foe and a few sparks thrown up from it that fall back.
+func _sparks(e: Foe) -> void:
 	var d: Dictionary = _sec("spark")
-	var n: int = int(_num(d, "n", 4.0))
-	var sp: float = _num(d, "speed", 160.0)
-	for j: int in n:
+	var hy: float = maxf(_num(d, "height_min", 10.0), e.r * _num(d, "height_k", 1.1))
+	_part(P_HALO, e.x, hy, e.y, 0.0, 0.0, 0.0, _num(d, "flash_life", 0.12),
+			e.r * _num(d, "flash_k", 2.2) + _num(d, "flash_add", 18.0), Color.html(str(d.get("flash_color", "#fff4cf"))), 0.0)
+	var col: Color = _col(d)
+	var g: float = _num(d, "gravity", 520.0)
+	var sp: float = _num(d, "speed", 110.0)
+	var sp_r: float = _num(d, "speed_rand", 170.0)
+	var up: float = _num(d, "up", 60.0)
+	var up_r: float = _num(d, "up_rand", 130.0)
+	var life: float = _num(d, "life", 0.28)
+	var life_r: float = _num(d, "life_rand", 0.16)
+	var size: float = _num(d, "size", 5.0)
+	var size_r: float = _num(d, "size_rand", 3.0)
+	for j: int in int(_num(d, "n", 4.0)):
 		var a: float = _rand() * TAU
-		var v: float = sp * (0.5 + _rand())
-		_part(e.x, e.r * 1.4, e.y, cos(a) * v, 80.0 + _rand() * 140.0, sin(a) * v, _num(d, "life", 0.25), _num(d, "size", 3.0),
-			col.lerp(Color.WHITE, 0.5))
+		var v: float = sp + _rand() * sp_r
+		_part(P_HALO, e.x, hy, e.y, cos(a) * v, up + _rand() * up_r, sin(a) * v, life + _rand() * life_r,
+				size + _rand() * size_r, col, g)
 
 
-# r3fx.js kill splash: ink thrown out and falling.
+# r3fx.js r3xKillFx: ink thrown out that falls and stains the ground, jade wisps rising, a puff of smoke, a flash
+# and an ink stain where the foe stood (twice the ink and a wider stain for a master).
 func _debris(e: Foe) -> void:
 	var d: Dictionary = _sec("debris")
-	var n: int = int(_num(d, "n", 8.0))
-	var sp: float = _num(d, "speed", 220.0)
-	# The foe's own colour, a little lighter, so the splash reads on every ground (the table's colour without a world).
-	var ink: Color = _col(d) if world == null else world.foe_color(e).lerp(Color.WHITE, _num(d, "lighten", 0.15))
+	var big: bool = e.boss
+	var rr: float = e.r
+	var ink: Color = _col(d)
+	var g: float = _num(d, "gravity", 900.0)
+	var sp: float = _num(d, "speed", 70.0)
+	var sp_r: float = _num(d, "speed_rand", 190.0) * (_num(d, "boss_speed_k", 1.5) if big else 1.0)
+	var up: float = _num(d, "up", 90.0)
+	var up_r: float = _num(d, "up_rand", 240.0)
+	var life: float = _num(d, "life", 0.28)
+	var life_r: float = _num(d, "life_rand", 0.16)
+	var size: float = _num(d, "size", 3.0)
+	var size_r: float = _num(d, "size_rand_boss", 7.0) if big else _num(d, "size_rand", 4.5)
+	var hy: float = rr * _num(d, "height_k", 0.9)
+	var n: int = int(_num(d, "n", 11.0) * (_num(d, "boss_k", 2.0) if big else 1.0))
 	for j: int in n:
 		var a: float = _rand() * TAU
-		var v: float = sp * (0.4 + _rand() * 0.8)
-		_part(e.x, e.r, e.y, cos(a) * v, 120.0 + _rand() * 200.0, sin(a) * v, _num(d, "life", 0.6) * (0.7 + _rand() * 0.6),
-			_num(d, "size", 4.0) * (0.6 + _rand() * 0.8), ink)
+		var v: float = sp + _rand() * sp_r
+		_part(P_INK, e.x, hy, e.y, cos(a) * v, up + _rand() * up_r, sin(a) * v, life + _rand() * life_r,
+				size + _rand() * size_r, ink, g)
+	var wisp: Color = Color.html(str(d.get("wisp_color", "#7fffd0")))
+	var wg: float = _num(d, "wisp_gravity", -40.0)
+	for j: int in int(_num(d, "wisps", 6.0)):
+		var a: float = _rand() * TAU
+		var v: float = 20.0 + _rand() * 60.0
+		_part(P_WISP, e.x + cos(a) * rr * 0.4, rr * 0.5, e.y + sin(a) * rr * 0.4, cos(a) * v, 40.0 + _rand() * 60.0,
+				sin(a) * v, 0.7 + _rand() * 0.5, 7.0 + _rand() * 4.0, wisp, wg)
+	_part(P_SMOKE, e.x, rr, e.y, 0.0, 16.0, 0.0, _num(d, "smoke_life", 0.4), rr * _num(d, "smoke_k", 2.0),
+			Color.html(str(d.get("smoke_color", "#cfd9d2"))), 0.0)
+	_part(P_HALO, e.x, rr, e.y, 0.0, 0.0, 0.0, _num(d, "flash_life", 0.14), rr * _num(d, "flash_k", 3.4),
+			Color.html(str(d.get("flash_color", "#e8fff4"))), 0.0)
+	var st: Dictionary = _sec("stain")
+	_decal(e.x, e.y, rr * (_num(st, "boss_k", 2.4) if big else _num(st, "k", 1.15)), _num(st, "life", 1.0))
 
 
-func _part(x: float, y: float, z: float, vx: float, vy: float, vz: float, life: float, size: float, col: Color) -> void:
+func _part(typ: int, x: float, y: float, z: float, vx: float, vy: float, vz: float, life: float, size: float,
+		col: Color, grav: float) -> void:
 	if n_parts >= cap_particles:
 		return
 	var o: int = n_parts * PF
@@ -561,18 +613,39 @@ func _part(x: float, y: float, z: float, vx: float, vy: float, vz: float, life: 
 	_p[o + 6] = 0.0
 	_p[o + 7] = life
 	_p[o + 8] = size
+	_p[o + 9] = grav
+	_p[o + 10] = float(typ)
 	_p_col[n_parts] = col
 	n_parts += 1
+
+
+# r3xDecal: an ink stain s across that lasts life seconds; at the cap the oldest makes room.
+func _decal(x: float, z: float, s: float, life: float) -> void:
+	if cap_decals <= 0:
+		return
+	if n_decals >= cap_decals:
+		for j: int in (n_decals - 1) * DF:
+			_dc[j] = _dc[j + DF]
+		n_decals -= 1
+	var o: int = n_decals * DF
+	_dc[o] = x
+	_dc[o + 1] = z
+	_dc[o + 2] = s
+	_dc[o + 3] = 0.0
+	_dc[o + 4] = life
+	_dc[o + 5] = _rand() * TAU
+	n_decals += 1
 
 
 ## Ages everything by dt (the fight's pace: nothing moves while it is paused) and works out the shake.
 func step(real_dt: float) -> void:
 	_clock += real_dt
-	var dt: float = real_dt if running else 0.0
+	var dt: float = real_dt if running and not hold else 0.0
 	if dt > 0.0:
 		_age_fx(dt)
 		_age_text(dt)
 		_age_parts(dt)
+		_age_decals(dt)
 		shake = maxf(0.0, shake - dt)
 	var sd: Dictionary = _sec("shake")
 	var amp: float = _num(sd, "amp", 14.0)
@@ -646,13 +719,18 @@ func _age_text(dt: float) -> void:
 		n_text -= 1
 
 
+# r3xParticles: they fall by their own gravity; one that reaches the ground bounces, except ink, which goes (and
+# now and then leaves a small stain).
 func _age_parts(dt: float) -> void:
+	var st: Dictionary = _sec("stain")
+	var drip: float = _num(st, "drip_chance", 0.2)
+	var drip_k: float = _num(st, "drip_k", 1.8)
+	var drip_life: float = _num(st, "drip_life", 0.9)
 	var i: int = 0
-	var g_spark: float = _num(_sec("spark"), "gravity", 600.0)
 	while i < n_parts:
 		var o: int = i * PF
 		_p[o + 6] += dt
-		if _p[o + 6] >= _p[o + 7] or _p[o + 1] < -2.0:
+		if _p[o + 6] >= _p[o + 7]:
 			var last: int = (n_parts - 1) * PF
 			if last != o:
 				for j: int in PF:
@@ -660,10 +738,37 @@ func _age_parts(dt: float) -> void:
 				_p_col[i] = _p_col[n_parts - 1]
 			n_parts -= 1
 			continue
+		_p[o + 4] -= _p[o + 9] * dt
 		_p[o] += _p[o + 3] * dt
 		_p[o + 1] += _p[o + 4] * dt
 		_p[o + 2] += _p[o + 5] * dt
-		_p[o + 4] -= g_spark * dt
+		if _p[o + 1] < 2.0 and _p[o + 4] < 0.0:
+			if int(_p[o + 10]) == P_INK:
+				if _rand() < drip:
+					_decal(_p[o], _p[o + 2], _p[o + 8] * drip_k, drip_life)
+				_p[o + 6] = _p[o + 7]
+			else:
+				_p[o + 1] = 2.0
+				_p[o + 4] *= -0.3
+				_p[o + 3] *= 0.6
+				_p[o + 5] *= 0.6
+		i += 1
+
+
+func _age_decals(dt: float) -> void:
+	var spread: float = _num(_sec("stain"), "spread", 9.0)
+	var i: int = 0
+	while i < n_decals:
+		var o: int = i * DF
+		_dc[o + 4] -= dt
+		if _dc[o + 4] <= 0.0:
+			var last: int = (n_decals - 1) * DF
+			if last != o:
+				for j: int in DF:
+					_dc[o + j] = _dc[last + j]
+			n_decals -= 1
+			continue
+		_dc[o + 3] = minf(1.0, _dc[o + 3] + dt * spread)
 		i += 1
 
 
@@ -675,7 +780,7 @@ func draw3d(w: WorldView) -> void:
 		var u: float = clampf(_fx_age[i] / maxf(_fx_life[i], 0.001), 0.0, 1.0)
 		var k: Look = _fx_look[i]
 		if k == null:
-			_ring(w, _fx_x[i], _fx_y[i], _fx_r[i] * (0.15 + 0.85 * _ease(u)), _fx_col[i], 1.0 - u, 0.0)
+			_burst_draw(w, _fx_x[i], _fx_y[i], _fx_r[i], _fx_col[i], u)
 			continue
 		var x: float = _fx_x[i]
 		var y: float = _fx_y[i]
@@ -725,10 +830,56 @@ func draw3d(w: WorldView) -> void:
 					var mr: float = e.r + 8.0
 					w.ring.add(e.x, 3.0, e.y, mr, 2.0, mr, 0.0, Color(col, 0.85 * minf(1.0, (1.0 - u) * 4.0)))
 					w.ball.add(e.x, e.r * 2.6 + 12.0, e.y, 5.0, 5.0, 5.0, 0.0, col)
+	_draw_parts(w)
+
+
+# r3xParticles' and r3xDecals' drawing: glows and smoke facing the camera, ink balls, and the stains on the ground
+# (fading out over their last half second). Without the art batches (ArtDraw), every particle is a small ball.
+func _draw_parts(w: WorldView) -> void:
+	var art: ArtDraw = w.art
 	for i: int in n_parts:
 		var o: int = i * PF
-		var s: float = _p[o + 8] * (1.0 - 0.6 * _p[o + 6] / maxf(_p[o + 7], 0.001))
-		w.ball.add(_p[o], _p[o + 1], _p[o + 2], s, s, s, 0.0, _p_col[i])
+		var f: float = 1.0 - _p[o + 6] / maxf(_p[o + 7], 0.001)
+		var size: float = _p[o + 8]
+		var typ: int = int(_p[o + 10])
+		if art == null or typ == P_INK:
+			var s: float = size * minf(1.0, f * 4.0) if typ == P_INK else size * 0.3 * (0.4 + 0.6 * f)
+			w.ball.add(_p[o], _p[o + 1], _p[o + 2], s, s, s, 0.0, _p_col[i])
+		elif typ == P_HALO:
+			art.halo(_p[o], _p[o + 1], _p[o + 2], size * (0.4 + 0.6 * f), _p_col[i], f)
+		elif typ == P_WISP:
+			art.halo(_p[o], _p[o + 1], _p[o + 2], size * (0.5 + 0.5 * f), _p_col[i], f * 0.8)
+		else:
+			art.smoke_at(_p[o], _p[o + 1], _p[o + 2], size * (1.6 - f * 0.7), _p_col[i], 1.0)
+	if art == null:
+		return
+	var st: Dictionary = _sec("stain")
+	var ink: Color = _col(st)
+	var alpha: float = _num(st, "alpha", 0.45)
+	var fade: float = _num(st, "fade", 0.5)
+	for i: int in n_decals:
+		var o: int = i * DF
+		var k: float = minf(1.0, _dc[o + 4] / fade)
+		art.blot_at(_dc[o], _dc[o + 1], _dc[o + 2] * (0.5 + 0.5 * _dc[o + 3]), _dc[o + 5], ink, alpha * k)
+
+
+# r3fx.js's 'ring' effect (game.js burst): a glowing ring that widens to r, a pale ring inside it, a short beam of
+# light up from it and a flash while it is new. Without the art batches, a ring.
+func _burst_draw(w: WorldView, x: float, y: float, r: float, col: Color, u: float) -> void:
+	var art: ArtDraw = w.art
+	if art == null:
+		_ring(w, x, y, r * (0.15 + 0.85 * _ease(u)), col, 1.0 - u, 0.0)
+		return
+	var k: float = 1.0 - u
+	var rr: float = r * u
+	if rr > 0.5:
+		var a: float = minf(1.0, k + 0.15)
+		art.arc(art.sheet_add, x, y, 3.0, rr * 0.95, 0.0, TAU, rr * 0.1, 0.0, col, a, a)
+		art.arc(art.sheet_add, x, y, 3.4, rr * 0.91 * 0.95, 0.0, TAU, rr * 0.091, 0.0, _pale, k * 0.8, k * 0.8)
+	if rr > 8.0:
+		art.beam(x, 0.0, y, rr, 10.0 + 22.0 * k, col, k * 0.7)
+	if k > 0.45:
+		art.halo(x, 10.0, y, r * 1.2 * (0.6 + 0.4 * u), col, (k - 0.45) * 1.3)
 
 
 static func _ease(u: float) -> float:

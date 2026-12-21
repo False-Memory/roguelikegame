@@ -161,7 +161,7 @@ func test_numbers_crits_and_quiet_hits() -> void:
 	eq(fx._tx_text[0], "37!", "a critical hit's number ends with !")
 	eq(fx._tx_text[1], "5", "a plain hit's number")
 	eq(fx._tx_col[0], Color.html("#ffb14a"), "a critical number's colour")
-	eq(fx.n_parts, 12, "sparks for all three hits (a quiet hit still strikes)")
+	eq(fx.n_parts, 15, "a flash and four sparks for each of the three hits (a quiet hit still strikes)")
 	fx.step(0.6)
 	eq(fx.n_text, 0, "numbers live half a second")
 	fx.free()
@@ -178,7 +178,7 @@ func test_caps() -> void:
 		evs.append(_ev("hit", e, h, 10.0, "sword"))
 	fx.take(f, evs)
 	eq(fx.n_text, 252, "plain numbers stop at 252")
-	eq(fx.n_parts, 22 * 4, "sparks for at most 22 hits a frame")
+	eq(fx.n_parts, 22 * 5, "a flash and sparks for at most 22 hits a frame")
 	evs.clear()
 	for i: int in 1000:
 		evs.append(_ev("hit", e, h, 10.0, "sword"))
@@ -284,6 +284,8 @@ func test_warm_up_before_the_lobby() -> void:
 	ok(m.world.visible and m.world.hero_node.visible and m.world.hero_body.visible, "the hero is drawn")
 	for b: ViewBatch in [m.world.cyl, m.world.box, m.world.ball, m.world.disc, m.world.ring, m.world.bar]:
 		eq(b.mm.visible_instance_count, 1, "every batch draws one during the warm-up")
+	for b: ViewBatch in m.world.art._all:
+		ok(b.mm.visible_instance_count >= 1, "every art batch draws during the warm-up")
 	m.frame(FRAME_US)
 	ok(not m.world.visible and m.world.warming == 0, "hidden after the last part")
 	eq(m.world.ring.mm.visible_instance_count, 0, "and empty")
@@ -303,6 +305,58 @@ func test_warm_up_before_the_lobby() -> void:
 	m2.frame(FRAME_US)
 	ok(m2.world.visible, "and its world stays shown")
 	m2.free()
+
+
+## r3fx.js's hit and kill pictures: a flash and four sparks on a hit, ink, wisps, smoke, a flash and a stain on a
+## kill (twice the ink and a wider stain for a master); ink that lands now and then stains the ground; the stains
+## stop at their cap, the oldest making room; with the art batches they draw as glowing sprites and stains, without
+## them every particle is a small ball.
+func test_hit_and_kill_pictures() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var fx: FightFx = m.world.fx
+	var e: Foe = f.foes[0]
+	var h: FightHero = f.heroes[0]
+	fx.begin_fight(f)
+	fx.take(f, [_ev("kill", e, h)] as Array[Dictionary])
+	eq(fx.n_parts, 11 + 6 + 2, "a kill: eleven ink balls, six wisps, a puff and a flash")
+	eq(fx.n_decals, 1, "and a stain where it stood")
+	var small: float = fx._dc[2]
+	e.boss = true
+	fx.take(f, [_ev("kill", e, h)] as Array[Dictionary])
+	eq(fx.n_parts, 19 + 22 + 6 + 2, "a master's: twice the ink")
+	ok(fx._dc[FightFx.DF + 2] > small * 2.0, "and a wider stain")
+	e.boss = false
+	var stains: int = fx.n_decals
+	for i: int in 90:
+		fx.step(1.0 / 60.0)
+	eq(fx.n_parts, 0, "every particle has gone after a second and a half")
+	ok(fx.n_decals >= 0 and fx.n_decals <= stains + 33, "landing ink left at most a stain each")
+	fx.begin_fight(f)
+	for i: int in 200:
+		fx._decal(float(i), 0.0, 10.0, 5.0)
+	eq(fx.n_decals, fx.cap_decals, "the stains stop at their cap")
+	eq(fx._dc[0], 200.0 - fx.cap_decals, "the oldest made room")
+	fx.begin_fight(f)
+	fx.take(f, [_ev("hit", e, h, 5.0, "sword"), _ev("kill", e, h)] as Array[Dictionary])
+	var w: WorldView = m.world
+	for b: ViewBatch in w._batches:
+		b.begin()
+	w.art.begin(w.camera)
+	fx.draw3d(w)
+	eq(w.ball.n, 11, "with the art batches only the ink is balls")
+	eq(w.art.bill.n, 5 + 6 + 1, "the hit's flash and sparks, the wisps and the kill's flash glow")
+	eq(w.art.smoke.n, 1, "the puff of smoke")
+	eq(w.art.blot.n, 1, "the stain")
+	var art: ArtDraw = w.art
+	w.art = null
+	for b: ViewBatch in w._batches:
+		b.begin()
+	fx.draw3d(w)
+	eq(w.ball.n, fx.n_parts, "without them every particle is a ball")
+	w.art = art
+	m.free()
 
 
 ## The fight plays the same whether the feedback is drawn or not: two runs of one seed, one with the feedback

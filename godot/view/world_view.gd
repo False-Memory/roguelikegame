@@ -106,6 +106,8 @@ var hero_body: MeshInstance3D
 var hero_mat: StandardMaterial3D
 ## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
 var fx: FightFx
+## The brush and light batches the effects are drawn with (null: the effects fall back to the plain batches).
+var art: ArtDraw
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -147,7 +149,7 @@ var _clock: float = 0.0
 var warming: int = 0
 ## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
 ## the foes' models, the masters' glow, the feedback's text.
-const WARM_PARTS: int = 16
+const WARM_PARTS: int = 17
 
 
 func _init() -> void:
@@ -259,6 +261,12 @@ func _init() -> void:
 	post = PostGrade.new()
 	post.visible = false
 	add_child(post)
+	var art_caps: Dictionary = {}
+	var ac: Variant = FightFx.table().get("art_draw", {})
+	if ac is Dictionary:
+		art_caps = ac
+	art = ArtDraw.new(art_caps)
+	add_child(art)
 	fx = FightFx.new(self)
 	add_child(fx)
 
@@ -429,6 +437,8 @@ func warm_frame() -> void:
 		masters.warm(true)
 	elif part - 7 == _batches.size():
 		shots.warm(true)
+	elif part - 8 == _batches.size():
+		art.warm(true)
 	else:
 		fx.warm(true)
 
@@ -441,6 +451,7 @@ func end_prewarm() -> void:
 		_warm_node.queue_free()
 		_warm_node = null
 	fx.warm(false)
+	art.warm(false)
 	crowd.warm(false)
 	masters.warm(false)
 	shots.warm(false)
@@ -537,6 +548,7 @@ func update(f: Fight, real_dt: float) -> void:
 	hero_body.scale = Vector3(1.15, 0.9, 1.15) if h.dash > 0.0 else Vector3.ONE
 	for b: ViewBatch in _batches:
 		b.begin()
+	art.begin(camera)
 	_draw_hero_marks(f, h)
 	_draw_terrain(f)
 	_draw_drops(f)
@@ -548,6 +560,7 @@ func update(f: Fight, real_dt: float) -> void:
 	fx.draw3d(self)
 	for b: ViewBatch in _batches:
 		b.end()
+	art.end()
 	if _hit_at.size() > 2000:
 		var old: Array = []
 		for k: Variant in _hit_at:

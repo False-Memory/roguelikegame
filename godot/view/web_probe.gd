@@ -210,6 +210,14 @@ func _call(args: Array) -> void:
 							continue
 						e.statuses.put(st[n], 4.0, 9.0 if st[n] == "venom" else 1.0)
 						n += 1
+			elif cmd.begins_with("fx:"):
+				# For the look check's pictures of the effects: fx:hits and fx:kills show a hit's and a kill's picture
+				# on the twelve nearest foes (the view's own events: the fight does not change), fx:bursts a burst of
+				# every colour, fx:<look> one art look at the hero and fx:looks:<from> twelve looks of the table from
+				# <from> on in a ring; fx:hold and fx:go stop and restart the effects' ageing, fx:age=<s> ages them by s
+				# seconds at once.
+				if main.fight != null:
+					_fx_show(cmd.substr(3))
 			elif cmd.begins_with("crowd:"):
 				# For the look check: <n> foes of every ordinary kind around the hero, every tenth an elite.
 				if main.fight != null:
@@ -233,10 +241,69 @@ static func checks_allowed() -> bool:
 static func _for_checks(cmd: String) -> bool:
 	if cmd == "master" or cmd == "volley":
 		return true
-	for p: String in ["look:", "crowd:", "rival:", "lookset:"]:
+	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
 		if cmd.begins_with(p):
 			return true
 	return false
+
+
+func _fx_show(what: String) -> void:
+	var f: Fight = main.fight
+	var fx: FightFx = main.world.fx
+	var h: FightHero = f.heroes[0]
+	var evs: Array[Dictionary] = []
+	match what:
+		"hold":
+			# The fight stops too (no level-up comes over the picture), without the pause menu.
+			fx.hold = true
+			if main.state == GameMain.State.RUNNING:
+				main.state = GameMain.State.PAUSED
+		"go":
+			fx.hold = false
+			if main.state == GameMain.State.PAUSED:
+				main.state = GameMain.State.RUNNING
+		_ when what.begins_with("age="):
+			# Held effects aged by the given seconds at once (the picture of a moment in their lives).
+			var dt: float = clampf(what.substr(4).to_float(), 0.0, 5.0)
+			fx._age_fx(dt)
+			fx._age_text(dt)
+			fx._age_parts(dt)
+			fx._age_decals(dt)
+		"hits", "kills":
+			var near: Array[Foe] = []
+			for e: Foe in f.foes:
+				if not e.dead and not e.gone:
+					near.append(e)
+			near.sort_custom(func(a: Foe, b: Foe) -> bool:
+				return (a.x - h.x) * (a.x - h.x) + (a.y - h.y) * (a.y - h.y) < (b.x - h.x) * (b.x - h.x) + (b.y - h.y) * (b.y - h.y))
+			for i: int in mini(12, near.size()):
+				evs.append({"type": "hit" if what == "hits" else "kill", "foe": near[i], "hero": h, "amount": 20.0,
+					"source": "sword", "quiet": true})
+		"bursts":
+			var ids: PackedStringArray = PackedStringArray(["ward", "revive", "chest", "vortex", "talisman", "elite_kill"])
+			for i: int in ids.size():
+				var a: float = float(i) * TAU / float(ids.size())
+				fx._burst_ev(ids[i], h.x + cos(a) * 260.0, h.y + sin(a) * 200.0)
+		_:
+			var ids: Array = []
+			if what.begins_with("looks:"):
+				var all: Array = fx.looks.keys()
+				var from: int = all.find(what.substr(6))
+				for i: int in range(maxi(0, from), mini(all.size(), maxi(0, from) + 12)):
+					ids.append(all[i])
+			else:
+				ids.append(what)
+			for i: int in ids.size():
+				var a: float = float(i) * TAU / float(ids.size())
+				var d: float = 0.0 if ids.size() == 1 else 330.0
+				var x: float = h.x + cos(a) * d
+				var y: float = h.y + sin(a) * d * 0.75
+				var k: Variant = fx.looks.get(ids[i])
+				var r: float = (k as FightFx.Look).r if k is FightFx.Look else 0.0
+				evs.append({"type": "vfx", "foe": null, "hero": null, "amount": r if r > 0.0 else 120.0,
+					"source": str(ids[i]), "x": x, "y": y, "a": a + 0.6, "half": 0.0, "x2": x + 140.0, "y2": y - 60.0})
+	if not evs.is_empty():
+		fx.take(f, evs)
 
 
 ## The fight suites' two heaviest crowd scenes, stepped in the browser with no drawing, so the web build's fight
