@@ -5,6 +5,10 @@ extends RefCounted
 
 const LIB_TABS: Array = [["weapon", "Weapons"], ["passive", "Passives"], ["inscription", "Inscriptions"], ["union", "Unions"],
 	["manual", "Manuals"]]
+## The Library's glyphs (hall.js hallLibCard's .glyph).
+const LIB_ICON: float = 44.0
+## The bounty cards' glyphs (style.css #hall .bounty .glyph.lg: 52 px).
+const BOUNTY_ICON: float = 52.0
 
 
 static func _c() -> AccountContent:
@@ -143,7 +147,7 @@ static func _card(l: Lobby, col: VBoxContainer, a: Dictionary) -> void:
 		tags.append("Locked")
 	if seen:
 		tags.append("max " + JsNum.num_text(AccountNum.f(a.get("max", 0.0))))
-	var text: String = "%s %s   [%s]\n%s" % [a.get("glyph", ""), a.get("name", "") if seen else "Undiscovered",
+	var text: String = "%s   [%s]\n%s" % [a.get("name", "") if seen else "Undiscovered",
 			" · ".join(tags) if not tags.is_empty() else str(a.get("kind", "")), a.get("desc", "") if seen else hint]
 	if seen and lock != "":
 		text += "\nLocked · unlocks at " + lock
@@ -166,6 +170,9 @@ static func _card(l: Lobby, col: VBoxContainer, a: Dictionary) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.custom_minimum_size = Vector2(600.0, 0.0)
+	# hall.js hallLibCard: the art's glyph in its ring, grey until discovered, ringed in gold once seen awakened.
+	var awoke: bool = AccountNum.truthy(AccountNum.meta_obj(acc.get("seen", null)).get("awk:" + id, null))
+	l.with_art(b, GlyphIcon.make(a, LIB_ICON, "locked" if not seen else ("awake" if awoke else "")), false)
 	if seen:
 		l.tint(b, Color.html(str(a.get("color", "#ffffff"))).lerp(Color.WHITE, 0.5))
 
@@ -178,13 +185,13 @@ static func _union(l: Lobby, col: VBoxContainer, f: Dictionary) -> void:
 	for n: Variant in f.get("needs", []):
 		parts.append(LobbyText.art_name(str(n)))
 	var owner: String = _owner(f)
-	var text: String = "%s %s   [Union%s]\n%s\n%s · both awakened" % [f.get("glyph", ""), f.get("name", "") if seen else "Unknown union",
+	var text: String = "%s   [Union%s]\n%s\n%s · both awakened" % [f.get("name", "") if seen else "Unknown union",
 			" · %s only" % owner if owner != "" else "", f.get("desc", "") if seen else "Awaken both weapons in one run to forge it.",
 			" + ".join(parts)]
 	var lock: String = _lock(l, f)
 	if lock != "":
 		text += "\nSealed until " + lock
-	l.para(col, text, 14, Color(0.92, 0.92, 0.9) if seen else Lobby.DIM)
+	l.para(l.glyph_row(col, f, LIB_ICON, "fused" if seen else "locked"), text, 14, Color(0.92, 0.92, 0.9) if seen else Lobby.DIM)
 
 
 ## hall.js hallManuals.
@@ -241,7 +248,10 @@ static func bounties(l: Lobby, body: VBoxContainer) -> void:
 		var is_claimed: bool = AccountNum.truthy(b.get("claimed", null))
 		if is_claimed:
 			claimed += 1
-		var col: VBoxContainer = l.panel(body)
+		# hall.js hallBounties: the contract's glyph (icons.json "bounties"), jade once done.
+		var ic: Dictionary = GlyphIcon.icons()
+		var col: VBoxContainer = l.glyph_row(l.panel(body), {"glyph": str((ic.get("bounties", {}) as Dictionary).get(str(b.get("type", "")),
+				ic.get("bounty_default", ""))), "color": "#86dfbd" if done else "#deb978"}, BOUNTY_ICON)
 		l.label(col, LobbyText.bounty(b), 17, Lobby.GOOD if done else Color(0.92, 0.92, 0.9))
 		l.bar(col, n / goal if goal > 0.0 else 0.0, 300.0, Lobby.GOOD if done else Lobby.GOLD)
 		var shown: String = "%s / %s min" % [LobbyText.num(JsNum.math_floor(n / 60.0)), LobbyText.num(goal / 60.0)] \
@@ -255,8 +265,8 @@ static func bounties(l: Lobby, body: VBoxContainer) -> void:
 			l.label(col, "In progress", 15, Lobby.DIM)
 	var all: bool = claimed == list.size()
 	var bonus: bool = AccountNum.truthy(d.get("bonus", null))
-	var bc: VBoxContainer = l.panel(body)
-	l.label(bc, "赏 Complete all three", 17, Color(1.0, 0.71, 0.29))
+	var bc: VBoxContainer = l.glyph_row(l.panel(body), GlyphIcon.icons().get("bounty_bonus", {}) as Dictionary, BOUNTY_ICON, "awake" if all and not bonus else "")
+	l.label(bc, "Complete all three", 17, Color(1.0, 0.71, 0.29))
 	l.para(bc, "An Epic or better piece of equipment and 5 hero shards.  (%d / %d claimed)" % [claimed, list.size()], 14)
 	if bonus:
 		l.label(bc, "✓ Claimed", 15, Lobby.GOOD)

@@ -1,13 +1,13 @@
 {
- "about": "The heroes and stages as the menus show them, and each hero's base difference for a fresh account (no gear, level 1, one star). From src/shared/data.js (heroes, stages, stageInfo) and src/account/meta.js (metaHeroBase, buildHero: max 100 + hp, speed 195 x speed, crit 0.05 + crit, dash_cd the hero's dash). The account slice will build the full hero from these.",
+ "about": "The heroes and stages as the menus show them, and each hero's base difference for a fresh account (no gear, level 1, one star). From src/shared/data.js (heroes, stages, stageInfo) and src/account/meta.js (metaHeroBase, buildHero: max 100 + hp, speed 195 x speed, crit 0.05 + crit, dash_cd the hero's dash). The account slice will build the full hero from these. portrait: the hero's picture (assets/heroes/portraits in the browser game, figures.js heroPortraits), imported at 256 px; a hero without one is drawn as a plain placeholder.",
  "heroes": [
-  {"name": "Lin Yue", "weapon": "Jade Sword", "color": "#81ffe1", "dash": 1.82, "base": {}, "trait": "Piercing blades cut through two foes. Wind Step recharges 30% faster."},
-  {"name": "Mei Lan", "weapon": "Silk Fan", "color": "#ffac92", "dash": 2.6, "base": {"speed": 1.12, "hp": -15}, "trait": "Three petals spread outward and return. Move 12% faster with 15 less health."},
-  {"name": "Shen Wu", "weapon": "Sun Staff", "color": "#ffda79", "dash": 2.6, "base": {"hp": 30}, "trait": "Sweep every foe within reach. Start with 30 extra health."},
-  {"name": "Gu Feng", "weapon": "Twin Daggers", "color": "#c7a6ff", "dash": 2.2, "base": {"speed": 1.08, "hp": -10, "crit": 0.15}, "trait": "Rapid twin daggers at close range. +15% crit chance, 8% faster, 10 less health."},
-  {"name": "Su Wanqing", "weapon": "Pine-Wind Guqin", "color": "#9cc4ff", "dash": 2.5, "base": {}, "trait": "Sound waves pass through every foe. Standing still for half a second plays 30% faster."},
-  {"name": "Lu Mo", "weapon": "Judge's Brush", "color": "#efe2c0", "dash": 1.9, "base": {"speed": 1.05}, "trait": "Your brush paints an ink stroke wherever you walk; it bursts a moment later. Move 5% faster."},
-  {"name": "Yan Zhaoxue", "weapon": "Nine-Ring Broadsword", "color": "#c3e070", "dash": 2, "base": {"hp": 20, "speed": 0.97}, "trait": "Heavy cleaves light the nine rings; at nine, a roaring spin stuns all around. Wind Step cuts foes in your path. +20 health."}
+  {"name": "Lin Yue", "portrait": "res://art/heroes/portraits/lin-yue.webp", "weapon": "Jade Sword", "color": "#81ffe1", "dash": 1.82, "base": {}, "trait": "Piercing blades cut through two foes. Wind Step recharges 30% faster."},
+  {"name": "Mei Lan", "portrait": "res://art/heroes/portraits/mei-lan.webp", "weapon": "Silk Fan", "color": "#ffac92", "dash": 2.6, "base": {"speed": 1.12, "hp": -15}, "trait": "Three petals spread outward and return. Move 12% faster with 15 less health."},
+  {"name": "Shen Wu", "portrait": "res://art/heroes/portraits/shen-wu.webp", "weapon": "Sun Staff", "color": "#ffda79", "dash": 2.6, "base": {"hp": 30}, "trait": "Sweep every foe within reach. Start with 30 extra health."},
+  {"name": "Gu Feng", "portrait": "res://art/heroes/portraits/gu-feng.webp", "weapon": "Twin Daggers", "color": "#c7a6ff", "dash": 2.2, "base": {"speed": 1.08, "hp": -10, "crit": 0.15}, "trait": "Rapid twin daggers at close range. +15% crit chance, 8% faster, 10 less health."},
+  {"name": "Su Wanqing", "portrait": "res://art/heroes/portraits/su-wanqing.webp", "weapon": "Pine-Wind Guqin", "color": "#9cc4ff", "dash": 2.5, "base": {}, "trait": "Sound waves pass through every foe. Standing still for half a second plays 30% faster."},
+  {"name": "Lu Mo", "portrait": "res://art/heroes/portraits/lu-mo.webp", "weapon": "Judge's Brush", "color": "#efe2c0", "dash": 1.9, "base": {"speed": 1.05}, "trait": "Your brush paints an ink stroke wherever you walk; it bursts a moment later. Move 5% faster."},
+  {"name": "Yan Zhaoxue", "portrait": "res://art/heroes/portraits/yan-zhaoxue.webp", "weapon": "Nine-Ring Broadsword", "color": "#c3e070", "dash": 2, "base": {"hp": 20, "speed": 0.97}, "trait": "Heavy cleaves light the nine rings; at nine, a roaring spin stuns all around. Wind Step cuts foes in your path. +20 health."}
  ],
  "stages": [
   {"name": "Bamboo Court", "info": "Standard waves"},

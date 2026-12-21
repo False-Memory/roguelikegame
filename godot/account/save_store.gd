@@ -191,6 +191,54 @@ func _write_text(text: String) -> bool:
 	return true
 
 
+## saves.js savUndoKey: the Undo record of the last load, {at, keys, after} as saves.js writes it (GameMain makes
+## and reads it with JsJson). On the desktop a file of that name in the save's folder (as GameSettings keeps each key,
+## <key>.json); the web store keeps it under a key of its own (WebSaveStore.undo_where).
+const UNDO_KEY: String = "mistbound.saves.undo"
+## saves.js savKeyAcc: the name the record gives the account's text (the browser game's key; only a name inside the
+## record, never a key this store writes).
+const UNDO_ACC: String = "mistbound.survival.v1"
+
+
+func undo_where() -> String:
+	return folder.path_join(UNDO_KEY + ".json")
+
+
+## The Undo record's text, "" when there is none.
+func undo_read() -> String:
+	var p: String = undo_where()
+	return FileAccess.get_file_as_string(p) if FileAccess.file_exists(p) else ""
+
+
+## Stores the Undo record (through a temporary file, read back). "" when done, else why not; nothing is written while the store may not write.
+func undo_write(text: String) -> String:
+	if not writable:
+		return "this session's progress is not saved"
+	# As the account is written (_write_text): a temporary file, read back, then renamed over the record, so a crash
+	# never leaves half a record.
+	var tmp: String = undo_where() + ".tmp"
+	var err: String = write_file(tmp, text)
+	if err != "":
+		return err
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null or d.rename(tmp, undo_where()) != OK:
+		return "could not move %s over %s" % [tmp, undo_where()]
+	return ""
+
+
+## Removes the Undo record (saves.js puts back "no record" when a load fails part-way).
+func undo_remove() -> void:
+	if FileAccess.file_exists(undo_where()):
+		DirAccess.remove_absolute(undo_where())
+
+
+## The set-aside unreadable save's text (saves.js keeps it in the Undo record as mistbound.survival.v1.unreadable),
+## null when there is none.
+func unreadable_text() -> Variant:
+	var p: String = path() + ".unreadable"
+	return FileAccess.get_file_as_string(p) if FileAccess.file_exists(p) else null
+
+
 ## Whether replace_with would keep a copy of the save it replaces (there is a save of this store's own to keep).
 func keeps_copy() -> bool:
 	return FileAccess.file_exists(path())

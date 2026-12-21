@@ -137,6 +137,33 @@ func stored_text() -> String:
 	return _text_at(source) if source != "" else ""
 
 
+## The Undo record on the web: the same text as saves.js writes, under this build's own key (KEY.saves.undo), not
+## the browser game's mistbound.saves.undo. The two share this address's storage, and the browser game would offer
+## (and carry out) an Undo of this build's load over its own save (convention 22: never write the browser game's
+## keys). At CL1, when this build takes over the browser game's keys, this becomes UNDO_KEY.
+func undo_where() -> String:
+	return KEY + ".saves.undo"
+
+
+func undo_read() -> String:
+	return _text_at(undo_where())
+
+
+func undo_write(text: String) -> String:
+	if not writable:
+		return "this session's progress is not saved"
+	return storage.set_item(undo_where(), text)
+
+
+func undo_remove() -> void:
+	storage.remove_item(undo_where())
+
+
+func unreadable_text() -> Variant:
+	var t: String = _text_at(KEY + ".unreadable")
+	return t if t != "" else null
+
+
 func _write_text(text: String) -> bool:
 	# Never the browser game's key: this store writes only its own.
 	var err: String = storage.set_item(KEY, text)

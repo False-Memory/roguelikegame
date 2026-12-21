@@ -129,10 +129,10 @@ static func stage_lock(acc: Dictionary, i: int, full: bool) -> String:
 	return "Defeat " + foe if rank else (reach + " and defeat " + foe if beat else reach)
 
 
-## The trial card's second line (hall.js hallTrial).
+## The trial card's second line (hall.js hallTrial; the lock is the card's glyph, Lobby.stage_look).
 static func stage_line(acc: Dictionary, i: int) -> String:
 	if not AccountProgress.stage_unlocked(acc, i):
-		return "锁 " + stage_lock(acc, i, false)
+		return stage_lock(acc, i, false)
 	var best: float = AccountNum.or0(AccountNum.item(acc.get("peril", []) as Array, i))
 	return "Tribulation %s open" % num(best) if best > 0.0 else "Master undefeated"
 

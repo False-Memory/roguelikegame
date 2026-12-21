@@ -5,8 +5,9 @@ extends RefCounted
 ## format) at a path the player types, its save code, and loading a file or a pasted code through SaveImport.check
 ## with the JavaScript game's comparison and question. A load replaces the save through GameMain.load_save, which
 ## keeps the save it replaces beside it (account.json.before-load-<time>); the Undo line and button (saves.js
-## savUndo) put that copy back through the store for the rest of the session (the JavaScript game remembers its
-## Undo across visits under mistbound.saves.undo; this build keeps no such key).
+## savUndo) put back the progress from before the load, from the Undo record the store keeps as saves.js does
+## (mistbound.saves.undo beside the save on the desktop, this build's own KEY.saves.undo on the web), so the Undo
+## is still offered after the program is closed and opened again, for a week and until a run is played.
 ## The page writes nothing but the exported file the player asked for; the browser's linked file and cloud parts of
 ## the JavaScript page have no counterpart here.
 
@@ -35,7 +36,7 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		l.para(now, "The save is kept in " + store.where(), 13, Lobby.DIM)
 	if l.main != null and l.main.undo_shown():
 		var ur: HBoxContainer = l.row(now, 8)
-		l.label(ur, "You loaded a save on %s." % when(AccountNum.f(l.main.undo.get("at", 0.0))), 14)
+		l.label(ur, "You loaded a save on %s." % when(l.main.undo_at()), 14)
 		l.button(ur, "Undo", func() -> void: undo_dialog(l))
 	var file: VBoxContainer = l.panel(body, "Save file")
 	l.para(file, "Before you update the game, move it, or switch computers, save your progress to a file, then load that file in the new copy.", 14)
@@ -66,6 +67,18 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	inp.text_changed.connect(func() -> void: l.code_in = inp.text)
 	code.add_child(inp)
 	l.button(code, "Load this code", func() -> void: import_code(l))
+
+
+## saves.js hallExt.court: while the store holds the save (nothing is written this session) the Courtyard has a chip
+## that opens the Save page, where the page says why (the linked file's chips and the first-run card are the
+## browser's linked file and saves.v1 setting, which this build does not have).
+static func court(l: Lobby, col: VBoxContainer) -> void:
+	if l.main == null or l.main.store == null or l.main.store.held == "":
+		return
+	var r: HFlowContainer = l.flow(col)
+	var b: Button = l.button(r, "存 Not saving", func() -> void: l.open_page("saves"), false)
+	b.theme_type_variation = "ChipButton"
+	b.tooltip_text = "Your progress is not being saved: open Save to see why"
 
 
 ## The desktop's rows: a typed path to save to, and one to load from.
@@ -277,9 +290,11 @@ static func import_text(l: Lobby, text: String, label: String) -> void:
 	var keep: String = ""
 	if l.main != null and l.main.store != null:
 		var copy: bool = l.main.store.keeps_copy()
+		# saves.js savImportApply: the Undo record is kept with the store, so an Undo is promised whenever the
+		# store writes.
 		if l.main.undo_keeps():
 			keep = " Undo will go back to the progress you had before your last load, not to what you have now."
-		elif copy:
+		elif l.main.store.writable:
 			keep = " You can undo it afterwards."
 		if copy and l.main.store is WebSaveStore:
 			keep += "\nYour progress now is kept in this browser under %s.before-load-<time>." % WebSaveStore.KEY

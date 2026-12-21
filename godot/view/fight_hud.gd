@@ -24,8 +24,10 @@ const NOTE_SECS: float = 3.5
 ## A level-up card: its width, its least and most height, the space inside its border (left+right, top+bottom),
 ## the gap between its lines, and its description's text size (CARD_DESC_SMALL when the text is long).
 const CARD_W: float = 262.0
-const CARD_H: float = 250.0
-const CARD_MAX_H: float = 380.0
+const CARD_H: float = 310.0
+const CARD_MAX_H: float = 440.0
+## The card's icon (hud.css .ov-icon: the glyph, large, between the kind and the name).
+const CARD_ICON: float = 60.0
 const CARD_PAD_X: float = 36.0
 const CARD_PAD_Y: float = 34.0
 const CARD_SEP: int = 10
@@ -37,6 +39,9 @@ var hp_fill: Control
 var hp_label: Label
 var xp_fill: ColorRect
 var level_label: Label
+## The hero's portrait at the top left (drawn for heroes[0]).
+var portrait: HeroPortrait
+const PORTRAIT: float = 56.0
 var time_label: Label
 var kills_label: Label
 var next_label: Label
@@ -62,6 +67,7 @@ var cards_row: HBoxContainer
 var card_buttons: Array[Button] = []
 var card_names: Array[Label] = []
 var card_kinds: Array[Label] = []
+var card_icons: Array[GlyphIcon] = []
 var card_descs: Array[Label] = []
 var reroll_button: Button
 var banish_button: Button
@@ -146,9 +152,20 @@ func _init() -> void:
 	xp_fill = _rect(xp_back, GameTheme.color("#5fc8aa"))
 	xp_fill.size = Vector2(0.0, 8.0)
 	# Top left: health, level, lives and ward, and the arts held.
+	# hud.js hud-portrait: the hero's portrait in a circle framed in the hero's colour, left of the lines.
+	var tlr: HBoxContainer = HBoxContainer.new()
+	tlr.position = Vector2(16.0, 18.0)
+	tlr.add_theme_constant_override("separation", 10)
+	tlr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tlr)
+	portrait = HeroPortrait.make(0, PORTRAIT, PORTRAIT)
+	portrait.circle = true
+	portrait.focus_y = 0.22
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	portrait.border = TestAccount.hero_color(0)
+	tlr.add_child(portrait)
 	var tl: VBoxContainer = VBoxContainer.new()
-	tl.position = Vector2(16.0, 18.0)
-	root.add_child(tl)
+	tlr.add_child(tl)
 	level_label = _label(tl, "Level 1", 20)
 	level_label.add_theme_color_override("font_color", GameTheme.color("gold2"))
 	var hp_back: Panel = _box(tl, "bar_back")
@@ -400,6 +417,13 @@ func _build_cards() -> void:
 		k.theme_type_variation = "KickerLabel"
 		k.uppercase = true
 		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ic: CenterContainer = CenterContainer.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(ic)
+		var icon: GlyphIcon = GlyphIcon.make({}, CARD_ICON)
+		icon.text_scale = 0.55
+		ic.add_child(icon)
+		card_icons.append(icon)
 		var nm: Label = _label(v, "", 23)
 		nm.theme_type_variation = "TitleLabel"
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -642,7 +666,9 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 	var kind: String = str(card.get("kind", ""))
 	var id: String = str(card.get("id", ""))
 	var level: int = card.get("level", 0)
-	var out: Dictionary = {"kind": kind.capitalize(), "name": id, "desc": "", "color": Color.WHITE}
+	var fb: Dictionary = GlyphIcon.fallback()
+	var out: Dictionary = {"kind": kind.capitalize(), "name": id, "desc": "", "color": GlyphIcon.parse_color(fb.get("color", null), Color.WHITE),
+			"glyph": str(fb.get("glyph", "")), "look": ""}
 	match kind:
 		"weapon", "passive", "inscription":
 			var a: Dictionary = f.data.arts.get(id, {})
@@ -653,6 +679,7 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 			out["desc"] = (str(a.get("desc", "")) + "\n" + line) if level <= 1 else line
 			if a.has("color"):
 				out["color"] = Color.html(str(a["color"]))
+			_glyph(out, a)
 		"union":
 			for u: Dictionary in f.data.unions:
 				if str(u.get("id")) == id:
@@ -665,6 +692,8 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 					out["kind"] = "Union  ·  " + " + ".join(needs)
 					if u.has("color"):
 						out["color"] = Color.html(str(u["color"]))
+					_glyph(out, u)
+					out["look"] = "fused"
 		"boon":
 			for b: Dictionary in f.data.boons:
 				if str(b.get("id")) == id:
@@ -672,6 +701,7 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 					out["desc"] = str(b.get("desc", ""))
 					if b.has("color"):
 						out["color"] = Color.html(str(b["color"]))
+					_glyph(out, b)
 		"blessing":
 			var all: Array = f.data.events.get("boons", [])
 			for v: Variant in all:
@@ -681,6 +711,7 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 					out["desc"] = str(b.get("desc", ""))
 					if b.has("color"):
 						out["color"] = Color.html(str(b["color"]))
+					_glyph(out, b)
 		"ascent":
 			# The summit (ascent.js ascSummit): bank the trial now, or climb.
 			if str(card.get("act", "")) == "bank":
@@ -688,18 +719,21 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 				out["name"] = "Bank the trial"
 				out["desc"] = str(f.data.ascent.get("bank_desc", ""))
 				out["color"] = Color(0.95, 0.85, 0.5)
+				_glyph(out, (GlyphIcon.icons().get("cards", {}) as Dictionary).get("ascent:bank", {}))
 			else:
 				out["kind"] = "The Ascent"
 				out["name"] = "Ascend"
 				out["desc"] = str(f.data.ascent.get("ascend_desc", ""))
 				out["color"] = Color(0.6, 0.85, 1.0)
+				_glyph(out, (GlyphIcon.icons().get("cards", {}) as Dictionary).get("ascent:ascend", {}))
 		"gift":
 			var gifts: Array = f.data.ascent.get("gifts", [])
 			for v: Variant in gifts:
 				var g: Dictionary = v
 				if str(g.get("id")) == str(card.get("gift", "")):
-					out["kind"] = "Gift  " + str(g.get("glyph", ""))
+					out["kind"] = "Gift"
 					out["name"] = str(g.get("name", id))
+					_glyph(out, g)
 					var heals: bool = f.world.get_stat("heal") > 0.0
 					out["desc"] = str(g.get("desc" if heals or not g.has("desc_no_heal") else "desc_no_heal", ""))
 					if g.has("color"):
@@ -708,6 +742,18 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 				out["desc"] = str(out["desc"]) + "\n" + str(card_text(f, {"kind": "blessing", "id": id,
 						"boon": card["boon"]})["name"])
 	return out
+
+
+## Takes def's glyph and colour (from the rules' data or the view's icons.json) into a card's text; what def lacks
+## stays as it was.
+static func _glyph(out: Dictionary, def: Variant) -> void:
+	if not (def is Dictionary):
+		return
+	var d: Dictionary = def
+	if str(d.get("glyph", "")) != "":
+		out["glyph"] = str(d["glyph"])
+	if str(d.get("color", "")) != "":
+		out["color"] = GlyphIcon.parse_color(d["color"], out["color"] as Color)
 
 
 ## Shows the hand of hero 0 with the choice's title. banishing: the next card chosen is banished. auto: 0 when the
@@ -738,6 +784,9 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void
 		card_kinds[i].text = "%d   %s" % [i + 1, str(t["kind"])]
 		card_names[i].text = str(t["name"])
 		var col: Color = t["color"]
+		card_icons[i].glyph = str(t["glyph"])
+		card_icons[i].color = col
+		card_icons[i].look = str(t["look"])
 		card_names[i].add_theme_color_override("font_color", col)
 		card_kinds[i].add_theme_color_override("font_color", col.lerp(GameTheme.color("mute"), 0.3))
 		var card_box: StyleBoxFlat = GameTheme.box("card") as StyleBoxFlat
@@ -800,8 +849,8 @@ func fit_cards() -> void:
 ## The height card i's text needs: its kind, name, rule and description with the gaps and the space inside.
 func card_height(i: int) -> float:
 	var w: float = CARD_W - CARD_PAD_X
-	return CARD_PAD_Y + text_height(card_kinds[i], "X", w) + text_height(card_names[i], card_names[i].text, w) \
-			+ GameTheme.rule_height() + text_height(card_descs[i], card_descs[i].text, w) + float(3 * CARD_SEP)
+	return CARD_PAD_Y + text_height(card_kinds[i], "X", w) + CARD_ICON + text_height(card_names[i], card_names[i].text, w) \
+			+ GameTheme.rule_height() + text_height(card_descs[i], card_descs[i].text, w) + float(4 * CARD_SEP)
 
 
 ## How tall label l draws text wrapped at width w (its font, size and line spacing).
@@ -900,6 +949,9 @@ func update(f: Fight, real_dt: float) -> void:
 	var root_w: float = root.size.x if root.size.x > 0.0 else 1280.0
 	xp_fill.size = Vector2(root_w * clampf(h.xp / maxf(h.goal, 1.0), 0.0, 1.0), 8.0)
 	level_label.text = "Level %d" % h.level
+	if portrait.hero != h.index:
+		portrait.hero = h.index
+		portrait.border = TestAccount.hero_color(h.index)
 	var extra: PackedStringArray = PackedStringArray()
 	if h.lives > 0:
 		extra.append("Lives %d" % h.lives)

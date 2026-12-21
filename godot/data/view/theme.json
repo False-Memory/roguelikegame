@@ -18,7 +18,11 @@
     "frame": "#c6b27840",
     "backdrop": "#04090bcc",
     "shade": "#0b1719e6",
-    "field": "#071617"
+    "field": "#071617",
+    "vow": "#e3866a",
+    "vow_text": "#ffd2c0",
+    "vow_cur": "#ffe3d6",
+    "vow_mini": "#f0c3b2"
   },
   "fonts": {
     "body": "",
@@ -50,9 +54,11 @@
     "ghost_hover": {"like": "btn", "bg": "#86dfbd14", "border": "jade"},
     "danger": {"like": "btn", "border": "#df705a77"},
     "danger_hover": {"like": "btn", "bg": "#df705a1a", "border": "danger"},
-    "nav": {"like": "btn", "bg": "#00000000", "border": "#00000000", "pad": [12, 6, 12, 6]},
-    "nav_hover": {"like": "nav", "bg": "#ffffff0a"},
-    "nav_on": {"like": "nav", "bg": "#deb97826", "border": "gold2", "sides": [0, 0, 0, 2]},
+    "nav": {"like": "btn", "bg": "#00000000", "border": "#00000000", "pad": [4, 5, 4, 3]},
+    "nav_hover": {"like": "nav", "bg": "#ffffff08"},
+    "nav_on": {"like": "nav", "bg": "#deb97826", "border": "gold2", "sides": [3, 0, 0, 0]},
+    "badge": {"bg": "#c64a32", "radius": 99, "pad": [5, 0, 5, 0], "shadow": "#00000088", "shadow_size": 3},
+    "badge_dot": {"bg": "jade", "radius": 99, "pad": [0, 0, 0, 0], "shadow": "#00000088", "shadow_size": 3},
     "chip": {"bg": "#0b1719cc", "border": "line", "width": 1, "radius": 99, "pad": [12, 4, 12, 4]},
     "chip_hover": {"like": "chip", "border": "gold"},
     "tile": {"bg": "#0f2023", "border": "#bda57240", "width": 1, "radius": 6, "pad": [12, 7, 12, 7]},
@@ -76,7 +82,11 @@
     "node_hover": {"like": "node", "border": "gold", "bg": "#172d30"},
     "node_on": {"like": "node", "border": "gold2", "width": 2, "bg": "#deb97833"},
     "pill": {"bg": "#0b1719cc", "border": "line", "width": 1, "radius": 99, "pad": [11, 3, 11, 3]},
-    "badge": {"bg": "#c64a32", "radius": 9, "pad": [5, 0, 5, 0]}
+    "vow_row": {"bg": "#0b171966", "border": "line", "width": 1, "radius": 8, "pad": [10, 8, 10, 8]},
+    "vow_row_sworn": {"like": "vow_row", "bg": "#2a120c66", "border": "vow"},
+    "vow_chip": {"like": "chip", "bg": "#3a171088", "border": "vow"},
+    "vow_mini": {"bg": "#00000000", "border": "#e3866a66", "width": 1, "radius": 99, "pad": [8, 1, 8, 1]},
+    "vow_mini_sleep": {"like": "vow_mini", "border": "#e3866a33"}
   },
   "types": {
     "Label": {"colors": {"font_color": "text"}},
@@ -104,7 +114,8 @@
     "NavButton": {
       "base": "Button",
       "styles": {"normal": "nav", "hover": "nav_hover", "pressed": "nav_on", "hover_pressed": "nav_on", "disabled": "nav"},
-      "colors": {"font_color": "mute", "font_hover_color": "text", "font_pressed_color": "gold2", "font_hover_pressed_color": "gold2", "font_focus_color": "mute"}
+      "colors": {"font_color": "mute", "font_hover_color": "text", "font_pressed_color": "gold2", "font_hover_pressed_color": "gold2", "font_focus_color": "mute"},
+      "constants": {"h_separation": 1}
     },
     "ChipButton": {
       "base": "Button",
@@ -130,6 +141,11 @@
     "OverlayPanel": {"base": "PanelContainer", "styles": {"panel": "overlay"}},
     "ClearPanel": {"base": "PanelContainer", "styles": {"panel": "clear"}},
     "PillPanel": {"base": "PanelContainer", "styles": {"panel": "pill"}},
+    "VowRow": {"base": "PanelContainer", "styles": {"panel": "vow_row"}},
+    "VowRowSworn": {"base": "PanelContainer", "styles": {"panel": "vow_row_sworn"}},
+    "VowMini": {"base": "PanelContainer", "styles": {"panel": "vow_mini"}},
+    "VowMiniSleep": {"base": "PanelContainer", "styles": {"panel": "vow_mini_sleep"}},
+    "VowChipButton": {"base": "ChipButton", "styles": {"normal": "vow_chip", "hover": "chip_hover", "pressed": "chip_hover", "hover_pressed": "chip_hover"}, "colors": {"font_color": "vow_text", "font_hover_color": "vow_text", "font_pressed_color": "vow_text", "font_focus_color": "vow_text"}},
     "HeadingLabel": {"base": "Label", "colors": {"font_color": "gold"}, "font": "heading"},
     "TitleLabel": {"base": "Label", "colors": {"font_color": "text"}, "font": "heading"},
     "KickerLabel": {"base": "Label", "colors": {"font_color": "gold"}, "font_size": 12, "spacing": 2},

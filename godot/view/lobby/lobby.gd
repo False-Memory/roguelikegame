@@ -21,6 +21,15 @@ const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "b
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
 const FLASH_S: float = 2.6
+## The Courtyard's hero tiles' portraits (hall.js court-pick: a picture a little wider than tall).
+const PICK_W: float = 92.0
+const PICK_H: float = 82.0
+const PICK_TILE_W: float = 118.0
+## The side rail's width and its glyphs' (style.css #hallNav.many: 34 px rings).
+const RAIL_W: float = 84.0
+const RAIL_ICON: float = 30.0
+## The Courtyard's stage glyphs.
+const STAGE_ICON: float = 32.0
 ## The dialog's text width, and the most its text and extras take before they scroll (the rest of the 720 high view
 ## holds the dialog's frame, title and buttons).
 const DIALOG_W: float = 600.0
@@ -77,6 +86,10 @@ var help_button: Button
 var settings_button: Button
 ## page id -> its nav button
 var nav_buttons: Dictionary = {}
+## The rail's parts by page id: the glyph (GlyphIcon), the key's number and the badge's text (its box is the parent).
+var nav_icons: Dictionary = {}
+var nav_keys: Dictionary = {}
+var nav_badges: Dictionary = {}
 var flash_label: Label
 var notice_label: Label
 var notice_text: String = ""
@@ -157,11 +170,15 @@ func _init() -> void:
 	notice_label = label(frame, "", 16, BAD)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice_label.visible = false
+	var mid: HBoxContainer = row(frame, 12)
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_build_rail(mid)
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	frame.add_child(scroll)
+	mid.add_child(scroll)
 	_build_dialog()
 	set_account({})
 
@@ -224,14 +241,44 @@ func _build_top(frame: VBoxContainer) -> void:
 	gear.theme_type_variation = "ChipButton"
 	gear.tooltip_text = "Sound and gameplay settings"
 	settings_button = gear
-	var nav: HBoxContainer = row(frame, 2)
+	rule(frame, false)
+
+
+## The side rail (hall.js hallNav, style.css #hallNav): a button per page, top to bottom, with the page's glyph in a
+## ring (data/view/icons.json "pages"), its name under it, its badge in the corner and, while keys are shown, its key.
+## The page open now has the gold bar and the glowing glyph.
+func _build_rail(parent: Control) -> void:
+	var rail: VBoxContainer = VBoxContainer.new()
+	rail.add_theme_constant_override("separation", 2)
+	rail.custom_minimum_size = Vector2(RAIL_W, 0.0)
+	parent.add_child(rail)
+	var glyphs: Dictionary = GlyphIcon.icons().get("pages", {})
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
-		var b: Button = button(nav, "", func() -> void: open_page(id), false)
+		var b: Button = button(rail, PAGE_NAMES[k].to_upper(), func() -> void: open_page(id), false)
 		b.toggle_mode = true
 		b.theme_type_variation = "NavButton"
+		b.add_theme_font_size_override("font_size", 10)
+		b.custom_minimum_size = Vector2(RAIL_W, 0.0)
+		b.tooltip_text = PAGE_NAMES[k]
 		nav_buttons[id] = b
-	rule(frame, false)
+		nav_icons[id] = with_art(b, GlyphIcon.make({"glyph": str(glyphs.get(id, ""))}, RAIL_ICON), true)
+		var kl: Label = label(b, str(k + 1), 10, DIM)
+		kl.position = Vector2(5.0, 2.0)
+		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nav_keys[id] = kl
+		var badge: PanelContainer = PanelContainer.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		badge.offset_top = 3.0
+		badge.offset_right = -6.0
+		badge.visible = false
+		b.add_child(badge)
+		var bl: Label = label(badge, "", 11, Color.WHITE)
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.add_theme_constant_override("line_spacing", 0)
+		nav_badges[id] = bl
 
 
 func _build_dialog() -> void:
@@ -404,6 +451,55 @@ func role(b: Button, kind: String) -> Button:
 		_:
 			b.theme_type_variation = &""
 	return b
+
+
+## Puts a drawn picture (a HeroPortrait, a GlyphIcon) on a button, above its text (above) or left of it: the button
+## keeps its text, and an empty icon of the picture's size makes the room the picture is drawn in. Returns art.
+func with_art(b: Button, art: Control, above: bool) -> Control:
+	var s: Vector2 = art.custom_minimum_size
+	b.icon = blank(int(s.x), int(s.y))
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if above else VERTICAL_ALIGNMENT_CENTER
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if above else HORIZONTAL_ALIGNMENT_LEFT
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb: StyleBox = b.get_theme_stylebox(&"normal")
+	if above:
+		art.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		art.offset_left = -s.x * 0.5
+		art.offset_right = s.x * 0.5
+		art.offset_top = sb.get_margin(SIDE_TOP) if sb != null else 0.0
+		art.offset_bottom = art.offset_top + s.y
+	else:
+		art.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+		art.offset_left = sb.get_margin(SIDE_LEFT) if sb != null else 0.0
+		art.offset_right = art.offset_left + s.x
+		art.offset_top = -s.y * 0.5
+		art.offset_bottom = s.y * 0.5
+	b.add_child(art)
+	return art
+
+
+## A row with a glyph icon of def (glyph, colour) at its left; returns the column beside it, for the row's lines.
+func glyph_row(parent: Control, def: Dictionary, px: float, look: String = "") -> VBoxContainer:
+	var r: HBoxContainer = row(parent, 12)
+	var g: GlyphIcon = GlyphIcon.make(def, px, look)
+	g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(g)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 4)
+	r.add_child(col)
+	return col
+
+
+static var _blanks: Dictionary = {}
+
+
+## An empty, see-through picture of w x h, made once per size.
+static func blank(w: int, h: int) -> Texture2D:
+	var k: Vector2i = Vector2i(maxi(1, w), maxi(1, h))
+	if not _blanks.has(k):
+		_blanks[k] = ImageTexture.create_from_image(Image.create_empty(k.x, k.y, false, Image.FORMAT_RGBA8))
+	return _blanks[k]
 
 
 ## A bar of width w filled to frac (0 to 1).
@@ -827,14 +923,27 @@ func _top_bar() -> void:
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
 		var b: Button = nav_buttons[id]
-		var mark: String = ""
+		var on: bool = id == page
+		b.set_pressed_no_signal(on)
+		var g: GlyphIcon = nav_icons[id]
+		g.color = GameTheme.color("gold2") if on else GameTheme.color("mute")
+		g.look = "awake" if on else ""
+		# hall.js hallNav's em: a count in a red pill, a jade dot for "something to do", "!" for the Save page.
+		var bl: Label = nav_badges[id]
+		var box: PanelContainer = bl.get_parent() as PanelContainer
 		var v: Variant = badges.get(id, null)
+		var mark: String = ""
 		if v is int and (v as int) > 0:
-			mark = " (%d)" % (v as int)
+			mark = str(v as int)
 		elif v is String:
-			mark = " " + str(v)
-		b.text = "%d %s%s" % [k + 1, PAGE_NAMES[k], mark]
-		b.set_pressed_no_signal(id == page)
+			mark = str(v)
+		box.visible = mark != ""
+		var dot: bool = mark == "•"
+		bl.text = "" if dot else mark
+		box.add_theme_stylebox_override("panel", GameTheme.box("badge_dot" if dot else "badge"))
+		box.custom_minimum_size = Vector2(11.0, 11.0) if dot else Vector2(18.0, 18.0)
+		bl.visible = not dot
+		b.tooltip_text = PAGE_NAMES[k] + ("" if mark == "" else "  (" + ("new" if dot else mark) + ")")
 
 
 ## hall.js hallBadges (and the Save page's): Wanderers = heroes ready to recruit or ascend; Armory = new items;
@@ -899,23 +1008,32 @@ func _court() -> void:
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
 		var txt: String = TestAccount.hero_name(i)
 		if not hero_open[i]:
-			txt += "  (locked)"
+			txt += "\n(locked)"
 		elif not account.is_empty():
-			txt += "  ★%d Lv%d" % [int(AccountNum.f(AccountNum.at(ah, "stars"))), int(AccountNum.f(AccountNum.at(ah, "level")))]
+			txt += "\n★%d Lv%d" % [int(AccountNum.f(AccountNum.at(ah, "stars"))), int(AccountNum.f(AccountNum.at(ah, "level")))]
 		if not account.is_empty() and LobbyText.hero_action(account, i)["ready"] == true:
 			txt = "• " + txt
 		var b: Button = button(hr, txt, select_hero.bind(i), false)
 		b.theme_type_variation = "TileButton"
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == hero)
+		# hall.js court-pick: the hero's portrait over the name, grey while locked.
+		var pic: HeroPortrait = HeroPortrait.make(i, PICK_W, PICK_H)
+		pic.locked = not hero_open[i]
+		with_art(b, pic, true)
+		b.custom_minimum_size = Vector2(PICK_TILE_W, 0.0)
 		if i == hero:
 			tint(b, TestAccount.hero_color(i))
+			pic.border = TestAccount.hero_color(i)
 		hero_buttons.append(b)
 	# The chosen hero's card: its first line (name and weapon) as a title in the hero's colour, the rest under it.
 	var card: String = LobbyText.hero_card(account, hero)
 	var cut: int = card.find("\n")
 	var hero_title: Label = label(left, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
 	hero_title.theme_type_variation = "TitleLabel"
+	# Wraps rather than widening the column: the rail leaves the page less room than the full width.
+	hero_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero_title.custom_minimum_size = Vector2(200.0, 0.0)
 	hero_info = para(left, card.substr(cut + 1) if cut >= 0 else "", 16)
 	var sr: GridContainer = GridContainer.new()
 	sr.columns = 3
@@ -929,6 +1047,8 @@ func _court() -> void:
 		b.theme_type_variation = "TileButton"
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# hall.js court-stage: the stage's glyph in its colour (icons.json "stages"), the lock while closed.
+		with_art(b, GlyphIcon.make(stage_look(i), STAGE_ICON, "" if stage_open[i] else "locked"), false)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == stage)
 		b.tooltip_text = LobbyText.stage_lock(account, i, true) if not stage_open[i] else TestAccount.stage_info(i)
@@ -946,6 +1066,7 @@ func _court() -> void:
 		peril_buttons.append(b)
 	stage_info.text = LobbyText.peril_line(account, stage, peril)
 	LobbyVows.court(self, right)
+	LobbySaves.court(self, right)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
 	var note: String = "Survive 3:00, then defeat the master."
@@ -972,6 +1093,9 @@ func set_touch(on: bool) -> void:
 		return
 	touch_on = on
 	_hints()
+	# The rail's key numbers, as the other keys' hints: left out on a touch screen.
+	for id: Variant in nav_keys:
+		(nav_keys[id] as Label).visible = not on
 	if body != null:
 		_keys_shown(body, not on)
 
@@ -1031,6 +1155,23 @@ func recruit(i: int) -> void:
 		return
 	open_dialog("New wanderer recruited", TestAccount.hero_name(i) + " joins the sect", str(TestAccount.hero(i).get("trait", "")),
 			[["Wonderful", null, "primary"]])
+	# hall.js hd-portrait: the new wanderer's portrait in the dialog.
+	var cc: CenterContainer = CenterContainer.new()
+	dialog_extra.add_child(cc)
+	var pic: HeroPortrait = HeroPortrait.make(i, 140.0, 140.0)
+	pic.border = TestAccount.hero_color(i)
+	cc.add_child(pic)
+
+
+## Stage i's glyph and colour (hall.js hallStageLook, kept in icons.json), the lock glyph while it is closed.
+func stage_look(i: int) -> Dictionary:
+	var ic: Dictionary = GlyphIcon.icons()
+	var all: Array = ic.get("stages", [])
+	var d: Dictionary = (all[i] as Dictionary).duplicate() if i >= 0 and i < all.size() and all[i] is Dictionary \
+			else (ic.get("stage_default", {}) as Dictionary).duplicate()
+	if i >= 0 and i < stage_open.size() and not stage_open[i]:
+		d["glyph"] = str(ic.get("lock", "锁"))
+	return d
 
 
 func _set_stage(i: int) -> void:

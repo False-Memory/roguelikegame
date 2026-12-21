@@ -14,6 +14,8 @@ func _main(acc: Dictionary = {}, dir: String = "") -> GameMain:
 	var m: GameMain = scene.instantiate() as GameMain
 	m.account = acc
 	m.account_rng = RngStream.new(4242)
+	# Settings in memory: the tests never read or write the player's own settings files.
+	m.settings = GameSettings.new()
 	if dir != "":
 		_clear(dir)
 		DirAccess.make_dir_recursive_absolute(dir)
@@ -107,7 +109,8 @@ func test_top_bar_and_pages() -> void:
 	ok(l.stones_label.text.ends_with("stones"), "the top bar shows Spirit Stones")
 	ok(l.shards_label.text.contains("shards"), "the top bar shows the chosen hero's shards")
 	eq(l.nav_buttons.size(), 9, "nine pages in the nav")
-	eq((l.nav_buttons["armory"] as Button).text, "3 Armory", "the nav names the page and its key")
+	eq((l.nav_buttons["armory"] as Button).text, "ARMORY", "the rail names the page")
+	eq((l.nav_keys["armory"] as Label).text, "3", "the rail shows the page's key")
 	for k: int in Lobby.PAGES.size():
 		_key(m, (KEY_1 + k) as Key)
 		eq(l.page, Lobby.PAGES[k], "key %d opens %s" % [k + 1, Lobby.PAGES[k]])
@@ -136,7 +139,11 @@ func test_badges() -> void:
 	eq(b.get("armory", 0), 2, "two new items")
 	eq(b.get("heroes", 0), 1, "one hero ready to recruit")
 	eq(b.get("tree", ""), "•", "Jade for an open point of the chart")
-	ok((m.menu.nav_buttons["armory"] as Button).text.ends_with("(2)"), "the nav shows the Armory's badge")
+	eq((m.menu.nav_badges["armory"] as Label).text, "2", "the rail shows the Armory's badge")
+	ok(((m.menu.nav_badges["armory"] as Label).get_parent() as Control).visible, "the Armory's badge is shown")
+	ok(((m.menu.nav_badges["tree"] as Label).get_parent() as Control).visible, "the Meridians' dot is shown")
+	eq((m.menu.nav_badges["tree"] as Label).text, "", "a dot has no text")
+	ok(not ((m.menu.nav_badges["library"] as Label).get_parent() as Control).visible, "a page with nothing new has no badge")
 	ok(m.menu.hero_buttons[3].text.begins_with("• "), "the ready hero is marked in the Courtyard")
 	_done(m)
 
@@ -419,7 +426,7 @@ func test_library_records_and_ranks() -> void:
 	ok(l.page_text().contains(sword), "a seen art is named")
 	ok(l.page_text().contains("Undiscovered"), "unseen ones are not")
 	var before: String = JsJson.write(m.account)
-	var card: Button = l.find_button("%s %s" % [(FightData.shared().arts["sword"] as Dictionary)["glyph"], sword])
+	var card: Button = l.find_button(sword + "   [")
 	_press(card, "open the card")
 	eq(l.lib_open, "sword", "the card opens to its levels")
 	ok(l.page_text().contains("\n  1. "), "the levels are listed")
@@ -664,6 +671,21 @@ func test_vows_dialog_and_ascent_info() -> void:
 	eq(_text(m.account), _text(want.account), "the account is as vow_step() makes it")
 	ok(l.dialog_open() and not l.dialog_body.text.begins_with("0 of "), "the dialog shows the points")
 	ok(l.find_button("誓 Vows ·").text.contains("pts"), "the chip too")
+	# The themed look (w8.css vow-row, vow-step, vow-chip, vow-mini), from theme.json's roles.
+	var plus: Button = _extra_button(l, "+")
+	var box: PanelContainer = plus.get_parent().get_parent().get_parent() as PanelContainer
+	ok(box != null and box.theme_type_variation == &"VowRowSworn", "the sworn vow's row is boxed in the vow colour")
+	ok(plus.custom_minimum_size == Vector2(34, 34) and _extra_button(l, "−").theme_type_variation == &"GhostButton",
+			"with 34 px steppers, the lower one a ghost")
+	eq(GameTheme.theme().get_type_variation_base(&"VowRowSworn"), &"PanelContainer", "a role of the theme")
+	eq(l.find_button("誓 Vows ·").theme_type_variation, &"VowChipButton", "the chip is lit while points are sworn")
+	var tag: String = "%s %s I" % [(AccountContent.shared().vow_defs[0] as Dictionary)["glyph"], (AccountContent.shared().vow_defs[0] as Dictionary)["name"]]
+	var mini: bool = false
+	for n: Node in l.find_children("*", "PanelContainer", true, false):
+		var pc: PanelContainer = n as PanelContainer
+		if String(pc.theme_type_variation).begins_with("VowMini") and pc.get_child_count() > 0 and (pc.get_child(0) as Label).text == GameFont.shown(tag):
+			mini = true
+	ok(mini, "and the Courtyard tags the sworn vow")
 	_press(_extra_button(l, "Clear all"), "Clear all")
 	eq((m.account["vows"] as Dictionary)["on"], {}, "every vow unsworn")
 	l.close_dialog()
@@ -848,6 +870,123 @@ func test_save_page_undo() -> void:
 	_done(m, dir)
 
 
+## The Undo record (saves.js savApply and savUndo) is kept beside the save as mistbound.saves.undo, with saves.js's
+## layout, so it is still offered after the program is closed and opened again; it ends after a week.
+func test_the_undo_survives_a_restart() -> void:
+	var dir: String = GEN + "undo_restart"
+	var start: Dictionary = _fresh()
+	start["jade"] = 5.0
+	var m: GameMain = _main(start, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_9)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var first: String = _stored(m)
+	_load_file(m, dir, 777.0)
+	_press(l.dialog_button("OK"), "OK")
+	var file: String = dir.path_join(SaveStore.UNDO_KEY + ".json")
+	ok(FileAccess.file_exists(file), "the Undo is kept as mistbound.saves.undo")
+	ok(not FileAccess.file_exists(file + ".tmp"), "written through a temporary file that is gone")
+	var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(file))
+	ok(p.ok and p.value is Dictionary, "as save text")
+	var rec: Dictionary = p.value
+	eq(rec.keys(), ["at", "keys", "after"], "with saves.js's fields in its order")
+	var keys: Dictionary = rec["keys"]
+	eq(keys.keys(), ["mistbound.survival.v1", "mistbound.gfx.v1", "mistbound.audio.v1", "mistbound.survival.v1.unreadable"],
+			"each of saves.js's keys")
+	eq(keys["mistbound.survival.v1"], first, "the progress from before the load, byte for byte")
+	eq(keys["mistbound.survival.v1.unreadable"], null, "no unreadable save was set aside")
+	eq(keys["mistbound.audio.v1"], null, "no sound setting was stored before the load")
+	eq(JsJson.write(rec["after"]), JsJson.write(GameMain.undo_after(m.account)), "and what the load put in place")
+	# The program is closed and opened again: a new store over the same folder.
+	m.store = SaveStore.new(dir)
+	m.account = m.store.load_account(_ctx())
+	l.account = m.account
+	l.refresh()
+	ok(m.undo_shown(), "the Undo is still offered after a restart")
+	ok(l.page_text().contains("You loaded a save on "), "on the Save page")
+	eq(m.undo_text(), first, "with the progress from before the load")
+	# A sound setting stored since the load: the record holds none, so the Undo removes it (saves.js savUndo).
+	var snd: String = "{\"master\":0.2,\"music\":0.55,\"effects\":0.7,\"mute\":true}"
+	m.settings.apply_loaded_audio(snd)
+	OS.delay_msec(3)
+	_press(l.find_button("Undo"), "Undo after the restart")
+	_press(l.dialog_button("Undo"), "Undo")
+	eq(AccountNum.f(m.account["jade"]), 5.0, "the progress from before the load is back")
+	eq(_stored(m), first, "byte for byte")
+	eq(m.settings.read(GameSettings.AUDIO_KEY), "", "the sound setting the record did not hold is removed")
+	ok(m.settings.master == 0.7 and not m.settings.mute, "and the default sound is played")
+	p = JsJson.parse(FileAccess.get_file_as_string(file))
+	rec = p.value
+	eq(rec.keys(), ["at", "keys"], "the Undo's own record has no after (saves.js savUndo)")
+	ok(m.undo_shown(), "so the Undo can be undone")
+	eq(str((rec["keys"] as Dictionary)["mistbound.audio.v1"]), snd, "holding the sound setting it removed")
+	eq(m.undo_load(), "", "undo the Undo")
+	eq(m.settings.read(GameSettings.AUDIO_KEY), snd, "which puts the sound setting back")
+	ok(m.settings.master == 0.2 and m.settings.mute, "and plays it")
+	p = JsJson.parse(FileAccess.get_file_as_string(file))
+	rec = p.value
+	# A week after the load the offer ends; before that it stays.
+	var now: float = SaveStore.now_ms()
+	rec["at"] = now - 7.0 * 864e5 - 1000.0
+	eq(m.store.undo_write(JsJson.write(rec)), "", "an old record")
+	ok(not m.undo_shown(), "is no longer offered after seven days")
+	l.refresh()
+	ok(not l.page_text().contains("You loaded a save on "), "and the page has no Undo")
+	rec["at"] = now - 6.0 * 864e5
+	m.store.undo_write(JsJson.write(rec))
+	ok(m.undo_shown(), "six days on it still is")
+	# A record that does not hold a readable account is not offered (saves.js savUndoRead).
+	(rec["keys"] as Dictionary)["mistbound.survival.v1"] = "{not a save"
+	m.store.undo_write(JsJson.write(rec))
+	ok(not m.undo_shown() and m.undo_text() == "", "a broken record is not offered")
+	_done(m, dir)
+
+
+## On the web the record is kept in the browser's storage under this build's own key, never the browser game's.
+func test_the_undo_on_the_web() -> void:
+	var mem: WebStorage = WebStorage.new()
+	var start: Dictionary = _fresh()
+	start["jade"] = 5.0
+	var m: GameMain = _main(start)
+	m.store = WebSaveStore.new(mem)
+	ok(m.store.write(m.account, m.account_ctx()), "a save is stored first")
+	var first: String = str(mem.items[WebSaveStore.KEY])
+	var acc: Dictionary = _fresh()
+	acc["jade"] = 777.0
+	eq(m.load_save(acc, JsJson.write(acc)), "", "a save is loaded")
+	ok(mem.items.has(WebSaveStore.KEY + ".saves.undo"), "the Undo is kept under this build's key")
+	ok(not mem.items.has(SaveStore.UNDO_KEY), "not the browser game's mistbound.saves.undo")
+	m.store = WebSaveStore.new(mem)
+	m.account = m.store.load_account(_ctx())
+	ok(m.undo_shown(), "after the page is opened again the Undo is offered")
+	eq(m.undo_load(), "", "and works")
+	eq(AccountNum.f(m.account["jade"]), 5.0, "the progress from before the load is back")
+	eq(str(mem.items[WebSaveStore.KEY]), first, "byte for byte")
+	# A failed write of the record refuses the load and changes nothing.
+	mem.fail_writes = true
+	eq(m.load_save(acc, JsJson.write(acc)).begins_with("The save could not be written"), true, "a full storage refuses the load")
+	eq(str(mem.items[WebSaveStore.KEY]), first, "and the save is as it was")
+	mem.fail_writes = false
+	_done(m)
+
+
+## saves.js hallExt.court: a held save puts a "Not saving" chip in the Courtyard that opens the Save page.
+func test_the_not_saving_chip() -> void:
+	var mem: WebStorage = WebStorage.new()
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	m.store = WebSaveStore.new(mem)
+	l.open_page("court")
+	ok(l.find_button("存 Not saving") == null, "no chip while the save is written")
+	m.store.writable = false
+	m.store.held = "newer"
+	l.open_page("court")
+	_press(l.find_button("存 Not saving"), "the chip while the save is held")
+	eq(l.page, "saves", "it opens the Save page")
+	ok(l.page_text().contains("Your progress is not being saved"), "which says why")
+	_done(m)
+
+
 func test_rank_rewards_notice() -> void:
 	var dir: String = GEN + "rank_notice"
 	var m: GameMain = _main(_fresh(), dir)
@@ -898,16 +1037,16 @@ func test_load_wording_on_the_web_store() -> void:
 	l.code_in = SaveImport.code(SaveImport.file_text(other, SaveImport.iso_text(1766200000000.0)))
 	_press(l.find_button("Load this code"), "load a code over the browser game's save")
 	eq(l.dialog_title.text, "Load this progress?", "asked")
-	ok(not l.dialog_body.text.contains("undo") and not l.dialog_body.text.contains("before-load"),
-			"no Undo or copy is promised when only the browser game's save is there: " + l.dialog_body.text)
+	ok(l.dialog_body.text.contains("You can undo it afterwards.") and not l.dialog_body.text.contains("before-load"),
+			"no copy is promised when only the browser game's save is there, but the Undo is: " + l.dialog_body.text)
 	_press(l.dialog_button("Load it"), "load it")
-	ok(l.find_button("Undo") == null, "and none is offered")
+	ok(l.dialog_button("Undo") != null, "and offered")
 	eq(str(mem.items[WebSaveStore.BROWSER_KEY]), JsJson.write(browser), "the browser game's save is untouched")
 	l.close_dialog()
 	l.code_in = SaveImport.code(SaveImport.file_text(browser, SaveImport.iso_text(1766200000000.0)))
 	_press(l.find_button("Load this code"), "load again, over this build's own save")
-	ok(l.dialog_body.text.contains("You can undo it afterwards.") and l.dialog_body.text.contains(WebSaveStore.KEY + ".before-load-<time>"),
-			"now a copy is kept, and the dialog says so: " + l.dialog_body.text)
+	ok(l.dialog_body.text.contains("Undo will go back to the progress you had before your last load") and l.dialog_body.text.contains(WebSaveStore.KEY + ".before-load-<time>"),
+			"now a copy is kept, and the dialog says so, with the first load's Undo kept: " + l.dialog_body.text)
 	l.close_dialog()
 	_done(m)
 

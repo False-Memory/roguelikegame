@@ -267,7 +267,10 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    `mistbound.godot.preview.v1.before-load-<time>`), then reads the new save as at start; a "Progress loaded" notice
    and an Undo line on the Save page (for a week, until a run is played, as saves.js savUndoShown) put that copy back
    through the store, which keeps the progress it replaces as the next Undo; a held store writes nothing. The Undo
-   lasts for the session: the browser game's `mistbound.saves.undo` record has no counterpart. The Meridian Chart
+   record is saves.js's own (`{at, keys, after}` with the account, 3D-view, sound and set-aside keys in savKeys
+   order, written before the load and put back if the load fails; an Undo writes `{at, keys}` with no `after`), kept
+   by the store as `mistbound.saves.undo.json` beside the save, so the Undo is still offered after the program is
+   closed and opened again (in the browser under `mistbound.godot.preview.v1.saves.undo`, see the shifts). The Meridian Chart
    zooms and pans as hall.js's (+, −, Fit, the wheel about the pointer, a drag of 7 pixels or more, the arrow keys
    and + / −, branch chips that centre on a branch; hall.js hallPinch's two-finger pinch: zoom by the change of
    the fingers' distance about their midpoint, pan with the midpoint, and a second finger never picks a point). The lobby tells the rank gifts
@@ -279,7 +282,29 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    `{master, music, effects, mute}` and `autoBoon` merged into `mistbound.prefs.v1`; a file per key in the
    program's user folder, localStorage in the web build; JsJson only). A save file carries the sound setting, not
    the preferences, as saves.js savPayload does, and a load uses it.
-   Waits: the look of the lobby, the cloud saves, the graphics settings (quality, resolution, shadows, effects,
+   Menu art (20 December 2026): the nine pages are a side rail as hall.js's (`Lobby._build_rail`): each page's
+   glyph in a ring (`GlyphIcon`, glyphs in `godot/data/view/icons.json`), its name, its key number (hidden on a touch
+   screen) and its badge; mouse, keys and taps all reach it. Each wanderer's portrait (`assets/heroes/portraits/`,
+   copied to `godot/art/heroes/portraits/` and imported as lossy WebP at 256 px; named per hero by `portrait` in
+   `roster.json`) is shown where hall.js shows it: the Courtyard's hero tiles (grey while locked), the recruit
+   question, the Wanderers roster and the chosen wanderer's head, and the fight's top-left corner (round). A hero
+   without a picture gets a plain tile in its colour with its first letter (`HeroPortrait`). The level-up, chest
+   and shrine cards, the Arsenal, the Library, the bounties, the stage list and the Armory's bag, worn slots and
+   item head show each thing's glyph as an icon in a ring or a rarity tile, as the JavaScript game's card icons
+   and gear tiles do; the glyph is the art's, union's, passive's, boon's or item slot's own from the content data,
+   the pages', stages', bounties' and the Ascent cards' come from `icons.json`. The Vows dialog has the JavaScript
+   look (boxed rows lit in the vow colour when sworn, 34-pixel steppers, the degrees indented with the current one
+   lit, theme roles `VowRow`, `VowRowSworn`, `VowChipButton`, `VowMini` in `theme.json`), the Courtyard's Vows chip
+   lights while points are sworn and tags each sworn vow, and a held save puts saves.js's "存 Not saving" chip in
+   the Courtyard. The Noto cuts were re-cut for the new glyphs (263 characters each). Measured: the web download grew by
+   158,888 bytes (`index.pck` 1,415,992 against 1,257,104 for the same export of the commit before this work;
+   `index.wasm` and `index.js` unchanged): the seven portraits 90,970 bytes, the two font cuts 20,668, the rest the
+   new scripts, data and their import files.
+   Not ported yet (menus): the HUD's build row still lists its arts as text (the JavaScript HUD has a glyph per
+   slot); the Courtyard's signature-weapon glyph; icons on the Library's manuals; a tile in an empty worn slot;
+   saves.js's first-run card ("Played before? Load your save", kept in `mistbound.saves.v1`); the hold's dialog
+   card (the menu's notice line says it instead).
+   Waits: the cloud saves, the graphics settings (quality, resolution, shadows, effects,
    frame rate, the 3D/Classic view; the build has one fixed look), and a hold
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
    program at a time is assumed). The fight takes buildHero's foe health
@@ -400,8 +425,23 @@ Sound (`godot/view/audio/`):
   the frame for 20 to 250 ms); in the web build the warm-up takes about 30 s, so the first fight can lose a few.
   A recording that could not be fetched is asked for again on a piece opened 20 s later, a missing one (404)
   after 5 minutes.
-- The sound fades for a hidden page only when the program is minimised; Undo of a loaded save does not put the
-  sound setting back. The auto-select's gain floats over the hero and is also a toast line on the HUD.
+- The sound fades for a hidden page only when the program is minimised. The auto-select's gain floats over the hero and is also a toast line on the HUD.
+
+Menus and saves (`godot/view/lobby/`, `godot/view/glyph_icon.gd`, `godot/view/hero_portrait.gd`):
+- The Undo record is kept by the desktop store as the file `mistbound.saves.undo.json` beside the save, and by the
+  web store under `mistbound.godot.preview.v1.saves.undo`, not `mistbound.saves.undo`: the browser game on the same
+  address reads that key and would offer an Undo of the port's load over its own save (convention 22). The record's
+  text is saves.js's; the desktop file is written through a temporary file and renamed, as the save is. An Undo
+  puts back the account and the sound setting (removing a stored sound setting when the record holds none, as
+  saves.js savUndo does); the 3D-view settings (the port has no such settings) and a set-aside unreadable save are
+  kept in the record but not put back.
+- The load question promises "You can undo it afterwards." whenever the store writes, as saves.js does, also over a
+  browser-game save read in place of the port's own (the Undo then writes that progress under the port's key).
+- The rail names its pages in capitals with their key number; the JavaScript rail shows the name only.
+- A gift card's kind reads "Gift" and its glyph is on the icon; the Ascent's bank and climb cards have glyphs of
+  the port's own (归, 登) where the JavaScript dialog buttons have none.
+- A stage's lock is shown by the 锁 icon, not a "锁 " in front of its line.
+- The Armory's bag is a list of named buttons with a rarity tile each, not a bare grid of tiles.
 
 The fight's feedback (`godot/view/fight_fx.gd`, `godot/data/view/effects.json`):
 - The looks are eight plain shapes with the JavaScript game's colours and lives, not its drawn art; the Writ's

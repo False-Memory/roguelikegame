@@ -1,0 +1,76 @@
+{
+ "about": "The view's own marks, for what has no glyph in the rules' data (arts, boons, gifts and gear slots carry their own). pages: the Sect Hall's rail, a glyph per page id (hall.js hallPages). stages: each stage's glyph and colour by position, as the stage list (hall.js hallStageLook); locked shows the lock glyph. cards: the cards whose data has no glyph, by kind and act (the Ascent's summit: bank and ascend; the browser game shows these as a panel, so the glyphs are the port's own). bounties: each contract type's glyph (hall.js hallBountyGlyph), with the default and the bonus. fallback: what a def without a glyph or colour shows (hud.js hudGlyph: a star in gold). A new page, stage, card or contract gets its mark by adding a line here.",
+ "pages": {
+  "court": "院",
+  "heroes": "侠",
+  "armory": "器",
+  "tree": "脉",
+  "library": "书",
+  "bounties": "榜",
+  "records": "录",
+  "ranks": "名",
+  "saves": "存"
+ },
+ "stages": [
+  {
+   "glyph": "道",
+   "color": "#86dfbd"
+  },
+  {
+   "glyph": "火",
+   "color": "#ff9b5e"
+  },
+  {
+   "glyph": "月",
+   "color": "#8fc8ff"
+  },
+  {
+   "glyph": "渡",
+   "color": "#f4a6c8"
+  },
+  {
+   "glyph": "雪",
+   "color": "#c9b8ff"
+  },
+  {
+   "glyph": "关",
+   "color": "#f0cf72"
+  }
+ ],
+ "stage_default": {
+  "glyph": "道",
+  "color": "#deb978"
+ },
+ "lock": "锁",
+ "cards": {
+  "ascent:bank": {
+   "glyph": "归",
+   "color": "#f2d980"
+  },
+  "ascent:ascend": {
+   "glyph": "登",
+   "color": "#99d9ff"
+  }
+ },
+ "bounties": {
+  "kills": "斩",
+  "elites": "精",
+  "seconds": "时",
+  "wins": "胜",
+  "items": "宝",
+  "level": "级",
+  "forge": "锻",
+  "events": "劫",
+  "awakens": "醒",
+  "unions": "合"
+ },
+ "bounty_default": "榜",
+ "bounty_bonus": {
+  "glyph": "赏",
+  "color": "#ffb54a"
+ },
+ "fallback": {
+  "glyph": "★",
+  "color": "#deb978"
+ }
+}

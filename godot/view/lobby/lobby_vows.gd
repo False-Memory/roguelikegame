@@ -6,6 +6,9 @@ extends RefCounted
 ## dialog. Every change goes through the account's actions (Vows.vow_step, Vows.vow_clear).
 
 const ROMAN: Array[String] = ["", "I", "II", "III"]
+## The Vows dialog's glyph column and its - and + steppers (w8.css .vow-g, .vow-step).
+const GLYPH_W: int = 24
+const STEP: int = 34
 
 
 static func _c() -> AccountContent:
@@ -58,18 +61,31 @@ static func court(l: Lobby, col: VBoxContainer) -> void:
 		l.button(r, "登 Ascent: reach Summit Seeker", open_ascent.bind(l), false)
 	for c: Node in r.get_children():
 		(c as Button).theme_type_variation = "ChipButton"
+	# w8.css vow-chip: lit in the vow colour while points are sworn, dimmed while Vows are locked.
+	var chip: Button = r.get_child(0) as Button
+	if Vows.perk(acc, "vows") == 0.0:
+		chip.modulate = Color(1, 1, 1, 0.75)
+	elif Vows.sum(Vows.sworn(acc, HeroBuild.build(acc, l.hero))) > 0.0:
+		chip.theme_type_variation = "VowChipButton"
 	if Vows.perk(acc, "vows") != 0.0:
 		var on2: Dictionary = Vows.sworn(acc, HeroBuild.build(acc, l.hero))
 		if not on2.is_empty():
+			# vow-mini: one small tag per sworn vow, faded (with a fainter edge) while the trial's master never fell.
 			var sleep: bool = Vows.sleeps(acc, l.stage)
-			var names: PackedStringArray = PackedStringArray()
+			var tags: HFlowContainer = l.flow(col)
 			for v: Variant in _c().vow_defs:
 				var def: Dictionary = v
 				var id: String = def["id"]
 				if on2.has(id):
-					names.append("%s %s %s" % [def["glyph"], def["name"], ROMAN[int(AccountNum.f(on2[id]))]])
-			l.para(col, "   ".join(names) + ("   ·   Vows sleep until this master has fallen once" if sleep else ""),
-					14, Lobby.DIM)
+					var pc: PanelContainer = PanelContainer.new()
+					pc.theme_type_variation = "VowMiniSleep" if sleep else "VowMini"
+					if sleep:
+						pc.modulate = Color(1, 1, 1, 0.5)
+					tags.add_child(pc)
+					l.label(pc, "%s %s %s" % [def["glyph"], def["name"], ROMAN[int(AccountNum.f(on2[id]))]], 12,
+							GameTheme.color("vow_mini"))
+			if sleep:
+				l.label(tags, "Vows sleep until this master has fallen once", 12, Lobby.DIM)
 
 
 static func _asc_best(acc: Dictionary, stage: int) -> float:
@@ -98,7 +114,13 @@ static func open_vows(l: Lobby) -> void:
 	if not open:
 		return
 	var x: VBoxContainer = l.dialog_extra
-	l.role(l.button(x, "Clear all", clear_vows.bind(l), true, p == 0.0), "ghost")
+	# vow-tools: "Clear all" on the right, then one boxed row per vow (vow-row: sworn rows in the vow colour, locked
+	# ones dimmed), its glyph, name, pips, the - and + steppers (vow-step, 34 px) and its points, then its degrees
+	# indented under it with the current one lit (vow-degs li.cur) and why it is locked (vow-why).
+	var tools: HBoxContainer = l.row(x)
+	tools.alignment = BoxContainer.ALIGNMENT_END
+	l.role(l.button(tools, "Clear all", clear_vows.bind(l), true, p == 0.0), "ghost")
+	var vow: Color = GameTheme.color("vow")
 	for v: Variant in _c().vow_defs:
 		var def: Dictionary = v
 		var id: String = def["id"]
@@ -108,25 +130,56 @@ static func open_vows(l: Lobby) -> void:
 		var d: int = 0 if locked else int(AccountNum.or0(on.get(id, null)))
 		var next_cost: float = (AccountNum.f(pts[d]) - Vows.pts_of(id, float(d))) if d < pts.size() else 0.0
 		var can_up: bool = not locked and not free and d < pts.size() and p + next_cost <= cap
-		var r: HBoxContainer = l.row(x)
+		var box: PanelContainer = PanelContainer.new()
+		box.theme_type_variation = "VowRowSworn" if d > 0 else "VowRow"
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if locked or free:
+			box.modulate = Color(1, 1, 1, 0.55)
+		x.add_child(box)
+		var col: VBoxContainer = VBoxContainer.new()
+		col.add_theme_constant_override("separation", 3)
+		box.add_child(col)
+		var r: HBoxContainer = l.row(col)
+		var g: Label = l.label(r, str(def["glyph"]), 20, vow)
+		g.custom_minimum_size.x = GLYPH_W
+		g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		g.add_theme_font_override("font", GameTheme.font("heading"))
+		var nm: Label = l.label(r, str(def["full"]), 15, Lobby.TEXT)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var pips: String = ""
 		for i: int in pts.size():
 			pips += "●" if i < d else "○"
-		l.label(r, "%s  %s  %s" % [def["glyph"], def["full"], pips], 16, Lobby.GOLD if d > 0 else Color(0.92, 0.92, 0.9))
-		l.button(r, "−", step_vow.bind(l, id, -1.0), true, locked or d == 0).tooltip_text = "Lower " + str(def["name"])
-		l.button(r, "+", step_vow.bind(l, id, 1.0), true, not can_up).tooltip_text = "Raise " + str(def["name"])
-		l.label(r, "%d pts" % roundi(Vows.pts_of(id, float(d))), 15)
+		l.label(r, pips, 12, vow).tooltip_text = "Degree %d of %d" % [d, pts.size()]
+		var down: Button = l.role(l.button(r, "−", step_vow.bind(l, id, -1.0), true, locked or d == 0), "ghost")
+		down.tooltip_text = "Lower " + str(def["name"])
+		var up: Button = l.button(r, "+", step_vow.bind(l, id, 1.0), true, not can_up)
+		up.tooltip_text = "Raise " + str(def["name"])
+		for b: Button in [down, up]:
+			b.custom_minimum_size = Vector2(STEP, STEP)
+			b.add_theme_font_size_override("font_size", 18)
+		var n: Label = l.label(r, "%d" % roundi(Vows.pts_of(id, float(d))), 16, GameTheme.color("vow_text"))
+		n.custom_minimum_size.x = 22
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		n.tooltip_text = "points"
 		var degs: Array = def["deg"]
-		var lines: PackedStringArray = PackedStringArray()
 		for i: int in degs.size():
-			lines.append("%s%s %s (%d pt%s)" % ["→ " if i + 1 == d else "   ", ROMAN[i + 1], degs[i],
-					roundi(AccountNum.f(pts[i])), "s" if AccountNum.f(pts[i]) > 1.0 else ""])
+			var dr: HBoxContainer = l.row(col, 4)
+			var pad: Control = Control.new()
+			pad.custom_minimum_size.x = GLYPH_W + 2
+			dr.add_child(pad)
+			var rn: Label = l.label(dr, ROMAN[i + 1], 13, vow)
+			rn.custom_minimum_size.x = 22
+			var cur: bool = i + 1 == d
+			var t: Label = l.label(dr, "%s  (%d pt%s)" % [degs[i], roundi(AccountNum.f(pts[i])), "s" if AccountNum.f(pts[i]) > 1.0 else ""],
+					13, GameTheme.color("vow_cur") if cur else Lobby.DIM)
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if locked:
 			var sr: int = Vows.set_rank(int(AccountNum.f(def["set"])))
-			lines.append("Opens at rank %d · %s" % [sr, rank_name(sr)])
+			l.para(col, "Opens at rank %d · %s" % [sr, rank_name(sr)], 12, Lobby.DIM)
 		elif free:
-			lines.append("This wanderer has no revive or ward to give up")
-		l.para(x, "\n".join(lines), 13, Lobby.DIM)
+			l.para(col, "This wanderer has no revive or ward to give up", 12, Lobby.DIM)
 
 
 ## hallActs.vowStep: one degree up or down, then the dialog again.

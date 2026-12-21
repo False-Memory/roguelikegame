@@ -37,6 +37,15 @@ func test_theme_comes_from_data() -> void:
 	ok(GameTheme.theme() == GameTheme.theme(), "the theme is built once")
 
 
+## A name given twice in theme.json keeps only its last entry, so each style and type is named once.
+func test_no_name_twice() -> void:
+	var text: String = FileAccess.get_file_as_string("res://data/view/theme.json")
+	var d: Dictionary = GameTheme.data()
+	for part: String in ["styles", "types"]:
+		for name: Variant in (d[part] as Dictionary).keys():
+			eq(text.count("\"%s\": {" % name), 1, "%s %s is named once" % [part, name])
+
+
 func test_screens_use_the_theme() -> void:
 	var l: Lobby = Lobby.new()
 	ok(l.go_button.theme_type_variation == "PrimaryButton", "the Courtyard's Begin is the primary button")
@@ -171,7 +180,7 @@ func test_longest_cards_fit() -> void:
 	ok(card_h <= FightHud.CARD_MAX_H, "the cards stay within the most height (%.0f)" % card_h)
 	for i: int in 3:
 		eq(h.card_buttons[i].custom_minimum_size.y, card_h, "the cards in a hand are one height")
-		var need: float = FightHud.CARD_PAD_Y + float(3 * FightHud.CARD_SEP) + GameTheme.rule_height() \
+		var need: float = FightHud.CARD_PAD_Y + float(4 * FightHud.CARD_SEP) + FightHud.CARD_ICON + GameTheme.rule_height() \
 				+ _h(h.card_kinds[i], "X", w) + _h(h.card_names[i], h.card_names[i].text, w) \
 				+ _h(h.card_descs[i], h.card_descs[i].text, w, h.card_descs[i].max_lines_visible)
 		ok(need <= card_h, "card %d's text (%.0f) fits inside it (%.0f)" % [i, need, card_h])
