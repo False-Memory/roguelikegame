@@ -34,7 +34,7 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   copies the chosen hero's model from it.
 - Masters: fetched the same way from `bosses/` beside the page (about 66 MB in all, never packed). The web host
   must copy `assets/bosses/` to `bosses/` beside the page, as it copies `assets/heroes/` to `heroes/` and
-  `assets/music/` to `music/`. On the desktop a folder `bosses` beside the program, else the repository's
+  `assets/music/` to `music/` (all three listed in `web-host.md`). On the desktop a folder `bosses` beside the program, else the repository's
   `assets/bosses`.
 
 

@@ -5,10 +5,12 @@ extends Node
 ## can draw), WEBSTATE at each change of GameMain's state, WEBREADY once when the lobby takes input (after the
 ## world's warm-up), WEBSLOW for a frame over 0.25 s, and every 5 s a WEBSTAT line: frame time and the time
 ## spent in fight steps over those 5 s, and a WEBSOUND line beside it (voices started, sounds still to make, the
-## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes nothing; the
-## commands the check and the screenshot script send (window.swornProbe, _call) act as a player would: they press
-## the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run does, which banks
-## the run and writes the save. WEBSHOW once the lobby's hero figure is first drawn from its model, and on "show":
+## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes
+## nothing. Most commands the checks and the screenshot scripts send (window.swornProbe, _call) act as a player
+## would: they press the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run
+## does, which banks the run and writes the save. The look check's commands do what no player can (start a fight on
+## any stage, add foes, call a master): they work only in a build exported for the checks or a debug build (see
+## _call). WEBSHOW once the lobby's hero figure is first drawn from its model, and on "show":
 ## the model's file, its read and build times (ms, on the main thread in a web build) and the figure's slowest step.
 
 const EVERY_US: int = 5000000
@@ -70,10 +72,15 @@ func _ready() -> void:
 ## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now,
 ## "rival:<hero>" sends a rival copying hero <hero>, "masters" prints a WEBMASTER line (the masters' and rivals'
 ## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took),
-## "volley" fires a shot of every look and puts a status on four foes. Each prints a WEBCALL line.
+## "volley" fires a shot of every look and puts a status on four foes. Each prints a WEBCALL line. Those that are
+## not a player's (look, crowd, master, rival, volley, lookset) work only in a build made for the checks (the
+## "Web checks" export preset, feature look_probe) or a debug build: in the players' build they do nothing.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
+	if not checks_allowed() and _for_checks(cmd):
+		print("WEBCALL %s refused: not a build for the checks" % cmd)
+		return
 	match cmd:
 		"save_page":
 			main.handle_key(KEY_9)
@@ -215,6 +222,21 @@ func _call(args: Array) -> void:
 				if b != null and not b.disabled:
 					b.pressed.emit()
 	print("WEBCALL %s dialog=%s title=%s" % [cmd, l.dialog_open(), l.dialog_title.text])
+
+
+## Whether this build may run the look check's commands: one exported for the checks, or a debug build.
+static func checks_allowed() -> bool:
+	return OS.has_feature("look_probe") or OS.is_debug_build()
+
+
+## Whether cmd is one of the look check's commands, which no player could do.
+static func _for_checks(cmd: String) -> bool:
+	if cmd == "master" or cmd == "volley":
+		return true
+	for p: String in ["look:", "crowd:", "rival:", "lookset:"]:
+		if cmd.begins_with(p):
+			return true
+	return false
 
 
 ## The fight suites' two heaviest crowd scenes, stepped in the browser with no drawing, so the web build's fight

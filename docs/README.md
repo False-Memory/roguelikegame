@@ -28,6 +28,7 @@ reading them:
 | [godot/trial-skeleton.md](godot/trial-skeleton.md) | Trial step 1: a project skeleton, same results on editor, Windows and web |
 | [godot/trial-foes.md](godot/trial-foes.md) | Trial step 2: foes; the built-in trigonometry differs between builds |
 | [godot/trial-saves.md](godot/trial-saves.md) | Saves carry over exactly, with a hand-written JSON reader and writer |
+| [godot/web-host.md](godot/web-host.md) | The folders the web host must copy beside the Godot build's page (music, heroes, masters) |
 | [port/inventory/](port/inventory/) | The whole JavaScript game, part by part, written as a checklist for the port |
 
 The inventory has eleven parts. How complete it is, and what it must not be used for, is in

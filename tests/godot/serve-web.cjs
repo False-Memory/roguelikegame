@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Plays the Godot build in the browser: serves godot/build/web/ (the "Web" export preset) on this computer only.
+// Plays the Godot build in the browser: serves godot/build/web/ (the "Web checks" export preset) on this computer only.
 //   node tests/godot/serve-web.cjs            serve the build made last, at http://127.0.0.1:8060/
 //   node tests/godot/serve-web.cjs --build    make the web build first (Godot, headless), then serve it
 //   node tests/godot/serve-web.cjs --build-only   make it and stop
@@ -27,10 +27,11 @@ const TYPES = {
   '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary',
 }
 
-// Makes the web build with the "Web" preset (godot/export_presets.cfg). Returns '' when done, else why not.
+// Makes the web build with the "Web checks" preset (godot/export_presets.cfg): the players' "Web" preset with the
+// feature look_probe, which lets the look check's commands work (WebProbe). Returns '' when done, else why not.
 function build() {
   fs.mkdirSync(WEB, { recursive: true })
-  const r = spawnSync(GODOT, ['--headless', '--path', path.join(REPO, 'godot'), '--export-release', 'Web', 'build/web/index.html'],
+  const r = spawnSync(GODOT, ['--headless', '--path', path.join(REPO, 'godot'), '--export-release', 'Web checks', 'build/web/index.html'],
     { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 15 * 60 * 1000 })
   const out = (r.stdout || '') + (r.stderr || '')
   const bad = out.split(/\r?\n/).filter(l => /ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot/.test(l))
