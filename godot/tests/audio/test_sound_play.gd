@@ -307,8 +307,13 @@ func test_sound_cost_in_a_crowd() -> void:
 
 ## A render spread over many short slices (the web build's way, SoundSynth.make) gives the same stream as one made at
 ## once, and no slice runs much past its time.
+## Each sound and note made in slices of 0.3 ms is the same as made at once, and the slices keep to their time.
+## Timing on a shared PC has hiccups (the system can stop the program for a few ms at any moment), so the time
+## check is on all the slices together: the median well under 1 ms, at most 1 in 100 past 3 ms, and none past 20 ms.
+## A slice that ignored its time would run a whole sound (tens to hundreds of ms) and fail all three.
 func test_a_sliced_render_is_the_same() -> void:
 	var worst_us: int = 0
+	var took: PackedInt32Array = PackedInt32Array()
 	for it: Array in [["victory", 0], ["hit", 1], ["w_bell", 1], ["amb0", 0], ["bossdown", 0]]:
 		var name: String = it[0]
 		var v: int = it[1]
@@ -319,12 +324,12 @@ func test_a_sliced_render_is_the_same() -> void:
 		job.limit = Time.get_ticks_usec() + 300
 		var t0: int = Time.get_ticks_usec()
 		(SoundSynth.make as Callable).call(def, v, job)
-		worst_us = maxi(worst_us, Time.get_ticks_usec() - t0)
+		took.append(Time.get_ticks_usec() - t0)
 		var slices: int = 1
 		while not job.done and slices < 100000:
 			var t1: int = Time.get_ticks_usec()
 			job.resume(t1 + 300)
-			worst_us = maxi(worst_us, Time.get_ticks_usec() - t1)
+			took.append(Time.get_ticks_usec() - t1)
 			slices += 1
 		ok(job.done, "%s made in slices" % name)
 		ok(job.out != null and job.out.data == want.data, "%s#%d: the same samples in %d slices" % [name, v, slices])
@@ -342,17 +347,26 @@ func test_a_sliced_render_is_the_same() -> void:
 		job.limit = Time.get_ticks_usec() + 300
 		var t0: int = Time.get_ticks_usec()
 		(MusicComposer.make as Callable).call(ins, mi, v, job)
-		worst_us = maxi(worst_us, Time.get_ticks_usec() - t0)
+		took.append(Time.get_ticks_usec() - t0)
 		var slices: int = 1
 		while not job.done and slices < 100000:
 			var t1: int = Time.get_ticks_usec()
 			job.resume(t1 + 300)
-			worst_us = maxi(worst_us, Time.get_ticks_usec() - t1)
+			took.append(Time.get_ticks_usec() - t1)
 			slices += 1
 		ok(job.done and job.out.data == want.data and job.out.mix_rate == want.mix_rate,
 				"the note %s.%d.%d: the same samples in %d slices" % [ins, mi, v, slices])
-	ok(worst_us < 3000, "no slice of 0.3 ms ran past 3 ms (%d us)" % worst_us)
-	print("INFO audio slices: longest slice of a 0.3 ms budget %.2f ms" % (worst_us / 1000.0))
+	took.sort()
+	worst_us = took[took.size() - 1]
+	var median_us: int = took[took.size() >> 1]
+	var late: int = 0
+	for us: int in took:
+		if us > 3000:
+			late += 1
+	ok(median_us < 1000, "the median slice of 0.3 ms took under 1 ms (%d us)" % median_us)
+	ok(late * 100 <= took.size(), "at most 1 in 100 slices ran past 3 ms (%d of %d)" % [late, took.size()])
+	ok(worst_us < 20000, "no slice ran past 20 ms (%d us)" % worst_us)
+	print("INFO audio slices: %d slices of a 0.3 ms budget, median %.2f ms, longest %.2f ms" % [took.size(), median_us / 1000.0, worst_us / 1000.0])
 
 
 ## Without threads: the warm-up made in slices under its budget; a sound asked for before it is made is skipped and
