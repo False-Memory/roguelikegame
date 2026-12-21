@@ -5,8 +5,10 @@ extends RefCounted
 ## Renown (rankSettle). The table is data/account/account.json "ranks", written from ranks.js as the port changes it
 ## (tests/godot/ref/account_ref.cjs): the ranks give unlocks and gifts only, and the stat bonuses they gave are
 ## points of the Meridian Chart, whose stats this file reads where the ranks' bonuses were read ("ranks" "chart").
-## Gifts that roll an item draw from the stream they are given. The notes say what was paid as data; the view words
-## them.
+## The Ascent opens one trial at a time (ascentMaps) and the vows a few at a time along "ranks" "vow_order"
+## (vowOpen); the last rank lifts the vow cap to every vow at its highest degree. A save older than this table keeps
+## what the old one gave at the rank it had then (the save's legacyRank, "ranks" "legacy"). Gifts that roll an item
+## draw from the stream they are given. The notes say what was paid as data; the view words them.
 
 
 static func _c() -> AccountContent:
@@ -23,6 +25,8 @@ static func _chart() -> Dictionary:
 
 ## ranks.js rankPerk(key): the defaults, overwritten by the perks of every rank up to the account's. A perk the
 ## chart gives (restHeal, fallKeep, ascLife) adds the chart's stat: a number by stat / 100, true or false by stat > 0.
+## Then the old table's perks up to the account's legacyRank (account.json ranks.legacy: an account upgraded from the
+## JavaScript game keeps the Ascent and vows it had): true wins, and a number takes the higher.
 static func perk(acc: Dictionary, key: String) -> Variant:
 	var defaults: Dictionary = _c().ranks["defaults"]
 	var out: Dictionary = defaults.duplicate()
@@ -33,12 +37,60 @@ static func perk(acc: Dictionary, key: String) -> Variant:
 		if p is Dictionary:
 			out.merge(p as Dictionary, true)
 	var v: Variant = out.get(key, null)
-	if not (_chart()["perks"] as Array).has(key):
-		return v
-	var t: float = AccountNum.or0(MeridianChart.totals(acc).get(key, null))
-	if defaults.get(key, null) is bool:
-		return AccountNum.truthy(v) or t > 0.0
-	return AccountNum.f(v) + t / AccountContent.num(_c().build, "pct")
+	if (_chart()["perks"] as Array).has(key):
+		var t: float = AccountNum.or0(MeridianChart.totals(acc).get(key, null))
+		if defaults.get(key, null) is bool:
+			v = AccountNum.truthy(v) or t > 0.0
+		else:
+			v = AccountNum.f(v) + t / AccountContent.num(_c().build, "pct")
+	var lr: float = legacy_rank(acc)
+	for r: Variant in _c().ranks.get("legacy", []):
+		var row: Dictionary = r
+		var lp: Dictionary = row["perk"]
+		if AccountContent.num(row, "k") <= lr and lp.has(key):
+			var o: Variant = lp[key]
+			if o is bool:
+				v = AccountNum.truthy(v) or (o as bool)
+			else:
+				v = JsNum.math_max(AccountNum.f(v), AccountNum.f(o))
+	return v
+
+
+## The rank (index) an account upgraded from the JavaScript game had then (save step 1->2: legacyRank), or -1.
+static func legacy_rank(acc: Dictionary) -> float:
+	var v: Variant = acc.get("legacyRank", null)
+	return JsNum.math_floor(AccountNum.f(v)) if AccountNum.is_num(v) else -1.0
+
+
+## What the old table gave at the account's legacyRank that the new one does not give yet at its rank: {maps: the
+## Ascent on every stage, vows: the ids open by the old sets only, cap: the old vow limit when it is higher}.
+static func legacy_keeps(acc: Dictionary) -> Dictionary:
+	var out: Dictionary = {"maps": false, "vows": PackedStringArray(), "cap": 0.0}
+	var lr: float = legacy_rank(acc)
+	if lr < 0.0:
+		return out
+	var defaults: Dictionary = _c().ranks["defaults"]
+	var now: Dictionary = defaults.duplicate()
+	var old: Dictionary = defaults.duplicate()
+	for k: int in range(0, AccountProgress.rank_index(acc) + 1):
+		var p: Variant = (_c().rank_by_k.get(k, {}) as Dictionary).get("perk", null)
+		if p is Dictionary:
+			now.merge(p as Dictionary, true)
+	for r: Variant in _c().ranks.get("legacy", []):
+		if AccountContent.num(r as Dictionary, "k") <= lr:
+			old.merge((r as Dictionary)["perk"] as Dictionary, true)
+	out["maps"] = AccountNum.f(old["ascentMaps"]) > AccountNum.f(now["ascentMaps"])
+	var order: Array = _c().ranks["vow_order"]
+	var kept: PackedStringArray = PackedStringArray()
+	for v: Variant in _c().vow_defs:
+		var def: Dictionary = v
+		if AccountNum.f(def["set"]) <= AccountNum.f(old["vowSets"]) \
+				and not (float(order.find(def["id"])) < AccountNum.f(now["vowOpen"])):
+			kept.append(str(def["id"]))
+	out["vows"] = kept
+	if AccountNum.f(old["vowCap"]) > AccountNum.f(now["vowCap"]):
+		out["cap"] = AccountNum.f(old["vowCap"])
+	return out
 
 
 ## The first rank index whose unlocks set key to a true value (the Ascent: "ascent"), or -1 when none does.
@@ -48,6 +100,27 @@ static func opens_at(key: String) -> int:
 		if p is Dictionary and AccountNum.truthy((p as Dictionary).get(key, null)):
 			return k
 	return -1
+
+
+## The first rank index whose perk key reaches at least n (the Ascent of stage s: "ascentMaps", s + 1; vow number i
+## in ranks.vow_order: "vowOpen", i + 1), or -1 when none does.
+static func reaches_at(key: String, n: float) -> int:
+	for k: int in _c().realms.size():
+		var p: Variant = (_c().rank_by_k.get(k, {}) as Dictionary).get("perk", null)
+		if p is Dictionary and AccountNum.is_num((p as Dictionary).get(key, null)) \
+				and AccountNum.f((p as Dictionary)[key]) >= n:
+			return k
+	return -1
+
+
+## The Ascent is open in stage s (ascent.js ascOpen as the port has it): the first ascentMaps stages.
+static func ascent_open(acc: Dictionary, s: int) -> bool:
+	return float(s) < AccountNum.or0(perk(acc, "ascentMaps"))
+
+
+## The rank index that opens the Ascent of stage s, or -1.
+static func ascent_rank(s: int) -> int:
+	return reaches_at("ascentMaps", float(s + 1))
 
 
 ## The run tunes a fight starts with (game.js runTune: every key 1).

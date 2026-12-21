@@ -798,31 +798,75 @@ func set_account(acc: Dictionary) -> void:
 	refresh()
 
 
-## hall.js hallRefundNotice: once, when the lobby opens with Jade refunded, the refund is cleared through refund_ack
-## (saved, as the JavaScript game saves) and told. The Jade comes from the old cultivation paths of a version 0 save
-## (hall.js's own words), from the old Meridian Chart (SaveClean.old_chart, which keeps its part in chartRefund), or
-## from both; both happen at a save's first load, so the refund told holds all of the chart's part.
+## hall.js hallRefundNotice, grown into "The Meridian Chart has changed": once, when the lobby opens with Jade
+## refunded (the old cultivation paths of a version 0 save, the old Meridian Chart: SaveClean.old_chart keeps its
+## part in chartRefund) or with the Renown ranks' stat bonuses moved into the chart (rankNotice, written by save step
+## 1->2 for a rank that had them). It is marked told through refund_ack (saved, as the JavaScript game saves) and
+## shown: what was refunded, the bonuses this rank gave, what the old table had opened that stays (legacyRank), a
+## button to the chart and Close. The words are data/view/notices.json "chart_change".
 func refund_notice() -> void:
-	if not (AccountNum.f(account.get("refund", null)) > 0.0):
+	if not (AccountNum.f(account.get("refund", null)) > 0.0) and not AccountNum.truthy(account.get("rankNotice", null)):
 		return
+	var before: Dictionary = account
 	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.refund_ack(a, c))
 	if not r.ok:
 		return
-	var parts: Array = refund_text(AccountNum.f(r.value), AccountNum.f(account.get("chartRefund", null)))
-	open_dialog("The Meridian Chart", str(parts[0]), str(parts[1]),
-			[["Open the Meridian Chart", func() -> void: open_page("tree"), "primary"], ["Later", null, "ghost"]])
+	var parts: Array = chart_notice_text(before, AccountNum.f(r.value))
+	var w: Dictionary = notices()["chart_change"]
+	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]),
+			[[str(w["open"]), func() -> void: open_page("tree"), "primary"], [str(w["close"]), null, "ghost"]])
 
 
-## The refund notice's title and text for total Jade refunded, of which chart (at most total) came from the old chart.
-static func refund_text(total: float, chart_in: float) -> Array:
-	var chart: float = clampf(chart_in, 0.0, total)
+static var _notices: Dictionary = {}
+
+
+## data/view/notices.json.
+static func notices() -> Dictionary:
+	if _notices.is_empty():
+		var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string("res://data/view/notices.json"))
+		if p != null and p.ok and p.value is Dictionary:
+			_notices = p.value
+		else:
+			push_error("Lobby: data/view/notices.json could not be read")
+			_notices = {"chart_change": {}}
+	return _notices
+
+
+## The notice's title and text for account acc as it was before the notice (refund, chartRefund, rankNotice,
+## legacyRank), with total Jade refunded, of which chartRefund (at most total) came from the old chart.
+static func chart_notice_text(acc: Dictionary, total: float) -> Array:
+	var w: Dictionary = notices()["chart_change"]
+	var chart: float = clampf(AccountNum.or0(acc.get("chartRefund", null)), 0.0, total)
 	var paths: float = total - chart
-	var big: String = "\n\n◆ %s Jade refunded" % LobbyText.num(total)
-	if chart <= 0.0:
-		return ["Your cultivation was refunded", "The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned." + big]
-	if paths <= 0.0:
-		return ["Your Meridian Chart was refunded", "The Meridian Chart has been redrawn as a larger web of smaller steps, and your old points have been cleared. Every piece of Jade you spent on them has been returned: open the new chart as you like." + big]
-	return ["Your cultivation was refunded", "The seven cultivation paths and the old Meridian Chart have given way to a new Meridian Chart, a larger web of smaller steps. Every piece of Jade you spent on them has been returned: ◆ %s for the paths and ◆ %s for the old chart." % [LobbyText.num(paths), LobbyText.num(chart)] + big]
+	var out: PackedStringArray = PackedStringArray([str(w["intro"])])
+	if chart > 0.0:
+		out[0] += " " + str(w["chart"]) % LobbyText.num(chart)
+	if paths > 0.0:
+		out[0] += " " + str(w["paths"]) % LobbyText.num(paths)
+	if AccountNum.truthy(acc.get("rankNotice", null)):
+		var had: PackedStringArray = PackedStringArray([str(w["ranks"])])
+		for b: Variant in AccountContent.shared().ranks.get("old_bonus", []):
+			if AccountContent.num(b as Dictionary, "k") <= Ranks.legacy_rank(acc):
+				had.append(str(w["item"]) % str((b as Dictionary)["text"]))
+		out.append("\n".join(had))
+	var keeps: Dictionary = Ranks.legacy_keeps(acc)
+	var kept: PackedStringArray = PackedStringArray()
+	if keeps["maps"]:
+		kept.append(str(w["item"]) % str(w["keep_maps"]))
+	var vows: PackedStringArray = keeps["vows"]
+	if not vows.is_empty():
+		var names: PackedStringArray = PackedStringArray()
+		for id: String in vows:
+			names.append(str((AccountContent.shared().vow_by_id[id] as Dictionary)["name"]))
+		kept.append(str(w["item"]) % (str(w["keep_vows"]) % ", ".join(names)))
+	if AccountNum.f(keeps["cap"]) > 0.0:
+		kept.append(str(w["item"]) % (str(w["keep_cap"]) % LobbyText.num(AccountNum.f(keeps["cap"]))))
+	if not kept.is_empty():
+		kept.insert(0, str(w["keeps"]))
+		out.append("\n".join(kept))
+	if total > 0.0:
+		out.append(str(w["total"]) % LobbyText.num(total))
+	return [str(w["title"]), "\n\n".join(out)]
 
 
 ## hud.js hudHelp: the topics of How to play (glyph, colour, title, text).

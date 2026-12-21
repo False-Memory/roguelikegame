@@ -54,17 +54,21 @@ const data = {
       awakeners:need?d.needs.map(artArsAwakener).filter(Boolean).map(pa=>({id:pa.id,unlock:pa.unlock||null,hero:pa.hero??null})):[]}}))`),
   // The Renown ranks (ranks.js, as account_ref.cjs gives them to the port: unlocks only): the perks by rank index and
   // the one-time gifts (read from each once()'s source: rankGiveJade/Stones/Shards/Item and their numbers, in order);
-  // "chart": the Meridian Chart's stats that do what the ranks' stat bonuses did (account_ref.cjs PORT_CHART).
+  // vow_order: the order the vows open in (perk vowOpen counts along it); legacy: the old table's Ascent and vow perks
+  // an account upgraded from the JavaScript game keeps up to its legacyRank; old_bonus: the old table's stat bonuses
+  // in words, by rank index (the lobby's notice); "chart": the Meridian Chart's stats that do what the ranks' stat
+  // bonuses did (account_ref.cjs PORT_CHART).
   ranks: Object.assign(J(`(()=>{const out=[];for(const [k,v] of Object.entries(rankTable)){
     if(v.mods||v.run)throw new Error('rank '+k+' still changes stats')
     const gifts=v.once?[...v.once.toString().matchAll(/rankGive(\\w+)\\((\\d+)\\)/g)].map(m=>({type:m[1].toLowerCase(),n:+m[2]})):[]
     out.push({k:+k,perk:v.perk||null,gifts})}
     return {defaults:rankDefaults,table:out,first_paid:rankFirstPaid,echo_at:rankEchoAt,
-      echo_step:rankEchoStep,echo_pay:rankEchoPay}})()`), { chart: require('./account_ref.cjs').PORT_CHART }),
+      echo_step:rankEchoStep,echo_pay:rankEchoPay,vow_order:__portVowOrder,legacy:__portLegacy,old_bonus:__portOldBonus}})()`),
+    { chart: require('./account_ref.cjs').PORT_CHART }),
   rules: {
     clean: { safe_max: 9007199254740991, stars_min: 1, stars_max: 5, level_per_star: 10, rarity_max: 4, tier_min: 1,
-      tier_max: 99, plus_max: 10, factor_min: 0.1, factor_max: 2, peril_max: 10, vow_cap: 30, vow_best: 6,
-      vow_best_max: 60, ascent_best: 6, ascent_max: 9999, sav_id_max: 24 },
+      tier_max: 99, plus_max: 10, factor_min: 0.1, factor_max: 2, peril_max: 10, vow_cap: J('__vowFull'), vow_best: 6,
+      vow_best_max: J('__vowFull'), ascent_best: 6, ascent_max: 9999, sav_id_max: 24 },
     progress: { xp_base: 50, xp_per_level: 35, level_per_star: 10, star_shards: [10, 20, 40, 80],
       star_jade: [50, 150, 1500, 4000], free_heroes: 2, rank_hero: 2, rank_hero_at: 1, stage_peril_from: 3 },
     gear: { main_mul: 2, plus_knee: 3, plus_main: [0.1, 0.03], plus_affix: [0.04, 0.01] },
@@ -89,11 +93,12 @@ const data = {
     // complete (5 Jade).
     bank: { win_fame: 50, elite_fame: 5, jade_stage: 0.25, jade_peril: 0.15, toad: 1.4,
       xp_time: 1.2, xp_kill: 0.3, xp_win: 150, xp_peril: 0.1, peril_max: 10, page_jade: 5, win_jade: 40 },
-    // vows.js: vowBonus (per point: Jade, Renown, hero XP, loot; points counted up to bonus_cap), the ranks that open
-    // each set (vowSetRank), and the 'prestart' changes by vow and degree, in the order vows.js makes them: the run
-    // tunes multiplied (runTune keys) and the hero's stat changes (statApply lists). The suite "bank" banks runs
-    // with vows against vows.js itself, so a change there shows.
-    vows: { bonus: [0.04, 0.04, 0.03, 0.02], bonus_cap: 30, set_rank: J('vowSetRank'),
+    // vows.js: vowBonus (per point: Jade, Renown, hero XP, loot; points counted up to bonus_cap, every vow's highest
+    // degree: the last rank's limit), the 'prestart' changes by vow and degree, in the order vows.js makes them: the
+    // run tunes multiplied (runTune keys) and the hero's stat changes (statApply lists), and the pillar of growth each
+    // peak vow leaves out of the built hero (off, account_ref.cjs PORT_PILLAR). The suite "bank" banks runs with vows
+    // against vows.js itself, so a change there shows.
+    vows: { bonus: [0.04, 0.04, 0.03, 0.02], bonus_cap: J('__vowFull'), off: require('./account_ref.cjs').PORT_PILLAR,
       tune: { iron: [{ foeHp: 1.25, bossHp: 1.15 }, { foeHp: 1.5, bossHp: 1.3 }, { foeHp: 2, bossHp: 1.5 }],
         silk: [{ foeDmg: 1.25, bossDmg: 1.25 }, { foeDmg: 1.5, bossDmg: 1.5 }, { foeDmg: 2, bossDmg: 2 }],
         thunder: [{ storm: 1.6 }, { storm: 2.5 }], swift: [{ foeSpeed: 1.12 }, { foeSpeed: 1.25 }],

@@ -101,12 +101,13 @@ async function main() {
       return true
     }
     const shot = async name => { await page.screenshot({ path: path.join(OUT, name + '.png') }) }
-    // A notice that opens with the lobby (this save's old Meridian Chart is refunded) is closed with a tap on Later.
+    // A notice that opens with the lobby ("The Meridian Chart has changed", for a save the chart's rebuild touched) is
+    // closed with a tap on Close.
     const notice = await probe(p, 'dialog', /^WEBCALL dialog /)
     if (/ dialog=true /.test(notice)) {
       console.log('INFO touch-check lobby_notice ' + notice)
-      await tapAt('button:Later', 'the notice\'s Later')
-      if (/ dialog=true /.test(await probe(p, 'dialog', /^WEBCALL dialog /))) fail('a tap on Later did not close the notice')
+      await tapAt('button:Close', 'the notice\'s Close')
+      if (/ dialog=true /.test(await probe(p, 'dialog', /^WEBCALL dialog /))) fail('a tap on Close did not close the notice')
     }
     const s0 = await state(p)
     console.log('INFO touch-check start ' + JSON.stringify(s0))

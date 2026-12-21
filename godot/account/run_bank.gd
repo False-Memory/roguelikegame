@@ -61,10 +61,15 @@ static func start(acc: Dictionary, hero: int, stage: int) -> Dictionary:
 	var p: Dictionary = HeroBuild.build(acc, hero)
 	var tune: Dictionary = Ranks.fresh_tune()
 	var ward: bool = Ranks.apply_run_perks(acc, tune)
+	# The peak vows sworn: the hero is built again without the pillars they leave out (the chart's ward with it).
+	var off: PackedStringArray = Vows.pillars(acc, p, stage)
+	if not off.is_empty():
+		p = HeroBuild.build(acc, hero, off)
+		ward = ward and not off.has("chart")
 	var vows: Dictionary = Vows.apply_start(acc, p, tune, stage)
 	if vows.has("deg") and AccountNum.truthy((vows["deg"] as Dictionary).get("breath", null)):
 		ward = false
-	var asc: Dictionary = {"open": AccountNum.truthy(Ranks.perk(acc, "ascent")),
+	var asc: Dictionary = {"open": Ranks.ascent_open(acc, stage),
 		"gifts": AccountNum.or0(Ranks.perk(acc, "gifts")), "rest_heal": AccountNum.or0(Ranks.perk(acc, "restHeal")),
 		"start_gift": AccountNum.truthy(Ranks.perk(acc, "startGift")),
 		"life": AccountNum.truthy(Ranks.perk(acc, "ascLife"))}

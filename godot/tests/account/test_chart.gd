@@ -249,7 +249,8 @@ func test_e_an_old_chart_is_refunded_and_emptied() -> void:
 func test_f_a_save_without_points_changes_only_its_version() -> void:
 	for text: String in ["{\"v\":1,\"jade\":500,\"refund\":0,\"tree\":[]}", "{\"v\":1,\"jade\":500}", "{\"v\":1,\"jade\":7,\"tree\":\"x\"}"]:
 		var r: SaveClean.Read = _read(text)
-		var same: SaveClean.Read = _read(text.replace("\"v\":1", "\"v\":2"))
+		# The step 1->2 also keeps the rank the save had (legacyRank: rank 1 here, index 0).
+		var same: SaveClean.Read = _read(text.replace("\"v\":1", "\"v\":2").replace("}", ",\"legacyRank\":0}"))
 		eq(JsJson.write(r.account), JsJson.write(same.account), "as version 2: " + text)
 		eq(r.account["v"], 2.0, "upgraded: " + text)
 	# A save marked with chartRefund keeps its points of the new chart.

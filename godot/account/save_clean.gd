@@ -107,7 +107,20 @@ func _step(n: int, o: Dictionary) -> void:
 			# 1->2 (the port's own step; tests/godot/ref/account_ref.cjs PORT_STEPS is its JavaScript twin): the
 			# Meridian Chart was redrawn. The refund of the old chart's points is not done here but by old_chart, after
 			# the steps, for a save of any version: the version alone cannot tell which chart a save's points are of.
-			pass
+			# The Renown ranks were redrawn too: legacyRank keeps the rank index the save's Renown gave, so the Ascent
+			# and vows the old table gave there stay open (Ranks.perk, account.json ranks.legacy), and rankNotice is 1
+			# when that rank had stat bonuses (ranks.old_bonus, now points of the chart) for the lobby's notice.
+			var fame: float = AccountNum.meta_int(o.get("fame", null))
+			var k: float = -1.0
+			for i: int in c.realms.size():
+				if fame >= AccountContent.num(c.realms[i] as Dictionary, "need"):
+					k = float(i)
+			o["legacyRank"] = k
+			var told: bool = false
+			for r: Variant in c.ranks.get("old_bonus", []):
+				told = told or k >= AccountContent.num(r as Dictionary, "k")
+			if told:
+				o["rankNotice"] = 1.0
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
 

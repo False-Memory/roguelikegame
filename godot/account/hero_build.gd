@@ -59,19 +59,24 @@ static func ward_cd(u: PackedStringArray, tree: Dictionary) -> float:
 
 
 ## meta.js buildHero(i) on account acc. flags and uniques are PackedStringArrays (Sets in the JavaScript game, kept
-## in the order they were added); mods lists the talents' changes as {stat, op, value, source}.
-static func build(acc: Dictionary, i: int) -> Dictionary:
+## in the order they were added); mods lists the talents' changes as {stat, op, value, source}. off: the pillars of
+## growth the peak vows leave out (Vows.pillars, account_ref.cjs buildHero(i, off)): "stars" (the hero at one star),
+## "talents" (none), "gear" (no worn gear: no stats, no uniques), "chart" (no chart: no stats, head starts or ward).
+static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var c: AccountContent = AccountContent.shared()
 	var hs: Array = acc["heroes"]
 	var ah: Dictionary = hs[i]
 	var hero: Dictionary = c.heroes[i]
 	var base: Dictionary = AccountNum.meta_obj(hero.get("base", null))
-	var gt: Dictionary = AccountGear.totals(acc)
-	var gear: Dictionary = gt["t"]
-	var u: PackedStringArray = gt["u"]
-	var tree: Dictionary = MeridianChart.totals(acc)
+	var gear: Dictionary = {}
+	var u: PackedStringArray = PackedStringArray()
+	if not off.has("gear"):
+		var gt: Dictionary = AccountGear.totals(acc)
+		gear = gt["t"]
+		u = gt["u"]
+	var tree: Dictionary = {} if off.has("chart") else MeridianChart.totals(acc)
 	var level: float = AccountNum.f(ah["level"])
-	var stars: float = AccountNum.f(ah["stars"])
+	var stars: float = 1.0 if off.has("stars") else AccountNum.f(ah["stars"])
 	var pct: float = _b("pct")
 	var p: Dictionary = {}
 	p["hero"] = float(i)
@@ -121,7 +126,7 @@ static func build(acc: Dictionary, i: int) -> Dictionary:
 	p["flags"] = PackedStringArray()
 	p["uniques"] = u
 	p["mods"] = []
-	var talents: Array = hero["talents"]
+	var talents: Array = [] if off.has("talents") else hero["talents"]
 	for t: Variant in talents:
 		var tal: Dictionary = t
 		if level >= AccountContent.num(tal, "level"):

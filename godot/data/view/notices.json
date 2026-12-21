@@ -1,0 +1,19 @@
+{
+ "about": "The lobby's one-time notices (Lobby.refund_notice, Lobby.chart_notice_text). Each %s is filled in by the code, in order.",
+ "chart_change": {
+  "eyebrow": "The Meridian Chart",
+  "title": "The Meridian Chart has changed",
+  "intro": "The Meridian Chart has been rebuilt as a larger web of smaller steps.",
+  "chart": "Your old chart was cleared, and every piece of Jade you spent on it has been returned: ◆ %s.",
+  "paths": "The seven cultivation paths are gone too, and every piece of Jade you spent on them has been returned: ◆ %s.",
+  "ranks": "Renown ranks now open the game's features (the Ascent, the vows and their limit, the Ascent's gifts), and the stat bonuses they gave are points of the chart that you can buy. Your rank gave you:",
+  "keeps": "You keep everything your rank had already opened:",
+  "keep_maps": "The Ascent on every trial",
+  "keep_vows": "The vows %s",
+  "keep_cap": "A vow limit of %s points",
+  "item": "◇ %s",
+  "total": "◆ %s Jade refunded",
+  "open": "Open the Meridian Chart",
+  "close": "Close"
+ }
+}

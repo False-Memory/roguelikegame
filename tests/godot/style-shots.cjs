@@ -107,11 +107,12 @@ async function main() {
     await call('result'); await sleep(400)
     await shot('result')
     await context.close()
-    // The Courtyard with every vow sworn (fourteen tags), on an account at the highest rank: it still fits.
+    // The Courtyard with every vow sworn (eighteen tags, the four peak vows too), on an account at the highest rank:
+    // it still fits.
     const many = JSON.parse(save)
     many.fame = 2000000
     many.vows.on = { iron: 2, silk: 2, thunder: 2, swift: 2, beggar: 2, twin: 2, bowl: 2, rain: 2, pond: 2, wrath: 2,
-      incense: 2, blade: 2, hunted: 2, breath: 2 }
+      incense: 2, blade: 2, hunted: 2, breath: 2, stars: 1, heart: 1, robe: 1, sealed: 1 }
     const c2 = await browser.newContext({ viewport: { width: 1280, height: 720 } })
     const p2 = await c2.newPage()
     const log2 = []

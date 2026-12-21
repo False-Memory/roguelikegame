@@ -198,6 +198,99 @@ func test_g_vows_from_the_account() -> void:
 	eq(RunBank.start(acc, 0, 0)["vows"], {}, "the vows sleep where the master never fell")
 
 
+# A rank-30 account whose hero 0 has every pillar a peak vow can leave out: level 27 (its talents), three stars,
+# a worn Black Tortoise robe (gear stats and a unique ward) and chart points (stats, the signature head start, the
+# Jade Bell and the standing ward).
+func _peak_acc(on: Dictionary) -> Dictionary:
+	var acc: Dictionary = SaveClean.new().fresh()
+	AccountArsenal.keep(acc, false)
+	acc["fame"] = 2000000.0
+	(acc["peril"] as Array)[0] = 1.0
+	var h: Dictionary = (acc["heroes"] as Array)[0]
+	h["level"] = 27.0
+	h["stars"] = 3.0
+	acc["bag"] = [{"id": 1.0, "slot": "robe", "rarity": 3.0, "tier": 2.0, "plus": 0.0, "spent": 0.0,
+		"affixes": [["crit", 1.0]], "unique": "turtle", "name": "Robe", "fresh": false, "locked": false}]
+	acc["equip"] = {"robe": 1.0}
+	acc["tree"] = ["blade_t2_1", "rank_ward", "rank_sig", "rank_bell"]
+	(acc["vows"] as Dictionary)["on"] = on
+	return acc
+
+
+func _p(on: Dictionary) -> Dictionary:
+	return RunBank.start(_peak_acc(on), 0, 0)
+
+
+func _talents(p: Variant) -> int:
+	var n: int = 0
+	for m: Variant in (p as Dictionary)["mods"] as Array:
+		if str((m as Dictionary)["source"]).begins_with("talent:"):
+			n += 1
+	return n
+
+
+func test_g2_peak_vows() -> void:
+	var full: Dictionary = _p({})
+	var fp: Dictionary = full["p"]
+	ok(_talents(fp) > 0 and (fp["uniques"] as PackedStringArray).has("turtle") and AccountNum.f(fp["wardCd"]) > 0.0,
+		"without peak vows: talents, the robe's unique and its ward")
+	ok((fp["startWith"] as PackedStringArray).size() > 0 and AccountNum.truthy(full["ward"]), "and the chart's Jade Bell and standing ward")
+	var acc: Dictionary = _peak_acc({})
+	for id: String in ["stars", "heart", "robe", "sealed"]:
+		ok(Vows.is_open(acc, id), id + " is open at rank 30")
+	# Unlit Stars: the hero at one star.
+	var st: Dictionary = _p({"stars": 1.0})
+	eq(st["vows"]["pts"], 5.0, "Unlit Stars is worth 5 points")
+	ok(AccountNum.f(st["p"]["max"]) < AccountNum.f(fp["max"]), "Unlit Stars: less health than at three stars")
+	eq(st["p"]["max"], HeroBuild.build(acc, 0, PackedStringArray(["stars"]))["max"], "the health of a one-star hero")
+	eq(_talents(st["p"]), _talents(fp), "and keeps the talents")
+	# Unlearned Heart: no level talents.
+	var he: Dictionary = _p({"heart": 1.0})
+	eq(he["vows"]["pts"], 6.0, "Unlearned Heart is worth 6 points")
+	eq(_talents(he["p"]), 0, "Unlearned Heart: no talents")
+	eq(he["p"]["pierce"], AccountNum.f(fp["pierce"]) - 1.0, "Wind Blade's pierce is gone")
+	eq(he["p"]["max"], fp["max"], "and the stars still count")
+	# Plain Robe: worn gear gives nothing.
+	var ro: Dictionary = _p({"robe": 1.0})
+	eq(ro["vows"]["pts"], 7.0, "Plain Robe is worth 7 points")
+	ok((ro["p"]["uniques"] as PackedStringArray).is_empty(), "Plain Robe: no unique powers")
+	eq(ro["p"]["wardCd"], 0.0, "so no robe ward")
+	ok(AccountNum.f(ro["p"]["crit"]) < AccountNum.f(fp["crit"]), "and no gear stats")
+	ok(AccountNum.truthy(ro["ward"]) and (ro["p"]["startWith"] as PackedStringArray).size() > 0, "the chart still gives its ward and bell")
+	# Sealed Meridians: the chart gives nothing.
+	var se: Dictionary = _p({"sealed": 1.0})
+	eq(se["vows"]["pts"], 8.0, "Sealed Meridians is worth 8 points")
+	ok((se["p"]["startWith"] as PackedStringArray).is_empty(), "Sealed Meridians: no Jade Bell")
+	ok(not AccountNum.truthy(se["ward"]), "no standing ward")
+	eq(se["p"]["sigStart"], AccountNum.f(fp["sigStart"]) - 1.0, "no signature head start")
+	ok(AccountNum.f(se["p"]["dmgMul"]) < AccountNum.f(fp["dmgMul"]), "no chart damage")
+	ok((se["p"]["uniques"] as PackedStringArray).has("turtle"), "the robe still counts")
+	# All four: the bare hero the account suite compares with the JavaScript game, and 26 points.
+	var all: Dictionary = _p({"stars": 1.0, "heart": 1.0, "robe": 1.0, "sealed": 1.0})
+	eq(all["vows"]["pts"], 26.0, "all four: 26 points")
+	var bare: Dictionary = HeroBuild.build(acc, 0, PackedStringArray(["stars", "talents", "gear", "chart"]))
+	for k: String in ["max", "dmgMul", "crit", "pierce", "sigStart", "wardCd", "weaponSlots"]:
+		eq(all["p"][k], bare[k], "all four: " + k + " of the bare hero")
+	# The vows sleep where the master never fell, the peak vows with them.
+	var asleep: Dictionary = _peak_acc({"sealed": 1.0})
+	(asleep["peril"] as Array)[0] = 0.0
+	eq(RunBank.start(asleep, 0, 0)["p"]["startWith"], fp["startWith"], "asleep, Sealed Meridians takes nothing")
+	# The same run start, the same fight.
+	eq(_peak_fight(all), _peak_fight(_p({"stars": 1.0, "heart": 1.0, "robe": 1.0, "sealed": 1.0})),
+		"the same peak vows and seed make the same fight")
+
+
+func _peak_fight(st: Dictionary) -> String:
+	var p: Dictionary = st["p"]
+	var f: Fight = Fight.new(5, 0, 0, HeroBuild.fight_mods(p), RunBank.world_mods(st["tune"] as Dictionary), 0, 1,
+		p["startWith"] as PackedStringArray)
+	f.set_vows(st["vows"]["deg"] as Dictionary, AccountNum.f(st["vows"]["pts"]))
+	_run(f, 20.0)
+	var h: FightHero = f.heroes[0]
+	return JsJson.write({"steps": float(f.steps), "kills": float(f.kills), "hp": h.hp, "x": h.x, "y": h.y,
+		"draws": float(f.rng.draws)})
+
+
 func test_h_master_fall_opens_the_summit() -> void:
 	var f: Fight = _to_summit()
 	eq(f.result, "", "the run goes on")

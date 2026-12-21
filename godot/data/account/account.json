@@ -401,87 +401,87 @@
   {
    "need": 2500,
    "name": "Master",
-   "reward": "Reedmist Ferry · the Ascent opens"
+   "reward": "Reedmist Ferry · the Ascent opens on Bamboo Court"
   },
   {
    "need": 4500,
    "name": "Grandmaster",
-   "reward": "Frostbell Monastery · Vows open · one set, 8 points"
+   "reward": "Frostbell Monastery · Vows open: Iron Tide and Thin Silk · 8 points"
   },
   {
    "need": 7000,
    "name": "Sect Elder",
-   "reward": "Jade Gate Frontier · a second vow set · 12 points"
+   "reward": "Jade Gate Frontier · vows: Thunder Sky, Swift Current and Beggar's Road"
   },
   {
    "need": 10000,
    "name": "Summit Seeker",
-   "reward": "Four gifts at every Ascent rest"
+   "reward": "Four gifts at every Ascent rest · the Ascent on Ember Pass · vow limit 12 points"
   },
   {
    "need": 13500,
    "name": "Oathbound",
-   "reward": "A third vow set · 16 points"
+   "reward": "Vows: Twin Shadows and Night Rain"
   },
   {
    "need": 17500,
    "name": "Cloud Strider",
-   "reward": "The Ascent begins with a gift · once: 300 Spirit Stones"
+   "reward": "The Ascent begins with a gift · the Ascent on Moon Shrine · once: 300 Spirit Stones"
   },
   {
    "need": 22000,
    "name": "Peak Warden",
-   "reward": "A fourth vow set · 20 points"
+   "reward": "Vow: Burning Incense · vow limit 16 points"
   },
   {
    "need": 27500,
    "name": "Mist Walker",
-   "reward": "Once: 10 shards for every recruited hero"
+   "reward": "Vows: Empty Bowl and Wrathful Master · once: 10 shards for every recruited hero"
   },
   {
    "need": 34000,
    "name": "Lantern Bearer",
-   "reward": "Once: 2,500 Jade"
+   "reward": "The Ascent on Reedmist Ferry · vow limit 20 points · once: 2,500 Jade"
   },
   {
    "need": 42000,
    "name": "Sword Sage",
-   "reward": "A new title"
+   "reward": "Vows: Still Pond and The Hunted"
   },
   {
    "need": 52000,
    "name": "Jade Arbiter",
-   "reward": "Once: an Epic item"
+   "reward": "The Ascent on Frostbell Monastery · vow limit 24 points · once: an Epic item"
   },
   {
    "need": 64000,
    "name": "Storm Caller",
-   "reward": "Vow limit 24 points"
+   "reward": "Vow: One Blade"
   },
   {
    "need": 78000,
    "name": "Hall Master",
-   "reward": "A new title"
+   "reward": "The Ascent on Jade Gate Frontier · vow limit 30 points"
   },
   {
    "need": 95000,
    "name": "Vermilion Envoy",
-   "reward": "Once: 15 shards for every recruited hero"
+   "reward": "Vow: Single Breath · once: 15 shards for every recruited hero"
   },
   {
    "need": 115000,
    "name": "Dragon Vein",
-   "reward": "A new title"
+   "reward": "Peak vow: Unlit Stars"
   },
   {
    "need": 140000,
    "name": "Heaven's Witness",
-   "reward": "Vow limit 30 points"
+   "reward": "Vow limit 36 points"
   },
   {
    "need": 170000,
    "name": "Mountain Sovereign",
-   "reward": "A new title"
+   "reward": "Peak vow: Unlearned Heart"
   },
   {
    "need": 205000,
@@ -491,7 +491,7 @@
   {
    "need": 250000,
    "name": "Nine-Peak Elder",
-   "reward": "A new title"
+   "reward": "Vow limit 44 points"
   },
   {
    "need": 305000,
@@ -501,12 +501,12 @@
   {
    "need": 370000,
    "name": "Celestial Envoy",
-   "reward": "A new title"
+   "reward": "Peak vow: Plain Robe"
   },
   {
    "need": 450000,
    "name": "Sky-Piercing Sage",
-   "reward": "A new title"
+   "reward": "Vow limit 52 points"
   },
   {
    "need": 550000,
@@ -516,7 +516,7 @@
   {
    "need": 675000,
    "name": "Lord of Ten Thousand Peaks",
-   "reward": "A new title"
+   "reward": "Peak vow: Sealed Meridians"
   },
   {
    "need": 825000,
@@ -526,7 +526,7 @@
   {
    "need": 1000000,
    "name": "Mistbound Immortal",
-   "reward": "Gold title · Echoes begin"
+   "reward": "No vow limit · gold title · Echoes begin"
   }
  ],
  "stages": [
@@ -1219,6 +1219,58 @@
    ],
    "pts": [
     3
+   ]
+  },
+  {
+   "id": "stars",
+   "set": 5,
+   "name": "Unlit Stars",
+   "full": "Vow of the Unlit Stars",
+   "glyph": "曜",
+   "deg": [
+    "Your wanderer fights at one star: no star bonuses to health, damage, revives or the signature art"
+   ],
+   "pts": [
+    5
+   ]
+  },
+  {
+   "id": "heart",
+   "set": 5,
+   "name": "Unlearned Heart",
+   "full": "Vow of the Unlearned Heart",
+   "glyph": "心",
+   "deg": [
+    "Your wanderer's level talents are forgotten this run"
+   ],
+   "pts": [
+    6
+   ]
+  },
+  {
+   "id": "robe",
+   "set": 5,
+   "name": "Plain Robe",
+   "full": "Vow of the Plain Robe",
+   "glyph": "衣",
+   "deg": [
+    "Worn gear gives nothing: no stats and no unique powers"
+   ],
+   "pts": [
+    7
+   ]
+  },
+  {
+   "id": "sealed",
+   "set": 5,
+   "name": "Sealed Meridians",
+   "full": "Vow of Sealed Meridians",
+   "glyph": "锁",
+   "deg": [
+    "The Meridian Chart gives your wanderer nothing: no stats, no head starts and no ward"
+   ],
+   "pts": [
+    8
    ]
   }
  ],
@@ -2789,13 +2841,16 @@
    "gifts": 3,
    "startGift": false,
    "fallKeep": 0.5,
-   "ascLife": false
+   "ascLife": false,
+   "ascentMaps": 0,
+   "vowOpen": 0
   },
   "table": [
    {
     "k": 4,
     "perk": {
-     "ascent": true
+     "ascent": true,
+     "ascentMaps": 1
     },
     "gifts": []
    },
@@ -2803,7 +2858,7 @@
     "k": 5,
     "perk": {
      "vows": true,
-     "vowSets": 1,
+     "vowOpen": 2,
      "vowCap": 8
     },
     "gifts": []
@@ -2811,30 +2866,31 @@
    {
     "k": 6,
     "perk": {
-     "vowSets": 2,
-     "vowCap": 12
+     "vowOpen": 5
     },
     "gifts": []
    },
    {
     "k": 7,
     "perk": {
-     "gifts": 4
+     "gifts": 4,
+     "ascentMaps": 2,
+     "vowCap": 12
     },
     "gifts": []
    },
    {
     "k": 8,
     "perk": {
-     "vowSets": 3,
-     "vowCap": 16
+     "vowOpen": 7
     },
     "gifts": []
    },
    {
     "k": 9,
     "perk": {
-     "startGift": true
+     "startGift": true,
+     "ascentMaps": 3
     },
     "gifts": [
      {
@@ -2846,14 +2902,16 @@
    {
     "k": 10,
     "perk": {
-     "vowSets": 4,
-     "vowCap": 20
+     "vowOpen": 8,
+     "vowCap": 16
     },
     "gifts": []
    },
    {
     "k": 11,
-    "perk": null,
+    "perk": {
+     "vowOpen": 10
+    },
     "gifts": [
      {
       "type": "shards",
@@ -2863,7 +2921,10 @@
    },
    {
     "k": 12,
-    "perk": null,
+    "perk": {
+     "ascentMaps": 4,
+     "vowCap": 20
+    },
     "gifts": [
      {
       "type": "jade",
@@ -2872,8 +2933,18 @@
     ]
    },
    {
+    "k": 13,
+    "perk": {
+     "vowOpen": 12
+    },
+    "gifts": []
+   },
+   {
     "k": 14,
-    "perk": null,
+    "perk": {
+     "ascentMaps": 5,
+     "vowCap": 24
+    },
     "gifts": [
      {
       "type": "item",
@@ -2884,13 +2955,23 @@
    {
     "k": 15,
     "perk": {
-     "vowCap": 24
+     "vowOpen": 13
+    },
+    "gifts": []
+   },
+   {
+    "k": 16,
+    "perk": {
+     "ascentMaps": 6,
+     "vowCap": 30
     },
     "gifts": []
    },
    {
     "k": 17,
-    "perk": null,
+    "perk": {
+     "vowOpen": 14
+    },
     "gifts": [
      {
       "type": "shards",
@@ -2899,9 +2980,23 @@
     ]
    },
    {
+    "k": 18,
+    "perk": {
+     "vowOpen": 15
+    },
+    "gifts": []
+   },
+   {
     "k": 19,
     "perk": {
-     "vowCap": 30
+     "vowCap": 36
+    },
+    "gifts": []
+   },
+   {
+    "k": 20,
+    "perk": {
+     "vowOpen": 16
     },
     "gifts": []
    },
@@ -2916,6 +3011,13 @@
     ]
    },
    {
+    "k": 22,
+    "perk": {
+     "vowCap": 44
+    },
+    "gifts": []
+   },
+   {
     "k": 23,
     "perk": null,
     "gifts": [
@@ -2926,6 +3028,20 @@
     ]
    },
    {
+    "k": 24,
+    "perk": {
+     "vowOpen": 17
+    },
+    "gifts": []
+   },
+   {
+    "k": 25,
+    "perk": {
+     "vowCap": 52
+    },
+    "gifts": []
+   },
+   {
     "k": 26,
     "perk": null,
     "gifts": [
@@ -2934,6 +3050,13 @@
       "n": 5000
      }
     ]
+   },
+   {
+    "k": 27,
+    "perk": {
+     "vowOpen": 18
+    },
+    "gifts": []
    },
    {
     "k": 28,
@@ -2948,6 +3071,13 @@
       "n": 4
      }
     ]
+   },
+   {
+    "k": 29,
+    "perk": {
+     "vowCap": 78
+    },
+    "gifts": []
    }
   ],
   "first_paid": 6,
@@ -2958,6 +3088,146 @@
    "stones": 150,
    "shards": 5
   },
+  "vow_order": [
+   "iron",
+   "silk",
+   "thunder",
+   "swift",
+   "beggar",
+   "twin",
+   "rain",
+   "incense",
+   "bowl",
+   "wrath",
+   "pond",
+   "hunted",
+   "blade",
+   "breath",
+   "stars",
+   "heart",
+   "robe",
+   "sealed"
+  ],
+  "legacy": [
+   {
+    "k": 7,
+    "perk": {
+     "ascent": true,
+     "ascentMaps": 6
+    }
+   },
+   {
+    "k": 8,
+    "perk": {
+     "vows": true,
+     "vowSets": 1,
+     "vowCap": 8
+    }
+   },
+   {
+    "k": 10,
+    "perk": {
+     "vowSets": 2,
+     "vowCap": 12
+    }
+   },
+   {
+    "k": 13,
+    "perk": {
+     "vowSets": 3,
+     "vowCap": 16
+    }
+   },
+   {
+    "k": 16,
+    "perk": {
+     "vowSets": 4,
+     "vowCap": 20
+    }
+   },
+   {
+    "k": 19,
+    "perk": {
+     "vowCap": 24
+    }
+   },
+   {
+    "k": 22,
+    "perk": {
+     "vowCap": 30
+    }
+   }
+  ],
+  "old_bonus": [
+   {
+    "k": 4,
+    "text": "The signature weapon started one level higher"
+   },
+   {
+    "k": 5,
+    "text": "Every run began with a Jade Bell in a bonus weapon slot"
+   },
+   {
+    "k": 6,
+    "text": "+10% Jade from every run"
+   },
+   {
+    "k": 9,
+    "text": "+1 reroll every run"
+   },
+   {
+    "k": 11,
+    "text": "Ascent rests healed 40%"
+   },
+   {
+    "k": 12,
+    "text": "+5% Jade"
+   },
+   {
+    "k": 14,
+    "text": "Every run started under a qi ward"
+   },
+   {
+    "k": 17,
+    "text": "+10% hero experience"
+   },
+   {
+    "k": 18,
+    "text": "One more free level-up at the start of every run"
+   },
+   {
+    "k": 19,
+    "text": "+5% Renown"
+   },
+   {
+    "k": 21,
+    "text": "+1 banish every run"
+   },
+   {
+    "k": 23,
+    "text": "+8% loot chance"
+   },
+   {
+    "k": 24,
+    "text": "A fall in the Ascent kept 60% of the purse"
+   },
+   {
+    "k": 25,
+    "text": "+15 health and +3% damage at the start of every run"
+   },
+   {
+    "k": 26,
+    "text": "Wind Step recharged 8% faster"
+   },
+   {
+    "k": 27,
+    "text": "The first Ascent rest of a run granted a revive"
+   },
+   {
+    "k": 29,
+    "text": "+10% Jade, Renown and hero experience"
+   }
+  ],
   "chart": {
    "perks": [
     "restHeal",
@@ -2988,9 +3258,9 @@
    "factor_min": 0.1,
    "factor_max": 2,
    "peril_max": 10,
-   "vow_cap": 30,
+   "vow_cap": 78,
    "vow_best": 6,
-   "vow_best_max": 60,
+   "vow_best_max": 78,
    "ascent_best": 6,
    "ascent_max": 9999,
    "sav_id_max": 24
@@ -3162,14 +3432,13 @@
     0.03,
     0.02
    ],
-   "bonus_cap": 30,
-   "set_rank": [
-    0,
-    6,
-    7,
-    9,
-    11
-   ],
+   "bonus_cap": 78,
+   "off": {
+    "stars": "stars",
+    "heart": "talents",
+    "robe": "gear",
+    "sealed": "chart"
+   },
    "tune": {
     "iron": [
      {

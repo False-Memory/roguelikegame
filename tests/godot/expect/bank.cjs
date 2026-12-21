@@ -145,7 +145,8 @@ function __act(a){
    const snap=JSON.stringify(account)
    if(!claimBonus()){account=JSON.parse(snap);return false}
    return true}
-  case 'refund_ack':if(!(account.refund>0))return false;account.refund=0;save();return true
+  // hall.js hallRefundNotice, with the port's notice of the ranks' stat bonuses (rankNotice) told with it.
+  case 'refund_ack':if(!(account.refund>0)&&!account.rankNotice)return false;account.refund=0;if('rankNotice' in account)account.rankNotice=0;save();return true
   case 'arsenal_seen':__arsSeen(a[1]);return true
   case 'rank_settle':{const n=rankSettle(a[1]);if(n.length)save();return true}
   case 'mark_seen':markSeen(a[1]);return true
@@ -193,7 +194,7 @@ const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', '
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
   'vow_step', 'vow_step', 'vow_step', 'vow_clear']
 const VOW_IDS = ['iron', 'silk', 'thunder', 'swift', 'beggar', 'twin', 'bowl', 'rain', 'pond', 'wrath', 'incense', 'blade',
-  'hunted', 'breath', 'nowhere']
+  'hunted', 'breath', 'stars', 'heart', 'robe', 'sealed', 'nowhere']
 
 function runSummary(g, artIds) {
   const stage = g.int(6), peril = g.int(4), won = g() < 0.5, tier = 1 + stage * 2 + peril

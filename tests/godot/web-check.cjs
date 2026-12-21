@@ -53,7 +53,8 @@ async function waitLine(p, re, ms, from = 0) {
   return -1
 }
 
-// A notice that opens with the lobby (this save's old Meridian Chart is refunded) is read, then closed.
+// A notice that opens with the lobby ("The Meridian Chart has changed", for a save the chart's rebuild touched) is
+// read, then closed.
 async function closeNotice(p) {
   const a = p.log.length
   await p.page.evaluate(() => window.swornProbe('dialog'))

@@ -69,6 +69,21 @@ func _text(acc: Dictionary) -> String:
 	return JsJson.write(a)
 
 
+## A fresh account with fame Renown.
+func _fresh_at(fame: float) -> Dictionary:
+	var acc: Dictionary = _fresh()
+	acc["fame"] = fame
+	return acc
+
+
+## A version 1 save (the JavaScript game's) with fame Renown and no chart points.
+func _old_at(fame: float) -> Dictionary:
+	var acc: Dictionary = _fresh_at(fame)
+	acc.erase("chartRefund")
+	acc["v"] = 1.0
+	return acc
+
+
 func _ctx() -> AccountCtx:
 	# The lobby acts on today's date (its bounties refresh by day), so the copy it is compared with must too.
 	return AccountCtx.new(RngStream.new(1), SaveStore.today(), SaveStore.now_ms())
@@ -608,7 +623,7 @@ func test_refund_notice() -> void:
 	var m: GameMain = _main(acc, dir)
 	var l: Lobby = m.menu
 	ok(l.dialog_open(), "the lobby opens with the refund notice")
-	eq(l.dialog_title.text, "Your cultivation was refunded", "it is the refund notice")
+	eq(l.dialog_title.text, "The Meridian Chart has changed", "it is the chart's notice")
 	ok(l.dialog_body.text.contains("1,200 Jade refunded") or l.dialog_body.text.contains("1200 Jade refunded"), "it names the Jade: " + l.dialog_body.text)
 	eq(_text(m.account), _text(want.account), "the refund is cleared as refund_ack does")
 	var p: JsJson.Parsed = JsJson.parse(_stored(m))
@@ -622,16 +637,70 @@ func test_refund_notice() -> void:
 	_done(m, dir)
 
 
-## The notice names what was refunded: the old paths, the old chart, or both.
+## The notice names what was refunded (the old paths, the old chart, or both), the rank bonuses the player had and
+## what the old ranks had opened that stays; its words are data (notices.json).
 func test_refund_text() -> void:
-	var paths: Array = Lobby.refund_text(1200.0, 0.0)
-	ok(str(paths[1]).contains("seven cultivation paths") and not str(paths[1]).contains("redrawn"), "paths only: " + str(paths[1]))
-	var chart: Array = Lobby.refund_text(900.0, 900.0)
-	eq(str(chart[0]), "Your Meridian Chart was refunded", "chart only: its title")
-	ok(str(chart[1]).contains("redrawn") and not str(chart[1]).contains("paths"), "chart only: " + str(chart[1]))
-	var both: Array = Lobby.refund_text(2100.0, 900.0)
-	ok(str(both[1]).contains("1,200 for the paths") and str(both[1]).contains("900 for the old chart")
+	var w: Dictionary = Lobby.notices()["chart_change"]
+	var paths: Array = Lobby.chart_notice_text({"refund": 1200.0}, 1200.0)
+	eq(str(paths[0]), "The Meridian Chart has changed", "the title is data: " + str(w["title"]))
+	ok(str(paths[1]).contains("seven cultivation paths") and not str(paths[1]).contains("old chart was cleared"), "paths only: " + str(paths[1]))
+	var chart: Array = Lobby.chart_notice_text({"chartRefund": 900.0}, 900.0)
+	ok(str(chart[1]).contains("larger web of smaller steps") and str(chart[1]).contains("◆ 900.")
+			and not str(chart[1]).contains("paths"), "chart only: " + str(chart[1]))
+	var both: Array = Lobby.chart_notice_text({"chartRefund": 900.0}, 2100.0)
+	ok(str(both[1]).contains("◆ 1,200.") and str(both[1]).contains("◆ 900.")
 			and str(both[1]).contains("2,100 Jade refunded"), "both, with each part: " + str(both[1]))
+	ok(not str(chart[1]).contains("Renown ranks") and not str(chart[1]).contains("You keep"), "no rank part without the mark")
+
+
+## A save from the JavaScript game at rank 10 with old chart points: the step marks it (legacyRank 9, rankNotice 1),
+## refunds the chart, and the notice names the bonuses ranks 5 to 10 gave and what the old table had opened.
+func test_chart_notice_for_an_old_rank() -> void:
+	var acc: Dictionary = _fresh()
+	acc.erase("chartRefund")
+	acc["v"] = 1.0
+	acc["fame"] = 18000.0
+	acc["tree"] = ["body_t1"]
+	var r: SaveClean.Read = SaveClean.new().read(JsJson.write(acc))
+	var a: Dictionary = r.account
+	eq(a["legacyRank"], 9.0, "the step keeps the rank index (rank 10)")
+	eq(a["rankNotice"], 1.0, "and marks the notice")
+	eq(a["chartRefund"], 15.0, "the old chart is refunded")
+	var t: Array = Lobby.chart_notice_text(a, AccountNum.f(a["refund"]))
+	var body: String = t[1]
+	for b: String in ["The signature weapon started one level higher", "Jade Bell", "+10% Jade from every run", "+1 reroll every run"]:
+		ok(body.contains(b), "names the bonus: " + b)
+	ok(not body.contains("Ascent rests healed 40%"), "and not one of a rank it never reached")
+	ok(body.contains("The Ascent on every trial"), "what it keeps: " + body)
+	for st: int in 6:
+		ok(Ranks.ascent_open(a, st), "the Ascent stays open on trial %d (the new table opens 3 at rank 10)" % (st + 1))
+	for id: String in ["iron", "silk", "thunder", "swift", "beggar"]:
+		ok(Vows.is_open(a, id), "the old first set stays open: " + id)
+	ok(not Vows.is_open(a, "incense"), "a vow neither table gives at rank 10 stays closed")
+	ok(not Ranks.ascent_open(_fresh_at(18000.0), 3), "a new save at rank 10 has the Ascent on three trials only")
+	# At rank 11 the old second set had Empty Bowl, which the new table opens at rank 12.
+	var need11: float = AccountNum.f((AccountContent.shared().realms[10] as Dictionary)["need"])
+	var r11: Dictionary = SaveClean.new().read(JsJson.write(_old_at(need11))).account
+	ok(Vows.is_open(r11, "bowl") and not Vows.is_open(_fresh_at(need11), "bowl"), "Empty Bowl is kept at rank 11")
+	var said11: String = Lobby.chart_notice_text(r11, 0.0)[1]
+	ok(said11.contains("The vows Empty Bowl"), "and named as kept")
+	# At rank 17 the old fourth set had Single Breath, which the new table opens at rank 18.
+	var r17: Dictionary = SaveClean.new().read(JsJson.write(_old_at(80000.0))).account
+	ok(Vows.is_open(r17, "breath") and not Vows.is_open(_fresh_at(80000.0), "breath"), "Single Breath is kept at rank 17")
+	var said17: String = Lobby.chart_notice_text(r17, 0.0)[1]
+	ok(said17.contains("The vows Single Breath"), "and named as kept")
+	ok(body.contains("◆ 15 Jade refunded"), "and the Jade")
+	var told: AccountActions.Result = AccountActions.refund_ack(a, _ctx())
+	ok(told.ok and AccountNum.f(told.account["rankNotice"]) == 0.0 and AccountNum.f(told.account["refund"]) == 0.0, "told once")
+	ok(not AccountActions.refund_ack(told.account, _ctx()).ok, "and not again")
+	# A rank-4 save with no points: nothing was affected, so no notice.
+	var low: Dictionary = _fresh()
+	low.erase("chartRefund")
+	low["v"] = 1.0
+	low["fame"] = 1200.0
+	var lr: Dictionary = SaveClean.new().read(JsJson.write(low)).account
+	ok(not lr.has("rankNotice") and AccountNum.f(lr["refund"]) == 0.0, "an unaffected save gets no notice")
+	ok(not AccountActions.refund_ack(lr, _ctx()).ok, "and refund_ack has nothing to tell")
 
 
 func test_bulk_salvage_keeps_locked() -> void:
@@ -678,12 +747,12 @@ func test_vows_dialog_and_ascent_info() -> void:
 	var l: Lobby = m.menu
 	_press(l.find_button("誓 Vows ·"), "the Vows chip")
 	eq(l.dialog_title.text, "Vows", "the Vows dialog")
-	ok(l.dialog_body.text.begins_with("0 of "), "no points yet")
+	ok(l.dialog_body.text.begins_with("0 points · no limit"), "no points yet, and no limit at the last rank")
 	var first: String = (AccountContent.shared().vow_defs[0] as Dictionary)["id"]
 	var want: AccountActions.Result = Vows.vow_step(m.account, _ctx(), l.hero, first, 1.0)
 	_press(_extra_button(l, "+"), "raise the first vow")
 	eq(_text(m.account), _text(want.account), "the account is as vow_step() makes it")
-	ok(l.dialog_open() and not l.dialog_body.text.begins_with("0 of "), "the dialog shows the points")
+	ok(l.dialog_open() and l.dialog_body.text.begins_with("1 points · no limit"), "the dialog shows the points")
 	ok(l.find_button("誓 Vows ·").text.contains("pts"), "the chip too")
 	# The themed look (w8.css vow-row, vow-step, vow-chip, vow-mini), from theme.json's roles.
 	var plus: Button = _extra_button(l, "+")
@@ -706,6 +775,32 @@ func test_vows_dialog_and_ascent_info() -> void:
 	_press(l.find_button("登 Ascent ·"), "the Ascent chip")
 	eq(l.dialog_title.text, "The Ascent", "the Ascent's dialog")
 	ok(l.dialog_body.text.contains("none yet"), "no climb yet")
+	_done(m)
+
+
+## At rank 10 the Vows dialog shows the vows still closed with the rank that opens each, and the Ascent's dialog
+## lists every trial, open or with its rank.
+func test_locked_vows_and_trials_name_their_rank() -> void:
+	var c: AccountContent = AccountContent.shared()
+	var acc: Dictionary = _fresh_at(AccountNum.f((c.realms[9] as Dictionary)["need"]))
+	(acc["peril"] as Array)[0] = 1.0
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_press(l.find_button("誓 Vows ·"), "the Vows chip")
+	ok(l.dialog_body.text.begins_with("0 of 12 points"), "the limit at rank 10: " + l.dialog_body.text.left(40))
+	var said: PackedStringArray = PackedStringArray()
+	for n: Node in l.dialog_extra.find_children("*", "Label", true, false):
+		said.append((n as Label).text)
+	var all: String = "\n".join(said)
+	for id: String in ["incense", "bowl", "sealed"]:
+		var k: int = Vows.open_rank(id)
+		ok(not Vows.is_open(m.account, id) and all.contains("Opens at rank %d · " % (k + 1)), id + " is closed and names rank %d" % (k + 1))
+	ok(Vows.is_open(m.account, "rain"), "the rain vow is open at rank 10")
+	l.close_dialog()
+	_press(l.find_button("登 Ascent ·"), "the Ascent chip")
+	var t: String = l.dialog_body.text
+	ok(t.contains("%s  open" % TestAccount.stage_name(2)), "the third trial's Ascent is open at rank 10")
+	ok(t.contains("%s  opens at rank %d · " % [TestAccount.stage_name(3), Ranks.ascent_rank(3) + 1]), "the fourth names its rank")
 	_done(m)
 
 

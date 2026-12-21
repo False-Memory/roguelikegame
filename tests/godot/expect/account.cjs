@@ -84,6 +84,19 @@ const ODD = {
   'chart-rank-points': { v: 2, fame: 300, chartRefund: 0, tree: ['rank_bell', 'rank_sig', 'rank_ward', 'rank_elder', 'rank_rest',
     'rank_fall', 'rank_revive', 'rank_vessel', 'rank_dash', 'rank_crown'], heroes: [{ level: 12, stars: 2 }] },
   'chart-rank-none': { v: 2, fame: 2000000, chartRefund: 0, tree: [] },
+  // The Renown ranks redrawn (account_ref.cjs PORT_PERKS): a JavaScript save at rank 10 keeps the Ascent on every
+  // map and the first vow set (legacyRank, rankNotice); at rank 11 the second set (Empty Bowl, which the new table
+  // opens at 12); at rank 17 the fourth set (Single Breath, which the new table opens at 18); one with a legacyRank
+  // that is not a number keeps nothing; a new save at rank 10 has what the new table gives; a save holding every vow
+  // at its highest degree at the last rank (no limit: nothing trimmed).
+  'legacy-rank-10': { v: 1, fame: 18000, vows: { on: { iron: 3, beggar: 2, twin: 1, incense: 2 } }, tree: ['body_t1'] },
+  'legacy-rank-11': { v: 1, fame: 22000, vows: { on: { bowl: 1, rain: 2, pond: 1 } } },
+  'legacy-rank-17': { v: 1, fame: 80000, vows: { on: { breath: 1, blade: 2, stars: 1 } } },
+  'legacy-rank-text': { v: 2, fame: 18000, chartRefund: 0, legacyRank: '9', rankNotice: 1 },
+  'new-rank-10': { v: 2, fame: 18000, chartRefund: 0, vows: { on: { iron: 3, beggar: 2, twin: 1, incense: 2 } } },
+  'vows-full': { v: 2, fame: 2000000, chartRefund: 0, vows: { on: { iron: 3, silk: 3, thunder: 2, swift: 2, beggar: 2,
+    twin: 2, bowl: 2, rain: 2, pond: 2, wrath: 2, incense: 2, blade: 2, hunted: 2, breath: 1, stars: 1, heart: 1,
+    robe: 1, sealed: 1 }, best: [78, 79, 30] } },
 }
 
 function fixtureNames() {
@@ -109,7 +122,10 @@ function units(game) {
       spent:treeSpent(),
       states:treeNodes.map(n=>treeState(n.id)),
       heroes:heroes.map((h,i)=>hero(i)),
-      perks:Object.keys(rankDefaults).map(k=>[k,rankPerk(k)])})})()`))
+      perks:Object.keys(rankDefaults).map(k=>[k,rankPerk(k)]),
+      bare:heroes.map((h,i)=>{const p=buildHero(i,['stars','talents','gear','chart']);return Object.assign({},p,{flags:set(p.flags),uniques:set(p.uniques),power:power(p)})}),
+      vowsOpen:vowIds.filter(__portVowOpen),
+      ascentOpen:stages.map((s,i)=>i<rankPerk('ascentMaps'))})})()`))
 }
 
 // x in [-1, 1000] of the kinds the chart and the gear make (sums of two-decimal numbers), plus halves and odd ends
