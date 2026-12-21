@@ -34,6 +34,8 @@ async function main() {
     await page.goto(base + '?probe')
     const wait = async (re, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (log.some(l => re.test(l))) return true; await sleep(100) } return false }
     if (!await wait(/^WEBREADY/, 60000)) throw new Error('the lobby did not take input')
+    // The lobby's hero figure is drawn from its model once the model has been fetched and read (WEBSHOW first).
+    if (!await wait(/^WEBSHOW first .*live=true/, 30000)) console.log('FAIL the hero model did not arrive in 30 s: the shots show the portrait')
     await sleep(800)
     const call = async c => { await page.evaluate(x => window.swornProbe(x), c); await sleep(500) }
     const shot = n => page.screenshot({ path: path.join(OUT, 'godot-' + n + '.png') })
@@ -41,7 +43,9 @@ async function main() {
     await page.focus('canvas')
     await page.keyboard.press('Escape'); await sleep(300)
     for (const p of ['court', 'heroes', 'armory', 'tree', 'library', 'bounties', 'records', 'ranks', 'saves']) {
-      await call('page:' + p); await shot('page-' + p)
+      await call('page:' + p)
+      if (p === 'heroes') await sleep(700)  // the figure's ease-in when it moves to this page
+      await shot('page-' + p)
     }
     await call('page:court'); await call('help'); await shot('dialog-help')
     await page.keyboard.press('Escape'); await sleep(300)

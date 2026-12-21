@@ -177,6 +177,35 @@ async function main() {
     s = await state(p)
     if (s.dialog !== 'false') fail('Done did not close the settings')
 
+    // The lobby's hero figure: a tap on a hero still picks it with the figure on the page, and a finger dragged
+    // across the figure turns it and does not scroll the page (court and the Wanderers page).
+    const figureDrag = async (where_) => {
+      const fg = await where(p, 'figure')
+      if (!fg) { fail('no hero figure to drag on the ' + where_); return }
+      const a = await state(p)
+      await drag(fg.cx - fg.w * 0.25, fg.cy + 20, fg.cx + fg.w * 0.25, fg.cy - 20, 10)
+      const b = await state(p)
+      console.log(`INFO touch-check figure_drag ${where_} yaw ${a.yaw} -> ${b.yaw} scroll ${a.scroll} -> ${b.scroll} page ${b.page}`)
+      if (!(Math.abs(+b.yaw - +a.yaw) > 0.2)) fail(`a finger across the ${where_} figure did not turn it (${a.yaw} -> ${b.yaw})`)
+      if (a.scroll !== b.scroll) fail(`a finger across the ${where_} figure scrolled the page (${a.scroll} -> ${b.scroll})`)
+      if (b.dialog === 'true') fail(`a finger across the ${where_} figure pressed a button`)
+      console.log('INFO touch-check ' + (await probe(p, 'show', /^WEBSHOW /)))
+    }
+    await tapAt('nav:court', 'the Courtyard tab')
+    await tapAt('hero:1', 'the hero Mei Lan')
+    s = await state(p)
+    if (s.hero_pick !== '1') fail('a tap on Mei Lan beside the figure did not pick her (hero_pick=' + s.hero_pick + ')')
+    await figureDrag('court')
+    await tapAt('nav:heroes', 'the Wanderers tab')
+    s = await state(p)
+    if (s.page !== 'heroes') fail('a tap on the Wanderers tab did not open it (page=' + s.page + ')')
+    await figureDrag('Wanderers page')
+    await shot('4b-heroes-figure')
+    await tapAt('nav:court', 'the Courtyard tab')
+    await tapAt('hero:0', 'the hero Lin Yue')
+    s = await state(p)
+    if (s.hero_pick !== '0') fail('a tap on Lin Yue did not pick him back (hero_pick=' + s.hero_pick + ')')
+
     // Into a fight by tap.
     await tapAt('nav:court', 'the Courtyard tab')
     await shot('5-court-touch')

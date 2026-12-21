@@ -10,17 +10,19 @@
 // is its own origin, so the browser keeps this build's saves apart from the live game's.
 // The recorded music is not in the build (it would make the download about 89 MB bigger): the game fetches a
 // track from music/<name>.mp3 beside the page when it first wants it, and this server answers that address from
-// the repository's assets/music/.
+// the repository's assets/music/. The heroes' animated models (the lobby's turning figure, about 32 MB) are the same:
+// fetched from heroes/<name>.glb beside the page when first shown, answered here from assets/heroes/.
 const http = require('http'), fs = require('fs'), path = require('path'), { spawnSync } = require('child_process')
 
 const REPO = path.resolve(__dirname, '..', '..')
 const WEB = path.join(REPO, 'godot', 'build', 'web')
 const MUSIC = path.join(REPO, 'assets', 'music')
+const HEROES = path.join(REPO, 'assets', 'heroes')
 const GODOT = process.env.GODOT || 'C:/Users/Daniel Tian/godot/engine/Godot_v4.8-stable_win64_console.exe'
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
   '.pck': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-  '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg',
+  '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary',
 }
 
 // Makes the web build with the "Web" preset (godot/export_presets.cfg). Returns '' when done, else why not.
@@ -37,32 +39,39 @@ function build() {
   return ''
 }
 
-// Serves root on 127.0.0.1:port, and /music/ from music (the recordings; '' for none). Resolves to { server, base }.
-function start(root, port, music = MUSIC) {
+// Serves root on 127.0.0.1:port, /music/ from music (the recordings; '' for none) and /heroes/ from heroes (the
+// models; '' for none). Resolves to { server, base }. served counts the answers by first folder ('heroes', ...) and
+// status, for the checks.
+function start(root, port, music = MUSIC, heroes = HEROES) {
   root = path.resolve(root)
   const server = http.createServer((req, res) => {
     let rel
     try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { rel = null }
     let base = root
+    const top = rel ? rel.split('/')[1] || '' : ''
+    const count = (code, n) => { const k = top + ' ' + code; served[k] = served[k] || { n: 0, bytes: 0 }; served[k].n++; served[k].bytes += n }
     if (rel && music && rel.startsWith('/music/')) { base = path.resolve(music); rel = rel.slice('/music'.length) }
+    else if (rel && heroes && rel.startsWith('/heroes/')) { base = path.resolve(heroes); rel = rel.slice('/heroes'.length) }
     const file = rel && path.resolve(base, '.' + rel)
-    if (!file || (file !== base && !file.startsWith(base + path.sep))) { res.writeHead(404); res.end(); return }
+    if (!file || (file !== base && !file.startsWith(base + path.sep))) { count(404, 0); res.writeHead(404); res.end(); return }
     fs.stat(file, (err, st) => {
       const f = !err && st.isDirectory() ? path.join(file, 'index.html') : file
       fs.readFile(f, (err2, body) => {
-        if (err2) { res.writeHead(404); res.end(); return }
+        if (err2) { count(404, 0); res.writeHead(404); res.end(); return }
+        count(200, body.length)
         res.writeHead(200, { 'Content-Type': TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' })
         res.end(body)
       })
     })
   })
+  const served = {}
   return new Promise((resolve, reject) => {
     server.once('error', reject)
-    server.listen(port, '127.0.0.1', () => resolve({ server, base: 'http://127.0.0.1:' + server.address().port + '/' }))
+    server.listen(port, '127.0.0.1', () => resolve({ server, served, base: 'http://127.0.0.1:' + server.address().port + '/' }))
   })
 }
 
-module.exports = { build, start, WEB, REPO, GODOT, MUSIC }
+module.exports = { build, start, WEB, REPO, GODOT, MUSIC, HEROES }
 
 if (require.main === module) {
   const args = process.argv.slice(2)
