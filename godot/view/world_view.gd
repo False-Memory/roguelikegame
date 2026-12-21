@@ -100,6 +100,8 @@ var soft: ViewBatch
 ## what has no model (yet) as a plain cylinder.
 var crowd: FoeCrowd
 var masters: MasterView
+## The hero's and the foes' shots and the marks of the foes' statuses (off: plain balls, no marks).
+var shots: ShotView
 var hero_body: MeshInstance3D
 var hero_mat: StandardMaterial3D
 ## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
@@ -143,7 +145,7 @@ var _clock: float = 0.0
 var warming: int = 0
 ## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
 ## the foes' models, the masters' glow, the feedback's text.
-const WARM_PARTS: int = 15
+const WARM_PARTS: int = 16
 
 
 func _init() -> void:
@@ -227,6 +229,8 @@ func _init() -> void:
 	look_mats.append_array(crowd.mats)
 	masters = MasterView.new()
 	add_child(masters)
+	shots = ShotView.new()
+	add_child(shots)
 	figure = HeroFigure.new()
 	add_child(figure)
 	hero_node = Node3D.new()
@@ -410,6 +414,8 @@ func warm_frame() -> void:
 		crowd.warm(true)
 	elif part - 6 == _batches.size():
 		masters.warm(true)
+	elif part - 7 == _batches.size():
+		shots.warm(true)
 	else:
 		fx.warm(true)
 
@@ -424,6 +430,7 @@ func end_prewarm() -> void:
 	fx.warm(false)
 	crowd.warm(false)
 	masters.warm(false)
+	shots.warm(false)
 	for b: ViewBatch in _batches:
 		b.begin()
 		b.end()
@@ -523,6 +530,7 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_foes(f, h, fdt, real_dt)
 	_draw_attacks(f)
 	_draw_hero_side(f)
+	shots.draw(f, self, float(f.steps) * f.dt, PITCH)
 	_draw_event(f, h)
 	fx.draw3d(self)
 	for b: ViewBatch in _batches:
@@ -754,6 +762,8 @@ func _draw_attacks(f: Fight) -> void:
 		var warn: bool = a.delay > 0.0
 		match a.shape:
 			Attack.Shape.SHOT:
+				if shots.on:
+					continue
 				var r: float = maxf(a.r, 5.0)
 				ball.add(a.x, 22.0, a.y, r, r, r, 0.0, Color(1.0, 0.35, 0.2))
 				_line(a.x, a.y, atan2(a.vy, a.vx) + PI, 18.0, r, Color(1.0, 0.35, 0.2, 0.5))
@@ -802,6 +812,8 @@ func _draw_hero_side(f: Fight) -> void:
 		if a.ended:
 			continue
 		shown_hero_shots += 1
+		if shots.on:
+			continue
 		var c: Color = source_color(f, a.source)
 		var r: float = clampf(a.r, 4.0, 40.0)
 		ball.add(a.x, 26.0 if a.lob else 18.0, a.y, r, r * 0.6, r, 0.0, c)

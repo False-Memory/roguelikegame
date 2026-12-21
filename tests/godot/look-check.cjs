@@ -5,7 +5,8 @@
 //   node tests/godot/look-check.cjs              build the web export first
 //   node tests/godot/look-check.cjs --no-build   use the build made last
 //   LOOK_S=20 node tests/godot/look-check.cjs    measure the crowd for 20 s (default 15)
-// Uses the probe's look commands (godot/view/web_probe.gd: look:<stage>, crowd:<n>, master, masters, rival:<hero>).
+// Uses the probe's look commands (godot/view/web_probe.gd: look:<stage>, crowd:<n>, master, masters, rival:<hero>,
+// volley).
 // Prints INFO lines and LOOK CHECK PASSED, or the reasons and LOOK CHECK FAILED. It fails on a script error in the
 // page or a master or rival drawn without its model, not on a slow frame: the frame numbers depend on this computer
 // and are reported, not judged.
@@ -71,6 +72,14 @@ async function main() {
     // The busiest fight: stage 1, 220 foes walking in, the master called.
     await call('look:0')
     await sleep(1000)
+    // Every look of shot fanned out from the hero, and the status marks on four foes, close up.
+    await call('crowd:12')
+    await sleep(2000)
+    await pick()
+    await call('lookset:zoom=0.6')
+    await call('volley')
+    await shot('shots')
+    await call('lookset:zoom=1')
     await call('crowd:220')
     await call('master')
     const settle = Date.now() + 6000

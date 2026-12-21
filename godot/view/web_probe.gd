@@ -69,8 +69,8 @@ func _ready() -> void:
 ## page's height and the height it is shown in. For the look check (tests/godot/look-check.cjs), which are not a
 ## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now,
 ## "rival:<hero>" sends a rival copying hero <hero>, "masters" prints a WEBMASTER line (the masters' and rivals'
-## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took).
-## Each prints a WEBCALL line.
+## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took),
+## "volley" fires a shot of every look and puts a status on four foes. Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
@@ -177,6 +177,26 @@ func _call(args: Array) -> void:
 					var rv: Foe = main.fight.spawn("rival", false, NAN, false, h.x + 160.0, h.y + 40.0)
 					if rv != null:
 						rv.look = clampi(int(cmd.substr(6)), 0, 6)
+			elif cmd == "volley":
+				# For the look check: a shot of every look in the table fanned out from the hero (and a lobbed
+				# gourd), and burn, ice, venom and chill on the four nearest foes.
+				if main.fight != null:
+					var f: Fight = main.fight
+					var h: FightHero = f.heroes[0]
+					var looks: Array = ViewData.part(ViewData.read(ShotView.DATA), "shots").keys()
+					for i: int in looks.size():
+						var id: String = str(looks[i])
+						Arms.shoot(f, h, h.x, h.y, float(i) * TAU / float(looks.size()), 160.0, 2.0, 10.0, 0.0, id, 0, id)
+					ArmsCommon.lob(f, h, h.x, h.y, h.x + 220.0, h.y + 60.0, 1.5, 20.0, "gourd", "gourd")
+					var st: PackedStringArray = PackedStringArray(["burn", "ice", "venom", "chill"])
+					var n: int = 0
+					for e: Foe in f.foes:
+						if n >= st.size():
+							break
+						if e.dead or e.gone or e.boss or not Afflict.track(f, e):
+							continue
+						e.statuses.put(st[n], 4.0, 9.0 if st[n] == "venom" else 1.0)
+						n += 1
 			elif cmd.begins_with("crowd:"):
 				# For the look check: <n> foes of every ordinary kind around the hero, every tenth an elite.
 				if main.fight != null:

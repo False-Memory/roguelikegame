@@ -135,3 +135,29 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   in one frame; it happens as the fight opens or when an Ascent master is called). With the master drawn and a
   rival beside it, the crowd test (about 145 to 160 live foes) kept frame average 16.67 ms, p99 17.1 ms, 0 frames
   over 20 ms; the view's own update 1.7 to 1.8 ms.
+
+### The shots and the status marks
+
+- The hero's shots as the browser game's `r3shots.js` draws them (`godot/view/world/shot_view.gd`, numbers in
+  `godot/data/view/shot_look.json`): each look's blade with its ink outline, hilt, tapering trail, white core and
+  glow; a weapon's own blade (the sword's, the daggers', the shade's) as a bright edge and its wake; petals, the
+  fan's and parasol's silk and blossom, talismans with their mark, feathers, wave crests, crescents, ink dots
+  (glowing while they burn), dragons, the lobbed gourd and its shadow. Blades keep the browser game's sizes.
+- The foes' shots as `r3fx.js` r3xMissiles: an archer's arrow (shaft, head, fletching, trail, glow), a master's
+  leaves and shards.
+- The marks of a foe's statuses as `r3status.js`: flames over a burning foe (blue for wildfire), venom drops by
+  stacks, the frost disc, ring and shards of a frozen foe, a chilled foe's ring, the Assassin's Mark ticks on
+  elites and masters.
+- Six instanced draws of its own (blades, solids, ice shards, flames, trails, glows); the rest through the world's.
+- Made of plain shapes where the browser game has its own meshes with wave shaders (the silk ribbons, wave and
+  crescent crests, dragons, ink strokes, the blade's crest edge): the shape and colour match, the ripple does not.
+- Measured in the web build (`tests/godot/look-check.cjs`, the same run as above): the crowd test kept frame
+  average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the view's own update 1.6 to 2.4 ms.
+
+### Not ported (the effects)
+
+- The zones' shaders (`r3zones.js`: the brush's ink pools, fire fields and the rest are still flat discs and rings),
+  the art effects of swings and sweeps beyond the shapes in `effects.json` (`r3artfx.js`, `r3artx0-4.js`), the
+  ground decals (`r3decals.js`), the storm and hazard models (`r3fx.js` mortars, whirlpools, fissures; the
+  telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather. Hit
+  sparks and kill splashes are still `fight_fx.gd`'s small balls (the browser game's are glowing sprites).

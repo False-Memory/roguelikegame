@@ -1,0 +1,48 @@
+{
+  "about": "How the fight draws the hero's shots, the foes' shots and the marks of a foe's statuses (ShotView), after the browser game's r3shots.js (with the looks r3artx0.js and r3artx1.js add), r3fx.js r3xMissiles and r3status.js. shots: one look per name a weapon gives its shot (an unknown name is drawn as blade); kind is the shape: b a flying blade (an ink outline, the blade len long and w wide in col, a hilt, a tapering trail trl long and trw wide in tr with a white core, a glow gs across in glow), p a spinning petal (a silk ribbon and blossom when fired by fan, parasol or waltz), t a paper talisman with its mark, w a wave crest, c a crescent, i an ink dot (glowing while it burns), f a feather with its trail, d a dragon. by_source: a look drawn differently for one weapon; owner: the weapon whose own blade the look is (drawn as a bright edge with no ink outline, r3sEdge). sc: the size the browser game multiplies blades by. height: the shots fly this high. foe_shots: each foe shot's source to a missile look (leaf, shard, arrow; _ the rest), and each look's colours. status: the colours and sizes of the marks (burn flames above the head, blue for wildfire; venom drops, one per drops_per stacks up to drops_most; frost disc, ring and shards on a frozen foe; a chill ring; the four turning ticks of the Assassin's Mark passive on elites and masters).",
+  "sc": 2.0,
+  "height": 24.0,
+  "ink": "#0b1719",
+  "shots": {
+    "blade": {"kind": "b", "owner": "sword", "len": 15, "w": 4, "col": "#ebfff5", "tr": "#81ffe1", "trl": 40, "trw": 5, "glow": "#81ffe1", "gs": 30},
+    "heaven": {"kind": "b", "owner": "sword", "len": 18, "w": 5, "col": "#fff4c9", "tr": "#ffd36b", "trl": 46, "trw": 6, "glow": "#ffd36b", "gs": 36},
+    "myriad": {"kind": "b", "len": 17, "w": 4.5, "col": "#f3fffb", "tr": "#b8fff0", "trl": 48, "trw": 5, "glow": "#ffd98a", "gs": 34},
+    "dagger": {"kind": "b", "owner": "daggers", "len": 12, "w": 3, "col": "#e6dbff", "tr": "#c7a6ff", "trl": 24, "trw": 4, "glow": "#c7a6ff", "gs": 20, "hilt": "#c09351"},
+    "lotus": {"kind": "b", "owner": "daggers", "len": 13, "w": 3.5, "col": "#f1e6ff", "tr": "#ff9fd8", "trl": 28, "trw": 5, "glow": "#ff9fd8", "gs": 30, "hilt": "#c09351"},
+    "shadow": {"kind": "b", "owner": "shade", "len": 12, "w": 3.5, "col": "#8d6bff", "tr": "#5a3fa8", "trl": 30, "trw": 8, "glow": "#6a4cc0", "gs": 24},
+    "umbra": {"kind": "b", "len": 13, "w": 4, "col": "#1c1230", "tr": "#9a6bff", "trl": 30, "trw": 6, "glow": "#9a6bff", "gs": 34},
+    "knife": {"kind": "b", "len": 12, "w": 3, "col": "#f1f1f6", "tr": "#d8d2e6", "trl": 22, "trw": 3, "hilt": "#8d7350"},
+    "steel": {"kind": "b", "len": 14, "w": 3.5, "col": "#e3e9f2", "tr": "#9fb0c4", "trl": 30, "trw": 4, "hilt": "#5d6878"},
+    "needle": {"kind": "b", "len": 19, "w": 3, "col": "#effff8", "tr": "#81ffe1", "trl": 40, "trw": 4.4, "glow": "#81ffe1", "gs": 26, "hilt": "#4f9a80"},
+    "shuttle": {"kind": "b", "len": 17, "w": 4, "col": "#fffaf0", "tr": "#ffd98a", "trl": 40, "trw": 5, "glow": "#ffd98a", "gs": 32, "hilt": "#e0b04a"},
+    "thorn": {"kind": "b", "len": 15, "w": 2.6, "col": "#2c2a36", "tr": "#aab8e6", "trl": 34, "trw": 3.6, "glow": "#7f8fb8", "gs": 18,
+      "by_source": {"briar": {"kind": "b", "len": 14, "w": 3.2, "col": "#5b2f86", "tr": "#d08cff", "trl": 34, "trw": 5, "glow": "#d08cff", "gs": 26}}},
+    "petal": {"kind": "p", "col": "#ff947e", "glow": "#ffe3c9", "gs": 14,
+      "by_source": {"parasol": {"kind": "p", "col": "#f7a8b8", "glow": "#ffe3ea", "gs": 18}}},
+    "bloom": {"kind": "p", "col": "#ffb347", "glow": "#ff6a3d", "gs": 44, "fire": true,
+      "by_source": {"waltz": {"kind": "p", "col": "#ff8fb5", "glow": "#ffc2d6", "gs": 34}}},
+    "talisman": {"kind": "t", "paper": "#ffe08a", "mark": "#c0392b"},
+    "sunseal": {"kind": "t", "paper": "#fff0b0", "mark": "#e0572a", "glow": "#ffcf4a", "gs": 44},
+    "bluefire": {"kind": "t", "paper": "#e8fbff", "mark": "#2a8fd8", "glow": "#7fe3ff", "gs": 52},
+    "feather": {"kind": "f", "col": "#ff6a3d", "spine": "#ffd36b", "glow": "#ff6a3d", "gs": 34},
+    "dragon": {"kind": "d", "col": "#bfeaff", "glow": "#7fd4ff"},
+    "wave": {"kind": "w", "col": "#40c6ff"},
+    "inkdot": {"kind": "i", "col": "#14181c", "glow": "#ff782a"},
+    "crescent": {"kind": "c", "col": "#e9ffc0", "glow": "#bfff4f"}
+  },
+  "silk_sources": ["fan", "parasol", "waltz"],
+  "lob": {"arc": 85, "gourd": ["#c77a3a", "#d98d47", "#a3282a", "#6b3b1a"], "shadow": "#07191c"},
+  "foe_shots": {
+    "by_source": {"volley": "leaf", "blink": "shard", "_": "arrow"},
+    "height": 26.0,
+    "leaf": {"col": "#9be37a", "trail": 34},
+    "shard": {"col": "#e6f6ff", "glow": "#9cdcff", "trail": 40},
+    "arrow": {"shaft": "#ffd6a0", "head": "#ff7a4e", "fletch": "#ffe9c8", "trail_col": "#ff9a5a", "glow": "#ff8a4e", "trail": 48}
+  },
+  "status": {
+    "flame": "#ff8a3a", "flame_core": "#ffe9a8", "wild": "#7fe3ff", "wild_core": "#e6fbff",
+    "drop": "#8fd14a", "drop_hi": "#e8ff9a", "drops_per": 4, "drops_most": 3,
+    "frost_disc": "#bfe9ff", "frost_ring": "#eaf8ff", "shard": "#dff6ff", "chill": "#9fd8ff",
+    "mark": "#b98cff", "most": 260
+  }
+}

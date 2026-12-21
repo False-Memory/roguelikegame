@@ -71,3 +71,62 @@ void fragment() {
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = _glow
 	return m
+
+
+static var _spark: Shader = null
+static var _trail: Shader = null
+static var _add: Shader = null
+
+
+## A shot's glow on a 1 x 1 plane (r3shots.js r3sTexGlow: full in the middle, 0.55 a quarter of the way out, none
+## at the edge), added to the screen, times the copy's alpha.
+static func spark() -> ShaderMaterial:
+	if _spark == null:
+		_spark = Shader.new()
+		_spark.code = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
+void fragment() {
+	float d = length(UV - 0.5) * 2.0;
+	float a = d < 0.25 ? mix(1.0, 0.55, d / 0.25) : mix(0.55, 0.0, (d - 0.25) / 0.75);
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * clamp(a, 0.0, 1.0);
+}
+"""
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = _spark
+	return m
+
+
+## A shot's trail, added to the screen (r3shots.js r3sTexTrail): none at its tail (UV.x 0), 0.4 of the copy's
+## alpha at 0.6 of the way, all of it at the head.
+static func trail() -> ShaderMaterial:
+	if _trail == null:
+		_trail = Shader.new()
+		_trail.code = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
+void fragment() {
+	float u = UV.x;
+	float a = u < 0.6 ? 0.4 * u / 0.6 : mix(0.4, 1.0, (u - 0.6) / 0.4);
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * a;
+}
+"""
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = _trail
+	return m
+
+
+## The copy's colour added to the screen, times its alpha (the browser game's additive flames).
+static func additive() -> ShaderMaterial:
+	if _add == null:
+		_add = Shader.new()
+		_add.code = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a;
+}
+"""
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = _add
+	return m
