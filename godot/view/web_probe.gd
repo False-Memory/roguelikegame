@@ -214,8 +214,8 @@ func _call(args: Array) -> void:
 				# For the look check's pictures of the effects: fx:hits and fx:kills show a hit's and a kill's picture
 				# on the twelve nearest foes (the view's own events: the fight does not change), fx:bursts a burst of
 				# every colour, fx:<look> one art look at the hero and fx:looks:<from> twelve looks of the table from
-				# <from> on in a ring; fx:hold and fx:go stop and restart the effects' ageing, fx:age=<s> ages them by s
-				# seconds at once.
+				# <from> on in a ring, fx:zones the ten zone looks in a ring and fx:auras the hero's three auras;
+				# fx:hold and fx:go stop and restart the effects' ageing, fx:age=<s> ages them by s seconds at once.
 				if main.fight != null:
 					_fx_show(cmd.substr(3))
 			elif cmd.begins_with("crowd:"):
@@ -279,6 +279,19 @@ func _fx_show(what: String) -> void:
 			for i: int in mini(12, near.size()):
 				evs.append({"type": "hit" if what == "hits" else "kill", "foe": near[i], "hero": h, "amount": 20.0,
 					"source": "sword", "quiet": true})
+		"zones":
+			# The ten zone looks in a ring around the hero, long-lived (the fight lays them, as its weapons do).
+			var names: PackedStringArray = PackedStringArray(["wine", "dragonfire", "samadhi", "embers", "scorch",
+				"petals", "sigil", "ink", "inkheavy", "inkfire"])
+			for i: int in names.size():
+				var a: float = float(i) * TAU / float(names.size())
+				Arms.zone(f, h, h.x + cos(a) * 230.0, h.y + sin(a) * 230.0 * 0.75, 55.0, 30.0, 0.5, 0.0, "brush", names[i])
+		"auras":
+			# The solar pillar's aura, the Golden Bell and a full Dancer's Rhythm on the hero.
+			h.armory.fused["pillar"] = true
+			h.armory.passives["goldbell"] = 1
+			h.armory.passives["rhythm"] = 1
+			h.flow = 1.0
 		"bursts":
 			var ids: PackedStringArray = PackedStringArray(["ward", "revive", "chest", "vortex", "talisman", "elite_kill"])
 			for i: int in ids.size():

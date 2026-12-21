@@ -108,6 +108,8 @@ var hero_mat: StandardMaterial3D
 var fx: FightFx
 ## The brush and light batches the effects are drawn with (null: the effects fall back to the plain batches).
 var art: ArtDraw
+## The weapons' lingering ground and the hero's auras (null or off: the plain discs).
+var zones: ZoneDraw
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -149,7 +151,7 @@ var _clock: float = 0.0
 var warming: int = 0
 ## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
 ## the foes' models, the masters' glow, the feedback's text.
-const WARM_PARTS: int = 17
+const WARM_PARTS: int = 18
 
 
 
@@ -272,6 +274,12 @@ func _init() -> void:
 		art_caps = ac
 	art = ArtDraw.new(art_caps)
 	add_child(art)
+	var zone_table: Dictionary = {}
+	var zt: Variant = FightFx.table().get("zones", {})
+	if zt is Dictionary:
+		zone_table = zt
+	zones = ZoneDraw.new(zone_table)
+	add_child(zones)
 	fx = FightFx.new(self)
 	add_child(fx)
 
@@ -312,6 +320,8 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	_model_wait = 0.0
 	_take_model()
 	fx.begin_fight(f)
+	if zones != null:
+		zones.reset()
 	_colors.clear()
 	_foe_cols.clear()
 	for k: String in FOE_COLORS:
@@ -444,6 +454,9 @@ func warm_frame() -> void:
 		shots.warm(true)
 	elif part - 8 == _batches.size():
 		art.warm(true)
+	elif part - 9 == _batches.size():
+		if zones != null:
+			zones.warm(true)
 	else:
 		fx.warm(true)
 
@@ -457,6 +470,8 @@ func end_prewarm() -> void:
 		_warm_node = null
 	fx.warm(false)
 	art.warm(false)
+	if zones != null:
+		zones.warm(false)
 	crowd.warm(false)
 	masters.warm(false)
 	shots.warm(false)
@@ -511,6 +526,8 @@ func note_events(f: Fight, evs: Array[Dictionary]) -> void:
 			var e: Foe = ev["foe"]
 			if e != null:
 				_hit_at[e.id] = f.steps
+		elif type == "vfx" and str(ev["source"]) == "goldbell" and zones != null:
+			zones.flash_bell()
 		elif type == "fire" and _sig != "" and str(ev["source"]) == _sig and ev["hero"] == f.heroes[0]:
 			# The strike plays over about two thirds of the weapon's wait (r3heroes.js, the 'fire' hook).
 			var h: FightHero = f.heroes[0]
@@ -560,6 +577,8 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_foes(f, h, fdt, real_dt)
 	_draw_attacks(f)
 	_draw_hero_side(f)
+	if zones != null:
+		zones.draw(f, h, _clock, real_dt)
 	shots.draw(f, self, float(f.steps) * f.dt, PITCH)
 	_draw_event(f, h)
 	fx.draw3d(self)
@@ -852,6 +871,8 @@ func _draw_hero_side(f: Fight) -> void:
 		if a.ended:
 			continue
 		shown_zones += 1
+		if zones != null and zones.has_look(a.look):
+			continue
 		var c: Color = source_color(f, a.source)
 		disc.add(a.x, 0.8, a.y, a.r, 1.0, a.r, 0.0, Color(c, 0.22))
 		ring.add(a.x, 2.0, a.y, a.r, 1.5, a.r, 0.0, Color(c, 0.55))

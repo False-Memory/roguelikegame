@@ -474,3 +474,66 @@ func test_art_looks() -> void:
 	ok(drawn >= 38, "the browser game's art looks are drawn (%d)" % drawn)
 	eq("%s %s %d" % [h.x, h.y, f.foes.size()], before, "drawing changed nothing in the fight")
 	m.free()
+
+
+func test_zone_looks() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var w: WorldView = m.world
+	var z: ZoneDraw = w.zones
+	var h: FightHero = f.heroes[0]
+	ok(z != null and z.on, "the zones are drawn by their own shaders")
+	var looks: Array[String] = ["wine", "dragonfire", "samadhi", "embers", "scorch", "petals", "sigil", "ink",
+		"inkheavy", "inkfire"]
+	for look: String in looks:
+		ok(z.has_look(look), "%s has a shader look" % look)
+	ok(not z.has_look("parasol"), "a look not in the data is left to the plain disc")
+	f.hero_zones.clear()
+	w.update(f, 1.0 / 60.0)
+	var base: int = w.disc.n
+	var i: int = 0
+	for look: String in looks:
+		var a: Attack = Arms.zone(f, h, h.x - 300.0 + 60.0 * i, h.y + 80.0, 40.0, 3.0, 0.5, 0.0, "brush", look)
+		a.burn = 1.0 if look == "inkheavy" else 0.0
+		i += 1
+	Arms.zone(f, h, h.x, h.y - 80.0, 40.0, 3.0, 0.5, 0.0, "parasol", "parasol")
+	var before: String = _zone_state(f)
+	for k: int in 3:
+		w.update(f, 1.0 / 60.0)
+	eq(z.shown, looks.size(), "every shader zone has a slot")
+	eq(z.disc.n, looks.size(), "one disc each")
+	eq(z.particles, looks.size() * ZoneDraw.PER, "and its particles")
+	eq(w.shown_zones, looks.size() + 1, "every zone counted")
+	eq(w.disc.n - base, 1, "only the parasol falls to the plain disc")
+	eq(_zone_state(f), before, "drawing changed nothing in the fight")
+	# A zone that vanishes fades out of its slot (r3zFrame), and its slot comes free.
+	f.hero_zones.remove_at(0)
+	w.update(f, 0.1)
+	eq(z.shown, looks.size(), "a vanished zone still fades")
+	for k: int in 3:
+		w.update(f, 0.1)
+	eq(z.shown, looks.size() - 1, "and is gone after a fifth of a second")
+	# The auras: the solar pillar's ring and curtain, the bell over the hero, the rhythm's petals.
+	h.armory.fused["pillar"] = true
+	h.armory.passives["goldbell"] = 1
+	w.update(f, 1.0 / 60.0)
+	ok(z.wall.visible and z.bell.visible, "the pillar's curtain and the bell show")
+	h.armory.fused.erase("pillar")
+	h.armory.passives.erase("goldbell")
+	for k: int in 20:
+		w.update(f, 0.1)
+	ok(not z.wall.visible and not z.bell.visible, "and fade when gone")
+	# Off: every zone is the plain disc again.
+	z.on = false
+	w.update(f, 1.0 / 60.0)
+	eq(z.disc.n + z.part.n, 0, "off draws nothing of its own")
+	eq(w.disc.n - base, f.hero_zones.size(), "and the plain discs come back")
+	m.free()
+
+
+func _zone_state(f: Fight) -> String:
+	var out: String = ""
+	for a: Attack in f.hero_zones:
+		out += "%s %s %s %s %s|" % [a.x, a.y, a.r, a.life, a.tick]
+	return out + "%d %d" % [f.rng.state, f.rng.draws]

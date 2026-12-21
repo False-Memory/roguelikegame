@@ -109,6 +109,12 @@
 		"blots": 160,
 		"spikes": 200
 	},
+	"zones": {
+		"about": "The weapons' lingering ground (ZoneDraw, the browser game's r3zones.js): cap is the most zones drawn at once (each keeps a slot to its end, a vanished one fades out of it); looks names the shader look each zone look is painted with (0 wine pool, 1 dragonfire, 2 samadhi fire, 3 embers, 4 scorch, 5 petals, 6 sun sigil, 10 ink, 11 heavy ink: 12 when it burns). A zone look not named here is drawn as a plain disc.",
+		"cap": 34,
+		"looks": {"wine": 0, "dragonfire": 1, "samadhi": 2, "embers": 3, "scorch": 4, "petals": 5, "sigil": 6,
+			"ink": 10, "inkheavy": 11, "inkfire": 12}
+	},
 	"looks": {
 		"cleave": {
 			"draw": "cleave",

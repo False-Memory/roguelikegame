@@ -214,10 +214,28 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   hero; the Godot camera is nearer, so the outer ones are cut off). Not ported: `r3vFlash`'s point lights, and the
   browser game's lower detail when its frame-time governor steps down (`r3vDetail`).
 
+### The lingering ground and the auras
+
+- `godot/view/world/zone_draw.gd` (ZoneDraw): `r3zones.js` ported. Every zone of a look named in `effects.json`
+  "zones" (wine, dragonfire and samadhi pools, vermilion embers, the pillar's scorch, ribbon petals, the sun sigil,
+  the brush's ink, heavy ink and burning ink) is a disc on the ground painted by one shader (the browser game's,
+  line for line: noise flames, the dragons chasing the pearl, the sun compass, the wet brush dab with its tick
+  ring), with 16 sprites over it made by a second shader drawn twice (flames, sparks, glows and bubbles added;
+  petals, fire seals and ink drops over the picture). The sun, fire and dragon signs are filled from the browser
+  game's own outlines into a small texture, so no font is needed.
+- A zone keeps its slot to its end (34 slots, "cap"); one that vanishes early fades out of it. What the view keeps
+  per slot (an ink dab's heading, whether it has struck yet, the petals' turn) it works out from what it sees: it
+  takes no random number from the fight and writes nothing to it (`test_zone_looks`).
+- The auras: the solar pillar's ring and its curtain of light, the Golden Bell Body (a bell of light over the hero
+  that flares when it strikes back) and Dancer's Rhythm (five petals circling the feet).
+- Measured in the web build: 108 foes, 30 zones and the three auras at once, frames 16.67 ms on average (the 3D view
+  1.8 ms). Side by side: `tests/out/style/fx-side-zones.png`.
+- Not ported: the bell's rune band (the game's font has two of its seven characters), and the looks the browser
+  game draws in its own layers (`parasol`, `loopfire`, `inksea`: still plain discs).
+
 ### Not ported (the effects)
 
-- The zones' shaders (`r3zones.js`: the brush's ink pools, fire fields and the rest are still flat discs and rings),
-  the art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
+- The art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
   still use the generic shapes of `effects.json`), the
   ground decals (`r3decals.js`), the storm and hazard models (`r3fx.js` mortars, whirlpools, fissures; the
   telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.
