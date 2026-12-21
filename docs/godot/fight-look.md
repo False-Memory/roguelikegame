@@ -100,12 +100,21 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   (`tools/bake-enemy-poses.py`) merges nearby vertices and averages their normals, and a merge often holds the
   front and the back of a thin part, so about two thirds of the triangles got normals pointing opposite ways; the
   triangles also face both ways. Lit, that looks like crumpled paper, and the dark outline (pushed out along those
-  normals) shows through the body. The Godot copies in `godot/art/enemies/` were put through
-  `tools/fix-enemy-normals.py`: each piece's triangles wound one way and facing out of the body, and every pose's
-  normals recomputed from its triangles. Run it again on any newly baked file. The models are still folded in
-  places, so the shader keeps a triangle's outward normal when it faces away, and the outline is sunk 3 world
-  units behind the body (`ink.sink` in `foe_look.json`), so it shows only around the edges. With proper normals
-  the foes take more of the sun and look a little lighter than the browser game's.
+  normals) shows through the body. The Godot copies in `godot/art/enemies/` are made from
+  `assets/enemies/` by `tools/fix-enemy-normals.py` (needs numpy and scipy; it always starts from the originals,
+  so a rerun gives the same files). It marks which cells of a grid around the standing model are outside it,
+  turns each triangle to face the outside, recomputes every pose's normals from those triangles, and turns round
+  any vertex normal that still points into the body. A thin part open on both sides cannot be settled that way
+  and keeps its old facing (11 to 35% of the triangles, by model). Measured on a finer grid than the tool's own,
+  the share of vertex normals that point out went from 26-54% to 34-71% and the share that point in from 8-17%
+  to 0-3% (the rest point along a thin part, neither way). The first version of the tool (one facing per
+  connected piece) made it worse and was replaced. The models are still folded in places, so the shader keeps a
+  triangle's outward normal when it faces away, and the outline is sunk 3 world units behind the body
+  (`ink.sink` in `foe_look.json`), so it shows only around the edges.
+- The foes look lighter than the browser game's because its dark patches are gone, not because the light is
+  stronger: the light and colour maths are the browser game's, and the brightest tenth of a foe's pixels measured
+  146 to 199 (of 255) in the browser game, 210 in Godot with the original files and 171 to 205 now (screenshots
+  of the stage-1 duel, measured).
 - A kind whose file is missing is drawn as the old cylinder; an unknown kind as a bandit. The rival and the masters
   are drawn by the masters' view (below).
 - Not ported: the archer's procedural bow and the elite's extra gear (banner, shoulder plates) that the browser
