@@ -107,6 +107,24 @@ async function lobbyFigure(p) {
   console.log('INFO web-check ' + last)
   await p.page.evaluate(() => window.swornProbe('page:court'))
   await sleep(300)
+  // Another hero chosen: its model is fetched and made a step a frame while the lobby keeps drawing (the frames
+  // while it comes), then the first hero again.
+  const tapHero = async i => {
+    const a = p.log.length
+    await p.page.evaluate(n => window.swornProbe('where:hero:' + n), i)
+    const j = await waitLine(p, new RegExp('^WEBWHERE hero:' + i + ' '), 3000, a)
+    const r = j >= 0 ? (p.log[j].text.match(/rect=(-?\d+),(-?\d+),(\d+),(\d+)/) || null) : null
+    if (r) await p.page.mouse.click(box.x + (+r[1] + +r[3] / 2) * k, box.y + (+r[2] + +r[4] / 2) * k)
+    return !!r
+  }
+  if (!await tapHero(1)) { fail('the Courtyard has no tile for the second hero'); return }
+  const arriving = await frameTimes(p, 5000)
+  console.log('INFO web-check lobby_new_hero ' + frameLine(arriving))
+  const next = await (async () => { const a = p.log.length; await p.page.evaluate(() => window.swornProbe('show')); const j = await waitLine(p, /^WEBSHOW kind/, 3000, a); return j < 0 ? '' : p.log[j].text })()
+  console.log('INFO web-check ' + next)
+  if (!/live=true hero=1 /.test(next)) fail('the second hero\'s model was not shown within 5 s: ' + next)
+  await tapHero(0)
+  await sleep(300)
 }
 
 // Plays: holds direction keys in turn, presses 1 for every card and Space now and then.
