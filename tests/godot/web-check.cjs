@@ -53,6 +53,17 @@ async function waitLine(p, re, ms, from = 0) {
   return -1
 }
 
+// A notice that opens with the lobby (this save's old Meridian Chart is refunded) is read, then closed.
+async function closeNotice(p) {
+  const a = p.log.length
+  await p.page.evaluate(() => window.swornProbe('dialog'))
+  const j = await waitLine(p, /^WEBCALL dialog /, 3000, a)
+  if (j >= 0 && / dialog=true /.test(p.log[j].text)) {
+    console.log('INFO web-check lobby_notice ' + p.log[j].text)
+    await p.page.focus('canvas'); await p.page.keyboard.press('Escape'); await sleep(300)
+  }
+}
+
 const storage = p => p.page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])))
 
 // rAF frame times in the page for ms milliseconds, sorted (the first 5 dropped).
@@ -172,6 +183,7 @@ async function main() {
     // The world's shaders are compiled behind a "Preparing the world" screen; the lobby takes input after it.
     if ((await waitLine(p, /^WEBREADY/, 60000)) < 0) fail('the lobby did not take input in 60 s')
     const readyMs = Date.now() - p.t0
+    await closeNotice(p)
     const gl = await p.page.evaluate(() => {
       const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 'no webgl2'
       const x = c.getExtension('WEBGL_debug_renderer_info'); return x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER)
@@ -279,6 +291,7 @@ async function main() {
     const c = await open(browser, base, { [JS_KEY]: jsSave, [CLOUD]: '1' })
     if ((await waitLine(c, /^SAVE the browser game keeps its progress in the cloud/, 60000)) < 0) fail('the cloud-only flag was not seen')
     await waitLine(c, /^WEBREADY/, 60000)
+    await closeNotice(c)
     await c.page.focus('canvas')
     await c.page.keyboard.press('Enter')
     const cr = await waitLine(c, /^WEBSTATE (RUNNING|CHOOSING)/, 10000)
