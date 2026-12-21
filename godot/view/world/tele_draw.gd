@@ -127,12 +127,59 @@ void fragment() {
 }
 """
 
-## The fissures' crystal spikes: flat colour.
+## r3fx.js' unlit crystals and shafts: flat colour.
 const _SOLID: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back, depth_draw_opaque, blend_mix;
+render_mode unshaded, fog_disabled, cull_back, depth_draw_opaque;
 void fragment() {
 	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a;
+}
+"""
+
+## r3fx.js' toon-lit shells and spikes: flat colour lit by a fixed light from above.
+const _LIT: String = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_back, depth_draw_opaque;
+varying vec3 v_col;
+void vertex() {
+	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_col = COLOR.rgb * (0.55 + 0.45 * max(0.0, dot(n, normalize(vec3(0.35, 0.85, 0.4)))));
+}
+void fragment() {
+	ALBEDO = v_col;
+}
+"""
+
+## r3fx.js' added-on boxes (trails): colour times its strength.
+const _ADD: String = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
+void fragment() {
+	ALBEDO = COLOR.rgb * COLOR.a;
+}
+"""
+
+## r3fx.js' halo (added on) and smoke (blended at half strength) sprites: the r3Glow gradient, facing the camera.
+## MODEL_MATRIX[0].x is the size across, [3] the centre.
+const _SPRITE: String = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, %s;
+uniform float add = 1.0;
+varying vec2 v_uv;
+varying vec4 v_col;
+void vertex() {
+	float size = MODEL_MATRIX[0].x;
+	vec3 c = MODEL_MATRIX[3].xyz;
+	v_uv = UV * 2.0;
+	v_col = COLOR;
+	VERTEX = c + (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * size;
+}
+void fragment() {
+	float r = length(v_uv);
+	float g = r < 0.35 ? mix(1.0, 0.45, (r - 0.03) / 0.32) : mix(0.45, 0.0, (r - 0.35) / 0.65);
+	g = clamp(g, 0.0, 1.0);
+	if (add > 0.5) {
+		ALBEDO = v_col.rgb * v_col.a * g;
+	} else {
+		ALBEDO = v_col.rgb * v_col.a;
+		ALPHA = g * 0.5;
+	}
 }
 """
 
@@ -222,6 +269,13 @@ var on: bool = true
 var cap: int = 640
 var sdf: ViewBatch
 var spikes: ViewBatch
+## The falling storm shells (r3xStorms): lit spheres, unlit crystals and shafts, added-on trails, halos and smoke.
+var sph: ViewBatch
+var oct_b: ViewBatch
+var seg_s: ViewBatch
+var seg_a: ViewBatch
+var halo: ViewBatch
+var smoke: ViewBatch
 var lamp: MeshInstance3D
 var lamp_glow: MeshInstance3D
 var wind: MultiMeshInstance3D
@@ -234,6 +288,9 @@ var shown: int = 0
 var fills: bool = false
 
 var _c: Dictionary = {}
+## Per shell look (fire, spout, ice, arrows): its colours by part.
+var _shell: Dictionary = {}
+var _h_rise: float = 1.15
 var _sdf_mat: ShaderMaterial
 var _wind_mat: ShaderMaterial
 var _glow_mat: ShaderMaterial
@@ -252,6 +309,17 @@ func _init(table: Dictionary) -> void:
 		var cd: Dictionary = cols
 		for k: Variant in cd:
 			_c[str(k)] = ViewData.col(cd, str(k), Color.MAGENTA)
+	var shells: Variant = table.get("shells", {})
+	if shells is Dictionary:
+		var sd: Dictionary = shells
+		for look: Variant in sd:
+			var parts: Variant = sd[look]
+			if parts is Dictionary:
+				var pd: Dictionary = parts
+				var cols_of: Dictionary = {}
+				for k: Variant in pd:
+					cols_of[str(k)] = ViewData.col(pd, str(k), Color.MAGENTA)
+				_shell[str(look)] = cols_of
 	var big: AABB = AABB(Vector3(-1.0e6, -1.0e6, -1.0e6), Vector3(2.0e6, 2.0e6, 2.0e6))
 	_sdf_mat = _material(_SDF, 2)
 	sdf = ViewBatch.new(self, ZoneDraw._quad(0.5), _sdf_mat, 64, true)
@@ -262,9 +330,35 @@ func _init(table: Dictionary) -> void:
 	oct.height = 2.0
 	oct.radial_segments = 4
 	oct.rings = 1
-	spikes = ViewBatch.new(self, oct, _material(_SOLID, 3), 16, false)
+	var lit: ShaderMaterial = _material(_LIT, 0)
+	spikes = ViewBatch.new(self, oct, lit, 16, false)
 	spikes.limit = 256
 	spikes.mm.custom_aabb = big
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 12
+	ball.rings = 6
+	sph = ViewBatch.new(self, ball, lit, 16, false)
+	sph.limit = 128
+	var unlit: ShaderMaterial = _material(_SOLID, 0)
+	oct_b = ViewBatch.new(self, oct, unlit, 16, false)
+	oct_b.limit = 384
+	var cube: BoxMesh = BoxMesh.new()
+	seg_s = ViewBatch.new(self, cube, unlit, 16, false)
+	seg_s.limit = 256
+	seg_a = ViewBatch.new(self, cube, _material(_ADD, 9), 16, false)
+	seg_a.limit = 256
+	var sprite: ArrayMesh = ZoneDraw._quad(0.5)
+	halo = ViewBatch.new(self, sprite, _material(_SPRITE % "blend_add", 10), 16, false)
+	halo.limit = 128
+	var sm: ShaderMaterial = _material(_SPRITE % "blend_mix", 7)
+	sm.set_shader_parameter("add", 0.0)
+	smoke = ViewBatch.new(self, sprite, sm, 16, false)
+	smoke.limit = 384
+	var made: Array[ViewBatch] = [sph, oct_b, seg_s, seg_a, halo, smoke]
+	for b: ViewBatch in made:
+		b.mm.custom_aabb = big
 	lamp = MeshInstance3D.new()
 	lamp.mesh = _lamp_mesh()
 	lamp.material_override = _material(_LAMP, 0)
@@ -328,8 +422,7 @@ func _rgb(k: String) -> Vector3:
 
 ## A new frame at fight time t: nothing drawn yet.
 func begin(t: float) -> void:
-	sdf.begin()
-	spikes.begin()
+	_begin_all()
 	shown = 0
 	_t = t
 	_lamp_seen = false
@@ -345,8 +438,29 @@ func finish(f: Fight, clock_t: float, dt: float, cam_x: float, cam_y: float) -> 
 		lamp_glow.visible = false
 	_sdf_mat.set_shader_parameter("time", _t)
 	shown = sdf.n
+	_end_all()
+
+
+func _begin_all() -> void:
+	sdf.begin()
+	spikes.begin()
+	sph.begin()
+	oct_b.begin()
+	seg_s.begin()
+	seg_a.begin()
+	halo.begin()
+	smoke.begin()
+
+
+func _end_all() -> void:
 	sdf.end()
 	spikes.end()
+	sph.end()
+	oct_b.end()
+	seg_s.end()
+	seg_a.end()
+	halo.end()
+	smoke.end()
 
 
 # ---------- the shapes (r3tlPut and its helpers) ----------
@@ -433,6 +547,7 @@ func hazard(f: Fight, a: Attack) -> bool:
 	match a.shape:
 		Attack.Shape.STORM:
 			_storm(a)
+			_shell_of(f, a)
 		Attack.Shape.RING:
 			if a.delay <= 0.0:
 				var q: float = maxf(0.0, 1.0 - a.r / maxf(a.max_r, 0.001))
@@ -521,6 +636,117 @@ func _fissure(f: Fight, a: Attack) -> void:
 			spikes.add(a.x + ca * d2, 7.0 * fl, a.y + sa * d2, 5.0 * fl + 1.0, 14.0 * fl + 1.0, 5.0 * fl + 1.0, 0.0,
 					Color(white, 0.9))
 			d2 += 60.0
+
+
+# ---------- the falling storm shells (r3fx.js r3xStorms) ----------
+
+## Where shell a is at u (0 at its launch, 1 at impact): Storms.pos, worked out here so a frame allocates nothing.
+func _shell_pos(a: Attack, u: float) -> Vector3:
+	var inv: float = 1.0 - u
+	return Vector3(a.x + a.ox * inv, maxf(0.0, a.peak * inv * (1.0 + _h_rise * u)), a.y + a.oy * inv)
+
+
+## A shell in flight: its arc of trail and smoke, its shadow below, the shell of its look and its halo.
+func _shell_of(f: Fight, a: Attack) -> void:
+	if not (a.life > 0.0) or a.max_life <= 0.0:
+		return
+	var path: Variant = f.data.storms.get("path", {})
+	if path is Dictionary:
+		var pd: Dictionary = path
+		_h_rise = FightData.num(pd, "h_rise") if pd.has("h_rise") else 1.15
+	var u: float = clampf(1.0 - a.life / a.max_life, 0.0, 1.0)
+	var p: Vector3 = _shell_pos(a, u)
+	var d: Vector3 = p - _shell_pos(a, maxf(0.0, u - 0.01))
+	if d.length_squared() < 0.000001:
+		d = Vector3(0.0, -1.0, 0.0)
+	d = d.normalized()
+	var look: String = a.look if _shell.has(a.look) else "fire"
+	var col: Dictionary = _shell.get(look, {})
+	var trail: Color = _part(col, "trail")
+	var smoke_c: Color = _part(col, "smoke")
+	var prev: Vector3 = p
+	var prev_u: float = u
+	for i: int in range(1, 6):
+		var pu: float = maxf(0.0, u - i * 0.048)
+		if pu >= prev_u - 0.001:
+			break
+		var q: Vector3 = _shell_pos(a, pu)
+		var fk: float = 1.0 - i / 6.0
+		_seg3(seg_a, prev, q, 1.8 + 6.2 * fk, trail, 0.72 * fk)
+		smoke.add(q.x, q.y, q.z, 16.0 + i * 6.5, 1.0, 1.0, 0.0, smoke_c)
+		prev = q
+		prev_u = pu
+	var sh: float = 28.0 * (1.25 - 0.55 * u)
+	glow_at(p.x, p.z, sh * 0.5, _col("shadow"), 0.8)
+	var yaw: float = atan2(d.x, d.z)
+	var pitch: float = -asin(clampf(d.y, -1.0, 1.0))
+	var glow: Color = _part(col, "glow")
+	var hl: Color = _part(col, "halo")
+	match look:
+		"spout":
+			_put3(sph, p, Vector3(11.5, 11.5, 16.0), pitch, yaw, 0.0, _part(col, "shell"))
+			_put3(oct_b, p + d * 10.0, Vector3(6.5, 6.5, 10.0), pitch, yaw, 0.0, glow)
+			halo.add(p.x, p.y, p.z, 62.0 + 18.0 * u, 1.0, 1.0, 0.0, Color(hl, 0.85))
+		"ice":
+			var spin: float = _t * 4.5 + a.x * 0.05
+			_put3(spikes, p, Vector3(13.5, 18.0, 12.5), spin * 0.7, spin, spin * 0.4, _part(col, "shell"))
+			_put3(oct_b, p, Vector3(8.5, 12.0, 8.5), spin * 0.7, spin, spin * 0.4, glow)
+			halo.add(p.x, p.y, p.z, 64.0 + 16.0 * u, 1.0, 1.0, 0.0, Color(hl, 0.85))
+		"arrows":
+			# Five war-arrows riding the arc, one in the middle and four around it.
+			var side: Vector3 = Vector3(-d.z, 0.0, d.x)
+			if side.length_squared() > 0.000001:
+				side = side.normalized()
+			else:
+				side = Vector3(1.0, 0.0, 0.0)
+			var up: Vector3 = Vector3(-side.z * d.y, side.z * d.x - side.x * d.z, side.x * d.y)
+			var shaft: Color = _part(col, "shell")
+			for j: int in 5:
+				var ang: float = j * 1.5708
+				var rad: float = 11.0 if j > 0 else 0.0
+				var o: Vector3 = p + side * (cos(ang) * rad) + up * (sin(ang) * rad)
+				_seg3(seg_s, o - d * 24.0, o + d * 10.0, 2.2, shaft, 1.0)
+				_put3(oct_b, o + d * 12.0, Vector3(3.4, 3.4, 7.5), pitch, yaw, 0.0, glow)
+			halo.add(p.x, p.y, p.z, 54.0 + 14.0 * u, 1.0, 1.0, 0.0, Color(hl, 0.75))
+		_:
+			# A cast-iron shell with a glowing ember head and a hot flare.
+			_put3(sph, p, Vector3(11.5, 11.5, 15.5), pitch, yaw, 0.0, _part(col, "shell"))
+			_put3(spikes, p - d * 10.0, Vector3(7.0, 7.0, 8.0), pitch, yaw, 0.0, _part(col, "tail"))
+			_put3(oct_b, p + d * 11.0, Vector3(7.5, 7.5, 10.0), pitch, yaw, 0.0, glow)
+			_put3(oct_b, p + d * 13.0, Vector3(4.2, 4.2, 6.0), pitch, yaw, 0.0, _part(col, "hot"))
+			halo.add(p.x, p.y, p.z, 66.0 + 20.0 * u, 1.0, 1.0, 0.0, Color(hl, 0.9))
+
+
+func _part(col: Dictionary, k: String) -> Color:
+	return col.get(k, Color.MAGENTA)
+
+
+## A copy in batch b at p, scaled by s and turned by pitch, yaw and roll (three.js' YXZ order, r3xPut).
+func _put3(b: ViewBatch, p: Vector3, s: Vector3, rx: float, ry: float, rz: float, c: Color) -> void:
+	var r: Basis = Basis.from_euler(Vector3(rx, ry, rz), EULER_ORDER_YXZ)
+	_basis.x = r.x * s.x
+	_basis.y = r.y * s.y
+	_basis.z = r.z * s.z
+	b.add_basis(_basis, p.x, p.y, p.z, c, Color(0.0, 0.0, 0.0, 0.0))
+
+
+## A box from p to q, w thick, in batch b (r3xSeg), with strength k.
+func _seg3(b: ViewBatch, p: Vector3, q: Vector3, w: float, c: Color, k: float) -> void:
+	var d: Vector3 = q - p
+	var ln: float = d.length()
+	if ln < 0.001:
+		return
+	d /= ln
+	var side: Vector3 = d.cross(Vector3.UP)
+	if side.length_squared() < 0.000001:
+		side = Vector3(1.0, 0.0, 0.0)
+	side = side.normalized()
+	var up: Vector3 = side.cross(d)
+	_basis.x = side * w
+	_basis.y = up * w
+	_basis.z = d * ln
+	var m: Vector3 = (p + q) * 0.5
+	b.add_basis(_basis, m.x, m.y, m.z, Color(c, k), Color(0.0, 0.0, 0.0, 0.0))
 
 
 # ---------- the masters' wind-ups (r3tlCasts) ----------
@@ -764,8 +990,7 @@ func reset() -> void:
 ## The warm-up: one of every shape, a spike, the lantern, its glow and the wind, so nothing compiles mid-fight.
 func warm(yes: bool) -> void:
 	_warm = yes
-	sdf.begin()
-	spikes.begin()
+	_begin_all()
 	if yes:
 		_t = 0.0
 		circle(-200.0, 0.0, 30.0, Color.WHITE, 1.0, 3.0, 4.0, 10.0, 6.0, 20.0, 0.7, 0.3, 0.3)
@@ -773,6 +998,12 @@ func warm(yes: bool) -> void:
 		chev(-60.0, 0.0, 0.0, 16.0, -10.0, -4.0, 14.0, Color.WHITE, 1.0, 3.0, 0.2)
 		glow_at(0.0, 0.0, 30.0, Color.WHITE)
 		spikes.add(60.0, 10.0, 0.0, 6.0, 14.0, 6.0, 0.0, Color.WHITE)
+		sph.add(80.0, 10.0, 0.0, 6.0, 6.0, 6.0, 0.0, Color.WHITE)
+		oct_b.add(100.0, 10.0, 0.0, 6.0, 6.0, 6.0, 0.0, Color.WHITE)
+		seg_s.add(-100.0, 10.0, 20.0, 6.0, 6.0, 6.0, 0.0, Color.WHITE)
+		seg_a.add(-80.0, 10.0, 20.0, 6.0, 6.0, 6.0, 0.0, Color.WHITE)
+		halo.add(-60.0, 10.0, 20.0, 20.0, 1.0, 1.0, 0.0, Color.WHITE)
+		smoke.add(-40.0, 10.0, 20.0, 20.0, 1.0, 1.0, 0.0, Color.WHITE)
 		lamp.visible = true
 		lamp.position = Vector3(120.0, 0.0, 0.0)
 		lamp.scale = Vector3.ONE
@@ -782,8 +1013,7 @@ func warm(yes: bool) -> void:
 		_wind_mat.set_shader_parameter("alpha", 1.0)
 	else:
 		reset()
-	sdf.end()
-	spikes.end()
+	_end_all()
 
 
 ## The lantern (r3tlLampMake): a base, a post, the lit lamp, a four-sided roof and its knob, in one mesh.

@@ -116,7 +116,7 @@
 			"ink": 10, "inkheavy": 11, "inkfire": 12}
 	},
 	"tele": {
-		"about": "The warnings on the ground (TeleDraw, the browser game's r3tele.js and r3fx.js r3xWhirlFissure): cap is the most shapes drawn in a frame; fills draws the filled circles (false: as the browser game, which gives them no size, so only their rims show); colors are each warning's colour (storm and quake hazards, the masters' wind-ups, the stage events, the shrine lantern, the desert gust's sand and streaks).",
+		"about": "The warnings on the ground (TeleDraw, the browser game's r3tele.js and r3fx.js r3xWhirlFissure): cap is the most shapes drawn in a frame; fills draws the filled circles (false: as the browser game, which gives them no size, so only their rims show); colors are each warning's colour (storm and quake hazards, the masters' wind-ups, the stage events, the shrine lantern, the desert gust's sand and streaks, the shells' shadow); shells are the falling storm shells' colours per look (r3fx.js r3xStorms: trail, smoke, shell, tail, glowing head, hot tip, halo).",
 		"cap": 640,
 		"fills": false,
 		"colors": {
@@ -127,7 +127,14 @@
 			"stampede": "#e0a050", "stampede_ink": "#2a1206", "stampede_edge": "#ffd28c", "encircle": "#b07cff",
 			"thief": "#ffd27a", "thief_stun": "#fff3b0", "shrine": "#86dfbd", "shrine_core": "#e9fff4",
 			"rival": "#ff5a46", "rival_line": "#ffd0c4", "rival_glint": "#ff7a6a", "sand": "#c49a5c",
-			"streak": "#fff6e0"
+			"streak": "#fff6e0", "shadow": "#152a2c"
+		},
+		"shells": {
+			"fire": {"trail": "#ff7d32", "smoke": "#594038", "shell": "#2e201d", "tail": "#6b3c29", "glow": "#ff8c34",
+				"hot": "#fff1b8", "halo": "#ff6e2a"},
+			"spout": {"trail": "#8ee6ff", "smoke": "#c8eef8", "shell": "#1c707e", "glow": "#cef6ff", "halo": "#7be0ff"},
+			"ice": {"trail": "#c4ecff", "smoke": "#e2f3ff", "shell": "#a6dcff", "glow": "#ffffff", "halo": "#bce8ff"},
+			"arrows": {"trail": "#e6b974", "smoke": "#bfa37e", "shell": "#dfba82", "glow": "#ffae4a", "halo": "#ffba68"}
 		}
 	},
 	"looks": {

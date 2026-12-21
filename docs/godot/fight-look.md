@@ -244,6 +244,10 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   their ink edges, the encircling marks and ring, the thief's and the rival's glints, the rival's dash lane, the
   shrine's circle with its hold filling and the stone lantern rising out of the ground) and the desert gust's
   streaks and blown sand (720 of them, moved by their shader only).
+- The falling storm shells as `r3fx.js` r3xStorms, by the stage's look: the fire mortar (an iron shell with a
+  glowing head), the water spout, the spinning ice crystal and the cluster of five war-arrows, each on its arc
+  with a trail and puffs of smoke behind it, a halo and a shadow below. Not ported: the embers they shed, which the
+  browser game throws with its own random numbers.
 - The whirlpool and the frost fissures, once they strike, as `r3fx.js` r3xWhirlFissure: rims and a spiral of three
   arms, then the dashed fissure warnings and the zigzag cracks with crystal spikes.
 - The browser game passes no width to its filled circles (the storm's danger fill, the wind-ups' fills, the
@@ -253,10 +257,10 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   fight and writes nothing to it (`test_tele_warnings`). Colours: `effects.json` "tele".
 - Measured in the web build: 104 foes on stage 6, a stampede, the cavalry wind-up, the hazards and the gust at once,
   frames 16.89 ms on average (the 3D view 1.8 ms). Side by side: `tests/out/style/fx-side-hazards.png`,
-  `fx-side-casts.png`, `fx-side-events.png`, `fx-side-ambush.png`.
+  `fx-side-casts.png`, `fx-side-events.png`, `fx-side-ambush.png`, `fx-side-shells.png`.
 
 ### Not ported (the effects)
 
 - The art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
   still use the generic shapes of `effects.json`), the
-  ground decals (`r3decals.js`), the falling storm shells (`r3fx.js` r3xStorms: still a ball), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.
+  ground decals (`r3decals.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.

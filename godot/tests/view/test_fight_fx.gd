@@ -560,6 +560,8 @@ func test_tele_warnings() -> void:
 	s.life = 0.6
 	s.max_life = 1.35
 	s.look = "fire"
+	s.peak = 420.0
+	s.ox = 60.0
 	f.attacks.append(s)
 	var q: Attack = Attack.new()
 	q.shape = Attack.Shape.RING
@@ -592,10 +594,12 @@ func test_tele_warnings() -> void:
 	var rings: int = w.ring.n
 	for k: int in 3:
 		w.update(f, 1.0 / 60.0)
-	# 3 for the storm (its two fills are not drawn, as in the browser game), 2 the quake, 4 and 30 arm pieces the whirlpool, 4 dashed lines the waiting fissure, 4 arms of
+	# 3 for the storm (its two fills are not drawn, as in the browser game) and its shell's shadow, 2 the quake, 4 and 30 arm pieces the whirlpool, 4 dashed lines the waiting fissure, 4 arms of
 	# 12 pieces twice the struck one.
-	eq(t.shown, 3 + 2 + 34 + 4 + 96, "every hazard's shapes")
-	eq(t.spikes.n, 40, "and the struck fissure's spikes")
+	eq(t.shown, 3 + 1 + 2 + 34 + 4 + 96, "every hazard's shapes")
+	eq(t.spikes.n, 40 + 1, "and the struck fissure's spikes (and the fire shell's tail)")
+	eq(t.sph.n, 1, "the storm's shell falls")
+	ok(t.halo.n == 1 and t.smoke.n > 0 and t.seg_a.n > 0 and t.oct_b.n == 2, "with its halo, smoke, trail and head")
 	eq(w.ring.n, rings, "no plain ring for them")
 	eq(_tele_state(f), before, "drawing changed nothing in the fight")
 	t.on = false

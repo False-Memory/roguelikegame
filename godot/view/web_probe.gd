@@ -333,6 +333,22 @@ func _fx_show(what: String) -> void:
 				c.life = 0.2
 				c.delay = 0.5 * k
 				f.attacks.append(c)
+		"shells":
+			# A falling storm shell of every look, eight tenths of the way down, in a row before the hero.
+			var looks: PackedStringArray = PackedStringArray(["fire", "spout", "ice", "arrows"])
+			for i: int in looks.size():
+				var sh: Attack = Attack.new()
+				sh.shape = Attack.Shape.STORM
+				sh.x = h.x - 300.0 + 200.0 * i
+				sh.y = h.y + 120.0
+				sh.ox = 120.0
+				sh.oy = -60.0
+				sh.r = 70.0
+				sh.life = 0.27
+				sh.max_life = 1.35
+				sh.peak = 300.0
+				sh.look = looks[i]
+				f.attacks.append(sh)
 		"gust":
 			f.gust_on = true
 			f.gust_t = 3.0
