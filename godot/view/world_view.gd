@@ -1,9 +1,10 @@
 class_name WorldView
 extends Node3D
 ## The fight drawn in 3D. It reads a Fight and never writes to it. The stage's ground painting, light and fog come
-## from data/view/stage_look.json (StageLook), the terrain's models from data/view/props.json (PropModels); what
-## has no model yet is drawn with plain shapes. The fight's (x, y) is the 3D (x, z); height is y. Everything that can number in the hundreds is drawn
-## through a ViewBatch (one draw call per kind of shape), refilled every frame; no node is made after setup.
+## from data/view/stage_look.json (StageLook), the terrain's models from data/view/props.json (PropModels), the hero
+## is its animated model (HeroFigure, a copy of the lobby's) or a capsule until that has come; what has no model yet
+## is drawn with plain shapes. The fight's (x, y) is the 3D (x, z); height is y. Everything that can number in the
+## hundreds is drawn through a ViewBatch (one draw call per kind of shape), refilled every frame.
 ##
 ## Camera: the JavaScript game's far view (src/view3d/r3core.js r3CamFit / r3UpdateCamera): a 38 degree lens, 0.93
 ## radians above the ground, far enough back to show about the fight's 1280-unit view across, following the hero.
@@ -91,6 +92,10 @@ var emblem: EmblemView
 var post: PostGrade
 var prop_batches: Dictionary = {}
 var hero_node: Node3D
+## The hero's model; models: the lobby's loader it is copied from (set by the game; none in some tests).
+var figure: HeroFigure
+var models: HeroModels = null
+var soft: ViewBatch
 var hero_body: MeshInstance3D
 var hero_mat: StandardMaterial3D
 ## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
@@ -113,6 +118,13 @@ var _cam_ready: bool = false
 var _stage: int = 0
 var _cam_dist: float = 1000.0
 var _moon: bool = false
+var _hero_i: int = -1
+## The hero's own weapon (its strikes play a strike clip), a strike's length when it fired, the steps seen.
+var _sig: String = ""
+var _strike_for: float = 0.0
+var _last_steps: int = 0
+var _model_wait: float = 0.0
+var _warm_node: Node3D = null
 var _colors: Dictionary = {}
 var _hit_at: Dictionary = {}
 var _foe_cols: Dictionary = {}
@@ -120,7 +132,7 @@ var _clock: float = 0.0
 ## Frames left of the warm-up behind the lobby (prewarm); 0: none.
 var warming: int = 0
 ## The warm-up's frames: the ground, the hero's nose, its body, the six batches, the props, the feedback's text.
-const WARM_PARTS: int = 11
+const WARM_PARTS: int = 13
 
 
 func _init() -> void:
@@ -196,7 +208,12 @@ func _init() -> void:
 	disc = ViewBatch.new(self, disc_mesh, ViewShade.unlit(true), 64)
 	ring = ViewBatch.new(self, ring_mesh, ViewShade.unlit(true), 64)
 	bar = ViewBatch.new(self, box_mesh, ViewShade.unlit(true), 64)
-	_batches = [cyl, box, ball, disc, ring, bar]
+	var quad: PlaneMesh = PlaneMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	soft = ViewBatch.new(self, quad, ViewShade.soft(), 64)
+	_batches = [cyl, box, ball, disc, ring, bar, soft]
+	figure = HeroFigure.new()
+	add_child(figure)
 	hero_node = Node3D.new()
 	add_child(hero_node)
 	hero_body = MeshInstance3D.new()
@@ -245,6 +262,14 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	_hit_at.clear()
 	_set_look(_stage)
 	hero_mat.albedo_color = hero_color
+	var h: FightHero = f.heroes[0]
+	_hero_i = h.index
+	figure.reset(hero_color, look)
+	_sig = _signature(f, h.index)
+	_strike_for = 0.0
+	_last_steps = f.steps
+	_model_wait = 0.0
+	_take_model()
 	fx.begin_fight(f)
 	_colors.clear()
 	_foe_cols.clear()
@@ -278,6 +303,7 @@ func _set_look(stage: int) -> void:
 	for m: ShaderMaterial in look_mats:
 		LookShader.set_stage(m, look)
 	emblem.set_look(look)
+	figure.set_look(look)
 	env.glow_intensity = look.bloom
 	post.set_look(look)
 	_set_fog()
@@ -287,6 +313,29 @@ func _set_look(stage: int) -> void:
 func _set_fog() -> void:
 	for m: ShaderMaterial in look_mats:
 		LookShader.set_fog(m, _cam_dist * look.fog_near, _cam_dist * look.fog_far)
+	figure.set_fog(_cam_dist * look.fog_near, _cam_dist * look.fog_far)
+
+
+## The hero's own weapon: the signature art of the hero (Armory.start gives it at the start).
+static func _signature(f: Fight, hero_i: int) -> String:
+	for id: String in f.data.art_order:
+		var a: Dictionary = f.data.arts[id]
+		if a.get("signature", false) == true and Armory._hero_of(a) == hero_i:
+			return id
+	return ""
+
+
+## Puts the hero's model on once the lobby's loader has it. The lobby has normally loaded it, since it shows the
+## chosen hero; the fight asks for nothing itself (the loader makes no model while a fight runs).
+func _take_model() -> void:
+	if models == null or figure.has_model() or _hero_i < 0:
+		return
+	var file: String = LobbyScene.hero_model(_hero_i)
+	if file == "" or not models.has(file):
+		return
+	var m: HeroModels.Model = models.want(file, LobbyScene.hero_clip(_hero_i))
+	if m != null:
+		figure.set_model(m)
 
 
 ## Draws one of every mesh and material the fight draws, and the feedback's numbers and texts, while the lobby
@@ -334,6 +383,9 @@ func warm_frame() -> void:
 		pb.begin()
 		pb.add(120.0, 0.0, 0.0, 20.0, 30.0, 20.0, 0.0, Color.WHITE)
 		pb.end()
+	elif part - 4 == _batches.size():
+		_warm_node = HeroFigure.warm_node()
+		add_child(_warm_node)
 	else:
 		fx.warm(true)
 
@@ -342,6 +394,9 @@ func warm_frame() -> void:
 func end_prewarm() -> void:
 	warming = 0
 	hero_body.visible = true
+	if _warm_node != null:
+		_warm_node.queue_free()
+		_warm_node = null
 	fx.warm(false)
 	for b: ViewBatch in _batches:
 		b.begin()
@@ -389,10 +444,17 @@ func source_color(f: Fight, source: String) -> Color:
 func note_events(f: Fight, evs: Array[Dictionary]) -> void:
 	fx.take(f, evs)
 	for ev: Dictionary in evs:
-		if str(ev["type"]) == "hit":
+		var type: String = str(ev["type"])
+		if type == "hit":
 			var e: Foe = ev["foe"]
 			if e != null:
 				_hit_at[e.id] = f.steps
+		elif type == "fire" and _sig != "" and str(ev["source"]) == _sig and ev["hero"] == f.heroes[0]:
+			# The strike plays over about two thirds of the weapon's wait (r3heroes.js, the 'fire' hook).
+			var h: FightHero = f.heroes[0]
+			var w: WeaponState = h.ws.get(_sig)
+			var wait: float = w.t if w != null else 0.0
+			_strike_for = clampf(wait * 0.65, 0.36, 0.56)
 
 
 func update(f: Fight, real_dt: float) -> void:
@@ -407,17 +469,28 @@ func update(f: Fight, real_dt: float) -> void:
 		env.ambient_light_color = look.moon_ambient if f.moon else look.ambient
 		for m: ShaderMaterial in look_mats:
 			LookShader.set_moon(m, look, f.moon)
+		figure.set_moon(f.moon)
 	_set_fog()
 	ground.position = Vector3(floorf(_cam_x / GROUND_TILE / 2.0) * GROUND_TILE * 2.0, 0.0,
 			floorf(_cam_y / GROUND_TILE / 2.0) * GROUND_TILE * 2.0)
-	# The hero: turned to face its way, flickering while it cannot be hurt, lighter in a Wind Step.
+	# The hero's model, posed on the fight's time (still while a card is chosen); the capsule until it has come,
+	# turned to face its way, flickering while it cannot be hurt, lighter in a Wind Step.
+	var fdt: float = clampf(float(f.steps - _last_steps) * f.dt, 0.0, 0.1)
+	_last_steps = f.steps
+	_model_wait -= real_dt
+	if _model_wait <= 0.0:
+		_model_wait = 1.0
+		_take_model()
+	figure.pose(f, h, fdt, real_dt, float(f.steps) * f.dt, _strike_for)
+	_strike_for = 0.0
 	hero_node.position = Vector3(h.x, 0.0, h.y)
 	hero_node.rotation = Vector3(0.0, -atan2(h.dy, h.dx), 0.0)
-	hero_node.visible = h.alive() and not (h.inv > 0.0 and h.dash <= 0.0 and fmod(_clock, 0.16) < 0.05)
+	hero_node.visible = not figure.has_model() and h.alive() \
+			and not (h.inv > 0.0 and h.dash <= 0.0 and fmod(_clock, 0.16) < 0.05)
 	hero_body.scale = Vector3(1.15, 0.9, 1.15) if h.dash > 0.0 else Vector3.ONE
 	for b: ViewBatch in _batches:
 		b.begin()
-	ring.add(h.x, 1.5, h.y, 26.0, 1.0, 26.0, 0.0, Color(hero_mat.albedo_color, 0.8))
+	_draw_hero_marks(f, h)
 	_draw_terrain(f)
 	_draw_drops(f)
 	_draw_foes(f)
@@ -656,6 +729,24 @@ func _draw_attacks(f: Fight) -> void:
 				ring.add(a.x, 2.5, a.y, a.r, 2.0, a.r, 0.0, Color(col, 0.5 + 0.4 * u))
 				var p: PackedFloat64Array = Storms.pos(f, a)
 				ball.add(p[0], p[2] + 10.0, p[1], 10.0, 10.0, 10.0, 0.0, col)
+
+
+## Under the hero: its blob shadow, the halo ring in its colour with a faint disc inside, breathing; around it, the
+## motes of an awakened weapon (r3heroes.js r3hBuild, r3hFrame).
+func _draw_hero_marks(f: Fight, h: FightHero) -> void:
+	var col: Color = hero_mat.albedo_color
+	var t: float = float(f.steps) * f.dt
+	soft.add(h.x, 0.9, h.y, 46.0, 1.0, 40.0, 0.0, Color(look.shadow, 0.5))
+	var pulse: float = 1.0 + sin(t * 2.4) * 0.03
+	soft.add(h.x, 2.0, h.y, 92.0 * pulse, 1.0, 92.0 * pulse, 0.0, Color(col, 0.12))
+	disc.add(h.x, 2.1, h.y, 28.75 * pulse, 0.2, 28.75 * pulse, 0.0, Color(col, 0.12))
+	ring.add(h.x, 2.2, h.y, 31.25 * pulse, 1.0, 31.25 * pulse, 0.0, Color(col, 0.8))
+	if h.armory != null and not h.armory.awake.is_empty():
+		for j: int in 7:
+			var a: float = t * 2.0 + float(j) * TAU / 7.0
+			var r: float = 4.5 + sin(t * 5.0 + float(j)) * 1.0
+			ball.add(h.x + sin(a) * 44.0, 30.0 + sin(t * 3.0 + float(j) * 1.7) * 10.0, h.y + cos(a) * 44.0, r, r, r, 0.0,
+					Color(col, 0.9))
 
 
 func _draw_hero_side(f: Fight) -> void:

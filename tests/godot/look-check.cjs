@@ -48,11 +48,24 @@ async function main() {
       const states = log.filter(l => /^WEBSTATE/.test(l))
       if (states.length && /CHOOSING/.test(states[states.length - 1])) { await page.keyboard.press('Digit1'); await sleep(200) }
     }
+    // The lobby loads the first hero's model; the fight copies it from there.
+    const modelBy = Date.now() + 60000
+    while (Date.now() < modelBy) {
+      const n = log.length
+      await call('show')
+      if (log.slice(n).some(l => /^WEBSHOW .*live=true/.test(l))) break
+      await sleep(1000)
+    }
     for (let s = 0; s < 6; s++) {
       await call('look:' + s)
       await sleep(2500)
       await pick()
       await shot('stage' + (s + 1))
+      const n = log.length
+      await call('figure')
+      const fig = log.slice(n).find(l => /^WEBFIGURE/.test(l))
+      console.log('INFO look-check stage ' + (s + 1) + ' ' + (fig || 'WEBFIGURE none'))
+      if (fig && /model=-/.test(fig)) bad.push('stage ' + (s + 1) + ': the hero is drawn without its model')
     }
     // The busiest fight: stage 1, 220 foes walking in, the master called.
     await call('look:0')

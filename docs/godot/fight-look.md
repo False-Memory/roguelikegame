@@ -67,3 +67,18 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - Not ported (later): the scenery around the field (bamboo, rocks, grass, pines, walls by chunks of the world), the
   glow sprites and lantern light pools, the sky dome and weather, ambience particles (leaves, embers, snow), paper
   grain and tilt-shift, the camera's zoom setting.
+
+### The hero
+
+- The hero's animated model in the fight (`godot/view/world/hero_figure.gd`): a copy of the model the lobby has
+  loaded (`HeroModels`), so nothing is downloaded twice; the capsule stands in until it has come (the fight asks
+  the loader for nothing: the lobby shows the chosen hero, so it has normally loaded it before the fight starts).
+- Clips as `r3hero-clips.js`: Idle, Steady Run, Dash (over 0.17 s), Knocked Back (0.25 s) when hurt, the four
+  Attacking and Running Attack clips in turn when the hero's own weapon fires (over 0.65 of its wait, 0.36 to
+  0.56 s), Victory or Defeat at the end; a strike or a knock plays out before running or standing takes over.
+  The clips are set by the fight's time, so the figure stands still while a card is chosen.
+- Turning as `r3heroes.js` (rate 14, 30 in a dash), the red hurt flash, four dash afterimages in the hero's
+  colour, the ward's bubble and its pop, the motes of an awakened weapon, the blob shadow and the halo.
+- Lit by the stage's light in its own shader. Not yet: the model's normal maps and the shine of its metal parts
+  (the browser game's standard material reflects; here metal is kept at a quarter of its light), the rival's
+  dark copy of the hero, the held weapons (flying swords, meteor hammers).

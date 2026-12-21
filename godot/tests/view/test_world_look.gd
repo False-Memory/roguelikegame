@@ -143,3 +143,107 @@ func test_drawing_never_changes_the_fight() -> void:
 		m.world.update(f, 0.016)
 	eq(_fingerprint(f), before, "the fight is unchanged by 30 drawn frames")
 	m.free()
+
+
+## The hero's model in the fight: a copy of the lobby's, drawn with the fight's shader, playing the clip of what the
+## hero does (r3hero-clips.js r3ClipModes), and the fight is unchanged by it.
+func test_the_hero_model_plays_what_the_hero_does() -> void:
+	var hm: HeroModels = HeroModels.new()
+	var src: HeroModels.Model = HeroModels.read_file(hm.folders, LobbyScene.hero_model(2), "Idle")
+	ok(src != null, "Shen Wu's model reads")
+	if src == null:
+		hm.free()
+		return
+	var m: GameMain = _main()
+	m.extra_mods = [["max", "=", 100000000.0]]
+	m.start_fight(2, 0, 0, 5)
+	var w: WorldView = m.world
+	ok(w.figure.set_model(src), "the model is taken")
+	ok(w.figure.has_model(), "and shown")
+	for n: Node in w.figure.model.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n
+		for s: int in mi.mesh.get_surface_count():
+			var mat: ShaderMaterial = mi.get_surface_override_material(s) as ShaderMaterial
+			ok(mat != null and mat.shader == HeroFigure.shader(), "each surface is drawn with the warmed shader")
+	var f: Fight = m.fight
+	var h: FightHero = f.heroes[0]
+	var before: String = _fingerprint(f)
+	w.update(f, 0.016)
+	ok(not w.hero_node.visible, "the capsule is hidden")
+	eq(w.figure.active, "Idle", "standing: Idle")
+	var fp: HeroFigure = HeroFigure.new()
+	fp.reset(Color.WHITE, w.look)
+	ok(fp.set_model(src), "a second copy")
+	var fake: FightHero = FightHero.new()
+	fake.hp = 100.0
+	fake.moving = true
+	fake.dx = 1.0
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	eq(fp.active, "Steady Run", "moving: Steady Run")
+	ok(absf(wrapf(fp.yaw - PI * 0.5, -PI, PI)) < 0.01, "turned to its way (+x is a quarter turn)")
+	fake.dash = 0.2
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	eq(fp.active, "Dash", "dashing: Dash")
+	fake.dash = 0.0
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.4)
+	eq(fp.active, "Running Attack", "the weapon fires while running: a running strike")
+	fake.moving = false
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	eq(fp.active, "Running Attack", "the strike plays out before the pose returns")
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.4)
+	eq(fp.active, "Attacking", "standing, the first standing strike")
+	for i: int in 40:
+		fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.4)
+	eq(fp.active, "Attacking 2", "the next standing strike is the second clip")
+	fake.hp = 50.0
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	eq(fp.active, "Knocked Back", "hurt: Knocked Back")
+	for i: int in 40:
+		fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	eq(fp.active, "Idle", "and back to Idle after it")
+	fake.dash = 0.2
+	fake.moving = true
+	for i: int in 6:
+		fp.pose(f, fake, 0.05, 0.05, 0.0, 0.0)
+	var shown: int = 0
+	for g: Node3D in fp.ghosts:
+		if g.visible:
+			shown += 1
+	ok(shown >= 2, "a dash leaves afterimages (%d)" % shown)
+	fake.ward = true
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	ok(fp.ward.visible, "a ward shows its bubble")
+	fake.ward = false
+	fp.pose(f, fake, 0.016, 0.016, 0.0, 0.0)
+	ok(fp.ward.visible and fp.pop > 0.0, "and pops when it breaks")
+	fp.free()
+	eq(_fingerprint(f), before, "drawing the model changes nothing in the fight")
+	ok(h.alive(), "the hero stands")
+	m.free()
+	src.root.free()
+	hm.free()
+
+
+func test_a_model_without_the_fight_clips_is_refused() -> void:
+	var src: HeroModels.Model = HeroModels.Model.new()
+	src.root = Node3D.new()
+	var p: AnimationPlayer = AnimationPlayer.new()
+	src.root.add_child(p)
+	src.player = p
+	ok(not HeroFigure.usable(src), "no clips: not usable")
+	var fp: HeroFigure = HeroFigure.new()
+	ok(not fp.set_model(src), "and not taken")
+	ok(not fp.has_model(), "the capsule stays")
+	fp.free()
+	src.root.free()
+
+
+func test_the_capsule_stands_in_without_a_model() -> void:
+	var m: GameMain = _main()
+	m.world.models = null
+	m.start_fight(0, 0, 0, 3)
+	m.world.update(m.fight, 0.016)
+	ok(not m.world.figure.has_model(), "no loader: no model")
+	ok(m.world.hero_node.visible, "the capsule is drawn")
+	m.free()

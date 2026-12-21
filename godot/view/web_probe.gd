@@ -112,6 +112,10 @@ func _call(args: Array) -> void:
 			print("WEBTOUCH " + _touch_state())
 		"show":
 			print("WEBSHOW " + _show_state())
+		"figure":
+			# The fight's hero: its model (or "-" while the capsule stands in) and the clip it plays.
+			var fg: HeroFigure = main.world.figure
+			print("WEBFIGURE model=%s clip=%s" % [fg.file if fg.has_model() else "-", fg.active if fg.active != "" else "-"])
 		"master":
 			# For the look check (tests/godot/look-check.cjs): the stage's master arrives at the next step.
 			if main.fight != null:

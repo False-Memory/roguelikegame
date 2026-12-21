@@ -2,12 +2,12 @@ class_name ViewShade
 extends RefCounted
 ## Materials for what the browser game draws without its tone mapping (r3core.js's paint planes and effects are
 ## toneMapped:false): pickups, telegraphs, the arts' effects. The world's Environment does no tone mapping (the
-## lit surfaces do three.js's in their own shaders, LookShader), so these show their data colour as it is (Godot writes an unshaded ALBEDO to the screen unchanged: see
-## LookShader.l_finish). Without
-## fog, as in the browser game.
+## lit surfaces do three.js's in their own shaders, LookShader), so these show their data colour as it is (Godot
+## writes an unshaded ALBEDO to the screen unchanged: see LookShader.l_finish). Without fog, as in the browser game.
 
 static var _opaque: Shader = null
 static var _clear: Shader = null
+static var _soft: Shader = null
 
 
 ## An unlit material coloured by its vertices' (and a batch's copies') sRGB colour, shown as that colour on screen;
@@ -32,3 +32,22 @@ static func _shader(alpha: bool) -> Shader:
 	else:
 		_opaque = sh
 	return sh
+
+
+## A soft round blob on a 1 x 1 plane (the browser game's blob shadows and soft glows, r3heroes.js r3hSoftTex): the
+## copy's colour at full alpha in the middle, 0.7 of it halfway out, none at the edge.
+static func soft() -> ShaderMaterial:
+	if _soft == null:
+		_soft = Shader.new()
+		_soft.code = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;
+void fragment() {
+	float d = length(UV - 0.5) * 2.0;
+	float a = d < 0.55 ? mix(1.0, 0.7, d / 0.55) : mix(0.7, 0.0, (d - 0.55) / 0.45);
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * clamp(a, 0.0, 1.0);
+}
+"""
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = _soft
+	return m

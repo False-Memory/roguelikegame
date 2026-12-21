@@ -122,6 +122,8 @@ func setup() -> void:
 	if store != null:
 		menu.set_notice(store.notice())
 	add_child(menu)
+	# The fight's hero is a copy of the model the lobby has loaded.
+	world.models = menu.models
 	menu.start_pressed.connect(func() -> void: start_fight(menu.hero, menu.stage, menu.peril))
 	hud.card_clicked.connect(choose)
 	hud.reroll_clicked.connect(reroll)
