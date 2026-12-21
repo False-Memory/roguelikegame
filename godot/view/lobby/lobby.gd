@@ -21,10 +21,14 @@ const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "b
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
 const FLASH_S: float = 2.6
-## The Courtyard's hero tiles' portraits (hall.js court-pick: a picture a little wider than tall).
-const PICK_W: float = 92.0
-const PICK_H: float = 82.0
-const PICK_TILE_W: float = 118.0
+## The lobby's margin at the left and right of the screen.
+const FRAME_PAD: float = 18.0
+## The Courtyard's hero tiles' portraits (hall.js court-pick: a picture a little wider than tall, 84 px tiles), small
+## enough that the seven tiles stand in one row beside the hero's figure.
+const PICK_W: float = 70.0
+const PICK_H: float = 62.0
+const PICK_TILE_W: float = 84.0
+const PICK_FONT: int = 13
 ## The side rail's width and its glyphs' (style.css #hallNav.many: 34 px rings).
 const RAIL_W: float = 84.0
 const RAIL_ICON: float = 30.0
@@ -143,6 +147,23 @@ var code_out: String = ""
 var _flash_t: float = 0.0
 ## Nodes taken off the screen; freed at the next frame (a button may still be inside its own signal) or with the lobby.
 var _trash: Array[Node] = []
+## The painted landscape behind the Courtyard (LobbyScenery) and the plain backdrop behind every other page.
+var scenery: LobbyScenery
+var backdrop: TextureRect
+## The chosen hero's turning figure (HeroShowcase): drawn under the menu on the Courtyard (beside it, on the ledge)
+## and over it on the Wanderers page (in its box); its drag is taken in over, laid on the page's area.
+var showcase: HeroShowcase
+var under: Control
+var over: Control
+## Where the figure stands: the Courtyard's figure column, or the Wanderers page's box (null on other pages).
+var court_slot: Control = null
+var hero_slot: Control = null
+## The Courtyard's Begin and its line, under the page beside the figure, so that it is in sight however far the
+## page is scrolled: court_gap stands for the figure's column, court_go holds the button, court_end the scroll bar.
+var court_bar: HBoxContainer
+var court_gap: Control
+var court_go: VBoxContainer
+var court_end: Control
 
 
 func _init() -> void:
@@ -152,16 +173,27 @@ func _init() -> void:
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
+	scenery = LobbyScenery.new()
+	scenery.visible = false
+	root.add_child(scenery)
 	var back: TextureRect = TextureRect.new()
 	back.texture = GameTheme.backdrop_texture()
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.stretch_mode = TextureRect.STRETCH_SCALE
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(back)
+	backdrop = back
+	under = Control.new()
+	under.name = "Under"
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(under)
+	showcase = HeroShowcase.new()
+	under.add_child(showcase)
 	var frame: VBoxContainer = VBoxContainer.new()
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
-	frame.offset_left = 18.0
-	frame.offset_right = -18.0
+	frame.offset_left = FRAME_PAD
+	frame.offset_right = -FRAME_PAD
 	frame.offset_top = 10.0
 	frame.offset_bottom = -8.0
 	frame.add_theme_constant_override("separation", 6)
@@ -178,7 +210,32 @@ func _init() -> void:
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	mid.add_child(scroll)
+	var page_col: VBoxContainer = VBoxContainer.new()
+	page_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_col.add_theme_constant_override("separation", 8)
+	mid.add_child(page_col)
+	page_col.add_child(scroll)
+	court_bar = row(page_col, 14)
+	court_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	court_bar.visible = false
+	court_gap = Control.new()
+	court_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	court_bar.add_child(court_gap)
+	court_go = VBoxContainer.new()
+	court_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	court_go.add_theme_constant_override("separation", 4)
+	court_bar.add_child(court_go)
+	court_end = Control.new()
+	court_end.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	court_bar.add_child(court_end)
+	over = Control.new()
+	over.name = "Over"
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.clip_contents = true
+	root.add_child(over)
+	over.add_child(showcase.grip)
+	showcase.grip.scroll = scroll
 	_build_dialog()
 	set_account({})
 
@@ -204,6 +261,7 @@ func _free_trash() -> void:
 
 func _process(delta: float) -> void:
 	_free_trash()
+	place_showcase()
 	if _fit_dialog:
 		_fit_dialog = false
 		fit_dialog()
@@ -807,6 +865,8 @@ func open_page(id: String) -> void:
 	if page != id:
 		say("page")
 	page = id
+	# hall.js hallOpen: a page opens at its top.
+	scroll.scroll_vertical = 0
 	if id == "bounties" and main != null and not account.is_empty():
 		# hall.js hallBounties calls daily(): a new day deals new contracts (written with the next save).
 		act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.daily_rollover(a, c))
@@ -854,6 +914,12 @@ func refresh() -> void:
 	hero_buttons.clear()
 	stage_buttons.clear()
 	peril_buttons.clear()
+	court_slot = null
+	hero_slot = null
+	court_bar.visible = false
+	for c: Node in court_go.get_children():
+		court_go.remove_child(c)
+		_trash.append(c)
 	_top_bar()
 	match page:
 		"court":
@@ -876,6 +942,83 @@ func refresh() -> void:
 			LobbySaves.build(self, body)
 	if touch_on:
 		_keys_shown(body, false)
+		_keys_shown(court_go, false)
+	_show_scene()
+
+
+## The Courtyard's landscape and the figure for the page shown (r3lobby.js r3lMount: "court" or "hero"; other pages
+## show neither).
+func _show_scene() -> void:
+	var court: bool = page == "court"
+	scenery.visible = court
+	backdrop.visible = not court
+	var k: String = "court" if court_slot != null else "hero" if hero_slot != null else ""
+	if not visible:
+		k = ""
+	# Under the menu on the Courtyard, over the page on the Wanderers page; a hidden figure stays where it is.
+	var to: Control = under if k == "court" else over
+	if k != "" and showcase.get_parent() != to:
+		showcase.reparent(to, false)
+		if to == over:
+			over.move_child(showcase, 0)
+	showcase.show_hero(hero, k, not is_hero_open(hero))
+	place_showcase()
+
+
+## Lays the figure over its place on the page, each frame (the page scrolls, the window changes size). The
+## Courtyard's figure stands on the painted ledge (lobby_scene.json scenery.ground) in the figure column, drawn past
+## it on each side (court_box.reach) and under the menu; the Wanderers page's fills its box and scrolls with it.
+func place_showcase() -> void:
+	if not visible:
+		if showcase.kind != "":
+			showcase.show_hero(hero, "", false)
+		return
+	if showcase.kind == "" and (court_slot != null or hero_slot != null):
+		_show_scene()
+		return
+	var view: Rect2 = scroll.get_global_rect()
+	over.position = view.position
+	over.size = view.size
+	var density: float = root.get_viewport().get_final_transform().get_scale().x if root.is_inside_tree() else 1.0
+	if showcase.kind == "court" and court_slot != null and court_slot.is_inside_tree():
+		var sd: Dictionary = LobbyScene.part("showcase")
+		_fit_court(LobbyScene.num(LobbyScene.part("court_box", sd), "width", 440.0))
+		var cfg: Dictionary = LobbyScene.part("court", LobbyScene.part("kinds", sd))
+		var col: Rect2 = court_slot.get_global_rect()
+		var feet_y: float = root.size.y * LobbyScene.num(LobbyScene.part("scenery"), "ground", 0.81)
+		var feet: float = LobbyScene.num(cfg, "feet", 0.114)
+		var reach: Vector2 = LobbyScene.vec2(LobbyScene.part("court_box", sd), "reach", Vector2(0.2, 0.16))
+		var top: float = view.position.y
+		var h: float = maxf(60.0, (feet_y - top) / (1.0 - feet))
+		var w: float = col.size.x * (1.0 + 2.0 * reach.x)
+		var draw: Rect2 = Rect2(col.position.x + col.size.x / 2.0 - w / 2.0, top, w, h)
+		var hit: Rect2 = Rect2(col.position.x, view.position.y, col.size.x, view.size.y).intersection(view)
+		var pw: float = minf(col.size.x * 0.55, 240.0)
+		var stand: Rect2 = Rect2(col.position.x + (col.size.x - pw) / 2.0, feet_y - pw * 1.2, pw, pw * 1.2)
+		showcase.place(draw, Rect2(hit.position - view.position, hit.size), stand, density)
+	elif showcase.kind == "hero" and hero_slot != null and hero_slot.is_inside_tree():
+		var box: Rect2 = hero_slot.get_global_rect()
+		var local: Rect2 = Rect2(box.position - view.position, box.size)
+		var hit: Rect2 = box.intersection(view)
+		showcase.place(local, Rect2(hit.position - view.position, hit.size), local, density)
+
+
+## Gives the figure's column what the menu beside it leaves of the page, up to its width from the data: the page
+## scrolls only up and down, so a column wider than that would widen the whole lobby past the screen's edge.
+func _fit_court(most: float) -> void:
+	var cols: Control = court_slot.get_parent() as Control
+	var menu_col: Control = cols.get_child(cols.get_child_count() - 1) as Control
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	# The page's own width: from its left edge to the frame's right edge (FRAME_PAD from the screen's).
+	var page_w: float = root.get_global_rect().end.x - FRAME_PAD - scroll.get_global_rect().position.x
+	var room: float = page_w - (bar.size.x if bar.visible else 0.0) - menu_col.get_combined_minimum_size().x \
+			- float(cols.get_theme_constant("separation"))
+	var want: float = clampf(floorf(room), 0.0, most)
+	if absf(court_slot.custom_minimum_size.x - want) >= 1.0:
+		court_slot.custom_minimum_size.x = want
+	# Begin under the menu: past the figure's column, short of the scroll bar.
+	court_gap.custom_minimum_size.x = court_slot.custom_minimum_size.x
+	court_end.custom_minimum_size.x = bar.size.x if bar.visible else 0.0
 
 
 ## Gives the title the width the rest of the top bar leaves within TOP_W (its whole text when it fits), so a long
@@ -1000,9 +1143,21 @@ func _court() -> void:
 	var col: VBoxContainer = body
 	if notice_text == "" and main != null and main.store == null and main.read_only:
 		para(col, "This account was opened from a file named on the command line: it is played and never written.", 14, DIM)
+	# hall.js hallCourt: the hero's figure on the ledge at the left (HeroShowcase, laid over court_slot), the menu at
+	# the right.
 	var cols: HBoxContainer = row(col, 14)
-	var left: VBoxContainer = panel(cols, "Choose a wanderer  (Left / Right)")
-	var right: VBoxContainer = panel(cols, "Trial  (Up / Down)")
+	court_slot = Control.new()
+	court_slot.name = "FigureColumn"
+	court_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	court_slot.custom_minimum_size = Vector2(LobbyScene.num(LobbyScene.part("court_box", LobbyScene.part("showcase")), "width", 440.0), 0.0)
+	cols.add_child(court_slot)
+	var menu_col: VBoxContainer = VBoxContainer.new()
+	menu_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_col.add_theme_constant_override("separation", 10)
+	cols.add_child(menu_col)
+	col = menu_col
+	var left: VBoxContainer = panel(menu_col, "Choose a wanderer  (Left / Right)")
+	var right: VBoxContainer = panel(menu_col, "Trial  (Up / Down)")
 	var hr: HFlowContainer = flow(left)
 	for i: int in hero_open.size():
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
@@ -1022,6 +1177,11 @@ func _court() -> void:
 		pic.locked = not hero_open[i]
 		with_art(b, pic, true)
 		b.custom_minimum_size = Vector2(PICK_TILE_W, 0.0)
+		# hall.js court-pick small: the name in small type, cut rather than widening the tile, so the seven tiles
+		# keep one row.
+		b.add_theme_font_size_override("font_size", PICK_FONT)
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if i == hero:
 			tint(b, TestAccount.hero_color(i))
 			pic.border = TestAccount.hero_color(i)
@@ -1075,12 +1235,14 @@ func _court() -> void:
 		go_text = str(act_info.get("label", "Locked"))
 		note = str(act_info.get("note", ""))
 		off = act_info.get("ready", false) != true
-	go_button = button(col, go_text, start, false, off)
+	court_bar.visible = true
+	court_gap.custom_minimum_size.x = court_slot.custom_minimum_size.x
+	go_button = button(court_go, go_text, start, false, off)
 	go_button.theme_type_variation = "PrimaryButton"
 	go_button.add_theme_font_size_override("font_size", 24)
 	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
-		para(col, note, 14, DIM)
+		para(court_go, note, 14, DIM)
 	_fight_hint = para(col, "", 14, DIM)
 	_hall_hint = para(col, "", 14, DIM)
 	_hints()
@@ -1098,6 +1260,7 @@ func set_touch(on: bool) -> void:
 		(nav_keys[id] as Label).visible = not on
 	if body != null:
 		_keys_shown(body, not on)
+		_keys_shown(court_go, not on)
 
 
 ## The keys named in the page's headings and buttons ("Choose a wanderer  (Left / Right)", "Begin  (Enter)"): left

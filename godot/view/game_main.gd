@@ -63,6 +63,8 @@ var _rank_before: int = -1
 var _warmed: bool = false
 ## The plain screen shown over everything while the world warms up; the lobby is hidden and takes no input then.
 var preparing: CanvasLayer = null
+## The lobby figure's warm-up drawing (HeroShowcase.prewarm), while the warm-up runs.
+var _show_warm: Control = null
 ## Touch: whether it is in use, the drag stick, a list scrolled by a finger (TouchInput).
 var touch: TouchInput = TouchInput.new()
 ## "Turn your phone sideways": shown over everything while touch is in use and the screen is taller than wide.
@@ -384,6 +386,12 @@ func warm_up() -> void:
 		add_child(preparing)
 	preparing.visible = true
 	menu.visible = false
+	# The lobby's figure: its shaders drawn once here, and the chosen hero's model asked for now, so that in a web
+	# build its download and its reading fall behind this screen rather than into the lobby.
+	if _show_warm == null:
+		_show_warm = HeroShowcase.prewarm()
+		preparing.add_child(_show_warm)
+	menu.showcase.prefetch(menu.hero)
 
 
 ## Whether the warm-up is still running (the lobby is hidden and takes no input).
@@ -396,6 +404,9 @@ func _end_warm_up() -> void:
 		world.end_prewarm()
 	if preparing != null:
 		preparing.visible = false
+	if _show_warm != null:
+		_show_warm.queue_free()
+		_show_warm = null
 	if state == State.MENU:
 		menu.visible = true
 

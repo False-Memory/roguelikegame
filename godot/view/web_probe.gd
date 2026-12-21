@@ -8,7 +8,8 @@ extends Node
 ## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes nothing; the
 ## commands the check and the screenshot script send (window.swornProbe, _call) act as a player would: they press
 ## the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run does, which banks
-## the run and writes the save.
+## the run and writes the save. WEBSHOW once the lobby's hero figure is first drawn from its model, and on "show":
+## the model's file, its read and build times (ms, on the main thread in a web build) and the figure's slowest step.
 
 const EVERY_US: int = 5000000
 ## A frame longer than this is printed on its own (WEBSLOW).
@@ -27,6 +28,7 @@ var _steps0: int = 0
 var _step_us0: int = 0
 var _state: int = -1
 var _ready_told: bool = false
+var _show_told: bool = false
 ## window.swornProbe(command), for the check to reach the Save page's web buttons (see _call).
 var _callback: JavaScriptObject = null
 
@@ -60,7 +62,9 @@ func _ready() -> void:
 ## For the touch check (tests/godot/touch-check.cjs), which taps where things are drawn: "where:<what>" prints a
 ## WEBWHERE line with the view's size and the rectangle of <what> (the view's units): "button:<text>" (the shown
 ## button whose text begins so, the last one drawn), "nav:<page id>" (a tab of the Sect Hall), "card:<i>",
-## "pad:dash", "pad:pause", "slider" (the first shown slider: the master volume in the settings), "chart";
+## "pad:dash", "pad:pause", "slider" (the first shown slider: the master volume in the settings), "chart",
+## "hero:<i>" (the Courtyard's tile of hero i), "figure" (where a drag turns the lobby's hero figure); "show" prints
+## a WEBSHOW line (see _show_state);
 ## "touch" prints a WEBTOUCH line of what touch has done (see _touch_state). Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
@@ -103,6 +107,8 @@ func _call(args: Array) -> void:
 					break
 		"touch":
 			print("WEBTOUCH " + _touch_state())
+		"show":
+			print("WEBSHOW " + _show_state())
 		_:
 			if cmd.begins_with("where:"):
 				print("WEBWHERE %s view=%s rect=%s" % [cmd.substr(6), _size(), _where(cmd.substr(6))])
@@ -171,6 +177,9 @@ func _process(_delta: float) -> void:
 	if not _ready_told and main.state == GameMain.State.MENU and not main.warming() and main.menu.visible:
 		_ready_told = true
 		print("WEBREADY lobby takes input ms=%d" % Time.get_ticks_msec())
+	if not _show_told and main.menu != null and main.menu.showcase.live() and main.menu.showcase.steps > 0:
+		_show_told = true
+		print("WEBSHOW first " + _show_state())
 	if main.driver != _driver:
 		_driver = main.driver
 		_steps0 = _driver.steps_run if _driver != null else 0
@@ -214,6 +223,16 @@ func _sound_line() -> void:
 		mx.warm_worst_ms, mu.note_worst_ms, mu.arrive_worst_ms, mx.unready, mu.skipped])
 
 
+## The lobby's figure: where it stands, whether its model is shown, which, how long the model took to read and
+## build (ms) and the longest any of that held one frame, the figure's slowest step, its turn, models had and failed.
+func _show_state() -> String:
+	var sc: HeroShowcase = main.menu.showcase
+	var hm: HeroModels = sc.models
+	return "kind=%s live=%s hero=%d file=%s parse_ms=%.1f build_ms=%.1f arrive_worst_ms=%.1f step_worst_ms=%.2f steps=%d yaw=%.3f arrived=%d failed=%d ms=%d" % [
+		sc.kind if sc.kind != "" else "-", sc.live(), sc.hero, sc.model.file if sc.model != null else "-", hm.last_parse_ms,
+		hm.last_build_ms, hm.arrive_worst_ms, sc.step_worst_ms, sc.steps, sc.yaw, hm.arrived_n, hm.failed_n, Time.get_ticks_msec()]
+
+
 func _size() -> String:
 	var v: Vector2 = main.get_viewport().get_visible_rect().size
 	return "%d,%d" % [roundi(v.x), roundi(v.y)]
@@ -236,6 +255,15 @@ func _where(what: String) -> String:
 		var nb: Variant = main.menu.nav_buttons.get(what.substr(4), null)
 		if nb is Button and (nb as Button).is_visible_in_tree():
 			r = (nb as Button).get_global_rect()
+	elif what.begins_with("hero:"):
+		var hi: int = what.substr(5).to_int()
+		var hb: Array[Button] = main.menu.hero_buttons
+		if hi >= 0 and hi < hb.size() and hb[hi].is_visible_in_tree():
+			r = hb[hi].get_global_rect()
+	elif what == "figure":
+		var g: Control = main.menu.showcase.grip
+		if g.is_visible_in_tree():
+			r = g.get_global_rect()
 	elif what == "chart":
 		var st: Control = main.menu.chart_stage
 		if st != null and is_instance_valid(st) and st.is_visible_in_tree():
@@ -283,6 +311,8 @@ func _touch_state() -> String:
 		var bar: VScrollBar = l.scroll.get_v_scroll_bar()
 		parts.append("scroll_top=%d" % roundi(bar.max_value - bar.page))
 	parts.append("dialog=%s" % l.dialog_open())
+	parts.append("yaw=%.3f" % l.showcase.yaw)
+	parts.append("hero_pick=%d" % l.hero)
 	if main.fight != null:
 		var h: FightHero = main.fight.heroes[0]
 		parts.append("hero=%.2f,%.2f" % [h.x, h.y])

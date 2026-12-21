@@ -5,9 +5,8 @@ extends RefCounted
 ## from HeroBuild.build (gear, chart, ranks included), the talents by level, the star perks with their costs, and
 ## the hero's arsenal (arts and unions in unlock order, New marks shown this visit).
 
-## The roster's portraits (hall.js hero-card) and the chosen hero's large one (hero-big).
+## The roster's portraits (hall.js hero-card).
 const ROSTER_PIC: float = 52.0
-const BIG_PIC: float = 140.0
 ## The arsenal's glyphs (style.css .glyph.sm is 30 px; a little larger here, beside two lines).
 const ARS_ICON: float = 36.0
 
@@ -59,18 +58,68 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		l.label(l.panel(body, "Ascent"), "Best Ascent: floor %d" % int(best), 15)
 
 
+## The Wanderers page's figure box (style.css .hero-big.r3l-live): 300 wide at 0.86, a glow in the hero's colour at
+## its foot over a dark fall, framed in the hero's colour (lobby_scene.json showcase.hero_box). Takes no input.
+static func figure_box(i: int) -> Control:
+	var bd: Dictionary = LobbyScene.part("hero_box", LobbyScene.part("showcase"))
+	var w: float = LobbyScene.num(bd, "width", 300.0)
+	var slot: Control = Control.new()
+	slot.name = "FigureBox"
+	slot.custom_minimum_size = Vector2(w, roundf(w / LobbyScene.num(bd, "aspect", 0.86)))
+	slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var c: Color = TestAccount.hero_color(i)
+	var fall: Gradient = Gradient.new()
+	fall.offsets = PackedFloat32Array([0.0, 0.78, 1.0])
+	var top: Color = LobbyScene.col(bd, "top", Color("#1c3a3a"))
+	var bottom: Color = LobbyScene.col(bd, "bottom", Color("#0c1b1e"))
+	fall.colors = PackedColorArray([top, bottom, bottom])
+	var glow: Gradient = Gradient.new()
+	glow.offsets = PackedFloat32Array([0.0, 0.7, 1.0])
+	glow.colors = PackedColorArray([Color(c, LobbyScene.num(bd, "glow", 0.26)), Color(c, 0.0), Color(c, 0.0)])
+	for g: Gradient in [fall, glow]:
+		var t: GradientTexture2D = GradientTexture2D.new()
+		t.gradient = g
+		t.width = 64
+		t.height = 64
+		if g == fall:
+			t.fill_from = Vector2(0.5, 0.0)
+			t.fill_to = Vector2(0.5, 1.0)
+		else:
+			t.fill = GradientTexture2D.FILL_RADIAL
+			t.fill_from = Vector2(0.5, 0.88)
+			t.fill_to = Vector2(1.4, 0.88)
+		var r: TextureRect = TextureRect.new()
+		r.texture = t
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r.stretch_mode = TextureRect.STRETCH_SCALE
+		r.set_anchors_preset(Control.PRESET_FULL_RECT)
+		slot.add_child(r)
+	var frame: Panel = Panel.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.set_border_width_all(1)
+	sb.border_color = Color(c, LobbyScene.num(bd, "border", 0.45))
+	sb.set_corner_radius_all(4)
+	frame.add_theme_stylebox_override("panel", sb)
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	slot.add_child(frame)
+	return slot
+
+
 static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 	var acc: Dictionary = l.account
 	var h: Dictionary = TestAccount.hero(i)
 	var rec: Dictionary = LobbyText._hero_rec(acc, i)
 	var outer: VBoxContainer = l.panel(body)
-	# hall.js hero-big: the large portrait beside the hero's lines.
+	# hall.js hero-big (r3l-live): the box the hero's turning figure stands in, beside the hero's lines
+	# (HeroShowcase, placed over it by the lobby; the hero's portrait fills it until the model has come).
 	var side: HBoxContainer = l.row(outer, 16)
-	var pic: HeroPortrait = HeroPortrait.make(i, BIG_PIC, BIG_PIC)
-	pic.locked = not AccountProgress.is_unlocked(acc, i)
-	pic.border = TestAccount.hero_color(i)
-	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	side.add_child(pic)
+	var slot: Control = figure_box(i)
+	side.add_child(slot)
+	l.hero_slot = slot
 	var col: VBoxContainer = VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 6)
