@@ -53,13 +53,12 @@ static func open(l: Lobby) -> void:
 	var acc: Dictionary = l.account
 	var any: bool = AscentMode.any_open(acc)
 	var s: int = l.asc_look
-	var best: float = AscentMode.best(acc, s)
 	var text: String
 	if any:
-		text = "Endless floors in the look of a stage: each floor is a 50 s wave and a guardian (Gate Wardens, a Duel of Echoes or the echo of a master), and foes grow stronger every floor. No Tribulation here."
-		text += "\n\nEvery floor cleared adds to a purse. Descend at a rest and keep it all; fall, and you keep part of it. Items, shards and stones found are always kept."
-		text += "\n\nCheckpoints every %d floors: clear floor %d in a look and later climbs there may start on floor %d." % [AscentMode.every(), AscentMode.every(), AscentMode.every() + 1]
-		text += "\n\nBest in %s: %s" % [TestAccount.stage_name(s), ("floor %d" % roundi(best)) if best > 0.0 else "none yet"]
+		var wave: int = roundi(FightData.num(FightData.shared().ascent, "wave"))
+		text = "Endless floors in a stage's look: a %d s wave, then a guardian; foes grow stronger every floor. No Tribulation." % wave
+		text += "\nEach floor cleared fills a purse: descend at a rest to keep it all, fall and keep part. Items, shards and stones are always kept."
+		text += "\nA checkpoint every %d floors: clear floor %d in a look and later climbs there may start on floor %d." % [AscentMode.every(), AscentMode.every(), AscentMode.every() + 1]
 	else:
 		text = "The Ascent is an endless climb of floors in the look of a stage. Reach %s to open it; later Renown ranks open the other looks." \
 				% LobbyVows.ascent_rank(0)
@@ -86,7 +85,7 @@ static func open(l: Lobby) -> void:
 	if not any:
 		return
 	var top: int = AscentMode.top_checkpoint(acc, s)
-	l.label(x, "Start", 15, Lobby.GOLD)
+	l.label(x, "Start  ·  %s" % ("no checkpoint yet: clear floor %d" % AscentMode.every() if top <= 0 else "checkpoints up to floor %d" % top), 15, Lobby.GOLD)
 	var r: HBoxContainer = l.row(x, 8)
 	var e: int = AscentMode.every()
 	l.button(r, "◀", pick_from.bind(l, l.asc_from - e), true, l.asc_from <= 0).tooltip_text = "An earlier checkpoint"
@@ -95,7 +94,6 @@ static func open(l: Lobby) -> void:
 	at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.button(r, "▶", pick_from.bind(l, l.asc_from + e), true, l.asc_from >= top).tooltip_text = "A later checkpoint"
 	l.role(l.button(r, "Highest", pick_from.bind(l, top), true, l.asc_from >= top), "ghost")
-	l.para(x, "Checkpoints reached here: %s" % ("none yet: clear floor %d" % e if top <= 0 else "up to floor %d" % top), 13, Lobby.DIM)
 
 
 static func pick_look(l: Lobby, s: int) -> void:

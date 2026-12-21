@@ -49,6 +49,9 @@ var life_used: bool = false
 var descended: bool = false
 ## Per floor cleared: [floor, bonus_j, bonus_f] as it was cleared (the purse is paid from it).
 var pay: Array = []
+## Per floor climbed this run, in order: {floor, guardian_down} (a floor is cleared when its guardians are down; the
+## floor the run ended on, if it was begun and not cleared, is last with guardian_down false). Read by the summary.
+var floors_run: Array = []
 ## The hero's Jade find and hero experience factor at the summit (the trial's reward is fixed there).
 var jade_find: float = 0.0
 var hero_xp_mul: float = 1.0
@@ -83,6 +86,14 @@ func record() -> Dictionary:
 		r["mode"] = true
 		r["from"] = float(from)
 	return r
+
+
+## The climb's floors for the run's summary: those cleared, then the floor the run ended on if it was not cleared.
+func floors_summary() -> Array:
+	var out: Array = floors_run.duplicate(true)
+	if on and n > cleared:
+		out.append({"floor": float(n), "guardian_down": false})
+	return out
 
 
 ## How often a gift was taken this climb.
@@ -346,6 +357,7 @@ func _floor_clear(f: Fight) -> void:
 	if n % int(_n("page_every")) == 0:
 		f.loot.append({"type": "page"})
 	pay.append([float(n), bonus_j, bonus_f])
+	floors_run.append({"floor": float(n), "guardian_down": true})
 	StageEvents.announce(f, _text("cleared_text").replace("{n}", str(n)))
 
 

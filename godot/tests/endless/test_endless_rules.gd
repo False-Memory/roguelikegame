@@ -77,6 +77,14 @@ func test_a_stage_past_the_sixth_fights_in_its_look() -> void:
 	ok(fe != null and ge != null and fe.max_hp > ge.max_hp * 1.9, "stage 7's foes have about twice stage 1's health")
 	ok(fe != null and fe.armor > 0.0, "and Armor, which stage 1's have not")
 	eq(Loot.tier(f), 13, "gear from stage 7 is tier 13 (1 + 2 x 6)")
+	f.strike(f.spawn("bandit", true), 1.0e12, "test")
+	var run: Dictionary = RunBank.summary(f, 0, RunBank.start(_fresh(), 0, 6))
+	eq(run["stage_number"], 7.0, "the summary names stage 7")
+	eq(run["tribulation"], 0.0, "and its Tribulation")
+	ok(AccountNum.f(run["kills_elites"]) >= 1.0 and AccountNum.f(run["kills_grunts"]) > 0.0, "kills by kind: grunts and the elite")
+	eq(AccountNum.f(run["kills_grunts"]) + AccountNum.f(run["kills_elites"]) + AccountNum.f(run["kills_bosses"]), run["kills"],
+			"grunts, elites and bosses make the kills")
+	ok(not run.has("ascent_from"), "a stage run has no climb")
 
 
 func test_every_stage_needs_the_one_before_it_cleared() -> void:

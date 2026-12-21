@@ -117,10 +117,24 @@ static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 		"awakens": float(h.armory.awake.size()), "unions": float(h.armory.fused.size()), "seen": Array(f.seen)}
 	fill(run, st)
 	run["master_fell"] = f.master_fell
+	# For what is paid at the run's end beyond the bank (gear drops): the stage and Tribulation by number, and the kills
+	# by kind (grunts + elites + bosses = kills).
+	run["stage_number"] = float(f.stage_index + 1)
+	run["tribulation"] = float(f.peril)
+	run["kills_grunts"] = float(f.kills - f.elites - f.boss_kills)
+	run["kills_elites"] = float(f.elites)
+	run["kills_bosses"] = float(f.boss_kills)
 	if mode:
 		run["mode"] = "ascent"
 		run["master_fell"] = false
 		run["ascent"] = f.asc.record()
+		# The climb: its start (the checkpoint: floors before it were not climbed this run, 0 = floor 1), the highest
+		# floor cleared this run (ascent_from when none), how many were cleared, and floor by floor whether its
+		# guardians fell.
+		run["ascent_from"] = float(f.asc.from)
+		run["ascent_top"] = float(f.asc.cleared)
+		run["ascent_floors_cleared"] = float(f.asc.cleared - f.asc.from)
+		run["ascent_floors"] = f.asc.floors_summary()
 	elif f.asc != null and f.asc.began:
 		run["sealed"] = f.asc.sealed.duplicate()
 		if f.asc.on:

@@ -23,6 +23,9 @@ const MAX_PERIL: int = 10
 const PERIL_ARROW: float = 44.0
 ## The Tribulation selector's width (its arrows and the widest title, "Tribulation 10 · LOCKED").
 const PERIL_W: float = 290.0
+## The stage selector's width: the Courtyard's trial column as wide as the three-tile stage grid it replaced made it
+## (the seven heroes in one row, the page in a 1280x720 window without scrolling).
+const STAGE_ROW_W: float = 724.0
 const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves"]
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
@@ -1338,6 +1341,7 @@ func _court() -> void:
 	# selector"): the chosen stage's tile between two arrows that step through the open stages (each cleared stage
 	# opens the next), and a jump to the highest open one.
 	var st_row: HBoxContainer = row(right, 6)
+	st_row.custom_minimum_size = Vector2(STAGE_ROW_W, 0.0)
 	var prev_open: int = _open_stage(stage, -1)
 	var next_open: int = _open_stage(stage, 1)
 	var top_open: int = _open_stage(stage_open.size(), -1)

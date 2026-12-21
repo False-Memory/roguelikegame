@@ -65,6 +65,9 @@ var loot: Array[Dictionary] = []
 var _got: Array[Drop] = []
 var _got_by: Array[FightHero] = []
 var elites: int = 0
+## Masters killed (foes with boss: the trial's master, the Ascent's master guardians); counted only, read by the run's
+## summary (kills = grunts + elites + boss_kills).
+var boss_kills: int = 0
 ## The Blood Moon is up (StageEvents switches it on while the event runs): double qi, triple drop odds, ordinary
 ## foes 1.2 times as fast and coming 1.6 times as often.
 var moon: bool = false
@@ -674,6 +677,7 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 	kills += 1
 	if e.boss:
 		master_fell = true
+		boss_kills += 1
 	Loot.on_kill(self, e, by)
 	if by != null:
 		Afflict.on_kill(self, by, e, crit)

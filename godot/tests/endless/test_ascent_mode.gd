@@ -145,6 +145,16 @@ func test_the_bank_keeps_the_best_floor_and_the_purse() -> void:
 	var run: Dictionary = RunBank.summary(f, 0, st)
 	eq(run["mode"], "ascent", "an Ascent mode run")
 	eq(run["won"], false, "with no trial won")
+	# What end-of-run drops read: the start, the highest floor cleared, floor by floor, kills by kind.
+	eq(run["ascent_from"], 5.0, "the run began at the checkpoint 5")
+	eq(run["ascent_top"], 8.0, "and cleared up to floor 8")
+	eq(run["ascent_floors_cleared"], 3.0, "three floors cleared this run")
+	eq(JsJson.write(run["ascent_floors"]), JsJson.write([{"floor": 6.0, "guardian_down": true}, {"floor": 7.0, "guardian_down": true},
+		{"floor": 8.0, "guardian_down": true}, {"floor": 9.0, "guardian_down": false}]), "floor by floor: 6 to 8 cleared, 9 not")
+	eq(run["stage_number"], 2.0, "in stage 2's look")
+	eq(run["tribulation"], 0.0, "with no Tribulation")
+	eq(AccountNum.f(run["kills_grunts"]) + AccountNum.f(run["kills_elites"]) + AccountNum.f(run["kills_bosses"]), run["kills"],
+			"grunts, elites and bosses make the kills")
 	var r: AccountActions.Result = RunBank.bank(acc, AccountCtx.new(RngStream.new(3), "2026-12-21", 0.0), run)
 	var a: Dictionary = r.account
 	eq(a["wins"], acc["wins"], "no win is counted")
