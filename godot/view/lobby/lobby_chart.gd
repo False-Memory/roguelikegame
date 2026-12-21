@@ -447,11 +447,20 @@ static func _head(l: Lobby, body: VBoxContainer) -> void:
 		for tab: Variant in tabs:
 			var a: Array = tab
 			var on: bool = (l.chart_layer == "") == (str(a[1]) == "")
-			var b: Button = l.button(top, str(a[0]) + ("  •" if a[2] == true else ""), show_tab.bind(l, str(a[1])))
+			# A press toggles the button; it is put back first, so the tab already shown stays lit (show_tab
+			# redraws the page only when the tab changes).
+			var hold: Array[Button] = []
+			var b: Button = l.button(top, str(a[0]) + ("  •" if a[2] == true else ""), _tab_pressed.bind(l, hold, on, str(a[1])))
+			hold.append(b)
 			b.toggle_mode = true
 			b.set_pressed_no_signal(on)
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.rule(body, false)
+
+
+static func _tab_pressed(l: Lobby, hold: Array[Button], on: bool, tab: String) -> void:
+	hold[0].set_pressed_no_signal(on)
+	show_tab(l, tab)
 
 
 ## A tab: "" the base chart; "prestige" the Prestige tab, on the branch it showed last (or the first whose base is
