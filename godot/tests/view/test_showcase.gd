@@ -61,9 +61,11 @@ func test_a_model_is_made_ready() -> void:
 	var m: HeroModels.Model = HeroModels.read_file(hm.folders, LobbyScene.hero_model(2), "Idle")
 	ok(m != null, "Shen Wu's model reads")
 	if m != null:
-		ok(absf(m.top - HeroModels.HEIGHT) < 0.01, "scaled to stand %s tall (%f)" % [HeroModels.HEIGHT, m.top])
-		ok(m.bot <= 0.0 and m.bot > -5.0, "its feet on the ground (%f)" % m.bot)
-		ok(m.reach > 10.0 and m.reach < 80.0, "its reach measured, the staff included (%f)" % m.reach)
+		# The browser game measures Shen Wu at top 67.7, reach 40.0 (r3lMeasure; its reach from the staff's box).
+		ok(m.top > 65.0 and m.top <= HeroModels.HEIGHT + 0.01, "scaled to %s tall at rest, measured posed (%f)" % [HeroModels.HEIGHT, m.top])
+		ok(m.bot <= 0.0 and m.bot > -1.5, "its posed feet on the ground (%f)" % m.bot)
+		ok(m.reach > 30.0 and m.reach < 42.0, "its reach measured, the staff included (%f)" % m.reach)
+		ok(m.side > 10.0 and m.side <= m.reach, "and how far it reaches to the side facing the camera (%f)" % m.side)
 		eq(m.player.get_animation("Idle").loop_mode, Animation.LOOP_LINEAR, "the idle clip loops")
 		var mats: int = 0
 		for n: Node in m.root.find_children("*", "MeshInstance3D", true, false):
@@ -77,6 +79,37 @@ func test_a_model_is_made_ready() -> void:
 		ok(mats >= 2, "the body and the weapon (%d surfaces)" % mats)
 		m.root.free()
 	ok(HeroModels.read_file(hm.folders, "nobody.glb", "Idle") == null, "a missing model is null")
+	hm.free()
+
+
+## Every hero's every surface is drawn by the one shader the warm-up compiles (HeroModels.lit): a surface whose
+## material asked for anything else would compile another when first drawn, a stall of seconds in a web build.
+func test_every_hero_is_drawn_by_the_one_warmed_shader() -> void:
+	var hm: HeroModels = HeroModels.new()
+	for i: int in TestAccount.heroes().size():
+		var m: HeroModels.Model = HeroModels.read_file(hm.folders, LobbyScene.hero_model(i), "Idle")
+		ok(m != null, "%s's model reads" % TestAccount.hero_name(i))
+		if m == null:
+			continue
+		var odd: PackedStringArray = []
+		for n: Node in m.root.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = n
+			for s: int in mi.mesh.get_surface_count():
+				var mat: StandardMaterial3D = mi.get_surface_override_material(s) as StandardMaterial3D
+				if mat == null or not mat.normal_enabled or mat.cull_mode != BaseMaterial3D.CULL_DISABLED \
+						or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
+						or mat.metallic_texture_channel != BaseMaterial3D.TEXTURE_CHANNEL_BLUE \
+						or mat.roughness_texture_channel != BaseMaterial3D.TEXTURE_CHANNEL_GREEN \
+						or mat.albedo_texture == null or mat.normal_texture == null or mat.metallic_texture == null \
+						or mat.roughness_texture == null:
+					odd.append("%s/%d" % [mi.name, s])
+		eq(odd, PackedStringArray(), "%s: every surface on the one lit shader" % TestAccount.hero_name(i))
+		# The meshes go before the rest: freeing Gu Feng's whole figure at once makes the headless (dummy) renderer
+		# print an error about a missing material, which a real renderer does not.
+		for n: Node in m.root.find_children("*", "MeshInstance3D", true, false):
+			n.get_parent().remove_child(n)
+			n.free()
+		m.root.free()
 	hm.free()
 
 
@@ -94,7 +127,7 @@ func test_the_portrait_stands_in_while_loading_and_after_a_failure() -> void:
 	sc.want_model()
 	eq(sc.models.loading(), 1, "and not again while it is on its way")
 	var until: int = Time.get_ticks_msec() + 30000
-	while Time.get_ticks_msec() < until and not WorkerThreadPool.is_task_completed((sc.models._loading.values()[0] as Array)[0] as int):
+	while Time.get_ticks_msec() < until and not WorkerThreadPool.is_task_completed(sc.models._loading[1] as int):
 		OS.delay_msec(2)
 	sc.models.poll()
 	ok(not sc.live() and sc.fallback.visible, "a model read but not yet taken: still the portrait")
@@ -135,6 +168,104 @@ func test_a_download_cut_by_a_move_is_asked_for_again() -> void:
 	ok(not hm.busy("lin-yue.glb") and hm.loading() == 0, "moved out of the tree: forgotten")
 	eq(hm._dropped.size(), 1, "and its request let go")
 	hm.free()
+
+
+## Only the hero last asked for is fetched: one download at a time, and the one for a hero no longer wanted is cut
+## off with what it had brought. While paused (a fight runs) a finished load waits, and is taken once the lobby
+## shows again.
+func test_one_download_at_a_time_and_none_read_in_a_fight() -> void:
+	var hm: HeroModels = HeroModels.new()
+	var req: HTTPRequest = HTTPRequest.new()
+	hm.add_child(req)
+	hm._fetching["mei-lan.glb"] = req
+	hm._bytes["gu-feng.glb"] = PackedByteArray([1, 2, 3])
+	hm.want("lin-yue.glb", "Idle")
+	ok(not hm.busy("mei-lan.glb") and not hm.busy("gu-feng.glb"), "another hero chosen: the other download and file are let go")
+	eq(hm._dropped.size(), 1, "the cut request is freed at the next frame")
+	eq(hm.cut_n, 1, "and counted")
+	eq(hm.loading(), 1, "only the hero chosen is on its way")
+	hm.want("mei-lan.glb", "Idle")
+	ok(not hm.busy("mei-lan.glb"), "the desktop reads one at a time: the next waits for the worker")
+	hm.paused = true
+	var until: int = Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() < until and not WorkerThreadPool.is_task_completed(hm._loading[1] as int):
+		OS.delay_msec(2)
+	hm.poll()
+	ok(not hm.has("lin-yue.glb") and hm.loading() == 1, "paused: the finished read is not taken")
+	hm.paused = false
+	hm.poll()
+	ok(hm.has("lin-yue.glb") and hm.loading() == 0, "unpaused: it is taken")
+	hm.free()
+
+
+## The web makes a model on the main thread a step a frame: no step does the whole of it, its pictures are decoded
+## one at a time after the scene is made, and the model is taken only once they all are.
+func test_the_web_makes_a_model_a_step_a_frame() -> void:
+	var hm: HeroModels = HeroModels.new()
+	var f: String = LobbyScene.hero_model(0)
+	hm._want = f
+	hm._clips[f] = "Idle"
+	hm._bytes[f] = FileAccess.get_file_as_bytes(hm.folders[1].path_join(f))
+	ok(hm.busy(f), "a downloaded file is on its way")
+	var steps: int = 0
+	while hm.loading() > 0 and steps < 200:
+		hm.poll()
+		steps += 1
+		if hm.loading() > 0:
+			ok(not hm.has(f), "not taken before its last step")
+	ok(hm.has(f), "made (%d steps)" % steps)
+	ok(steps >= 6, "over several frames (%d)" % steps)
+	var m: HeroModels.Model = hm.want(f, "Idle")
+	ok(m != null and m.reach > 40.0 and m.top > 65.0, "and measured (top %f, reach %f)" % [m.top if m else 0.0, m.reach if m else 0.0])
+	var big: int = 0
+	if m != null:
+		for n: Node in m.root.find_children("*", "MeshInstance3D", true, false):
+			var mat: StandardMaterial3D = (n as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
+			if mat != null and mat.albedo_texture != null and mat.albedo_texture.get_width() > 1:
+				big += 1
+	ok(big >= 2, "its pictures replaced the stand-ins (%d)" % big)
+	# Paused: a downloaded file waits as it came.
+	hm.trim("", 0)
+	hm._bytes[f] = PackedByteArray([1, 2, 3])
+	hm.paused = true
+	hm.poll()
+	ok(hm._bytes.has(f) and hm._job == null, "paused: a downloaded file is not read")
+	hm.free()
+
+
+func test_a_hidden_figure_keeps_only_the_hero_on_show() -> void:
+	var sc: HeroShowcase = _loaded(0, "court")
+	sc.show_hero(1, "court", false)
+	_wait(sc.models)
+	sc.show_hero(2, "court", false)
+	sc.models.hold = true
+	sc.want_model()
+	ok(sc.models.has(LobbyScene.hero_model(0)) and sc.models.has(LobbyScene.hero_model(1)), "two heroes' models kept while browsing")
+	sc.show_hero(2, "", false)
+	eq(sc.models._models.size(), 0, "hidden with the portrait shown: none kept through the fight")
+	sc.models.hold = false
+	_wait(sc.models)
+	sc.show_hero(2, "court", false)
+	ok(sc.live(), "back in the lobby, the hero comes")
+	sc.show_hero(3, "court", false)
+	_wait(sc.models)
+	sc.show_hero(3, "", false)
+	eq(sc.models._models.keys(), [LobbyScene.hero_model(3)], "hidden with a model shown: only it is kept")
+	_free(sc)
+
+
+## The Courtyard takes a drag only where the figure is drawn, not over its whole column.
+func test_the_courtyard_grip_is_where_the_figure_stands() -> void:
+	var sc: HeroShowcase = _loaded(0, "court")
+	sc.place(Rect2(0, 0, 616, 650), Rect2(), Rect2(0, 0, 10, 10), 1.0)
+	sc.step(0.0)
+	var fb: Rect2 = sc.figure_box()
+	ok(fb.has_area() and Rect2(0, 0, 616, 650).encloses(fb), "the figure's box lies inside its drawing (%s)" % fb)
+	ok(fb.size.y < 650.0 * 0.8 and fb.position.y > 100.0, "from about its head down (%s)" % fb)
+	ok(fb.size.x < 616.0 * 0.8 and absf(fb.get_center().x - 308.0) < 1.0, "centred, and narrower than its drawing (%s)" % fb)
+	sc.show_hero(0, "", false)
+	eq(sc.figure_box(), Rect2(), "nothing while hidden")
+	_free(sc)
 
 
 func test_a_drag_turns_the_figure_and_the_fling_fades() -> void:
@@ -217,6 +348,8 @@ func test_the_figure_never_takes_the_menus_clicks() -> void:
 	eq(sc.fallback.mouse_filter, Control.MOUSE_FILTER_IGNORE, "nor its portrait")
 	ok(sc.get_parent() == l.under, "on the Courtyard it is drawn under the menu")
 	ok(sc.grip.get_parent() == l.over, "its drag is taken over the menu")
+	ok(sc.models == l.models and l.models.get_parent() == l.root and not sc.is_ancestor_of(l.models),
+			"its models' loader stays on the lobby: moving the figure between pages cuts no download")
 	ok(l.court_slot != null and l.court_slot.find_children("*", "BaseButton", true, false).is_empty(), "the figure's column holds no button")
 	var buttons: Array[Node] = l.body.find_children("*", "BaseButton", true, false)
 	ok(buttons.size() > 20, "the Courtyard's buttons are there")

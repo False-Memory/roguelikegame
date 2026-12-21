@@ -4,21 +4,31 @@ extends Node
 ## loaded when a hero is first shown and never part of the game's download. Where they come from, as the recorded
 ## music (MusicPlayer): on the desktop a folder "heroes" beside the program, else the repository's assets/heroes
 ## (running from the project), read and built on a worker thread; in a web build heroes/<file>.glb beside the page,
-## fetched and then built on the main thread in two frames (the file read, then the scene made). A model that could
-## not be had is asked for again after a wait (RETRY_MS; a missing file RETRY_MISSING_MS). The showcase shows the
-## portrait until its model has come. At most KEEP models are kept (r3lobby.js r3lBrowseKeep): a textured hero holds
-## about 30 MB of textures.
+## fetched and then built on the main thread a step a frame (Job: the file read with its pictures left undecoded, the
+## scene made, its reach measured, then each picture decoded, given its mipmaps and handed to its texture), so that
+## no frame takes the whole model. A model that could not be had is asked for again after a wait (RETRY_MS; a
+## missing file RETRY_MISSING_MS). The showcase shows the portrait until its model has come. At most KEEP models
+## are kept (r3lobby.js r3lBrowseKeep): a textured hero holds about 30 MB of textures.
+##
+## Only the hero last asked for (want) is fetched or made: one download at a time, and a download for a hero no
+## longer wanted is cut off. While paused (the lobby is hidden: a fight runs) nothing is read or made on the main
+## thread; a download that lands is kept as it came and made when the lobby shows again.
 
 const RETRY_MS: int = 20000
 const RETRY_MISSING_MS: int = 300000
 const KEEP: int = 3
 ## The height every model is scaled to (r3hero-clips.js: 70 units), its feet on y = 0.
 const HEIGHT: float = 70.0
+## The moment of the clip the model is measured at (r3lobby.js r3lMeasure: the mixer moved on 0, 1/30, 1/30 s).
+const MEASURE_AT: float = 2.0 / 30.0
+## The skinned vertices sampled to measure the posed body (r3lMeasure: about 1500 a mesh).
+const SAMPLES: int = 1500
 
 signal arrived(file: String)
 
 ## A model made: its holder (feet on the ground, HEIGHT tall), its animation player and clip, and how far the posed
-## model reaches (top, bottom and the largest distance from the spin axis, weapon included; r3lobby.js r3lMeasure).
+## model reaches (top, bottom and the largest distance from the spin axis, weapon included; r3lobby.js r3lMeasure;
+## side: the farthest it reaches left or right facing the camera).
 class Model:
 	extends RefCounted
 	var file: String = ""
@@ -28,9 +38,26 @@ class Model:
 	var top: float = HEIGHT
 	var bot: float = 0.0
 	var reach: float = 0.0
+	var side: float = 0.0
 	## Milliseconds spent reading the file and making the scene (on whichever thread did it).
 	var parse_ms: float = 0.0
 	var build_ms: float = 0.0
+
+
+## A web model being made, a step a frame (poll).
+class Job:
+	extends RefCounted
+	var file: String = ""
+	var bytes: PackedByteArray = PackedByteArray()
+	var doc: GLTFDocument = null
+	var st: GLTFState = null
+	var model: Model = null
+	## The pictures left undecoded ([bytes, type] each, in the file's order) and the textures they go to.
+	var pics: Array = []
+	var textures: Array[Texture2D] = []
+	var pic: int = 0
+	var img: Image = null
+	var step: int = 0
 
 
 ## The folders searched on the desktop (first found wins), and the web's folder beside the page.
@@ -38,25 +65,31 @@ var folders: PackedStringArray = PackedStringArray()
 var web_dir: String = "heroes/"
 ## Tests: loads started do not finish while true (the portrait stays).
 var hold: bool = false
+## Set by the lobby while it is hidden (a fight runs): nothing is read or made on the main thread.
+var paused: bool = false
 ## Tests: added to the clock that times the retries.
 var ms_skew: int = 0
-## The longest main-thread time one model took when it arrived (ms), and the last model's parse and build times.
+## The longest main-thread step one model took when it arrived (ms), and the last model's parse and build times.
 var arrive_worst_ms: float = 0.0
 var last_parse_ms: float = 0.0
 var last_build_ms: float = 0.0
-## How many models arrived and how many failed (the web check reads them).
+## How many models arrived and how many failed (the web check reads them), and downloads cut off.
 var arrived_n: int = 0
 var failed_n: int = 0
+var cut_n: int = 0
 
 var _models: Dictionary = {}
 var _order: Array[String] = []
 var _failed: Dictionary = {}
-var _loading: Dictionary = {}
+## The file last asked for: the only one fetched or made.
+var _want: String = ""
+## The desktop's worker load: [file, task id, out array], or empty.
+var _loading: Array = []
 var _fetching: Dictionary = {}
-## Requests cut off by leaving the tree, freed at the next poll.
+## Requests cut off (by leaving the tree or no longer wanted), freed at the next poll.
 var _dropped: Array[HTTPRequest] = []
 var _bytes: Dictionary = {}
-var _parsed: Dictionary = {}
+var _job: Job = null
 var _clips: Dictionary = {}
 
 static var _users: int = 0
@@ -83,8 +116,8 @@ static func new_folders() -> PackedStringArray:
 	return PackedStringArray([exe, repo.simplify_path()])
 
 
-## A request leaving the tree (the figure moved between the Courtyard and the Wanderers page) is cancelled without
-## a word (HTTPRequest): it is forgotten, so that the next ask fetches the file again.
+## A request leaving the tree (the lobby going) is cancelled without a word (HTTPRequest): it is forgotten, so that
+## the next ask fetches the file again.
 func _exit_tree() -> void:
 	for file: String in _fetching.keys():
 		_dropped.append(_fetching[file] as HTTPRequest)
@@ -98,6 +131,7 @@ func _notification(what: int) -> void:
 				r.free()
 		_dropped.clear()
 		_finish_loads()
+		_drop_job()
 		for f: String in _models:
 			var m: Model = _models[f]
 			if m.root != null and m.root.get_parent() == null:
@@ -109,18 +143,20 @@ func _notification(what: int) -> void:
 			_ext = null
 
 
-## The model of file, when it has come; else null, and it is asked for (unless it is on its way or waiting out a
-## failure). clip: the animation it plays (a model without it is refused, as r3ClipRequest refuses one without
-## its clips).
+## The model of file, when it has come; else null, and it is asked for (unless it is on its way, waiting out a
+## failure, or the desktop's worker is still reading another). What was on its way for another file is let go.
+## clip: the animation it plays (a model without it is refused, as r3ClipRequest refuses one without its clips).
 func want(file: String, clip: String) -> Model:
 	if file == "":
 		return null
+	_want = file
+	_let_go_but(file)
 	if _models.has(file):
 		_order.erase(file)
 		_order.append(file)
 		return _models[file]
 	_clips[file] = clip
-	if busy(file) or not may_try(file):
+	if busy(file) or not may_try(file) or not _loading.is_empty():
 		return null
 	if OS.has_feature("web"):
 		_fetch(file)
@@ -129,14 +165,33 @@ func want(file: String, clip: String) -> Model:
 	return null
 
 
+## Cuts off the downloads, the downloaded files and the half-made model of every file but file. (The desktop's
+## worker cannot be stopped: what it reads is kept when it ends.)
+func _let_go_but(file: String) -> void:
+	for f: String in _fetching.keys():
+		if f == file:
+			continue
+		var req: HTTPRequest = _fetching[f]
+		_fetching.erase(f)
+		req.cancel_request()
+		_dropped.append(req)
+		cut_n += 1
+	for f: String in _bytes.keys():
+		if f != file:
+			_bytes.erase(f)
+	if _job != null and _job.file != file:
+		_drop_job()
+
+
 ## How many models are on their way.
 func loading() -> int:
-	return _loading.size() + _fetching.size() + _bytes.size() + _parsed.size()
+	return (1 if not _loading.is_empty() else 0) + _fetching.size() + _bytes.size() + (1 if _job != null else 0)
 
 
 ## Whether file is being read, fetched or built.
 func busy(file: String) -> bool:
-	return _loading.has(file) or _fetching.has(file) or _bytes.has(file) or _parsed.has(file)
+	return (not _loading.is_empty() and _loading[0] == file) or _fetching.has(file) or _bytes.has(file) \
+			or (_job != null and _job.file == file)
 
 
 func has(file: String) -> bool:
@@ -152,7 +207,7 @@ func _ms() -> int:
 	return Time.get_ticks_msec() + ms_skew
 
 
-## Lets go of the models shown longest ago, keeping at most KEEP and never the one on show (r3lobby.js r3lTrim).
+## Lets go of the models shown longest ago, keeping at most keep and never the one on show (r3lobby.js r3lTrim).
 func trim(showing: String, keep: int = KEEP) -> void:
 	var i: int = 0
 	while _order.size() > keep and i < _order.size():
@@ -173,51 +228,96 @@ func _process(_delta: float) -> void:
 	poll()
 
 
-## Each frame: the desktop's finished loads, or (web) the next step of a fetched file.
+## Each frame: the desktop's finished load, or the next step of the model the web is making.
 func poll() -> void:
 	for r: HTTPRequest in _dropped:
 		r.queue_free()
 	_dropped.clear()
-	if hold:
+	if hold or paused:
 		return
-	for file: String in _loading.keys():
-		var a: Array = _loading[file]
-		var id: int = a[0]
-		if not WorkerThreadPool.is_task_completed(id):
-			continue
-		WorkerThreadPool.wait_for_task_completion(id)
-		_loading.erase(file)
-		var out: Array = a[1]
+	if not _loading.is_empty() and WorkerThreadPool.is_task_completed(_loading[1] as int):
+		var a: Array = _loading
+		_loading = []
+		WorkerThreadPool.wait_for_task_completion(a[1] as int)
+		var out: Array = a[2]
 		var t0: int = Time.get_ticks_usec()
-		_take(file, out[0] as Model if not out.is_empty() else null, RETRY_MISSING_MS)
+		_take(a[0] as String, out[0] as Model if not out.is_empty() else null, RETRY_MISSING_MS)
 		arrive_worst_ms = maxf(arrive_worst_ms, (Time.get_ticks_usec() - t0) / 1000.0)
-	# The web: one step a frame (the file read, then the scene made), so neither waits for the other.
-	if not _parsed.is_empty():
-		var file: String = _parsed.keys()[0]
-		var p: Array = _parsed[file]
-		_parsed.erase(file)
+	if _job == null and _bytes.has(_want):
+		_job = Job.new()
+		_job.file = _want
+		_job.bytes = _bytes[_want]
+		_bytes.erase(_want)
+	if _job != null:
 		var t1: int = Time.get_ticks_usec()
-		var m: Model = make(p[0] as GLTFDocument, p[1] as GLTFState, str(_clips.get(file, "")))
-		var ms: float = (Time.get_ticks_usec() - t1) / 1000.0
-		if m != null:
-			m.parse_ms = p[2] as float
-			m.build_ms = ms
-		_take(file, m, RETRY_MS)
-		arrive_worst_ms = maxf(arrive_worst_ms, ms)
-	elif not _bytes.is_empty():
-		var file: String = _bytes.keys()[0]
-		var body: PackedByteArray = _bytes[file]
-		_bytes.erase(file)
-		var t2: int = Time.get_ticks_usec()
-		var doc: GLTFDocument = GLTFDocument.new()
-		var st: GLTFState = GLTFState.new()
-		var ok: bool = doc.append_from_buffer(body, "", st) == OK
-		var ms: float = (Time.get_ticks_usec() - t2) / 1000.0
-		arrive_worst_ms = maxf(arrive_worst_ms, ms)
-		if ok:
-			_parsed[file] = [doc, st, ms]
-		else:
-			_take(file, null, RETRY_MS)
+		_job_step(_job)
+		arrive_worst_ms = maxf(arrive_worst_ms, (Time.get_ticks_usec() - t1) / 1000.0)
+
+
+## One step of making job's model (the web): the file read (its pictures kept undecoded), the scene made, its reach
+## measured, then for each picture: decoded, its mipmaps, handed to its texture. Taken when the last is done.
+func _job_step(job: Job) -> void:
+	var t0: int = Time.get_ticks_usec()
+	match job.step:
+		0:
+			job.doc = GLTFDocument.new()
+			job.st = GLTFState.new()
+			job.st.set_additional_data(Pictures.LATER, job.pics)
+			var ok: bool = job.doc.append_from_buffer(job.bytes, "", job.st) == OK
+			job.bytes = PackedByteArray()
+			job.textures = job.st.get_images()
+			if not ok or job.pics.size() != job.textures.size():
+				_fail_job(job)
+				return
+			job.step = 1
+			job.model = Model.new()
+			job.model.parse_ms = (Time.get_ticks_usec() - t0) / 1000.0
+		1:
+			var parse_ms: float = job.model.parse_ms
+			job.model = build(job.doc, job.st, str(_clips.get(job.file, "")))
+			if job.model == null:
+				_fail_job(job)
+				return
+			job.model.parse_ms = parse_ms
+			job.model.build_ms = (Time.get_ticks_usec() - t0) / 1000.0
+			job.step = 2
+		2:
+			measure(job.model, job.st)
+			job.model.build_ms += (Time.get_ticks_usec() - t0) / 1000.0
+			job.step = 3
+		3:
+			if job.pic >= job.pics.size():
+				var m: Model = job.model
+				job.model = null
+				_job = null
+				_take(job.file, m, RETRY_MS)
+				return
+			var p: Array = job.pics[job.pic]
+			job.img = Pictures.decode(p[0] as PackedByteArray, str(p[1]))
+			job.step = 4
+		4:
+			if job.img != null:
+				job.img.generate_mipmaps()
+			job.step = 5
+		5:
+			var tx: ImageTexture = job.textures[job.pic] as ImageTexture
+			if job.img != null and tx != null:
+				tx.set_image(job.img)
+			job.img = null
+			job.pics[job.pic] = []
+			job.pic += 1
+			job.step = 3
+
+
+func _fail_job(job: Job) -> void:
+	_drop_job()
+	_take(job.file, null, RETRY_MS)
+
+
+func _drop_job() -> void:
+	if _job != null and _job.model != null and _job.model.root != null and _job.model.root.get_parent() == null:
+		_job.model.root.free()
+	_job = null
 
 
 func _take(file: String, m: Model, wait_ms: int) -> void:
@@ -236,26 +336,24 @@ func _take(file: String, m: Model, wait_ms: int) -> void:
 	arrived.emit(file)
 
 
-## The desktop: read and built on a worker thread.
+## The desktop: read and built on a worker thread, one file at a time.
 func _load(file: String) -> void:
 	var out: Array = []
 	var dirs: PackedStringArray = folders
 	var clip: String = str(_clips.get(file, ""))
 	var id: int = WorkerThreadPool.add_task(func() -> void: out.append(read_file(dirs, file, clip)))
-	_loading[file] = [id, out]
+	_loading = [file, id, out]
 
 
-## Waits for the loads still running (the loader is going away), and frees what they made.
+## Waits for the load still running (the loader is going away), and frees what it made.
 func _finish_loads() -> void:
-	for file: String in _loading.keys():
-		var a: Array = _loading[file]
-		WorkerThreadPool.wait_for_task_completion(a[0] as int)
-		var out: Array = a[1]
+	if not _loading.is_empty():
+		WorkerThreadPool.wait_for_task_completion(_loading[1] as int)
+		var out: Array = _loading[2]
 		var m: Model = out[0] as Model if not out.is_empty() else null
 		if m != null and m.root != null:
 			m.root.free()
-	_loading.clear()
-	_parsed.clear()
+	_loading = []
 	_bytes.clear()
 
 
@@ -290,10 +388,13 @@ func _fetch(file: String) -> void:
 	add_child(req)
 	_fetching[file] = req
 	req.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		if _fetching.get(file, null) != req:
+			return
 		_fetching.erase(file)
 		req.queue_free()
 		if result == HTTPRequest.RESULT_SUCCESS and code == 200 and not body.is_empty():
-			_bytes[file] = body
+			if file == _want:
+				_bytes[file] = body
 		else:
 			_take(file, null, RETRY_MISSING_MS if code == 404 else RETRY_MS))
 	if req.request(page_dir() + web_dir + file) != OK:
@@ -313,10 +414,18 @@ static func page_dir() -> String:
 
 # ---------------------------------------------------------------- making a model
 
-## The scene of a read file, made ready to stand on the turntable: its clip looping, its materials the showcase's
-## (HeroModels.lit), scaled to HEIGHT with its feet on y = 0 (r3hero-clips.js r3ClipModel), and its posed reach
-## measured. Null (and nothing kept) when the file has no animation player or lacks the clip.
+## The scene of a read file, made ready to stand on the turntable and measured (build, then measure). Null (and
+## nothing kept) when the file has no animation player or lacks the clip.
 static func make(doc: GLTFDocument, st: GLTFState, clip: String) -> Model:
+	var m: Model = build(doc, st, clip)
+	if m != null:
+		measure(m, st)
+	return m
+
+
+## The scene of a read file: its clip looping, its materials the showcase's (HeroModels.lit), scaled to HEIGHT with
+## its feet on y = 0 (r3hero-clips.js r3ClipModel: by its resting box).
+static func build(doc: GLTFDocument, st: GLTFState, clip: String) -> Model:
 	var scene: Node3D = doc.generate_scene(st) as Node3D
 	if scene == null:
 		return null
@@ -327,7 +436,6 @@ static func make(doc: GLTFDocument, st: GLTFState, clip: String) -> Model:
 	player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	var white: ImageTexture = _plain(Color.WHITE)
 	var flat: ImageTexture = _plain(Color(0.5, 0.5, 1.0))
-
 	var lo: Vector3 = Vector3.INF
 	var hi: Vector3 = -Vector3.INF
 	for n: Node in scene.find_children("*", "MeshInstance3D", true, false):
@@ -353,38 +461,92 @@ static func make(doc: GLTFDocument, st: GLTFState, clip: String) -> Model:
 	m.root = holder
 	m.player = player
 	m.clip = clip
-	# The posed reach, a moment into the clip (r3lMeasure poses it about 0.07 s in): the bones and every rigid part
-	# (the weapon) in holder units; the rest box gives the head and the robe.
-	player.play(clip)
-	player.seek(0.07, true)
-	var top: float = hi.y
-	var bot: float = lo.y
-	var reach: float = maxf(Vector2(lo.x, lo.z).length(), Vector2(hi.x, hi.z).length()) * 0.75
-	for n: Node in scene.find_children("*", "Skeleton3D", true, false):
-		var sk: Skeleton3D = n
-		var to: Transform3D = _rel(sk, scene)
-		for b: int in sk.get_bone_count():
-			var p: Vector3 = to * sk.get_bone_global_pose(b).origin
-			top = maxf(top, p.y)
-			bot = minf(bot, p.y)
-			reach = maxf(reach, Vector2(p.x, p.z).length())
+	return m
+
+
+## How far m's posed model reaches (r3lobby.js r3lMeasure), a moment into its clip: a sample of each skinned mesh's
+## vertices with their bones applied (read from the file's meshes in st), and the corners of each rigid part (the
+## weapon) where its pose puts them. The model is then set down so its posed feet touch the ground (r3lModel: when
+## they are more than 1.5 units off). side: the farthest a point lies left or right of the axis seen from the front
+## (lobby_scene.json kinds: front, the turn the figure faces the camera at).
+static func measure(m: Model, st: GLTFState, front: float = 0.5) -> void:
+	var holder: Node3D = m.root
+	var scene: Node3D = holder.get_child(0) as Node3D
+	m.player.play(m.clip)
+	m.player.seek(MEASURE_AT, true)
+	var top: float = -INF
+	var bot: float = INF
+	var reach: float = 0.0
+	var side: float = 0.0
+	var ca: float = cos(front)
+	var sa: float = sin(front)
+	# Each drawn mesh's arrays as the file has them (the scene's mesh is made from, and kept by, its ImporterMesh).
+	var source: Dictionary = {}
+	for gm: GLTFMesh in st.get_meshes():
+		if gm.mesh != null:
+			source[gm.mesh.get_mesh()] = gm.mesh
+	var pts: PackedVector3Array = PackedVector3Array()
 	for n: Node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = n
-		if mi.skin != null:
+		var sk: Skeleton3D = mi.get_node_or_null(mi.skeleton) as Skeleton3D if mi.skin != null else null
+		if sk == null:
+			# A rigid part: the corners of its box, posed (scaled to nothing while hidden by its clip: left out).
+			var to: Transform3D = _rel(mi, holder)
+			var box: AABB = mi.get_aabb()
+			if (to * box).size.length() < HEIGHT * 0.01:
+				continue
+			for c: int in 8:
+				pts.append(to * box.get_endpoint(c))
 			continue
-		var box: AABB = _rel(mi, scene) * mi.get_aabb()
-		if box.size.length() < tall * 0.01:
+		var skin: Skin = mi.skin
+		var mats: Array[Transform3D] = []
+		for j: int in skin.get_bind_count():
+			var bi: int = skin.get_bind_bone(j)
+			if bi < 0:
+				bi = sk.find_bone(skin.get_bind_name(j))
+			mats.append(sk.get_bone_global_pose(maxi(bi, 0)) * skin.get_bind_pose(j))
+		var sto: Transform3D = _rel(sk, holder)
+		var im: ImporterMesh = source.get(mi.mesh, null) as ImporterMesh
+		if im == null:
 			continue
-		for c: int in 8:
-			var p: Vector3 = box.get_endpoint(c)
-			top = maxf(top, p.y)
-			bot = minf(bot, p.y)
-			reach = maxf(reach, Vector2(p.x, p.z).length())
-	m.top = (top - lo.y) * k
-	m.bot = minf(0.0, (bot - lo.y) * k)
-	m.reach = reach * k
-	player.seek(0.0, true)
-	return m
+		for s: int in im.get_surface_count():
+			var arr: Array = im.get_surface_arrays(s)
+			var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			if pos.is_empty() or not (arr[Mesh.ARRAY_BONES] is PackedInt32Array) or not (arr[Mesh.ARRAY_WEIGHTS] is PackedFloat32Array):
+				continue
+			var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var per: int = floori(bones.size() / float(pos.size()))
+			var step: int = maxi(1, floori(pos.size() / float(SAMPLES)))
+			var v: int = 0
+			while v < pos.size():
+				var acc: Vector3 = Vector3.ZERO
+				for q: int in per:
+					var w: float = wts[v * per + q]
+					var b: int = bones[v * per + q]
+					if w > 0.0 and b < mats.size():
+						acc += (mats[b] * pos[v]) * w
+				pts.append(sto * acc)
+				v += step
+	for p: Vector3 in pts:
+		if not p.is_finite():
+			continue
+		top = maxf(top, p.y)
+		bot = minf(bot, p.y)
+		reach = maxf(reach, Vector2(p.x, p.z).length())
+		side = maxf(side, absf(p.x * ca + p.z * sa))
+	m.player.seek(0.0, true)
+	if not (top - bot > 10.0 and is_finite(top - bot)):
+		# Nothing to measure by: the resting box (r3lModel's fall-back).
+		m.top = HEIGHT
+		m.bot = 0.0
+		return
+	var lift: float = -bot if absf(bot) > 1.5 else 0.0
+	scene.position.y += lift
+	m.top = top + lift
+	m.bot = minf(0.0, bot + lift)
+	m.reach = reach
+	m.side = side
 
 
 ## n's transform relative to top (an ancestor), worked out without the tree (the model is built off it).
@@ -435,8 +597,8 @@ static func dress(src: BaseMaterial3D, white: Texture2D, flat: Texture2D) -> Sta
 	m.albedo_color = src.albedo_color
 	m.metallic = src.metallic if src.metallic_texture != null else 0.0
 	m.roughness = src.roughness
-	m.metallic_texture_channel = src.metallic_texture_channel
-	m.roughness_texture_channel = src.roughness_texture_channel
+	# The channels stay lit's (blue and green, where glTF keeps them; the white stand-in reads 1 in any): a material
+	# that named others would be another shader, compiled when first drawn (seconds in a web build).
 	if src.metallic_texture == null:
 		m.metallic_texture = white
 	if src.roughness_texture == null:
@@ -445,19 +607,33 @@ static func dress(src: BaseMaterial3D, white: Texture2D, flat: Texture2D) -> Sta
 
 
 ## Reads a model's pictures (JPEG or PNG) with their mipmaps: without them a 2048-pixel texture drawn at a third of
-## its size shimmers as the model turns. On the thread that reads the file, so it asks the renderer for nothing.
+## its size shimmers as the model turns. On the thread that reads the file, so it asks the renderer for nothing. A
+## read whose state holds an array under LATER (the web, Job) keeps each picture's bytes there instead, in the
+## file's order, and gives a one-pixel stand-in: the pictures are decoded afterwards, a step a frame.
 class Pictures:
 	extends GLTFDocumentExtension
 
-	func _parse_image_data(_state: GLTFState, image_data: PackedByteArray, mime_type: String, ret_image: Image) -> Error:
-		var img: Image = Image.new()
-		var err: Error = ERR_SKIP
-		if mime_type == "image/jpeg":
-			err = img.load_jpg_from_buffer(image_data)
-		elif mime_type == "image/png":
-			err = img.load_png_from_buffer(image_data)
-		if err != OK:
+	const LATER: StringName = &"sworn_pictures_later"
+
+	func _parse_image_data(state: GLTFState, image_data: PackedByteArray, mime_type: String, ret_image: Image) -> Error:
+		var later: Variant = state.get_additional_data(LATER)
+		if later is Array:
+			(later as Array).append([image_data, mime_type])
+			ret_image.copy_from(Image.create(1, 1, false, Image.FORMAT_RGB8))
+			return OK
+		var img: Image = decode(image_data, mime_type)
+		if img == null:
 			return ERR_SKIP
 		img.generate_mipmaps()
 		ret_image.copy_from(img)
 		return OK
+
+	## A JPEG or PNG picture's pixels; null when it is neither or will not read.
+	static func decode(data: PackedByteArray, mime_type: String) -> Image:
+		var img: Image = Image.new()
+		var err: Error = ERR_SKIP
+		if mime_type == "image/jpeg":
+			err = img.load_jpg_from_buffer(data)
+		elif mime_type == "image/png":
+			err = img.load_png_from_buffer(data)
+		return img if err == OK else null

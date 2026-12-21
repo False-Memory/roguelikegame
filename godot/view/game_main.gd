@@ -391,6 +391,7 @@ func warm_up() -> void:
 	if _show_warm == null:
 		_show_warm = HeroShowcase.prewarm()
 		preparing.add_child(_show_warm)
+	menu.loads_while_hidden = true
 	menu.showcase.prefetch(menu.hero)
 
 
@@ -404,6 +405,7 @@ func _end_warm_up() -> void:
 		world.end_prewarm()
 	if preparing != null:
 		preparing.visible = false
+	menu.loads_while_hidden = false
 	if _show_warm != null:
 		_show_warm.queue_free()
 		_show_warm = null

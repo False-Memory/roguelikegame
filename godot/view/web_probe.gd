@@ -224,13 +224,15 @@ func _sound_line() -> void:
 
 
 ## The lobby's figure: where it stands, whether its model is shown, which, how long the model took to read and
-## build (ms) and the longest any of that held one frame, the figure's slowest step, its turn, models had and failed.
+## build (ms) and the longest step of that one frame held, the figure's slowest step, its turn, models had and failed,
+## downloads cut off.
 func _show_state() -> String:
 	var sc: HeroShowcase = main.menu.showcase
 	var hm: HeroModels = sc.models
-	return "kind=%s live=%s hero=%d file=%s parse_ms=%.1f build_ms=%.1f arrive_worst_ms=%.1f step_worst_ms=%.2f steps=%d yaw=%.3f arrived=%d failed=%d ms=%d" % [
+	return "kind=%s live=%s hero=%d file=%s parse_ms=%.1f build_ms=%.1f arrive_worst_ms=%.1f step_worst_ms=%.2f steps=%d yaw=%.3f arrived=%d failed=%d cut=%d ms=%d" % [
 		sc.kind if sc.kind != "" else "-", sc.live(), sc.hero, sc.model.file if sc.model != null else "-", hm.last_parse_ms,
-		hm.last_build_ms, hm.arrive_worst_ms, sc.step_worst_ms, sc.steps, sc.yaw, hm.arrived_n, hm.failed_n, Time.get_ticks_msec()]
+		hm.last_build_ms, hm.arrive_worst_ms, sc.step_worst_ms, sc.steps, sc.yaw, hm.arrived_n, hm.failed_n, hm.cut_n,
+		Time.get_ticks_msec()]
 
 
 func _size() -> String:

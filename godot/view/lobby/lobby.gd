@@ -153,6 +153,9 @@ var backdrop: TextureRect
 ## The chosen hero's turning figure (HeroShowcase): drawn under the menu on the Courtyard (beside it, on the ledge)
 ## and over it on the Wanderers page (in its box); its drag is taken in over, laid on the page's area.
 var showcase: HeroShowcase
+var models: HeroModels
+## Set by the game while its warm-up runs: the hidden lobby's models may be read then (no fight is running).
+var loads_while_hidden: bool = false
 var under: Control
 var over: Control
 ## Where the figure stands: the Courtyard's figure column, or the Wanderers page's box (null on other pages).
@@ -188,7 +191,11 @@ func _init() -> void:
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	under.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(under)
-	showcase = HeroShowcase.new()
+	# The models' loader stays on the lobby: the figure moves between the pages, and a download moved with it out of
+	# the tree would be cut off.
+	models = HeroModels.new()
+	root.add_child(models)
+	showcase = HeroShowcase.new(models)
 	under.add_child(showcase)
 	var frame: VBoxContainer = VBoxContainer.new()
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -261,6 +268,8 @@ func _free_trash() -> void:
 
 func _process(delta: float) -> void:
 	_free_trash()
+	# Hidden (a fight runs): no model is read or made on the main thread.
+	models.paused = not visible and not loads_while_hidden
 	place_showcase()
 	if _fit_dialog:
 		_fit_dialog = false
@@ -992,10 +1001,16 @@ func place_showcase() -> void:
 		var h: float = maxf(60.0, (feet_y - top) / (1.0 - feet))
 		var w: float = col.size.x * (1.0 + 2.0 * reach.x)
 		var draw: Rect2 = Rect2(col.position.x + col.size.x / 2.0 - w / 2.0, top, w, h)
-		var hit: Rect2 = Rect2(col.position.x, view.position.y, col.size.x, view.size.y).intersection(view)
 		var pw: float = minf(col.size.x * 0.55, 240.0)
 		var stand: Rect2 = Rect2(col.position.x + (col.size.x - pw) / 2.0, feet_y - pw * 1.2, pw, pw * 1.2)
-		showcase.place(draw, Rect2(hit.position - view.position, hit.size), stand, density)
+		showcase.place(draw, Rect2(), stand, density)
+		# The drag is taken only where the figure (or its portrait) is drawn, within its column: a finger elsewhere in
+		# the column scrolls the page as anywhere on it.
+		var fb: Rect2 = showcase.figure_box()
+		var on: Rect2 = Rect2(draw.position + fb.position, fb.size) if fb.has_area() else stand
+		var hit: Rect2 = on.intersection(Rect2(col.position.x, view.position.y, col.size.x, view.size.y)).intersection(view)
+		showcase.grip.position = hit.position - view.position
+		showcase.grip.size = hit.size
 	elif showcase.kind == "hero" and hero_slot != null and hero_slot.is_inside_tree():
 		var box: Rect2 = hero_slot.get_global_rect()
 		var local: Rect2 = Rect2(box.position - view.position, box.size)

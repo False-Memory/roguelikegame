@@ -29,6 +29,8 @@ const MAX_DENSITY: float = 2.0
 var kind: String = ""
 var hero: int = -1
 var locked: bool = false
+## The models' loader: the lobby's, which stays put when the figure moves between the pages (a download moved out of
+## the tree is cut off), or the showcase's own.
 var models: HeroModels
 ## The figure's 3D world, drawn into sub and shown by pic.
 var sub: SubViewport
@@ -73,18 +75,22 @@ var _motes_d: Array[PackedFloat32Array] = []
 var _leaves: Array[MeshInstance3D] = []
 var _leaf_d: Array[PackedFloat32Array] = []
 var _fit_key: Array = []
+## The height the camera frames (units), set by _frame.
+var _view: float = 105.0
 
 static var _soft: Dictionary = {}
 static var _lock: Shader = null
 static var _white: ImageTexture = null
 
 
-func _init() -> void:
+func _init(loader: HeroModels = null) -> void:
 	name = "Showcase"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sd = LobbyScene.part("showcase")
-	models = HeroModels.new()
-	add_child(models)
+	models = loader
+	if models == null:
+		models = HeroModels.new()
+		add_child(models)
 	models.arrived.connect(_arrived)
 	sub = SubViewport.new()
 	sub.name = "Figure"
@@ -313,9 +319,8 @@ func show_hero(i: int, k: String, is_locked: bool) -> void:
 		dragging = false
 		_take_off()
 		hero = -1
-		# r3lobby.js r3lHide: a run keeps only the hero on show.
-		if model != null:
-			models.trim(model.file, 1)
+		# r3lobby.js r3lHide: a run keeps only the hero on show (none when its portrait was shown).
+		models.trim(model.file if model != null else "", 1 if model != null else 0)
 		model = null
 		_sync()
 		return
@@ -430,6 +435,24 @@ func place(draw: Rect2, hit: Rect2, stand: Rect2, density: float) -> void:
 		_fit_key = []
 
 
+## Where the figure is drawn, in the showcase's own coordinates: from just above its head to just below its feet,
+## and as far to each side as its posed model reaches seen from the front (its body at least); null size while no
+## model is on show. The lobby takes the Courtyard's drags only there.
+func figure_box() -> Rect2:
+	if not live() or size.y <= 0.0:
+		return Rect2()
+	_frame()
+	var feet: float = LobbyScene.num(_cfg, "feet", 0.12)
+	var px: float = size.y / maxf(1.0, _view)
+	var foot_y: float = size.y * (1.0 - feet)
+	var fd: Dictionary = LobbyScene.part("grip", _sd)
+	var pad: float = LobbyScene.num(fd, "pad", 6.0)
+	var half: float = maxf(model.side, LobbyScene.num(fd, "least_half", 22.0)) + pad
+	var head: float = foot_y - (model.top + pad) * px
+	var r: Rect2 = Rect2(size.x / 2.0 - half * px, head, half * 2.0 * px, foot_y + pad * px - head)
+	return r.intersection(Rect2(Vector2.ZERO, size))
+
+
 ## The camera framed so the posed model fits, weapon included (r3lobby.js r3lSize).
 func _frame() -> void:
 	var aspect: float = float(sub.size.x) / float(maxi(1, sub.size.y))
@@ -441,6 +464,7 @@ func _frame() -> void:
 	var feet: float = LobbyScene.num(_cfg, "feet", 0.12)
 	if model != null:
 		view = maxf(view, maxf((model.top + 3.0) * 1.06 / (1.0 - feet), maxf(-model.bot * 1.1 / feet, (model.reach * 2.0 + 8.0) * 1.06 / aspect)))
+	_view = view
 	var dist: float = view / (2.0 * tan(deg_to_rad(_camera.fov) / 2.0))
 	var pitch: float = LobbyScene.num(LobbyScene.part("camera", _sd), "pitch", 0.11)
 	var cy: float = view * (0.5 - feet)
