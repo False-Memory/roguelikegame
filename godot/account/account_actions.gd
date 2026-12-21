@@ -277,8 +277,8 @@ static func tree_buy(acc_in: Dictionary, _ctx: AccountCtx, id: String) -> Result
 	return _done(acc)
 
 
-## hall.js hallRespec (tree.js treeRespec): every point but the origin closes and its Jade comes back; refused
-## when nothing was spent, as the button is. value: the Jade returned.
+## hall.js hallRespec (tree.js treeRespec): every point but the origin closes and its Jade comes back, the prestige
+## layers' too (they close with it); refused when nothing was spent, as the button is. value: the Jade returned.
 static func tree_respec(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
 	var jade: float = MeridianChart.spent(acc_in)
 	if not AccountNum.truthy(jade):
@@ -286,7 +286,34 @@ static func tree_respec(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
 	var acc: Dictionary = acc_in.duplicate(true)
 	acc["jade"] = AccountNum.f(acc["jade"]) + jade
 	acc["tree"] = []
+	acc.erase(ChartPrestige.KEY)
 	return _done(acc, jade)
+
+
+## A point of branch bid's prestige layer under way, for its Jade: refused unless it is open (the branch's base
+## points all owned, the gate or linked to an owned point of the layer) and the Jade is there. The layer's last point
+## completes it: the next layer starts empty. value: the layers completed in the branch.
+static func prestige_buy(acc_in: Dictionary, _ctx: AccountCtx, bid: String, pid: String) -> Result:
+	if ChartPrestige.state(acc_in, bid, pid) != "open":
+		return _no(acc_in, "cannot")
+	var e: Dictionary = ChartPrestige.entry(acc_in, bid)
+	var cost: float = ChartPrestige.cost(bid, int(AccountNum.f(e["done"])) + 1, pid)
+	if AccountNum.f(acc_in.get("jade", null)) < cost:
+		return _no(acc_in, "cannot")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["jade"] = AccountNum.f(acc["jade"]) - cost
+	var done: float = AccountNum.f(e["done"])
+	var cur: Array = (e["cur"] as Array).duplicate()
+	cur.append(pid)
+	if cur.size() == ChartPrestige.points(bid).size():
+		done += 1.0
+		cur = []
+	if not acc.get(ChartPrestige.KEY, null) is Dictionary:
+		acc[ChartPrestige.KEY] = {}
+	var all: Dictionary = acc[ChartPrestige.KEY]
+	all[bid] = {"done": done, "cur": cur}
+	acc[ChartPrestige.KEY] = ChartPrestige.clean(all, acc)
+	return _done(acc, done)
 
 
 # ---- Daily bounties ----

@@ -104,6 +104,34 @@ const ODD = {
     robe: 1, sealed: 1 }, best: [78, 79, 30] } },
 }
 
+// The chart's prestige layers (godot/account/chart_prestige.gd): saves whose base branches are owned whole, with
+// layers done and points bought, and odd values (a done that is not a whole number or past the last layer, repeats,
+// unknown and unreachable points, a full layer saved as under way, a branch whose base is not all owned, Wind, which
+// has no layers, a field that is not an object, an empty one).
+const CHART = JSON.parse(fs.readFileSync(path.join(ROOT, 'godot', 'data', 'account', 'chart.json'), 'utf8'))
+const branchIds = b => CHART.nodes.filter(n => n.branch === CHART.branches.findIndex(x => x.id === b)).map(n => n.id)
+const pp = (b, ...k) => k.map(i => b + '_p' + i)
+const allP = b => pp(b, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+const FULL = ['blade', 'fortune', 'body', 'spirit', 'wind'].flatMap(branchIds)
+Object.assign(ODD, {
+  'prestige-layers': { v: 2, fame: 300000, chartRefund: 0, jade: 50, tree: FULL,
+    heroes: [{ level: 30, stars: 3 }, { level: 10, stars: 1 }],
+    prestige: { blade: { done: 2, cur: pp('blade', 1, 2, 3, 10) }, body: { done: 3, cur: pp('body', 1) },
+      fortune: { done: 6, cur: [] }, spirit: { done: 0, cur: pp('spirit', 1, 9, 2) }, sect: { done: 4, cur: pp('sect', 1) },
+      wind: { done: 2 }, bogus: { done: 1 } } },
+  'prestige-odd': { v: 2, chartRefund: 0, tree: FULL,
+    prestige: { blade: { done: 2.7, cur: ['blade_p1', 'blade_p1', 7, 'nowhere', 'body_p1', 'blade_p2', 'blade_p12'] },
+      body: { done: 1e12, cur: pp('body', 1) }, fortune: { done: -3, cur: allP('fortune') },
+      spirit: { done: '4', cur: 'spirit_p1' }, wind: 5 } },
+  'prestige-deep': { v: 2, chartRefund: 0, tree: FULL, heroes: [{ level: 50, stars: 5 }],
+    prestige: { blade: { done: 10, cur: allP('blade').slice(0, 13) }, body: { done: 10, cur: [] },
+      fortune: { done: 9, cur: pp('fortune', 1, 2, 3, 10, 11, 14) }, spirit: { done: 21, cur: [] } } },
+  'prestige-unowned': { v: 2, chartRefund: 0, tree: branchIds('blade').slice(1), prestige: { blade: { done: 3, cur: [] } } },
+  'prestige-empty': { v: 2, chartRefund: 0, tree: FULL, prestige: {} },
+  'prestige-text': { v: 2, chartRefund: 0, tree: FULL, prestige: 'all' },
+  'prestige-list': { v: 2, chartRefund: 0, tree: FULL, prestige: [{ done: 1 }] },
+})
+
 function fixtureNames() {
   return fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'order.json').map(f => f.slice(0, -5)).sort()
 }
@@ -130,7 +158,8 @@ function units(game) {
       perks:Object.keys(rankDefaults).map(k=>[k,rankPerk(k)]),
       bare:heroes.map((h,i)=>{const p=buildHero(i,['stars','talents','gear','chart']);return Object.assign({},p,{flags:set(p.flags),uniques:set(p.uniques),power:power(p)})}),
       vowsOpen:vowIds.filter(__portVowOpen),
-      ascentOpen:stages.map((s,i)=>i<rankPerk('ascentMaps'))})})()`))
+      ascentOpen:stages.map((s,i)=>i<rankPerk('ascentMaps')),
+      prestige:__pr.ids.map(b=>__pr.pts(b).map(p=>__pr.state(account,b,p.id)))})})()`))
 }
 
 // x in [-1, 1000] of the kinds the chart and the gear make (sums of two-decimal numbers), plus halves and odd ends

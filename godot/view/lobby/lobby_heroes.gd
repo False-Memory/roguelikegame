@@ -203,6 +203,9 @@ static func _stats(l: Lobby, col: VBoxContainer, i: int) -> void:
 		["Art slots", "%s · %s · %s" % [JsNum.num_text(_f(q, "weaponSlots")), JsNum.num_text(_f(q, "passiveSlots")),
 				JsNum.num_text(_f(q, "inscriptionSlots"))]],
 	]
+	# Armor (the chart's prestige layers), after Reduction, only for a hero who has some.
+	if _f(q, "armorFlat") > 0.0:
+		cells.insert(5, ["Armor", JsNum.num_text(JsNum.math_round(_f(q, "armorFlat")))])
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)

@@ -189,6 +189,45 @@ func test_vanish_when_far() -> void:
 	eq(f.kills, 0, "leaving is not a kill")
 
 
+## Armor (armor_flat, the chart's prestige layers): 0 changes nothing; otherwise a hit loses
+## armor / (armor + armor_flat_k x hit), after damage reduction, never more than armor_flat_cap; penetration takes its
+## share of the armor first, at most pen_cap.
+func test_flat_armor() -> void:
+	var plain: Fight = Fight.new(6)
+	_unarmed(plain)
+	eq(plain.heroes[0].stats.get_stat("armor_flat"), 0.0, "a hero has no Armor by default")
+	plain.hurt(plain.heroes[0], 50.0)
+	eq(plain.heroes[0].hp, 50.0, "and takes the whole hit")
+	var f: Fight = Fight.new(6, 0, 0, [["armor_flat", "=", 100.0]])
+	_unarmed(f)
+	var h: FightHero = f.heroes[0]
+	f.hurt(h, 50.0)
+	eq(h.hp, 58.0, "100 Armor against a hit of 50: 100 / (100 + 500) off, 41.7 rounds to 42")
+	var big: Fight = Fight.new(6, 0, 0, [["armor_flat", "=", 1e6]])
+	_unarmed(big)
+	big.hurt(big.heroes[0], 50.0)
+	eq(big.heroes[0].hp, 75.0, "however much Armor, at least half of a hit lands")
+	var both: Fight = Fight.new(6, 0, 0, [["armor", "=", 50.0], ["armor_flat", "=", 100.0]])
+	_unarmed(both)
+	both.hurt(both.heroes[0], 50.0)
+	eq(both.heroes[0].hp, 82.0, "damage reduction first (25), then Armor on what is left: 100 / (100 + 250) off, 17.9 rounds to 18")
+	var tiny: Fight = Fight.new(6, 0, 0, [["armor_flat", "=", 1e6]])
+	_unarmed(tiny)
+	tiny.hurt(tiny.heroes[0], 1.0)
+	eq(tiny.heroes[0].hp, 99.0, "a hit still takes at least 1")
+	eq(f.armor_cut(100.0, 100.0, 0.0), 100.0 / 1100.0, "the share of a hit of 100")
+	eq(f.armor_cut(100.0, 100.0, 0.5), 50.0 / 1050.0, "penetration 0.5 takes half the armor first")
+	eq(f.armor_cut(100.0, 100.0, 2.0), 100.0 * (1.0 - 0.8) / (100.0 * (1.0 - 0.8) + 1000.0), "penetration stops at pen_cap (0.8)")
+	eq(f.armor_cut(100.0, 100.0, -1.0), 100.0 / 1100.0, "and below 0 counts as 0")
+	eq(f.armor_cut(100.0, 0.0, 0.0), 0.0, "no armor: nothing off")
+	var a: Fight = Fight.new(9, 0, 0, _sturdy())
+	var b: Fight = Fight.new(9, 0, 0, _sturdy() + [["armor_flat", "=", 0.0]])
+	for i: int in 600:
+		a.step()
+		b.step()
+	eq([a.heroes[0].hp, a.kills, a.foes.size()], [b.heroes[0].hp, b.kills, b.foes.size()], "Armor 0 plays the fight exactly as before")
+
+
 func test_armor_and_second_life() -> void:
 	var f: Fight = Fight.new(6, 0, 0, [["armor", "=", 80.0], ["lives", "=", 1.0]])
 	_unarmed(f)

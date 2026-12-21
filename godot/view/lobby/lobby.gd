@@ -139,6 +139,8 @@ var bag_sort: String = "rarity"
 var node_id: String = ""
 ## The chart's view (LobbyChart): centre x, y in chart pixels and zoom z (0: not set, the whole chart).
 var chart_view: Vector3 = Vector3.ZERO
+## The chart's layer shown (LobbyChart): "" the base chart, else a branch id (its prestige layer under way).
+var chart_layer: String = ""
 ## The chart's window on the page now, or null.
 var chart_stage: Control
 ## The point last clicked on the chart and when (milliseconds): a second click on it soon after buys it.
@@ -1222,6 +1224,8 @@ func badges() -> Dictionary:
 		if jade >= AccountContent.num(n, "cost") and MeridianChart.state(account, str(id)) == "open":
 			out["tree"] = "•"
 			break
+	if not out.has("tree") and LobbyChart.any_prestige_buyable(account):
+		out["tree"] = "•"
 	var day: String = main.account_ctx().day if main != null else ""
 	var d: Variant = account.get("daily", null)
 	if d is Dictionary and AccountNum.same(AccountNum.at(d, "day"), day):

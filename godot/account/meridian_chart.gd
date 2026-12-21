@@ -52,19 +52,21 @@ static func state_in(own: Dictionary, id: String) -> String:
 	return "locked"
 
 
-## Jade the owned nodes cost at today's prices.
+## Jade the owned nodes cost at today's prices, and the prestige layers (ChartPrestige.spent).
 static func spent(acc: Dictionary) -> float:
 	var jade: float = 0.0
 	for id: String in owned(acc):
 		jade += AccountContent.num(node(id), "cost")
-	return jade
+	return jade + ChartPrestige.spent(acc)
 
 
-## tree.js treeTotals: the owned nodes' stats summed in owned order, rounded to two decimals after every addition.
+## tree.js treeTotals: the owned nodes' stats summed in owned order, rounded to two decimals after every addition;
+## then the prestige layers' (ChartPrestige.add_totals).
 static func totals(acc: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for id: String in owned(acc):
 		var st: Dictionary = node(id)["stats"]
 		for k: Variant in st:
 			out[k] = AccountNum.fixed2(AccountNum.or0(out.get(k, null)) + AccountNum.f(st[k]))
+	ChartPrestige.add_totals(acc, out)
 	return out

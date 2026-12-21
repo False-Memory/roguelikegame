@@ -711,6 +711,9 @@
   },
   "ascLife": {
    "name": "Revive at the first Ascent rest"
+  },
+  "armorFlat": {
+   "name": "Armor"
   }
  },
  "slots": [
@@ -3349,7 +3352,10 @@
    "speed": 0.4,
    "charge": 20,
    "offence": 16.5,
-   "toughness": 1.5
+   "toughness": 1.5,
+   "armor_flat_k": 10,
+   "armor_flat_cap": 0.5,
+   "armor_flat_hit": 20
   },
   "rolls": {
    "thresholds": [

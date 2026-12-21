@@ -275,6 +275,9 @@ static func stats(f: Fight) -> String:
 		["Wind Step", "%.1fs%s" % [s.get_stat("dash_cd"), " ×%d" % int(charges) if charges > 1.0 else ""]],
 		["Qi gain", "+" + pct(s.get_stat("xp_mul") - 1.0)],
 		["Fortune", "+" + pct(s.get_stat("luck"))]]
+	# Armor (the chart's prestige layers), after Reduction, only for a hero who has some.
+	if s.get_stat("armor_flat") > 0.0:
+		rows.insert(6, ["Armor", str(int(JsNum.math_round(s.get_stat("armor_flat"))))])
 	var out: PackedStringArray = PackedStringArray()
 	for r: Variant in rows:
 		var row: Array = r

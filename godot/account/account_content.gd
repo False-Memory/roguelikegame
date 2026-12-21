@@ -33,6 +33,8 @@ var bounty_reward: Dictionary = {}
 ## The Meridian Chart: node id -> node {id, branch, kind, name, desc, cost, stats, x, y, links}, in the game's order.
 var chart_nodes: Dictionary = {}
 var chart_branches: Array = []
+## The prestige layers (chart.json "prestige": cost, fade, words, branches; ChartPrestige reads them).
+var chart_prestige: Dictionary = {}
 ## The old chart's prices (chart_v1.json, frozen): node id -> Jade, for the save step 1->2.
 var old_chart_cost: Dictionary = {}
 ## old v1/v2 `ranks`: Array of {top, prices}
@@ -164,6 +166,7 @@ func _load_chart(path: String, old_path: String) -> void:
 	chart_branches = chart.get("branches", [])
 	for n: Dictionary in chart.get("nodes", []):
 		chart_nodes[n["id"]] = n
+	chart_prestige = AccountNum.meta_obj(chart.get("prestige", null))
 	var old: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(old_path))
 	if not old.ok or not (old.value is Dictionary):
 		errors.append("%s: %s" % [old_path, old.error])

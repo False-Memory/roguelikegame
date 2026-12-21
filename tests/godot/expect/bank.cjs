@@ -25,6 +25,15 @@ const DAYS = ['2026-12-17', '2026-1-5', '2027-2-28', '2026-12-20', '2028-2-29', 
 const PLAIN = ['empty', 'now', 'old-v1', 'old-v2', 'old-v3final', 'old-v3pre', 'old-v4pre', 'old-v5pre',
   'old-v5pre-play', 'v1-distinct', 'gold-now', 'gold-old-v1', 'gold-old-v5pre']
 const RICH = ['empty', 'now', 'old-v5pre-play', 'v1-distinct']
+// The prestige cases: whole base branches owned (every one but Sect, or those in own), Jade for a layer or two (or one Jade short of
+// the first point), and one near the last layer counted (ChartPrestige.max_layers).
+const PRESTIGE = [
+  { fixture: 'empty', jade: 1.2e6, prestige: null },
+  { fixture: 'now', jade: 6e5, prestige: { body: { done: 1, cur: ['body_p1'] } }, respecAt: 30 },
+  { fixture: 'empty', jade: 13999, prestige: null },
+  { fixture: 'old-v5pre-play', jade: 2.2e6, prestige: null, own: ['body'] },
+  { fixture: 'v1-distinct', jade: 4.4e15, prestige: { blade: { done: 21, cur: [] }, fortune: { done: 3, cur: [] } }, respecAt: 38 },
+]
 
 function mulberry(seed) {
   let s = seed >>> 0
@@ -137,6 +146,7 @@ function __act(a){
    return true}
   case 'tree_buy':return treeBuy(a[1])
   case 'tree_respec':if(!treeSpent())return false;treeRespec();return true
+  case 'prestige_buy':return __prestigeBuy(a[1],a[2])
   case 'daily':daily();return true
   case 'claim_bounty':{
    const snap=JSON.stringify(account),b=daily().list[a[1]]
@@ -163,6 +173,7 @@ function __act(a){
 function __state(){
  return {bag:account.bag.map(x=>x.id),
   open:treeNodes.filter(n=>treeState(n.id)==='open').map(n=>n.id),
+  popen:__pr.ids.flatMap(b=>__pr.pts(b).filter(p=>__pr.state(account,b,p.id)==='open').map(p=>[b,p.id])),
   list:(account.daily&&account.daily.list||[]).length}
 }
 function __digest(){
@@ -194,6 +205,11 @@ const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', '
   'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
   'vow_step', 'vow_step', 'vow_step', 'vow_clear']
+// The prestige cases' steps (the chart's prestige layers): mostly buying, now and then the base chart; the chart
+// reset (refunding the layers) only where a case asks for it (respecAt: the step).
+const PRESTIGE_KINDS = ['prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy',
+  'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy',
+  'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'tree_buy', 'bank', 'ascend']
 const VOW_IDS = ['iron', 'silk', 'thunder', 'swift', 'beggar', 'twin', 'bowl', 'rain', 'pond', 'wrath', 'incense', 'blade',
   'hunted', 'breath', 'stars', 'heart', 'robe', 'sealed', 'nowhere']
 
@@ -235,14 +251,16 @@ function runSummary(g, artIds) {
   return out
 }
 
-function makeSteps(game, g, types, artIds) {
+function makeSteps(game, g, types, artIds, kinds) {
   const st = JSON.parse(game.run('JSON.stringify(__state())'))
   const id = () => st.bag.length && g() < 0.9 ? g.of(st.bag) : g.int(60)
-  const kind = g.of(KINDS)
+  const kind = g.of(kinds || KINDS)
   switch (kind) {
     case 'ascend': case 'recruit': case 'arsenal_seen': case 'rank_settle': return [kind, g.int(8)]
     case 'enhance': case 'salvage': case 'equip': case 'lock': case 'open_item': return [kind, id()]
     case 'tree_buy': return [kind, st.open.length && g() < 0.85 ? g.of(st.open) : g.of(['root', 'nowhere', 'blade_k'])]
+    case 'prestige_buy': return st.popen.length && g() < 0.85 ? [kind, ...g.of(st.popen)]
+      : [kind, g.of(['blade', 'wind', 'sect', 'body', 'nope']), g.of(['blade_p1', 'blade_p5', 'body_p14', 'x'])]
     case 'claim_bounty': return [kind, g.int(4)]
     case 'bulk_salvage': return [kind, g.int(3)]
     case 'mark_seen': return [kind, g.of(['', 'fus:', 'awk:']) + g.of(artIds)]
@@ -262,6 +280,7 @@ function caseList() {
   PLAIN.forEach((n, k) => out.push({ name: n, fixture: n, kind: 'plain', seed: 1000 + k }))
   RICH.forEach((n, k) => out.push({ name: n + '+rich', fixture: n, kind: 'rich', seed: 2000 + k }))
   RICH.forEach((n, k) => out.push({ name: n + '+famous', fixture: n, kind: 'famous', seed: 3000 + k }))
+  PRESTIGE.forEach((p, k) => out.push({ name: p.fixture + '+prestige' + k, fixture: p.fixture, kind: 'prestige', seed: 4000 + k, p }))
   return out
 }
 
@@ -366,7 +385,16 @@ exports.prepare = dir => {
   const cases = []
   for (const c of caseList()) {
     let text = fs.readFileSync(path.join(FIX, c.fixture + '.json'), 'utf8')
-    if (c.kind !== 'plain') {
+    if (c.kind === 'prestige') {
+      game.ctx.__text = text
+      const a = JSON.parse(game.run('JSON.stringify(metaRestore(JSON.parse(__text)))'))
+      const chart = JSON.parse(fs.readFileSync(path.join(ROOT, 'godot', 'data', 'account', 'chart.json'), 'utf8'))
+      const own = (c.p.own || ['blade', 'wind', 'fortune', 'body', 'spirit']).map(id => chart.branches.findIndex(b => b.id === id))
+      a.tree = [...new Set([...a.tree, ...chart.nodes.filter(n => own.includes(n.branch)).map(n => n.id)])]
+      a.jade = c.p.jade
+      if (c.p.prestige) a.prestige = c.p.prestige
+      text = JSON.stringify(a)
+    } else if (c.kind !== 'plain') {
       game.ctx.__text = text
       const a = JSON.parse(game.run('JSON.stringify(metaRestore(JSON.parse(__text)))'))
       a.jade += 2e6; a.stones += 2e5
@@ -391,7 +419,7 @@ exports.prepare = dir => {
     const g = chooser(c.seed)
     const steps = [], rows = []
     for (let k = 0; k < STEPS; k++) {
-      const step = makeSteps(game, g, types, artIds)
+      const step = c.p && c.p.respecAt === k ? ['tree_respec'] : makeSteps(game, g, types, artIds, c.kind === 'prestige' ? PRESTIGE_KINDS : null)
       steps.push(step)
       game.ctx.__step = step
       const w0 = game.ctx.__writes

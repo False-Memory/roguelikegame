@@ -115,6 +115,113 @@ function port(ctx, run) {
     if(typeof a.legacyRank==='number'&&isFinite(a.legacyRank)){const k=__rankOf(a.fame);if(a.legacyRank>k)a.legacyRank=k}
     return a}`)
   portRanks(ctx, run)
+  portPrestige(ctx, run)
+}
+
+// The Meridian Chart's prestige layers (godot/account/chart_prestige.gd, the owner, 21 December 2026), which the
+// JavaScript game does not have: chart.json "prestige", one optional saved field "prestige" ({branch id: {done, cur}}),
+// their stats added to treeTotals, their Jade to treeSpent, closed by treeRespec, cleaned by metaRestore, bought by
+// __prestigeBuy(bid, pid) (AccountActions.prestige_buy). Keep it equal to the GDScript, step for step.
+function portPrestige(ctx, run) {
+  ctx.__prest = ctx.__chart.prestige
+  ctx.__prestBranches = ctx.__chart.branches.map(b => b.id)
+  // Armor counts as more health in the Power figure (HeroBuild.power): max / (1 - its share of a hit of armor_flat_hit).
+  ctx.__prPow = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'godot', 'data', 'account', 'account.json'), 'utf8')).rules.power
+  run(`var __pr=(function(){
+   const P=__prest,ids=P.branches.map(b=>b.id),firsts={},maxes={}
+   const br=bid=>P.branches.find(b=>b.id===bid)||null
+   const bindex=bid=>__prestBranches.indexOf(bid)
+   const pts=bid=>(br(bid)||{points:[]}).points
+   const pt=(bid,pid)=>pts(bid).find(p=>p.id===pid)||null
+   const nice=x=>{if(!Number.isFinite(x))return Infinity;let p=1;while(x/p>=100)p*=10;return Math.round(x/p)*p}
+   const topTier=bid=>pts(bid).reduce((t,p)=>Math.max(t,p.tier),0)
+   const costOf=(f,tier)=>{let x=f;for(let i=0;i<tier;i++)x*=P.cost.growth;return nice(x)}
+   function first(bid,layer){
+    if(layer<1||!br(bid))return Infinity
+    if(!firsts[bid]){const b=bindex(bid);let dear=0;for(const n of treeNodes)if(n.branch===b)dear=Math.max(dear,n.cost);firsts[bid]=[nice(P.cost.start*dear)]}
+    const list=firsts[bid]
+    while(list.length<layer)list.push(nice(P.cost.next*costOf(list[list.length-1],topTier(bid))))
+    return list[layer-1]
+   }
+   const cost=(bid,layer,pid)=>costOf(first(bid,layer),pt(bid,pid).tier)
+   const layerCost=(bid,layer)=>{let s=0;const f=first(bid,layer);for(const p of pts(bid))s+=costOf(f,p.tier);return s}
+   function maxLayers(bid){
+    if(!br(bid))return 0
+    if(!(bid in maxes)){let sum=0;for(const n of treeNodes)sum+=n.cost;let n=0
+     while(n<1000){sum+=layerCost(bid,n+1);if(!(sum<=Number.MAX_SAFE_INTEGER))break;n++}
+     maxes[bid]=n}
+    return maxes[bid]
+   }
+   const fadeAt=(v,layer)=>{let x=v;for(let i=0;i<layer-1;i++)x*=P.fade;return Math.floor(x*10)/10}
+   function pointStats(p,layer){const out=Object.assign({},p.stats);for(const [k,v] of Object.entries(metaObj(p.fade))){const f=fadeAt(v,layer);if(f>0)out[k]=f}return out}
+   const ownedOf=acc=>new Set(['root',...(Array.isArray(acc.tree)?acc.tree:[]).filter(id=>typeof id==='string'&&treeIndex.has(id))])
+   function baseDone(acc,bid,own){const b=bindex(bid);if(b<0||!br(bid))return false;const o=own||ownedOf(acc);return treeNodes.every(n=>n.branch!==b||o.has(n.id))}
+   function entry(acc,bid){const e=metaObj(metaObj(acc.prestige)[bid]);return {done:e.done?+e.done:0,cur:Array.isArray(e.cur)?e.cur:[]}}
+   function state(acc,bid,pid){
+    const p=pt(bid,pid);if(!p||!baseDone(acc,bid))return 'locked'
+    const e=entry(acc,bid);if(e.done>=maxLayers(bid))return 'locked'
+    if(e.cur.includes(pid))return 'owned'
+    if(p.tier===0)return 'open'
+    return p.links.some(o=>e.cur.includes(o))?'open':'locked'
+   }
+   const add=(out,st)=>{for(const [k,v] of Object.entries(st))out[k]=+((out[k]||0)+v).toFixed(2)}
+   function addTotals(acc,out){
+    if(!acc.prestige||typeof acc.prestige!=='object'||Array.isArray(acc.prestige))return
+    for(const bid of ids){const e=entry(acc,bid)
+     for(let l=1;l<=e.done;l++)for(const p of pts(bid))add(out,pointStats(p,l))
+     for(const pid of e.cur)add(out,pointStats(pt(bid,String(pid)),e.done+1))}
+   }
+   function spent(acc){
+    let jade=0
+    if(!acc.prestige||typeof acc.prestige!=='object'||Array.isArray(acc.prestige))return jade
+    for(const bid of ids){const e=entry(acc,bid)
+     for(let l=1;l<=e.done;l++)jade+=layerCost(bid,l)
+     for(const pid of e.cur)jade+=cost(bid,e.done+1,String(pid))}
+    return jade
+   }
+   function reachable(bid,v){
+    const known=[]
+    if(Array.isArray(v))for(const id of v)if(typeof id==='string'&&!known.includes(id)&&pt(bid,id))known.push(id)
+    const reach=new Set(),todo=[]
+    for(const id of known)if(pt(bid,id).tier===0){reach.add(id);todo.push(id)}
+    while(todo.length){const id=todo.pop();for(const o of pt(bid,id).links)if(known.includes(o)&&!reach.has(o)){reach.add(o);todo.push(o)}}
+    return known.filter(id=>reach.has(id))
+   }
+   function clean(v,acc){
+    if(!v||typeof v!=='object'||Array.isArray(v))return null
+    const own=ownedOf(acc),out={}
+    for(const bid of ids){
+     const e=metaObj(v[bid])
+     if(!Object.keys(e).length||!baseDone(acc,bid,own))continue
+     const top=maxLayers(bid)
+     let done=metaInt(e.done,0,0,top),cur=done<top?reachable(bid,e.cur):[]
+     if(cur.length===pts(bid).length){done+=1;cur=[]}
+     if(done>0||cur.length)out[bid]={done,cur}
+    }
+    return Object.keys(out).length?out:null
+   }
+   return {ids,pts,cost,first,layerCost,maxLayers,state,entry,addTotals,spent,clean}
+  })()
+  var __prPower=power;power=function(p){const af=p.armorFlat||0,w=__prPow;if(!(af>0))return __prPower(p)
+   return __prPower(Object.assign({},p,{max:p.max/(1-Math.min(w.armor_flat_cap,af/(af+w.armor_flat_k*w.armor_flat_hit)))}))}
+  var __prTotals=treeTotals;treeTotals=function(){const out=__prTotals();__pr.addTotals(account,out);return out}
+  var __prSpent=treeSpent;treeSpent=function(){return __prSpent()+__pr.spent(account)}
+  treeRespec=function(){const jade=treeSpent();account.jade+=jade;account.tree=[];delete account.prestige;save();return jade}
+  var __prRestore=metaRestore;metaRestore=function(raw){const a=__prRestore(raw)
+   if(Object.hasOwn(a,'prestige')){const pr=__pr.clean(a.prestige,a);if(pr==null)delete a.prestige;else a.prestige=pr}
+   return a}
+  function __prestigeBuy(bid,pid){
+   if(__pr.state(account,bid,pid)!=='open')return false
+   const e=__pr.entry(account,bid),cost=__pr.cost(bid,e.done+1,pid)
+   if(!(account.jade>=cost))return false
+   account.jade-=cost
+   let done=e.done,cur=[...e.cur,pid]
+   if(cur.length===__pr.pts(bid).length){done+=1;cur=[]}
+   if(!account.prestige||typeof account.prestige!=='object'||Array.isArray(account.prestige))account.prestige={}
+   account.prestige[bid]={done,cur}
+   account.prestige=__pr.clean(account.prestige,account)
+   save();return true
+  }`)
 }
 
 // The unlocks each rank gives (by rank index; rank number = index + 1), replacing ranks.js's perks (the owner, 20 and
@@ -228,6 +335,7 @@ const PORT_STATS = {
   runHeroXp: { name: 'Hero experience from every run', pct: true }, runLoot: { name: 'Loot chance', pct: true },
   restHeal: { name: 'Ascent rest healing', pct: true }, fallKeep: { name: 'Purse kept after an Ascent fall', pct: true },
   ascLife: { name: 'Revive at the first Ascent rest' },
+  armorFlat: { name: 'Armor' },
 }
 
 function portRanks(ctx, run) {
@@ -286,6 +394,9 @@ function portRanks(ctx, run) {
      p=__portBuild(i)
      p.sigStart+=__portWhole(__portChart.sig)
      if(__portWhole(__portChart.bell)>0)p.startWith=['bell']
+     // Armor (the chart's prestige layers), last and only when there is some (HeroBuild.build).
+     const af=(gearTotals().t.armorFlat||0)+(treeTotals().armorFlat||0)
+     if(af>0)p.armorFlat=af
     }finally{rankIndex=rank;gearTotals=gt;treeTotals=tt;h.stars=stars;heroes[i].talents=tal}
     return p
    }

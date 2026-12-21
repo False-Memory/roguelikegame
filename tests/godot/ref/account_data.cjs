@@ -79,7 +79,10 @@ const data = {
       sig_start: 1, sig_stars: 2, start_with: ['bell'], dash_min: 0.4, turtle_ward: 10 },
     power: { crit_cap: 0.75, count: 0.2, pierce: 0.05, weapon_slot: 0.25, passive_slot: 0.08, inscription_slot: 0.1,
       sig: 0.05, start_level: 0.04, start_with: 0.04, lives: 0.4, armor_cap: 60, regen: 45, ward: 300, speed: 0.4,
-      charge: 20, offence: 16.5, toughness: 1.5 },
+      charge: 20, offence: 16.5, toughness: 1.5,
+      // Armor (the chart's prestige layers, the port's own): the fight's armor_flat_k and armor_flat_cap
+      // (data/fight/rules.json) and the hit the rating counts it against.
+      armor_flat_k: 10, armor_flat_cap: 0.5, armor_flat_hit: 20 },
     // meta.js rollRarity, makeItem, randomShardHero, enhanceCost, enhance, salvageValue, claimBonus; daily's deal;
     // artArsFresh's cap. The rarity thresholds' natural logarithms are V8's (Math.log): rollRarity compares the
     // draw with threshold^(1 + luck) = exp((1 + luck) ln threshold), with no pow (godot/status/H1.md, P13).

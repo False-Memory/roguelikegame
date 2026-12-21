@@ -243,6 +243,13 @@ func restore(old_in: Dictionary) -> Dictionary:
 	if AccountNum.is_num(lr) and AccountNum.f(lr) > rank_of(AccountNum.f(a["fame"])):
 		a["legacyRank"] = rank_of(AccountNum.f(a["fame"]))
 	_clean_exts(a)
+	# The prestige layers (ChartPrestige.clean): one optional field, removed when nothing is left of it.
+	if a.has(ChartPrestige.KEY):
+		var pr: Variant = ChartPrestige.clean(a[ChartPrestige.KEY], a)
+		if pr == null:
+			a.erase(ChartPrestige.KEY)
+		else:
+			a[ChartPrestige.KEY] = pr
 	return a
 
 

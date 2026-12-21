@@ -91,10 +91,18 @@ func _units(acc: Dictionary, newer: bool) -> Dictionary:
 	var asc: Array = []
 	for i: int in c.stages.size():
 		asc.append(Ranks.ascent_open(acc, i))
+	# The state of every prestige point of the layer under way, branch by branch.
+	var prestige: Array = []
+	for bid: String in ChartPrestige.ids():
+		var row: Array = []
+		for p: Variant in ChartPrestige.points(bid):
+			row.append(ChartPrestige.state(acc, bid, str((p as Dictionary)["id"])))
+		prestige.append(row)
 	return {"rank": AccountProgress.rank_index(acc), "stages": stages, "unlocked": unlocked, "levelCap": caps,
 		"xpNeed": needs, "starCost": costs, "learned": learned, "items": items, "gear": AccountGear.totals(acc),
 		"tree": MeridianChart.totals(acc), "spent": MeridianChart.spent(acc), "states": states, "heroes": heroes,
-		"perks": perks, "bare": bare, "vowsOpen": vows_open, "ascentOpen": asc, "newer": newer}
+		"perks": perks, "bare": bare, "vowsOpen": vows_open, "ascentOpen": asc, "prestige": prestige,
+		"newer": newer}
 
 
 func _store(path: String, text: String) -> void:
