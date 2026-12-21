@@ -112,3 +112,29 @@ model comes from, and names no licence or permission for it. Its words:
 So the bodies and skins were made with Meshy, the props with Pixal, and the fan's and the guqin's surfaces from the
 project's own gear reference art; Blender was used to simplify them. The terms under which those tools' output may be
 used are not recorded in this repository and are not stated here.
+
+## The masters' models (fight)
+
+Used in: the six masters and their props in the fight, `../assets/bosses/models/*.glb` with
+`../assets/bosses/manifest.json` (`view/world/master_view.gd` reads them from beside the game; they are not packed
+into the build). `../assets/bosses/SOURCES.md` says where they come from, and names no licence or permission for
+them. Its words:
+
+> Boss bodies were generated with Pixal3D, rigged with SkinTokens, and animated with authored pose scores. Props
+> are separate Pixal3D assets.
+
+and that the bodies were rebuilt with meshoptimizer 1.3.0 and their textures projected onto new xatlas layouts.
+The terms under which those tools' output may be used are not recorded in this repository and are not stated here.
+
+## The foes' models (fight)
+
+Used in: `art/enemies/*.ef`, the ordinary foes in the fight (`view/world/foe_crowd.gd`). They are the browser
+game's `../assets/enemies/*.ef` with their normals recomputed by `../tools/fix-enemy-normals.py`. The browser
+game's files were baked by `../tools/bake-enemy-poses.py` from Pixal models (`../docs/enemy-runtime.md` lists the
+source file of each kind; those files are not in this repository). Source of the models' terms: not recorded.
+
+## The stage grounds (fight)
+
+Used in: `art/grounds/*.webp`, the ground pictures of the six stages (`data/view/stage_look.json`), copies of the
+browser game's `../assets/grounds/*.webp` ("ink-wash grounds", added by the collaborator on 19 December 2026). Who
+made them and under what terms: source not recorded.

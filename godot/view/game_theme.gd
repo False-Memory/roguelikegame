@@ -72,6 +72,11 @@ static func font(which: String) -> Font:
 		var fb: Array[Font] = f.fallbacks.duplicate()
 		fb.append(ThemeDB.fallback_font)
 		f.fallbacks = fb
+	# The Noto SC cuts draw curly quotes a full square wide (as Chinese punctuation), so "Scholar’s" showed a gap
+	# after the mark: their proportional forms (OpenType pwid) are used instead.
+	var ff: FontFile = f as FontFile
+	if ff != null and ff.opentype_feature_overrides.is_empty():
+		ff.opentype_feature_overrides = {TextServerManager.get_primary_interface().name_to_tag("pwid"): 1}
 	return f
 
 

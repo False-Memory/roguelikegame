@@ -122,6 +122,11 @@ func setup() -> void:
 	if store != null:
 		menu.set_notice(store.notice())
 	add_child(menu)
+	# The fight's hero is a copy of the model the lobby has loaded.
+	world.models = menu.models
+	# The masters' models and the rivals' hero models are read while a fight runs (the lobby's loader is paused).
+	world.masters.lobby = menu.models
+	world.masters.make_loaders()
 	menu.start_pressed.connect(func() -> void: start_fight(menu.hero, menu.stage, menu.peril))
 	hud.card_clicked.connect(choose)
 	hud.reroll_clicked.connect(reroll)
@@ -352,6 +357,7 @@ func show_menu() -> void:
 	hud.visible = false
 	hud.reset()
 	world.visible = false
+	world.leave()
 	# The warm-up runs only for a game that draws (in the tree); tests that drive the lobby by hand start it with
 	# warm_up().
 	if not _warmed and is_inside_tree():

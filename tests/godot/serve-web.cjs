@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Plays the Godot build in the browser: serves godot/build/web/ (the "Web" export preset) on this computer only.
+// Plays the Godot build in the browser: serves godot/build/web/ (the "Web checks" export preset) on this computer only.
 //   node tests/godot/serve-web.cjs            serve the build made last, at http://127.0.0.1:8060/
 //   node tests/godot/serve-web.cjs --build    make the web build first (Godot, headless), then serve it
 //   node tests/godot/serve-web.cjs --build-only   make it and stop
@@ -11,13 +11,15 @@
 // The recorded music is not in the build (it would make the download about 89 MB bigger): the game fetches a
 // track from music/<name>.mp3 beside the page when it first wants it, and this server answers that address from
 // the repository's assets/music/. The heroes' animated models (the lobby's turning figure, about 32 MB) are the same:
-// fetched from heroes/<name>.glb beside the page when first shown, answered here from assets/heroes/.
+// fetched from heroes/<name>.glb beside the page when first shown, answered here from assets/heroes/; and the
+// masters' models (about 67 MB) from bosses/models/<name>.glb, answered from assets/bosses/.
 const http = require('http'), fs = require('fs'), path = require('path'), { spawnSync } = require('child_process')
 
 const REPO = path.resolve(__dirname, '..', '..')
 const WEB = path.join(REPO, 'godot', 'build', 'web')
 const MUSIC = path.join(REPO, 'assets', 'music')
 const HEROES = path.join(REPO, 'assets', 'heroes')
+const BOSSES = path.join(REPO, 'assets', 'bosses')
 const GODOT = process.env.GODOT || 'C:/Users/Daniel Tian/godot/engine/Godot_v4.8-stable_win64_console.exe'
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
@@ -25,10 +27,11 @@ const TYPES = {
   '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary',
 }
 
-// Makes the web build with the "Web" preset (godot/export_presets.cfg). Returns '' when done, else why not.
+// Makes the web build with the "Web checks" preset (godot/export_presets.cfg): the players' "Web" preset with the
+// feature look_probe, which lets the look check's commands work (WebProbe). Returns '' when done, else why not.
 function build() {
   fs.mkdirSync(WEB, { recursive: true })
-  const r = spawnSync(GODOT, ['--headless', '--path', path.join(REPO, 'godot'), '--export-release', 'Web', 'build/web/index.html'],
+  const r = spawnSync(GODOT, ['--headless', '--path', path.join(REPO, 'godot'), '--export-release', 'Web checks', 'build/web/index.html'],
     { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 15 * 60 * 1000 })
   const out = (r.stdout || '') + (r.stderr || '')
   const bad = out.split(/\r?\n/).filter(l => /ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot/.test(l))
@@ -39,10 +42,10 @@ function build() {
   return ''
 }
 
-// Serves root on 127.0.0.1:port, /music/ from music (the recordings; '' for none) and /heroes/ from heroes (the
-// models; '' for none). Resolves to { server, base }. served counts the answers by first folder ('heroes', ...) and
+// Serves root on 127.0.0.1:port, /music/ from music (the recordings; '' for none), /heroes/ from heroes (the
+// models; '' for none) and /bosses/ from bosses (the masters' models; '' for none). Resolves to { server, base }. served counts the answers by first folder ('heroes', ...) and
 // status, for the checks.
-function start(root, port, music = MUSIC, heroes = HEROES) {
+function start(root, port, music = MUSIC, heroes = HEROES, bosses = BOSSES) {
   root = path.resolve(root)
   const server = http.createServer((req, res) => {
     let rel
@@ -52,6 +55,7 @@ function start(root, port, music = MUSIC, heroes = HEROES) {
     const count = (code, n) => { const k = top + ' ' + code; served[k] = served[k] || { n: 0, bytes: 0 }; served[k].n++; served[k].bytes += n }
     if (rel && music && rel.startsWith('/music/')) { base = path.resolve(music); rel = rel.slice('/music'.length) }
     else if (rel && heroes && rel.startsWith('/heroes/')) { base = path.resolve(heroes); rel = rel.slice('/heroes'.length) }
+    else if (rel && bosses && rel.startsWith('/bosses/')) { base = path.resolve(bosses); rel = rel.slice('/bosses'.length) }
     const file = rel && path.resolve(base, '.' + rel)
     if (!file || (file !== base && !file.startsWith(base + path.sep))) { count(404, 0); res.writeHead(404); res.end(); return }
     fs.stat(file, (err, st) => {
@@ -71,7 +75,7 @@ function start(root, port, music = MUSIC, heroes = HEROES) {
   })
 }
 
-module.exports = { build, start, WEB, REPO, GODOT, MUSIC, HEROES }
+module.exports = { build, start, WEB, REPO, GODOT, MUSIC, HEROES, BOSSES }
 
 if (require.main === module) {
   const args = process.argv.slice(2)

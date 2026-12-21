@@ -1,0 +1,187 @@
+# The fight's look: JavaScript 3D view against the Godot view
+
+What the browser game's 3D view (`src/view3d/`, on `main`) draws in a fight, what the Godot port draws today, and
+the plan. Written 21 December 2026 when the port of the fight's graphics started; the "Godot now" column is updated
+as parts land (see "Done" at the end).
+
+The rules that shape the plan: the view only reads the fight; the game must run in a browser (Godot's web export,
+the Compatibility renderer, WebGL2) at a stable 60 fps with up to 220 foes; what each foe, master and hero looks like
+is data (`godot/data/view/`); randomness for looks comes from the view's own generator.
+
+## Gap list
+
+| Part | JavaScript 3D view | Godot before this work | Plan |
+|---|---|---|---|
+| Camera | 38 degree lens, pitch 0.93, follows the hero, shake and lens punch (`r3core.js`) | Same | Keep |
+| Ground | The stage's painting (`assets/grounds/<stage>.webp`) tiled every 1024 units, darkened by a stage veil, with moss/ash/snow patches and lantern pools in its shader (`land.js`, `r3world.js`) | A two-colour check | The painting and the veil per stage, tiled in world space; patches and pools later |
+| Sky, light, fog | Per stage: sky colour, fog near/far, hemisphere light, sun colour/strength/direction, ACES tone map (`r3core.js` r3Stages, stage art 3-5); a sky dome with mountains and mist (`r3sky.js`); weather particles (`r3weather.js`) | One sky colour, one sun, flat ambient | Stage table in data: sky, fog, ambient from the hemisphere, sun colour, strength and direction, tone mapping. Sky dome and weather later |
+| Terrain solids | A modelled prop per type (lanterns, bamboo, walls, pavilions, braziers, pines...), toon shaded, one instanced draw per type (`r3terrain.js`) | Grey cylinders and brown boxes | A model per type built from a few shapes listed in data (`props.json`), one MultiMesh per type |
+| Breakables | Jars, crates, stands per stage, squash and flash on a hit, debris on a break | Coloured cylinders | Same data-built models, flash and squash on a hit |
+| Scenery off the field | Chunks of bamboo, rocks, grass, emblems around the camera (`r3world.js`) | None | Later (not part of the fight's rules) |
+| Player hero | The hero's animated GLB (`assets/heroes/`), clips Idle, Steady Run, Dash, Attacking 1-4, Running Attack 1-4, Knocked Back, Victory, Defeat; turns smoothly to its way; halo ring in its colour, blob shadow, hurt flash, ward bubble, dash afterimages (`r3heroes.js`, `r3hero-clips.js`) | A capsule with a nose | The GLB from the lobby's loader with the same clips and turning; capsule while it loads or when missing; halo, shadow, flash, ward |
+| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | Plain balls | Later |
+| Foes | 7 kinds, each a baked vertex-animation model (`assets/enemies/<kind>-hi.ef` and `-lo.ef`: 14 files) drawn as one instanced draw per kind and detail level, a toon shader with a rim light and an ink outline; run cycle blended by speed, lean, bob, roll, hit squash, frost tint, spawn rise, a topple-and-sink death with an ink splash, blob shadows, stun stars, rider dust, elite purple and gold glow; the 30 nearest of a big crowd in the detailed model (`r3foes.js`) | Coloured cylinders | The same files and the same idea: one MultiMesh per kind and detail level, a shader that reads the baked poses from a texture; the motions, tints, deaths and shadows as JS |
+| Elites, rivals | Elites recoloured purple with a gold glow; a rival is the dark hero model | A gold-tinted cylinder; rivals a cylinder | Elite recolour and glow; rival as a dark capsule first, the hero model later |
+| Masters | Six rigged GLBs with props (`assets/bosses/`, manifest), clips Idle, Running, Charge Windup, Charge, Special Windup, Special Release, Defeat driven by the master's clocks; glow and wind-up tells (`r3bosses.js`, `r3boss-clips.js`) | A tall cylinder with a ring | The body GLB and its weapon in its hand, the same clip choice from the same clocks, fetched like the heroes; the cylinder while it loads |
+| Telegraphs | Native 3D telegraphs for storms, quake, casts, events (`r3tele.js`) | Flat rings and bars | Keep, improve later |
+| Effects | Projectiles with modelled parts (`r3shots.js`), zones with shaders (`r3zones.js`), art effects with brush shaders (`r3artfx.js`, `r3artx0-4.js`), status marks (`r3status.js`), decals (`r3decals.js`), sparks and splashes (`r3fx.js`), bloom and grade (`r3post.js`), cinematic moments (`r3cine.js`) | Balls, discs, rings and flat shapes (`fight_fx.gd`, `effects.json`) | Glowing additive sprites for shots and sparks, status marks on foes, kill ink splashes; bloom where the web build holds 60 fps |
+
+## Where the models come from
+
+- Ground paintings: copied into the Godot project (`godot/art/grounds/`, 1.6 MB), so they are in every build.
+- Foes: the 14 `.ef` files are copied into `godot/art/enemies/` (1 MB) and packed into the build.
+- Heroes: fetched by the lobby's loader (`view/lobby/hero_models.gd`) from `heroes/` beside the page; the fight
+  copies the chosen hero's model from it.
+- Masters: fetched the same way from `bosses/` beside the page (about 66 MB in all, never packed). The web host
+  must copy `assets/bosses/` to `bosses/` beside the page, as it copies `assets/heroes/` to `heroes/` and
+  `assets/music/` to `music/` (all three listed in `web-host.md`). On the desktop a folder `bosses` beside the program, else the repository's
+  `assets/bosses`.
+
+
+## Done
+
+### Map (ground, light, props, grade)
+
+- Ground: each stage's painting and veil, tiled in world space, with the browser game's noise shading, dark blots,
+  worn patches and colour grade (`godot/view/world_view.gd` GROUND_SHADER, numbers in
+  `godot/data/view/stage_look.json`).
+- Light, tone and fog: done in the fight's own shaders (`godot/view/world/look_shader.gd`), not by Godot's lights.
+  Measured in the web build (pixel samples of screenshots): Godot's sun gives about a third (1/PI) of three.js's
+  legacy light, its ambient light did nothing until the sky's share was set to 0, changing the tone mapper at run
+  time had no visible effect, and an unshaded colour reaches the screen as it is (no sRGB encoding with the linear
+  tone mapper). So the ground, the props and the medallion are unshaded to Godot and compute three.js r149's
+  hemisphere and sun light on a Lambert surface, three.js's ACES curve at exposure 1.05, the sRGB encoding and the
+  fog mixed in after it. Effects (pickups, telegraphs, arts) show their data colour as it is, as in the browser
+  game, where they are not tone mapped.
+- Terrain: a model per terrain type (30 solids, 18 breakables) built from boxes, cylinders, cones, pyramids and
+  balls listed in `godot/data/view/props.json`, one MultiMesh per type; breakables flash and squash when hit.
+  A type with no model is drawn as a plain cylinder or box.
+- The medallion where the fight starts: disc, rings, trigrams and the stage's glyph (`view/world/emblem_view.gd`).
+- The picture's grade after drawing: split tone, lift, gamma, gain, contrast, saturation and a painted vignette
+  per stage (`view/world/post_grade.gd`); bloom is Godot's glow.
+- Pixel comparison with the browser game at 1280x720 (measured, region means): stage 1 ground (71, 90, 80) against
+  (75, 90, 81) in the browser game; stage 2 (82, 39, 28) against (91, 51, 37); stage 3 (54, 60, 110) against
+  (57, 67, 110). Stages 4 to 6 come out 10 to 30 brighter at the edges and the bottom: the browser game darkens
+  them more (vignette, tilt-shift, its scenery). Its camera also sits nearer by default (its zoom setting), which
+  makes the ground's tiles and the medallion look larger there.
+- Not ported (later): the scenery around the field (bamboo, rocks, grass, pines, walls by chunks of the world), the
+  glow sprites and lantern light pools, the sky dome and weather, ambience particles (leaves, embers, snow), paper
+  grain and tilt-shift, the camera's zoom setting.
+
+### The hero
+
+- The hero's animated model in the fight (`godot/view/world/hero_figure.gd`): a copy of the model the lobby has
+  loaded (`HeroModels`), so nothing is downloaded twice; the capsule stands in until it has come (the fight asks
+  the loader for nothing: the lobby shows the chosen hero, so it has normally loaded it before the fight starts).
+- Clips as `r3hero-clips.js`: Idle, Steady Run, Dash (over 0.17 s), Knocked Back (0.25 s) when hurt, the four
+  Attacking and Running Attack clips in turn when the hero's own weapon fires (over 0.65 of its wait, 0.36 to
+  0.56 s), Victory or Defeat at the end; a strike or a knock plays out before running or standing takes over.
+  The clips are set by the fight's time, so the figure stands still while a card is chosen.
+- Turning as `r3heroes.js` (rate 14, 30 in a dash), the red hurt flash, four dash afterimages in the hero's
+  colour, the ward's bubble and its pop, the motes of an awakened weapon, the blob shadow and the halo.
+- Lit by the stage's light in its own shader. Not yet: the model's normal maps and the shine of its metal parts
+  (the browser game's standard material reflects; here metal is kept at a quarter of its light), the rival's
+  dark copy of the hero, the held weapons (flying swords, meteor hammers).
+
+### The foes
+
+- The seven ordinary kinds (bandit, scout, guard, archer, rider, warden, thief) as their baked models
+  (`godot/view/world/foe_crowd.gd`, numbers in `godot/data/view/foe_look.json`): the 14 `.ef` files read once,
+  each pose picture a half-float texture the shader reads, one MultiMesh per kind and detail (detailed, plain,
+  elite), so the whole crowd is at most 21 instanced draws plus their outlines.
+- As `r3foes.js`: the stride set by how far the foe walked, blended toward the standing pose by its speed; the
+  archer's draw and loose (seen from the fight's arrow wait); the turn toward the hero (a rider along its lane, a
+  thief away), the rise out of the ground, bob, lean, sway, a stunned foe's sway and its three stars, the white
+  flash and squash when struck, the frost tint, the topple-and-sink with an ink splash (96 kept), blob shadows,
+  the elite's purple cloth and gold glow, the thief's glow, the rider's dust. The 30 nearest of more than 60 foes
+  (and every elite) get the detailed model, foes off to the side the plain one, foes far off screen none.
+- Lit like three.js's toon material: the sun in three steps, the sky and ground light, the stage's rim light.
+- One difference on purpose: in the browser game the foes are speckled with dark triangles. The baking
+  (`tools/bake-enemy-poses.py`) merges nearby vertices and averages their normals, and a merge often holds the
+  front and the back of a thin part, so about two thirds of the triangles got normals pointing opposite ways; the
+  triangles also face both ways. Lit, that looks like crumpled paper, and the dark outline (pushed out along those
+  normals) shows through the body. The Godot copies in `godot/art/enemies/` are made from
+  `assets/enemies/` by `tools/fix-enemy-normals.py` (needs numpy and scipy; it always starts from the originals,
+  so a rerun gives the same files). It marks which cells of a grid around the standing model are outside it,
+  turns each triangle to face the outside, recomputes every pose's normals from those triangles, and turns round
+  any vertex normal that still points into the body. A thin part open on both sides cannot be settled that way
+  and keeps its old facing (11 to 35% of the triangles, by model). Measured on a finer grid than the tool's own,
+  the share of vertex normals that point out went from 26-54% to 34-71% and the share that point in from 8-17%
+  to 0-3% (the rest point along a thin part, neither way). The first version of the tool (one facing per
+  connected piece) made it worse and was replaced. The models are still folded in places, so the shader keeps a
+  triangle's outward normal when it faces away, and the outline is sunk 3 world units behind the body
+  (`ink.sink` in `foe_look.json`), so it shows only around the edges.
+- The foes look lighter than the browser game's because its dark patches are gone, not because the light is
+  stronger: the light and colour maths are the browser game's, and the brightest tenth of a foe's pixels measured
+  146 to 199 (of 255) in the browser game, 210 in Godot with the original files and 171 to 205 now (screenshots
+  of the stage-1 duel, measured).
+- A kind whose file is missing is drawn as the old cylinder; an unknown kind as a bandit. The rival and the masters
+  are drawn by the masters' view (below).
+- Not ported: the archer's procedural bow and the elite's extra gear (banner, shoulder plates) that the browser
+  game adds to the baked models (`r3fBakedKit`); the shadow-casting proxies (the browser game's real shadows on
+  its high setting); the graphics-quality setting (the Godot view always draws as the browser game's high).
+- Measured in the web build (headless Edge with its GPU on this PC, `tests/godot/look-check.cjs`), the crowd test
+  (about 130 to 160 live foes and the master): frame average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the
+  view's own update 1.4 to 1.5 ms (it was 0.6 to 0.9 ms with the cylinders).
+
+### The masters and the rival
+
+- The six masters as their rigged models (`godot/view/world/master_view.gd`, numbers in
+  `godot/data/view/master_look.json`: which model each master wears, its colour, height, clip names, the props and
+  how the weapon sits in the hand). The body, its weapon and its props are fetched from `bosses/` by a second
+  model loader, only the stage's master first; an Ascent master's body when it is called.
+- Only two masters' models stay loaded (`keep_models` in `master_look.json`): the ones on the field, then the
+  latest asked for. The rest are let go, so an Ascent that calls all six never holds them all (about 414 MB once
+  built, estimated by the review). Back in the lobby every figure goes and only the last master's model stays.
+  A model already loaded is taken without asking the loader again, so it never cuts off another download.
+- As `r3bosses.js` and `r3boss-clips.js`: the clip chosen from the master's clocks (Idle, Running when it moves,
+  Charge Windup in the last 0.6 s before a lunge, Charge during it, Special Windup over the wind-up, Special Release
+  for half a second after it, Defeat when it falls), the head and hat following the head bone, Qing's orbiting
+  swords, the bell, banner and drum props, the white hit flash, the fade after Defeat. Around it: the blob shadow,
+  the aura and back glow in the master's colour, the charge rings before a lunge, the lunge streak, the burst of
+  motes at a release, stun stars.
+- The rival: the hero's own model from the lobby's loader (or fetched), tinted dark (#a96665) and with no
+  afterimages, at the rival's height, with Dash while it dashes and Idle while it aims, and its dark wisps.
+- A master whose model is missing or lacks a clip is drawn as the old tall cylinder with its ring, and so is a
+  master while its model loads (in the web probe on this PC the stage-1 master was on screen 2.6 s into the fight,
+  measured).
+- The masters' pictures are WebP. Godot's own WebP reader would decode them all in one frame (and without
+  mipmaps), and in the web build it made the body fail to load. The loader renames their type in the file it
+  has read (`HeroModels.claim_webp`), so they are decoded by the loader's own picture step, one per frame.
+- The masters' models are one-sided, and 6 to 18 % of their triangles are wound the wrong way. The browser game
+  leaves those out (small holes); Godot drew them as back faces with their normal turned round, so they showed as
+  dark triangles. The model shader keeps such a triangle's own normal for a one-sided material (`one_side`), so
+  it is lit like the cloth around it. The heroes' models are two-sided and drawn as before.
+- Not ported: the robe-floor trick in the browser game's shader (it keeps a master's robe from sinking into the
+  ground on a slope; the Godot ground is flat); the shadow-casting proxy.
+- Measured in the web build (headless Edge with its GPU on this PC, `tests/godot/look-check.cjs`): all 15 master
+  files loaded with none failed; the worst single frame of the loading was 73 to 80 ms (one 5 to 9 MB model read
+  in one frame; it happens as the fight opens or when an Ascent master is called). With the master drawn and a
+  rival beside it, the crowd test (about 145 to 160 live foes) kept frame average 16.67 ms, p99 17.1 ms, 0 frames
+  over 20 ms; the view's own update 1.7 to 1.8 ms.
+
+### The shots and the status marks
+
+- The hero's shots as the browser game's `r3shots.js` draws them (`godot/view/world/shot_view.gd`, numbers in
+  `godot/data/view/shot_look.json`): each look's blade with its ink outline, hilt, tapering trail, white core and
+  glow; a weapon's own blade (the sword's, the daggers', the shade's) as a bright edge and its wake; petals, the
+  fan's and parasol's silk and blossom, talismans with their mark, feathers, wave crests, crescents, ink dots
+  (glowing while they burn), dragons, the lobbed gourd and its shadow. Blades keep the browser game's sizes.
+- The foes' shots as `r3fx.js` r3xMissiles: an archer's arrow (shaft, head, fletching, trail, glow), a master's
+  leaves and shards.
+- The marks of a foe's statuses as `r3status.js`: flames over a burning foe (blue for wildfire), venom drops by
+  stacks, the frost disc, ring and shards of a frozen foe, a chilled foe's ring, the Assassin's Mark ticks on
+  elites and masters.
+- Six instanced draws of its own (blades, solids, ice shards, flames, trails, glows); the rest through the world's.
+- Made of plain shapes where the browser game has its own meshes with wave shaders (the silk ribbons, wave and
+  crescent crests, dragons, ink strokes, the blade's crest edge): the shape and colour match, the ripple does not.
+- Measured in the web build (`tests/godot/look-check.cjs`, the same run as above): the crowd test kept frame
+  average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the view's own update 1.6 to 2.4 ms.
+
+### Not ported (the effects)
+
+- The zones' shaders (`r3zones.js`: the brush's ink pools, fire fields and the rest are still flat discs and rings),
+  the art effects of swings and sweeps beyond the shapes in `effects.json` (`r3artfx.js`, `r3artx0-4.js`), the
+  ground decals (`r3decals.js`), the storm and hazard models (`r3fx.js` mortars, whirlpools, fissures; the
+  telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather. Hit
+  sparks and kill splashes are still `fight_fx.gd`'s small balls (the browser game's are glowing sprites).

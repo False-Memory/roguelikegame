@@ -5,10 +5,12 @@ extends Node
 ## can draw), WEBSTATE at each change of GameMain's state, WEBREADY once when the lobby takes input (after the
 ## world's warm-up), WEBSLOW for a frame over 0.25 s, and every 5 s a WEBSTAT line: frame time and the time
 ## spent in fight steps over those 5 s, and a WEBSOUND line beside it (voices started, sounds still to make, the
-## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes nothing; the
-## commands the check and the screenshot script send (window.swornProbe, _call) act as a player would: they press
-## the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run does, which banks
-## the run and writes the save. WEBSHOW once the lobby's hero figure is first drawn from its model, and on "show":
+## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes
+## nothing. Most commands the checks and the screenshot scripts send (window.swornProbe, _call) act as a player
+## would: they press the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run
+## does, which banks the run and writes the save. The look check's commands do what no player can (start a fight on
+## any stage, add foes, call a master): they work only in a build exported for the checks or a debug build (see
+## _call). WEBSHOW once the lobby's hero figure is first drawn from its model, and on "show":
 ## the model's file, its read and build times (ms, on the main thread in a web build) and the figure's slowest step.
 
 const EVERY_US: int = 5000000
@@ -66,10 +68,19 @@ func _ready() -> void:
 ## "hero:<i>" (the Courtyard's tile of hero i), "figure" (where a drag turns the lobby's hero figure); "show" prints
 ## a WEBSHOW line (see _show_state);
 ## "touch" prints a WEBTOUCH line of what touch has done (see _touch_state); "scroll" prints a WEBSCROLL line of the
-## page's height and the height it is shown in. Each prints a WEBCALL line.
+## page's height and the height it is shown in. For the look check (tests/godot/look-check.cjs), which are not a
+## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now,
+## "rival:<hero>" sends a rival copying hero <hero>, "masters" prints a WEBMASTER line (the masters' and rivals'
+## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took),
+## "volley" fires a shot of every look and puts a status on four foes. Each prints a WEBCALL line. Those that are
+## not a player's (look, crowd, master, rival, volley, lookset) work only in a build made for the checks (the
+## "Web checks" export preset, feature look_probe) or a debug build: in the players' build they do nothing.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
+	if not checks_allowed() and _for_checks(cmd):
+		print("WEBCALL %s refused: not a build for the checks" % cmd)
+		return
 	match cmd:
 		"save_page":
 			main.handle_key(KEY_9)
@@ -110,6 +121,25 @@ func _call(args: Array) -> void:
 			print("WEBTOUCH " + _touch_state())
 		"show":
 			print("WEBSHOW " + _show_state())
+		"figure":
+			# The fight's hero: its model (or "-" while the capsule stands in) and the clip it plays.
+			var fg: HeroFigure = main.world.figure
+			print("WEBFIGURE model=%s clip=%s" % [fg.file if fg.has_model() else "-", fg.active if fg.active != "" else "-"])
+		"master":
+			# For the look check (tests/godot/look-check.cjs): the stage's master arrives at the next step.
+			if main.fight != null:
+				main.fight.set_master_at(main.fight.time())
+		"masters":
+			var mv: MasterView = main.world.masters
+			var clip: String = "-"
+			for r: MasterView.Rig in mv._all_rigs():
+				if r.body != null:
+					clip = r.body.active
+			var bl: HeroModels = mv.bosses
+			print("WEBMASTER shown=%d clip=%s came=%d failed=%d loading=%d worst_ms=%.1f rivals_came=%d" % [
+					mv.shown_models, clip, bl.arrived_n if bl != null else 0, bl.failed_n if bl != null else 0,
+					bl.loading() if bl != null else 0, bl.arrive_worst_ms if bl != null else 0.0,
+					mv.heroes.arrived_n if mv.heroes != null else 0])
 		"scroll":
 			# Whether the page shown needs scrolling: its content's height against the scroll box's (view units).
 			print("WEBSCROLL page=%s content=%d view=%d" % [l.page, roundi(l.body.size.y), roundi(l.scroll.size.y)])
@@ -118,12 +148,95 @@ func _call(args: Array) -> void:
 				print("WEBWHERE %s view=%s rect=%s" % [cmd.substr(6), _size(), _where(cmd.substr(6))])
 			elif cmd.begins_with("page:"):
 				l.open_page(cmd.substr(5))
+			elif cmd.begins_with("look:"):
+				# For the look check: a fight on stage <n> (0 to 5) with the first hero, who cannot fall, on a fixed
+				# seed (the check picks the level-up cards).
+				main.extra_mods = [["max", "=", float(100000000)]]
+				main.start_fight(0, clampi(int(cmd.substr(5)), 0, 5), 0, 7)
+				main.extra_mods = []
+			elif cmd.begins_with("lookset:"):
+				# For tuning the look by eye: lookset:<what>=<number> (post, exposure, glow, zoom: the camera's distance
+				# times the number, ink: the foes' outline 0 off, sink: how far
+				# the outline is sunk behind them).
+				var kv: PackedStringArray = cmd.substr(8).split("=")
+				if kv.size() == 2:
+					var w: WorldView = main.world
+					var v: float = kv[1].to_float()
+					match kv[0]:
+						"post":
+							w.post.rect.visible = v > 0.5
+						"exposure":
+							for m: ShaderMaterial in w.look_mats:
+								m.set_shader_parameter("l_expo", v)
+						"glow":
+							w.env.glow_enabled = v > 0.5
+						"zoom":
+							w.zoom = clampf(v, 0.1, 2.0)
+						"ink":
+							for k: Variant in w.crowd.kinds:
+								var kd: FoeCrowd.Kind = w.crowd.kinds[k]
+								for i: int in kd.mats.size():
+									kd.mats[i].next_pass = kd.inks[i] if v > 0.0 else null
+									kd.inks[i].set_shader_parameter("push", 0.144 * v)
+						"sink":
+							for k: Variant in w.crowd.kinds:
+								var kd: FoeCrowd.Kind = w.crowd.kinds[k]
+								for m: ShaderMaterial in kd.inks:
+									m.set_shader_parameter("sink", v)
+			elif cmd.begins_with("rival:"):
+				# For the look check: a rival copying hero <n> beside the hero.
+				if main.fight != null:
+					var h: FightHero = main.fight.heroes[0]
+					var rv: Foe = main.fight.spawn("rival", false, NAN, false, h.x + 160.0, h.y + 40.0)
+					if rv != null:
+						rv.look = clampi(int(cmd.substr(6)), 0, 6)
+			elif cmd == "volley":
+				# For the look check: a shot of every look in the table fanned out from the hero (and a lobbed
+				# gourd), and burn, ice, venom and chill on the four nearest foes.
+				if main.fight != null:
+					var f: Fight = main.fight
+					var h: FightHero = f.heroes[0]
+					var looks: Array = ViewData.part(ViewData.read(ShotView.DATA), "shots").keys()
+					for i: int in looks.size():
+						var id: String = str(looks[i])
+						Arms.shoot(f, h, h.x, h.y, float(i) * TAU / float(looks.size()), 160.0, 2.0, 10.0, 0.0, id, 0, id)
+					ArmsCommon.lob(f, h, h.x, h.y, h.x + 220.0, h.y + 60.0, 1.5, 20.0, "gourd", "gourd")
+					var st: PackedStringArray = PackedStringArray(["burn", "ice", "venom", "chill"])
+					var n: int = 0
+					for e: Foe in f.foes:
+						if n >= st.size():
+							break
+						if e.dead or e.gone or e.boss or not Afflict.track(f, e):
+							continue
+						e.statuses.put(st[n], 4.0, 9.0 if st[n] == "venom" else 1.0)
+						n += 1
+			elif cmd.begins_with("crowd:"):
+				# For the look check: <n> foes of every ordinary kind around the hero, every tenth an elite.
+				if main.fight != null:
+					var kinds: PackedStringArray = PackedStringArray(["bandit", "scout", "guard", "archer", "rider", "warden"])
+					for i: int in clampi(int(cmd.substr(6)), 0, 400):
+						main.fight.spawn(kinds[i % kinds.size()], i % 10 == 9)
 			elif cmd.begins_with("press:"):
 				var b: Button = l.find_button(cmd.substr(6))
 				# As a click: a disabled button does nothing.
 				if b != null and not b.disabled:
 					b.pressed.emit()
 	print("WEBCALL %s dialog=%s title=%s" % [cmd, l.dialog_open(), l.dialog_title.text])
+
+
+## Whether this build may run the look check's commands: one exported for the checks, or a debug build.
+static func checks_allowed() -> bool:
+	return OS.has_feature("look_probe") or OS.is_debug_build()
+
+
+## Whether cmd is one of the look check's commands, which no player could do.
+static func _for_checks(cmd: String) -> bool:
+	if cmd == "master" or cmd == "volley":
+		return true
+	for p: String in ["look:", "crowd:", "rival:", "lookset:"]:
+		if cmd.begins_with(p):
+			return true
+	return false
 
 
 ## The fight suites' two heaviest crowd scenes, stepped in the browser with no drawing, so the web build's fight

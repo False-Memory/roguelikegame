@@ -55,7 +55,9 @@ func _counts(m: GameMain, what: String) -> void:
 	eq(m.world.shown_drops, f.drops.size(), what + ": drops drawn")
 	eq(m.world.shown_hero_shots, shots, what + ": hero shots drawn")
 	eq(m.world.shown_zones, zones, what + ": hero zones drawn")
-	ok(m.world.cyl.mm.visible_instance_count >= foes, what + ": the foes' batch holds every foe")
+	eq(m.world.shown_models + m.world.shown_plain + m.world.shown_culled, foes,
+			what + ": every foe drawn as a model or plain, or left out far off screen")
+	ok(m.world.cyl.mm.visible_instance_count >= m.world.shown_plain, what + ": the plain batch holds the plain foes")
 
 
 ## The panel shows the hand the fight dealt.
