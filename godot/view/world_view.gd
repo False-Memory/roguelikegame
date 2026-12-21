@@ -112,6 +112,8 @@ var art: ArtDraw
 var zones: ZoneDraw
 ## The warnings on the ground: storms, quakes, the masters' wind-ups, the stage events, the gust (r3tele.js).
 var tele: TeleDraw
+## The weapons circling the hero: flying swords, hammers on chains, blade rings, the fire bird, the clones (r3held.js).
+var held: HeldDraw
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -153,7 +155,7 @@ var _clock: float = 0.0
 var warming: int = 0
 ## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
 ## the foes' models, the masters' glow, the feedback's text.
-const WARM_PARTS: int = 19
+const WARM_PARTS: int = 20
 
 
 
@@ -288,6 +290,12 @@ func _init() -> void:
 		tele_table = tt
 	tele = TeleDraw.new(tele_table)
 	add_child(tele)
+	var held_table: Dictionary = {}
+	var ht: Variant = FightFx.table().get("held", {})
+	if ht is Dictionary:
+		held_table = ht
+	held = HeldDraw.new(held_table)
+	add_child(held)
 	fx = FightFx.new(self)
 	add_child(fx)
 
@@ -332,6 +340,8 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 		zones.reset()
 	if tele != null:
 		tele.reset()
+	if held != null:
+		held.reset()
 	_colors.clear()
 	_foe_cols.clear()
 	for k: String in FOE_COLORS:
@@ -470,6 +480,9 @@ func warm_frame() -> void:
 	elif part - 10 == _batches.size():
 		if tele != null:
 			tele.warm(true)
+	elif part - 11 == _batches.size():
+		if held != null:
+			held.warm(true)
 	else:
 		fx.warm(true)
 
@@ -487,6 +500,8 @@ func end_prewarm() -> void:
 		zones.warm(false)
 	if tele != null:
 		tele.warm(false)
+	if held != null:
+		held.warm(false)
 	crowd.warm(false)
 	masters.warm(false)
 	shots.warm(false)
@@ -594,6 +609,8 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_foes(f, h, fdt, real_dt)
 	_draw_attacks(f)
 	_draw_hero_side(f)
+	if held != null:
+		held.draw(h, fdt, float(f.steps) * f.dt)
 	if zones != null:
 		zones.draw(f, h, _clock, real_dt)
 	shots.draw(f, self, float(f.steps) * f.dt, PITCH)

@@ -215,7 +215,8 @@ func _call(args: Array) -> void:
 				# on the twelve nearest foes (the view's own events: the fight does not change), fx:bursts a burst of
 				# every colour, fx:<look> one art look at the hero and fx:looks:<from> twelve looks of the table from
 				# <from> on in a ring, fx:zones the ten zone looks in a ring and fx:auras the hero's three auras; fx:hazards a storm, a quake, a
-				# whirlpool and two fissures, fx:cast=<move> the master's wind-up, fx:ev=<id> an event's warning, fx:gust the wind;
+				# whirlpool and two fissures, fx:cast=<move> the master's wind-up, fx:ev=<id> an event's warning, fx:gust the wind,
+				# fx:held and fx:held2 the held weapons;
 				# fx:hold and fx:go stop and restart the effects' ageing, fx:age=<s> ages them by s seconds at once.
 				if main.fight != null:
 					_fx_show(cmd.substr(3))
@@ -349,6 +350,19 @@ func _fx_show(what: String) -> void:
 				sh.peak = 300.0
 				sh.look = looks[i]
 				f.attacks.append(sh)
+		"held", "held2":
+			# The held weapons: swords, hammers, clones, the awakened knives' ring, Iron Tempest and the bird; held2
+			# awakens the swords, hammers and clones and adds Myriad Swords and Eclipse.
+			for id: String in ["spirit", "hammer", "shade", "knives"]:
+				h.armory.weapons[id] = 5
+			h.armory.awake["knives"] = true
+			h.armory.fused["tempest"] = true
+			h.armory.fused["vermilion"] = true
+			if what == "held2":
+				for id: String in ["spirit", "hammer", "shade"]:
+					h.armory.awake[id] = true
+				h.armory.fused["myriad"] = true
+				h.armory.fused["eclipse"] = true
 		"gust":
 			f.gust_on = true
 			f.gust_t = 3.0

@@ -651,6 +651,78 @@ func test_tele_warnings() -> void:
 	m.free()
 
 
+func test_held_weapons() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var w: WorldView = m.world
+	var d: HeldDraw = w.held
+	var h: FightHero = f.heroes[0]
+	ok(d != null and d.on, "the held weapons have their own drawing")
+	h.armory.weapons.clear()
+	h.armory.fused.clear()
+	h.armory.awake.clear()
+	w.update(f, 1.0 / 60.0)
+	eq(d.shown, 0, "no held weapon draws nothing")
+	# Swords, hammers, clones and the awakened knives' ring, Iron Tempest and the Vermilion Bird.
+	for id: String in ["spirit", "hammer", "shade", "knives"]:
+		h.armory.weapons[id] = 5
+	h.armory.awake["knives"] = true
+	h.armory.fused["tempest"] = true
+	h.armory.fused["vermilion"] = true
+	for k: int in 40:
+		f.step()
+	var swords: int = mini(4, (h.ws["spirit"] as WeaponState).orbs.size())
+	var heads: int = (h.ws["hammer"] as WeaponState).orbs.size() + (h.ws["tempest"] as WeaponState).orbs.size()
+	var clones: int = (h.ws["shade"] as WeaponState).orbs.size()
+	ok(swords > 0 and heads > 0 and clones > 0, "the fight has swords, heads and clones to show")
+	var before: String = _held_state(f)
+	for k: int in 3:
+		w.update(f, 1.0 / 60.0)
+	eq(_held_state(f), before, "drawing changed nothing in the fight")
+	eq(d.sword_j.n, swords, "a jade sword for each spirit sword")
+	eq(d.sword_ink_j.n, swords, "each with its ink outline")
+	eq(d.sword_g.n, 0, "no gold ones before the awakening")
+	eq(d.ham_ball.n, heads, "a head for each hammer")
+	eq(d.hot.n, 0, "none fiery before the awakening")
+	ok(d.link.n > 0, "on chains")
+	eq(d.knife.n, 4 + 6, "the knives' ring of four and the tempest's of six")
+	eq(d.bird_body.n + d.wing_l.n + d.wing_r.n, 3, "the bird and its two wings")
+	eq(d.clone.n, clones, "a clone for each")
+	eq(d.armour.n, 0, "unarmoured before the awakening")
+	ok(d.rib.n > 0 and d.glow.n > 0 and d.shadow.n > 0, "with trails, glows and shadows")
+	# Awakened: gold swords with the sovereign's arcs, fiery hammers, armoured clones; and the unions' own.
+	for id: String in ["spirit", "hammer", "shade"]:
+		h.armory.awake[id] = true
+	h.armory.fused["myriad"] = true
+	h.armory.fused["eclipse"] = true
+	for k: int in 40:
+		f.step()
+	w.update(f, 1.0 / 60.0)
+	var myriad: int = mini(4, (h.ws["myriad"] as WeaponState).sub.orbs.size())
+	var dark: int = (h.ws["shade"] as WeaponState).orbs.size() + (h.ws["eclipse"] as WeaponState).orbs.size()
+	eq(d.sword_j.n, 0, "the jade swords turn gold")
+	eq(d.sword_g.n, mini(4, (h.ws["spirit"] as WeaponState).orbs.size()) + myriad, "with Myriad's")
+	eq(d.hot.n, (h.ws["hammer"] as WeaponState).orbs.size(), "the hammers burn")
+	eq(d.armour.n, dark, "every dark clone armoured")
+	# Off: nothing.
+	d.on = false
+	w.update(f, 1.0 / 60.0)
+	eq(d.shown, 0, "off draws nothing")
+	m.free()
+
+
+func _held_state(f: Fight) -> String:
+	var out: String = ""
+	var h: FightHero = f.heroes[0]
+	for id: Variant in h.ws:
+		var ws: WeaponState = h.ws[id]
+		out += "%s %s %s %s|" % [id, ws.spin, ws.spin2, ws.t]
+		for o: WeaponState.Orb in ws.orbs:
+			out += "%s %s %s %s %s," % [o.x, o.y, o.a, o.mode, o.flash]
+	return out + "%d %d %d" % [f.steps, f.rng.state, f.rng.draws]
+
+
 func _tele_state(f: Fight) -> String:
 	var out: String = ""
 	for a: Attack in f.attacks:

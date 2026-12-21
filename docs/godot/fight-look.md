@@ -19,7 +19,7 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 | Breakables | Jars, crates, stands per stage, squash and flash on a hit, debris on a break | Coloured cylinders | Same data-built models, flash and squash on a hit |
 | Scenery off the field | Chunks of bamboo, rocks, grass, emblems around the camera (`r3world.js`) | None | Later (not part of the fight's rules) |
 | Player hero | The hero's animated GLB (`assets/heroes/`), clips Idle, Steady Run, Dash, Attacking 1-4, Running Attack 1-4, Knocked Back, Victory, Defeat; turns smoothly to its way; halo ring in its colour, blob shadow, hurt flash, ward bubble, dash afterimages (`r3heroes.js`, `r3hero-clips.js`) | A capsule with a nose | The GLB from the lobby's loader with the same clips and turning; capsule while it loads or when missing; halo, shadow, flash, ward |
-| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | Plain balls | Later |
+| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | The browser game's own built shapes (`held_draw.gd`) | Done, except the GLB models and the awakened weapons' painted silk |
 | Foes | 7 kinds, each a baked vertex-animation model (`assets/enemies/<kind>-hi.ef` and `-lo.ef`: 14 files) drawn as one instanced draw per kind and detail level, a toon shader with a rim light and an ink outline; run cycle blended by speed, lean, bob, roll, hit squash, frost tint, spawn rise, a topple-and-sink death with an ink splash, blob shadows, stun stars, rider dust, elite purple and gold glow; the 30 nearest of a big crowd in the detailed model (`r3foes.js`) | Coloured cylinders | The same files and the same idea: one MultiMesh per kind and detail level, a shader that reads the baked poses from a texture; the motions, tints, deaths and shadows as JS |
 | Elites, rivals | Elites recoloured purple with a gold glow; a rival is the dark hero model | A gold-tinted cylinder; rivals a cylinder | Elite recolour and glow; rival as a dark capsule first, the hero model later |
 | Masters | Six rigged GLBs with props (`assets/bosses/`, manifest), clips Idle, Running, Charge Windup, Charge, Special Windup, Special Release, Defeat driven by the master's clocks; glow and wind-up tells (`r3bosses.js`, `r3boss-clips.js`) | A tall cylinder with a ring | The body GLB and its weapon in its hand, the same clip choice from the same clocks, fetched like the heroes; the cylinder while it loads |
@@ -81,7 +81,7 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   colour, the ward's bubble and its pop, the motes of an awakened weapon, the blob shadow and the halo.
 - Lit by the stage's light in its own shader. Not yet: the model's normal maps and the shine of its metal parts
   (the browser game's standard material reflects; here metal is kept at a quarter of its light), the rival's
-  dark copy of the hero, the held weapons (flying swords, meteor hammers).
+  dark copy of the hero. The held weapons: see "The weapons around the hero" below.
 
 ### The foes
 
@@ -259,8 +259,31 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   frames 16.89 ms on average (the 3D view 1.8 ms). Side by side: `tests/out/style/fx-side-hazards.png`,
   `fx-side-casts.png`, `fx-side-events.png`, `fx-side-ambush.png`, `fx-side-shells.png`.
 
+### The weapons around the hero
+
+- `view/world/held_draw.gd` draws what `r3held.js` draws, from the hero's weapon state: the flying swords (jade, or
+  gold with the sovereign's three arcs once Spirit Swords awakens, and Myriad Swords' spirit swords), the meteor
+  hammers on their chains (iron, fiery with gold bands once awakened, and Iron Tempest's pale ones), the blade rings
+  (Storm of Knives awakened with its icy arcs and glints, Iron Tempest's six with its three wind arcs), the
+  Vermilion Bird with beating wings and three tail plumes, and the shadow clones (Shadow Clone, armoured once
+  awakened, and Eclipse). Each has its ink outline, shadow, glow and trail ribbon, as in the browser game (four
+  trailed swords or hammers at most, as there).
+- The shapes are the ones the browser game builds itself (`r3mSwordGeo`, `r3mKnifeGeo`, the spiked head, the hooded
+  clone, the bird), which it shows when the weapon models cannot load. Over http the browser game shows the four
+  modelled weapons of `assets/weapons/` instead; those are not in the Godot project yet.
+- Not ported: the painted silk, fire and wind of the awakened weapons (`r3mPennant`, `r3mSquall`, `r3mComet`,
+  `r3mMantle`: the gold swords' pennants, the knives' gusts, the fiery hammers' comet tails, the dark clones' wings),
+  and the chains starting from the model's hand (they start at the hero's chest, the browser game's fallback).
+- Off (`held.on = false`), nothing is drawn, as before. The view takes no random number from the fight and writes
+  nothing to it (`test_held_weapons`). Colours and sizes: `effects.json` "held".
+- Measured in the web build: stage 6, Spirit Swords, Meteor Hammer and Shadow Clone awakened, the awakened knives,
+  Iron Tempest, Myriad Swords, the Vermilion Bird and Eclipse at once, with the fight's foes: frames 8.70 ms on
+  average (the 3D view 2.8 ms). Side by side (browser game shown with its built shapes, `?weaponModels=classic`):
+  `tests/out/style/fx-side-held.png`, `fx-side-held2.png`.
+
 ### Not ported (the effects)
 
 - The art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
   still use the generic shapes of `effects.json`), the
-  ground decals (`r3decals.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.
+  ground decals (`r3decals.js`), the awakened held weapons' painted silk and fire (`r3held.js`), the sky dome and
+  weather.

@@ -738,5 +738,31 @@
 			"cross": 0.3,
 			"cavalry": 0.25
 		}
+	},
+	"held": {
+		"about": "The weapons circling the hero (r3held.js): flying swords, hammers on chains, blade rings, the Vermilion Bird, the shadow clones. sizes: the shapes' scales (r3mSS, r3mKS, r3mCS, r3mBS) and the rings' radii before the hero's area. colors: r3mBuild's colours by name; parts: the shapes' own colours. on false: nothing drawn (before the port drew none).",
+		"on": true,
+		"sizes": {"sword": 1.25, "knife": 1.9, "clone": 1.12, "bird": 1.45, "knife_ring": 88, "tempest_ring": 80, "tempest_wind": 105, "sovereign": 72},
+		"colors": {
+			"ink": "#101c21", "jadeGlow": "#9fe7ff", "goldGlow": "#ffd98a", "jadeTassel": "#81ffe1",
+			"chain": "#9098a6", "chainHot": "#ffae52", "iron": "#3c3f45", "ironSp": "#cfd6de", "fiery": "#4a1716", "fierySp": "#ffe2a0",
+			"temp": "#5d6878", "tempTint": "#d4e6fa", "ironAura": "#9ec4ee", "tempAura": "#b2e0ff",
+			"fire1": "#ff7a2a", "fire2": "#ffb347", "steelTr": "#9fb0c4", "tempBlade": "#e3e9f2", "tempGlow": "#9fb0c4",
+			"knBlade": "#ecdfff", "knGlow": "#c7a6ff", "wind": "#c9d3e0", "birdGlow": "#ffb347", "birdTr": "#ff6a3d", "birdHot": "#ffe9a0",
+			"clInk": "#2a1d4a", "clInkD": "#120a22", "clScarf": "#b9a2ff", "clGlow": "#9d7bff", "clGlowD": "#5a32a8",
+			"clEye": "#e6dbff", "clEyeD": "#ffd36b", "ice": "#afffff", "clSteel": "#d8d2e6", "shadow": "#07191c", "goldRing": "#ffd98a"
+		},
+		"parts": {
+			"jade_edge": "#f3fdff", "jade_mid": "#aee9f7", "jade_guard": "#4f9ab0", "jade_grip": "#2c5a66",
+			"gold_edge": "#fffbe8", "gold_mid": "#ffcd5b", "gold_guard": "#e0b04a", "gold_grip": "#064e53", "gold_jewel": "#61ffd5",
+			"gold_wing": "#ffd557", "gold_wing_shade": "#bd6924", "gold_inlay": "#d79025", "gold_jewel_shade": "#00666c",
+			"knife_edge": "#ffffff", "knife_mid": "#b9bfd0", "knife_grip": "#6a6f7c", "knife_ring": "#9aa1b0",
+			"hot_ring": "#ff8b22", "hot_boss": "#ffe281", "dag_edge": "#ffffff", "dag_mid": "#b8b2cc",
+			"belt": "#9055cf", "belt_shade": "#682f83", "collar": "#a83c82", "collar_shade": "#802768", "crown": "#ffcf73",
+			"stone": "#ff807b", "stone_shade": "#ffc672", "horn": "#f5c771", "horn_shade": "#ad5a37", "plate": "#694b95",
+			"plate_shade": "#433265", "eye": "#fff5ec",
+			"bird_body": "#ffd36b", "bird_body_shade": "#ffb347", "bird_head": "#fff1c0", "bird_beak": "#fffbe8",
+			"bird_crest": "#ff6a3d", "bird_tail": "#ff4a22", "bird_wing": "#ff6a3d", "bird_wing_in": "#ffb347"
+		}
 	}
 }
