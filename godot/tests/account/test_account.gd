@@ -133,8 +133,9 @@ func test_b_newer_refused() -> void:
 	eq(cleaner.read("[1]").status, "unreadable", "a list: unreadable")
 	eq(cleaner.read("{").status, "unreadable", "broken text: unreadable")
 	eq(cleaner.read("{\"v\":0}").status, "ok", "an older save: ok")
-	eq(cleaner.read("{\"v\":1}").status, "ok", "a save of this version: ok")
-	eq(cleaner.read("{\"v\":2}").status, "newer", "a save one version on: newer")
+	eq(cleaner.read("{\"v\":1}").status, "ok", "a save of the JavaScript game's version: ok")
+	eq(cleaner.read("{\"v\":2}").status, "ok", "a save of this version: ok")
+	eq(cleaner.read("{\"v\":3}").status, "newer", "a save one version on: newer")
 
 
 ## The numbers docs/port/inventory/account.md section K measured.

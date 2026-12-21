@@ -1,8 +1,9 @@
 'use strict'
 // Writes godot/data/account/account.json from the JavaScript game's account code (src/shared/data.js, tree.js,
 // meta.js, ranks.js, vows.js, ascent.js, saves.js, loaded by account_ref.cjs): the heroes and their talents, the
-// realms, stages, stats, gear slots, rarities and uniques, the bounty types, the Meridian Chart's nodes and links, the
-// old rank refund prices, the arts the 0->1 save step keeps, the vows' points and the tier multipliers.
+// realms, stages, stats, gear slots, rarities and uniques, the bounty types, the old rank refund prices, the arts the
+// 0->1 save step keeps, the vows' points and the tier multipliers. The Meridian Chart is the port's own
+// (godot/data/account/chart.json, tools/chart/make_chart.cjs) and the save version the port's (account_ref.cjs PORT_V).
 //
 //   node tests/godot/ref/account_data.cjs [root of a JavaScript checkout] [--check]
 //
@@ -24,7 +25,8 @@ const J = code => JSON.parse(game.run('JSON.stringify(' + code + ')'))
 const TIER_TOP = 999
 const data = {
   about: 'Written by tests/godot/ref/account_data.cjs from the JavaScript game. Do not edit by hand: run it again.',
-  meta_v: J('metaV'),
+  // The port's save version: the JavaScript game's and the port's own steps (account_ref.cjs PORT_V).
+  meta_v: require('./account_ref.cjs').PORT_V,
   heroes: J(`heroes.map((h,i)=>({name:h.name,weapon:h.weapon,weapon_id:h.weaponId,color:h.color,dash:h.dash,trait:h.trait,
     base:metaHeroBase[i]||{},talents:h.talents.map(([level,name,desc,mods])=>({level,name,desc,mods})),
     signature:h.signature}))`),
@@ -39,8 +41,6 @@ const data = {
   uniques: J('uniques'),
   bounty_types: J('bountyTypes.map(b=>Object.fromEntries(Object.entries(b).filter(e=>typeof e[1]!=="function")))'),
   bounty_reward: J('bountyReward'),
-  chart: J(`({branches:treeBranches.map(b=>({id:b.id,name:b.name,glyph:b.glyph,color:b.color,blurb:b.blurb})),
-    nodes:treeNodes.map(n=>({id:n.id,branch:n.branch,kind:n.kind,name:n.name,desc:n.desc,cost:n.cost,stats:n.stats,x:n.x,y:n.y,links:n.links}))})`),
   old_ranks: J('metaOldRanks.map(([top,price])=>({top,prices:Array.from({length:top},(_,r)=>price(r))}))'),
   keep_arts: J('(()=>{const o={};metaSteps[0](o);return o.arsenal.keep})()'),
   renown_first_paid: J('rankFirstPaid'),
@@ -113,5 +113,5 @@ if (check) {
   console.log('account.json matches the JavaScript game')
 } else {
   fs.writeFileSync(out, text)
-  console.log('wrote', out, data.heroes.length, 'heroes,', data.chart.nodes.length, 'chart nodes')
+  console.log('wrote', out, data.heroes.length, 'heroes')
 }

@@ -2,10 +2,14 @@ class_name AccountContent
 extends RefCounted
 ## The account's content: data/account/account.json, written from the JavaScript game by
 ## tests/godot/ref/account_data.cjs (--check tells when they drift apart). Read through JsJson, so every number is
-## exactly the one written there; numbers in the account rules come from here, never from .gd text.
+## exactly the one written there; numbers in the account rules come from here, never from .gd text. The Meridian
+## Chart is the port's own (data/account/chart.json, written by tools/chart/make_chart.cjs), and the prices of the
+## old chart come from its frozen copy (data/account/chart_v1.json) for the save step that refunds it.
 ## Read once and shared: nothing in here changes.
 
 const FILE: String = "res://data/account/account.json"
+const CHART_FILE: String = "res://data/account/chart.json"
+const OLD_CHART_FILE: String = "res://data/account/chart_v1.json"
 
 var meta_v: float = 0.0
 var heroes: Array = []
@@ -29,6 +33,8 @@ var bounty_reward: Dictionary = {}
 ## The Meridian Chart: node id -> node {id, branch, kind, name, desc, cost, stats, x, y, links}, in the game's order.
 var chart_nodes: Dictionary = {}
 var chart_branches: Array = []
+## The old chart's prices (chart_v1.json, frozen): node id -> Jade, for the save step 1->2.
+var old_chart_cost: Dictionary = {}
 ## old v1/v2 `ranks`: Array of {top, prices}
 var old_ranks: Array = []
 var keep_arts: Array = []
@@ -73,6 +79,7 @@ static func shared() -> AccountContent:
 	if _shared == null:
 		_shared = AccountContent.new()
 		_shared._load(FILE)
+		_shared._load_chart(CHART_FILE, OLD_CHART_FILE)
 	return _shared
 
 
@@ -109,10 +116,6 @@ func _load(path: String) -> void:
 	for b: Dictionary in d.get("bounty_types", []):
 		bounty_types[b["id"]] = b
 	bounty_reward = d.get("bounty_reward", {})
-	var chart: Dictionary = d.get("chart", {})
-	chart_branches = chart.get("branches", [])
-	for n: Dictionary in chart.get("nodes", []):
-		chart_nodes[n["id"]] = n
 	old_ranks = d.get("old_ranks", [])
 	keep_arts = d.get("keep_arts", [])
 	renown_first_paid = num(d, "renown_first_paid")
@@ -141,7 +144,27 @@ func _load(path: String) -> void:
 	ranks = d.get("ranks", {})
 	for r: Dictionary in ranks.get("table", []):
 		rank_by_k[int(num(r, "k"))] = r
-	if heroes.is_empty() or realms.is_empty() or chart_nodes.is_empty() or tier_mul.is_empty() or rank_by_k.is_empty() \
+	if heroes.is_empty() or realms.is_empty() or tier_mul.is_empty() or rank_by_k.is_empty() \
 			or manual_ids.is_empty() or arsenal.is_empty() or rolls.is_empty() or bank.is_empty() \
 			or vow_rules.is_empty() or ascent_rules.is_empty():
 		errors.append(path + ": a table is missing")
+
+
+## The chart and the old chart's prices.
+func _load_chart(path: String, old_path: String) -> void:
+	var parsed: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(path))
+	if not parsed.ok or not (parsed.value is Dictionary):
+		errors.append("%s: %s" % [path, parsed.error])
+		return
+	var chart: Dictionary = parsed.value
+	chart_branches = chart.get("branches", [])
+	for n: Dictionary in chart.get("nodes", []):
+		chart_nodes[n["id"]] = n
+	var old: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(old_path))
+	if not old.ok or not (old.value is Dictionary):
+		errors.append("%s: %s" % [old_path, old.error])
+		return
+	for n: Dictionary in (old.value as Dictionary).get("nodes", []):
+		old_chart_cost[n["id"]] = num(n, "cost")
+	if chart_nodes.is_empty() or chart_branches.is_empty() or old_chart_cost.is_empty():
+		errors.append(path + ": the chart is missing")

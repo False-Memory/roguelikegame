@@ -5,6 +5,13 @@
 // and game.js's runTune. localStorage is empty, so the live account is a fresh one; Math.random is seeded.
 // Used by tests/godot/ref/account_data.cjs (the content JSON) and tests/godot/expect/account.cjs (reference outputs).
 //
+// The port's own account rules are then put in, so that the JavaScript code answers for the port's account:
+//   - the Meridian Chart is the port's (godot/data/account/chart.json, written by tools/chart/make_chart.cjs): treeNodes
+//     and treeIndex are filled with its points, so treeState, treeBuy, treeTotals, buildHero and the rest use it;
+//   - the save version is PORT_V (2), one above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
+//     then PORT_STEPS, the port's own steps. Step 1->2 refunds the Jade of every point of an old chart at the frozen
+//     old prices (godot/data/account/chart_v1.json) and empties it (SaveClean._step 1 is its GDScript twin).
+//
 //   const game = require('./account_ref.cjs').load(root)   // root: a JavaScript checkout (default: this repository)
 //   game.run('metaRestore(JSON.parse(text))')
 const vm = require('vm'), fs = require('fs'), path = require('path')
@@ -47,7 +54,35 @@ function load(rootIn) {
   if (!t) throw new Error('account_ref: runTune not found in game.js')
   vm.runInContext(t[0] + 'function runTuneReset(){for(const k in runTune)runTune[k]=1}', ctx, { filename: 'game.js (runTune)' })
   const run = code => vm.runInContext(code, ctx)
+  port(ctx, run)
   if (run("metaExts.map(x=>x.key).join()") !== 'arsenal,renown,vows,ascent,sav') throw new Error('account_ref: cleaners are ' + run("metaExts.map(x=>x.key).join()"))
   return { run, ctx, root }
 }
-module.exports = { load }
+// The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
+const PORT_V = 2
+const PORT_STEPS = `({
+ // 1->2: the Meridian Chart was redrawn (232 smaller points): every point of the old chart is refunded at its old
+ // price and the chart is emptied. A save with no points keeps its Jade and its (empty) list.
+ 1:o=>{
+  if(!Array.isArray(o.tree)||!o.tree.length)return
+  let jade=0
+  for(const id of new Set(o.tree.filter(id=>typeof id==='string')))if(Object.hasOwn(__oldCost,id))jade+=__oldCost[id]
+  o.tree=[]
+  if(jade>0){o.jade=metaInt(o.jade)+jade;o.refund=metaInt(o.refund)+jade}
+ }
+})`
+
+function port(ctx, run) {
+  const data = path.join(__dirname, '..', '..', '..', 'godot', 'data', 'account')
+  if (run('metaV') !== PORT_V - 1) throw new Error('account_ref: the JavaScript game reads save version ' + run('metaV') +
+    '; the port\'s own steps start at version ' + (PORT_V - 1) + ' and must be renumbered')
+  const old = JSON.parse(fs.readFileSync(path.join(data, 'chart_v1.json'), 'utf8'))
+  ctx.__oldCost = Object.fromEntries(old.nodes.map(n => [n.id, n.cost]))
+  ctx.__chart = JSON.parse(fs.readFileSync(path.join(data, 'chart.json'), 'utf8'))
+  run('treeNodes.length=0;treeNodes.push(...__chart.nodes);treeIndex.clear();for(const n of treeNodes)treeIndex.set(n.id,n)')
+  run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS};metaUp=function(old){const o=Object.assign({v:0},old)
+   for(let n=metaVer(o);n<__portV;n++)(n<metaV?metaSteps[n]:__portSteps[n])(o)
+   o.v=Math.max(__portV,metaVer(old));return o}`)
+}
+
+module.exports = { load, PORT_V }

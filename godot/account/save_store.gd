@@ -13,8 +13,8 @@ extends RefCounted
 ##     (notice() says so) until the player moves that file.
 ##   - A save of an older version is kept once per version as account.json.v<n> (meta.js metaKeepOld) before
 ##     anything is written; if that copy fails, nothing is written this session.
-##   - A save that still has the old "ranks" field is written back at once after its upgrade (metaLoad), so the
-##     refund is banked exactly once.
+##   - A save that still has the old "ranks" field, or points of the old Meridian Chart (save step 1->2), is written
+##     back at once after its upgrade (metaLoad), so the refund is banked exactly once.
 ##   - Each write goes to account.json.tmp first and is then renamed over account.json, so a crash mid-write
 ##     leaves the old file or the new one, never half of one.
 ##   - Each write stamps the save as saves.js savOnWrite does: a lineage id when it has none (ten base-36 digits of
@@ -104,7 +104,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 					notes.append("the version %s save could not be kept as %s: nothing is written this session"
 							% [JsNum.num_text(r.version), old_path])
 			var parsed: JsJson.Parsed = JsJson.parse(text)
-			migrated = parsed.ok and (parsed.value as Dictionary).has("ranks")
+			migrated = parsed.ok and ((parsed.value as Dictionary).has("ranks") or SaveClean.refunds_chart(parsed.value as Dictionary))
 	if migrated:
 		write(acc, ctx)
 	ctx.stored = stored

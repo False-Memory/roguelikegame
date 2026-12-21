@@ -6,6 +6,7 @@
 //                    want/<name>.units.json (whether it is newer, buildHero and power for all 7 heroes, itemStats of
 //                    the bag, gearTotals, treeTotals, treeSpent, rankIndex, stageUnlocked, isUnlocked, levelCap,
 //                    xpNeed, starCost, learned); list.json; and fixed2.json (10,000 numbers and +x.toFixed(2)).
+//                    The JavaScript game answers with the port's chart and save steps put in (account_ref.cjs).
 //   expect()         the CHECK values: counts, and the unit numbers of section K (each also checked against the
 //                    number the inventory measured, so a change in the JavaScript game shows here first).
 // Numbers in the .units.json files are written as "h:" + their 64 bits in hex, so -0 and the last bit count.
@@ -51,6 +52,17 @@ const ODD = {
       best: [1, 61, -2, 'x'], seals: { iron: 7, silk: 0.5 } },
     ascent: { best: [1, 2, 3, 4, 5, 6, 7, 8], hero: [10000], climbs: 2.2, floors: '3' },
     sav: { id: 'abc123', n: 4, at: 1797529479998, play: 61.9 }, guild: { name: 'x', 0: 1 } },
+  // The save step 1->2 (the old Meridian Chart refunded and emptied): a part-bought old chart with repeats, the root,
+  // an id the old chart never had and one that is not text; an empty list; no list; a list that is not a list; a
+  // version 2 save (its points are the new chart's: kept); a version 0 save with old ranks and old points (both
+  // refunds); Jade that is not a number.
+  'chart-v1-part': { v: 1, jade: 1000, refund: 0, tree: ['blade_t1', 'blade_t2', 'wind_t1', 'root', 'blade_t1', 'nowhere', 4, 'fortune_k'] },
+  'chart-v1-empty': { v: 1, jade: 500, refund: 0, tree: [] },
+  'chart-v1-none': { v: 1, jade: 500 },
+  'chart-v1-odd': { v: 1, jade: 7, tree: 'blade_t1' },
+  'chart-v2-new': { v: 2, jade: 5, refund: 0, tree: ['blade_t2_1', 'blade_t1', 'wind_t1_1'] },
+  'chart-v0-ranks': { ranks: [2, 1, 0, 3], tree: ['body_t1', 'body_t2', 'body_k'] },
+  'chart-v1-jade-text': { v: 1, jade: '12', tree: ['spirit_t1'] },
   'odd-sav': { v: 0, sav: { id: 'ABC', n: -1 }, arsenal: { keep: null, fresh: ['a', 'a', 3] } },
   'odd-gear': { v: 1, fame: 260000, tree: ['blade_t1', 'blade_t2', 'blade_a1', 'blade_b1', 'blade_t3', 'blade_x',
     'body_t1', 'body_t2', 'body_t3', 'body_t4', 'body_t5', 'body_k', 'wind_t1', 'spirit_t1', 'spirit_b1',
@@ -122,7 +134,7 @@ exports.prepare = dir => {
     const want = game.run('JSON.stringify(account=metaRestore(JSON.parse(__text)))')
     fs.writeFileSync(path.join(dir, 'want', n + '.json'), want)
     const u = units(game)
-    u.newer = game.run('metaVer(JSON.parse(__text))>metaV')
+    u.newer = game.run('metaVer(JSON.parse(__text))>__portV')
     fs.writeFileSync(path.join(dir, 'want', n + '.units.json'), JSON.stringify(hexed(u)))
   }
   fs.writeFileSync(path.join(dir, 'list.json'), JSON.stringify(saves.map(s => s[0])))
@@ -134,6 +146,14 @@ exports.prepare = dir => {
 exports.expect = () => {
   const game = require('../ref/account_ref.cjs').load(ROOT)
   const out = { saves: String(fixtureNames().length + Object.keys(ODD).length), fixed2: String(FIXED_N) }
+  // The port's chart and the frozen old one (godot/tests/account/test_chart.gd), counted here from the files.
+  const data = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'godot', 'data', 'account', f), 'utf8')).nodes
+  const chart = data('chart.json'), old = data('chart_v1.json')
+  const kind = k => String(chart.filter(n => n.kind === k).length)
+  Object.assign(out, { chart_points: String(chart.length), chart_cost: String(chart.reduce((s, n) => s + n.cost, 0)),
+    chart_minor: kind('minor'), chart_major: kind('major'), chart_keystones: kind('keystone'),
+    old_chart_points: String(old.length), old_chart_cost: String(old.reduce((s, n) => s + n.cost, 0)) })
+  if (out.old_chart_cost !== '99390' || out.old_chart_points !== '79') throw new Error('account: chart_v1.json was changed; it is frozen')
   const want = {}
   game.ctx.__text = fs.readFileSync(path.join(FIX, 'empty.json'), 'utf8')
   game.run('account=metaRestore(JSON.parse(__text))')
@@ -145,7 +165,9 @@ exports.expect = () => {
   game.ctx.__text = fs.readFileSync(path.join(FIX, 'now.json'), 'utf8')
   game.run('account=metaRestore(JSON.parse(__text))')
   const now = JSON.parse(game.run('JSON.stringify(buildHero(0))'))
-  want.now_dmg_mul = [now.dmgMul, 2.6105283536938093]; want.now_max = [now.max, 283]
+  // The inventory measured 2.6105283536938093 with now.json's chart points; the port's save step 1->2 refunds them,
+  // so the damage is the hero's and the gear's alone (its max health never had a chart bonus).
+  want.now_dmg_mul = [now.dmgMul, 2.4694723536938086]; want.now_max = [now.max, 283]
   const st = JSON.parse(game.run('JSON.stringify(itemStats(account.bag[0]))'))
   const k = { dmg: 22.043865883128113, pickup: 39.70300644332129, crit: 6.132603488686241, dash: 12.60909128514928 }
   if (Object.keys(st).join() !== Object.keys(k).join()) throw new Error('itemStats(now bag[0]) keys are ' + Object.keys(st))
@@ -163,6 +185,8 @@ exports.verify = dir => {
   const reasons = []
   const data = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tests', 'godot', 'ref', 'account_data.cjs'), '--check'], { encoding: 'utf8' })
   if (data.status !== 0) reasons.push('account: godot/data/account/account.json is out of date: ' + (data.stdout + data.stderr).trim())
+  const chart = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tools', 'chart', 'make_chart.cjs'), '--check'], { encoding: 'utf8' })
+  if (chart.status !== 0) reasons.push('account: godot/data/account/chart.json is out of date: ' + (chart.stdout + chart.stderr).trim())
   const list = JSON.parse(fs.readFileSync(path.join(dir, 'list.json'), 'utf8'))
   for (const n of list) {
     const got = path.join(dir, 'got', n + '.json')
