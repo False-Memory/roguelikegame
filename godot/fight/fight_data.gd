@@ -129,19 +129,27 @@ func look_of(i: int) -> int:
 
 ## Stage i's rules (0, 1, 2, ... without end; the owner, 21 December 2026). Stages 1 to 6 are stages.json's rows
 ## themselves, so their fights are exactly as before. Past the sixth a stage has its look's pace, mix, storm and
-## wind, and foe health, damage and Armor depth go on from the last row's by endless.json's step a stage.
+## wind; foe health and damage grow from the last row's by Tribulation's step times endless.json's past.over a stage,
+## and the Armor depth by past.armor.
 func stage_rules(i: int) -> StageRules:
 	if i < stages.size():
 		return stages[maxi(i, 0)]
 	var last: StageRules = stages[stages.size() - 1]
 	var look: StageRules = stages[look_of(i)]
 	var past: Dictionary = endless.get("past", {})
-	var n: float = float(i - (stages.size() - 1))
+	# Each stage past the sixth is a little harder than the stage before it at Tribulation 1 (the owner, 21 December
+	# 2026): health and damage times Tribulation's own step (rules.json peril_hp, peril_dmg) times past.over, a stage
+	# at a time (no pow: the same product on every machine); Armor depth past.armor deeper a stage.
+	var hp_step: float = rule("peril_hp") * num(past, "over")
+	var dmg_step: float = rule("peril_dmg") * num(past, "over")
 	var st: StageRules = StageRules.new()
 	st.name = stage_name(i)
-	st.hp = last.hp + num(past, "hp") * n
-	st.dmg = last.dmg + num(past, "dmg") * n
-	st.armor = last.armor + num(past, "armor") * n
+	st.hp = last.hp
+	st.dmg = last.dmg
+	for _k: int in i - (stages.size() - 1):
+		st.hp *= hp_step
+		st.dmg *= dmg_step
+	st.armor = last.armor + num(past, "armor") * float(i - (stages.size() - 1))
 	st.speed = look.speed
 	st.mix = look.mix
 	st.archer_after = look.archer_after
@@ -325,7 +333,7 @@ func _load(dir: String) -> void:
 	var en: Variant = _read("endless.json")
 	if en is Dictionary:
 		endless = en
-		for key: String in ["hp", "dmg", "armor"]:
+		for key: String in ["over", "armor"]:
 			_num(endless.get("past", {}) as Dictionary, key, "endless.json past")
 
 

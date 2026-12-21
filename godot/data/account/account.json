@@ -3444,7 +3444,8 @@
    "win_jade": 40,
    "past_from": 5,
    "fame_past": 0.1,
-   "xp_past": 0.1
+   "xp_past": 0.1,
+   "jade_past": 0.5
   },
   "vows": {
    "bonus": [

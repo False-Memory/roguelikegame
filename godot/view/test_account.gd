@@ -58,12 +58,25 @@ static func stage_info(i: int) -> String:
 		# endless.json info: the look's name, foe health and damage against the first stage's, the Jade bonus.
 		var fd: FightData = FightData.shared()
 		var st: FightData.StageRules = fd.stage_rules(i)
-		var acc_bank: Dictionary = AccountContent.shared().bank
 		return str(fd.endless.get("info", "")).replace("{look}", str((all[posmod(i, all.size())] as Dictionary).get("name", ""))) \
-				.replace("{hp}", "%.1f" % st.hp).replace("{dmg}", "%.1f" % st.dmg) \
-				.replace("{jade}", str(roundi(float(i) * AccountContent.num(acc_bank, "jade_stage") * 100.0)))
+				.replace("{hp}", times_text(st.hp)).replace("{dmg}", times_text(st.dmg)) \
+				.replace("{jade}", str(roundi(RunBank.stage_jade(i) * 100.0)))
 	var s: Dictionary = all[i]
 	return str(s.get("info", ""))
+
+
+## A multiplier for the stage line: 2.6, 396.1, 37.5M; past a trillion as 1.2e15.
+static func times_text(v: float) -> String:
+	if v < 10000.0:
+		return "%.1f" % v
+	var units: Array = ["k", "M", "B", "T"]
+	var x: float = v
+	for u: Variant in units:
+		x /= 1000.0
+		if x < 1000.0:
+			return "%.1f%s" % [x, str(u)]
+	var e: int = floori(log(v) / log(10.0))
+	return "%.1fe%d" % [v / pow(10.0, e), e]
 
 
 ## The account for the test build: the save file named by --account=<path> among the user arguments (Godot ... --

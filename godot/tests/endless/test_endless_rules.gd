@@ -17,29 +17,42 @@ func test_the_first_six_stages_are_the_data_rows_themselves() -> void:
 		eq(d.look_of(i), i, "stage %d wears its own look" % (i + 1))
 
 
-func test_stages_past_the_sixth_grow_on_the_stage_six_trend() -> void:
+func test_stages_past_the_sixth_beat_the_one_before_at_tribulation_1() -> void:
 	var d: FightData = FightData.shared()
 	var six: FightData.StageRules = d.stages[5]
-	# [stage number, health, damage, Armor depth]: stage 6's plus 0.2, 0.1 and 0.25 a stage.
-	var want: Array = [[7, 2.0, 1.2, 1.5], [10, 2.6, 1.5, 2.25], [20, 4.6, 2.5, 4.75], [50, 10.6, 5.5, 12.25]]
+	# [stage number, health, damage, Armor depth]: stage 6's times (1.4 x 1.05) and (1.22 x 1.05) a stage, +0.25 Armor.
+	var want: Array = [[7, 2.646, 1.4091, 1.5], [10, 8.405079858, 2.962028304, 2.25], [20, 396.018242048, 35.243619318, 4.75],
+		[50, 41422397.6975, 59368.2700298, 12.25]]
 	for w: Variant in want:
 		var row: Array = w
 		var n: int = row[0]
 		var st: FightData.StageRules = d.stage_rules(n - 1)
-		ok(absf(st.hp - AccountNum.f(row[1])) < 1e-9, "stage %d: foe health x%s (got %s)" % [n, row[1], st.hp])
-		ok(absf(st.dmg - AccountNum.f(row[2])) < 1e-9, "stage %d: foe damage x%s (got %s)" % [n, row[2], st.dmg])
-		ok(absf(st.armor - AccountNum.f(row[3])) < 1e-9, "stage %d: Armor depth %s (got %s)" % [n, row[3], st.armor])
+		var hp: float = row[1]
+		var dmg: float = row[2]
+		var armor: float = row[3]
+		ok(absf(st.hp / hp - 1.0) < 1e-9, "stage %d: foe health x%s (got %s)" % [n, hp, st.hp])
+		ok(absf(st.dmg / dmg - 1.0) < 1e-9, "stage %d: foe damage x%s (got %s)" % [n, dmg, st.dmg])
+		ok(absf(st.armor - armor) < 1e-9, "stage %d: Armor depth %s (got %s)" % [n, armor, st.armor])
 		var look: FightData.StageRules = d.stages[(n - 1) % 6]
 		ok(st.speed == look.speed and st.mix == look.mix and st.archer_after == look.archer_after
 				and st.storm == look.storm and st.gust == look.gust, "stage %d keeps its look's pace, mix, storm and wind" % n)
 	ok(d.stage_rules(6).hp > six.hp and d.stage_rules(7).hp > d.stage_rules(6).hp, "every stage is harder than the one before")
+	# The owner's rule: a stage past the sixth at Tribulation 0 is a little harder than the one before at Tribulation 1.
+	var worse: int = 0
+	for i: int in range(6, 200):
+		var a: FightData.StageRules = d.stage_rules(i - 1)
+		var b: FightData.StageRules = d.stage_rules(i)
+		if not (b.hp > a.hp * d.rule("peril_hp") and b.dmg > a.dmg * d.rule("peril_dmg")
+				and b.armor > a.armor + d.rule("foe_armor_peril")):
+			worse += 1
+	eq(worse, 0, "stages 7 to 200: each beats the stage before at Tribulation 1 in health, damage and Armor")
 	eq(d.look_of(6), 0, "stage 7 looks like stage 1")
 	eq(d.look_of(11), 5, "stage 12 looks like stage 6")
 	eq(d.look_of(12), 0, "stage 13 looks like stage 1 again")
 	eq(TestAccount.stage_name(6), TestAccount.stage_name(0) + " II", "stage 7's name: " + TestAccount.stage_name(6))
 	eq(TestAccount.stage_name(12), TestAccount.stage_name(0) + " III", "stage 13's name")
 	eq(TestAccount.stage_name(49), TestAccount.stage_name(1) + " IX", "stage 50's name")
-	ok(TestAccount.stage_info(6).contains("×2.0 health, ×1.2 damage") and TestAccount.stage_info(6).contains("+150% Jade"),
+	ok(TestAccount.stage_info(6).contains("×2.6 health, ×1.4 damage") and TestAccount.stage_info(6).contains("+175% Jade"),
 			"stage 7's line: " + TestAccount.stage_info(6))
 	eq(FightData.roman(1994), "MCMXCIV", "Roman numerals")
 
@@ -132,6 +145,13 @@ func test_rewards_past_the_sixth_stage() -> void:
 	eq(RunBank.past_factor(5, "fame_past"), 1.0, "stage 6: Renown as before")
 	eq(RunBank.past_factor(0, "xp_past"), 1.0, "stage 1: experience as before")
 	ok(absf(RunBank.past_factor(6, "fame_past") - 1.1) < 1e-12, "stage 7: Renown x1.1")
+	# Jade: the first six stages as today (+25% a stage), then +50% of stage 1's a stage (the owner, 21 December 2026).
+	var jade: Array = [[0, 0.0], [1, 0.25], [5, 1.25], [6, 1.75], [9, 3.25], [19, 8.25], [49, 23.25]]
+	for w: Variant in jade:
+		var row: Array = w
+		var i: int = row[0]
+		var share: float = row[1]
+		ok(absf(RunBank.stage_jade(i) - share) < 1e-12, "stage %d: Jade x%s (got x%s)" % [i + 1, 1.0 + share, 1.0 + RunBank.stage_jade(i)])
 	ok(absf(RunBank.past_factor(49, "xp_past") - 5.4) < 1e-12, "stage 50: experience x5.4")
 	# A won run on stage 7 opens stage 8 and pays more than the same run on stage 6.
 	var acc: Dictionary = _fresh()

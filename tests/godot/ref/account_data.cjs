@@ -106,8 +106,9 @@ const data = {
     bank: { win_fame: 50, elite_fame: 5, jade_stage: 0.25, jade_peril: 0.15, toad: 1.4,
       xp_time: 1.2, xp_kill: 0.3, xp_win: 150, xp_peril: 0.1, peril_max: 10, page_jade: 5, win_jade: 40,
       // The endless stages (the port's own): past the sixth stage Renown and hero experience grow by these shares a
-      // stage (1 + fame_past x (stage - past_from)); Jade keeps jade_stage, which already grows without end.
-      past_from: 5, fame_past: 0.1, xp_past: 0.1 },
+      // stage (1 + fame_past x (stage - past_from)). Jade (the owner, 21 December 2026: each stage adds half of stage
+      // 1's Jade): the first six keep jade_stage's line (stage 6 x2.25), and each stage past them adds jade_past.
+      past_from: 5, fame_past: 0.1, xp_past: 0.1, jade_past: 0.5 },
     // vows.js: vowBonus (per point: Jade, Renown, hero XP, loot; points counted up to bonus_cap, every vow's highest
     // degree: the last rank's limit), the 'prestart' changes by vow and degree, in the order vows.js makes them: the
     // run tunes multiplied (runTune keys) and the hero's stat changes (statApply lists), and the pillar of growth each

@@ -336,10 +336,18 @@ static func past_factor(stage: int, key: String) -> float:
 	return 1.0 + _b(key) * float(maxi(0, stage - int(_b("past_from"))))
 
 
+## The stage's share of the run's Jade (jadeReward's stage x jade_stage): the first six stages as the JavaScript game
+## pays them (stage 6: +125%); past them each stage adds jade_past (the owner, 21 December 2026: +50% of stage 1's).
+static func stage_jade(stage: int) -> float:
+	var top: int = int(_b("past_from"))
+	if stage <= top:
+		return float(stage) * _b("jade_stage")
+	return float(top) * _b("jade_stage") + float(stage - top) * _b("jade_past")
+
+
 ## game.js jadeReward, multiplied left to right as there (Sect Elder's +10% is the chart's runJade, in tune).
 static func _jade_reward(run: Dictionary, tune: Dictionary, base: float, jade_find: float) -> float:
-	var stage: float = float(_i(run, "stage"))
-	var jade: float = base * (1.0 + stage * _b("jade_stage") + float(_i(run, "peril")) * _b("jade_peril"))
+	var jade: float = base * (1.0 + stage_jade(_i(run, "stage")) + float(_i(run, "peril")) * _b("jade_peril"))
 	jade = jade * (1.0 + jade_find)
 	jade = jade * (_b("toad") if _t(run, "toad") else 1.0)
 	return JsNum.math_floor(jade * _n(tune, "jade"))
