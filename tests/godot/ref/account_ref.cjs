@@ -171,7 +171,8 @@ function portPrestige(ctx, run) {
     return maxes[bid]
    }
    const fadeAt=(v,layer)=>{let x=v;for(let i=0;i<layer-1;i++)x*=P.fade;return Math.floor(x*10)/10}
-   function pointStats(p,layer){const out=Object.assign({},p.stats);for(const [k,v] of Object.entries(metaObj(p.fade))){const f=fadeAt(v,layer);if(f>0)out[k]=f}return out}
+   const riseAt=(v,k,layer)=>{let x=v;for(let i=0;i<layer-1;i++)x*=k;return Math.floor(x*10)/10}
+   function pointStats(p,layer){const out=Object.assign({},p.stats);const R=metaObj(P.rise);for(const k of Object.keys(out))if(Object.prototype.hasOwnProperty.call(R,k))out[k]=riseAt(out[k],+R[k],layer);for(const [k,v] of Object.entries(metaObj(p.fade))){const f=fadeAt(v,layer);if(f>0)out[k]=f}return out}
    const ownedOf=acc=>new Set(['root',...(Array.isArray(acc.tree)?acc.tree:[]).filter(id=>typeof id==='string'&&treeIndex.has(id))])
    function baseDone(acc,bid,own){const b=bindex(bid);if(b<0||!br(bid))return false;const o=own||ownedOf(acc);return treeNodes.every(n=>n.branch!==b||o.has(n.id))}
    function entry(acc,bid){const e=metaObj(metaObj(acc.prestige)[bid]);return {done:e.done?+e.done:0,cur:Array.isArray(e.cur)?e.cur:[]}}

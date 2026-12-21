@@ -3,7 +3,8 @@ extends RefCounted
 ## The Meridian Chart's prestige layers (the owner, 21 December 2026): owning every point of a branch opens its first
 ## layer, owning every point of a layer the next, without end. Each layer is a small tree of its own (data/account/
 ## chart.json "prestige", written by tools/chart/make_chart.cjs), the same points every layer: the stats in a point's
-## "stats" are given again by every layer, those in its "fade" halve each layer (floored to tenths, so they add up to
+## "stats" are given again by every layer, those in the data's "rise" grow by their factor each layer (flat attack, health and Armor:
+## later layers give more), those in its "fade" halve each layer (floored to tenths, so they add up to
 ## at most twice the first layer's). Prices are worked out here: a layer's point of tier t costs first x growth^t
 ## (two significant figures), layer 1's first is start x the branch's dearest point, layer N + 1's is step x layer N's
 ## first (two significant figures again; the owner asked for a gentler rise, 21 December 2026). Wind has no layers.
@@ -150,9 +151,27 @@ static func fade_at(v: float, layer: int) -> float:
 	return JsNum.math_floor(x * 10.0) / 10.0
 
 
-## A point's stats in the given layer: its stats, then its fading stats that are still above 0.
+## The rising stats: stat -> its factor per layer (data "rise").
+static func rises() -> Dictionary:
+	return AccountNum.meta_obj(_data().get("rise", null))
+
+
+## A rising stat in the given layer: v x rise^(layer - 1), floored to tenths.
+static func rise_at(v: float, k: float, layer: int) -> float:
+	var x: float = v
+	for i: int in layer - 1:
+		x *= k
+	return JsNum.math_floor(x * 10.0) / 10.0
+
+
+## A point's stats in the given layer: its stats (those in the data's "rise" grown for the layer), then its fading
+## stats that are still above 0.
 static func point_stats(p: Dictionary, layer: int) -> Dictionary:
 	var out: Dictionary = (p.get("stats", {}) as Dictionary).duplicate()
+	var rise: Dictionary = rises()
+	for k: Variant in out.keys():
+		if rise.has(k):
+			out[k] = rise_at(AccountNum.f(out[k]), AccountNum.f(rise[k]), layer)
 	var fd: Dictionary = AccountNum.meta_obj(p.get("fade", null))
 	for k: Variant in fd:
 		var v: float = fade_at(AccountNum.f(fd[k]), layer)
