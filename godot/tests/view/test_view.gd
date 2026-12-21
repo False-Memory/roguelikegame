@@ -116,6 +116,7 @@ func test_a_locked_tribulation_is_shown_and_not_entered() -> void:
 	ok(m.menu.peril_view.text.ends_with("LOCKED"), "and says so: " + m.menu.peril_view.text)
 	ok(m.menu.page_text().contains("to open it"), "and says what opens it")
 	ok(m.menu.go_button.disabled, "Start is off on a locked level")
+	ok(m.menu.go_button.text.begins_with("Tribulation %d is locked" % (at + 1)), "and says why: " + m.menu.go_button.text)
 	_key(m, KEY_ENTER)
 	eq(m.state, GameMain.State.MENU, "Enter does not start a locked level")
 	for i: int in 20:

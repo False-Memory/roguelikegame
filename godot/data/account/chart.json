@@ -4495,7 +4495,7 @@
    "branch": 5,
    "kind": "major",
    "name": "Restful Summit",
-   "desc": "Ascent rests heal 15% more of your health.",
+   "desc": "Ascent rests heal +15% of max health (25% → 40%).",
    "cost": 6000,
    "stats": {
     "restHeal": 15
@@ -4511,7 +4511,7 @@
    "branch": 5,
    "kind": "major",
    "name": "Sure Footing",
-   "desc": "A fall in the Ascent keeps 10% more of the purse.",
+   "desc": "A fall in the Ascent keeps +10% of the purse (50% → 60%).",
    "cost": 6000,
    "stats": {
     "fallKeep": 10

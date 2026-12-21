@@ -52,15 +52,20 @@ const ODD = {
       best: [1, 61, -2, 'x'], seals: { iron: 7, silk: 0.5 } },
     ascent: { best: [1, 2, 3, 4, 5, 6, 7, 8], hero: [10000], climbs: 2.2, floors: '3' },
     sav: { id: 'abc123', n: 4, at: 1797529479998, play: 61.9 }, guild: { name: 'x', 0: 1 } },
-  // The save step 1->2 (the old Meridian Chart refunded and emptied): a part-bought old chart with repeats, the root,
-  // an id the old chart never had and one that is not text; an empty list; no list; a list that is not a list; a
-  // version 2 save (its points are the new chart's: kept); a version 0 save with old ranks and old points (both
+  // The old Meridian Chart refunded and emptied (SaveClean.old_chart, for a save without chartRefund): a part-bought
+  // old chart with repeats, the root, an id the old chart never had and one that is not text; an empty list; no list;
+  // a list that is not a list; a version 2 save marked with chartRefund (its points are the new chart's: kept); a version 0 save with old ranks and old points (both
   // refunds); Jade that is not a number.
   'chart-v1-part': { v: 1, jade: 1000, refund: 0, tree: ['blade_t1', 'blade_t2', 'wind_t1', 'root', 'blade_t1', 'nowhere', 4, 'fortune_k'] },
   'chart-v1-empty': { v: 1, jade: 500, refund: 0, tree: [] },
   'chart-v1-none': { v: 1, jade: 500 },
   'chart-v1-odd': { v: 1, jade: 7, tree: 'blade_t1' },
-  'chart-v2-new': { v: 2, jade: 5, refund: 0, tree: ['blade_t2_1', 'blade_t1', 'wind_t1_1'] },
+  'chart-v2-new': { v: 2, jade: 5, refund: 0, chartRefund: 0, tree: ['blade_t2_1', 'blade_t1', 'wind_t1_1'] },
+  // A later JavaScript save numbered 2 (its own step) with old-chart points and no chartRefund: refunded all the
+  // same; a save marked as refunded with a value that is not a number: refunded (taken as unmarked).
+  'chart-v2-js-old': { v: 2, jade: 5, refund: 0, tree: ['blade_t1', 'wind_t1', 'fortune_k'] },
+  'chart-v3-js-old': { v: 3, jade: 5, tree: ['blade_t1'] },
+  'chart-mark-text': { v: 2, jade: 5, chartRefund: '0', tree: ['blade_t1'] },
   'chart-v0-ranks': { ranks: [2, 1, 0, 3], tree: ['body_t1', 'body_t2', 'body_k'] },
   'chart-v1-jade-text': { v: 1, jade: '12', tree: ['spirit_t1'] },
   'odd-sav': { v: 0, sav: { id: 'ABC', n: -1 }, arsenal: { keep: null, fresh: ['a', 'a', 3] } },
@@ -76,9 +81,9 @@ const ODD = {
     equip: { charm: 1, robe: 2, boots: 3, pendant: 4 }, peril: [3, 2, 1, 0, 0, 0] },
   // The ranks' bonuses as chart points (account_ref.cjs portRanks): a low rank holding them, and the highest rank
   // without them (its unlocks only).
-  'chart-rank-points': { v: 2, fame: 300, tree: ['rank_bell', 'rank_sig', 'rank_ward', 'rank_elder', 'rank_rest',
+  'chart-rank-points': { v: 2, fame: 300, chartRefund: 0, tree: ['rank_bell', 'rank_sig', 'rank_ward', 'rank_elder', 'rank_rest',
     'rank_fall', 'rank_revive', 'rank_vessel', 'rank_dash', 'rank_crown'], heroes: [{ level: 12, stars: 2 }] },
-  'chart-rank-none': { v: 2, fame: 2000000, tree: [] },
+  'chart-rank-none': { v: 2, fame: 2000000, chartRefund: 0, tree: [] },
 }
 
 function fixtureNames() {

@@ -70,6 +70,8 @@ func fresh() -> Dictionary:
 		"heroes": hs, "bag": [], "equip": equip, "pages": {}, "nextId": one, "peril": peril, "daily": null,
 		"totals": _fresh_totals(), "tree": [], "seen": {}, "refund": zero, "arsenal": {"v": one, "keep": [], "fresh": []}}
 	_clean_exts(a)
+	# Its chart is the new one from the start (old_chart).
+	a["chartRefund"] = zero
 	return a
 
 
@@ -87,6 +89,7 @@ func upgrade(old: Dictionary) -> Dictionary:
 	while n < c.meta_v:
 		_step(int(n), o)
 		n += 1.0
+	old_chart(o)
 	o["v"] = JsNum.math_max(c.meta_v, version_of(old))
 	return o
 
@@ -102,31 +105,46 @@ func _step(n: int, o: Dictionary) -> void:
 				o["arsenal"] = {"v": 1.0, "keep": c.keep_arts.duplicate(), "fresh": fr if fr is Array else []}
 		1:
 			# 1->2 (the port's own step; tests/godot/ref/account_ref.cjs PORT_STEPS is its JavaScript twin): the
-			# Meridian Chart was redrawn, so every point of the old chart is refunded at its old price (the frozen
-			# data/account/chart_v1.json) and the chart is emptied. A save with no points is left as it is.
-			var tree_v: Variant = o.get("tree", null)
-			if not (tree_v is Array) or (tree_v as Array).is_empty():
-				return
-			var jade: float = 0.0
-			var seen_ids: Dictionary = {}
-			for id: Variant in tree_v as Array:
-				if id is String and not seen_ids.has(id):
-					seen_ids[id] = true
-					if c.old_chart_cost.has(id):
-						jade += AccountNum.f(c.old_chart_cost[id])
-			o["tree"] = []
-			if jade > 0.0:
-				o["jade"] = AccountNum.meta_int(o.get("jade", null)) + jade
-				o["refund"] = AccountNum.meta_int(o.get("refund", null)) + jade
+			# Meridian Chart was redrawn. The refund of the old chart's points is not done here but by old_chart, after
+			# the steps, for a save of any version: the version alone cannot tell which chart a save's points are of.
+			pass
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
 
 
-## Whether the save step 1->2 refunds points of the old chart in old (a parsed save, before its upgrade): a version
-## below 2 with a list of points that is not empty.
+## The Meridian Chart was redrawn (the port's chart; the old one is frozen in data/account/chart_v1.json). A save's
+## chartRefund field says its points are the new chart's: fresh() writes it, and this writes it once, with the Jade
+## it gave back. A save without it (any save of the JavaScript game, whatever its version: a later JavaScript save
+## step may number the save 2 or more without knowing of the port) holds the old chart's points: each is refunded
+## at its old price, the list is emptied, and the Jade goes to jade and to refund (the lobby's notice). A save with
+## no points gets the field and nothing else. Run by upgrade after its steps, for every version.
+## The one risk left: a save that holds new-chart points but lost its chartRefund field (edited by hand, or
+## written by a future JavaScript game that copies the port's points without the field) is taken for an old one,
+## and its points are refunded at the old prices.
+static func old_chart(o: Dictionary) -> void:
+	if AccountNum.is_num(o.get("chartRefund", null)):
+		return
+	var jade: float = 0.0
+	var tree_v: Variant = o.get("tree", null)
+	if tree_v is Array and not (tree_v as Array).is_empty():
+		var cost: Dictionary = AccountContent.shared().old_chart_cost
+		var seen_ids: Dictionary = {}
+		for id: Variant in tree_v as Array:
+			if id is String and not seen_ids.has(id):
+				seen_ids[id] = true
+				if cost.has(id):
+					jade += AccountNum.f(cost[id])
+		o["tree"] = []
+		if jade > 0.0:
+			o["jade"] = AccountNum.meta_int(o.get("jade", null)) + jade
+			o["refund"] = AccountNum.meta_int(o.get("refund", null)) + jade
+	o["chartRefund"] = jade
+
+
+## Whether old_chart refunds points in old (a parsed save, before its upgrade), so the store writes it back at once.
 static func refunds_chart(old: Dictionary) -> bool:
 	var t: Variant = old.get("tree", null)
-	return version_of(old) < 2.0 and t is Array and not (t as Array).is_empty()
+	return not AccountNum.is_num(old.get("chartRefund", null)) and t is Array and not (t as Array).is_empty()
 
 
 ## meta.js metaRestore: any parsed save -> a clean account. old is not changed; fields this code does not know are

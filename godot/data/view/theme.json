@@ -49,7 +49,7 @@
     "focus": {"center": false, "border": "gold2", "width": 2, "radius": 8, "expand": 3},
     "primary": {"like": "btn", "bg": "#b44630", "border": "#ecad72", "shadow": "#a53d2b44", "shadow_size": 10, "shadow_offset": [0, 4]},
     "primary_hover": {"like": "primary", "bg": "#cc563b"},
-    "primary_off": {"like": "btn", "bg": "#3c3430", "border": "#7a6a55"},
+    "primary_off": {"like": "btn", "bg": "#262624", "border": "#5a5044"},
     "ghost": {"like": "btn", "bg": "#00000000", "border": "#86dfbd55"},
     "ghost_hover": {"like": "btn", "bg": "#86dfbd14", "border": "jade"},
     "danger": {"like": "btn", "border": "#df705a77"},
@@ -98,7 +98,7 @@
     "PrimaryButton": {
       "base": "Button",
       "styles": {"normal": "primary", "hover": "primary_hover", "pressed": "primary_hover", "hover_pressed": "primary_hover", "disabled": "primary_off"},
-      "colors": {"font_color": "#fff8ea", "font_hover_color": "#fff8ea", "font_pressed_color": "#fff8ea", "font_focus_color": "#fff8ea", "font_disabled_color": "#dccdb0"},
+      "colors": {"font_color": "#fff8ea", "font_hover_color": "#fff8ea", "font_pressed_color": "#fff8ea", "font_focus_color": "#fff8ea", "font_disabled_color": "#8f8574"},
       "font": "heading"
     },
     "DangerButton": {

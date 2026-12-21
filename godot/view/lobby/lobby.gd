@@ -798,18 +798,31 @@ func set_account(acc: Dictionary) -> void:
 	refresh()
 
 
-## hall.js hallRefundNotice: once, when the lobby opens with Jade refunded (from the old cultivation paths of a
-## version 0 save, or from the old Meridian Chart by the save step 1->2), the refund is cleared through refund_ack
-## (saved, as the JavaScript game saves) and told.
+## hall.js hallRefundNotice: once, when the lobby opens with Jade refunded, the refund is cleared through refund_ack
+## (saved, as the JavaScript game saves) and told. The Jade comes from the old cultivation paths of a version 0 save
+## (hall.js's own words), from the old Meridian Chart (SaveClean.old_chart, which keeps its part in chartRefund), or
+## from both; both happen at a save's first load, so the refund told holds all of the chart's part.
 func refund_notice() -> void:
 	if not (AccountNum.f(account.get("refund", null)) > 0.0):
 		return
 	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.refund_ack(a, c))
 	if not r.ok:
 		return
-	open_dialog("The Meridian Chart", "Your cultivation was refunded",
-			"The Meridian Chart has been redrawn as a larger web of smaller steps, and your old points have been cleared. Every piece of Jade you spent on your cultivation has been returned: open the new chart as you like.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
+	var parts: Array = refund_text(AccountNum.f(r.value), AccountNum.f(account.get("chartRefund", null)))
+	open_dialog("The Meridian Chart", str(parts[0]), str(parts[1]),
 			[["Open the Meridian Chart", func() -> void: open_page("tree"), "primary"], ["Later", null, "ghost"]])
+
+
+## The refund notice's title and text for total Jade refunded, of which chart (at most total) came from the old chart.
+static func refund_text(total: float, chart_in: float) -> Array:
+	var chart: float = clampf(chart_in, 0.0, total)
+	var paths: float = total - chart
+	var big: String = "\n\n◆ %s Jade refunded" % LobbyText.num(total)
+	if chart <= 0.0:
+		return ["Your cultivation was refunded", "The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned." + big]
+	if paths <= 0.0:
+		return ["Your Meridian Chart was refunded", "The Meridian Chart has been redrawn as a larger web of smaller steps, and your old points have been cleared. Every piece of Jade you spent on them has been returned: open the new chart as you like." + big]
+	return ["Your cultivation was refunded", "The seven cultivation paths and the old Meridian Chart have given way to a new Meridian Chart, a larger web of smaller steps. Every piece of Jade you spent on them has been returned: ◆ %s for the paths and ◆ %s for the old chart." % [LobbyText.num(paths), LobbyText.num(chart)] + big]
 
 
 ## hud.js hudHelp: the topics of How to play (glyph, colour, title, text).
@@ -1296,7 +1309,9 @@ func _court() -> void:
 		note = str(act_info.get("note", ""))
 		off = act_info.get("ready", false) != true
 	elif not peril_open():
-		note = LobbyText.peril_title(peril, false)
+		# The button says why it is off; what opens the level is in the line beside the selector.
+		go_text = "%s is locked" % LobbyText.peril_title(peril, true)
+		note = ""
 		off = true
 	court_bar.visible = true
 	court_gap.custom_minimum_size.x = court_slot.custom_minimum_size.x

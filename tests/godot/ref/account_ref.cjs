@@ -9,8 +9,10 @@
 //   - the Meridian Chart is the port's (godot/data/account/chart.json, written by tools/chart/make_chart.cjs): treeNodes
 //     and treeIndex are filled with its points, so treeState, treeBuy, treeTotals, buildHero and the rest use it;
 //   - the save version is PORT_V (2), one above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
-//     then PORT_STEPS, the port's own steps. Step 1->2 refunds the Jade of every point of an old chart at the frozen
-//     old prices (godot/data/account/chart_v1.json) and empties it (SaveClean._step 1 is its GDScript twin);
+//     then PORT_STEPS, the port's own steps, then OLD_CHART: a save without the port's chartRefund field (any
+//     JavaScript save, whatever its version) has the Jade of every point of the old chart refunded at the frozen old
+//     prices (godot/data/account/chart_v1.json) and its chart emptied (SaveClean.old_chart is its GDScript twin);
+//     metaFresh writes chartRefund: 0;
 //   - the Renown ranks give unlocks only (the owner, 20 December 2026): every stat bonus a rank gave (its hero stat
 //     changes, its run tunes, the ward from rank 15, the Jade Bell and its slot from rank 6, the signature art's
 //     level from rank 5, Sect Elder's +10% Jade from rank 7, and the Ascent perks restHeal, fallKeep and ascLife) is
@@ -69,16 +71,23 @@ function load(rootIn) {
 // The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
 const PORT_V = 2
 const PORT_STEPS = `({
- // 1->2: the Meridian Chart was redrawn (232 smaller points): every point of the old chart is refunded at its old
- // price and the chart is emptied. A save with no points keeps its Jade and its (empty) list.
- 1:o=>{
-  if(!Array.isArray(o.tree)||!o.tree.length)return
-  let jade=0
-  for(const id of new Set(o.tree.filter(id=>typeof id==='string')))if(Object.hasOwn(__oldCost,id))jade+=__oldCost[id]
-  o.tree=[]
-  if(jade>0){o.jade=metaInt(o.jade)+jade;o.refund=metaInt(o.refund)+jade}
- }
+ // 1->2: the Meridian Chart was redrawn. The old chart's points are refunded by __oldChart after the steps, for a
+ // save of any version (SaveClean.old_chart).
+ 1:o=>{}
 })`
+
+// SaveClean.old_chart: a save without chartRefund holds the old chart's points: each refunded at its old price, the
+// list emptied, the Jade to jade and refund, and chartRefund written (the Jade given back; 0 with no points).
+const OLD_CHART = `o=>{
+  if(typeof o.chartRefund==='number'&&isFinite(o.chartRefund))return
+  let jade=0
+  if(Array.isArray(o.tree)&&o.tree.length){
+   for(const id of new Set(o.tree.filter(id=>typeof id==='string')))if(Object.hasOwn(__oldCost,id))jade+=__oldCost[id]
+   o.tree=[]
+   if(jade>0){o.jade=metaInt(o.jade)+jade;o.refund=metaInt(o.refund)+jade}
+  }
+  o.chartRefund=jade
+ }`
 
 function port(ctx, run) {
   const data = path.join(__dirname, '..', '..', '..', 'godot', 'data', 'account')
@@ -88,8 +97,9 @@ function port(ctx, run) {
   ctx.__oldCost = Object.fromEntries(old.nodes.map(n => [n.id, n.cost]))
   ctx.__chart = JSON.parse(fs.readFileSync(path.join(data, 'chart.json'), 'utf8'))
   run('treeNodes.length=0;treeNodes.push(...__chart.nodes);treeIndex.clear();for(const n of treeNodes)treeIndex.set(n.id,n)')
-  run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS};metaUp=function(old){const o=Object.assign({v:0},old)
+  run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS},__oldChart=${OLD_CHART},__fresh=metaFresh;metaFresh=function(){return Object.assign(__fresh(),{chartRefund:0})};metaUp=function(old){const o=Object.assign({v:0},old)
    for(let n=metaVer(o);n<__portV;n++)(n<metaV?metaSteps[n]:__portSteps[n])(o)
+   __oldChart(o)
    o.v=Math.max(__portV,metaVer(old));return o}`)
   portRanks(ctx, run)
 }

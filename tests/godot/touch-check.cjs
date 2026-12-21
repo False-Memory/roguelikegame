@@ -101,6 +101,13 @@ async function main() {
       return true
     }
     const shot = async name => { await page.screenshot({ path: path.join(OUT, name + '.png') }) }
+    // A notice that opens with the lobby (this save's old Meridian Chart is refunded) is closed with a tap on Later.
+    const notice = await probe(p, 'dialog', /^WEBCALL dialog /)
+    if (/ dialog=true /.test(notice)) {
+      console.log('INFO touch-check lobby_notice ' + notice)
+      await tapAt('button:Later', 'the notice\'s Later')
+      if (/ dialog=true /.test(await probe(p, 'dialog', /^WEBCALL dialog /))) fail('a tap on Later did not close the notice')
+    }
     const s0 = await state(p)
     console.log('INFO touch-check start ' + JSON.stringify(s0))
     if (s0.used !== 'true') fail('touch is not in use on a touch screen at start (pointer: coarse)')

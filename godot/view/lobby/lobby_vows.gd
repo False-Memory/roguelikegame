@@ -49,6 +49,10 @@ static func rank_name(r: int) -> String:
 	return "rank %d" % r
 
 
+## The vow tags the Courtyard shows on its one line before "+n more".
+const COURT_TAGS: int = 3
+
+
 ## The chips under the Courtyard's trial: Vows (with the vows sworn, asleep or not) and the Ascent.
 static func court(l: Lobby, col: Container, tags_col: Container = null) -> void:
 	if l.account.is_empty():
@@ -87,10 +91,16 @@ static func court(l: Lobby, col: Container, tags_col: Container = null) -> void:
 			# vow-mini: one small tag per sworn vow, faded (with a fainter edge) while the trial's master never fell.
 			var sleep: bool = Vows.sleeps(acc, l.stage)
 			var tags: HFlowContainer = l.flow(tags_col if tags_col != null else col)
+			# On the Courtyard the tags keep to one line: the first COURT_TAGS, then "+n more" (all named in its tip).
+			var shown: int = 0
+			var rest: PackedStringArray = PackedStringArray()
 			for v: Variant in _c().vow_defs:
 				var def: Dictionary = v
 				var id: String = def["id"]
-				if on2.has(id):
+				if on2.has(id) and tags_col != null and shown >= COURT_TAGS:
+					rest.append("%s %s" % [def["name"], ROMAN[int(AccountNum.f(on2[id]))]])
+				elif on2.has(id):
+					shown += 1
 					var pc: PanelContainer = PanelContainer.new()
 					pc.theme_type_variation = "VowMiniSleep" if sleep else "VowMini"
 					if sleep:
@@ -98,6 +108,10 @@ static func court(l: Lobby, col: Container, tags_col: Container = null) -> void:
 					tags.add_child(pc)
 					l.label(pc, "%s %s %s" % [def["glyph"], def["name"], ROMAN[int(AccountNum.f(on2[id]))]], 12,
 							GameTheme.color("vow_mini"))
+			if not rest.is_empty():
+				var more: Label = l.label(tags, "+%d more" % rest.size(), 12, GameTheme.color("vow_mini"))
+				more.tooltip_text = ", ".join(rest)
+				more.mouse_filter = Control.MOUSE_FILTER_STOP
 			if sleep:
 				l.label(tags, "Vows sleep until this master has fallen once", 12, Lobby.DIM)
 

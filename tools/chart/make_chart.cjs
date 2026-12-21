@@ -83,6 +83,7 @@ function split(v, n, whole) {
 }
 
 // The text of a point's stats, in the old chart's words.
+const ASC_REST = 25, ASC_FALL = 50
 const PHRASE = {
   dmg: v => `+${v}% damage`, atk: v => `+${v} base damage`, crit: v => `+${v}% crit chance`,
   critDmg: v => `+${v}% crit damage`, haste: v => `+${v}% attack speed`, speed: v => `+${v} move speed`,
@@ -99,8 +100,10 @@ const PHRASE = {
   wardStart: () => 'every run starts under a qi ward, even without a ward of your own',
   runJade: v => `+${v}% Jade from every run`, runFame: v => `+${v}% Renown from every run`,
   runHeroXp: v => `+${v}% hero experience from every run`, runLoot: v => `+${v}% loot chance`,
-  restHeal: v => `Ascent rests heal ${v}% more of your health`,
-  fallKeep: v => `a fall in the Ascent keeps ${v}% more of the purse`,
+  // From what the Ascent gives without them (ascent.js ascPerk's defaults, account.json ranks.defaults: a rest heals
+  // 25% of max health, a fall keeps 50% of the purse; test_chart.gd checks the numbers against those).
+  restHeal: v => `Ascent rests heal +${v}% of max health (${ASC_REST}% → ${ASC_REST + v}%)`,
+  fallKeep: v => `a fall in the Ascent keeps +${v}% of the purse (${ASC_FALL}% → ${ASC_FALL + v}%)`,
   ascLife: () => 'the first Ascent rest of a run grants a revive',
 }
 function describe(stats) {

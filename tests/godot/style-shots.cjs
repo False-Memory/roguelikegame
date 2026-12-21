@@ -12,6 +12,9 @@ const { launch } = require('../lib/browser.cjs')
 const OUT = path.join(REPO, 'tests', 'out', 'style')
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
+// The no-scroll checks that failed; the script ends with exit code 1 when any did.
+let failed = 0
+
 async function main() {
   if (!process.argv.includes('--no-build')) {
     const err = build()
@@ -47,12 +50,17 @@ async function main() {
       if (p === 'heroes') await sleep(700)  // the figure's ease-in when it moves to this page
       await shot('page-' + p)
     }
-    // The Courtyard fits a 1280x720 window with no scrolling.
-    await call('page:court'); await call('scroll')
-    const sc = log.filter(l => /^WEBSCROLL page=court/.test(l)).pop() || ''
-    const m = /content=(\d+) view=(\d+)/.exec(sc)
-    if (!m) console.log('FAIL no WEBSCROLL line for the Courtyard')
-    else console.log((+m[1] <= +m[2] ? 'PASS' : 'FAIL') + ' the Courtyard at 1280x720: ' + m[1] + ' px of page in ' + m[2] + ' px')
+    // The Courtyard and the Meridian Chart fit a 1280x720 window with no scrolling.
+    const fits = async (p, what) => {
+      await call('page:' + p); await call('scroll')
+      const sc = log.filter(l => new RegExp('^WEBSCROLL page=' + p + ' ').test(l)).pop() || ''
+      const m = /content=(\d+) view=(\d+)/.exec(sc)
+      if (!m) { failed++; console.log('FAIL no WEBSCROLL line for ' + what); return }
+      if (+m[1] > +m[2]) failed++
+      console.log((+m[1] <= +m[2] ? 'PASS' : 'FAIL') + ' ' + what + ' at 1280x720: ' + m[1] + ' px of page in ' + m[2] + ' px')
+    }
+    await fits('court', 'the Courtyard')
+    await fits('tree', 'the Meridian Chart')
     // The chart zoomed in; the Courtyard on a Tribulation the stage has not opened (now.json opens 1 at most), and on
     // larger windows.
     await call('page:tree'); await call('press:+'); await call('press:+'); await shot('page-tree-zoom')
@@ -98,7 +106,36 @@ async function main() {
     await shot('pause')
     await call('result'); await sleep(400)
     await shot('result')
+    await context.close()
+    // The Courtyard with every vow sworn (fourteen tags), on an account at the highest rank: it still fits.
+    const many = JSON.parse(save)
+    many.fame = 2000000
+    many.vows.on = { iron: 2, silk: 2, thunder: 2, swift: 2, beggar: 2, twin: 2, bowl: 2, rain: 2, pond: 2, wrath: 2,
+      incense: 2, blade: 2, hunted: 2, breath: 2 }
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+    const p2 = await c2.newPage()
+    const log2 = []
+    p2.on('console', m => log2.push(m.text()))
+    await p2.addInitScript(v => {
+      if (sessionStorage.getItem('shots.seeded')) return
+      sessionStorage.setItem('shots.seeded', '1')
+      localStorage.setItem('mistbound.survival.v1', v)
+    }, JSON.stringify(many))
+    await p2.goto(base + '?probe')
+    const end2 = Date.now() + 60000
+    while (Date.now() < end2 && !log2.some(l => /^WEBREADY/.test(l))) await sleep(100)
+    await p2.focus('canvas')
+    for (let i = 0; i < 3; i++) { await p2.keyboard.press('Escape'); await sleep(300) }
+    await p2.evaluate(() => window.swornProbe('page:court')); await sleep(500)
+    await p2.evaluate(() => window.swornProbe('scroll')); await sleep(500)
+    await p2.screenshot({ path: path.join(OUT, 'godot-court-many-vows.png') })
+    const sc2 = log2.filter(l => /^WEBSCROLL page=court /.test(l)).pop() || ''
+    const m2 = /content=(\d+) view=(\d+)/.exec(sc2)
+    if (!m2 || +m2[1] > +m2[2]) failed++
+    console.log((m2 && +m2[1] <= +m2[2] ? 'PASS' : 'FAIL') + ' the Courtyard with every vow sworn at 1280x720: ' +
+      (m2 ? m2[1] + ' px of page in ' + m2[2] + ' px' : 'no WEBSCROLL line'))
     console.log('STYLE SHOTS written to ' + OUT)
+    if (failed) { console.log('STYLE SHOTS FAILED: ' + failed + ' check(s)'); process.exitCode = 1 }
   } finally {
     await browser.close()
     server.close()

@@ -136,6 +136,13 @@ func test_c_the_whole_chart_gives_what_the_old_one_gave() -> void:
 		var n: Dictionary = _c().chart_nodes.get(id, {})
 		eq(str(n.get("kind", "")), "major", id + " is a rare point")
 		eq(JsJson.write(n.get("stats", {})), JsJson.write(RANK_POINTS[id]), id + " holds its rank bonus whole")
+	# The Ascent points say what changes, from the Ascent's own defaults (ranks.defaults) to the default plus the point.
+	var dft: Dictionary = _c().ranks["defaults"]
+	for pair: Array in [["rank_rest", "restHeal"], ["rank_fall", "fallKeep"]]:
+		var base: int = roundi(AccountNum.f(dft[pair[1]]) * 100.0)
+		var add: int = roundi(AccountNum.f((_c().chart_nodes[pair[0]]["stats"] as Dictionary)[pair[1]]))
+		var desc: String = _c().chart_nodes[pair[0]]["desc"]
+		ok(desc.contains("+%d%%" % add) and desc.contains("(%d%% → %d%%)" % [base, base + add]), str(pair[0]) + " says what changes: " + desc)
 	var cost: float = 0.0
 	var rank_cost: float = 0.0
 	var kinds: Dictionary = {}
@@ -245,11 +252,23 @@ func test_f_a_save_without_points_changes_only_its_version() -> void:
 		var same: SaveClean.Read = _read(text.replace("\"v\":1", "\"v\":2"))
 		eq(JsJson.write(r.account), JsJson.write(same.account), "as version 2: " + text)
 		eq(r.account["v"], 2.0, "upgraded: " + text)
-	# A version 2 save keeps its points of the new chart.
-	var now: SaveClean.Read = _read("{\"v\":2,\"jade\":5,\"tree\":[\"blade_t2_1\",\"blade_t1\"]}")
+	# A save marked with chartRefund keeps its points of the new chart.
+	var now: SaveClean.Read = _read("{\"v\":2,\"jade\":5,\"chartRefund\":0,\"tree\":[\"blade_t2_1\",\"blade_t1\"]}")
 	eq(now.account["tree"], ["blade_t2_1", "blade_t1"], "a version 2 save keeps its points")
 	eq(now.account["jade"], 5.0, "and its Jade")
 	eq(MeridianChart.owned(now.account), PackedStringArray(["root", "blade_t2_1", "blade_t1"]), "which the new chart knows")
+	# A save numbered 2 or more without the mark (a later JavaScript save step) holds the old chart's points: refunded.
+	for v: String in ["2", "3"]:
+		var js: SaveClean.Read = _read("{\"v\":%s,\"jade\":5,\"tree\":[\"body_t1\",\"body_t2\"]}" % v)
+		eq(js.account["tree"], [], "version %s without chartRefund: the old points are cleared" % v)
+		eq(js.account["jade"], 5.0 + 15.0 + 40.0, "and refunded at the old prices")
+		eq(js.account["chartRefund"], 55.0, "and the refund is kept as the mark")
+	# A fresh account is marked, so its points (of the new chart) survive a save and a load.
+	var fresh: Dictionary = SaveClean.new().fresh()
+	eq(fresh["chartRefund"], 0.0, "a fresh account is marked")
+	fresh["tree"] = ["blade_t2_1"]
+	var back: SaveClean.Read = _read(JsJson.write(fresh))
+	eq(back.account["tree"], ["blade_t2_1"], "and keeps its new points through a save and a load")
 
 
 func _wipe(dir: String) -> void:

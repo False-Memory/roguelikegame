@@ -622,6 +622,18 @@ func test_refund_notice() -> void:
 	_done(m, dir)
 
 
+## The notice names what was refunded: the old paths, the old chart, or both.
+func test_refund_text() -> void:
+	var paths: Array = Lobby.refund_text(1200.0, 0.0)
+	ok(str(paths[1]).contains("seven cultivation paths") and not str(paths[1]).contains("redrawn"), "paths only: " + str(paths[1]))
+	var chart: Array = Lobby.refund_text(900.0, 900.0)
+	eq(str(chart[0]), "Your Meridian Chart was refunded", "chart only: its title")
+	ok(str(chart[1]).contains("redrawn") and not str(chart[1]).contains("paths"), "chart only: " + str(chart[1]))
+	var both: Array = Lobby.refund_text(2100.0, 900.0)
+	ok(str(both[1]).contains("1,200 for the paths") and str(both[1]).contains("900 for the old chart")
+			and str(both[1]).contains("2,100 Jade refunded"), "both, with each part: " + str(both[1]))
+
+
 func test_bulk_salvage_keeps_locked() -> void:
 	var dir: String = GEN + "bulk_lock"
 	var m: GameMain = _main(_geared(), dir)
@@ -791,6 +803,33 @@ func test_meridians_double_click_buys() -> void:
 	_done(m, dir)
 
 
+## One redraw of the Meridians page with the whole chart opened (every point owned, so every state and line is the
+## owned kind): timed, for the record (headless desktop), and held to a generous bound.
+func test_chart_redraw_time() -> void:
+	var acc: Dictionary = _fresh()
+	var all: Array = []
+	for id: Variant in AccountContent.shared().chart_nodes:
+		if str(id) != MeridianChart.ROOT:
+			all.append(str(id))
+	acc["tree"] = all
+	acc["jade"] = 1.0e6
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	eq(l.page, "tree", "the chart is open")
+	eq(MeridianChart.owned_set(l.account).size(), AccountContent.shared().chart_nodes.size(), "every point is owned")
+	var times: Array[float] = []
+	for i: int in 5:
+		var t0: int = Time.get_ticks_usec()
+		l.refresh()
+		times.append((Time.get_ticks_usec() - t0) / 1000.0)
+	times.sort()
+	print("INFO chart redraw, whole chart owned (%d points): median %.1f ms, best %.1f ms, worst %.1f ms (headless desktop)" % [
+		AccountContent.shared().chart_nodes.size(), times[2], times[0], times[4]])
+	ok(times[2] < 1000.0, "a redraw takes well under a second: %.1f ms" % times[2])
+	_done(m)
+
+
 ## The chart's button for point id, or null.
 func _chart_button(l: Lobby, id: String) -> Button:
 	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
@@ -808,12 +847,15 @@ func test_meridians_zoom_and_pan() -> void:
 	_key(m, KEY_4)
 	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
 	ok(st != null, "the chart has its window")
-	eq(st.view.scale.x, 1.0, "the whole chart shows at first")
-	eq(st.view.position, Vector2.ZERO, "centred")
+	var fit: float = LobbyChart.fit_k()
+	ok(fit < 1.0 and fit >= LobbyChart.K_MIN, "the window is shorter than the chart: it shows whole at %s" % fit)
+	var home: Vector2 = LobbyChart.view_size() / 2.0 - LobbyChart._centre() * fit
+	eq(st.view.scale.x, fit, "the whole chart shows at first")
+	ok(st.view.position.is_equal_approx(home), "centred: %s" % st.view.position)
 	_press(l.find_button("+"), "zoom in")
-	ok(is_equal_approx(st.view.scale.x, LobbyChart.STEP), "+ zooms in by 1.35")
+	ok(is_equal_approx(st.view.scale.x, fit * LobbyChart.STEP), "+ zooms in by 1.35")
 	_press(l.find_button("−"), "zoom out")
-	ok(is_equal_approx(st.view.scale.x, 1.0), "− zooms back out")
+	ok(is_equal_approx(st.view.scale.x, fit), "− zooms back out")
 	for i: int in 3:
 		_press(l.find_button("−"), "zoom out more")
 	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MIN), "no further out than 0.8")
@@ -822,21 +864,21 @@ func test_meridians_zoom_and_pan() -> void:
 	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than 6")
 	var before: Vector2 = st.view.position
 	_key(m, KEY_LEFT)
-	eq(st.view.position, before + Vector2(LobbyChart.KEY_PAN, 0.0), "the left arrow moves the chart 60 pixels right")
+	ok(st.view.position.is_equal_approx(before + Vector2(LobbyChart.KEY_PAN, 0.0)), "the left arrow moves the chart 60 pixels right")
 	_key(m, KEY_MINUS)
 	ok(st.view.scale.x < LobbyChart.K_MAX, "- zooms out")
 	_press(l.find_button("Fit"), "fit")
-	eq(st.view.scale.x, 1.0, "Fit shows the whole chart")
-	eq(st.view.position, Vector2.ZERO, "and centres it")
+	eq(st.view.scale.x, fit, "Fit shows the whole chart")
+	ok(st.view.position.is_equal_approx(home), "and centres it")
 	# The wheel zooms about the pointer: the chart point under it stays put.
 	var at: Vector2 = Vector2(150.0, 200.0)
 	var wheel: InputEventMouseButton = InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true
+	var under: Vector2 = st.view.get_transform().affine_inverse() * at
 	ok(st.handle(wheel, at), "the wheel is used")
-	ok(st.view.scale.x > 1.0, "the wheel up zooms in")
-	var p0: Vector2 = at
-	ok(p0.distance_to(st.view.get_transform() * p0) < 0.001, "the point under the pointer stays")
+	ok(st.view.scale.x > fit, "the wheel up zooms in")
+	ok(at.distance_to(st.view.get_transform() * under) < 0.001, "the point under the pointer stays")
 	# A drag pans, and a press that moved picks no point.
 	_press(l.find_button("Fit"), "fit again")
 	var down: InputEventMouseButton = InputEventMouseButton.new()
@@ -846,7 +888,7 @@ func test_meridians_zoom_and_pan() -> void:
 	var move: InputEventMouseMotion = InputEventMouseMotion.new()
 	move.relative = Vector2(-30.0, 0.0)
 	st.handle(move, at)
-	eq(st.view.position, Vector2(-30.0, 0.0), "a drag of 30 pixels moves the chart 30 pixels")
+	ok(st.view.position.is_equal_approx(home + Vector2(-30.0, 0.0)), "a drag of 30 pixels moves the chart 30 pixels")
 	LobbyChart._pick(l, st, "blade_t2_1")
 	eq(l.node_id, "", "a drag picks no point")
 	st.handle(down, at)
@@ -854,7 +896,7 @@ func test_meridians_zoom_and_pan() -> void:
 	eq(l.node_id, "blade_t2_1", "a plain press picks it")
 	# The view stays when the page is built again; a branch chip centres on its branch.
 	st = l.chart_stage as LobbyChart.Stage
-	eq(st.view.position, Vector2(-30.0, 0.0), "the view is kept across a refresh")
+	ok(st.view.position.is_equal_approx(home + Vector2(-30.0, 0.0)), "the view is kept across a refresh")
 	var br: Dictionary = AccountContent.shared().chart_branches[0]
 	_press(l.find_button("%s %s" % [br["glyph"], br["name"]]), "branch chip")
 	ok(is_equal_approx(st.view.scale.x, LobbyChart.FOCUS_K), "a branch chip zooms to 1.9")
@@ -1160,6 +1202,6 @@ func test_chart_ignores_the_mouse_under_a_dialog() -> void:
 	move.relative = Vector2(-40.0, 0.0)
 	st.handle(move, Vector2.ZERO)
 	_key(m, KEY_EQUAL)
-	eq(st.view.scale.x, 1.0, "no zoom under a dialog")
-	eq(st.view.position, Vector2.ZERO, "and no pan")
+	eq(st.view.scale.x, LobbyChart.fit_k(), "no zoom under a dialog")
+	ok(st.view.position.is_equal_approx(LobbyChart.view_size() / 2.0 - LobbyChart._centre() * LobbyChart.fit_k()), "and no pan")
 	_done(m)
