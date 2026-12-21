@@ -413,11 +413,12 @@
    "branch": 0,
    "kind": "major",
    "name": "Weighted Hilt",
-   "desc": "+2 base damage and +2% crit chance.",
+   "desc": "+2 base damage, +2% crit chance and +5% armor penetration.",
    "cost": 1020,
    "stats": {
     "atk": 2,
-    "crit": 2
+    "crit": 2,
+    "armorPen": 5
    },
    "x": 546,
    "y": 76,
@@ -482,11 +483,12 @@
    "branch": 0,
    "kind": "major",
    "name": "Tempered Core",
-   "desc": "+2 base damage and +2% crit chance.",
+   "desc": "+2 base damage, +2% crit chance and +7% armor penetration.",
    "cost": 1840,
    "stats": {
     "atk": 2,
-    "crit": 2
+    "crit": 2,
+    "armorPen": 7
    },
    "x": 546,
    "y": -86,
@@ -673,12 +675,13 @@
    "branch": 0,
    "kind": "major",
    "name": "Piercing Line",
-   "desc": "Projectiles pierce 1 more foe, +2 base damage and +2% crit chance.",
+   "desc": "Projectiles pierce 1 more foe, +2 base damage, +2% crit chance and +10% armor penetration.",
    "cost": 3400,
    "stats": {
     "pierce": 1,
     "atk": 2,
-    "crit": 2
+    "crit": 2,
+    "armorPen": 10
    },
    "x": 654,
    "y": -252,

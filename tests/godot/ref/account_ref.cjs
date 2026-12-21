@@ -326,7 +326,9 @@ const LEGACY_KEYS = ['ascent', 'vows', 'vowSets', 'vowCap']
 const PORT_CHART = { perks: ['restHeal', 'fallKeep', 'ascLife'],
   tunes: { runJade: 'jade', runFame: 'fame', runHeroXp: 'heroXp', runLoot: 'loot' }, ward: 'wardStart',
   sig: 'sigStart', bell: 'bell' }
-// The words for those stats (added to STATS, after every stat a gear roll can have, so no roll changes).
+// The words for those stats (added to STATS, after every stat a gear roll can have, so no roll of the other slots
+// changes). armorPen (armor penetration, the owner, 21 December 2026) is a gear roll itself, but only on the slots it
+// lists (the charm, the one attack-stat slot) and at most cap percent an item (__portGear below).
 const PORT_STATS = {
   sigStart: { name: 'Signature art level at the start', plural: 'Signature art levels at the start' },
   bell: { name: 'Jade Bell at the start' }, wardStart: { name: 'Qi ward at the start' },
@@ -335,6 +337,7 @@ const PORT_STATS = {
   restHeal: { name: 'Ascent rest healing', pct: true }, fallKeep: { name: 'Purse kept after an Ascent fall', pct: true },
   ascLife: { name: 'Revive at the first Ascent rest' },
   armorFlat: { name: 'Armor' },
+  armorPen: { name: 'Armor penetration', pct: true, roll: 3, cap: 25, slots: ['charm'] },
 }
 
 function portRanks(ctx, run) {
@@ -396,8 +399,39 @@ function portRanks(ctx, run) {
      // Armor (the chart's prestige layers), last and only when there is some (HeroBuild.build).
      const af=(gearTotals().t.armorFlat||0)+(treeTotals().armorFlat||0)
      if(af>0)p.armorFlat=af
+     // Armor penetration (gear and the chart), only when there is some, as a share, at most build.armor_pen_max %.
+     const ap=(gearTotals().t.armorPen||0)+(treeTotals().armorPen||0)
+     if(ap>0)p.armorPen=Math.min(50,ap)/100
     }finally{rankIndex=rank;gearTotals=gt;treeTotals=tt;h.stars=stars;heroes[i].talents=tal}
     return p
+   }
+   // Gear stats that roll on some slots only (STATS[k].slots) and stop at a cap an item (STATS[k].cap): makeItem's
+   // pool, itemStats and the cleaner's affixes (metaItem) follow them, as the port's AccountRolls, AccountGear and
+   // SaveClean do. Every other stat is unchanged, so an item of another slot rolls as before.
+   var __portRolls=k=>STATS[k].roll
+   function __portSlotOk(k,slot){return !STATS[k].slots||STATS[k].slots.includes(slot)}
+   makeItem=function(tier,luck=0,min=0,slot){
+    const s=slotOf(slot)||pick(slots)
+    tier=Math.max(1,Math.floor(tier)||1)
+    const rarity=rollRarity(luck+tier*.08,min)
+    const pool=Object.keys(STATS).filter(k=>__portRolls(k)&&k!==s.main&&__portSlotOk(k,s.id)),affixes=[]
+    while(affixes.length<[0,1,2,3,3][rarity])
+     affixes.push([pool.splice(Math.floor(Math.random()*pool.length),1)[0],+(.7+Math.random()*.6).toFixed(2)])
+    const item={id:account.nextId++,slot:s.id,rarity,tier,plus:0,spent:0,affixes,name:pick(s.bases)}
+    if(rarity===4){const u=pick(uniques[s.id]);item.unique=u.id;item.name=u.name}
+    return item
+   }
+   var __portItemStats=itemStats
+   itemStats=function(it){
+    const out=__portItemStats(it)
+    for(const k of Object.keys(out))if(Object.hasOwn(STATS,k)&&typeof STATS[k].cap==='number')out[k]=Math.min(STATS[k].cap,out[k])
+    return out
+   }
+   var __portMetaItem=metaItem
+   metaItem=function(raw){
+    const it=__portMetaItem(raw)
+    if(it)it.affixes=it.affixes.filter(a=>__portSlotOk(a[0],it.slot))
+    return it
    }
    // The rank kept from the JavaScript game's table (save step 1->2), or -1.
    function __portLegacyRank(){const L=account.legacyRank;return typeof L==='number'&&Number.isFinite(L)?Math.floor(L):-1}

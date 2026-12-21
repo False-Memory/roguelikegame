@@ -17,7 +17,7 @@ const FIGHT_STATS: Dictionary = {"max": "max", "speed": "speed", "armor": "armor
 	"pickup": "pickup", "xpMul": "xp_mul", "luck": "luck", "wardCd": "ward_cd", "weaponSlots": "weapon_slots",
 	"passiveSlots": "passive_slots", "inscriptionSlots": "inscription_slots", "rerolls": "rerolls",
 	"banishes": "banishes", "sigStart": "sig_start", "startLevel": "start_level", "enemyHp": "enemy_hp",
-	"jadeFind": "jade_find", "heroXpMul": "hero_xp_mul", "armorFlat": "armor_flat"}
+	"jadeFind": "jade_find", "heroXpMul": "hero_xp_mul", "armorFlat": "armor_flat", "armorPen": "armor_pen"}
 
 
 static func _b(key: String) -> float:
@@ -145,6 +145,10 @@ static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedString
 	var flat: float = _bonus(gear, tree, "armorFlat")
 	if flat > 0.0:
 		p["armorFlat"] = flat
+	# Armor penetration (a charm's roll and Blade's major points), the same way: a share, at most armor_pen_max %.
+	var pen: float = _bonus(gear, tree, "armorPen")
+	if pen > 0.0:
+		p["armorPen"] = JsNum.math_min(_b("armor_pen_max"), pen) / _b("pct")
 	return p
 
 

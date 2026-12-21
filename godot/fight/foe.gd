@@ -24,6 +24,12 @@ var vuln: float = 1.0
 var speed: float = 0.0
 ## Contact damage.
 var dmg: float = 0.0
+## Armor against the heroes' hits (0 for most foes on the early stages, or with the fight's foe_armor off), the
+## share of a hero's Armor its own hits take away, and whether its hits skip a hero's Armor (Fight.spawn sets them
+## from its kind, its master's entry and the depth).
+var armor: float = 0.0
+var pen: float = 0.0
+var ignore_armor: bool = false
 ## Out of the fight: killed (dead) or left without dying (gone, no kill and no drops).
 var dead: bool = false
 var gone: bool = false

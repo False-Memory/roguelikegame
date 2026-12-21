@@ -557,6 +557,19 @@ The fight's feedback (`godot/view/fight_fx.gd`, `godot/data/view/effects.json`):
   reaches them in the step they appear (about 6 units further on).
 - Cavalry picks its extra lanes with an even shuffle; the JavaScript game sorts with a random comparator, which
   is uneven and uses a varying number of draws.
+- Foes have Armor and both sides have armor penetration (the owner, 21 December 2026; the JavaScript game has
+  neither). One formula for both directions, `ArmorMath.share` (`godot/fight/armor_math.gd`): penetration first takes
+  its share of the armor away (held between 0 and its cap), then the armor left takes armor / (armor + k x hit) off
+  the hit, at most a cap. A foe's Armor is its kind's (`foes.json` "armor") times the depth: the stage's "armor"
+  (`stages.json`: 0 on stages 1 and 2) plus `foe_armor_peril` a Tribulation level and `foe_armor_floor` an Ascent
+  floor, elites `elite_armor` times as much (`rules.json`). Foes' penetration is their kind's "pen", a master's its
+  own entry's (`masters.json`), and riders and the quake ring skip a hero's Armor ("ignoreArmor"). A hero's comes from
+  a charm's substat `armorPen` (at most 25% an item, rolls on charms only) and three Blade major points (22%), at most
+  50% (`hero_pen_cap`). Damage reduction (the hero's "armor" percentage) is untouched by either. The fight's
+  `foe_armor` (rules.json `foe_armor_on`) switches foe Armor off: the tests that compare with the JavaScript game play
+  with it off, and `godot/tests/fight/test_armor.gd` checks that a fight with it off is exactly the fight before.
+  Charms roll from a pool with one stat more, so a charm's substats differ from the JavaScript game's for the same
+  draws (the reference in `tests/godot/ref/account_ref.cjs` rolls the same way); the other slots roll as before.
 - The fight tests still play with every art unlocked (`Armory.all_unlocked`); the test build sets the account's
   unlocks with `Fight.account_arts`. The armory checks an art's unlock rule against the fighting hero's account
   level and stars; the JavaScript game reads the level and stars of the art's own hero, which is the same hero for

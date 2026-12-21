@@ -55,7 +55,7 @@ static func make_item(acc: Dictionary, rng: RngStream, tier_in: float, luck: flo
 	var pool: Array = []
 	for k: Variant in c.stats:
 		var st: Dictionary = c.stats[k]
-		if AccountNum.truthy(st.get("roll", null)) and str(k) != main:
+		if AccountNum.truthy(st.get("roll", null)) and str(k) != main and AccountGear.rolls_on(st, str(slot["id"])):
 			pool.append(k)
 	var counts: Array = c.rolls["affix_counts"]
 	var want: int = int(AccountNum.f(counts[int(rarity)]))

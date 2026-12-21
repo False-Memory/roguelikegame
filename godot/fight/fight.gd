@@ -95,6 +95,10 @@ var terrain: Terrain
 var vows: FightVows = null
 var asc: FightAscent = null
 var master_fell: bool = false
+## Whether foes' Armor cuts the heroes' hits (data/fight/rules.json foe_armor_on). The JavaScript game has no foe
+## Armor, so the tests that compare a fight with it switch this off before the first step; deal() reads it at every
+## hit, so the opening bandits made in _init follow it too.
+var foe_armor: bool = true
 
 var _hz: float = 60.0
 var _alive: int = 0
@@ -137,6 +141,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	_view_h = data.rule("view_h")
 	_hero_r = data.hero.get("r", 14.0)
 	_knock_keep = DetMathV8.exp_v8(-data.rule("knock_fade") * dt)
+	foe_armor = data.rule("foe_armor_on") > 0.0
 	_dps_ring.resize(32)
 	world = StatSheet.new({"foe_hp": 1.0, "foe_speed": 1.0, "foe_dmg": 1.0, "master_hp": 1.0, "master_dmg": 1.0, "hero_dmg": 1.0, "heal": 1.0, "qi": 1.0, "loot": 1.0,
 		"spawn_rate": 1.0, "elite_rate": 1.0, "storm": 1.0, "hurt": stage.dmg * _power(data.rule("peril_dmg"), peril)})
@@ -495,7 +500,10 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	var dmg_mul: float = h.stats.get_stat("dmg_mul")
 	var raw: float = n * dmg_mul * (h.stats.get_stat("crit_dmg") if is_crit else 1.0) * vuln_was
 	var tune: float = world.get_stat("hero_dmg")
-	var dmg: float = maxf(1.0, JsNum.math_round(raw * tune))
+	# The foe's Armor (0 for most foes on the early stages, and for all with foe_armor off), less the hero's
+	# penetration, takes its share of the hit; the inscriptions below still work from the whole hit.
+	var cut: float = foe_armor_cut(raw, e.armor, h.stats.get_stat("armor_pen")) if foe_armor and e.armor > 0.0 else 0.0
+	var dmg: float = maxf(1.0, JsNum.math_round(raw * (1.0 - cut) * tune)) if cut > 0.0 else maxf(1.0, JsNum.math_round(raw * tune))
 	var dealt: float = minf(dmg, e.hp)
 	var before: float = damage_by.get(source, 0.0)
 	damage_by[source] = before + dealt
@@ -504,7 +512,7 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	if proc:
 		# The inscriptions work from the damage before the world's hero_dmg tune (their own hits get it then),
 		# with the hero's damage multiplier, the foe's vulnerability and the Mark taken back out.
-		var pre: float = dmg if tune == 1.0 else maxf(1.0, JsNum.math_round(raw))
+		var pre: float = dmg if tune == 1.0 and cut == 0.0 else maxf(1.0, JsNum.math_round(raw))
 		Afflict.on_hit(self, h, e, pre / (maxf(Afflict._n(self, "base_floor"), dmg_mul) * vuln_was * mark_now), is_crit)
 	# Set after the inscriptions, whose arcs are hits of their own (never critical).
 	last_crit = is_crit
@@ -549,8 +557,9 @@ func knock(e: Foe, from_x: float, from_y: float, force: float) -> void:
 
 
 ## Damage to a hero: armour takes up to armor_cap percent off, then a moment of not being hurt. An extra life
-## brings a fallen hero back at half health and strikes the foes around.
-func hurt(h: FightHero, n: float, source: String = "") -> void:
+## brings a fallen hero back at half health and strikes the foes around. pen and ignore: the attacker's penetration
+## of the hero's Armor and whether it skips that Armor (damage reduction counts either way).
+func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore: bool = false) -> void:
 	if h.inv > 0.0 or not (n > 0.0) or not h.alive():
 		return
 	if h.ward:
@@ -566,8 +575,8 @@ func hurt(h: FightHero, n: float, source: String = "") -> void:
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
 	# Armor (armor_flat, from the chart's prestige layers) after damage reduction; 0 for every hero by default.
 	var flat: float = h.stats.get_stat("armor_flat")
-	if flat > 0.0:
-		raw *= 1.0 - armor_cut(raw, flat, 0.0)
+	if flat > 0.0 and not ignore:
+		raw *= 1.0 - armor_cut(raw, flat, pen)
 	var amount: float = maxf(1.0, JsNum.math_round(raw))
 	h.hp = maxf(0.0, h.hp - amount)
 	h.inv = data.rule("hurt_inv")
@@ -587,15 +596,39 @@ func hurt(h: FightHero, n: float, source: String = "") -> void:
 				deal(e, hit_n, "revive", hi)
 
 
-## Armor's share of a hit (the owner, 21 December 2026): the attacker's penetration pen (a share, at most pen_cap;
-## 0 for every foe today) first takes that share of the armor away, then the armor left takes
-## armor / (armor + armor_flat_k x hit) off the hit, never more than armor_flat_cap. A larger hit is cut less, so
-## armor keeps meaning something as foes hit harder, and at least half of every hit always lands.
+## A hero's Armor's share of a foe's hit (ArmorMath.share): the foe's penetration at most pen_cap, then
+## armor / (armor + armor_flat_k x hit), at most armor_flat_cap, so at least half of every hit always lands.
 func armor_cut(hit: float, armor: float, pen: float) -> float:
-	var a: float = armor * (1.0 - clampf(pen, 0.0, data.rule("pen_cap")))
-	if not (a > 0.0) or not (hit > 0.0):
-		return 0.0
-	return minf(data.rule("armor_flat_cap"), a / (a + data.rule("armor_flat_k") * hit))
+	return ArmorMath.share(hit, armor, pen, data.rule("pen_cap"), data.rule("armor_flat_k"), data.rule("armor_flat_cap"))
+
+
+## A foe's Armor's share of a hero's hit (ArmorMath.share): the hero's penetration at most hero_pen_cap, then
+## armor / (armor + foe_armor_k x hit), at most foe_armor_cap.
+func foe_armor_cut(hit: float, armor: float, pen: float) -> float:
+	return ArmorMath.share(hit, armor, pen, data.rule("hero_pen_cap"), data.rule("foe_armor_k"), data.rule("foe_armor_cap"))
+
+
+## A new foe's Armor: its kind's armor times the depth, which is the stage's armor (0 on the first two stages) plus
+## foe_armor_peril for each Tribulation level and foe_armor_floor for each Ascent floor; elites have elite_armor
+## times as much.
+func foe_armor_at(k: FightData.FoeKind, elite: bool) -> float:
+	var floor_n: float = float(asc.n) if asc != null else 0.0
+	var depth: float = stage.armor + peril * data.rule("foe_armor_peril") + floor_n * data.rule("foe_armor_floor")
+	return k.armor * depth * (data.rule("elite_armor") if elite else 1.0)
+
+
+## The share of a hero's Armor foe e's hits take away: a master's own entry in masters.json ("pen"), else its kind's.
+func foe_pen(e: Foe) -> float:
+	if e.boss and e.spec.has("pen"):
+		return FightData.num(e.spec, "pen")
+	return e.pen
+
+
+## Gives a foe's attack the foe's way through Armor (its penetration, and ignoreArmor from the foe's kind or from
+## the move's own entry, move: {} for none).
+func arm_attack(a: Attack, e: Foe, move: Dictionary = {}) -> void:
+	a.pen = foe_pen(e)
+	a.ignore_armor = e.ignore_armor or move.get("ignoreArmor", false) == true
 
 
 ## Hero damage a second over the last dps_secs seconds (the master's health is raised to match it).
@@ -680,6 +713,9 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	# foe_dmg and master_dmg are applied at the touch, so a change mid-fight reaches every foe.
 	e.dmg = k.dmg if k.boss else k.dmg * (data.rule("elite_dmg") if elite else 1.0) * _ramp(t)
 	e.statuses = StatusList.new(data.status_on_master if k.boss else {}, data.status_own_clock)
+	e.armor = foe_armor_at(k, elite)
+	e.pen = k.pen
+	e.ignore_armor = k.ignore_armor
 	FoeAi.on_spawn(self, e)
 	spawned += 1
 	_alive += 1
@@ -963,7 +999,7 @@ func _touch() -> void:
 		var reach: float = e.r + _hero_r
 		for h: FightHero in heroes:
 			if h.alive() and _d2(h.x, h.y, e.x, e.y) < reach * reach:
-				hurt(h, n * (master_mul if e.boss else foe_mul), e.kind.name)
+				hurt(h, n * (master_mul if e.boss else foe_mul), e.kind.name, foe_pen(e), e.ignore_armor)
 
 
 # ---------- attacks ----------
@@ -1007,7 +1043,7 @@ func _step_attacks() -> void:
 				if a.side == Attack.Side.FOE:
 					for h: FightHero in heroes:
 						if h.alive() and _d2(h.x, h.y, a.x, a.y) < a.r * a.r:
-							hurt(h, a.dmg, a.source)
+							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
 							a.ended = true
 							break
 				else:
@@ -1032,7 +1068,7 @@ func _step_attacks() -> void:
 						if h.alive() and not a.hit.has(-(hi + 1)) and h.inv <= 0.0 \
 								and absf(sqrt(_d2(h.x, h.y, a.x, a.y)) - a.r) < a.band:
 							a.hit[-(hi + 1)] = true
-							hurt(h, a.dmg, a.source)
+							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
 				else:
 					for e: Foe in foes:
 						if not e.dead and not a.hit.has(e.id) and absf(sqrt(_d2(e.x, e.y, a.x, a.y)) - a.r) < a.band + e.r:
@@ -1055,7 +1091,7 @@ func _step_attacks() -> void:
 						var h: FightHero = heroes[hi]
 						if h.alive() and not a.hit.has(-(hi + 1)) and h.inv <= 0.0 and _on_spokes(a, h.x, h.y, FightData.num(data.shot, "spoke_reach")):
 							a.hit[-(hi + 1)] = true
-							hurt(h, a.dmg, a.source)
+							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
 				else:
 					for e: Foe in foes:
 						if not e.dead and not a.hit.has(e.id) and _on_spokes(a, e.x, e.y, e.r):
@@ -1083,7 +1119,7 @@ func _area_on_heroes(a: Attack) -> void:
 		if d < core:
 			a.tick -= dt
 			if a.tick <= 0.0:
-				hurt(h, a.dmg, a.source)
+				hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
 				a.tick = a.every
 
 

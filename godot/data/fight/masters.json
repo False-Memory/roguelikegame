@@ -1,17 +1,17 @@
 {
  "masters": [
-  {"name": "Summit Master Qing", "attack": "volley", "every": 5, "enrage": 1},
-  {"name": "Ember Warlord Chiyan", "attack": "quake", "every": 6, "enrage": 1},
-  {"name": "Moonveil Abbess", "attack": "blink", "every": 6.5, "enrage": 1},
-  {"name": "Lotus Tide Mistress Wan", "attack": "whirl", "every": 6, "enrage": 1},
-  {"name": "Frostbell Abbot Huiyan", "attack": "cross", "every": 6.5, "enrage": 1},
-  {"name": "Iron Banner Marshal Yan Tieshan", "attack": "cavalry", "every": 7, "enrage": 0.7}
+  {"name": "Summit Master Qing", "pen": 0.35, "attack": "volley", "every": 5, "enrage": 1},
+  {"name": "Ember Warlord Chiyan", "pen": 0.4, "attack": "quake", "every": 6, "enrage": 1},
+  {"name": "Moonveil Abbess", "pen": 0.45, "attack": "blink", "every": 6.5, "enrage": 1},
+  {"name": "Lotus Tide Mistress Wan", "pen": 0.5, "attack": "whirl", "every": 6, "enrage": 1},
+  {"name": "Frostbell Abbot Huiyan", "pen": 0.55, "attack": "cross", "every": 6.5, "enrage": 1},
+  {"name": "Iron Banner Marshal Yan Tieshan", "pen": 0.6, "attack": "cavalry", "every": 7, "enrage": 0.7}
  ],
  "master": {"charge_every": 3, "charge_for": 0.45, "charge_speed": 520, "cast_from": 0.8, "cast_until": 2.4,
   "first_cast": 0.6, "walk": 106, "catch_up_view": 0.47, "catch_up_extra": 85},
  "moves": {
   "volley": {"wind": 0.6, "side": 3, "spread": 0.15, "speed": 300, "dmg": 12},
-  "quake": {"wind": 0.8, "speed": 360, "max": 560, "band": 18, "dmg": 18},
+  "quake": {"ignoreArmor": true, "wind": 0.8, "speed": 360, "max": 560, "band": 18, "dmg": 18},
   "blink": {"wind": 0.9, "dist": 170, "n": 12, "speed": 230, "dmg": 10},
   "whirl": {"wind": 1, "r": 150, "core": 46, "life": 2.4, "pull": 130, "pull_rim": 0.4, "every": 0.5, "dmg": 8},
   "cross": {"wind": 1.1, "n": 4, "len": 620, "w": 30, "then": 0.7, "life": 0.3, "dmg": 18},
