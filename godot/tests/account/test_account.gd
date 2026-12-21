@@ -47,7 +47,7 @@ func _hexed(v: Variant) -> Variant:
 func _units(acc: Dictionary, newer: bool) -> Dictionary:
 	var c: AccountContent = AccountContent.shared()
 	var stages: Array = []
-	for i: int in c.stages.size():
+	for i: int in c.stages.size() + 6:
 		stages.append(AccountProgress.stage_unlocked(acc, i))
 	var unlocked: Array = []
 	for i: int in c.heroes.size():

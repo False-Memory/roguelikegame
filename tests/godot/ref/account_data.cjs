@@ -68,9 +68,15 @@ const data = {
   rules: {
     clean: { safe_max: 9007199254740991, stars_min: 1, stars_max: 5, level_per_star: 10, rarity_max: 4, tier_min: 1,
       tier_max: 99, plus_max: 10, factor_min: 0.1, factor_max: 2, peril_max: 10, vow_cap: J('__vowFull'), vow_best: 6,
-      vow_best_max: J('__vowFull'), ascent_best: 6, ascent_max: 9999, sav_id_max: 24 },
+      vow_best_max: J('__vowFull'), ascent_best: 6, ascent_max: 9999, sav_id_max: 24,
+      // The endless stages (the port's own): the Tribulations saved for at most stage_max stages.
+      stage_max: require('./account_ref.cjs').PORT_ENDLESS.stage_max },
     progress: { xp_base: 50, xp_per_level: 35, level_per_star: 10, star_shards: [10, 20, 40, 80],
-      star_jade: [50, 150, 1500, 4000], free_heroes: 2, rank_hero: 2, rank_hero_at: 1, stage_peril_from: 3 },
+      star_jade: [50, 150, 1500, 4000], free_heroes: 2, rank_hero: 2, rank_hero_at: 1, stage_peril_from: 3,
+      // The endless stages (the port's own, the owner, 21 December 2026: "players must clear the previous stage before
+      // continuing on"): every stage after the first needs the one before it cleared; the ranks still open the first
+      // ranked stages (stage i below ranked needs a rank above i). stage_peril_from is the JavaScript game's rule.
+      ranked: require('./account_ref.cjs').PORT_ENDLESS.ranked },
     gear: { main_mul: 2, plus_knee: 3, plus_main: [0.1, 0.03], plus_affix: [0.04, 0.01] },
     build: { max_min: 10, max_base: 100, hp_per_level: 2, regen_per: 5, lives_stars: 4, damage_min: 1, damage_base: 13,
       dmg_mul_min: 0.1, pct: 100, dmg_per_level: 0.02, per_star: 0.08, haste_min: 1, area_min: 1, crit_base: 0.05,
@@ -98,7 +104,10 @@ const data = {
     // game.js runBank, jadeReward (without Sect Elder's +10%: a chart point now), the page found when every manual is
     // complete (5 Jade).
     bank: { win_fame: 50, elite_fame: 5, jade_stage: 0.25, jade_peril: 0.15, toad: 1.4,
-      xp_time: 1.2, xp_kill: 0.3, xp_win: 150, xp_peril: 0.1, peril_max: 10, page_jade: 5, win_jade: 40 },
+      xp_time: 1.2, xp_kill: 0.3, xp_win: 150, xp_peril: 0.1, peril_max: 10, page_jade: 5, win_jade: 40,
+      // The endless stages (the port's own): past the sixth stage Renown and hero experience grow by these shares a
+      // stage (1 + fame_past x (stage - past_from)); Jade keeps jade_stage, which already grows without end.
+      past_from: 5, fame_past: 0.1, xp_past: 0.1 },
     // vows.js: vowBonus (per point: Jade, Renown, hero XP, loot; points counted up to bonus_cap, every vow's highest
     // degree: the last rank's limit), the 'prestart' changes by vow and degree, in the order vows.js makes them: the
     // run tunes multiplied (runTune keys) and the hero's stat changes (statApply lists), and the pillar of growth each
@@ -114,7 +123,10 @@ const data = {
         blade: [[['weaponSlots', '+', -1], ['weaponSlots', 'max', 1]], [['weaponSlots', '=', 1], ['startWith', '=', []]]],
         breath: [[['lives', '=', 0], ['wardCd', '=', 0], ['ward', '=', false]]] } },
     // ascent.js: ascShare (min(share_max, share_base + share_step * floor)), ascKeep's least, the purse's floors.
-    ascent: { share_base: 0.5, share_step: 0.05, share_max: 1.25, keep_least: 0.5, keep_fallback: 0.5 }
+    ascent: { share_base: 0.5, share_step: 0.05, share_max: 1.25, keep_least: 0.5, keep_fallback: 0.5,
+      // The Ascent as its own mode (the port's own, the owner, 21 December 2026): a checkpoint every checkpoint_every
+      // floors; the nominal trial a climb's purse pays its shares of, as a won trial would be paid.
+      checkpoint_every: 5, mode_trial: { kills: 300, elites: 4, time: 180, jade: 60 } }
   }
 }
 const text = JSON.stringify(data, null, 1) + '\n'

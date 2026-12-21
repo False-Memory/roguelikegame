@@ -171,6 +171,7 @@ static func give_shards(acc: Dictionary, n: float, only: int = -1) -> int:
 static func give_item(acc: Dictionary, rng: RngStream, rarity_min: float) -> Dictionary:
 	var best: float = 1.0
 	var peril: Array = acc["peril"]
+	# The six original stages (a rank's gift does not follow the endless stages past them).
 	for k: int in _c().stages.size():
 		if AccountProgress.stage_unlocked(acc, k):
 			best = JsNum.math_max(best, 1.0 + 2.0 * float(k) + AccountNum.or0(AccountNum.item(peril, k)))

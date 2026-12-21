@@ -824,9 +824,11 @@ func test_locked_vows_and_trials_name_their_rank() -> void:
 	ok(Vows.is_open(m.account, "rain"), "the rain vow is open at rank 10")
 	l.close_dialog()
 	_press(l.find_button("登 Ascent ·"), "the Ascent chip")
-	var t: String = l.dialog_body.text
-	ok(t.contains("%s  open" % TestAccount.stage_name(2)), "the third trial's Ascent is open at rank 10")
-	ok(t.contains("%s  opens at rank %d · " % [TestAccount.stage_name(3), Ranks.ascent_rank(3) + 1]), "the fourth names its rank")
+	# The Ascent mode's looks (LobbyAscent): open, or the rank that opens them.
+	var third: Button = _extra_button(l, TestAccount.stage_name(2))
+	var fourth: Button = _extra_button(l, TestAccount.stage_name(3))
+	ok(third != null and not third.disabled and third.text.contains("no climb yet"), "the third look's Ascent is open at rank 10")
+	ok(fourth != null and fourth.disabled and fourth.text.contains("Opens at rank %d · " % (Ranks.ascent_rank(3) + 1)), "the fourth names its rank")
 	_done(m)
 
 

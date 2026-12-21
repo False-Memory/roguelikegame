@@ -641,8 +641,8 @@ func take_events(f: Fight, evs: Array[Dictionary]) -> void:
 
 
 static func master_name(f: Fight) -> String:
-	if f.stage_index >= 0 and f.stage_index < f.data.masters.size():
-		return str(f.data.masters[f.stage_index].get("name", "the master"))
+	if f.look >= 0 and f.look < f.data.masters.size():
+		return str(f.data.masters[f.look].get("name", "the master"))
 	return "the master"
 
 
@@ -869,7 +869,7 @@ func hide_cards() -> void:
 
 func show_pause(f: Fight, fight_seed: int, _hero_name: String = "", _stage_name: String = "") -> void:
 	pause_panel.visible = true
-	pause_kicker.text = FightText.trial(f.stage_index, f.peril) + " · " + clock_text(f.time())
+	pause_kicker.text = FightText.trial_of(f) + " · " + clock_text(f.time())
 	var all: Array = FightText.pause_sections(f, run_start, purse, jade_shown(f))
 	# Your build and the recipes; the loot and the stats; the Vows and the climb (hud.js's order, in columns).
 	var cols: Array = [[], [], []]
@@ -915,7 +915,7 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}) -> voi
 	var won: bool = f.result == "won"
 	result_title.text = "Victory" if won else "The journey ends"
 	result_title.add_theme_color_override("font_color", GameTheme.color("gold2") if won else GameTheme.color("danger"))
-	result_kicker.text = TestAccount.hero_name(f.heroes[0].index) + " · " + FightText.trial(f.stage_index, f.peril)
+	result_kicker.text = TestAccount.hero_name(f.heroes[0].index) + " · " + FightText.trial_of(f)
 	var r: Dictionary = banked
 	if r.is_empty():
 		r = {"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run)}
@@ -927,7 +927,7 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}) -> voi
 
 ## The Jade the run would bank now (game.js jadeReward), or the fight's own count with no run start.
 func jade_shown(f: Fight) -> float:
-	if f.asc != null and f.asc.began and trial_jade >= 0.0:
+	if f.asc != null and f.asc.began and not f.asc.mode and trial_jade >= 0.0:
 		return trial_jade
 	if run_start.is_empty():
 		return floorf(f.jade)

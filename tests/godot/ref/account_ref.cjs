@@ -116,6 +116,25 @@ function port(ctx, run) {
     return a}`)
   portRanks(ctx, run)
   portPrestige(ctx, run)
+  portEndless(ctx, run)
+}
+
+// The endless stages (godot/account/account_progress.gd stage_unlocked, save_clean.gd; the owner, 21 December
+// 2026: "players must clear the previous stage before continuing on"), which the JavaScript game does not have:
+// every stage after the first needs the one before it cleared (or its own master beaten once), the first
+// PORT_ENDLESS.ranked stages a rank above it as well; the stages past the sixth keep their Tribulations in the save
+// while each is cleared, up to PORT_ENDLESS.stage_max stages.
+const PORT_ENDLESS = { ranked: 6, stage_max: 1000 }
+function portEndless(ctx, run) {
+  ctx.__portEndless = PORT_ENDLESS
+  run(`stageUnlocked=function(i){if(!i)return true;if(i<0||i>=__portEndless.stage_max)return false
+    if(i<__portEndless.ranked&&!(rankIndex()>i))return false
+    const p=account.peril;return (p[i-1]||0)>=1||(p[i]||0)>=1}
+   var __enRestore=metaRestore;metaRestore=function(raw){const a=__enRestore(raw)
+    const old=raw&&typeof raw==='object'?raw.peril:null
+    if(Array.isArray(old))for(let i=a.peril.length;i<Math.min(old.length,__portEndless.stage_max);i++){
+     const v=metaInt(old[i],0,0,10);if(!(v>=1))break;a.peril.push(v)}
+    return a}`)
 }
 
 // The Meridian Chart's prestige layers (godot/account/chart_prestige.gd, the owner, 21 December 2026), which the
@@ -520,4 +539,4 @@ function portRanks(ctx, run) {
   } else if (e.file === 'src/fight/vows.js' && e.name === 'prestart') e.fn = ctx.__portVowsPrestart(e.fn)
 }
 
-module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER }
+module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER, PORT_ENDLESS }

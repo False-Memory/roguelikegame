@@ -40,16 +40,28 @@ static func hero_color(i: int) -> Color:
 
 static func stage_name(i: int) -> String:
 	var all: Array = stages()
-	if i < 0 or i >= all.size():
+	if i < 0 or all.is_empty():
 		return "Stage %d" % (i + 1)
+	if i >= all.size():
+		# The endless stages past the sixth: their look's name and the round (FightData.stage_name, endless.json).
+		var look: Dictionary = all[posmod(i, all.size())]
+		return FightData.shared().stage_name(i, str(look.get("name", "")))
 	var s: Dictionary = all[i]
 	return str(s.get("name", ""))
 
 
 static func stage_info(i: int) -> String:
 	var all: Array = stages()
-	if i < 0 or i >= all.size():
+	if i < 0 or all.is_empty():
 		return ""
+	if i >= all.size():
+		# endless.json info: the look's name, foe health and damage against the first stage's, the Jade bonus.
+		var fd: FightData = FightData.shared()
+		var st: FightData.StageRules = fd.stage_rules(i)
+		var acc_bank: Dictionary = AccountContent.shared().bank
+		return str(fd.endless.get("info", "")).replace("{look}", str((all[posmod(i, all.size())] as Dictionary).get("name", ""))) \
+				.replace("{hp}", "%.1f" % st.hp).replace("{dmg}", "%.1f" % st.dmg) \
+				.replace("{jade}", str(roundi(float(i) * AccountContent.num(acc_bank, "jade_stage") * 100.0)))
 	var s: Dictionary = all[i]
 	return str(s.get("info", ""))
 

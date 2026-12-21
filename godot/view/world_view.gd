@@ -327,7 +327,7 @@ func leave() -> void:
 
 ## Sets the stage's colours and the hero's colour for a new fight.
 func begin_fight(f: Fight, hero_color: Color) -> void:
-	_stage = maxi(f.stage_index, 0)
+	_stage = maxi(f.look, 0)
 	_cam_ready = false
 	_hit_at.clear()
 	_set_look(_stage)

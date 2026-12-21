@@ -20,6 +20,13 @@ static func trial(stage: int, peril: int) -> String:
 	return TestAccount.stage_name(stage) + (" · Tribulation %d" % peril if peril > 0 else "")
 
 
+## The fight's trial, or "The Ascent · <look>" in the Ascent mode.
+static func trial_of(f: Fight) -> String:
+	if f.asc != null and f.asc.mode:
+		return "The Ascent · " + TestAccount.stage_name(f.look)
+	return trial(f.stage_index, f.peril)
+
+
 ## hudPct: a share as a whole percentage.
 static func pct(v: float) -> String:
 	return "%d%%" % int(JsNum.math_round(v * 100.0))
@@ -54,6 +61,9 @@ static func clock(f: Fight) -> Dictionary:
 	var a: FightAscent = f.asc
 	var now: float = f.time()
 	if a != null and a.phase != "":
+		if not a.on and a.mode:
+			# The Ascent mode's opening breath: the first floor is about to begin.
+			return {"timer": FightHud.clock_text(now), "wave": "FLOOR %d · ASCENT" % (a.n + 1), "progress": 0.0, "final": false}
 		if not a.on:
 			return {"timer": FightHud.clock_text(now), "wave": "MASTER DEFEATED", "progress": 1.0, "final": false}
 		var wave: float = FightData.num(f.data.ascent, "wave")
@@ -311,8 +321,10 @@ static func ascent_pause(f: Fight, purse: Dictionary) -> Array:
 	if f.asc == null or not f.asc.on:
 		return []
 	var k: Dictionary = purse.get("kept", {})
-	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("Ending the run here counts as a fall: you keep the trial and ◆ %s · ✦ %s · %s experience of the purse. Descend at a rest to keep all of it." % [
-			asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null))),
+	var head: String = "Ending the climb here counts as a fall: you keep what you found and" if f.asc.mode \
+			else "Ending the run here counts as a fall: you keep the trial and"
+	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("%s ◆ %s · ✦ %s · %s experience of the purse. Descend at a rest to keep all of it." % [
+			head, asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null))),
 			asc_num(AccountNum.or0(k.get("xp", null)))])]
 
 

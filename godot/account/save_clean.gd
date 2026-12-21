@@ -208,6 +208,16 @@ func restore(old_in: Dictionary) -> Dictionary:
 	var fresh_peril: Array = fr["peril"]
 	for i: int in fresh_peril.size():
 		peril.append(AccountNum.meta_int(AccountNum.at(old_peril, str(i)), 0.0, 0.0, AccountContent.num(c.clean, "peril_max")))
+	# The endless stages: the stages past the sixth keep their Tribulations while each is cleared, up to stage_max
+	# (a save from before them has six, and loads as it was).
+	if old_peril is Array:
+		var op: Array = old_peril
+		var most: int = mini(op.size(), int(AccountContent.num(c.clean, "stage_max")))
+		for i: int in range(fresh_peril.size(), most):
+			var v: float = AccountNum.meta_int(op[i], 0.0, 0.0, AccountContent.num(c.clean, "peril_max"))
+			if not (v >= 1.0):
+				break
+			peril.append(v)
 	a["peril"] = peril
 	a["daily"] = daily(old.get("daily", null))
 	var totals: Dictionary = fr["totals"]

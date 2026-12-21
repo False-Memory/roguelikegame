@@ -44,17 +44,35 @@ static func rank_index(acc: Dictionary) -> int:
 	return -1
 
 
-## Stage i is open: the first always; others need a rank above i, and from the fourth on the previous stage's
-## master beaten once (peril[i - 1] >= 1).
+## Stage i is open (0, 1, 2, ... without end; the owner, 21 December 2026: "players must clear the previous stage
+## before continuing on"): the first always; every other needs the stage before it cleared (its master beaten once,
+## peril[i - 1] >= 1), and the first ranked stages a rank above i as well, as before. A stage whose own master has
+## fallen stays open (a save from before this rule keeps every stage it has cleared).
 static func stage_unlocked(acc: Dictionary, i: int) -> bool:
 	if i == 0:
 		return true
-	if not (rank_index(acc) > i):
+	if i < 0 or float(i) >= AccountContent.num(_c().clean, "stage_max"):
 		return false
-	if float(i) < _p("stage_peril_from"):
-		return true
+	if float(i) < _p("ranked") and not (rank_index(acc) > i):
+		return false
 	var peril: Array = acc.get("peril", [])
-	return AccountNum.f(AccountNum.item(peril, i - 1)) >= 1.0
+	return AccountNum.or0(AccountNum.item(peril, i - 1)) >= 1.0 or AccountNum.or0(AccountNum.item(peril, i)) >= 1.0
+
+
+## How many stages the account can name: the six, or one past the last stage with a Tribulation saved (the next to
+## open), up to clean.stage_max.
+static func stage_count(acc: Dictionary) -> int:
+	var peril: Array = acc.get("peril", [])
+	return mini(maxi(_c().stages.size(), peril.size() + 1), int(AccountContent.num(_c().clean, "stage_max")))
+
+
+## The highest open stage.
+static func top_stage(acc: Dictionary) -> int:
+	var top: int = 0
+	for i: int in stage_count(acc):
+		if stage_unlocked(acc, i):
+			top = i
+	return top
 
 
 ## Hero i can be played: the first two always, Shen Wu (2) from the second rank, the others once recruited.

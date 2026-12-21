@@ -1,0 +1,6 @@
+{
+ "about": "The endless stages (FightData.stage_rules, the owner, 21 December 2026). Stage n (1, 2, 3, ...) has the look, terrain, foe roster, storm, master and pace of the original stage ((n - 1) mod 6) + 1 (stages.json, by position). Stages 1 to 6 are stages.json's rows exactly. From stage 7 on foe health, damage and the Armor depth go on from stage 6's by a step per stage (the stage 5 -> 6 trend for health and damage, +0.25 Armor depth): value(n) = stage 6's + step x (n - 6). The master's health and damage follow foe health and damage, as on every stage. names: stage n past the sixth is named by name with {look} its look's name and {cycle} the round in Roman numerals (II from stage 7, III from stage 13, ...).",
+ "past": {"hp": 0.2, "dmg": 0.1, "armor": 0.25},
+ "name": "{look} {cycle}",
+ "info": "{look}'s waves · ×{hp} health, ×{dmg} damage · +{jade}% Jade"
+}

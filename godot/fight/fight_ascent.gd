@@ -10,6 +10,10 @@ extends RefCounted
 ## descends or banks at the summit. Floors raise the world's foe health, damage, speed, numbers, elites and storms.
 ## Gifts are dealt when the rest opens, from the fight's stream; the Spirit of the Peak draws its blessing then.
 ## Numbers and texts: data/fight/ascent.json.
+## The Ascent is now its own mode (start_mode; the owner, 21 December 2026): the climb begins at once in a stage's
+## look, from floor 1 or a checkpoint (from: the floors behind it), with no trial, no master and no Tribulation, and
+## goes straight from the interlude to the floors. A stage's master no longer opens it (RunBank.start gives open
+## false), so gate() never begins a climb in a stage run; its code stays for the climb's own echo masters.
 
 ## "" until the master falls; then interlude, summit, wave, guardian, cleared, rest.
 var phase: String = ""
@@ -22,6 +26,9 @@ var life_perk: bool = false
 ## The trial's master fell and the gate opened (the trial is sealed); the climb began at the summit.
 var began: bool = false
 var on: bool = false
+## The climb is the Ascent mode (start_mode), begun after from floors (a checkpoint; 0: floor 1).
+var mode: bool = false
+var from: int = 0
 ## The trial as the master fell: {kills, elites, jade (the win's included), time}.
 var sealed: Dictionary = {}
 ## The floor reached, the last floor cleared, the phase's clock.
@@ -70,8 +77,12 @@ func _vow(f: Fight, id: String) -> int:
 
 ## What the bank reads of the climb (the run summary's "ascent", account/run_bank.gd).
 func record() -> Dictionary:
-	return {"cleared": float(cleared), "at": float(n), "descended": descended, "pay": pay.duplicate(true),
+	var r: Dictionary = {"cleared": float(cleared), "at": float(n), "descended": descended, "pay": pay.duplicate(true),
 		"jade_find": jade_find, "hero_xp_mul": hero_xp_mul}
+	if mode:
+		r["mode"] = true
+		r["from"] = float(from)
+	return r
 
 
 ## How often a gift was taken this climb.
@@ -106,6 +117,28 @@ func gate(f: Fight, fallen: Foe) -> bool:
 	return true
 
 
+## The Ascent mode: the climb begins now, after from floors (a checkpoint the account has reached; AscentMode).
+## The hero gets ascent.json mode's levels for the floors behind it (cards to pick in the interlude); the floors'
+## world factors start at the checkpoint's. Called once before the first step, after Fight.ascent_rules.
+func start_mode(f: Fight, from_floors: int) -> void:
+	mode = true
+	open = true
+	from = maxi(0, from_floors)
+	n = from
+	cleared = from
+	var m: Dictionary = _g.get("mode", {})
+	var tn: Dictionary = tune_at(n)
+	for stat: Variant in tn:
+		f.world.apply([[stat, "*", tn[stat]]], "ascent")
+		_tune[stat] = tn[stat]
+	_begin(f)
+	sealed = {}
+	var h: FightHero = f.heroes[0]
+	var levels: int = int(FightData.num(m, "levels") * from)
+	for i: int in levels:
+		Loot.level_up(f, h)
+
+
 func _begin(f: Fight) -> void:
 	phase = "interlude"
 	t = _n("interlude")
@@ -136,7 +169,10 @@ func tick(f: Fight, _now: float) -> void:
 			t -= f.dt
 			if t <= 0.0 and _free(f):
 				_clear(f)
-				_summit(f)
+				if mode:
+					_go(f)
+				else:
+					_summit(f)
 		"wave":
 			t += f.dt
 			if t >= _n("wave"):
@@ -257,7 +293,7 @@ func _guardian(f: Fight) -> void:
 	else:
 		var masters: Array[Dictionary] = f.data.masters
 		@warning_ignore("integer_division")
-		var which: int = (f.stage_index + n / 3) % masters.size()
+		var which: int = (f.look + n / 3) % masters.size()
 		var spec: Dictionary = masters[which]
 		f.make_room(3)
 		var e: Foe = f.spawn("master", false, f.rng.next() * TAU)

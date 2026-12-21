@@ -50,6 +50,8 @@ var terrain: Dictionary = {}
 ## The Vows' and the Ascent's fight numbers and texts (vows.json, ascent.json; FightVows and FightAscent read them).
 var vows: Dictionary = {}
 var ascent: Dictionary = {}
+## The endless stages past the sixth (endless.json; stage_rules): each stage's step past stage 6, names and texts.
+var endless: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -118,6 +120,60 @@ class StageRules:
 	var storm: Dictionary
 	## Stage 6's desert wind.
 	var gust: bool
+
+
+## The look of stage i (0, 1, 2, ...): the original stage it wears, ((i) mod 6) by position in stages.json.
+func look_of(i: int) -> int:
+	return posmod(i, maxi(1, stages.size()))
+
+
+## Stage i's rules (0, 1, 2, ... without end; the owner, 21 December 2026). Stages 1 to 6 are stages.json's rows
+## themselves, so their fights are exactly as before. Past the sixth a stage has its look's pace, mix, storm and
+## wind, and foe health, damage and Armor depth go on from the last row's by endless.json's step a stage.
+func stage_rules(i: int) -> StageRules:
+	if i < stages.size():
+		return stages[maxi(i, 0)]
+	var last: StageRules = stages[stages.size() - 1]
+	var look: StageRules = stages[look_of(i)]
+	var past: Dictionary = endless.get("past", {})
+	var n: float = float(i - (stages.size() - 1))
+	var st: StageRules = StageRules.new()
+	st.name = stage_name(i)
+	st.hp = last.hp + num(past, "hp") * n
+	st.dmg = last.dmg + num(past, "dmg") * n
+	st.armor = last.armor + num(past, "armor") * n
+	st.speed = look.speed
+	st.mix = look.mix
+	st.archer_after = look.archer_after
+	st.storm = look.storm
+	st.gust = look.gust
+	return st
+
+
+## Stage i's name past the sixth: endless.json's name with its look's ({look}) and the round in Roman numerals
+## ({cycle}: II from stage 7). The first six keep their own; look_name names a look.
+func stage_name(i: int, look_name: String = "") -> String:
+	if i < stages.size():
+		return look_name if look_name != "" else stages[maxi(i, 0)].name
+	@warning_ignore("integer_division")
+	var cycle: int = i / maxi(1, stages.size()) + 1
+	var ln: String = look_name if look_name != "" else stages[look_of(i)].name
+	return str(endless.get("name", "{look} {cycle}")).replace("{look}", ln).replace("{cycle}", roman(cycle))
+
+
+## n (1 to 3999) in Roman numerals; larger n as digits.
+static func roman(n: int) -> String:
+	if n < 1 or n > 3999:
+		return str(n)
+	var vals: PackedInt32Array = PackedInt32Array([1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1])
+	var syms: PackedStringArray = PackedStringArray(["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"])
+	var out: String = ""
+	var left: int = n
+	for k: int in vals.size():
+		while left >= vals[k]:
+			out += syms[k]
+			left -= vals[k]
+	return out
 
 
 func rule(key: String) -> float:
@@ -266,6 +322,11 @@ func _load(dir: String) -> void:
 	var wp: Variant = _read("weapons.json")
 	if wp is Dictionary:
 		weapons = wp
+	var en: Variant = _read("endless.json")
+	if en is Dictionary:
+		endless = en
+		for key: String in ["hp", "dmg", "armor"]:
+			_num(endless.get("past", {}) as Dictionary, key, "endless.json past")
 
 
 func _load_loot() -> void:

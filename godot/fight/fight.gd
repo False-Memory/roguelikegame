@@ -19,6 +19,9 @@ var data: FightData
 var rng: RngStream
 var stage: FightData.StageRules
 var stage_index: int = 0
+## The original stage (0 to 5) whose ground, terrain, master, music and storm stage_index wears (FightData.look_of:
+## stages go on without end, and stage 7 looks like stage 1).
+var look: int = 0
 ## Tribulation level, 0 to 10.
 var peril: int = 0
 var steps: int = 0
@@ -133,7 +136,8 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	data = FightData.shared()
 	rng = RngStream.new(seed32)
 	stage_index = stage_i
-	stage = data.stages[stage_i]
+	look = data.look_of(stage_i)
+	stage = data.stage_rules(stage_i)
 	peril = peril_n
 	_hz = data.rule("steps_per_second")
 	dt = 1.0 / _hz
@@ -148,7 +152,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	world.apply(world_mods, "start")
 	# The field's layout comes from the stage and the fight's seed (a hash per cell), not from the random stream.
 	terrain = Terrain.new(data.terrain)
-	terrain.reset(stage_i, terrain.seed_part_of(seed32))
+	terrain.reset(look, terrain.seed_part_of(seed32))
 	mercy_t = FightData.num(data.loot, "mercy_first")
 	var h: FightHero = FightHero.new()
 	h.stats = StatSheet.new(data.hero)
@@ -239,6 +243,14 @@ func ascent_rules(open: bool, gifts: float, rest_heal: float, start_gift: bool, 
 	asc.life_perk = life
 
 
+## The Ascent mode (FightAscent.start_mode): the climb in this stage's look begins at once, after from floors (a
+## checkpoint). Called once before the first step, after ascent_rules.
+func ascent_mode(from: int) -> void:
+	if asc == null:
+		ascent_rules(true, 3.0, 0.0, false, false)
+	asc.start_mode(self, from)
+
+
 ## The Ascent's buttons at the summit and the rests: "bank", "ascend", "descend" (FightAscent.act).
 func ascent_act(what: String) -> bool:
 	return asc != null and asc.act(self, what)
@@ -269,7 +281,12 @@ func end_won() -> void:
 		return
 	result = "won"
 	_emit("won")
-	Loot.win(self)
+	if asc != null and asc.mode:
+		# The Ascent mode has no trial and no master of its own: no win's Jade or master's loot; the field's
+		# valuables are still gathered.
+		Loot.sweep_field(self)
+	else:
+		Loot.win(self)
 
 
 func time() -> float:
