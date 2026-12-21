@@ -23,6 +23,9 @@ var life: float = 0.0
 ## Seconds before it starts.
 var delay: float = 0.0
 var dmg: float = 0.0
+## FOE side: the share of a hero's Armor it takes away, and whether it skips that Armor (from the foe that made it).
+var pen: float = 0.0
+var ignore_armor: bool = false
 ## AREA: seconds between hits (0: once). The AREA hurts inside `core` (0: inside r).
 var every: float = 0.0
 var core: float = 0.0

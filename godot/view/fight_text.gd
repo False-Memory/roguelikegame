@@ -278,6 +278,10 @@ static func stats(f: Fight) -> String:
 	# Armor (the chart's prestige layers), after Reduction, only for a hero who has some.
 	if s.get_stat("armor_flat") > 0.0:
 		rows.insert(6, ["Armor", str(int(JsNum.math_round(s.get_stat("armor_flat"))))])
+	# Armor penetration (a charm's roll, Blade's major points), after the crit row, only when there is some; shown
+	# as the fight takes it, at most hero_pen_cap.
+	if s.get_stat("armor_pen") > 0.0:
+		rows.insert(3, ["Armor pen", pct(minf(f.data.rule("hero_pen_cap"), s.get_stat("armor_pen")))])
 	var out: PackedStringArray = PackedStringArray()
 	for r: Variant in rows:
 		var row: Array = r

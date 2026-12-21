@@ -75,7 +75,7 @@ static func _archer(f: Fight, e: Foe, h: FightHero, d: float, pace: float) -> vo
 		if e.cd <= 0.0 and d < FightData.num(g, "range"):
 			e.cd = FightData.num(g, "every")
 			var dmg: float = FightData.num(g, "elite_dmg" if e.elite else "dmg") * f.world.get_stat("foe_dmg")
-			f.shoot(e.x, e.y, DetMathV8.atan2_v8(h.y - e.y, h.x - e.x), FightData.num(g, "speed"), dmg, "arrow")
+			f.arm_attack(f.shoot(e.x, e.y, DetMathV8.atan2_v8(h.y - e.y, h.x - e.x), FightData.num(g, "speed"), dmg, "arrow"), e)
 
 
 ## The Jade Thief runs away from the hero, weaving; far away he slows down to taunt, so he never simply leaves.
@@ -202,6 +202,7 @@ static func _fire(f: Fight, e: Foe, h: FightHero) -> void:
 	var mul: float = f.world.get_stat("master_dmg")
 	var dmg: float = FightData.num(m, "dmg") * mul if m.has("dmg") else 0.0
 	var name: String = str(e.spec.get("attack"))
+	var made: int = f.attacks.size()
 	match name:
 		"volley":
 			var side: int = int(FightData.num(m, "side"))
@@ -277,4 +278,7 @@ static func _fire(f: Fight, e: Foe, h: FightHero) -> void:
 						r.lane_dy = ldy
 						r.life = (llen + back) / r.speed + 0.5
 			e.lanes = PackedFloat64Array()
+	# What the move made gets the master's way through a hero's Armor (and the move's own ignoreArmor).
+	for i: int in range(made, f.attacks.size()):
+		f.arm_attack(f.attacks[i], e, m)
 	f._emit("fire", e, null, 0.0, name)

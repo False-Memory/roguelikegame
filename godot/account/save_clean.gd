@@ -288,7 +288,7 @@ func item(raw: Variant) -> Variant:
 			if not c.stats.has(k):
 				continue
 			var st: Dictionary = c.stats[k]
-			if not AccountNum.truthy(st.get("roll", null)):
+			if not AccountNum.truthy(st.get("roll", null)) or not AccountGear.rolls_on(st, str(slot_v)):
 				continue
 			var fac: Variant = AccountNum.item(a, 1)
 			if not AccountNum.is_num(fac):
