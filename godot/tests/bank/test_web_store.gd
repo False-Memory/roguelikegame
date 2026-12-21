@@ -1,6 +1,6 @@
 extends PortTest
 ## The web build's save store (WebSaveStore) on an in-memory storage (WebStorage.new()): the browser game's key is
-## read and never written, progress goes to the preview key, the cloud-only flag holds every write, and the desktop
+## read and never written, progress goes to the preview key (a working copy too in cloud-only mode), and the desktop
 ## store's holds (newer, unreadable, old version, a failed write) behave the same way. The real browser storage is
 ## checked by tests/godot/web-check.cjs in a headless browser.
 
@@ -63,17 +63,21 @@ func test_b_cloud_only_and_holds() -> void:
 	var ctx: AccountCtx = _ctx()
 	var fresh: Dictionary = SaveClean.new().fresh()
 	var text: String = JsJson.write(fresh)
-	# Cloud only: read, played, never written, and the menu is told.
+	# Cloud only: the progress is kept in the cloud and this browser keeps a working copy (review C1, C5 and C6
+	# cured): read, played and written to the preview key, never to the browser game's key.
 	var mem: WebStorage = WebStorage.new()
 	mem.items[WebSaveStore.CLOUD_ONLY_KEY] = "1"
 	mem.items[JS] = text
 	var s: WebSaveStore = WebSaveStore.new(mem)
 	var acc: Dictionary = s.load_account(ctx)
-	eq(s.held, "cloud", "the cloud-only flag holds the store")
-	ok(s.notice().begins_with("Your progress is in the cloud: export a save file from the main game"), "the cloud notice")
-	ok(not s.write(acc, ctx), "a write is refused")
-	ok(not s.replace_with(text, ctx), "a load is refused")
-	eq(mem.items.size(), 2, "nothing was written")
+	eq(s.held, "", "the cloud-only flag holds nothing")
+	ok(s.notes.size() > 0 and s.notes[0].begins_with("the progress is kept in the cloud"), "the log says so")
+	ok(s.write(acc, ctx), "a write goes to the working copy")
+	eq(str(mem.items[JS]), text, "the browser game's key is left as it was")
+	ok(mem.items.has(K) and s.last_text == str(mem.items[K]), "the working copy is the text last written")
+	ok(not s.other_tab_wrote(), "no other tab wrote")
+	mem.items[K] = str(mem.items[K]) + " "
+	ok(s.other_tab_wrote(), "another tab's write is seen")
 	# A newer save in the preview key: played, never written.
 	var newer: String = text.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
 	ok(newer != text, "a newer save made")
@@ -131,9 +135,9 @@ func test_b_cloud_only_and_holds() -> void:
 	ok(b.set_item(K, "x") != "", "and no write")
 
 
-## Review: the cloud-only flag writes nothing at all (no copy set aside either) and its notice is the one shown,
-## whatever else the load finds; a storage that throws on reading holds the store instead of reading as empty.
-func test_c_cloud_only_wins_and_failed_reads() -> void:
+## The cloud-only flag changes nothing in how the working copy is read: an unreadable, newer or old copy is held,
+## set aside or upgraded as without it; a storage that throws on reading holds the store instead of reading as empty.
+func test_c_cloud_only_and_failed_reads() -> void:
 	var ctx: AccountCtx = _ctx()
 	var text: String = JsJson.write(SaveClean.new().fresh())
 	var newer: String = text.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
@@ -144,10 +148,13 @@ func test_c_cloud_only_wins_and_failed_reads() -> void:
 		mem.items[K] = preview
 		var s: WebSaveStore = WebSaveStore.new(mem)
 		s.load_account(ctx)
-		eq(s.held, "cloud", "cloud only stays the hold (%s)" % preview.left(12))
-		ok(s.notice().begins_with("Your progress is in the cloud"), "the cloud notice (%s)" % preview.left(12))
-		eq(mem.items.size(), 2, "nothing set aside or written (%s)" % preview.left(12))
-		eq(str(mem.items[K]), preview, "the preview save left as it was (%s)" % preview.left(12))
+		var plain: WebStorage = WebStorage.new()
+		plain.items[K] = preview
+		var p: WebSaveStore = WebSaveStore.new(plain)
+		p.load_account(ctx)
+		eq(s.held, p.held, "the same hold as without the flag (%s)" % preview.left(12))
+		eq(s.status, p.status, "the same status as without the flag (%s)" % preview.left(12))
+		eq(mem.items.size(), plain.items.size() + 1, "the same keys written as without the flag (%s)" % preview.left(12))
 	var mem2: WebStorage = WebStorage.new()
 	mem2.items[K] = text
 	mem2.fail_reads = true

@@ -43,6 +43,12 @@ var notes: PackedStringArray = PackedStringArray()
 var backup_path: String = ""
 ## The rank gifts load_account paid (Ranks.settle notes), for the lobby's notice; the lobby empties it once shown.
 var rank_notes: Array = []
+## The text of this store's own save as it was last read or written here ("" when it holds none): the cloud's
+## upload sends it, and compares it with what is stored now to see a write from another tab (review finding C8).
+var last_text: String = ""
+## Told after each write of the account (write, not replace_with), with the text written: the web build's cloud
+## sync (CloudSync.saved). Empty: nobody is told.
+var on_write: Callable = Callable()
 
 
 func _init(dir: String = "user://", read_only: bool = false) -> void:
@@ -78,6 +84,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 			writable = false
 	# arts.js artArsKeep: a save is stored when the key holds any text, a damaged one included.
 	stored = text != ""
+	last_text = text
 	var r: SaveClean.Read = SaveClean.new().read(text)
 	status = r.status
 	var acc: Dictionary = r.account
@@ -133,8 +140,7 @@ func notice() -> String:
 	return ""
 
 
-## Holds the store for the session. The first reason stays (on the web the cloud-only notice must not be replaced
-## by a later one).
+## Holds the store for the session. The first reason stays (the menu shows why the store was held first).
 func _hold(why: String) -> void:
 	if held == "":
 		held = why
@@ -152,7 +158,12 @@ func write(acc: Dictionary, ctx: AccountCtx, times: int = 1) -> bool:
 	if text == "":
 		notes.append("the account could not be written as JSON: not saved")
 		return false
-	return _write_text(text)
+	if not _write_text(text):
+		return false
+	last_text = text
+	if on_write.is_valid():
+		on_write.call(text)
+	return true
 
 
 ## saves.js savApply on the desktop: a checked save's account text (SaveImport.Checked.data) replaces the save,
@@ -170,7 +181,15 @@ func replace_with(text: String, ctx: AccountCtx) -> bool:
 			notes.append("the save could not be kept as %s: nothing was loaded" % keep)
 			return false
 		backup_path = keep
-	return _write_text(text)
+	if not _write_text(text):
+		return false
+	last_text = text
+	return true
+
+
+## Whether the stored save is no longer what this store last read or wrote (another tab or window wrote it).
+func other_tab_wrote() -> bool:
+	return stored_text() != last_text
 
 
 func _write_text(text: String) -> bool:

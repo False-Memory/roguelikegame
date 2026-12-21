@@ -3,14 +3,16 @@ extends SaveStore
 ## The save in a web build: the browser's localStorage (WebStorage), behind the same calls as the desktop store.
 ## The rule until the owner says otherwise (blueprint, convention 22):
 ##   - The browser game's account key, mistbound.survival.v1, is only ever READ, never written. On a start with no
-##     preview save yet, the browser game's save is read (and cleaned by SaveClean) and played; from the first write
-##     on, this build keeps its own progress under KEY (mistbound.godot.preview.v1), a key of its own.
-##   - If mistbound.cloud.only.v1 is "1" (the browser game keeps its progress only in the cloud on this browser),
-##     nothing is written: the menu says the progress is in the cloud and to export a save file from the main game.
-##   - Like the desktop store: a save read as "newer" is played and never written; an unreadable preview save is set
-##     aside under KEY.unreadable (never overwritten with other text, else nothing is written); an older-version
-##     preview save is kept once under KEY.v<n> before it is written; a load keeps the save it replaces under
-##     KEY.before-load-<time>. An unreadable or old browser-game save needs no copy: its key is never touched.
+##     save of this build yet, the browser game's save is read (and cleaned by SaveClean) and played; from the first
+##     write on, this build keeps its own progress under KEY (mistbound.godot.preview.v1), a key of its own.
+##   - If mistbound.cloud.only.v1 is "1" (the player chose to keep the progress in the cloud), this build still
+##     keeps its working copy under KEY: the cloud sync (CloudSync) loads and sends it. Keeping no copy in the
+##     browser is what lost progress in the browser game (review finding C1), so it is not copied.
+##   - Like the desktop store: a save read as "newer" is played and never written; an unreadable save of this
+##     build is set aside under KEY.unreadable (never overwritten with other text, else nothing is written); an
+##     older-version save of this build is kept once under KEY.v<n> before it is written; a load keeps the save it
+##     replaces under KEY.before-load-<time>. An unreadable or old browser-game save needs no copy: its key is
+##     never touched.
 ##   - localStorage writes a key whole or not at all, so there is no temporary key; each write is read back.
 
 const KEY: String = "mistbound.godot.preview.v1"
@@ -47,14 +49,13 @@ func _text_at(key: String) -> String:
 
 func load_account(ctx: AccountCtx) -> Dictionary:
 	if _text_at(CLOUD_ONLY_KEY) == "1":
-		_hold("cloud")
-		notes.append("the browser game keeps its progress in the cloud on this browser: nothing is written")
-	var cloud: bool = held == "cloud"
+		notes.append("the progress is kept in the cloud: this browser keeps a working copy under " + KEY)
 	var text: String = _text_at(KEY)
 	if storage.read_failed:
 		_hold("storage")
 		notes.append("the browser's storage could not be read: nothing is written this session")
 	source = KEY if text != "" else ""
+	last_text = text
 	if text == "":
 		text = _text_at(BROWSER_KEY)
 		source = BROWSER_KEY if text != "" else ""
@@ -69,9 +70,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 				notes.append("the browser game's save could not be read: a fresh account is played (that save is left as it is)")
 			else:
 				aside_path = KEY + ".unreadable"
-				if cloud:
-					notes.append("the preview save could not be read; it is left as it is while the progress is in the cloud")
-				elif not _set_aside_text(text, aside_path):
+				if not _set_aside_text(text, aside_path):
 					_hold("unreadable")
 					notes.append("the unreadable save could not be set aside as %s: nothing is written this session" % aside_path)
 				else:
@@ -84,7 +83,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 				notes.append("the browser game's save was read; this build keeps its own progress under " + KEY)
 			elif r.version < AccountContent.shared().meta_v:
 				var old_key: String = "%s.v%s" % [KEY, JsNum.num_text(r.version)]
-				if not cloud and _text_at(old_key) == "" and not _set_aside_text(text, old_key):
+				if _text_at(old_key) == "" and not _set_aside_text(text, old_key):
 					_hold("keep-old")
 					notes.append("the version %s save could not be kept as %s: nothing is written this session"
 							% [JsNum.num_text(r.version), old_key])
@@ -103,8 +102,6 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 
 
 func notice() -> String:
-	if held == "cloud":
-		return "Your progress is in the cloud: export a save file from the main game. Nothing is saved in this preview while the main game keeps its progress in the cloud on this browser."
 	if held == "unreadable":
 		return "The save could not be read and could not be set aside (%s already holds another one): progress in this session is not saved." % aside_path
 	return super()
@@ -135,6 +132,11 @@ func kept_text(at: String) -> String:
 
 func stored_text() -> String:
 	return _text_at(source) if source != "" else ""
+
+
+## Another tab wrote this build's save (C8): its key no longer holds what this store last read or wrote.
+func other_tab_wrote() -> bool:
+	return _text_at(KEY) != last_text
 
 
 ## The Undo record on the web: the same text as saves.js writes, under this build's own key (KEY.saves.undo), not
