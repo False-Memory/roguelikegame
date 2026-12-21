@@ -82,8 +82,21 @@ static func _layer_head(l: Lobby, col: VBoxContainer, bid: String) -> void:
 			layer + 1, LobbyText.num(ChartPrestige.first(bid, layer + 1))]
 	l.para(col, "◆ %s for the whole layer. Completing it opens the next, which gives the same again%s: %s. Layers completed: %d of %d." % [
 			LobbyText.num(ChartPrestige.layer_cost(bid, layer)),
-			" (Fortune a little less each layer)" if not (ChartPrestige.branch(bid)["fade_share"] as Dictionary).is_empty() else "",
+			_layer_note(bid),
 			next, layer - 1, top], 14, Lobby.DIM)
+
+
+## How the next layer differs from this one: Fortune's luck fades, flat attack, health and Armor rise.
+static func _layer_note(bid: String) -> String:
+	if not (ChartPrestige.branch(bid)["fade_share"] as Dictionary).is_empty():
+		return " (Fortune a little less each layer)"
+	var rise: Dictionary = ChartPrestige.rises()
+	var base: Dictionary = AccountNum.meta_obj(ChartPrestige.branch(bid).get("base", null))
+	var fixed: Dictionary = AccountNum.meta_obj(ChartPrestige.branch(bid).get("fixed", null))
+	for k: Variant in rise:
+		if base.has(k) or fixed.has(k):
+			return " (its flat stats %s times as much each layer)" % JsNum.num_text(AccountNum.f(rise[k]))
+	return ""
 
 
 ## What the branch's layers give together: every completed layer, then the points of the layer under way.
