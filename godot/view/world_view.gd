@@ -132,8 +132,8 @@ var last_ms: float = 0.0
 ## Microseconds spent in each part of update() since the probe last read them (PROF_NAMES), and the frames counted.
 var prof: PackedInt64Array = PackedInt64Array()
 var prof_frames: int = 0
-const PROF_NAMES: PackedStringArray = ["pose", "ground", "foes", "attacks", "hero_side", "held", "zones", "shots",
-	"event", "fx", "tele", "end"]
+const PROF_NAMES: PackedStringArray = ["fx_step", "camera", "hero_model", "ground_drops", "foes", "attacks",
+	"hero_side", "held", "zones", "shots", "event", "fx", "tele", "end"]
 var _lap_us: int = 0
 
 ## The camera's distance times this (1: the fight's; the look check's close pictures use less).
@@ -295,6 +295,7 @@ func _init() -> void:
 	if tt is Dictionary:
 		tele_table = tt
 	tele = TeleDraw.new(tele_table)
+	tele.true_size = FightFx.table().get("tele_true_size", true) != false
 	add_child(tele)
 	var held_table: Dictionary = {}
 	var ht: Variant = FightFx.table().get("held", {})
@@ -576,7 +577,12 @@ func update(f: Fight, real_dt: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	_clock += real_dt
 	var h: FightHero = f.heroes[0]
+	if prof.size() != PROF_NAMES.size():
+		prof.resize(PROF_NAMES.size())
+	prof_frames += 1
+	_lap_us = t0
 	fx.step(real_dt)
+	_lap(0)
 	_place_camera(h, real_dt)
 	if f.moon != _moon:
 		_moon = f.moon
@@ -597,6 +603,7 @@ func update(f: Fight, real_dt: float) -> void:
 	if _model_wait <= 0.0:
 		_model_wait = 1.0
 		_take_model()
+	_lap(1)
 	figure.pose(f, h, fdt, real_dt, float(f.steps) * f.dt, _strike_for)
 	_strike_for = 0.0
 	hero_node.position = Vector3(h.x, 0.0, h.y)
@@ -604,45 +611,42 @@ func update(f: Fight, real_dt: float) -> void:
 	hero_node.visible = not figure.has_model() and h.alive() \
 			and not (h.inv > 0.0 and h.dash <= 0.0 and fmod(_clock, 0.16) < 0.05)
 	hero_body.scale = Vector3(1.15, 0.9, 1.15) if h.dash > 0.0 else Vector3.ONE
-	if prof.size() != PROF_NAMES.size():
-		prof.resize(PROF_NAMES.size())
-	prof_frames += 1
-	_lap_us = t0
-	_lap(0)
+	_lap(2)
 	for b: ViewBatch in _batches:
 		b.begin()
 	art.begin(camera)
 	if tele != null:
+		tele.lite = fx.lite
 		tele.begin(float(f.steps) * f.dt)
 	_draw_hero_marks(f, h)
 	_draw_terrain(f)
 	_draw_drops(f)
-	_lap(1)
-	_draw_foes(f, h, fdt, real_dt)
-	_lap(2)
-	_draw_attacks(f)
 	_lap(3)
-	_draw_hero_side(f)
+	_draw_foes(f, h, fdt, real_dt)
 	_lap(4)
+	_draw_attacks(f)
+	_lap(5)
+	_draw_hero_side(f)
+	_lap(6)
 	if held != null:
 		held.draw(h, fdt, float(f.steps) * f.dt)
-	_lap(5)
+	_lap(7)
 	if zones != null:
 		zones.draw(f, h, _clock, real_dt)
-	_lap(6)
-	shots.draw(f, self, float(f.steps) * f.dt, PITCH)
-	_lap(7)
-	_draw_event(f, h)
 	_lap(8)
-	fx.draw3d(self)
+	shots.draw(f, self, float(f.steps) * f.dt, PITCH)
 	_lap(9)
+	_draw_event(f, h)
+	_lap(10)
+	fx.draw3d(self)
+	_lap(11)
 	if tele != null:
 		tele.finish(f, _clock, real_dt, _cam_x, _cam_y)
-	_lap(10)
+	_lap(12)
 	for b: ViewBatch in _batches:
 		b.end()
 	art.end()
-	_lap(11)
+	_lap(13)
 	if _hit_at.size() > 2000:
 		var old: Array = []
 		for k: Variant in _hit_at:

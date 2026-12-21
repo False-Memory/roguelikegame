@@ -335,6 +335,10 @@ func test_hit_and_kill_pictures() -> void:
 	ok(fx.lite, "a crowd at the mark thins the effects")
 	eq(fx.n_parts, 1 + 2 + 6 + 3 + 2, "a hit's flash and two sparks; a kill's six ink balls, three wisps, puff, flash")
 	fx.lite_foes = 120
+	fx.lite_off = 0
+	fx.take(f, [] as Array[Dictionary])
+	ok(fx.lite, "it stays thinned until the crowd falls below the lower mark")
+	fx.lite_off = 100
 	fx.take(f, [] as Array[Dictionary])
 	ok(not fx.lite, "a smaller crowd has the full effects")
 	var stains: int = fx.n_decals
@@ -346,7 +350,10 @@ func test_hit_and_kill_pictures() -> void:
 	for i: int in 200:
 		fx._decal(float(i), 0.0, 10.0, 5.0)
 	eq(fx.n_decals, fx.cap_decals, "the stains stop at their cap")
-	eq(fx._dc[0], 200.0 - fx.cap_decals, "the oldest made room")
+	var oldest: float = INF
+	for i: int in fx.cap_decals:
+		oldest = minf(oldest, fx._dc[i * FightFx.DF])
+	eq(oldest, 200.0 - fx.cap_decals, "the oldest made room")
 	fx.begin_fight(f)
 	fx.take(f, [_ev("hit", e, h, 5.0, "sword"), _ev("kill", e, h)] as Array[Dictionary])
 	var w: WorldView = m.world
@@ -578,6 +585,7 @@ func test_tele_warnings() -> void:
 	q.y = h.y
 	q.r = 100.0
 	q.max_r = 560.0
+	q.band = 18.0
 	f.attacks.append(q)
 	var wh: Attack = Attack.new()
 	wh.shape = Attack.Shape.AREA
@@ -605,7 +613,12 @@ func test_tele_warnings() -> void:
 		w.update(f, 1.0 / 60.0)
 	# 3 for the storm (its two fills are not drawn, as in the browser game) and its shell's shadow, 2 the quake, 4 and 30 arm pieces the whirlpool, 4 dashed lines the waiting fissure, 4 arms of
 	# 12 pieces twice the struck one.
-	eq(t.shown, 3 + 1 + 2 + 34 + 4 + 96, "every hazard's shapes")
+	eq(t.shown, 3 + 1 + 2 + 34 + 4 + 96 + 1 + 12 + 4,
+			"every hazard's shapes, with true-size bands for the quake ring and both sets of fissures")
+	t.true_size = false
+	w.update(f, 1.0 / 60.0)
+	eq(t.shown, 3 + 1 + 2 + 34 + 4 + 96, "the browser game's look has no bands")
+	t.true_size = true
 	eq(t.spikes.n, 40 + 1, "and the struck fissure's spikes (and the fire shell's tail)")
 	eq(t.sph.n, 1, "the storm's shell falls")
 	ok(t.halo.n == 1 and t.smoke.n > 0 and t.seg_a.n > 0 and t.oct_b.n == 2, "with its halo, smoke, trail and head")
@@ -631,6 +644,18 @@ func test_tele_warnings() -> void:
 		e.wind = 0.4
 		w.update(f, 1.0 / 60.0)
 		ok(t.shown > 0, "the %s wind-up shows" % move)
+	# True to size the cross's lanes are as wide as they hurt ((w + spoke_reach) * 2, the second set too); the
+	# browser game's look draws them 52 wide at most.
+	e.spec = {"attack": "cross"}
+	e.wind = 0.4
+	var cm: Dictionary = f.data.moves["cross"]
+	var hurt_w: float = (FightData.num(cm, "w") + FightData.num(f.data.shot, "spoke_reach")) * 2.0
+	w.update(f, 1.0 / 60.0)
+	ok(absf(_widest(t) - (hurt_w * 0.5 + 3.0)) < 0.001, "the cross's lanes drawn as wide as they hurt")
+	t.true_size = false
+	w.update(f, 1.0 / 60.0)
+	ok(absf(_widest(t) - (52.0 * 0.6 * 0.5 + 3.0)) < 0.001, "the browser game's lanes (52 wide at the wind-up's end)")
+	t.true_size = true
 	e.wind = 0.0
 	# Every stage event's marks.
 	for id: String in ["ambush", "encircle", "thief", "shrine", "rival", "stampede"]:
@@ -673,16 +698,16 @@ func test_held_weapons() -> void:
 	h.armory.awake.clear()
 	w.update(f, 1.0 / 60.0)
 	eq(d.shown, 0, "no held weapon draws nothing")
-	# Swords, hammers, clones and the awakened knives' ring, Iron Tempest and the Vermilion Bird.
+	# Combinations a run can hold (a union takes the place of the weapons it is made of). First: swords, hammers,
+	# clones, the awakened knives' ring and the Vermilion Bird (made of the fan and the ribbon).
 	for id: String in ["spirit", "hammer", "shade", "knives"]:
 		h.armory.weapons[id] = 5
 	h.armory.awake["knives"] = true
-	h.armory.fused["tempest"] = true
 	h.armory.fused["vermilion"] = true
 	for k: int in 40:
 		f.step()
 	var swords: int = mini(4, (h.ws["spirit"] as WeaponState).orbs.size())
-	var heads: int = (h.ws["hammer"] as WeaponState).orbs.size() + (h.ws["tempest"] as WeaponState).orbs.size()
+	var heads: int = (h.ws["hammer"] as WeaponState).orbs.size()
 	var clones: int = (h.ws["shade"] as WeaponState).orbs.size()
 	ok(swords > 0 and heads > 0 and clones > 0, "the fight has swords, heads and clones to show")
 	var before: String = _held_state(f)
@@ -695,30 +720,55 @@ func test_held_weapons() -> void:
 	eq(d.ham_ball.n, heads, "a head for each hammer")
 	eq(d.hot.n, 0, "none fiery before the awakening")
 	ok(d.link.n > 0, "on chains")
-	eq(d.knife.n, 4 + 6, "the knives' ring of four and the tempest's of six")
+	eq(d.knife.n, 4, "the knives' ring of four")
 	eq(d.bird_body.n + d.wing_l.n + d.wing_r.n, 3, "the bird and its two wings")
 	eq(d.clone.n, clones, "a clone for each")
 	eq(d.armour.n, 0, "unarmoured before the awakening")
 	ok(d.rib.n > 0 and d.glow.n > 0 and d.shadow.n > 0, "with trails, glows and shadows")
-	# Awakened: gold swords with the sovereign's arcs, fiery hammers, armoured clones; and the unions' own.
+	# Awakened: gold swords with the sovereign's arcs, fiery hammers, armoured clones.
+	h.armory.weapons.erase("knives")
+	h.armory.awake.erase("knives")
+	h.armory.fused.erase("vermilion")
 	for id: String in ["spirit", "hammer", "shade"]:
 		h.armory.awake[id] = true
-	h.armory.fused["myriad"] = true
-	h.armory.fused["eclipse"] = true
+	for k: int in 40:
+		f.step()
+	w.update(f, 1.0 / 60.0)
+	eq(d.sword_j.n, 0, "the jade swords turn gold")
+	eq(d.sword_g.n, mini(4, (h.ws["spirit"] as WeaponState).orbs.size()), "four gold swords at most")
+	eq(d.hot.n, (h.ws["hammer"] as WeaponState).orbs.size(), "the hammers burn")
+	eq(d.armour.n, (h.ws["shade"] as WeaponState).orbs.size(), "every clone armoured")
+	eq(d.knife.n + d.bird_body.n, 0, "the knives and the bird are gone with their weapons")
+	# The unions in their place: Iron Tempest (knives and hammer), Myriad Swords (sword and spirit) and Eclipse
+	# (daggers and shade), each taking its weapons away.
+	for id: String in ["spirit", "hammer", "shade"]:
+		h.armory.weapons.erase(id)
+		h.armory.awake.erase(id)
+	for id: String in ["tempest", "myriad", "eclipse"]:
+		h.armory.fused[id] = true
 	for k: int in 40:
 		f.step()
 	w.update(f, 1.0 / 60.0)
 	var myriad: int = mini(4, (h.ws["myriad"] as WeaponState).sub.orbs.size())
-	var dark: int = (h.ws["shade"] as WeaponState).orbs.size() + (h.ws["eclipse"] as WeaponState).orbs.size()
-	eq(d.sword_j.n, 0, "the jade swords turn gold")
-	eq(d.sword_g.n, mini(4, (h.ws["spirit"] as WeaponState).orbs.size()) + myriad, "with Myriad's")
-	eq(d.hot.n, (h.ws["hammer"] as WeaponState).orbs.size(), "the hammers burn")
-	eq(d.armour.n, dark, "every dark clone armoured")
+	eq(d.sword_g.n, myriad, "Myriad's gold swords")
+	eq(d.sword_j.n, 0, "and no jade ones")
+	eq(d.ham_ball.n, (h.ws["tempest"] as WeaponState).orbs.size(), "the tempest's heads")
+	eq(d.knife.n, 6, "the tempest's blade ring of six")
+	eq(d.armour.n, (h.ws["eclipse"] as WeaponState).orbs.size(), "the eclipse's clones armoured")
+	ok(myriad > 0 and d.armour.n > 0 and d.ham_ball.n > 0, "the unions have pieces to show")
 	# Off: nothing.
 	d.on = false
 	w.update(f, 1.0 / 60.0)
 	eq(d.shown, 0, "off draws nothing")
 	m.free()
+
+
+# The widest shape drawn this frame: its half width plus its margin (the basis' y.x, see TeleDraw._put).
+func _widest(t: TeleDraw) -> float:
+	var most: float = 0.0
+	for i: int in t.sdf.n:
+		most = maxf(most, t.sdf._buf[i * t.sdf.floats + 1])
+	return most
 
 
 func _held_state(f: Fight) -> String:

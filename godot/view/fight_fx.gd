@@ -61,8 +61,11 @@ var cap_important: int = 630
 var cap_sparks: int = 22
 var cap_debris: int = 12
 ## Under a large crowd the sparks and kill ink are thinned, as the browser game's low-effects setting does
-## (r3fx.js r3xLite): from lite_foes foes alive, lite_sparks sparks a hit, lite_ink drops and lite_wisps wisps a kill.
+## (r3fx.js r3xLite): from lite_foes foes alive, lite_sparks sparks a hit, lite_ink drops and lite_wisps wisps a kill,
+## until fewer than lite_off are left (the gap keeps it from flipping each frame at the mark). The storm shells read
+## lite as well (TeleDraw: fewer trail steps and smoke puffs).
 var lite_foes: int = 120
+var lite_off: int = 100
 var lite_sparks: int = 2
 var lite_ink: int = 6
 var lite_wisps: int = 3
@@ -119,11 +122,13 @@ var _p_col: PackedColorArray = PackedColorArray()
 const PF: int = 11
 enum { P_HALO, P_INK, P_WISP, P_SMOKE }
 
-## Ink stains on the ground (r3fx.js decals, n_decals in use, the oldest recycled at the cap): x, z, size, how far
-## it has spread (0 to 1), life left and its turn.
+## Ink stains on the ground (r3fx.js decals): a ring of cap_decals slots, each x, z, size, how far it has spread
+## (0 to 1), life left (0 or less: empty) and its turn. A new stain takes the slot after the last one made, so at
+## the cap it takes the oldest's; n_decals is how many slots hold a stain.
 var n_decals: int = 0
 var cap_decals: int = 96
 var _dc: PackedFloat32Array = PackedFloat32Array()
+var _dc_next: int = 0
 const DF: int = 6
 
 ## The shake (run.shake: seconds-long amount that decays by the fight's time) and the punch.
@@ -211,6 +216,7 @@ func _init(w: WorldView = null) -> void:
 	cap_debris = int(_num(caps, "debris_per_frame", 12.0))
 	var lt: Dictionary = _sec("lite")
 	lite_foes = int(_num(lt, "foes", 120.0))
+	lite_off = int(_num(lt, "off_below", 100.0))
 	lite_sparks = int(_num(lt, "sparks", 2.0))
 	lite_ink = int(_num(lt, "ink", 6.0))
 	lite_wisps = int(_num(lt, "wisps", 3.0))
@@ -294,6 +300,10 @@ func begin_fight(f: Fight) -> void:
 	n_text = 0
 	n_parts = 0
 	n_decals = 0
+	_dc_next = 0
+	hold = false
+	lite = false
+	_dc.fill(0.0)
 	shake = 0.0
 	kick = 0.0
 	shake_x = 0.0
@@ -326,7 +336,11 @@ func take(f: Fight, evs: Array[Dictionary]) -> void:
 		return
 	var sparks: int = 0
 	var debris: int = 0
-	lite = f.alive_count() >= lite_foes
+	var alive: int = f.alive_count()
+	if alive >= lite_foes:
+		lite = true
+	elif alive < lite_off:
+		lite = false
 	var count: int = evs.size()
 	for i: int in count:
 		var ev: Dictionary = evs[i]
@@ -655,18 +669,16 @@ func _part(typ: int, x: float, y: float, z: float, vx: float, vy: float, vz: flo
 func _decal(x: float, z: float, s: float, life: float) -> void:
 	if cap_decals <= 0:
 		return
-	if n_decals >= cap_decals:
-		for j: int in (n_decals - 1) * DF:
-			_dc[j] = _dc[j + DF]
-		n_decals -= 1
-	var o: int = n_decals * DF
+	var o: int = _dc_next * DF
+	_dc_next = (_dc_next + 1) % cap_decals
+	if _dc[o + 4] <= 0.0:
+		n_decals += 1
 	_dc[o] = x
 	_dc[o + 1] = z
 	_dc[o + 2] = s
 	_dc[o + 3] = 0.0
 	_dc[o + 4] = life
 	_dc[o + 5] = _rand() * TAU
-	n_decals += 1
 
 
 ## Ages everything by dt (the fight's pace: nothing moves while it is paused) and works out the shake.
@@ -791,19 +803,18 @@ func _age_parts(dt: float) -> void:
 
 func _age_decals(dt: float) -> void:
 	var spread: float = _num(_sec("stain"), "spread", 9.0)
-	var i: int = 0
-	while i < n_decals:
+	if n_decals == 0:
+		return
+	for i: int in cap_decals:
 		var o: int = i * DF
+		if _dc[o + 4] <= 0.0:
+			continue
 		_dc[o + 4] -= dt
 		if _dc[o + 4] <= 0.0:
-			var last: int = (n_decals - 1) * DF
-			if last != o:
-				for j: int in DF:
-					_dc[o + j] = _dc[last + j]
+			_dc[o + 4] = 0.0
 			n_decals -= 1
 			continue
 		_dc[o + 3] = minf(1.0, _dc[o + 3] + dt * spread)
-		i += 1
 
 
 ## The 3D pieces of this frame, through the world's batches (called between their begin and end).
@@ -910,8 +921,12 @@ func _draw_parts(w: WorldView) -> void:
 	var ink: Color = _col(st)
 	var alpha: float = _num(st, "alpha", 0.45)
 	var fade: float = _num(st, "fade", 0.5)
-	for i: int in n_decals:
-		var o: int = i * DF
+	if n_decals == 0:
+		return
+	for j: int in cap_decals:
+		var o: int = ((_dc_next + j) % cap_decals) * DF
+		if _dc[o + 4] <= 0.0:
+			continue
 		var k: float = minf(1.0, _dc[o + 4] / fade)
 		art.blot_at(_dc[o], _dc[o + 1], _dc[o + 2] * (0.5 + 0.5 * _dc[o + 3]), _dc[o + 5], ink, alpha * k)
 

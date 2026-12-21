@@ -20,8 +20,6 @@ const GLOW: float = 3.0
 const WIND_N: int = 720
 ## The 2D game's runZig: the fissures' crack, side offsets along the length.
 const ZIG: Array[float] = [0.0, 8.0, -6.0, 7.0, -8.0, 5.0, -7.0, 8.0, -5.0, 6.0, -8.0, 7.0, 0.0]
-## The ambush arrows' ring: min(W, H) * .46 of the 1280 x 720 fight view.
-const AMBUSH_R: float = 331.2
 
 const _SDF: String = """shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_mix;
@@ -276,6 +274,8 @@ var seg_s: ViewBatch
 var seg_a: ViewBatch
 var halo: ViewBatch
 var smoke: ViewBatch
+## Set by the world from FightFx.lite (a large crowd): the shells draw fewer trail steps and smoke puffs.
+var lite: bool = false
 var lamp: MeshInstance3D
 var lamp_glow: MeshInstance3D
 var wind: MultiMeshInstance3D
@@ -286,6 +286,19 @@ var shown: int = 0
 ## Whether the filled circles show. The browser game passes no width to them, so they come out the size of nothing
 ## there and only their rims show; effects.json "tele" "fills" draws them as they were meant.
 var fills: bool = false
+## Whether each warning is drawn at the size the fight hurts at (read from the fight's data and state): the frost
+## cross's lanes as wide as they hit, the second set of fissures as bands, not dashes, the quake's wind-up out to
+## where its ring stops, the ring as wide as its band, the rival's dash lane as wide as his touch. False: the
+## browser game's look (effects.json "tele_true_size"; its numbers in "tele" "js_look").
+var true_size: bool = true
+## The browser game's look numbers (r3tele.js) where it does not follow the fight: the cross's lane width, the
+## quake wind-up's fill and rim past the master, and the ambush arrows' ring (a share of the view's shorter side)
+## and how far out they start.
+var js_cross_w: float = 52.0
+var js_quake_fill: float = 40.0
+var js_quake_rim: float = 60.0
+var ambush_view_k: float = 0.46
+var ambush_slide: float = 60.0
 
 var _c: Dictionary = {}
 ## Per shell look (fire, spout, ice, arrows): its colours by part.
@@ -304,6 +317,14 @@ func _init(table: Dictionary) -> void:
 	name = "Tele"
 	cap = clampi(int(ViewData.num(table, "cap", 640.0)), 16, 4096)
 	fills = table.get("fills", false) == true
+	var js: Variant = table.get("js_look", {})
+	if js is Dictionary:
+		var jd: Dictionary = js
+		js_cross_w = ViewData.num(jd, "cross_w", 52.0)
+		js_quake_fill = ViewData.num(jd, "quake_fill", 40.0)
+		js_quake_rim = ViewData.num(jd, "quake_rim", 60.0)
+		ambush_view_k = ViewData.num(jd, "ambush_view_k", 0.46)
+		ambush_slide = ViewData.num(jd, "ambush_slide", 60.0)
 	var cols: Variant = table.get("colors", {})
 	if cols is Dictionary:
 		var cd: Dictionary = cols
@@ -551,6 +572,8 @@ func hazard(f: Fight, a: Attack) -> bool:
 		Attack.Shape.RING:
 			if a.delay <= 0.0:
 				var q: float = maxf(0.0, 1.0 - a.r / maxf(a.max_r, 0.001))
+				if true_size and a.band > 0.0:
+					circle(a.x, a.y, a.r, _col("quake"), q * 0.35, a.band * 2.0)
 				circle(a.x, a.y, a.r, _col("quake"), q, 5.0, 8.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.2)
 				circle(a.x, a.y, a.r, _col("quake_edge"), q, 1.5)
 		Attack.Shape.AREA:
@@ -603,12 +626,16 @@ func _whirl(a: Attack) -> void:
 ## r3xWhirlFissure fissure: dashed warnings while it waits, then zigzag cracks with crystal spikes.
 func _fissure(f: Fight, a: Attack) -> void:
 	var m: Dictionary = f.data.moves.get("cross", {})
+	var band: float = (a.width + _spoke_reach(f)) * 2.0
 	if a.delay > 0.0:
 		var k: float = clampf(1.0 - a.delay / maxf(FightData.num(m, "then") if m.has("then") else 0.7, 0.001), 0.0,
 				1.0)
 		for j: int in a.n:
-			seg(a.x, a.y, a.angle + j * TAU / a.n, a.length, 2.2, _col("fissure_warn"), 0.35 + 0.5 * k, 0.0, 24.0,
-					20.0)
+			var an: float = a.angle + j * TAU / a.n
+			if true_size:
+				seg(a.x, a.y, an, a.length, band, _col("fissure_warn"), 0.12 + 0.2 * k)
+				edges(a.x, a.y, an, a.length, band, _col("fissure_warn"), 0.3 + 0.5 * k, 90.0)
+			seg(a.x, a.y, an, a.length, 2.2, _col("fissure_warn"), 0.35 + 0.5 * k, 0.0, 24.0, 20.0)
 		return
 	var life: float = a.max_life if a.max_life > 0.0 else (FightData.num(m, "life") if m.has("life") else 0.3)
 	var fl: float = maxf(0.0, a.life / maxf(life, 0.001))
@@ -618,6 +645,8 @@ func _fissure(f: Fight, a: Attack) -> void:
 	var step: float = a.length / (ZIG.size() - 1)
 	for j: int in a.n:
 		var an: float = a.angle + j * TAU / a.n
+		if true_size:
+			seg(a.x, a.y, an, a.length, band, c, 0.2 * fk)
 		var ca: float = cos(an)
 		var sa: float = sin(an)
 		var px: float = a.x
@@ -666,14 +695,17 @@ func _shell_of(f: Fight, a: Attack) -> void:
 	var smoke_c: Color = _part(col, "smoke")
 	var prev: Vector3 = p
 	var prev_u: float = u
-	for i: int in range(1, 6):
+	# Under a large crowd (lite) three trail steps and a puff on every other, as the browser game's low setting.
+	var steps: int = 3 if lite else 5
+	for i: int in range(1, steps + 1):
 		var pu: float = maxf(0.0, u - i * 0.048)
 		if pu >= prev_u - 0.001:
 			break
 		var q: Vector3 = _shell_pos(a, pu)
-		var fk: float = 1.0 - i / 6.0
+		var fk: float = 1.0 - float(i) / float(steps + 1)
 		_seg3(seg_a, prev, q, 1.8 + 6.2 * fk, trail, 0.72 * fk)
-		smoke.add(q.x, q.y, q.z, 16.0 + i * 6.5, 1.0, 1.0, 0.0, smoke_c)
+		if not lite or (i & 1) == 1:
+			smoke.add(q.x, q.y, q.z, 16.0 + i * 6.5, 1.0, 1.0, 0.0, smoke_c)
 		prev = q
 		prev_u = pu
 	var sh: float = 28.0 * (1.25 - 0.55 * u)
@@ -771,8 +803,16 @@ func cast(f: Fight, e: Foe) -> bool:
 			for i: int in range(-side, side + 1):
 				seg(e.x, e.y, e.move_a + i * spread, 420.0 * k, 6.0, c, 0.18)
 		"quake":
-			circle(e.x, e.y, e.r + 40.0 * k, _col("cast_quake"), 0.33, 0.0)
-			circle(e.x, e.y, e.r + 60.0, _col("cast_quake_edge"), 1.0, 3.0, 5.0, 0.0, 0.0, 0.0, 1.0, 0.25, 0.3)
+			if true_size:
+				# The ring grows from the master's edge to max and hurts a band either side of its front.
+				var reach: float = FightData.num(m, "max") + FightData.num(m, "band")
+				circle(e.x, e.y, e.r + (reach - e.r) * k, _col("cast_quake"), 0.2, 0.0)
+				circle(e.x, e.y, e.r + (reach - e.r) * k, _col("cast_quake"), 0.45, 2.0)
+				circle(e.x, e.y, reach, _col("cast_quake_edge"), 1.0, 3.0, 5.0, 0.0, 0.0, 0.0, 1.0, 0.25, 0.3)
+			else:
+				circle(e.x, e.y, e.r + js_quake_fill * k, _col("cast_quake"), 0.33, 0.0)
+				circle(e.x, e.y, e.r + js_quake_rim, _col("cast_quake_edge"), 1.0, 3.0, 5.0, 0.0, 0.0, 0.0, 1.0, 0.25,
+						0.3)
 		"whirl":
 			var x: float = e.move_x
 			var y: float = e.move_y
@@ -803,14 +843,20 @@ func cast(f: Fight, e: Foe) -> bool:
 			var ln: float = FightData.num(m, "len") if m.has("len") else 620.0
 			var n: int = int(FightData.num(m, "n")) if m.has("n") else 4
 			var c: Color = _col("cross")
+			# True size: each lane as wide as it hurts (its half width plus the reach a hero is caught at).
+			var cw: float = (FightData.num(m, "w") + _spoke_reach(f)) * 2.0 if true_size else js_cross_w
 			for j: int in n:
 				var a: float = e.move_a + j * TAU / n
-				seg(e.move_x, e.move_y, a, ln, maxf(1.0, 52.0 * k), c, 0.33, 0.0, 0.0, 0.0, 0.0, 1.0, 0.2)
+				seg(e.move_x, e.move_y, a, ln, maxf(1.0, cw * k), c, 0.33, 0.0, 0.0, 0.0, 0.0, 1.0, 0.2)
 				if k > 0.15:
-					edges(e.move_x, e.move_y, a, ln, 52.0 * k, c, 0.45 * k, 90.0)
+					edges(e.move_x, e.move_y, a, ln, cw * k, c, 0.45 * k, 90.0)
 				seg(e.move_x, e.move_y, a, ln, 2.0, c, 1.0, 4.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.35)
 			for j: int in n:
-				seg(e.move_x, e.move_y, e.move_a + PI / 4.0 + j * TAU / n, ln, 2.0, c, 0.4, 0.0, 14.0, 10.0, 60.0)
+				var a2: float = e.move_a + PI / 4.0 + j * TAU / n
+				if true_size:
+					seg(e.move_x, e.move_y, a2, ln, cw, c, 0.1)
+					edges(e.move_x, e.move_y, a2, ln, cw, c, 0.3, 60.0)
+				seg(e.move_x, e.move_y, a2, ln, 2.0, c, 0.4, 0.0, 14.0, 10.0, 60.0)
 		"cavalry":
 			var c: Color = _col("cavalry")
 			var lanes: int = floori(e.lanes.size() / 5.0)
@@ -856,7 +902,7 @@ func event(f: Fight, h: FightHero) -> bool:
 				var c: Color = _col("ambush")
 				for i: int in 20:
 					var a: float = i / 20.0 * TAU + _t * 0.2
-					var r: float = AMBUSH_R + (1.0 - k) * 60.0
+					var r: float = minf(f.view_w(), f.view_h()) * ambush_view_k + (1.0 - k) * ambush_slide
 					chev(h.x + cos(a) * r, h.y + sin(a) * r, a + PI, 26.0, -14.0, -5.0, 18.0, c, al, 4.0, 0.25)
 		"stampede":
 			if not s.lanes.is_empty():
@@ -931,12 +977,21 @@ func event(f: Fight, h: FightHero) -> bool:
 					var k: float = 1.0 - e.phase_t / maxf(aim, 0.001)
 					var a: float = atan2(e.aim_y, e.aim_x)
 					var c: Color = _col("rival")
-					seg(e.x, e.y, a, 390.0, e.r * 2.0, c, 0.18 + 0.4 * k)
-					edges(e.x, e.y, a, 390.0, e.r * 2.0, c, 0.3 + 0.5 * k, 200.0)
-					seg(e.x, e.y, a, 390.0, 2.0, _col("rival_line"), 1.0, 3.0, 0.0, 0.0, 0.0, k, 0.0, 0.3)
+					# His dash: dash seconds at dash_speed; as wide as his touch reaches a hero when true to size.
+					var rv: Dictionary = f.data.rival
+					var dl: float = FightData.num(rv, "dash") * FightData.num(rv, "dash_speed")
+					var rw: float = (e.r + FightData.num(f.data.hero, "r")) * 2.0 if true_size else e.r * 2.0
+					seg(e.x, e.y, a, dl, rw, c, 0.18 + 0.4 * k)
+					edges(e.x, e.y, a, dl, rw, c, 0.3 + 0.5 * k, 200.0)
+					seg(e.x, e.y, a, dl, 2.0, _col("rival_line"), 1.0, 3.0, 0.0, 0.0, 0.0, k, 0.0, 0.3)
 		_:
 			return false
 	return true
+
+
+## How far past a fissure's half width a hero is still caught (masters.json "shot" "spoke_reach").
+static func _spoke_reach(f: Fight) -> float:
+	return FightData.num(f.data.shot, "spoke_reach") if f.data.shot.has("spoke_reach") else 0.0
 
 
 ## A spot that glints: a glow and a cross of light (r3tlGlint).

@@ -301,12 +301,27 @@ const DUAL: float = 0.8
 var sheets: Array[ViewBatch] = []
 var segs: Array[ViewBatch] = []
 var polys: Array[ViewBatch] = []
-## The ribbons' points this frame (x, y, z and a spare, one texel each) and the texture they go up in.
+## The ribbons' points this frame (x, y, z and a spare, one texel each, PW a row) and the texture they go up in.
+## The texture is the smallest of a few sizes (1, 2, 4 ... rows) that holds the frame's points, so a frame with
+## few ribbons sends a few kilobytes, not the whole cap. It grows at once and shrinks after SHRINK_FRAMES quieter
+## frames. The points are written straight as bytes into one of two buffers taken in turn (the picture keeps the
+## one it was last given), so no frame makes a new array.
 var n_pts: int = 0
 var cap_pts: int = PW
-var _pts: PackedFloat32Array = PackedFloat32Array()
+const SHRINK_FRAMES: int = 120
 var _pts_img: Image
 var _pts_tex: ImageTexture
+var _tiers: Array[ImageTexture] = []
+var _tier_rows: PackedInt32Array = PackedInt32Array()
+var _tier: int = 0
+var _tier_pts: int = PW
+var _quiet: int = 0
+var _ba: PackedByteArray = PackedByteArray()
+var _bb: PackedByteArray = PackedByteArray()
+var _flip: int = 0
+var _poly_mats: Array[ShaderMaterial] = []
+## Bytes sent up in the last frame (for the probe).
+var sent_bytes: int = 0
 var quads: Array[ViewBatch] = []
 var bill: ViewBatch
 var bill_ink: ViewBatch
@@ -352,9 +367,16 @@ func _init(caps: Dictionary = {}) -> void:
 	var n_ink: int = int(ViewData.num(caps, "ink", 600.0))
 	var rows: int = maxi(1, ceili(ViewData.num(caps, "points", 16384.0) / float(PW)))
 	cap_pts = rows * PW
-	_pts.resize(cap_pts * 4)
-	_pts_img = Image.create_empty(PW, rows, false, Image.FORMAT_RGBAF)
-	_pts_tex = ImageTexture.create_from_image(_pts_img)
+	var r: int = 1
+	while true:
+		var rr: int = mini(r, rows)
+		_tier_rows.append(rr)
+		_tiers.append(ImageTexture.create_from_image(Image.create_empty(PW, rr, false, Image.FORMAT_RGBAF)))
+		if rr >= rows:
+			break
+		r *= 2
+	_pts_img = Image.create_empty(PW, 1, false, Image.FORMAT_RGBAF)
+	_set_tier(0)
 	var poly_mesh: ArrayMesh = _strip_mesh(PMAX - 1)
 	var n_poly: int = int(ViewData.num(caps, "ribbons", 1200.0))
 	var blends: PackedStringArray = PackedStringArray(["blend_add", "blend_mix", "blend_mix"])
@@ -366,6 +388,7 @@ func _init(caps: Dictionary = {}) -> void:
 		quads.append(_batch(seg_mesh, _shader(blends[i], _QUAD, orders[i]), n_ink if i == D else n_quad))
 		var pm: ShaderMaterial = _shader(blends[i], _POLY, orders[i])
 		pm.set_shader_parameter("pts", _pts_tex)
+		_poly_mats.append(pm)
 		polys.append(_batch(poly_mesh, pm, n_ink if i == D else n_poly))
 	bill = _batch(plane, _plain(_BILL, "blend_add", 10), int(ViewData.num(caps, "sprites", 1600.0)))
 	bill_ink = _batch(plane, _plain(_BILL, "blend_mix", 8), int(ViewData.num(caps, "ink_sprites", 64.0)))
@@ -551,9 +574,33 @@ func begin(cam: Camera3D) -> void:
 func end() -> void:
 	for b: ViewBatch in _all:
 		b.end()
+	sent_bytes = 0
 	if n_pts > 0:
-		_pts_img.set_data(PW, ceili(float(cap_pts) / float(PW)), false, Image.FORMAT_RGBAF, _pts.to_byte_array())
+		_pts_img.set_data(PW, _tier_rows[_tier], false, Image.FORMAT_RGBAF, _ba if _flip == 0 else _bb)
 		_pts_tex.update(_pts_img)
+		sent_bytes = _tier_rows[_tier] * PW * 16
+		_flip = 1 - _flip
+	var need: int = 0
+	while _tier_rows[need] * PW < n_pts:
+		need += 1
+	if need < _tier:
+		_quiet += 1
+		if _quiet > SHRINK_FRAMES:
+			_set_tier(need)
+	else:
+		_quiet = 0
+
+
+## Takes texture size t (its rows _tier_rows[t]): both byte buffers keep the points written so far this frame.
+func _set_tier(t: int) -> void:
+	_tier = t
+	_quiet = 0
+	_tier_pts = _tier_rows[t] * PW
+	_ba.resize(_tier_pts * 16)
+	_bb.resize(_tier_pts * 16)
+	_pts_tex = _tiers[t]
+	for pm: ShaderMaterial in _poly_mats:
+		pm.set_shader_parameter("pts", _pts_tex)
 
 
 ## A sheet (see the class's note) on layer l. mode: a profile 0 to 4, plus FACING to turn it to the camera.
@@ -655,13 +702,22 @@ func strip(l: int, n: int, w: float, prof: int, flat: bool, c: Color, a0: float,
 	n = mini(n, PMAX)
 	if n_pts + n > cap_pts:
 		return
+	while n_pts + n > _tier_pts:
+		_set_tier(_tier + 1)
 	var at: int = n_pts
-	var o: int = at * 4
-	for i: int in n:
-		_pts[o] = px[i]
-		_pts[o + 1] = py[i]
-		_pts[o + 2] = pz[i]
-		o += 4
+	var o: int = at * 16
+	if _flip == 0:
+		for i: int in n:
+			_ba.encode_float(o, px[i])
+			_ba.encode_float(o + 4, py[i])
+			_ba.encode_float(o + 8, pz[i])
+			o += 16
+	else:
+		for i: int in n:
+			_bb.encode_float(o, px[i])
+			_bb.encode_float(o + 4, py[i])
+			_bb.encode_float(o + 8, pz[i])
+			o += 16
 	n_pts += n
 	var basis: Basis = Basis(Vector3(float(at), float(n), w), Vector3.ZERO, Vector3.ZERO)
 	var mode: float = float(prof) + (FACING if flat else 0.0)

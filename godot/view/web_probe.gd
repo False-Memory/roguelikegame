@@ -509,8 +509,10 @@ func _process(_delta: float) -> void:
 			parts.append("%s=%.2f" % [WorldView.PROF_NAMES[i], float(w.prof[i]) / 1000.0 / w.prof_frames])
 			w.prof[i] = 0
 		w.prof_frames = 0
-		parts.append("draws=%d objects=%d" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
+		parts.append("draws=%d objects=%d ribbon_kb=%.0f" % [
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+			float(w.art.sent_bytes) / 1024.0 if w.art != null else 0.0])
 		print("WEBPROF " + " ".join(parts))
 	_sound_line()
 	_win_start = now

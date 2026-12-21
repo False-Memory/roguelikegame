@@ -10,9 +10,12 @@
 		"particles": 520,
 		"decals": 96
 	},
+	"tele_true_size_about": "True: each danger warning is drawn at the size the fight hurts at, read from the fight's data and state (the frost cross's lanes, both sets of fissures, the quake's reach and band, the rival's dash). False: the browser game's look, which draws some of them smaller than what hurts.",
+	"tele_true_size": true,
 	"lite": {
-		"about": "From this many foes alive, each hit throws fewer sparks and each kill less ink and fewer wisps, the counts of the browser game's low-effects setting (r3fx.js r3xLite), so that a large crowd keeps the frame inside 60 fps.",
+		"about": "From 'foes' foes alive (until fewer than 'off_below' are left), each hit throws fewer sparks and each kill less ink and fewer wisps, the counts of the browser game's low-effects setting (r3fx.js r3xLite), so that a large crowd keeps the frame inside 60 fps. The storm shells then draw fewer trail steps and smoke puffs, as the browser game's low setting does.",
 		"foes": 120,
+		"off_below": 100,
 		"sparks": 2,
 		"ink": 6,
 		"wisps": 3
@@ -126,6 +129,10 @@
 		"about": "The warnings on the ground (TeleDraw, the browser game's r3tele.js and r3fx.js r3xWhirlFissure): cap is the most shapes drawn in a frame; fills draws the filled circles (false: as the browser game, which gives them no size, so only their rims show); colors are each warning's colour (storm and quake hazards, the masters' wind-ups, the stage events, the shrine lantern, the desert gust's sand and streaks, the shells' shadow); shells are the falling storm shells' colours per look (r3fx.js r3xStorms: trail, smoke, shell, tail, glowing head, hot tip, halo).",
 		"cap": 640,
 		"fills": false,
+		"js_look": {
+			"about": "The browser game's look numbers (r3tele.js) used when tele_true_size is false: the frost cross's lane width, the quake wind-up's fill and rim past the master. Always used: the ambush arrows' ring as a share of the view's shorter side and how much further out they start.",
+			"cross_w": 52, "quake_fill": 40, "quake_rim": 60, "ambush_view_k": 0.46, "ambush_slide": 60
+		},
 		"colors": {
 			"storm": "#ff7a5c", "storm_pip": "#ffd4a3", "quake": "#ff7a5c", "quake_edge": "#ffb09c",
 			"volley": "#9be37a", "cast_quake": "#ff8a4a", "cast_quake_edge": "#ffb070", "whirl": "#ff8fc8",

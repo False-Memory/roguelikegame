@@ -189,7 +189,7 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   "spark", "debris", "stain"): a glowing flash and four glowing sparks that fall and bounce on a hit; on a kill
   eleven ink balls (22 for a master), six rising jade wisps, a puff of smoke, a flash and an ink stain, with a stain
   now and then where an ink ball lands (96 stains kept, the oldest making room). From 120 foes alive
-  (`effects.json` "lite") a hit throws two sparks and a kill six ink balls and three wisps, the counts of the
+  (`effects.json` "lite", until fewer than 100 are left) a hit throws two sparks and a kill six ink balls and three wisps, the counts of the
   browser game's low-effects setting (`r3xLite`), so that a large crowd costs less.
 - Bursts (game.js burst: wards, revives, chests, the vortex and talisman, elite kills, union and awakening) as
   `r3fx.js`' ring effect: a glowing ring widening, a pale ring inside it, a beam of light up from it and a flash.
@@ -209,7 +209,9 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   their generic type stays as the fallback when the art batches are off. The spin of a sweep, wheel or crescent
   and the roll of a quake or bolt come from the view's own generator.
 - A ribbon of more than two points is ONE copy: its points go up once a frame in a float texture (`effects.json`
-  "art_draw" "points") and the shader builds it. Measured in the web build with 124 foes and 200 art looks at once
+  "art_draw" "points") and the shader builds it. The texture is the smallest of a few sizes (1, 2, 4 ... rows of
+  1024 points) that holds the frame's points, so a frame with a few ribbons sends a few kilobytes instead of the
+  whole 256 KB; it grows at once and shrinks after two quiet seconds. Measured in the web build with 124 foes and 200 art looks at once
   (the art looks' cap): the 3D view took 9.4 ms a frame (19.5 ms when every ribbon segment was a copy) and frames
   stayed at 16.7 ms on average.
 - Side by side: `tests/out/style/fx-side-looks-1.png` to `-4.png` (12 looks of the table each, in a ring around the
@@ -255,6 +257,16 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - The browser game passes no width to its filled circles (the storm's danger fill, the wind-ups' fills, the
   thief's and the shrine's discs), so they come out the size of nothing there and only the rims show. The port does
   the same; `effects.json` "tele" "fills": true draws them as they were meant.
+- True to size (`effects.json` "tele_true_size", true by default): the browser game draws some warnings smaller
+  than what hurts. With the switch on, the frost cross's lanes are as wide as they hit (`w` plus the shot's
+  `spoke_reach`, both sides), the second set of fissures shows as bands with flowing edges while it waits (and
+  both sets keep a faint band while they strike), the quake's wind-up fills out to where its ring stops (`max`
+  plus `band`) and the ring is drawn as wide as its band, and the rival's dash lane is as wide as his touch (his
+  radius plus the hero's). Every size is read from the fight's data or state. Off, the browser game's look comes
+  back (its own numbers in "tele" "js_look"). The rival's lane length (dash seconds times dash speed) and the
+  ambush arrows' ring (a share of the view's shorter side) are read from the fight in both cases.
+- Under a large crowd (FightFx's lite, see the sparks) the shells draw three trail steps and a smoke puff on every
+  other step instead of five and five, as the browser game's low setting does.
 - Off (`tele.on = false`), the plain rings and bars of before come back. The view takes no random number from the
   fight and writes nothing to it (`test_tele_warnings`). Colours: `effects.json` "tele".
 - Measured in the web build: 104 foes on stage 6, a stampede, the cavalry wind-up, the hazards and the gust at once,
