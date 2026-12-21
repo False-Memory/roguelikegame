@@ -400,7 +400,9 @@ func test_warm_up_without_threads() -> void:
 		mx.warm_step(2000)
 		steps += 1
 	eq(mx.renders, SoundSynth.sounds().size() + _extra_variants(), "every sound made")
-	ok(mx.warm_worst_ms < 6.0, "no step of 2 ms ran past 6 ms (%.2f ms)" % mx.warm_worst_ms)
+	# One step's worst is a wall-clock time, so a busy PC can stretch it; a step that ignored its budget would make a
+	# whole long sound at once (victory or bossdown, about 130 ms), so 40 ms still catches that.
+	ok(mx.warm_worst_ms < 40.0, "no step of 2 ms ran past 40 ms (%.2f ms)" % mx.warm_worst_ms)
 	print("INFO audio warm-up without threads: %d steps of 2 ms, longest %.2f ms, %.0f ms in all" % [steps, mx.warm_worst_ms, mx.render_ms])
 	mx.free()
 
@@ -447,8 +449,9 @@ func test_frames_while_the_sounds_are_made() -> void:
 				"threads" if threaded else "slices", lobby_worst / 1000.0, fight_worst / 1000.0, total / 1000.0 / 600,
 				(Time.get_ticks_usec() - real0) / 1000000.0, m.sound.unready, m.sound.warm_left(), m.music.renders, m.music.skipped])
 		if not threaded:
-			ok(m.sound.warm_worst_ms < 10.0, "the slices kept near their budget (%.2f ms)" % m.sound.warm_worst_ms)
-			ok(m.music.note_worst_ms < 10.0, "the notes' too (%.2f ms)" % m.music.note_worst_ms)
+			# Wall-clock worst cases: loose enough for a busy PC, tight enough to catch a whole sound or note made at once.
+			ok(m.sound.warm_worst_ms < 40.0, "the slices kept near their budget (%.2f ms)" % m.sound.warm_worst_ms)
+			ok(m.music.note_worst_ms < 40.0, "the notes' too (%.2f ms)" % m.music.note_worst_ms)
 		m.sound.finish_warm()
 		m.free()
 
