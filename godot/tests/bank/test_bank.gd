@@ -252,6 +252,7 @@ func test_e_run_summary() -> void:
 	eq(run["kills"], float(f.kills), "kills")
 	ok(f.kills > 0, "the hero killed something in 10 s")
 	eq(run["elites"], float(f.elites), "elites")
+	eq(run["rivals"], float(f.rivals), "rivals")
 	eq(run["events"], float(f.events_run), "events")
 	eq(run["jade"], f.jade, "jade")
 	eq(run["stones"], float(f.stones), "stones")

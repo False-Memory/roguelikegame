@@ -52,17 +52,17 @@ static func _t(d: Dictionary, key: String) -> bool:
 
 
 ## What the run result says of its Ascent floors, for merit (RunBank.merit), in one place: {played, cleared, skipped,
-## guardians, secs, kills, elites}. played: the floors fought this run (those cleared, and the one the hero fell on);
+## guardians, secs, kills, elites, rivals}. played: the floors fought this run (those cleared, and the one the hero fell on);
 ## skipped: the floors below a checkpoint start (start - 1), credited only once a floor is cleared this run;
 ## guardians: the guardians or masters felled (cleared floors that are every merit.floor_boss_every-th floor, unless
-## the result says boss_floors); secs, kills, elites: one number per floor played. Read from the result's "ascent":
+## the result says boss_floors); secs, kills, elites, rivals: one number per floor played. Read from the result's "ascent":
 ## cleared, descended (false: the hero fell on the floor after the last cleared) and, when the result has them (the
-## separate Ascent mode, branch godot-endless), start, boss_floors, floor_secs, floor_kills and floor_elites (lists, one
-## per floor played); without those lists the climb's time, kills and elites (the run's less the sealed trial's) are
-## shared evenly. This branch's climb always starts at floor 1.
+## separate Ascent mode, branch godot-endless), start, boss_floors, floor_secs, floor_kills, floor_elites and floor_rivals
+## (lists, one per floor played); without one of those lists the climb's time, kills, elites or rivals (the run's less
+## the sealed trial's) are shared evenly. This branch's climb always starts at floor 1.
 static func ascent_merit_floors(run: Dictionary) -> Dictionary:
 	var out: Dictionary = {"played": 0.0, "cleared": 0.0, "skipped": 0.0, "guardians": 0.0, "secs": [], "kills": [],
-		"elites": []}
+		"elites": [], "rivals": []}
 	if not (run.get("ascent", null) is Dictionary):
 		return out
 	var asc: Dictionary = run["ascent"]
@@ -76,8 +76,9 @@ static func ascent_merit_floors(run: Dictionary) -> Dictionary:
 	var sealed: Dictionary = AccountNum.meta_obj(run.get("sealed", null))
 	var whole: Dictionary = {"secs": JsNum.math_max(0.0, _n(run, "time") - _n(sealed, "time")),
 		"kills": JsNum.math_max(0.0, _n(run, "kills") - _n(sealed, "kills")),
-		"elites": JsNum.math_max(0.0, _n(run, "elites") - _n(sealed, "elites"))}
-	for key: String in ["secs", "kills", "elites"]:
+		"elites": JsNum.math_max(0.0, _n(run, "elites") - _n(sealed, "elites")),
+		"rivals": JsNum.math_max(0.0, _n(run, "rivals") - _n(sealed, "rivals"))}
+	for key: String in ["secs", "kills", "elites", "rivals"]:
 		var list: Variant = asc.get("floor_" + key, null)
 		var got: Array = []
 		if list is Array and float((list as Array).size()) == played:
@@ -94,11 +95,13 @@ static func ascent_merit_floors(run: Dictionary) -> Dictionary:
 	return out
 
 
-## Kill points worth over secs seconds on one stage or floor: grunts x grunt + elites x elite, times the time factor
+## Kill points worth over secs seconds on one stage or floor: grunts x grunt + elites x elite + rivals x rival (a
+## rival duelist is neither a grunt nor an elite; kills counts every foe), times the time factor
 ## 1 + time_growth x minutes / 2 (each kill worth 1 + time_growth x the minute it fell, on average), and seals x seal
 ## (no time factor, as for masters and guardians).
-static func _kill_worth(md: Dictionary, kills: float, elites: float, seals: float, secs: float) -> float:
-	var raw: float = JsNum.math_max(0.0, kills - elites) * AccountContent.num(md, "grunt") + elites * AccountContent.num(md, "elite")
+static func _kill_worth(md: Dictionary, kills: float, elites: float, rivals: float, seals: float, secs: float) -> float:
+	var raw: float = JsNum.math_max(0.0, kills - elites - rivals) * AccountContent.num(md, "grunt") + elites * AccountContent.num(md, "elite") \
+			+ rivals * AccountContent.num(md, "rival")
 	return raw * (1.0 + AccountContent.num(md, "time_growth") * (secs / 60.0) / 2.0) + seals * AccountContent.num(md, "seal")
 
 
@@ -137,13 +140,16 @@ static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
 	var on_stage: Dictionary = run
 	if run.get("ascent", null) is Dictionary:
 		on_stage = AccountNum.meta_obj(run.get("sealed", null))
-	var kills: float = _fill(md, _kill_worth(md, _n(on_stage, "kills"), _n(on_stage, "elites"), seals, _n(on_stage, "time")), cap)
+	var kills: float = _fill(md, _kill_worth(md, _n(on_stage, "kills"), _n(on_stage, "elites"), _n(on_stage, "rivals"), seals,
+			_n(on_stage, "time")), cap)
 	var fl: Dictionary = ascent_merit_floors(run)
 	var secs: Array = fl["secs"]
 	var fk: Array = fl["kills"]
 	var fe: Array = fl["elites"]
+	var fr: Array = fl["rivals"]
 	for i: int in secs.size():
-		kills += _fill(md, _kill_worth(md, AccountNum.f(fk[i]), AccountNum.f(fe[i]), 0.0, AccountNum.f(secs[i])), floor_cap)
+		kills += _fill(md, _kill_worth(md, AccountNum.f(fk[i]), AccountNum.f(fe[i]), AccountNum.f(fr[i]), 0.0,
+				AccountNum.f(secs[i])), floor_cap)
 	var boss: bool = _t(run, "master_fell") if run.has("master_fell") else _t(run, "won")
 	var guardians: float = AccountNum.f(fl["guardians"])
 	var points: float = kills
@@ -217,8 +223,8 @@ static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 	# game.js end(): a run ended while the Ascent's gate is open (the master fell) is won, however it ends.
 	var won: bool = f.result == "won" or (f.asc != null and f.asc.began)
 	var run: Dictionary = {"hero": hero, "stage": f.stage_index, "peril": f.peril, "won": won,
-		"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run),
-		"jade": f.jade, "stones": float(f.stones), "loot": f.loot.duplicate(true), "level": float(h.level),
+		"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "rivals": float(f.rivals),
+		"events": float(f.events_run), "jade": f.jade, "stones": float(f.stones), "loot": f.loot.duplicate(true), "level": float(h.level),
 		"awakens": float(h.armory.awake.size()), "unions": float(h.armory.fused.size()), "seen": Array(f.seen)}
 	fill(run, st)
 	run["master_fell"] = f.master_fell

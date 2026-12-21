@@ -112,7 +112,7 @@ func _begin(f: Fight) -> void:
 	t = _n("interlude")
 	began = true
 	f.set_master_at(INF)
-	sealed = {"kills": float(f.kills), "elites": float(f.elites), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
+	sealed = {"kills": float(f.kills), "elites": float(f.elites), "rivals": float(f.rivals), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
 		"time": f.time(), "loot_n": float(f.loot.size())}
 	StageEvents.wind_up(f)
 	_clear(f)

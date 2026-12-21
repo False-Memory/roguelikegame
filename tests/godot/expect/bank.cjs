@@ -186,8 +186,8 @@ function __digest(){
 }
 // RunBank.merit and ascent_merit_floors: the run's merit points, level, items and tier (godot/data/account/gear.json
 // merit), from the summary s as the bank case gives it (the trial sealed: s.sealed, the climb: s.asc).
-function __kWorth(md,k,e,seals,secs){
- const raw=Math.max(0,k-e)*md.grunt+e*md.elite
+function __kWorth(md,k,e,rv,seals,secs){
+ const raw=Math.max(0,k-e-rv)*md.grunt+e*md.elite+rv*md.rival
  return raw*(1+md.time_growth*(secs/60)/2)+seals*md.seal
 }
 function __fill(md,raw,cap){const knee=md.knee*cap;return raw<=knee?raw:Math.min(cap,knee+md.slow*(raw-knee))}
@@ -197,7 +197,7 @@ function __merit(s){
  let seals=0
  for(const e of s.loot)if(e.type==='merit')seals+=e.n||0
  const st=s.asc?(s.sealed||{}):s
- let kills=__fill(md,__kWorth(md,st.kills||0,st.elites||0,seals,st.time||0),cap)
+ let kills=__fill(md,__kWorth(md,st.kills||0,st.elites||0,st.rivals||0,seals,st.time||0),cap)
  let guardians=0,skipped=0,played=0
  if(s.asc){
   const cleared=Math.floor(Math.max(0,s.asc.cleared||0)),start=1,every=Math.max(1,md.floor_boss_every)
@@ -205,8 +205,8 @@ function __merit(s){
   guardians=Math.floor((start-1+cleared)/every)-Math.floor((start-1)/every)
   skipped=cleared>0?start-1:0
   const se=s.sealed||{}
-  const secs=Math.max(0,(s.time||0)-(se.time||0)),k=Math.max(0,(s.kills||0)-(se.kills||0)),e=Math.max(0,(s.elites||0)-(se.elites||0))
-  for(let i=0;i<played;i++)kills+=__fill(md,__kWorth(md,k/played,e/played,0,secs/played),floorCap)
+  const secs=Math.max(0,(s.time||0)-(se.time||0)),k=Math.max(0,(s.kills||0)-(se.kills||0)),e=Math.max(0,(s.elites||0)-(se.elites||0)),rv=Math.max(0,(s.rivals||0)-(se.rivals||0))
+  for(let i=0;i<played;i++)kills+=__fill(md,__kWorth(md,k/played,e/played,rv/played,0,secs/played),floorCap)
  }
  const boss=('master_fell' in s)?!!s.master_fell:!!s.won
  let points=kills
@@ -275,9 +275,10 @@ function runSummary(g, artIds) {
   const out = { hero: g.int(7), stage, peril, won, time: g.int(900 * 60) / 60, kills: g.int(2500), elites: g.int(20),
     events: g.int(6), jade: g.int(800) + (won ? 40 : 0), stones: g.int(200), loot, level: 1 + g.int(35),
     awakens: g.int(3), unions: g.int(2), seen }
+  out.rivals = Math.min(out.kills, g.int(6))
   // Some won runs went on past the master (the Ascent): the trial sealed then, and most climbed some floors.
   if (won && g() < 0.45) {
-    out.sealed = { kills: Math.floor(out.kills * g()), elites: Math.floor(out.elites * g()), jade: 40 + g.int(600),
+    out.sealed = { kills: Math.floor(out.kills * g()), elites: Math.floor(out.elites * g()), rivals: g.int(out.rivals + 1), jade: 40 + g.int(600),
       time: Math.floor(out.time * g() * 60) / 60, loot_n: g.int(loot.length + 1) }
     if (g() < 0.8) {
       const at = 1 + g.int(14), descended = g() < 0.4, cleared = descended ? at : at - 1, pay = []

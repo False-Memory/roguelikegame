@@ -197,6 +197,17 @@ func test_f_merit_levels_with_and_without_the_master() -> void:
 	var acc: Dictionary = SaveClean.new().fresh()
 	var md: Dictionary = _merit()
 	eq(AccountContent.num(md, "elite") / AccountContent.num(md, "grunt"), 250.0, "an elite is worth 250 grunts")
+	# A rival duelist: more than an elite, less than a master; in the kill cap and raised by time like the others.
+	ok(AccountContent.num(md, "rival") > AccountContent.num(md, "elite"), "a rival is worth more than an elite")
+	ok(AccountContent.num(md, "rival") < AccountContent.num(md, "boss") * _cap(), "and less than a master")
+	# Kill worth before the cap (RunBank._kill_worth): 400 kills, 4 elites, 2 of the kills rivals.
+	var gain: float = RunBank._kill_worth(md, 400.0, 4.0, 2.0, 0.0, 120.0) - RunBank._kill_worth(md, 400.0, 4.0, 0.0, 0.0, 120.0)
+	var gain_late: float = RunBank._kill_worth(md, 400.0, 4.0, 2.0, 0.0, 600.0) - RunBank._kill_worth(md, 400.0, 4.0, 0.0, 0.0, 600.0)
+	ok(absf(gain - 2.0 * (AccountContent.num(md, "rival") - AccountContent.num(md, "grunt")) * 1.1) < 1e-6,
+			"two rivals (counted among the kills) add their worth over two grunts', raised by time (%s)" % JsNum.num_text(gain))
+	ok(gain_late > gain, "later in a run a rival is worth more (%s > %s)" % [JsNum.num_text(gain_late), JsNum.num_text(gain)])
+	var capped: Dictionary = RunBank.merit(acc, {"stage": 0, "kills": 100000.0, "elites": 0.0, "rivals": 50.0, "time": 900.0, "won": false, "peril": 0})
+	ok(AccountNum.f(capped["kills"]) <= _cap() + 1e-6, "rivals count toward the kill cap")
 	var none: Dictionary = RunBank.merit(acc, {"stage": 0, "kills": 30.0, "elites": 0.0, "time": 30.0, "won": false, "peril": 0})
 	eq(none["items"], 0.0, "a run with almost nothing done rolls no gear")
 	var idle: Dictionary = RunBank.merit(acc, {"stage": 0, "kills": 0.0, "elites": 0.0, "time": 3600.0, "won": false, "peril": 0})

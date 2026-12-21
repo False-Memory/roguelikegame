@@ -62,6 +62,8 @@ var loot: Array[Dictionary] = []
 var _got: Array[Drop] = []
 var _got_by: Array[FightHero] = []
 var elites: int = 0
+## Rival duelists felled (not elites; the run's merit counts them apart).
+var rivals: int = 0
 ## The Blood Moon is up (StageEvents switches it on while the event runs): double qi, triple drop odds, ordinary
 ## foes 1.2 times as fast and coming 1.6 times as often.
 var moon: bool = false
