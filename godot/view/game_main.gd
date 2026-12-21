@@ -420,7 +420,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	stage_i = stage
 	peril_n = peril
 	fight_seed = seed_in if seed_in >= 0 else clock_seed()
-	# The hero as the account builds it (meta.js buildHero) with the rank perks (ranks.js prestart and start) and the
+	# The hero as the account builds it (meta.js buildHero) with the run perks (Ranks.apply_run_perks) and the
 	# sworn Vows (vows.js prestart); the Vows' fight rules and the Ascent's rank perks go to the fight.
 	_rank_before = AccountProgress.rank_index(account)
 	run_start = RunBank.start(account, hero, stage)

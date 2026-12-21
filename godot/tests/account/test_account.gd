@@ -75,10 +75,13 @@ func _units(acc: Dictionary, newer: bool) -> Dictionary:
 		var p: Dictionary = HeroBuild.build(acc, i)
 		p["power"] = HeroBuild.power(p)
 		heroes.append(p)
+	var perks: Array = []
+	for k: Variant in (c.ranks["defaults"] as Dictionary):
+		perks.append([k, Ranks.perk(acc, str(k))])
 	return {"rank": AccountProgress.rank_index(acc), "stages": stages, "unlocked": unlocked, "levelCap": caps,
 		"xpNeed": needs, "starCost": costs, "learned": learned, "items": items, "gear": AccountGear.totals(acc),
 		"tree": MeridianChart.totals(acc), "spent": MeridianChart.spent(acc), "states": states, "heroes": heroes,
-		"newer": newer}
+		"perks": perks, "newer": newer}
 
 
 func _store(path: String, text: String) -> void:
@@ -206,11 +209,18 @@ func test_g_fight_takes_enemy_hp_and_start_with() -> void:
 	eq(mb.hp, ma.hp * 1.25, "the master's health times enemyHp")
 	eq(wager.heroes[0].armory.weapons.get("bell", 0), 1, "the Jade Bell held from the start")
 	eq(plain.heroes[0].armory.weapons.has("bell"), false, "no bell without startWith")
-	var rank5: Dictionary = SaveClean.new().fresh()
-	rank5["fame"] = 260000
-	var built: Dictionary = HeroBuild.build(rank5, 0)
-	var sw: PackedStringArray = built["startWith"]
-	eq(sw.has("bell"), true, "rank 5 starts with the bell")
+	# The ranks give no stats now: the Jade Bell, its slot and the signature art's head start are chart points.
+	var high: Dictionary = SaveClean.new().fresh()
+	high["fame"] = 2000000
+	var built: Dictionary = HeroBuild.build(high, 0)
+	eq((built["startWith"] as PackedStringArray).size(), 0, "the highest rank alone gives no bell")
+	eq(built["weaponSlots"], 3.0, "nor a weapon slot")
+	eq(built["sigStart"], 1.0, "nor a signature head start")
+	high["tree"] = ["rank_bell", "rank_sig"]
+	built = HeroBuild.build(high, 0)
+	eq((built["startWith"] as PackedStringArray).has("bell"), true, "Bell of the Monastery starts with the bell")
+	eq(built["weaponSlots"], 4.0, "in a slot of its own")
+	eq(built["sigStart"], 2.0, "Signature Drills: the signature art one level higher")
 
 
 ## The test build's account (TestAccount.load_account): a save named on the command line is read and cleaned, the

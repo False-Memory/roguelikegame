@@ -52,7 +52,7 @@ static func _t(d: Dictionary, key: String) -> bool:
 
 
 ## What a run starts from on the account's side (game.js start: buildHero, the run tunes reset, then ranks.js
-## 'prestart' and 'start'): {p: the built hero with the rank perks applied, tune: the run tunes, rank_start: the
+## 'prestart' and 'start'): {p: the built hero, with the Vows' changes, tune: the run tunes, rank_start: the
 ## rank, ward: whether the hero starts with a ward up (Fight.start_ward), vows: the Vows in force (Vows.apply_start:
 ## {} or {deg, list, pts}), ascent: the rank perks the Ascent reads ({open, gifts, rest_heal, start_gift, life})}.
 ## The fight is made from p (HeroBuild.fight_mods), the tunes as world changes (world_mods), the Vows' degrees
@@ -60,7 +60,7 @@ static func _t(d: Dictionary, key: String) -> bool:
 static func start(acc: Dictionary, hero: int, stage: int) -> Dictionary:
 	var p: Dictionary = HeroBuild.build(acc, hero)
 	var tune: Dictionary = Ranks.fresh_tune()
-	var ward: bool = Ranks.apply_run_perks(acc, p, tune)
+	var ward: bool = Ranks.apply_run_perks(acc, tune)
 	var vows: Dictionary = Vows.apply_start(acc, p, tune, stage)
 	if vows.has("deg") and AccountNum.truthy((vows["deg"] as Dictionary).get("breath", null)):
 		ward = false
@@ -291,13 +291,12 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	return AccountActions._done(acc, r, 2 if not notes.is_empty() else 1)
 
 
-## game.js jadeReward, multiplied left to right as there.
+## game.js jadeReward, multiplied left to right as there (Sect Elder's +10% is the chart's runJade, in tune).
 static func _jade_reward(run: Dictionary, tune: Dictionary, base: float, jade_find: float) -> float:
 	var stage: float = float(_i(run, "stage"))
 	var jade: float = base * (1.0 + stage * _b("jade_stage") + float(_i(run, "peril")) * _b("jade_peril"))
 	jade = jade * (1.0 + jade_find)
 	jade = jade * (_b("toad") if _t(run, "toad") else 1.0)
-	jade = jade * (_b("elder") if float(_i(run, "rank_start", -1)) >= _b("elder_rank") else 1.0)
 	return JsNum.math_floor(jade * _n(tune, "jade"))
 
 

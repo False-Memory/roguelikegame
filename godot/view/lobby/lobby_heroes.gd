@@ -2,7 +2,7 @@ class_name LobbyHeroes
 extends RefCounted
 ## The Wanderers page (hall.js hallHeroes, hallHeroTop, hallHeroStats, hallLevelTrack, hallStarTrack, hallHeroArts):
 ## the roster, the chosen hero's level, stars, shards and Recruit or Ascend button with its cost, the attributes
-## from HeroBuild.build (gear, chart, ranks included), the talents by level, the star perks with their costs, and
+## from HeroBuild.build (gear and chart included), the talents by level, the star perks with their costs, and
 ## the hero's arsenal (arts and unions in unlock order, New marks shown this visit).
 
 ## The roster's portraits (hall.js hero-card).

@@ -1,9 +1,12 @@
 class_name Ranks
 extends RefCounted
-## The Renown ranks' rules (ranks.js): the perks a rank holds (rankPerk, read by the Vows and the Ascent), the run
-## perks applied when a fight starts ('prestart' and 'start'), the one-time gifts and the Echoes past 1,000,000
-## Renown (rankSettle). The table is data/account/account.json "ranks", written from ranks.js. Gifts that roll an
-## item draw from the stream they are given. The notes say what was paid as data; the view words them.
+## The Renown ranks' rules (ranks.js): the unlocks a rank holds (rankPerk, read by the Vows and the Ascent), the
+## run perks applied when a fight starts ('prestart' and 'start'), the one-time gifts and the Echoes past 1,000,000
+## Renown (rankSettle). The table is data/account/account.json "ranks", written from ranks.js as the port changes it
+## (tests/godot/ref/account_ref.cjs): the ranks give unlocks and gifts only, and the stat bonuses they gave are
+## points of the Meridian Chart, whose stats this file reads where the ranks' bonuses were read ("ranks" "chart").
+## Gifts that roll an item draw from the stream they are given. The notes say what was paid as data; the view words
+## them.
 
 
 static func _c() -> AccountContent:
@@ -14,16 +17,37 @@ static func _k(key: String) -> float:
 	return AccountContent.num(_c().ranks, key)
 
 
-## ranks.js rankPerk(key): the defaults, overwritten by the perks of every rank up to the account's.
+static func _chart() -> Dictionary:
+	return _c().ranks["chart"]
+
+
+## ranks.js rankPerk(key): the defaults, overwritten by the perks of every rank up to the account's. A perk the
+## chart gives (restHeal, fallKeep, ascLife) adds the chart's stat: a number by stat / 100, true or false by stat > 0.
 static func perk(acc: Dictionary, key: String) -> Variant:
-	var out: Dictionary = (_c().ranks["defaults"] as Dictionary).duplicate()
+	var defaults: Dictionary = _c().ranks["defaults"]
+	var out: Dictionary = defaults.duplicate()
 	var top: int = AccountProgress.rank_index(acc)
 	for k: int in range(0, top + 1):
 		var row: Dictionary = _c().rank_by_k.get(k, {})
 		var p: Variant = row.get("perk", null)
 		if p is Dictionary:
 			out.merge(p as Dictionary, true)
-	return out.get(key, null)
+	var v: Variant = out.get(key, null)
+	if not (_chart()["perks"] as Array).has(key):
+		return v
+	var t: float = AccountNum.or0(MeridianChart.totals(acc).get(key, null))
+	if defaults.get(key, null) is bool:
+		return AccountNum.truthy(v) or t > 0.0
+	return AccountNum.f(v) + t / AccountContent.num(_c().build, "pct")
+
+
+## The first rank index whose unlocks set key to a true value (the Ascent: "ascent"), or -1 when none does.
+static func opens_at(key: String) -> int:
+	for k: int in _c().realms.size():
+		var p: Variant = (_c().rank_by_k.get(k, {}) as Dictionary).get("perk", null)
+		if p is Dictionary and AccountNum.truthy((p as Dictionary).get(key, null)):
+			return k
+	return -1
 
 
 ## The run tunes a fight starts with (game.js runTune: every key 1).
@@ -33,22 +57,19 @@ static func fresh_tune() -> Dictionary:
 		"heroXp": 1.0}
 
 
-## ranks.js 'prestart' and 'start': for every rank up to the account's, in order, its stat changes on the built
-## hero p (HeroBuild.apply, source "rank:<number>") and its run-wide tunes multiplied into tune. Returns whether
-## the hero starts with a ward ('start': from rank 15 on, even without a ward's recharge time).
-static func apply_run_perks(acc: Dictionary, p: Dictionary, tune: Dictionary) -> bool:
-	var top: int = AccountProgress.rank_index(acc)
-	for k: int in range(0, top + 1):
-		var row: Dictionary = _c().rank_by_k.get(k, {})
-		var mods: Variant = row.get("mods", null)
-		if mods is Array:
-			HeroBuild.apply(p, mods as Array, "rank:%d" % (k + 1))
-		var t: Variant = row.get("tune", null)
-		if t is Dictionary:
-			var td: Dictionary = t
-			for key: Variant in td:
-				tune[key] = AccountNum.f(tune.get(key, 1.0)) * AccountNum.f(td[key])
-	return float(top) >= _k("ward_at")
+## The ranks' 'prestart' and 'start' as the port has them (account_ref.cjs __portPrestart, __portStart): the
+## chart's run stats raise the run-wide tunes (tune *= 1 + stat / 100, "ranks" "chart" "tunes"). Returns whether the
+## hero starts with a ward (the chart's Standing Ward, even without a ward's recharge time).
+static func apply_run_perks(acc: Dictionary, tune: Dictionary) -> bool:
+	var tree: Dictionary = MeridianChart.totals(acc)
+	var pct: float = AccountContent.num(_c().build, "pct")
+	var tunes: Dictionary = _chart()["tunes"]
+	for stat: Variant in tunes:
+		var v: float = AccountNum.or0(tree.get(stat, null))
+		if v != 0.0:
+			var key: String = tunes[stat]
+			tune[key] = AccountNum.f(tune.get(key, 1.0)) * (1.0 + v / pct)
+	return HeroBuild.chart_whole(tree, str(_chart()["ward"])) > 0.0
 
 
 ## ranks.js rankEchoes: one Echo for every 100,000 Renown past 1,000,000.

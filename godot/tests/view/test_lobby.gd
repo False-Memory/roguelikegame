@@ -652,11 +652,12 @@ func _extra_button(l: Lobby, prefix: String) -> Button:
 func test_vows_dialog_and_ascent_info() -> void:
 	var low: GameMain = _main(_fresh())
 	var ll: Lobby = low.menu
-	_press(ll.find_button("誓 Vows: reach"), "the Vows chip before rank 9")
-	ok(ll.dialog_open() and ll.dialog_body.text.contains("Vows open at rank 9"), "the dialog says where Vows open")
+	# The port's ranks open the Vows at rank 6 (Grandmaster) and the Ascent at rank 5 (Master, 2,500 Renown).
+	_press(ll.find_button("誓 Vows: reach Grandmaster"), "the Vows chip before rank 6")
+	ok(ll.dialog_open() and ll.dialog_body.text.contains("Vows open at rank 6 · Grandmaster"), "the dialog says where Vows open")
 	ll.close_dialog()
-	_press(ll.find_button("登 Ascent: reach"), "the Ascent chip before Summit Seeker")
-	ok(ll.dialog_body.text.contains("Summit Seeker"), "the dialog says where the Ascent opens")
+	_press(ll.find_button("登 Ascent: reach Master"), "the Ascent chip before rank 5")
+	ok(ll.dialog_body.text.contains("Reach the rank Master (2,500 Renown)"), "the dialog says where the Ascent opens")
 	_done(low)
 	var acc: Dictionary = _fresh()
 	acc["fame"] = 2000000.0
@@ -701,8 +702,8 @@ func test_records_vows_and_ascent() -> void:
 	var low: GameMain = _main(_fresh())
 	_key(low, KEY_7)
 	var t0: String = low.menu.page_text()
-	ok(not t0.contains("Highest points"), "no Vows panel before rank 9 and before any record")
-	ok(t0.contains("Opens at the rank Summit Seeker"), "the Ascent panel says where it opens")
+	ok(not t0.contains("Highest points"), "no Vows panel before rank 6 and before any record")
+	ok(t0.contains("Opens at the rank Master (2,500 Renown)"), "the Ascent panel says where it opens")
 	_done(low)
 	var acc: Dictionary = _fresh()
 	acc["fame"] = 2000000.0

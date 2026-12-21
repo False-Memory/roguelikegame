@@ -10,7 +10,15 @@
 //     and treeIndex are filled with its points, so treeState, treeBuy, treeTotals, buildHero and the rest use it;
 //   - the save version is PORT_V (2), one above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
 //     then PORT_STEPS, the port's own steps. Step 1->2 refunds the Jade of every point of an old chart at the frozen
-//     old prices (godot/data/account/chart_v1.json) and empties it (SaveClean._step 1 is its GDScript twin).
+//     old prices (godot/data/account/chart_v1.json) and empties it (SaveClean._step 1 is its GDScript twin);
+//   - the Renown ranks give unlocks only (the owner, 20 December 2026): every stat bonus a rank gave (its hero stat
+//     changes, its run tunes, the ward from rank 15, the Jade Bell and its slot from rank 6, the signature art's
+//     level from rank 5, Sect Elder's +10% Jade from rank 7, and the Ascent perks restHeal, fallKeep and ascLife) is
+//     a rare point of the chart instead (tools/chart/make_chart.cjs RANK_POINTS), and the unlocks that stay on the
+//     ranks come earlier (PORT_PERKS). No unlock comes later than it did, so no account loses one and no save step
+//     is needed. rankTable, realms' reward texts and vowSetRank are rewritten to say so; buildHero, rankPerk and the
+//     ranks' 'prestart' and 'start' listeners read the chart instead of the rank; __portPrestart() is the new
+//     'prestart' (the bank suite calls it), and a run's `elder` is always false.
 //
 //   const game = require('./account_ref.cjs').load(root)   // root: a JavaScript checkout (default: this repository)
 //   game.run('metaRestore(JSON.parse(text))')
@@ -83,6 +91,102 @@ function port(ctx, run) {
   run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS};metaUp=function(old){const o=Object.assign({v:0},old)
    for(let n=metaVer(o);n<__portV;n++)(n<metaV?metaSteps[n]:__portSteps[n])(o)
    o.v=Math.max(__portV,metaVer(old));return o}`)
+  portRanks(ctx, run)
 }
 
-module.exports = { load, PORT_V }
+// The unlocks each rank gives (by rank index; rank number = index + 1), replacing ranks.js's perks. Only earlier or
+// at the same rank as in the JavaScript game: Ascent 8->5, Vows 9->6, a second set 11->7, four gifts 16->8, a third
+// set 14->9, the Ascent's first gift 21->10, a fourth set 17->11, 24 points 20->16, 30 points 23->20.
+const PORT_PERKS = {
+ 4: { ascent: true },
+ 5: { vows: true, vowSets: 1, vowCap: 8 },
+ 6: { vowSets: 2, vowCap: 12 },
+ 7: { gifts: 4 },
+ 8: { vowSets: 3, vowCap: 16 },
+ 9: { startGift: true },
+ 10: { vowSets: 4, vowCap: 20 },
+ 15: { vowCap: 24 },
+ 19: { vowCap: 30 },
+}
+// The rank that opens each vow set (vowSetRank, rank numbers): from PORT_PERKS.
+const PORT_SET_RANK = [0, 6, 7, 9, 11]
+// What each rank says it gives (realms' third column), by rank index.
+const PORT_REWARDS = [
+ 'Bamboo Court and two wanderers', 'Shen Wu and his Sun Staff', 'Ember Pass · faster enemies, +25% Jade',
+ 'Moon Shrine · tougher enemies, +50% Jade', 'Reedmist Ferry · the Ascent opens',
+ 'Frostbell Monastery · Vows open · one set, 8 points', 'Jade Gate Frontier · a second vow set · 12 points',
+ 'Four gifts at every Ascent rest', 'A third vow set · 16 points',
+ 'The Ascent begins with a gift · once: 300 Spirit Stones', 'A fourth vow set · 20 points',
+ 'Once: 10 shards for every recruited hero', 'Once: 2,500 Jade', 'A new title', 'Once: an Epic item',
+ 'Vow limit 24 points', 'A new title', 'Once: 15 shards for every recruited hero', 'A new title', 'Vow limit 30 points',
+ 'A new title', 'Once: 600 Spirit Stones', 'A new title', 'Once: a Legendary item', 'A new title', 'A new title',
+ 'Once: 5,000 Jade', 'A new title', 'Once: 40 shards for every recruited hero and a Legendary item',
+ 'Gold title · Echoes begin',
+]
+// The chart's stats that do what the ranks did (account.json "ranks" "chart"): the rank perks a chart stat adds to
+// (a number: default + stat / 100; true or false: default or stat > 0), the run tunes a chart stat raises
+// (tune *= 1 + stat / 100), the stat that starts a run under a ward, and the two the built hero reads.
+const PORT_CHART = { perks: ['restHeal', 'fallKeep', 'ascLife'],
+  tunes: { runJade: 'jade', runFame: 'fame', runHeroXp: 'heroXp', runLoot: 'loot' }, ward: 'wardStart',
+  sig: 'sigStart', bell: 'bell' }
+// The words for those stats (added to STATS, after every stat a gear roll can have, so no roll changes).
+const PORT_STATS = {
+  sigStart: { name: 'Signature art level at the start', plural: 'Signature art levels at the start' },
+  bell: { name: 'Jade Bell at the start' }, wardStart: { name: 'Qi ward at the start' },
+  runJade: { name: 'Jade from every run', pct: true }, runFame: { name: 'Renown from every run', pct: true },
+  runHeroXp: { name: 'Hero experience from every run', pct: true }, runLoot: { name: 'Loot chance', pct: true },
+  restHeal: { name: 'Ascent rest healing', pct: true }, fallKeep: { name: 'Purse kept after an Ascent fall', pct: true },
+  ascLife: { name: 'Revive at the first Ascent rest' },
+}
+
+function portRanks(ctx, run) {
+  if (run('realms.length') !== PORT_REWARDS.length) throw new Error('account_ref: realms has ' + run('realms.length') + ' ranks; PORT_REWARDS has ' + PORT_REWARDS.length)
+  // A rank unlock the port gives later than the JavaScript game would take it from an account: refuse.
+  const js = JSON.parse(run('JSON.stringify(Object.fromEntries(Object.entries(rankTable).filter(e=>e[1].perk).map(e=>[e[0],e[1].perk])))'))
+  const at = (perks, key, val) => Math.min(...Object.entries(perks).filter(([, p]) => p[key] !== undefined && (val === undefined || p[key] >= val)).map(([k]) => +k))
+  for (const [k, p] of Object.entries(js)) for (const [key, val] of Object.entries(p)) {
+    if (PORT_CHART.perks.includes(key)) continue
+    const v = typeof val === 'number' ? val : undefined
+    if (!(at(PORT_PERKS, key, v) <= +k)) throw new Error('account_ref: the port opens ' + key + ' ' + val + ' later than rank ' + (+k + 1))
+  }
+  ctx.__portPerks = PORT_PERKS
+  ctx.__portRewards = PORT_REWARDS
+  ctx.__portChart = PORT_CHART
+  ctx.__portStats = PORT_STATS
+  run(`for(const k of Object.keys(rankTable)){const o=rankTable[k].once;delete rankTable[k];if(o)rankTable[k]={once:o}}
+   for(const [k,perk] of Object.entries(__portPerks))rankTable[k]=Object.assign(rankTable[k]||{},{perk})
+   realms.forEach((r,k)=>{r[2]=__portRewards[k]})
+   vowSetRank.splice(0,vowSetRank.length,...${JSON.stringify(PORT_SET_RANK)})
+   for(const [k,s] of Object.entries(__portStats))if(!Object.hasOwn(STATS,k))STATS[k]=s
+   var __portWhole=k=>Math.max(0,Math.round(treeTotals()[k]||0))
+   var __portBuild=buildHero
+   buildHero=function(i){
+    const rank=rankIndex
+    rankIndex=()=>-1
+    let p
+    try{p=__portBuild(i)}finally{rankIndex=rank}
+    p.sigStart+=__portWhole(__portChart.sig)
+    if(__portWhole(__portChart.bell)>0)p.startWith=['bell']
+    return p
+   }
+   var __portPerk=rankPerk
+   rankPerk=function(key){
+    const v=__portPerk(key)
+    if(!__portChart.perks.includes(key))return v
+    const t=treeTotals()[key]||0
+    return typeof rankDefaults[key]==='boolean'?(!!v||t>0):v+t/100
+   }
+   function __portPrestart(){
+    rankUi.start=rankIndex()
+    const t=treeTotals()
+    for(const [k,key] of Object.entries(__portChart.tunes))if(t[k])runTune[key]*=1+t[k]/100
+   }
+   function __portStart(){if(__portWhole(__portChart.ward)>0)p.ward=true}`)
+  // The ranks' own 'prestart' and 'start' listeners become the port's.
+  for (const e of ctx.__on) if (e.file === 'src/account/ranks.js') {
+    if (e.name === 'prestart') e.fn = ctx.__portPrestart
+    else if (e.name === 'start') e.fn = ctx.__portStart
+  }
+}
+
+module.exports = { load, PORT_V, PORT_CHART }

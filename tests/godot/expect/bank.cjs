@@ -64,9 +64,10 @@ function __bank(s){
  chosen=s.hero;stage=s.stage;peril=s.peril
  p=buildHero(chosen)
  runTuneReset()
- const top=rankIndex()
- for(let k=0;k<=top;k++){statApply(p,rankTable[k]?.mods,'rank:'+(k+1));rankTable[k]?.run?.()}
- run={jade:s.jade-(s.won?40:0),elites:s.elites,events:s.events,elder:rankIndex()>=6,
+ // The ranks' 'prestart' as the port has it (account_ref.cjs: the chart's run stats raise the tunes); Sect Elder's
+ // +10% Jade is the chart's runJade there, so a run's elder is always false.
+ __portPrestart()
+ run={jade:s.jade-(s.won?40:0),elites:s.elites,events:s.events,elder:false,
   loot:{items:[],shards:heroes.map(()=>0),pages:{},stones:s.stones},bossAt:600}
  kills=s.kills;time=s.time
  __emit('prestart','vows')
@@ -372,6 +373,10 @@ exports.prepare = dir => {
         a.fame += 1.25e6; a.refund = 750
         // Masters that fell once, so the Vows wake in those trials.
         a.peril = [0, 1, 2, 3, 4, 5].map(i => Math.max(a.peril[i] || 0, i < 4 ? 1 : 0))
+        // The chart's points that were the ranks' bonuses (account_ref.cjs portRanks): the run tunes, the Ascent's
+        // purse kept after a fall, the ward and the Bell, so that runs bank them as the JavaScript game would.
+        a.tree = [...new Set([...a.tree, 'rank_elder', 'rank_jade', 'rank_crown', 'rank_tutor', 'rank_banner',
+          'rank_loot', 'rank_fall', 'rank_rest', 'rank_revive', 'rank_ward', 'rank_bell', 'rank_sig'])]
       }
       text = JSON.stringify(a)
     }

@@ -7,7 +7,7 @@
 //   node tools/chart/make_chart.cjs --check   writes nothing; fails when the file differs from what this makes
 //
 // The rules (the owner, 20 December 2026: about three times as many points, each weaker, the whole chart about as
-// strong as before and three to four times as dear):
+// strong as before and three to four times as dear; the points that were rank bonuses come on top of both):
 //   - Every old point that gives stats that can be split becomes a run of smaller points: a minor point three, a
 //     major point four. Their stats add up to exactly the old point's: whole numbers for health, move speed and
 //     pickup range, tenths for the rest.
@@ -19,6 +19,11 @@
 //     links to the points of the ring inside it that lie within three quarters of a step of its angle (at least the
 //     nearest one), so every point is reachable from the root. Neighbouring branches meet on rings 3 and 6.
 //   - A point's price rises with its ring; a rare point costs twice its ring's price.
+//   - The Renown ranks' stat bonuses are rare points too (the owner, 20 December 2026: ranks give unlocks, their
+//     stat bonuses move into the chart, onto major points of the branches): RANK_POINTS below, one point per rank
+//     bonus, whole, in the branch whose theme fits, placed as deep as an old point of the price in `at`. Rank 26's
+//     "+15 health and +3% damage" and its dash, which changed the built hero after the stars' multiplier, are chart
+//     health, damage and Wind Step stats here, added before it like every chart stat.
 const fs = require('fs'), path = require('path')
 const ROOT = path.resolve(__dirname, '..', '..')
 const OLD = path.join(ROOT, 'godot', 'data', 'account', 'chart_v1.json')
@@ -26,7 +31,7 @@ const OUT = path.join(ROOT, 'godot', 'data', 'account', 'chart.json')
 const check = process.argv.includes('--check')
 
 const WHOLE = new Set(['count', 'pierce', 'weaponSlots', 'dashCharges', 'lives', 'passiveSlots', 'inscriptionSlots',
-  'startLevel', 'rerolls', 'banishes', 'ward', 'atk', 'enemyHp'])
+  'startLevel', 'rerolls', 'banishes', 'ward', 'atk', 'enemyHp', 'sigStart', 'bell', 'wardStart', 'ascLife'])
 // Split into whole numbers; every other splittable stat is split into tenths.
 const INTEGER = new Set(['hp', 'speed', 'pickup'])
 // The names of the rare points split off from a point that also gave splittable stats.
@@ -35,11 +40,33 @@ const WHOLE_NAMES = {
   sect_a3: 'Forbidden Index', sect_t5: 'Inner Gate',
 }
 const ROMAN = ['I', 'II', 'III', 'IV']
+// The ranks' stat bonuses as rare points (rank: the rank number that gave it). Branches: 0 Blade, 1 Wind, 2 Fortune,
+// 3 Sect, 4 Body, 5 Spirit. at: the old price whose depth the point takes. The stats the chart did not have are read
+// by the account code (account.json "ranks" "chart", tests/godot/ref/account_ref.cjs PORT_CHART).
+const RANK_POINTS = [
+  { rank: 6, branch: 0, at: 1500, id: 'rank_bell', name: 'Bell of the Monastery', stats: { weaponSlots: 1, bell: 1 } },
+  { rank: 27, branch: 1, at: 2500, id: 'rank_dash', name: 'Unhurried Step', stats: { dash: 8 } },
+  { rank: 10, branch: 2, at: 600, id: 'rank_reroll', name: 'Third Glance', stats: { rerolls: 1 } },
+  { rank: 13, branch: 2, at: 1500, id: 'rank_jade', name: 'Jade Tribute', stats: { runJade: 5 } },
+  { rank: 22, branch: 2, at: 2500, id: 'rank_banish', name: 'Sealed Fate', stats: { banishes: 1 } },
+  { rank: 24, branch: 2, at: 2500, id: 'rank_loot', name: 'Keen Plunder', stats: { runLoot: 8 } },
+  { rank: 30, branch: 2, at: 3700, id: 'rank_crown', name: 'Paragon’s Due', stats: { runJade: 10, runFame: 10, runHeroXp: 10 } },
+  { rank: 5, branch: 3, at: 600, id: 'rank_sig', name: 'Signature Drills', stats: { sigStart: 1 } },
+  { rank: 7, branch: 3, at: 1500, id: 'rank_elder', name: 'Elder’s Stipend', stats: { runJade: 10 } },
+  { rank: 18, branch: 3, at: 1500, id: 'rank_tutor', name: 'Sect Tutelage', stats: { runHeroXp: 10 } },
+  { rank: 19, branch: 3, at: 2500, id: 'rank_start', name: 'Head Disciple', stats: { startLevel: 1 } },
+  { rank: 20, branch: 3, at: 2500, id: 'rank_banner', name: 'Sect Banner', stats: { runFame: 5 } },
+  { rank: 15, branch: 4, at: 1500, id: 'rank_ward', name: 'Standing Ward', stats: { wardStart: 1 } },
+  { rank: 26, branch: 4, at: 3700, id: 'rank_vessel', name: 'Tempered Vessel', stats: { hp: 15, dmg: 3 } },
+  { rank: 12, branch: 5, at: 1500, id: 'rank_rest', name: 'Restful Summit', stats: { restHeal: 15 } },
+  { rank: 25, branch: 5, at: 2500, id: 'rank_fall', name: 'Sure Footing', stats: { fallKeep: 10 } },
+  { rank: 28, branch: 5, at: 3700, id: 'rank_revive', name: 'Peak Revival', stats: { ascLife: 1 } },
+]
 // Layout, in chart units: the root's place, the first ring's radius, the step between rings.
 const CX = 600, CY = 600, R0 = 80, DR = 52
 // Prices: ring i costs PRICE_A * PRICE_G^i (two significant figures), a rare point RARE_MUL times that, a keystone
 // KEY_MUL times its old price.
-const PRICE_A = 30, PRICE_G = 1.8, RARE_MUL = 2, KEY_MUL = 3.5
+const PRICE_A = 27, PRICE_G = 1.8, RARE_MUL = 2, KEY_MUL = 3.5
 
 const nice = x => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(x)) - 1)); return Math.round(x / p) * p }
 
@@ -67,6 +94,14 @@ const PHRASE = {
   rerolls: () => '+1 reroll of your art choices each run',
   banishes: () => '+1 banish each run: strike an art from your choices for good',
   startLevel: () => 'Begin every run with 1 more free level-up',
+  weaponSlots: () => '+1 weapon slot', bell: () => 'every run begins with the Jade Bell',
+  sigStart: () => 'your signature art starts one level higher',
+  wardStart: () => 'every run starts under a qi ward, even without a ward of your own',
+  runJade: v => `+${v}% Jade from every run`, runFame: v => `+${v}% Renown from every run`,
+  runHeroXp: v => `+${v}% hero experience from every run`, runLoot: v => `+${v}% loot chance`,
+  restHeal: v => `Ascent rests heal ${v}% more of your health`,
+  fallKeep: v => `a fall in the Ascent keeps ${v}% more of the purse`,
+  ascLife: () => 'the first Ascent rest of a run grants a revive',
 }
 function describe(stats) {
   const parts = Object.entries(stats).map(([k, v]) => {
@@ -109,6 +144,10 @@ function make() {
         items.push({ key: Math.max(o.cost * 4, 600), order: order * 10 + 9, node: { id: keep ? o.id : o.id + '_w', branch: b,
           kind: 'major', name: keep ? o.name : WHOLE_NAMES[o.id], desc: keep ? o.desc : describe(whole), stats: whole, rare: true, links: [] } })
       }
+    })
+    RANK_POINTS.filter(r => r.branch === b).forEach((r, j) => {
+      items.push({ key: r.at, order: 1000 + j, node: { id: r.id, branch: b, kind: 'major', name: r.name,
+        desc: describe(r.stats), stats: Object.assign({}, r.stats), rare: true, links: [] } })
     })
     items.sort((p, q) => p.key - q.key || p.order - q.order)
     const key = olds.find(n => n.kind === 'keystone')
@@ -179,5 +218,5 @@ if (check) {
   console.log('points', chart.nodes.length, JSON.stringify(kinds), '(old', old.nodes.length + ')')
   console.log('cost', cost(chart.nodes), '(old', cost(old.nodes) + ')')
   const a = totals(old.nodes), b = totals(chart.nodes)
-  for (const k of Object.keys(a)) console.log(' ', k.padEnd(18), String(a[k]).padStart(6), '->', String(b[k]).padStart(6), WHOLE.has(k) ? 'whole' : '')
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) console.log(' ', k.padEnd(18), String(a[k]).padStart(6), '->', String(b[k]).padStart(6), WHOLE.has(k) ? 'whole' : '')
 }

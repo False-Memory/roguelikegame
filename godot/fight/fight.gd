@@ -123,7 +123,7 @@ var _enemy_hp: float = 1.0
 
 ## world_mods change the fight's own rules (see world) before anything reads them, as a vow or the Ascent would.
 ## hero_i and stars: which hero, and the account's stars for them (the signature weapon and the hero-only arts).
-## start_with: arts the account gives at the start (buildHero's startWith: the Jade Bell from rank 5).
+## start_with: arts the account gives at the start (buildHero's startWith: the Jade Bell of the chart's Bell of the Monastery).
 func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [], world_mods: Array = [],
 		hero_i: int = 0, stars: int = 1, start_with: PackedStringArray = PackedStringArray()) -> void:
 	data = FightData.shared()
@@ -222,8 +222,8 @@ func set_vows(deg: Dictionary, pts: float) -> void:
 	vows = FightVows.new(self, deg, pts)
 
 
-## The Ascent for this fight, with the account's rank perks (ranks.js rankPerk): open (rank 8: the climb is offered
-## when the master falls), gifts at a rest, the rest's heal, a gift before floor 1, a revive once per climb. Called
+## The Ascent for this fight, with the account's rank perks (Ranks.perk: the ranks' unlocks and the chart's Ascent
+## points): open (the climb is offered when the master falls), gifts at a rest, the rest's heal, a gift before floor 1, a revive once per climb. Called
 ## once before the first step; a fight without it ends when the master falls.
 func ascent_rules(open: bool, gifts: float, rest_heal: float, start_gift: bool, life: bool) -> void:
 	asc = FightAscent.new(self)

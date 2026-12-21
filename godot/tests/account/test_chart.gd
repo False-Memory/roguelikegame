@@ -2,14 +2,33 @@ extends PortTest
 ## The port's Meridian Chart (data/account/chart.json, written by tools/chart/make_chart.cjs) and the save step 1->2
 ## that refunds the old one (SaveClean step 1, at the frozen prices of data/account/chart_v1.json).
 ## The data: every point is reachable from the root, the links go both ways, no id is used twice, no two points
-## stand on each other, and the whole chart gives what the whole old chart gave (each splittable stat within 15%,
-## each whole stat exactly). The step: an old save with points gets their Jade back and an empty chart, a save
+## stand on each other, and the whole chart gives what the whole old chart gave plus what the Renown ranks gave
+## before they became unlocks only (each splittable stat within 15%, each whole stat exactly), each rank bonus whole
+## on one rare point. The step: an old save with points gets their Jade back and an empty chart, a save
 ## without points changes only its version, and loading the result again refunds nothing more.
 
 const GEN: String = "res://tests/account/gen/chart-store/"
 ## Stats that cannot be split: their totals must stay exactly the old chart's.
 const WHOLE: Array[String] = ["count", "pierce", "weaponSlots", "dashCharges", "lives", "passiveSlots",
-	"inscriptionSlots", "startLevel", "rerolls", "banishes", "ward", "atk", "enemyHp"]
+	"inscriptionSlots", "startLevel", "rerolls", "banishes", "ward", "atk", "enemyHp", "sigStart", "bell", "wardStart",
+	"ascLife"]
+## The stat bonuses of the Renown ranks (ranks.js rankTable, buildHero and jadeReward in the JavaScript game), now on
+## the chart: rank 5's signature head start, rank 6's Jade Bell in a slot of its own, rank 7's +10% Jade (Sect
+## Elder), the rerolls, banishes and free level of ranks 10, 22 and 19, rank 15's ward, the run tunes of ranks 13, 18,
+## 20, 24 and 30 (Jade 5 + 10 + 10 with Sect Elder's, Renown 5 + 10, hero experience 10 + 10, loot 8), rank 26's
+## +15 health and +3% damage, rank 27's 8% faster Wind Step and the Ascent's rest heal (0.25 -> 0.40), purse kept
+## (0.5 -> 0.6) and revive of ranks 12, 25 and 28.
+const RANK_BONUS: Dictionary = {"sigStart": 1.0, "weaponSlots": 1.0, "bell": 1.0, "runJade": 25.0, "rerolls": 1.0,
+	"banishes": 1.0, "startLevel": 1.0, "wardStart": 1.0, "runFame": 15.0, "runHeroXp": 20.0, "runLoot": 8.0,
+	"hp": 15.0, "dmg": 3.0, "dash": 8.0, "restHeal": 15.0, "fallKeep": 10.0, "ascLife": 1.0}
+## Each rank bonus whole on one rare point (tools/chart/make_chart.cjs RANK_POINTS).
+const RANK_POINTS: Dictionary = {"rank_sig": {"sigStart": 1.0}, "rank_bell": {"weaponSlots": 1.0, "bell": 1.0},
+	"rank_elder": {"runJade": 10.0}, "rank_reroll": {"rerolls": 1.0}, "rank_rest": {"restHeal": 15.0},
+	"rank_jade": {"runJade": 5.0}, "rank_ward": {"wardStart": 1.0}, "rank_tutor": {"runHeroXp": 10.0},
+	"rank_start": {"startLevel": 1.0}, "rank_banner": {"runFame": 5.0}, "rank_banish": {"banishes": 1.0},
+	"rank_loot": {"runLoot": 8.0}, "rank_fall": {"fallKeep": 10.0}, "rank_vessel": {"hp": 15.0, "dmg": 3.0},
+	"rank_dash": {"dash": 8.0}, "rank_revive": {"ascLife": 1.0},
+	"rank_crown": {"runJade": 10.0, "runFame": 10.0, "runHeroXp": 10.0}}
 ## The least distance between two points, in chart units (the largest point is drawn 40 across).
 const MIN_GAP: float = 48.0
 
@@ -95,6 +114,8 @@ func test_b_no_two_points_share_an_id_or_a_place() -> void:
 func test_c_the_whole_chart_gives_what_the_old_one_gave() -> void:
 	var old: Dictionary = _old()
 	var was: Dictionary = _totals(old.get("nodes", []) as Array)
+	for k: Variant in RANK_BONUS:
+		was[k] = AccountNum.or0(was.get(k, null)) + AccountNum.f(RANK_BONUS[k])
 	var now: Dictionary = _totals(_c().chart_nodes.values())
 	var bad: PackedStringArray = PackedStringArray()
 	for k: Variant in was:
@@ -108,20 +129,31 @@ func test_c_the_whole_chart_gives_what_the_old_one_gave() -> void:
 	for k: Variant in now:
 		if not was.has(k):
 			bad.append("%s is new" % k)
-	eq(", ".join(bad), "", "each stat of the whole chart against the old chart")
+	eq(", ".join(bad), "", "each stat of the whole chart against the old chart and the ranks' bonuses")
+	eq(AccountNum.f(now["weaponSlots"]), 2.0, "the whole chart: 2 more weapon slots (5 in all)")
+	eq(AccountNum.f(now["passiveSlots"]), 1.0, "and 1 more passive slot (5 in all)")
+	for id: String in RANK_POINTS:
+		var n: Dictionary = _c().chart_nodes.get(id, {})
+		eq(str(n.get("kind", "")), "major", id + " is a rare point")
+		eq(JsJson.write(n.get("stats", {})), JsJson.write(RANK_POINTS[id]), id + " holds its rank bonus whole")
 	var cost: float = 0.0
+	var rank_cost: float = 0.0
 	var kinds: Dictionary = {}
 	for n: Dictionary in _c().chart_nodes.values():
+		if RANK_POINTS.has(n["id"]):
+			rank_cost += AccountContent.num(n, "cost")
+			continue
 		cost += AccountContent.num(n, "cost")
 		var kind: String = str(n.get("kind", ""))
 		kinds[kind] = AccountNum.or0(kinds.get(kind, null)) + 1.0
 	var old_cost: float = 0.0
 	for n: Dictionary in old.get("nodes", []):
 		old_cost += AccountContent.num(n, "cost")
-	print("INFO chart: %d points (%d minor, %d major, %d keystones, the root), the whole chart costs %s Jade (the old one %s for %d points)" % [
+	print("INFO chart: %d points (%d minor, %d major, %d keystones, %d rank bonuses, the root); the points of the old chart cost %s Jade (the old one %s for %d points), the rank bonuses %s more" % [
 		_c().chart_nodes.size(), int(AccountNum.or0(kinds.get("minor", null))), int(AccountNum.or0(kinds.get("major", null))), int(AccountNum.or0(kinds.get("keystone", null))),
-		JsNum.num_text(cost), JsNum.num_text(old_cost), (old.get("nodes", []) as Array).size()])
-	ok(cost >= old_cost * 3.0 and cost <= old_cost * 4.0, "the whole chart costs three to four times the old one")
+		RANK_POINTS.size(), JsNum.num_text(cost), JsNum.num_text(old_cost), (old.get("nodes", []) as Array).size(), JsNum.num_text(rank_cost)])
+	ok(cost >= old_cost * 3.0 and cost <= old_cost * 4.0, "the old chart's points cost three to four times the old chart")
+	check("chart_rank_cost", JsNum.num_text(rank_cost))
 	check("chart_points", str(_c().chart_nodes.size()))
 	check("chart_cost", JsNum.num_text(cost))
 	check("chart_minor", str(int(AccountNum.or0(kinds.get("minor", null)))))

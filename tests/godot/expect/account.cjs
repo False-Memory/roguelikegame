@@ -74,6 +74,11 @@ const ODD = {
       { id: 3, slot: 'boots', rarity: 4, tier: 12, plus: 4, affixes: [['dash', 2], ['speed', 1.15], ['luck', 0.71]], unique: 'swallow' },
       { id: 4, slot: 'pendant', rarity: 3, tier: 7, plus: 1, affixes: [['jade', 1.9], ['crit', 1.29], ['pickup', 0.88]] }],
     equip: { charm: 1, robe: 2, boots: 3, pendant: 4 }, peril: [3, 2, 1, 0, 0, 0] },
+  // The ranks' bonuses as chart points (account_ref.cjs portRanks): a low rank holding them, and the highest rank
+  // without them (its unlocks only).
+  'chart-rank-points': { v: 2, fame: 300, tree: ['rank_bell', 'rank_sig', 'rank_ward', 'rank_elder', 'rank_rest',
+    'rank_fall', 'rank_revive', 'rank_vessel', 'rank_dash', 'rank_crown'], heroes: [{ level: 12, stars: 2 }] },
+  'chart-rank-none': { v: 2, fame: 2000000, tree: [] },
 }
 
 function fixtureNames() {
@@ -98,7 +103,8 @@ function units(game) {
       tree:treeTotals(),
       spent:treeSpent(),
       states:treeNodes.map(n=>treeState(n.id)),
-      heroes:heroes.map((h,i)=>hero(i))})})()`))
+      heroes:heroes.map((h,i)=>hero(i)),
+      perks:Object.keys(rankDefaults).map(k=>[k,rankPerk(k)])})})()`))
 }
 
 // x in [-1, 1000] of the kinds the chart and the gear make (sums of two-decimal numbers), plus halves and odd ends
@@ -149,8 +155,11 @@ exports.expect = () => {
   // The port's chart and the frozen old one (godot/tests/account/test_chart.gd), counted here from the files.
   const data = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'godot', 'data', 'account', f), 'utf8')).nodes
   const chart = data('chart.json'), old = data('chart_v1.json')
-  const kind = k => String(chart.filter(n => n.kind === k).length)
-  Object.assign(out, { chart_points: String(chart.length), chart_cost: String(chart.reduce((s, n) => s + n.cost, 0)),
+  // The points that were the ranks' bonuses (ids rank_...) are counted apart: chart_cost is the old chart's points.
+  const ranked = n => n.id.startsWith('rank_'), own = chart.filter(n => !ranked(n))
+  const kind = k => String(own.filter(n => n.kind === k).length)
+  Object.assign(out, { chart_points: String(chart.length), chart_cost: String(own.reduce((s, n) => s + n.cost, 0)),
+    chart_rank_cost: String(chart.filter(ranked).reduce((s, n) => s + n.cost, 0)),
     chart_minor: kind('minor'), chart_major: kind('major'), chart_keystones: kind('keystone'),
     old_chart_points: String(old.length), old_chart_cost: String(old.reduce((s, n) => s + n.cost, 0)) })
   if (out.old_chart_cost !== '99390' || out.old_chart_points !== '79') throw new Error('account: chart_v1.json was changed; it is frozen')

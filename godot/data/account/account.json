@@ -401,122 +401,122 @@
   {
    "need": 2500,
    "name": "Master",
-   "reward": "Reedmist Ferry · the signature weapon starts one level higher"
+   "reward": "Reedmist Ferry · the Ascent opens"
   },
   {
    "need": 4500,
    "name": "Grandmaster",
-   "reward": "Frostbell Monastery · begin every run with a Jade Bell in a bonus weapon slot"
+   "reward": "Frostbell Monastery · Vows open · one set, 8 points"
   },
   {
    "need": 7000,
    "name": "Sect Elder",
-   "reward": "Jade Gate Frontier · +10% Jade from every run"
+   "reward": "Jade Gate Frontier · a second vow set · 12 points"
   },
   {
    "need": 10000,
    "name": "Summit Seeker",
-   "reward": "The Ascent opens"
+   "reward": "Four gifts at every Ascent rest"
   },
   {
    "need": 13500,
    "name": "Oathbound",
-   "reward": "Vows open · one set, 8 points"
+   "reward": "A third vow set · 16 points"
   },
   {
    "need": 17500,
    "name": "Cloud Strider",
-   "reward": "+1 reroll every run · once: 300 Spirit Stones"
+   "reward": "The Ascent begins with a gift · once: 300 Spirit Stones"
   },
   {
    "need": 22000,
    "name": "Peak Warden",
-   "reward": "A second vow set · 12 points"
+   "reward": "A fourth vow set · 20 points"
   },
   {
    "need": 27500,
    "name": "Mist Walker",
-   "reward": "Ascent rests heal 40% · once: 10 shards for every recruited hero"
+   "reward": "Once: 10 shards for every recruited hero"
   },
   {
    "need": 34000,
    "name": "Lantern Bearer",
-   "reward": "+5% Jade · once: 2,500 Jade"
+   "reward": "Once: 2,500 Jade"
   },
   {
    "need": 42000,
    "name": "Sword Sage",
-   "reward": "A third vow set · 16 points"
+   "reward": "A new title"
   },
   {
    "need": 52000,
    "name": "Jade Arbiter",
-   "reward": "Every run starts under a qi ward · once: an Epic item"
+   "reward": "Once: an Epic item"
   },
   {
    "need": 64000,
    "name": "Storm Caller",
-   "reward": "Four gifts at every Ascent rest"
+   "reward": "Vow limit 24 points"
   },
   {
    "need": 78000,
    "name": "Hall Master",
-   "reward": "A fourth vow set · 20 points"
+   "reward": "A new title"
   },
   {
    "need": 95000,
    "name": "Vermilion Envoy",
-   "reward": "+10% hero experience · once: 15 shards for every recruited hero"
+   "reward": "Once: 15 shards for every recruited hero"
   },
   {
    "need": 115000,
    "name": "Dragon Vein",
-   "reward": "One more free level-up at the start of every run"
+   "reward": "A new title"
   },
   {
    "need": 140000,
    "name": "Heaven's Witness",
-   "reward": "Vow limit 24 points · +5% Renown"
+   "reward": "Vow limit 30 points"
   },
   {
    "need": 170000,
    "name": "Mountain Sovereign",
-   "reward": "The Ascent begins with a gift"
+   "reward": "A new title"
   },
   {
    "need": 205000,
    "name": "Starfall Hermit",
-   "reward": "+1 banish every run · once: 600 Spirit Stones"
+   "reward": "Once: 600 Spirit Stones"
   },
   {
    "need": 250000,
    "name": "Nine-Peak Elder",
-   "reward": "Vow limit 30 points"
+   "reward": "A new title"
   },
   {
    "need": 305000,
    "name": "Void Treader",
-   "reward": "+8% loot chance · once: a Legendary item"
+   "reward": "Once: a Legendary item"
   },
   {
    "need": 370000,
    "name": "Celestial Envoy",
-   "reward": "A fall in the Ascent keeps 60% of the purse"
+   "reward": "A new title"
   },
   {
    "need": 450000,
    "name": "Sky-Piercing Sage",
-   "reward": "+15 health and +3% damage at the start of every run"
+   "reward": "A new title"
   },
   {
    "need": 550000,
    "name": "Jade Gate Immortal",
-   "reward": "Wind Step recharges 8% faster · once: 5,000 Jade"
+   "reward": "Once: 5,000 Jade"
   },
   {
    "need": 675000,
    "name": "Lord of Ten Thousand Peaks",
-   "reward": "The first Ascent rest of a run grants a revive"
+   "reward": "A new title"
   },
   {
    "need": 825000,
@@ -526,7 +526,7 @@
   {
    "need": 1000000,
    "name": "Mistbound Immortal",
-   "reward": "+10% Jade, Renown and hero experience · gold title · Echoes begin"
+   "reward": "Gold title · Echoes begin"
   }
  ],
  "stages": [
@@ -674,6 +674,43 @@
   },
   "ward": {
    "name": "Qi ward"
+  },
+  "sigStart": {
+   "name": "Signature art level at the start",
+   "plural": "Signature art levels at the start"
+  },
+  "bell": {
+   "name": "Jade Bell at the start"
+  },
+  "wardStart": {
+   "name": "Qi ward at the start"
+  },
+  "runJade": {
+   "name": "Jade from every run",
+   "pct": true
+  },
+  "runFame": {
+   "name": "Renown from every run",
+   "pct": true
+  },
+  "runHeroXp": {
+   "name": "Hero experience from every run",
+   "pct": true
+  },
+  "runLoot": {
+   "name": "Loot chance",
+   "pct": true
+  },
+  "restHeal": {
+   "name": "Ascent rest healing",
+   "pct": true
+  },
+  "fallKeep": {
+   "name": "Purse kept after an Ascent fall",
+   "pct": true
+  },
+  "ascLife": {
+   "name": "Revive at the first Ascent rest"
   }
  },
  "slots": [
@@ -2756,36 +2793,49 @@
   },
   "table": [
    {
-    "k": 7,
+    "k": 4,
     "perk": {
      "ascent": true
     },
-    "mods": null,
-    "tune": null,
     "gifts": []
    },
    {
-    "k": 8,
+    "k": 5,
     "perk": {
      "vows": true,
      "vowSets": 1,
      "vowCap": 8
     },
-    "mods": null,
-    "tune": null,
+    "gifts": []
+   },
+   {
+    "k": 6,
+    "perk": {
+     "vowSets": 2,
+     "vowCap": 12
+    },
+    "gifts": []
+   },
+   {
+    "k": 7,
+    "perk": {
+     "gifts": 4
+    },
+    "gifts": []
+   },
+   {
+    "k": 8,
+    "perk": {
+     "vowSets": 3,
+     "vowCap": 16
+    },
     "gifts": []
    },
    {
     "k": 9,
-    "perk": null,
-    "mods": [
-     [
-      "rerolls",
-      "+",
-      1
-     ]
-    ],
-    "tune": null,
+    "perk": {
+     "startGift": true
+    },
     "gifts": [
      {
       "type": "stones",
@@ -2796,20 +2846,14 @@
    {
     "k": 10,
     "perk": {
-     "vowSets": 2,
-     "vowCap": 12
+     "vowSets": 4,
+     "vowCap": 20
     },
-    "mods": null,
-    "tune": null,
     "gifts": []
    },
    {
     "k": 11,
-    "perk": {
-     "restHeal": 0.4
-    },
-    "mods": null,
-    "tune": null,
+    "perk": null,
     "gifts": [
      {
       "type": "shards",
@@ -2820,10 +2864,6 @@
    {
     "k": 12,
     "perk": null,
-    "mods": null,
-    "tune": {
-     "jade": 1.05
-    },
     "gifts": [
      {
       "type": "jade",
@@ -2832,20 +2872,8 @@
     ]
    },
    {
-    "k": 13,
-    "perk": {
-     "vowSets": 3,
-     "vowCap": 16
-    },
-    "mods": null,
-    "tune": null,
-    "gifts": []
-   },
-   {
     "k": 14,
     "perk": null,
-    "mods": null,
-    "tune": null,
     "gifts": [
      {
       "type": "item",
@@ -2856,29 +2884,13 @@
    {
     "k": 15,
     "perk": {
-     "gifts": 4
+     "vowCap": 24
     },
-    "mods": null,
-    "tune": null,
-    "gifts": []
-   },
-   {
-    "k": 16,
-    "perk": {
-     "vowSets": 4,
-     "vowCap": 20
-    },
-    "mods": null,
-    "tune": null,
     "gifts": []
    },
    {
     "k": 17,
     "perk": null,
-    "mods": null,
-    "tune": {
-     "heroXp": 1.1
-    },
     "gifts": [
      {
       "type": "shards",
@@ -2887,49 +2899,15 @@
     ]
    },
    {
-    "k": 18,
-    "perk": null,
-    "mods": [
-     [
-      "startLevel",
-      "+",
-      1
-     ]
-    ],
-    "tune": null,
-    "gifts": []
-   },
-   {
     "k": 19,
     "perk": {
-     "vowCap": 24
+     "vowCap": 30
     },
-    "mods": null,
-    "tune": {
-     "fame": 1.05
-    },
-    "gifts": []
-   },
-   {
-    "k": 20,
-    "perk": {
-     "startGift": true
-    },
-    "mods": null,
-    "tune": null,
     "gifts": []
    },
    {
     "k": 21,
     "perk": null,
-    "mods": [
-     [
-      "banishes",
-      "+",
-      1
-     ]
-    ],
-    "tune": null,
     "gifts": [
      {
       "type": "stones",
@@ -2938,21 +2916,8 @@
     ]
    },
    {
-    "k": 22,
-    "perk": {
-     "vowCap": 30
-    },
-    "mods": null,
-    "tune": null,
-    "gifts": []
-   },
-   {
     "k": 23,
     "perk": null,
-    "mods": null,
-    "tune": {
-     "loot": 1.08
-    },
     "gifts": [
      {
       "type": "item",
@@ -2961,53 +2926,8 @@
     ]
    },
    {
-    "k": 24,
-    "perk": {
-     "fallKeep": 0.6
-    },
-    "mods": null,
-    "tune": null,
-    "gifts": []
-   },
-   {
-    "k": 25,
-    "perk": null,
-    "mods": [
-     [
-      "max",
-      "+",
-      15
-     ],
-     [
-      "hp",
-      "copy",
-      "max"
-     ],
-     [
-      "dmgMul",
-      "*",
-      1.03
-     ]
-    ],
-    "tune": null,
-    "gifts": []
-   },
-   {
     "k": 26,
     "perk": null,
-    "mods": [
-     [
-      "dashCd",
-      "*",
-      0.92
-     ],
-     [
-      "dashCd",
-      "max",
-      0.4
-     ]
-    ],
-    "tune": null,
     "gifts": [
      {
       "type": "jade",
@@ -3016,19 +2936,8 @@
     ]
    },
    {
-    "k": 27,
-    "perk": {
-     "ascLife": true
-    },
-    "mods": null,
-    "tune": null,
-    "gifts": []
-   },
-   {
     "k": 28,
     "perk": null,
-    "mods": null,
-    "tune": null,
     "gifts": [
      {
       "type": "shards",
@@ -3039,20 +2948,8 @@
       "n": 4
      }
     ]
-   },
-   {
-    "k": 29,
-    "perk": null,
-    "mods": null,
-    "tune": {
-     "jade": 1.1,
-     "fame": 1.1,
-     "heroXp": 1.1
-    },
-    "gifts": []
    }
   ],
-  "ward_at": 14,
   "first_paid": 6,
   "echo_at": 1000000,
   "echo_step": 100000,
@@ -3060,6 +2957,22 @@
    "jade": 1500,
    "stones": 150,
    "shards": 5
+  },
+  "chart": {
+   "perks": [
+    "restHeal",
+    "fallKeep",
+    "ascLife"
+   ],
+   "tunes": {
+    "runJade": "jade",
+    "runFame": "fame",
+    "runHeroXp": "heroXp",
+    "runLoot": "loot"
+   },
+   "ward": "wardStart",
+   "sig": "sigStart",
+   "bell": "bell"
   }
  },
  "rules": {
@@ -3138,12 +3051,10 @@
    "pickup_base": 100,
    "jade_cap": 0.6,
    "weapon_slots": 3,
-   "bell_rank": 5,
    "passive_slots": 4,
    "inscription_slots": 2,
    "enemy_hp_min": 0.25,
    "sig_start": 1,
-   "sig_rank": 4,
    "sig_stars": 2,
    "start_with": [
     "bell"
@@ -3236,8 +3147,6 @@
    "jade_stage": 0.25,
    "jade_peril": 0.15,
    "toad": 1.4,
-   "elder": 1.1,
-   "elder_rank": 6,
    "xp_time": 1.2,
    "xp_kill": 0.3,
    "xp_win": 150,
@@ -3256,10 +3165,10 @@
    "bonus_cap": 30,
    "set_rank": [
     0,
+    6,
+    7,
     9,
-    11,
-    14,
-    17
+    11
    ],
    "tune": {
     "iron": [

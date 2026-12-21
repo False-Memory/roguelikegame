@@ -60,8 +60,9 @@ var manual_ids: PackedStringArray = PackedStringArray()
 ## Per hero: its arts and unions in artArsenal's order, each {id, unlock (null or {level?, stars?}), hero (null for
 ## none), union, awakeners: [{id, unlock, hero}]}.
 var arsenal: Array = []
-## The Renown ranks (ranks.js): {defaults, table: [{k, perk, mods, tune, gifts}], ward_at, first_paid, echo_at,
-## echo_step, echo_pay}.
+## The Renown ranks (ranks.js as the port has them: unlocks and gifts only): {defaults, table: [{k, perk, gifts}],
+## first_paid, echo_at, echo_step, echo_pay, chart: the chart's stats that do what the ranks' bonuses did ({perks,
+## tunes, ward, sig, bell}: Ranks, HeroBuild)}.
 var ranks: Dictionary = {}
 ## Rank index -> its table entry.
 var rank_by_k: Dictionary = {}
@@ -144,6 +145,9 @@ func _load(path: String) -> void:
 	ranks = d.get("ranks", {})
 	for r: Dictionary in ranks.get("table", []):
 		rank_by_k[int(num(r, "k"))] = r
+	if not ranks.get("chart", null) is Dictionary:
+		errors.append(path + ": ranks.chart is missing")
+		ranks["chart"] = {"perks": [], "tunes": {}, "ward": "", "sig": "", "bell": ""}
 	if heroes.is_empty() or realms.is_empty() or tier_mul.is_empty() or rank_by_k.is_empty() \
 			or manual_ids.is_empty() or arsenal.is_empty() or rolls.is_empty() or bank.is_empty() \
 			or vow_rules.is_empty() or ascent_rules.is_empty():

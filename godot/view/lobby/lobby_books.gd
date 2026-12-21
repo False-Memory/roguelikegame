@@ -417,7 +417,7 @@ static func _ascent_records(l: Lobby, parent: VBoxContainer) -> void:
 	var climbs: float = AccountNum.or0(r.get("climbs", null))
 	var col: VBoxContainer = l.panel(parent, "Ascent")
 	if not AccountNum.truthy(Ranks.perk(acc, "ascent")) and climbs == 0.0:
-		l.para(col, "Opens at the rank Summit Seeker (10,000 Renown).", 14, Lobby.DIM)
+		l.para(col, "Opens at %s." % LobbyVows.ascent_rank(), 14, Lobby.DIM)
 		return
 	l.label(col, "%s climb%s · %s floors cleared" % [LobbyText.num(climbs), "" if climbs == 1.0 else "s",
 			LobbyText.num(AccountNum.or0(r.get("floors", null)))], 14)
