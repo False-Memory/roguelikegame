@@ -682,7 +682,7 @@ function artStepZone(z,dt){
   if(!artCooled(e,z.look,z.every*.9))return
   artDeal(e,z.dmg,z.src,artDotOpts)
   if(z.burn&&e.hp>0)artIgnite(e,z.burn,2,z.src,z.spread)
-  if(z.slow&&e.hp>0)e.slow=Math.max(e.slow||0,z.slow)
+  if(z.slow&&e.hp>0)foeAfflict(e,'slow',z.slow)
  })
  if(z.onTick)z.onTick(z)
 }
@@ -756,9 +756,9 @@ function artInscribe(e,base){
  const ins=p.inscriptions,fx=e.fx,alive=e.hp>0
  if(ins.flame&&alive)artIgnite(e,base*[0,.3,.45,.6][ins.flame],ins.flame>=3?3:2,'flame')
  if(ins.frost&&alive&&artAfflict(e)){
-  e.slow=Math.max(e.slow||0,1+.5*ins.frost);fx.chillT=Math.max(fx.chillT||0,1+.5*ins.frost)
+  foeAfflict(e,'slow',1+.5*ins.frost);fx.chillT=Math.max(fx.chillT||0,1+.5*ins.frost)
   if(!e.boss&&!(fx.thaw>time)&&Math.random()<[0,.04,.07,.1][ins.frost]){
-   e.stun=Math.max(e.stun||0,1);fx.iceT=1;fx.thaw=time+3;artVuln(e)
+   foeAfflict(e,'stun',1);fx.iceT=1;fx.thaw=time+3;artVuln(e)
   }
  }
  if(ins.venom&&alive&&artAfflict(e)){
@@ -1049,7 +1049,7 @@ const artKits={
   const turn=Math.random()*artTau
   for(let k=0;k<5;k++){
    const a=turn+k*artTau/5,px=x+Math.cos(a)*R*.95,py=y+Math.sin(a)*R*.95
-   artBlast(px,py,55*p.area,dmg*.7,'quake',e=>{e.stun=Math.max(e.stun||0,stun)})
+   artBlast(px,py,55*p.area,dmg*.7,'quake',e=>{foeAfflict(e,'stun',stun)})
    artVfx({look:'peak',x:px,y:py,r:55*p.area,life:.7})
   }
   artLater(.35,()=>artStomp(x,y,R*1.35,dmg*.45,stun*.5,80,'quake','after'))
@@ -1130,7 +1130,7 @@ const artKits={
   if(awake&&artDue(w,dt)&&heads.some(h=>artAny(h.x,h.y,90*p.area))){
    w.t=3/p.haste
    for(const h of heads){
-    artBlast(h.x,h.y,90*p.area,dmg*1.3,'hammer',e=>{e.stun=Math.max(e.stun||0,.4)})
+    artBlast(h.x,h.y,90*p.area,dmg*1.3,'hammer',e=>{foeAfflict(e,'stun',.4)})
     artVfx({look:'meteor',x:h.x,y:h.y,r:90*p.area,life:.45})
    }
   }
@@ -1140,7 +1140,7 @@ const artKits={
 // Shared weapon behaviours
 function artPetalHit(s,e){
  // Mei Lan's Crimson Wind (three stars): petals slow the foes they cut.
- if(p.hero===1&&p.stars>=3)e.slow=Math.max(e.slow||0,1.5)
+ if(p.hero===1&&p.stars>=3)foeAfflict(e,'slow',1.5)
  if(!s.back||s.bursts<=0)return
  s.bursts--
  const r=76*p.area
@@ -1168,7 +1168,7 @@ function artQinRing(x,y,R,dmg){
  artEach(x,y,R,(e,d)=>{
   if(d<inner||!artCooled(e,'qinRing',.5))return
   artDeal(e,dmg,'guqin')
-  if(e.hp>0)e.slow=Math.max(e.slow||0,1.5)
+  if(e.hp>0)foeAfflict(e,'slow',1.5)
  })
 }
 // Judge's Brush: one ink dot of the stroke. The first strike comes after the fuse (tick); Thunder Hand
@@ -1202,7 +1202,7 @@ function artInkFlick(from,target,n,dmg,awake){
 // Ink drops slow the foes they strike; awakened, they also set them alight.
 function artInkHit(s,e){
  if(!(e.hp>0))return
- e.slow=Math.max(e.slow||0,.8)
+ foeAfflict(e,'slow',.8)
  if(s.burn)artIgnite(e,artBase('brush')*.5,2,'brush')
 }
 // Final Stroke (Lu Mo, three stars): Wind Step lays a heavy stroke along its path.
@@ -1224,7 +1224,7 @@ function artRingRoar(w,reach,dmg){
  artVfx({look:'roar',x:p.x,y:p.y,r:R,life:.45,follow:true})
 }
 function artRoarHit(e){
- e.stun=Math.max(e.stun||0,.6)
+ foeAfflict(e,'stun',.6)
  if(artFlag('ringRoar'))knock(e,p.x,p.y,40)
 }
 // Wind Step cuts every foe along its path (once per dash) and lights a ring if any was cut.
@@ -1239,7 +1239,7 @@ function artRingDash(){
 }
 function artSweep(reach,dmg,stun,push,look){
  const n=artBlast(p.x,p.y,reach,dmg,'staff',e=>{
-  if(stun)e.stun=Math.max(e.stun||0,.8)
+  if(stun)foeAfflict(e,'stun',.8)
   if(push)knock(e,p.x,p.y,push)
  })
  artVfx({look,x:p.x,y:p.y,r:reach,life:look==='wheel'?.4:.28,follow:true,spin:Math.random()*artTau,stun})
@@ -1325,7 +1325,7 @@ function artLash(ang,reach,half,dmg,aurora){
  artVfx({look:aurora?'aurora':'ribbon',x:p.x,y:p.y,a:ang,half,r:reach,spin,life:.32,follow:true})
 }
 function artStomp(x,y,r,dmg,stun,push,src,look){
- artBlast(x,y,r,dmg,src,e=>{e.stun=Math.max(e.stun||0,stun);knock(e,x,y,push)})
+ artBlast(x,y,r,dmg,src,e=>{foeAfflict(e,'stun',stun);knock(e,x,y,push)})
  artVfx({look,x,y,r,life:look==='after'?.4:.6,seed:Math.random()*artTau})
 }
 // Jade Bell's awakened pulse pulls loose qi toward you (game.js moves drops flagged `pull`).
@@ -1462,7 +1462,7 @@ const artUnions={
   artLater(.3,()=>swing(D*1.35,ang+Math.PI))
   artLater(.5,()=>{
    const sx=p.x-Math.cos(ang)*len,sy=p.y-Math.sin(ang)*len
-   artEachInLine(sx,sy,ang,len*2,64,e=>{artDeal(e,D*6.3,'halberd');if(e.hp>0)e.stun=Math.max(e.stun||0,.35)})
+   artEachInLine(sx,sy,ang,len*2,64,e=>{artDeal(e,D*6.3,'halberd');if(e.hp>0)foeAfflict(e,'stun',.35)})
    artVfx({look:'split',x:sx,y:sy,a:ang,r:len*2,life:.45})
   })
  },
@@ -1536,7 +1536,7 @@ const artUnions={
   const x=target.x,y=target.y,r=130*p.area
   artVfx({look:'pillarFall',x,y,r,life:.25})
   artLater(.25,()=>{
-   const n=artBlast(x,y,r,D*9,'pillar',e=>{e.stun=Math.max(e.stun||0,.9);knock(e,x,y,200)})
+   const n=artBlast(x,y,r,D*9,'pillar',e=>{foeAfflict(e,'stun',.9);knock(e,x,y,200)})
    artVfx({look:'pillar',x,y,r,life:.6})
    artZone({x,y,r:r*.8,life:2,every:.5,dmg:D*.8,src:'pillar',look:'scorch'})
    if(n&&artFlag('staffHeal'))heal(2)
@@ -1610,7 +1610,7 @@ function artMyriadSteer(s,dt){
  artReturning(s)
 }
 function artFeatherHit(s,e){
- if(p.hero===1&&p.stars>=3)e.slow=Math.max(e.slow||0,1.5)
+ if(p.hero===1&&p.stars>=3)foeAfflict(e,'slow',1.5)
  if(!s.back||s.bursts<=0)return
  s.bursts--
  const r=80*p.area

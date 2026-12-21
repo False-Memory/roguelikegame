@@ -617,7 +617,7 @@ function sndListen(){
   sndG.kills++;sndG.killX=e.x
  })
  on('elite',e=>sndQ('elite',e.x,1))
- on('boss',b=>{sndQ('bossin',NaN,1);sndDuck('music',.35,2.5,1.5);sndDuck('amb',.4,3,2)})
+ on('boss',b=>{sndQ('bossin',NaN,1);sndDuck('amb',.4,3,2)})
  on('bossdown',()=>{sndQ('bossdown',NaN,1);sndDuck('music',.3,2.5,2)})
  on('hurt',()=>sndQ('hurt',NaN,1))
  on('ward',()=>sndQ('ward',NaN,1))

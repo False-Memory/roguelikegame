@@ -218,8 +218,8 @@ function adCollectThreats(){
    if(edgeD<adClosestFoe)adClosestFoe=edgeD
   }
 
-  const pace=e.stun>0?0:(e.slow>0?0.65:1)*(e.boss?1:frenzy)
-  const tStart=e.stun>0?e.stun:0
+  const pace=foeHas(e,'stun')?0:(foeHas(e,'slow')?0.65:1)*(e.boss?1:frenzy)
+  const tStart=foeHas(e,'stun')?e.stun:0
   if(tStart>AD_HORIZON)continue
 
   const touch=e.duel?.phase==='dash'?26:e.dmg

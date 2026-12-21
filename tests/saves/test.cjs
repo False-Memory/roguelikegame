@@ -165,6 +165,8 @@ const helpers=()=>{
  await Promise.all([pg.waitForNavigation(),pg.click('#hallDialog footer .btn.primary')])
  await pg.waitForFunction(()=>!!document.querySelector('#begin'))
  ok('critical case: loading the file brings the progress back',await pg.evaluate(t=>account.totals.runs===JSON.parse(t).data[saveKey].totals.runs&&account.jade===1234,richFile))
+ // the "Progress loaded" notice opens at the first lobby, which can come after this point when the 3D view loads slowly
+ ok('the load notice shows',await pg.waitForSelector('#hallDialog[open]',{timeout:5000}).then(()=>pg.evaluate(()=>/Progress loaded/.test($('#hallDialog').textContent))).catch(()=>false))
  // reconnect on a later visit: never an unprompted permission request
  await pg.evaluate(helpers)
  L=await pg.evaluate(async t=>{hallCloseDialog();const h=mkHandle(t,'prompt');window.TH=h;savStore.get=async()=>h;await savLinkBoot();hallOpen('court');

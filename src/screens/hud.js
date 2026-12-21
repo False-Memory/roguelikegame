@@ -26,8 +26,17 @@ function hudExtCall(fn,arg){
  }
 }
 
-// Auto-select preference for maxed-out level-ups (own-dealt hands where only boons remain).
+// Gameplay preferences stored in localStorage under mistbound.prefs.v1.
 const hudPrefKey='mistbound.prefs.v1'
+function hudPrefRead(){
+ try{
+  const o=JSON.parse(localStorage.getItem(hudPrefKey)||'{}')
+  return o&&typeof o==='object'&&!Array.isArray(o)?o:{}
+ }catch{return {}}
+}
+function hudPrefWrite(patch){
+ try{localStorage.setItem(hudPrefKey,JSON.stringify({...hudPrefRead(),...patch}))}catch{}
+}
 const hudAutoBoons=[
  ['ginseng','Ginseng','Ginseng Root','参','#ff9a8a','+30 health'],
  ['pouch','Jade','Jade Pouch','玉','#86dfbd','+5 ◆'],
@@ -35,12 +44,12 @@ const hudAutoBoons=[
 ]
 const hudAutoMeta=Object.fromEntries(hudAutoBoons.map(([id,short,name,glyph,color,gain])=>[id,{id,short,name,glyph,color,gain}]))
 const hudAuto=(()=>{
- let boon=''
- try{
-  const o=JSON.parse(localStorage.getItem(hudPrefKey)||'{}')
-  if(typeof o?.autoBoon==='string'&&hudAutoMeta[o.autoBoon])boon=o.autoBoon
- }catch{}
- return {boon}
+ const o=hudPrefRead()
+ return {boon:typeof o.autoBoon==='string'&&hudAutoMeta[o.autoBoon]?o.autoBoon:''}
+})()
+const hudPrefs=(()=>{
+ const o=hudPrefRead()
+ return {pauseOnUnfocus:typeof o.pauseOnUnfocus==='boolean'?o.pauseOnUnfocus:true}
 })()
 const hudAllBoons=choices=>Array.isArray(choices)&&choices.length>0&&
  choices.every(ch=>ch&&ch.kind==='boon')&&choices.some(ch=>!!hudAutoMeta[ch.id])
@@ -48,14 +57,16 @@ function hudSetAutoBoon(id){
  const next=hudAutoMeta[id]?id:''
  if(hudAuto.boon===next)return
  hudAuto.boon=next
- try{
-  let o={};try{o=JSON.parse(localStorage.getItem(hudPrefKey)||'{}')||{}}catch{}
-  if(!o||typeof o!=='object'||Array.isArray(o))o={}
-  o.autoBoon=next
-  localStorage.setItem(hudPrefKey,JSON.stringify(o))
- }catch{}
+ hudPrefWrite({autoBoon:next})
  if(hudUi.live){hudUi.chipN=0;hudChips()}
  if(hudUi.mode==='pause')hudPauseAutoSync()
+}
+function hudSetPauseOnUnfocus(on){
+ const next=!!on
+ if(hudPrefs.pauseOnUnfocus===next)return
+ hudPrefs.pauseOnUnfocus=next
+ hudPrefWrite({pauseOnUnfocus:next})
+ hudSetRefresh()
 }
 hudExt.chips.push(()=>{
  const m=hudAutoMeta[hudAuto.boon]
@@ -64,11 +75,17 @@ hudExt.chips.push(()=>{
   '" title="Auto-selecting '+m.name+' on maxed level-ups · click to turn off"><b>'+m.glyph+'</b>Auto · '+m.short+
   '<span class="hud-auto-x" aria-hidden="true">×</span></button>'
 })
-hudExt.settings.push({
- id:'autoBoon',group:'Gameplay',label:'Maxed level-up',kind:'choice',
- options:[['','Ask'],...hudAutoBoons.map(([id,short])=>[id,short])],
- get:()=>hudAuto.boon,set:v=>hudSetAutoBoon(v)
-})
+hudExt.settings.push(
+ {
+  id:'autoBoon',group:'Gameplay',label:'Maxed level-up',kind:'choice',
+  options:[['','Ask'],...hudAutoBoons.map(([id,short])=>[id,short])],
+  get:()=>hudAuto.boon,set:v=>hudSetAutoBoon(v)
+ },
+ {
+  id:'pauseOnUnfocus',group:'Gameplay',label:'Pause on unfocus',kind:'toggle',
+  get:()=>hudPrefs.pauseOnUnfocus,set:on=>hudSetPauseOnUnfocus(on)
+ }
+)
 
 hudRoot.innerHTML=`
 <div class="hud-top">

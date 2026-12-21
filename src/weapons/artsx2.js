@@ -35,7 +35,7 @@ function ax2Dash(){ax2S.dashT=time}
 const ax2K={x:0,y:0,f:0,stun:0}          // blast push: knock away from (x,y) by f, then stun
 function ax2Push(e){
  knock(e,ax2K.x,ax2K.y,ax2K.f)
- if(ax2K.stun)e.stun=Math.max(e.stun||0,ax2K.stun)
+ if(ax2K.stun)foeAfflict(e,'stun',ax2K.stun)
 }
 function ax2Blast(x,y,r,dmg,src,push,stun,opts){
  ax2K.x=x;ax2K.y=y;ax2K.f=push;ax2K.stun=stun
@@ -44,7 +44,7 @@ function ax2Blast(x,y,r,dmg,src,push,stun,opts){
 const ax2D={dmg:0,src:'',slow:0}            // dome tick: DoT damage and slow
 function ax2DomeHit(e){
  artDeal(e,ax2D.dmg,ax2D.src,artDotOpts)
- if(e.hp>0)e.slow=Math.max(e.slow||0,ax2D.slow)
+ if(e.hp>0)foeAfflict(e,'slow',ax2D.slow)
 }
 function ax2Dome(x,y,R,dmg,src,slow){
  ax2D.dmg=dmg;ax2D.src=src;ax2D.slow=slow
@@ -75,7 +75,7 @@ function ax2QinRing(x,y,R,dmg,src){
  artEach(x,y,R,(e,d)=>{
   if(d<inner||!artCooled(e,'qinRing',.5))return
   artDeal(e,dmg,src)
-  if(e.hp>0)e.slow=Math.max(e.slow||0,1.5)
+  if(e.hp>0)foeAfflict(e,'slow',1.5)
  })
 }
 function ax2StillWater(dt){
