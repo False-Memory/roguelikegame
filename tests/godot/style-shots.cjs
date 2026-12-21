@@ -136,7 +136,8 @@ async function main() {
     console.log((m2 && +m2[1] <= +m2[2] ? 'PASS' : 'FAIL') + ' the Courtyard with every vow sworn at 1280x720: ' +
       (m2 ? m2[1] + ' px of page in ' + m2[2] + ' px' : 'no WEBSCROLL line'))
     // The Meridian Chart's first prestige layer under way: every Blade point owned on the base chart, layer 1 done,
-    // three points of layer 2 open. Shows the layer selector and a layer drawn alone; it still fits.
+    // three points of layer 2 open. Shows the base chart's tab (its list of layers), the Prestige tab (Blade's layer
+    // drawn alone) and a sealed branch on it; both tabs still fit.
     const chart = JSON.parse(fs.readFileSync(path.join(REPO, 'godot', 'data', 'account', 'chart.json'), 'utf8'))
     const pre = JSON.parse(save)
     pre.tree = chart.nodes.filter(n => n.branch === 0).map(n => n.id)
@@ -158,14 +159,20 @@ async function main() {
     await p3.focus('canvas')
     for (let i = 0; i < 3; i++) { await p3.keyboard.press('Escape'); await sleep(300) }
     const call3 = async c => { await p3.evaluate(x => window.swornProbe(x), c); await sleep(500) }
+    const fits3 = async what => {
+      await call3('scroll')
+      const sc3 = log3.filter(l => /^WEBSCROLL page=tree /.test(l)).pop() || ''
+      const m3 = /content=(\d+) view=(\d+)/.exec(sc3)
+      if (!m3 || +m3[1] > +m3[2]) failed++
+      console.log((m3 && +m3[1] <= +m3[2] ? 'PASS' : 'FAIL') + ' ' + what + ' at 1280x720: ' +
+        (m3 ? m3[1] + ' px of page in ' + m3[2] + ' px' : 'no WEBSCROLL line'))
+    }
     await call3('page:tree'); await p3.screenshot({ path: path.join(OUT, 'godot-page-tree-owned.png') })
-    await call3('press:▶'); await p3.screenshot({ path: path.join(OUT, 'godot-page-tree-prestige.png') })
-    await call3('scroll')
-    const sc3 = log3.filter(l => /^WEBSCROLL page=tree /.test(l)).pop() || ''
-    const m3 = /content=(\d+) view=(\d+)/.exec(sc3)
-    if (!m3 || +m3[1] > +m3[2]) failed++
-    console.log((m3 && +m3[1] <= +m3[2] ? 'PASS' : 'FAIL') + ' the Meridian Chart on a prestige layer at 1280x720: ' +
-      (m3 ? m3[1] + ' px of page in ' + m3[2] + ' px' : 'no WEBSCROLL line'))
+    await fits3('the Meridian Chart with a branch all owned')
+    await call3('press:Prestige'); await p3.screenshot({ path: path.join(OUT, 'godot-page-tree-prestige.png') })
+    await fits3('the Prestige tab')
+    await call3('press:福 Fortune'); await p3.screenshot({ path: path.join(OUT, 'godot-page-tree-prestige-sealed.png') })
+    await fits3('the Prestige tab on a sealed branch')
     await c3.close()
     console.log('STYLE SHOTS written to ' + OUT)
     if (failed) { console.log('STYLE SHOTS FAILED: ' + failed + ' check(s)'); process.exitCode = 1 }

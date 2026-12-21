@@ -139,8 +139,11 @@ var bag_sort: String = "rarity"
 var node_id: String = ""
 ## The chart's view (LobbyChart): centre x, y in chart pixels and zoom z (0: not set, the whole chart).
 var chart_view: Vector3 = Vector3.ZERO
-## The chart's layer shown (LobbyChart): "" the base chart, else a branch id (its prestige layer under way).
+## The chart's layer shown (LobbyChart): "" the base chart (the Meridians page's chart tab), else a branch id: the
+## Prestige tab (LobbyPrestige) showing that branch's layer under way.
 var chart_layer: String = ""
+## The branch the Prestige tab showed last ("" none yet): the tab opens on it again.
+var prestige_pick: String = ""
 ## The chart's window on the page now, or null.
 var chart_stage: Control
 ## The point last clicked on the chart and when (milliseconds): a second click on it soon after buys it.
@@ -1218,13 +1221,8 @@ func badges() -> Dictionary:
 		if AccountNum.truthy(AccountNum.at(v, "fresh")):
 			fresh += 1
 	out["armory"] = fresh
-	var jade: float = AccountNum.f(account.get("jade", 0.0))
-	for id: Variant in AccountContent.shared().chart_nodes:
-		var n: Dictionary = AccountContent.shared().chart_nodes[id]
-		if jade >= AccountContent.num(n, "cost") and MeridianChart.state(account, str(id)) == "open":
-			out["tree"] = "•"
-			break
-	if not out.has("tree") and LobbyChart.any_prestige_buyable(account):
+	# Meridians: a point of the base chart or of a prestige layer can be bought (its tabs say which).
+	if LobbyChart.any_buyable(account) or LobbyChart.any_prestige_buyable(account):
 		out["tree"] = "•"
 	var day: String = main.account_ctx().day if main != null else ""
 	var d: Variant = account.get("daily", null)

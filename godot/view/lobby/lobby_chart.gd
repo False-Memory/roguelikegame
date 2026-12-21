@@ -10,9 +10,13 @@ extends RefCounted
 ## (style.css .tn-pulse, hallPulse), and a second click (or tap) on it soon after the first buys it.
 ## Minor points are plain circles, major points carry their branch's character, keystones are larger, with the
 ## character in a double ring; the origin is drawn as before.
-## The chart's prestige layers (ChartPrestige, the owner, 21 December 2026): a selector above the side panel shows
-## the base chart or a branch's layer under way, each its own small tree, drawn, picked and bought the same way;
-## the side panel lists every branch's layers (or what opens them), and the total bonuses count every layer.
+## The page has two tabs beside its title: the Meridian Chart (the base chart) and Prestige (the owner, 21 December
+## 2026: "You may create a separate page just to show the prestiges"). The Prestige tab (LobbyPrestige, its side
+## panel) shows one branch's layer under way (ChartPrestige), a small tree of its own, drawn larger, picked and bought
+## the same way; the base chart's side panel lists every branch's layers (or what opens them), each a chip to that
+## branch on the Prestige tab, and its total bonuses count every layer.
+## Zoomed out, a point is never drawn smaller than MIN_PX on the screen, nor a line thinner than MIN_LINE_PX, so that
+## the whole base chart at Fit stays readable; the zoom buttons sit on a dark plate, so no line runs under them.
 
 ## The room around the points, in pixels at zoom 1.
 const PAD: float = 40.0
@@ -39,6 +43,11 @@ const SIDE_BIG: float = 40.0
 const SIDE_KEY: float = 44.0
 const RING_GAP: float = 6.0
 const LINE_W: float = 3.0
+## A prestige layer's points are drawn this much larger (the layer is small and has the window to itself).
+const LAYER_SIDE_K: float = 1.4
+## The least size of a point on the screen, by kind, whatever the zoom; and of a line's width.
+const MIN_PX: Dictionary = {"root": 14.0, "minor": 10.0, "major": 13.0, "keystone": 16.0}
+const MIN_LINE_PX: float = 1.5
 ## A point not yet opened (and its links): its branch's colour with this much of its saturation and brightness.
 const DIM_SAT: float = 0.35
 const DIM_VAL: float = 0.55
@@ -60,6 +69,15 @@ class Stage:
 	var view: Control
 	## The rings around the points that can be bought now.
 	var pulse: Control
+	## The links (Lines).
+	var lines: Control
+	## Every point's button, its centre on the chart, its size at zoom 1, its least size on the screen, and its size
+	## as drawn now (LobbyChart._apply: at least the least size at the zoom shown).
+	var buttons: Array[Button] = []
+	var centres: PackedVector2Array = PackedVector2Array()
+	var sides: PackedFloat32Array = PackedFloat32Array()
+	var mins: PackedFloat32Array = PackedFloat32Array()
+	var shown: PackedFloat32Array = PackedFloat32Array()
 	## Pixels moved since the last press; a release at 7 or more picks no point.
 	var moved: float = 0.0
 	var _down: bool = false
@@ -179,25 +197,30 @@ class Stage:
 ## The links between the points, drawn under the buttons, and the keystones' outer rings.
 class Lines:
 	extends Control
+	var stage: Stage
 	var segs: PackedVector2Array = PackedVector2Array()
 	var colors: PackedColorArray = PackedColorArray()
-	## Each outer ring's centre and radius (x, y, r) and colour.
-	var rings: PackedVector3Array = PackedVector3Array()
+	## The lines' width (LobbyChart._apply: at least MIN_LINE_PX on the screen).
+	var width: float = LobbyChart.LINE_W
+	## Each outer ring's point (its index in the stage's lists) and gap outside it, and colour.
+	var rings: PackedVector2Array = PackedVector2Array()
 	var ring_colors: PackedColorArray = PackedColorArray()
 
 	func _draw() -> void:
 		for k: int in colors.size():
-			draw_line(segs[k * 2], segs[k * 2 + 1], colors[k], LobbyChart.LINE_W, true)
+			draw_line(segs[k * 2], segs[k * 2 + 1], colors[k], width, true)
 		for i: int in rings.size():
-			var r: Vector3 = rings[i]
-			draw_arc(Vector2(r.x, r.y), r.z, 0.0, TAU, 48, ring_colors[i], 2.5, true)
+			var k: int = int(rings[i].x)
+			var r: float = stage.shown[k] / 2.0 + rings[i].y * stage.shown[k] / maxf(1.0, stage.sides[k])
+			draw_arc(stage.centres[k], r, 0.0, TAU, 48, ring_colors[i], width * 0.85, true)
 
 
 ## The rings pulsing out of the points that can be bought now, drawn each frame while the chart is shown.
 class Pulse:
 	extends Control
-	## Each ring's centre and radius (x, y, r) and colour.
-	var rings: PackedVector3Array = PackedVector3Array()
+	var stage: Stage
+	## Each ring's point (its index in the stage's lists) and gap outside it, and colour.
+	var rings: PackedVector2Array = PackedVector2Array()
 	var colors: PackedColorArray = PackedColorArray()
 
 	func _process(_delta: float) -> void:
@@ -209,9 +232,11 @@ class Pulse:
 		var e: float = LobbyChart.ease_out(t)
 		var k: float = lerpf(0.8, 1.45, e)
 		var a: float = lerpf(0.95, 0.0, e)
+		var w: float = PULSE_W * maxf(1.0, LobbyChart.MIN_LINE_PX / maxf(0.01, stage.view.scale.x) / LobbyChart.LINE_W)
 		for i: int in rings.size():
-			var r: Vector3 = rings[i]
-			draw_arc(Vector2(r.x, r.y), r.z * k, 0.0, TAU, 40, Color(colors[i], colors[i].a * a), PULSE_W, true)
+			var at: int = int(rings[i].x)
+			var r: float = stage.shown[at] / 2.0 + rings[i].y * stage.shown[at] / maxf(1.0, stage.sides[at])
+			draw_arc(stage.centres[at], r * k, 0.0, TAU, 40, Color(colors[i], colors[i].a * a), w, true)
 
 
 ## CSS ease-out (cubic-bezier(0, 0, .58, 1)) at t in 0..1.
@@ -229,7 +254,7 @@ static func ease_out(t: float) -> float:
 
 ## A point's boxes (normal, hover, pressed, hover_pressed, disabled) in colour c: filled with it once opened (with a
 ## light edge), edged with its greyed shade before; hovered or chosen, edged brighter. Every point but the origin is
-## round (side across); a minor point not yet opened is an empty circle.
+## round (however large it is drawn); a minor point not yet opened is an empty circle.
 static func _node_boxes(c: Color, owned: bool, kind: String, side: float) -> Array:
 	var out: Array = []
 	for k: int in NODE_STATES.size():
@@ -243,7 +268,8 @@ static func _node_boxes(c: Color, owned: bool, kind: String, side: float) -> Arr
 			bx.border_color = dim(c) if not lit else c
 		bx.set_border_width_all(3 if NODE_STATES[k].contains("pressed") else 2)
 		if kind != "root":
-			bx.set_corner_radius_all(ceili(side / 2.0))
+			# Larger than any point: the box rounds its corners to half its size, a circle at every size drawn.
+			bx.set_corner_radius_all(maxi(ceili(side / 2.0), 512))
 		out.append(bx)
 	return out
 
@@ -258,6 +284,11 @@ static func side_of(kind: String) -> float:
 		"major":
 			return SIDE_MAJOR
 	return SIDE_MINOR
+
+
+## A point's size across at zoom 1 on the chart shown: a prestige layer's are drawn larger.
+static func side_in(l: Lobby, kind: String) -> float:
+	return side_of(kind) * (LAYER_SIDE_K if l != null and l.chart_layer != "" else 1.0)
 
 
 ## The words on a point: none on a minor point, its branch's character on the rest.
@@ -283,7 +314,16 @@ static func prestige_buyable(acc: Dictionary, bid: String, pid: String) -> bool:
 			and AccountNum.f(acc.get("jade", 0.0)) >= ChartPrestige.cost(bid, ChartPrestige.layer(acc, bid), pid)
 
 
-## Whether any point of any branch's layer under way can be bought now (the page's badge).
+## Whether any point of the base chart can be bought now (the page's badge and its chart tab).
+static func any_buyable(acc: Dictionary) -> bool:
+	var own: Dictionary = MeridianChart.owned_set(acc)
+	for id: Variant in _c().chart_nodes:
+		if buyable(acc, str(id), own):
+			return true
+	return false
+
+
+## Whether any point of any branch's layer under way can be bought now (the page's badge and its Prestige tab).
 static func any_prestige_buyable(acc: Dictionary) -> bool:
 	for bid: String in ChartPrestige.ids():
 		if not ChartPrestige.base_done(acc, bid):
@@ -357,19 +397,26 @@ static func _stage_size(box: Rect2) -> Vector2:
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.page_head(body, "The Meridian Chart", "Meridians")
+	if l.chart_layer != "" and ChartPrestige.branch(l.chart_layer).is_empty():
+		l.chart_layer = ""
+	_head(l, body)
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
-	if l.chart_layer != "" and ChartPrestige.branch(l.chart_layer).is_empty():
-		l.chart_layer = ""
 	var cols: HBoxContainer = l.row(body, 14)
 	var left: VBoxContainer = VBoxContainer.new()
 	cols.add_child(left)
 	_graph(l, left)
-	# The zoom buttons in the chart's top left corner, over it.
-	var zoom_row: HBoxContainer = l.row(l.chart_stage)
-	zoom_row.position = Vector2(8.0, 8.0)
+	# The zoom buttons in the chart's top left corner, over it, on a dark plate that hides the lines under them.
+	var plate: PanelContainer = PanelContainer.new()
+	var pb: StyleBoxFlat = StyleBoxFlat.new()
+	pb.bg_color = GameTheme.color("shade")
+	pb.set_corner_radius_all(8)
+	pb.set_content_margin_all(4.0)
+	plate.add_theme_stylebox_override("panel", pb)
+	plate.position = Vector2(6.0, 6.0)
+	l.chart_stage.add_child(plate)
+	var zoom_row: HBoxContainer = l.row(plate)
 	# How to move about it is told in the side panel (_side), not over the chart.
 	l.button(zoom_row, "+", func() -> void: zoom(l, STEP)).tooltip_text = "Zoom in (or scroll, or pinch)"
 	l.button(zoom_row, "−", func() -> void: zoom(l, 1.0 / STEP)).tooltip_text = "Zoom out"
@@ -381,7 +428,50 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.custom_minimum_size = Vector2(0.0, VIEW_H)
 	cols.add_child(side)
-	_side(l, l.panel(side))
+	if l.chart_layer == "":
+		_side(l, l.panel(side))
+	else:
+		LobbyPrestige.side(l, l.panel(side))
+
+
+## The page's kicker, its title with the two tabs beside it (the Meridian Chart, Prestige; a dot on a tab with a
+## point that can be bought now), and the gold rule.
+static func _head(l: Lobby, body: VBoxContainer) -> void:
+	l.kicker(body, "The Meridian Chart")
+	var top: HBoxContainer = l.row(body, 8)
+	var t: Label = l.label(top, "Meridians" if l.chart_layer == "" else "Prestige", 30)
+	t.theme_type_variation = "TitleLabel"
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not l.account.is_empty():
+		var tabs: Array = [["Meridian Chart", "", any_buyable(l.account)], ["Prestige", "prestige", any_prestige_buyable(l.account)]]
+		for tab: Variant in tabs:
+			var a: Array = tab
+			var on: bool = (l.chart_layer == "") == (str(a[1]) == "")
+			var b: Button = l.button(top, str(a[0]) + ("  •" if a[2] == true else ""), show_tab.bind(l, str(a[1])))
+			b.toggle_mode = true
+			b.set_pressed_no_signal(on)
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.rule(body, false)
+
+
+## A tab: "" the base chart; "prestige" the Prestige tab, on the branch it showed last (or the first whose base is
+## all owned, or the first).
+static func show_tab(l: Lobby, tab: String) -> void:
+	if tab == "":
+		if l.chart_layer != "":
+			show_layer(l, "")
+		return
+	if l.chart_layer != "":
+		return
+	var pick: String = l.prestige_pick
+	if ChartPrestige.branch(pick).is_empty():
+		pick = ""
+		for bid: String in ChartPrestige.ids():
+			if pick == "" and ChartPrestige.base_done(l.account, bid):
+				pick = bid
+		if pick == "" and not ChartPrestige.ids().is_empty():
+			pick = ChartPrestige.ids()[0]
+	show_layer(l, pick)
 
 
 ## The view's centre in chart pixels (as hallTreeView: x, y) and zoom (z); z 0 means not set yet: the whole chart.
@@ -427,6 +517,24 @@ static func _apply(l: Lobby) -> void:
 	var v: Vector3 = _view(l)
 	st.view.scale = Vector2(v.z, v.z)
 	st.view.position = _middle() - Vector2(v.x, v.y) * v.z
+	_sizes(st, v.z)
+
+
+## Draws every point at least its least size on the screen at zoom z (and the lines at least MIN_LINE_PX wide):
+## a point is scaled up about its centre, its glyph and its clickable area with it (its size, and so its layout,
+## stay).
+static func _sizes(st: Stage, z: float) -> void:
+	for i: int in st.buttons.size():
+		var s: float = maxf(st.sides[i], st.mins[i] / maxf(0.01, z))
+		if s == st.shown[i]:
+			continue
+		st.shown[i] = s
+		var f: float = s / st.sides[i]
+		st.buttons[i].scale = Vector2(f, f)
+	var lines: Lines = st.lines as Lines
+	if lines != null:
+		lines.width = maxf(LINE_W, MIN_LINE_PX / maxf(0.01, z))
+		lines.queue_redraw()
 
 
 ## hallZoom without a point: zooms by f about the window's centre.
@@ -483,33 +591,11 @@ static func focus(l: Lobby, b: int) -> void:
 	_apply(l)
 
 
-## The layers the selector steps through: the base chart (""), then every branch that has layers.
-static func layers() -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray([""])
-	out.append_array(ChartPrestige.ids())
-	return out
-
-
-## The selector's words for layer bid ("" the base chart).
-static func layer_name(acc: Dictionary, bid: String) -> String:
-	if bid == "":
-		return "Base chart"
-	var br: Dictionary = _c().chart_branches[ChartPrestige.branch_index(bid)]
-	if ChartPrestige.layer(acc, bid) > ChartPrestige.max_layers(bid):
-		return "%s %s · Prestige complete" % [br.get("glyph", ""), br.get("name", "")]
-	return "%s %s · Prestige %d" % [br.get("glyph", ""), br.get("name", ""), ChartPrestige.layer(acc, bid)]
-
-
-## The selector's arrows: the layer d steps on (wrapping round), drawn whole.
-static func step_layer(l: Lobby, d: int) -> void:
-	var list: PackedStringArray = layers()
-	var at: int = maxi(0, list.find(l.chart_layer))
-	show_layer(l, list[posmod(at + d, list.size())])
-
-
-## Shows layer bid ("" the base chart) whole, with no point chosen.
+## Shows layer bid whole, with no point chosen: "" the base chart, else that branch on the Prestige tab.
 static func show_layer(l: Lobby, bid: String) -> void:
 	l.chart_layer = bid
+	if bid != "":
+		l.prestige_pick = bid
 	l.node_id = ""
 	l.chart_tap_id = ""
 	l.chart_tap_ms = -1
@@ -556,10 +642,13 @@ static func _graph(l: Lobby, parent: Control) -> void:
 	lines.size = stage.size
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(lines)
+	lines.stage = win
+	win.lines = lines
 	var pulse: Pulse = Pulse.new()
 	pulse.size = stage.size
 	pulse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(pulse)
+	pulse.stage = win
 	win.pulse = pulse
 	# The owned set is built once for the whole chart (each point's state and whether it can be bought read it).
 	var own: Dictionary = MeridianChart.owned_set(acc)
@@ -586,13 +675,15 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		var st: String = states[id]
 		var br: Dictionary = _branch(n)
 		var kind: String = str(n.get("kind", ""))
-		var side: float = side_of(kind)
+		var side: float = side_in(l, kind)
 		var b: Button = l.button(stage, glyph_of(kind, br), _pick.bind(l, win, sid))
 		b.theme_type_variation = "ChartNode"
 		b.add_theme_font_size_override("font_size", roundi(side * (0.5 if kind != "keystone" else 0.55)))
 		b.custom_minimum_size = Vector2(side, side)
 		b.size = Vector2(side, side)
-		b.position = _at(n, box) - Vector2(side, side) / 2.0
+		# Centred on its place at the size it takes (at least side; its text may ask for more), and scaled about it.
+		b.position = _at(n, box) - b.size / 2.0
+		b.pivot_offset = b.size / 2.0
 		b.tooltip_text = "%s · %s" % [n.get("name", ""), n.get("desc", "")]
 		b.toggle_mode = true
 		b.set_pressed_no_signal(l.node_id == sid)
@@ -612,14 +703,21 @@ static func _graph(l: Lobby, parent: Control) -> void:
 			# style.css .tree-node.locked: opacity .7.
 			if st == "locked":
 				b.modulate = Color(1.0, 1.0, 1.0, 0.7)
-		var mid: Vector2 = b.position + Vector2(side, side) / 2.0
+		var mid: Vector2 = _at(n, box)
+		var at: float = float(win.buttons.size())
+		win.buttons.append(b)
+		win.centres.append(mid)
+		win.sides.append(side)
+		var least: float = MIN_PX.get(kind, 0.0)
+		win.mins.append(least)
+		win.shown.append(side)
 		if kind == "keystone":
 			# The keystone's second ring.
-			lines.rings.append(Vector3(mid.x, mid.y, side / 2.0 + RING_GAP))
+			lines.rings.append(Vector2(at, RING_GAP))
 			lines.ring_colors.append(c if st == "owned" else Color(dim(c), 0.7 if st == "locked" else 1.0))
 		var can: bool = buyable(acc, sid, own) if l.chart_layer == "" else prestige_buyable(acc, l.chart_layer, sid)
 		if can:
-			pulse.rings.append(Vector3(mid.x, mid.y, side / 2.0 + PULSE_GAP + (RING_GAP if kind == "keystone" else 0.0)))
+			pulse.rings.append(Vector2(at, PULSE_GAP + (RING_GAP if kind == "keystone" else 0.0)))
 			pulse.colors.append(c)
 	_apply(l)
 
@@ -629,19 +727,11 @@ static func branch_color(n: Dictionary) -> Color:
 	return Color.html(str(_branch(n).get("color", "#deb978")))
 
 
+## The base chart's side panel.
 static func _side(l: Lobby, col: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
 	var spent: float = MeridianChart.spent(acc)
-	# The layer selector: the base chart, then each branch's prestige layer under way.
-	var sel: HBoxContainer = l.row(col, 8)
-	l.button(sel, "◀", func() -> void: step_layer(l, -1)).tooltip_text = "The layer before"
-	var title: Label = l.label(sel, layer_name(acc, l.chart_layer), 17, Lobby.GOLD)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.button(sel, "▶", func() -> void: step_layer(l, 1)).tooltip_text = "The next layer"
 	l.label(col, "Jade available ◆ %s   ·   Invested ◆ %s" % [LobbyText.num(AccountNum.f(acc.get("jade", 0.0))), LobbyText.num(spent)], 16)
-	if l.chart_layer != "":
-		_layer_head(l, col, l.chart_layer)
 	var nodes: Dictionary = _nodes(l)
 	var n: Dictionary = nodes.get(l.node_id, {}) if l.node_id != "" else {}
 	if n.is_empty():
@@ -670,25 +760,8 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 	l.role(l.button(col, "Reset the chart  (full refund · ◆ %s)" % LobbyText.num(spent), func() -> void: respec_dialog(l), true, spent == 0.0), "danger")
 
 
-## The prestige layer shown: what opens it, or its progress and price.
-static func _layer_head(l: Lobby, col: VBoxContainer, bid: String) -> void:
-	var acc: Dictionary = l.account
-	var br: Dictionary = _c().chart_branches[ChartPrestige.branch_index(bid)]
-	var e: Dictionary = ChartPrestige.entry(acc, bid)
-	var layer: int = ChartPrestige.layer(acc, bid)
-	var total: int = ChartPrestige.points(bid).size()
-	if not ChartPrestige.base_done(acc, bid):
-		l.para(col, "Sealed. Own every point of the %s branch on the base chart to open its first prestige layer: %d still to open." % [
-				br.get("name", ""), ChartPrestige.base_left(acc, bid)], 14, Lobby.GOLD)
-	elif layer > ChartPrestige.max_layers(bid):
-		l.para(col, "Every prestige layer of the %s branch is complete." % br.get("name", ""), 14, Lobby.GOOD)
-	else:
-		l.para(col, "Layer %d: %d / %d opened · ◆ %s for the whole layer. Completing it opens layer %d, which gives the same again%s." % [
-				layer, (e["cur"] as Array).size(), total, LobbyText.num(ChartPrestige.layer_cost(bid, layer)), layer + 1,
-				" (Fortune a little less each layer)" if not (ChartPrestige.branch(bid)["fade_share"] as Dictionary).is_empty() else ""], 14, Lobby.DIM)
-
-
-## Every branch's prestige: its layer under way (a chip that shows it), what opens it, or none (Wind).
+## Every branch's prestige: its layer under way, what opens it, or none (Wind); each a chip that shows the branch
+## on the Prestige tab.
 static func _prestige_list(l: Lobby, col: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
 	l.label(col, "Prestige", 17, Lobby.GOLD)

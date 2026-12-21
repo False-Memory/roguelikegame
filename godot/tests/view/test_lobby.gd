@@ -924,9 +924,10 @@ func test_meridians_double_click_buys() -> void:
 	_done(m, dir)
 
 
-## The chart's prestige layers on the page: the selector steps from the base chart to each branch's layer, a branch
-## not all owned shows what opens it, Wind has none, a double click buys a layer's point (as prestige_buy() does), the
-## last point of a layer opens the next, and the total bonuses count the layers.
+## The chart's prestige layers on the page: the base chart's tab shows only the base chart and lists every branch's
+## layers, the Prestige tab (or a branch's chip in that list) shows a branch's layer alone with its points drawn
+## larger, a branch not all owned shows what opens it, Wind has none, a double click buys a layer's point (as
+## prestige_buy() does), the last point of a layer opens the next, and the total bonuses count the layers.
 func test_meridians_prestige_layers() -> void:
 	var dir: String = GEN + "chart3"
 	var acc: Dictionary = _fresh()
@@ -939,26 +940,32 @@ func test_meridians_prestige_layers() -> void:
 	var m: GameMain = _main(acc, dir)
 	var l: Lobby = m.menu
 	_key(m, KEY_4)
-	ok(l.page_text().contains("Base chart"), "the selector shows the base chart first")
+	eq(l.chart_layer, "", "the page opens on the base chart")
+	ok(_chart_button(l, "blade_t2_1") != null and _chart_button(l, "blade_p1") == null, "which shows no prestige layer")
 	ok(l.page_text().contains("风 Wind · no prestige"), "Wind has no prestige")
 	ok(l.page_text().contains("体 Body · own every point to open ("), "a branch not all owned shows what opens it")
 	ok(l.page_text().contains("刃 Blade · Prestige 1 · 0 / 14"), "an owned branch shows its first layer")
 	ok(str(l.badges().get("tree", "")) == "•", "the page is marked: something can be bought")
-	_press(l.find_button("▶"), "next layer")
-	eq(l.chart_layer, "blade", "the selector steps to Blade's layer")
-	ok(l.page_text().contains("刃 Blade · Prestige 1"), "named in the selector")
+	ok(l.find_button("Prestige  •") != null, "and so is the Prestige tab")
+	_press(l.find_button("Prestige"), "the Prestige tab")
+	eq(l.chart_layer, "blade", "the Prestige tab opens on the first branch whose base is all owned")
+	ok(l.page_text().contains("刃 Blade · Prestige 1"), "named over the side panel")
+	ok(l.find_button("刃 Blade  •") != null, "its chip marked: a point can be bought")
 	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
 	eq((st.pulse as LobbyChart.Pulse).rings.size(), 1, "only the gate can be bought")
-	ok(_chart_button(l, "blade_p1") != null and _chart_button(l, "blade_t1_1") == null, "the layer is drawn alone")
+	ok(_chart_button(l, "blade_p1") != null and _chart_button(l, "blade_t2_1") == null, "the layer is drawn alone")
 	eq(_chart_button(l, "blade_p1").text, "", "a minor point is a plain circle")
 	eq(_chart_button(l, "blade_p10").text, "刃", "a major point carries its branch's character")
 	eq((st.view.get_child(0) as LobbyChart.Lines).rings.size(), 1, "the keystone has its second ring")
+	ok(is_equal_approx(_chart_button(l, "blade_p1").size.x, LobbyChart.SIDE_MINOR * LobbyChart.LAYER_SIDE_K), "a layer's points are drawn larger")
+	eq(LobbyChart.fit_k(l), 1.0, "and the layer fills its window at zoom 1")
 	var want: AccountActions.Result = AccountActions.prestige_buy(m.account, _ctx(), "blade", "blade_p1")
 	LobbyChart.tap(l, "blade_p1", 1000)
 	LobbyChart.tap(l, "blade_p1", 1300)
 	eq(_text(m.account), _text(want.account), "a double click buys the point, as prestige_buy() does")
 	eq(_stored(m), JsJson.write(m.account), "the save was written")
 	ok(l.page_text().contains("Layer 1: 1 / 14 opened"), "the layer's progress shows")
+	ok(l.page_text().contains("layer 2 starts at ◆ 27,000 a point"), "and the next layer's first price")
 	# The whole layer.
 	var guard: int = 0
 	while ChartPrestige.layer(m.account, "blade") == 1 and guard < 30:
@@ -970,15 +977,25 @@ func test_meridians_prestige_layers() -> void:
 				_press(l.find_button("Open for"), "open " + pid)
 				break
 	eq(ChartPrestige.layer(m.account, "blade"), 2, "the last point of the layer opens the next")
-	ok(l.page_text().contains("刃 Blade · Prestige 2"), "the selector shows layer 2")
+	ok(l.page_text().contains("刃 Blade · Prestige 2"), "the title shows layer 2")
 	ok(l.flash_label.text.begins_with("Prestige 1 complete"), "and says so")
-	var dmg: float = AccountNum.f(MeridianChart.totals(m.account)["dmg"])
-	ok(l.page_text().contains(JsNum.num_text(dmg)), "the total bonuses count the layer (damage %s)" % JsNum.num_text(dmg))
+	ok(l.page_text().contains("Blade's prestige gives"), "the branch's layers are added up")
 	# Another branch's layer, sealed.
-	_press(l.find_button("▶"), "next layer")
+	_press(l.find_button("福 Fortune"), "the Fortune chip")
 	eq(l.chart_layer, "fortune", "the next branch")
 	ok(l.page_text().contains("Sealed. Own every point of the Fortune branch"), "a sealed layer says what opens it")
 	ok(((l.chart_stage as LobbyChart.Stage).pulse as LobbyChart.Pulse).rings.is_empty(), "and nothing on it can be bought")
+	# Back to the base chart: its totals count the layer; a chip in its list opens that branch's layer.
+	_press(l.find_button("Meridian Chart"), "the base chart's tab")
+	eq(l.chart_layer, "", "the base chart again")
+	var dmg: float = AccountNum.f(MeridianChart.totals(m.account)["dmg"])
+	ok(l.page_text().contains(JsNum.num_text(dmg)), "the total bonuses count the layer (damage %s)" % JsNum.num_text(dmg))
+	_press(l.find_button("刃 Blade · Prestige 2"), "Blade's chip in the list")
+	eq(l.chart_layer, "blade", "opens Blade on the Prestige tab")
+	_press(l.find_button("Meridian Chart"), "the base chart's tab")
+	_press(l.find_button("Prestige"), "the Prestige tab again")
+	eq(l.chart_layer, "blade", "opens on the branch shown last")
+	_press(l.find_button("Meridian Chart"), "the base chart's tab")
 	# The reset refunds the layers too.
 	var spent: float = MeridianChart.spent(m.account)
 	var jade: float = AccountNum.f(m.account["jade"])
@@ -1039,6 +1056,10 @@ func test_meridians_zoom_and_pan() -> void:
 	var home: Vector2 = LobbyChart.view_size() / 2.0 - LobbyChart._centre() * fit
 	eq(st.view.scale.x, Vector2(fit, 0.0).x, "the whole chart shows at first")
 	ok(st.view.position.is_equal_approx(home), "centred: %s" % st.view.position)
+	var minor: Button = _chart_button(l, "blade_t2_1")
+	ok(LobbyChart.SIDE_MINOR * minor.scale.x * fit >= float(LobbyChart.MIN_PX["minor"]) - 0.01, "at Fit a minor point is still %s pixels across" % (LobbyChart.SIDE_MINOR * minor.scale.x * fit))
+	ok(minor.scale.x > 1.0 and minor.pivot_offset.is_equal_approx(minor.size / 2.0), "grown about its centre")
+	ok((minor.position + minor.size / 2.0).is_equal_approx(st.centres[st.buttons.find(minor)]), "which is its place")
 	_press(l.find_button("+"), "zoom in")
 	ok(is_equal_approx(st.view.scale.x, fit * LobbyChart.STEP), "+ zooms in by 1.35")
 	_press(l.find_button("−"), "zoom out")
@@ -1049,6 +1070,7 @@ func test_meridians_zoom_and_pan() -> void:
 	for i: int in 16:
 		_key(m, KEY_EQUAL)
 	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than K_MAX")
+	ok(minor.scale.x == 1.0, "zoomed in, a point is its own size (%s)" % minor.size)
 	var before: Vector2 = st.view.position
 	_key(m, KEY_LEFT)
 	ok(st.view.position.is_equal_approx(before + Vector2(LobbyChart.KEY_PAN, 0.0)), "the left arrow moves the chart 60 pixels right")
@@ -1056,6 +1078,7 @@ func test_meridians_zoom_and_pan() -> void:
 	ok(st.view.scale.x < LobbyChart.K_MAX, "- zooms out")
 	_press(l.find_button("Fit"), "fit")
 	eq(st.view.scale.x, Vector2(fit, 0.0).x, "Fit shows the whole chart")
+	ok(is_equal_approx(LobbyChart.SIDE_MINOR * minor.scale.x * fit, float(LobbyChart.MIN_PX["minor"])), "and the minor points grow back to their least size")
 	ok(st.view.position.is_equal_approx(home), "and centres it")
 	# The wheel zooms about the pointer: the chart point under it stays put.
 	var at: Vector2 = Vector2(150.0, 200.0)
