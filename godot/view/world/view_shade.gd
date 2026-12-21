@@ -32,4 +32,3 @@ static func _shader(alpha: bool) -> Shader:
 	else:
 		_opaque = sh
 	return sh
-
