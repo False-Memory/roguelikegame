@@ -133,6 +133,9 @@ static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedString
 			var mods: Array = tal["mods"]
 			apply(p, mods, "talent:" + str(tal["name"]))
 	p["dashCd"] = JsNum.math_max(_b("dash_min"), AccountNum.f(p["dashCd"]))
+	# Crit chance before a run stops at gear.json crit_start_cap (75%: the owner, 21 December 2026), after the
+	# talents; inside the run the fight's crit_cap (100%) is the limit (Eagle Eye's +25% can reach it).
+	p["crit"] = JsNum.math_min(AccountContent.num(c.gear2, "crit_start_cap"), AccountNum.f(p["crit"]))
 	p["max"] = JsNum.math_round(AccountNum.f(p["max"]) * (1.0 + _b("per_star") * (stars - 1.0)))
 	p["hp"] = p["max"]
 	p["sigStart"] = AccountNum.f(p["sigStart"]) + chart_whole(tree, str(chart["sig"]))

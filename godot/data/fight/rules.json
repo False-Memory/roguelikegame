@@ -9,7 +9,7 @@
   "enemy_hp": 1, "armor_flat": 0, "armor_pen": 0},
  "ward_inv": 0.4,
  "dash_secs": 0.17, "dash_speed": 820, "dash_inv": 0.32, "dash_inv_gap": 0.4,
- "revive_reach": 320, "revive_hit": 3, "crit_cap": 0.75,
+ "revive_reach": 320, "revive_hit": 3, "crit_cap": 1,
  "knock_fade": 10, "knock_max": 3000, "knock_stop": 4, "knock_elite": 0.5,
  "master_dps": 14, "master_cap": 2, "master_cap_base": 1.5, "master_cap_peril": 0.05, "dps_secs": 30,
  "hurt_inv": 0.62, "revive_inv": 2, "revive_hp": 0.5, "armor_cap": 60,

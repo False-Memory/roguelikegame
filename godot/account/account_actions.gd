@@ -344,8 +344,9 @@ static func claim_bounty(acc_in: Dictionary, ctx: AccountCtx, k: int) -> Result:
 	return _done(acc, hero)
 
 
-## meta.js claimBonus: with all three claimed, an Epic or better item (or its stones when the bag is full) and
-## five shards of a random hero. value: {item, hero, stored}.
+## meta.js claimBonus: with all three claimed, an Epic or better item (or its stones when the bag is full) of the tier
+## of the highest stage open, rolled at merit level gear.json merit.bonus_level, and five shards of a random hero.
+## value: {item, hero, stored}.
 static func claim_bonus(acc_in: Dictionary, ctx: AccountCtx) -> Result:
 	var acc: Dictionary = acc_in.duplicate(true)
 	var d: Dictionary = Bounties.daily(acc, ctx.day)
@@ -355,7 +356,8 @@ static func claim_bonus(acc_in: Dictionary, ctx: AccountCtx) -> Result:
 		if not AccountNum.truthy(AccountNum.at(b, "claimed")):
 			return _no(acc_in, "cannot")
 	d["bonus"] = true
-	var it: Dictionary = AccountRolls.make_item(acc, ctx.rng, _a("bonus_tier"), _a("bonus_luck"), _a("bonus_min"))
+	var merit: Dictionary = _c().gear2["merit"]
+	var it: Dictionary = AccountRolls.make_item(acc, ctx.rng, AccountGear.best_tier(acc), AccountContent.num(merit, "bonus_level"), _a("bonus_min"))
 	var hero: int = AccountRolls.random_shard_hero(acc, ctx.rng)
 	var kept: bool = AccountRolls.store_item(acc, it)
 	var h: Dictionary = _hero(acc, hero)

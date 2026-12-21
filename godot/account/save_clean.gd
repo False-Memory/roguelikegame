@@ -115,6 +115,11 @@ func _step(n: int, o: Dictionary) -> void:
 			# slots. Nothing is done here: old_gear, at the end of restore, makes the slot levels and the refund for
 			# a save without slotPlus. The new number keeps an older build of the port from writing over such a save.
 			pass
+		3:
+			# 3->4 (the port's own step; account_ref.cjs PORT_STEPS): the gear rules of 21 December 2026 (tiers,
+			# substats, rarities, merit). Nothing is done here: restore converts every item without a subs list
+			# (AccountGear.convert_old), whatever the version.
+			pass
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
 
@@ -261,6 +266,15 @@ func restore(old_in: Dictionary) -> Dictionary:
 		a[AccountGear.SLOTS_KEY] = AccountGear.slot_clean(a[AccountGear.SLOTS_KEY])
 	else:
 		old_gear(a)
+	# Items from before the gear rules of 21 December 2026 are made new once, at their slot's level (convert_old).
+	var converted: bool = false
+	for v: Variant in bag:
+		var it: Dictionary = v
+		if not AccountGear.is_new(it):
+			AccountGear.convert_old(it, AccountGear.slot_level(a, str(it["slot"])))
+			converted = true
+	if converted:
+		a["slotNotice"] = 1.0
 	return a
 
 
@@ -314,9 +328,18 @@ static func old_gear(a: Dictionary) -> void:
 		a["slotNotice"] = 1.0
 
 
-## Whether restore runs old_gear on old (a parsed save, before its upgrade), so the store writes the result at once.
+## Whether restore runs old_gear on old (a parsed save, before its upgrade) or converts one of its items (an item
+## with a slot and no subs list: convert_old), so the store writes the result at once.
 static func moves_gear(old: Dictionary) -> bool:
-	return not (old.get(AccountGear.SLOTS_KEY, null) is Dictionary)
+	if not (old.get(AccountGear.SLOTS_KEY, null) is Dictionary):
+		return true
+	var bag: Variant = old.get("bag", null)
+	if bag is Array:
+		for e: Variant in bag:
+			if e is Dictionary and (e as Dictionary).get("slot", null) is String \
+					and not ((e as Dictionary).get("subs", null) is Array):
+				return true
+	return false
 
 
 ## meta.js metaHero
@@ -363,9 +386,19 @@ func item(raw: Variant) -> Variant:
 					JsNum.math_max(AccountContent.num(cl, "factor_min"), AccountNum.f(fac)))])
 	var it: Dictionary = o.duplicate()
 	it["id"] = AccountNum.meta_int(o.get("id", null))
-	it["rarity"] = AccountNum.meta_int(o.get("rarity", null), 0.0, 0.0, AccountContent.num(cl, "rarity_max"))
-	it["tier"] = AccountNum.meta_int(o.get("tier", null), AccountContent.num(cl, "tier_min"),
-			AccountContent.num(cl, "tier_min"), AccountContent.num(cl, "tier_max"))
+	if o.get("subs", null) is Array:
+		# An item of the gear rules of 21 December 2026 (data/account/gear.json): its rarity and tier from those
+		# lists, its substats each a known gear stat that may be on this slot, with a number from 0 to sub_max, at
+		# most subs_most of them. An item from before keeps the old limits here and is converted by restore.
+		var g: Dictionary = c.gear2
+		it["rarity"] = AccountNum.meta_int(o.get("rarity", null), 0.0, 0.0, float(c.rarities.size() - 1))
+		it["tier"] = AccountNum.meta_int(o.get("tier", null), 1.0, 1.0, AccountContent.num(g, "tier_max"))
+		it["subs"] = _subs(o["subs"] as Array, str(slot_v))
+		affixes = []
+	else:
+		it["rarity"] = AccountNum.meta_int(o.get("rarity", null), 0.0, 0.0, AccountContent.num(cl, "rarity_max"))
+		it["tier"] = AccountNum.meta_int(o.get("tier", null), AccountContent.num(cl, "tier_min"),
+				AccountContent.num(cl, "tier_min"), AccountContent.num(cl, "tier_max"))
 	it["plus"] = AccountNum.meta_int(o.get("plus", null), 0.0, 0.0, AccountContent.num(cl, "plus_max"))
 	it["spent"] = AccountNum.meta_int(o.get("spent", null))
 	it["affixes"] = affixes
@@ -382,6 +415,28 @@ func item(raw: Variant) -> Variant:
 	if not known:
 		it.erase("unique")
 	return it
+
+
+## The clean substats of a saved list (item): [stat key, value] pairs whose key is one of gear.json subs that may be
+## on slot slot_id and whose value is a finite number (clamped to 0..sub_max), at most subs_most of them.
+func _subs(raw: Array, slot_id: String) -> Array:
+	var g: Dictionary = c.gear2
+	var ranges: Dictionary = g["subs"]
+	var out: Array = []
+	for e: Variant in raw:
+		if float(out.size()) >= AccountContent.num(g, "subs_most"):
+			break
+		if not (e is Array):
+			continue
+		var a: Array = e
+		var key: Variant = AccountNum.item(a, 0)
+		if not (key is String) or not ranges.has(key) or not AccountGear.rolls_on(c.stats[key] as Dictionary, slot_id):
+			continue
+		var v: Variant = AccountNum.item(a, 1)
+		if not AccountNum.is_num(v) or not is_finite(AccountNum.f(v)):
+			continue
+		out.append([key, JsNum.math_min(AccountContent.num(g, "sub_max"), JsNum.math_max(0.0, AccountNum.f(v)))])
+	return out
 
 
 ## meta.js metaBag: fills bag with the clean items (unreadable ones dropped, missing or repeated ids renumbered) and

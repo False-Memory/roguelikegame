@@ -40,7 +40,7 @@ func test_a_the_owners_example() -> void:
 	eq(a["stones"], 413.0, "into the stones")
 	eq(a["jade"], 517.0, "and the Jade")
 	eq(a["slotNotice"], 1.0, "the lobby will tell")
-	eq(a["v"], 3.0, "the save is version 3")
+	eq(a["v"], AccountContent.shared().meta_v, "the save is the newest version")
 	var bag: Array = a["bag"]
 	eq((bag[1] as Dictionary)["plus"], 7.0, "an item keeps its own plus in the save")
 	# The worn +3 charm now counts at +10.

@@ -43,7 +43,7 @@ var mark_now: float = 1.0
 ## The stage's master once it has arrived, else null.
 var master: Foe = null
 ## Rules of this fight that modes and vows change through modifiers: foe_hp, foe_speed, foe_dmg, master_hp,
-## master_dmg, hero_dmg, heal, qi (XP from qi), loot (odds of gear, chests, shards and pages), spawn_rate,
+## master_dmg, hero_dmg, heal, qi (XP from qi), loot (odds of merit seals, chests, shards and pages), spawn_rate,
 ## elite_rate (all 1 at first) and hurt (what damage to a hero is multiplied by).
 var world: StatSheet
 var kills: int = 0
@@ -55,7 +55,7 @@ var damage_total: float = 0.0
 var jade: float = 0.0
 var stones: int = 0
 ## Drops on the ground (Loot moves and picks them up), and the run-loot entries for the account to make into items
-## later: {type: "gear", tier, luck, min}, {type: "shard", n, own (the hero played, else a random one)}, {type: "page"}.
+## later: {type: "merit", n} (a merit seal), {type: "shard", n, own (the hero played, else a random one)}, {type: "page"}.
 var drops: Array[Drop] = []
 var loot: Array[Dictionary] = []
 ## Loot.collect's reused lists of the drops picked up this step and by whom (empty between steps).

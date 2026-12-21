@@ -14,7 +14,6 @@
  "master_charge": 3, "master_cast": 0.6, "master_storm": 1, "master_guards_from": 9, "master_guards_turn": 0.6,
  "master_guards_away": 80,
  "rest_heal_least": 0.25,
- "item_tier_most": 8, "item_luck_from": 6, "item_min": 2, "item_min_high": 3,
  "shards": 2, "shards_per": 3, "stones": 10, "stones_per": 2, "page_every": 3,
  "gifts_least": 3, "gifts_most": 4, "gift_picks": 3, "breath_gap": 3,
  "leaf_levels": 2, "iron_heal": 40, "abacus": 0.05, "seal": 0.05, "wheel_rerolls": 2, "wheel_banishes": 1,

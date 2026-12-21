@@ -90,10 +90,13 @@ function __bank(s){
  // entries) is in the sealed trial's Jade; the trial is sealed and the summit's reward taken after the loot is made.
  let preJ=0
  s.loot.forEach((e,k)=>{
-  if(e.type==='gear')run.loot.items.push(makeItem(e.tier,e.luck,e.min))
+  if(e.type==='merit')return
   else if(e.type==='shard'){const who=e.own?chosen:randomShardHero();run.loot.shards[who]+=e.n}
   else{const id=nextPage(run.loot.pages);if(id)run.loot.pages[id]=(run.loot.pages[id]||0)+1;else if(e.ground){run.jade+=5;if(s.sealed&&k<(s.sealed.loot_n||0))preJ+=5}}
  })
+ // The run's gear, rolled once from its merit at the end (RunBank.merit; account_ref.cjs portGear).
+ const m=__merit(s)
+ for(let k=0;k<m.items;k++)run.loot.items.push(__makeItem(m.tier,m.level))
  if(s.sealed){
   run.sealed={...s.sealed}
   run.sealed.jade+=preJ
@@ -110,7 +113,7 @@ function __bank(s){
  }
  const r={won:!!s.won,hero:chosen,stage,peril,time,kills,elites:run.elites,events:run.events,
   jade:0,fame:0,stones:0,xp:0,levelBefore:0,levelAfter:0,capped:false,shards:[],pages:{},learned:[],
-  items:[],salvaged:[],salvageStones:0,perilUnlocked:false,rankUp:false,trialsOpened:[],dmg:{},build:null,fell:false}
+  items:[],salvaged:[],salvageStones:0,perilUnlocked:false,rankUp:false,trialsOpened:[],merit:m,dmg:{},build:null,fell:false}
  runBank(!!s.won,r)
  __emit('bank','ascent',r,!!s.won)
  const notes=rankSettle(chosen)
@@ -180,6 +183,43 @@ function __state(){
 }
 function __digest(){
  return {jade:account.jade,stones:account.stones,fame:account.fame,nextId:account.nextId,bag:account.bag.length}
+}
+// RunBank.merit and ascent_merit_floors: the run's merit points, level, items and tier (godot/data/account/gear.json
+// merit), from the summary s as the bank case gives it (the trial sealed: s.sealed, the climb: s.asc).
+function __kWorth(md,k,e,seals,secs){
+ const raw=Math.max(0,k-e)*md.grunt+e*md.elite
+ return raw*(1+md.time_growth*(secs/60)/2)+seals*md.seal
+}
+function __fill(md,raw,cap){const knee=md.knee*cap;return raw<=knee?raw:Math.min(cap,knee+md.slow*(raw-knee))}
+function __mLevel(md,points){let n=0;for(const t of md.levels)if(points>=t)n++;return Math.max(1,n)}
+function __merit(s){
+ const md=__gear.merit,stageN=s.stage+1,grow=1+md.cap_growth*(stageN-1),cap=md.cap_per_s*__fightNum('rules','run_length')*grow,floorCap=md.floor_cap_per_s*__fightNum('ascent','wave')*grow
+ let seals=0
+ for(const e of s.loot)if(e.type==='merit')seals+=e.n||0
+ const st=s.asc?(s.sealed||{}):s
+ let kills=__fill(md,__kWorth(md,st.kills||0,st.elites||0,seals,st.time||0),cap)
+ let guardians=0,skipped=0,played=0
+ if(s.asc){
+  const cleared=Math.floor(Math.max(0,s.asc.cleared||0)),start=1,every=Math.max(1,md.floor_boss_every)
+  played=cleared+(s.asc.descended?0:1)
+  guardians=Math.floor((start-1+cleared)/every)-Math.floor((start-1)/every)
+  skipped=cleared>0?start-1:0
+  const se=s.sealed||{}
+  const secs=Math.max(0,(s.time||0)-(se.time||0)),k=Math.max(0,(s.kills||0)-(se.kills||0)),e=Math.max(0,(s.elites||0)-(se.elites||0))
+  for(let i=0;i<played;i++)kills+=__fill(md,__kWorth(md,k/played,e/played,0,secs/played),floorCap)
+ }
+ const boss=('master_fell' in s)?!!s.master_fell:!!s.won
+ let points=kills
+ points+=skipped*md.skip_credit*md.floor_boss*floorCap
+ points+=s.peril*md.peril
+ points+=Math.max(0,vowPoints())*md.vow
+ const before=__mLevel(md,points)
+ points+=(boss?md.boss*cap:0)+guardians*md.floor_boss*floorCap
+ let level=__mLevel(md,points)
+ const anyBoss=boss||guardians>0
+ if(anyBoss&&level<=before)level=Math.min(md.levels.length,before+1)
+ const items=points>=md.min?(anyBoss?md.items_boss:md.items):0
+ return {points,level,items,tier:s.asc?__bestTier():__stageTier(stageN),boss:anyBoss,kills,floors:played}
 }`
 
 function loadGame() {
@@ -216,17 +256,17 @@ const VOW_IDS = ['iron', 'silk', 'thunder', 'swift', 'beggar', 'twin', 'bowl', '
   'hunted', 'breath', 'stars', 'heart', 'robe', 'sealed', 'nowhere']
 
 function runSummary(g, artIds) {
-  const stage = g.int(6), peril = g.int(4), won = g() < 0.5, tier = 1 + stage * 2 + peril
+  const stage = g.int(6), peril = g.int(4), won = g() < 0.5
   const loot = []
   for (let k = g.int(9); k > 0; k--) {
     const r = g()
-    if (r < 0.4) loot.push({ type: 'gear', tier, luck: g.of([0, 0, 0.07, 0.15, 0.3]), min: g.of([0, 0, 1]) })
+    if (r < 0.4) loot.push({ type: 'merit', n: 1 })
     else if (r < 0.75) loot.push({ type: 'shard', n: 1 + g.int(3), own: g() < 0.6 })
     else if (r < 0.9) loot.push({ type: 'page', ground: true })
     else loot.push({ type: 'page' })
   }
   if (won) {
-    for (let k = 0; k < 2 + (peril >= 3 ? 1 : 0); k++) loot.push({ type: 'gear', tier: tier + 1, luck: 0, min: 2 })
+    loot.push({ type: 'merit', n: 1 })
     loot.push({ type: 'shard', n: 5 + peril, own: true })
     loot.push({ type: 'page' })
   }
