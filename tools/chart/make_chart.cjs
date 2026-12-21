@@ -369,9 +369,10 @@ const PRESTIGE_RULES = {
   spirit: { grow: { xp: 1 }, names: ['Gate of Breath', 'Qi Current', 'Spirit Well', 'Heart of the Spirit'] },
 }
 // Prices: a layer's points cost first x growth^tier (two significant figures; tiers: the gate 0, the ring 1, the
-// pillars 2, the heart 3); layer 1's first is start x the branch's dearest point, layer N + 1's is next x layer N's
-// dearest (the heart). tools and the game work them out from these numbers (ChartPrestige.cost).
-const PRESTIGE_COST = { start: 0.5, growth: 1.8, next: 0.5 }
+// pillars 2, the heart 3); layer 1's first is start x the branch's dearest point, layer N + 1's is step x layer N's
+// first (the owner asked for a gentler rise, 21 December 2026). Two significant figures of a price of 10 or more is a
+// whole number, so Jade sums stay exact. tools and the game work them out from these numbers (ChartPrestige.cost).
+const PRESTIGE_COST = { start: 0.5, growth: 1.8, step: 1.8 }
 const PRESTIGE_FADE = 0.5
 // The layer's shape: the gate below, a ring of eight around four pillars around the heart. Weights: each point's
 // share of a stat that grows (whole stats such as base damage only on the pillars).

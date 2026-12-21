@@ -32,7 +32,7 @@ const PRESTIGE = [
   { fixture: 'now', jade: 6e5, prestige: { body: { done: 1, cur: ['body_p1'] } }, respecAt: 30 },
   { fixture: 'empty', jade: 13999, prestige: null },
   { fixture: 'old-v5pre-play', jade: 2.2e6, prestige: null, own: ['body'] },
-  { fixture: 'v1-distinct', jade: 4.4e15, prestige: { blade: { done: 21, cur: [] }, fortune: { done: 3, cur: [] } }, respecAt: 38 },
+  { fixture: 'v1-distinct', jade: 4.4e15, prestige: { blade: { done: 35, cur: [] }, fortune: { done: 3, cur: [] } }, respecAt: 38 },
 ]
 
 function mulberry(seed) {
