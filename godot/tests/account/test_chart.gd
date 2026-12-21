@@ -2,9 +2,8 @@ extends PortTest
 ## The port's Meridian Chart (data/account/chart.json, written by tools/chart/make_chart.cjs) and the save step 1->2
 ## that refunds the old one (SaveClean step 1, at the frozen prices of data/account/chart_v1.json).
 ## The data: every point is reachable from the root, the links go both ways, no id is used twice, no two points
-## stand on each other, and the whole chart gives what the whole old chart gave plus what the Renown ranks gave
-## before they became unlocks only (each splittable stat within 15%, each whole stat exactly), each rank bonus whole
-## on one rare point. The step: an old save with points gets their Jade back and an empty chart, a save
+## stand on each other, the whole chart gives the totals of the balance of 21 December 2026 (NOW), crit chance only
+## on a few Blade majors, each rank bonus whole on one rare point. The step: an old save with points gets their Jade back and an empty chart, a save
 ## without points changes only its version, and loading the result again refunds nothing more.
 
 const GEN: String = "res://tests/account/gen/chart-store/"
@@ -12,23 +11,23 @@ const GEN: String = "res://tests/account/gen/chart-store/"
 const WHOLE: Array[String] = ["count", "pierce", "weaponSlots", "dashCharges", "lives", "passiveSlots",
 	"inscriptionSlots", "startLevel", "rerolls", "banishes", "ward", "atk", "enemyHp", "sigStart", "bell", "wardStart",
 	"ascLife"]
-## The stat bonuses of the Renown ranks (ranks.js rankTable, buildHero and jadeReward in the JavaScript game), now on
-## the chart: rank 5's signature head start, rank 6's Jade Bell in a slot of its own, rank 7's +10% Jade (Sect
-## Elder), the rerolls, banishes and free level of ranks 10, 22 and 19, rank 15's ward, the run tunes of ranks 13, 18,
-## 20, 24 and 30 (Jade 5 + 10 + 10 with Sect Elder's, Renown 5 + 10, hero experience 10 + 10, loot 8), rank 26's
-## +15 health and +3% damage, rank 27's 8% faster Wind Step and the Ascent's rest heal (0.25 -> 0.40), purse kept
-## (0.5 -> 0.6) and revive of ranks 12, 25 and 28.
-const RANK_BONUS: Dictionary = {"sigStart": 1.0, "weaponSlots": 1.0, "bell": 1.0, "runJade": 25.0, "rerolls": 1.0,
-	"banishes": 1.0, "startLevel": 1.0, "wardStart": 1.0, "runFame": 15.0, "runHeroXp": 20.0, "runLoot": 8.0,
-	"hp": 15.0, "dmg": 3.0, "dash": 8.0, "restHeal": 15.0, "fallKeep": 10.0, "ascLife": 1.0}
 ## Each rank bonus whole on one rare point (tools/chart/make_chart.cjs RANK_POINTS).
 const RANK_POINTS: Dictionary = {"rank_sig": {"sigStart": 1.0}, "rank_bell": {"weaponSlots": 1.0, "bell": 1.0},
 	"rank_elder": {"runJade": 10.0}, "rank_reroll": {"rerolls": 1.0}, "rank_rest": {"restHeal": 15.0},
-	"rank_jade": {"runJade": 5.0}, "rank_ward": {"wardStart": 1.0}, "rank_tutor": {"runHeroXp": 10.0},
+	"rank_jade": {"runJade": 6.0}, "rank_ward": {"wardStart": 1.0}, "rank_tutor": {"runHeroXp": 10.0},
 	"rank_start": {"startLevel": 1.0}, "rank_banner": {"runFame": 5.0}, "rank_banish": {"banishes": 1.0},
-	"rank_loot": {"runLoot": 8.0}, "rank_fall": {"fallKeep": 10.0}, "rank_vessel": {"hp": 15.0, "dmg": 3.0},
+	"rank_loot": {"runLoot": 8.0}, "rank_fall": {"fallKeep": 10.0}, "rank_vessel": {"hp": 22.0, "dmg": 10.0},
 	"rank_dash": {"dash": 8.0}, "rank_revive": {"ascLife": 1.0},
 	"rank_crown": {"runJade": 10.0, "runFame": 10.0, "runHeroXp": 10.0}}
+## The whole chart's totals after the balance of 21 December 2026 (tools/chart/make_chart.cjs MINOR_RULES and
+## MAJOR_STATS: minor points give +5% damage, +15% crit damage, no crit chance; the main stats of the other branches
+## two to three times what they were; move speed, attack speed, damage reduction and regeneration as they were).
+const NOW: Dictionary = {"dmg": 85.0, "critDmg": 195.0, "haste": 30.0, "atk": 10.0, "crit": 9.0, "weaponSlots": 2.0,
+	"bell": 1.0, "count": 1.0, "pierce": 1.0, "speed": 55.0, "dash": 41.0, "pickup": 180.0, "dashCharges": 1.0,
+	"runJade": 92.0, "luck": 90.0, "heroXp": 138.0, "rerolls": 4.0, "banishes": 4.0, "runLoot": 8.0, "runFame": 15.0,
+	"runHeroXp": 20.0, "enemyHp": 25.0, "jade": 20.0, "xp": 117.0, "hp": 217.0, "sigStart": 1.0, "startLevel": 3.0,
+	"armor": 12.0, "passiveSlots": 1.0, "regen": 3.4, "wardStart": 1.0, "ward": 20.0, "lives": 1.0, "area": 60.0,
+	"restHeal": 15.0, "fallKeep": 10.0, "ascLife": 1.0, "inscriptionSlots": 1.0}
 ## The least distance between two points, in chart units (the largest point is drawn 40 across).
 const MIN_GAP: float = 48.0
 
@@ -111,25 +110,23 @@ func test_b_no_two_points_share_an_id_or_a_place() -> void:
 	ok(least >= MIN_GAP, "the closest points (%s) are %.1f apart, at least %.0f" % [pair, least, MIN_GAP])
 
 
-func test_c_the_whole_chart_gives_what_the_old_one_gave() -> void:
+func test_c_the_whole_chart_gives_the_balanced_totals() -> void:
 	var old: Dictionary = _old()
-	var was: Dictionary = _totals(old.get("nodes", []) as Array)
-	for k: Variant in RANK_BONUS:
-		was[k] = AccountNum.or0(was.get(k, null)) + AccountNum.f(RANK_BONUS[k])
 	var now: Dictionary = _totals(_c().chart_nodes.values())
 	var bad: PackedStringArray = PackedStringArray()
-	for k: Variant in was:
-		var a: float = AccountNum.f(was[k])
-		var b: float = AccountNum.or0(now.get(k, null))
-		if WHOLE.has(str(k)):
-			if b != a:
-				bad.append("%s: %s, was %s (a whole stat keeps its total)" % [k, b, a])
-		elif absf(b - a) > absf(a) * 0.15:
-			bad.append("%s: %s, was %s (more than 15%% apart)" % [k, b, a])
+	for k: Variant in NOW:
+		if AccountNum.or0(now.get(k, null)) != AccountNum.f(NOW[k]):
+			bad.append("%s: %s, should be %s" % [k, now.get(k, null), NOW[k]])
 	for k: Variant in now:
-		if not was.has(k):
+		if not NOW.has(k):
 			bad.append("%s is new" % k)
-	eq(", ".join(bad), "", "each stat of the whole chart against the old chart and the ranks' bonuses")
+	eq(", ".join(bad), "", "each stat of the whole chart")
+	# Crit chance is scarce: on Blade's major points only.
+	for n: Dictionary in _c().chart_nodes.values():
+		if (n["stats"] as Dictionary).has("crit") and (str(n["kind"]) != "major" or int(AccountContent.num(n, "branch")) != 0):
+			bad.append(str(n["id"]))
+	eq(", ".join(bad), "", "crit chance only on Blade's major points")
+	ok(AccountNum.f(now["crit"]) <= 11.0, "crit chance from the whole chart at most 11%")
 	eq(AccountNum.f(now["weaponSlots"]), 2.0, "the whole chart: 2 more weapon slots (5 in all)")
 	eq(AccountNum.f(now["passiveSlots"]), 1.0, "and 1 more passive slot (5 in all)")
 	for id: String in RANK_POINTS:
@@ -173,8 +170,9 @@ func test_c_the_whole_chart_gives_what_the_old_one_gave() -> void:
 
 
 func test_d_a_point_costs_more_the_deeper_it_lies() -> void:
-	# Depth: the fewest links from the root. Within a branch, the dearest ordinary point of one depth costs no more
-	# than the cheapest of the next depth.
+	# Depth: the fewest links from the root. Prices never fall on the way out: each minor point's first minor
+	# ancestor on its shortest way back to the root (its parent: the first of its links one step nearer; rare points
+	# between are passed over) costs no more than it.
 	var nodes: Dictionary = _c().chart_nodes
 	var depth: Dictionary = {MeridianChart.ROOT: 0.0}
 	var todo: Array = [MeridianChart.ROOT]
@@ -184,23 +182,23 @@ func test_d_a_point_costs_more_the_deeper_it_lies() -> void:
 			if not depth.has(o):
 				depth[o] = AccountNum.f(depth[id]) + 1.0
 				todo.append(o)
-	var lo: Dictionary = {}
-	var hi: Dictionary = {}
+	var bad: PackedStringArray = PackedStringArray()
 	for id: Variant in nodes:
 		var n: Dictionary = nodes[id]
 		if str(n["kind"]) != "minor":
 			continue
-		var key: String = "%d:%d" % [int(AccountContent.num(n, "branch")), int(AccountNum.f(depth[id]))]
-		var c: float = AccountContent.num(n, "cost")
-		lo[key] = minf(AccountNum.f(lo[key]) if lo.has(key) else INF, c)
-		hi[key] = maxf(AccountNum.f(hi[key]) if hi.has(key) else -INF, c)
-	var bad: PackedStringArray = PackedStringArray()
-	for key: String in hi:
-		var parts: PackedStringArray = key.split(":")
-		var next: String = "%s:%d" % [parts[0], int(parts[1]) + 1]
-		if lo.has(next) and AccountNum.f(lo[next]) < AccountNum.f(hi[key]):
-			bad.append("branch %s depth %s" % [parts[0], parts[1]])
-	eq(", ".join(bad), "", "prices rise with depth")
+		var p: Dictionary = n
+		while true:
+			var up: Variant = null
+			for o: Variant in (p["links"] as Array):
+				if up == null and AccountNum.f(depth[o]) == AccountNum.f(depth[p["id"]]) - 1.0:
+					up = o
+			p = nodes[up] if up != null else {}
+			if p.is_empty() or str(p["kind"]) in ["root", "minor"]:
+				break
+		if not p.is_empty() and str(p["kind"]) == "minor" and AccountContent.num(p, "cost") > AccountContent.num(n, "cost"):
+			bad.append(str(id))
+	eq(", ".join(bad), "", "prices rise on the way out")
 	for id: Variant in nodes:
 		var n: Dictionary = nodes[id]
 		var whole: bool = false
