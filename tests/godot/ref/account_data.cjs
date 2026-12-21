@@ -1,8 +1,9 @@
 'use strict'
 // Writes godot/data/account/account.json from the JavaScript game's account code (src/shared/data.js, tree.js,
 // meta.js, ranks.js, vows.js, ascent.js, saves.js, loaded by account_ref.cjs): the heroes and their talents, the
-// realms, stages, stats, gear slots, rarities and uniques, the bounty types, the Meridian Chart's nodes and links, the
-// old rank refund prices, the arts the 0->1 save step keeps, the vows' points and the tier multipliers.
+// realms, stages, stats, gear slots, rarities and uniques, the bounty types, the old rank refund prices, the arts the
+// 0->1 save step keeps, the vows' points and the tier multipliers. The Meridian Chart is the port's own
+// (godot/data/account/chart.json, tools/chart/make_chart.cjs) and the save version the port's (account_ref.cjs PORT_V).
 //
 //   node tests/godot/ref/account_data.cjs [root of a JavaScript checkout] [--check]
 //
@@ -24,7 +25,8 @@ const J = code => JSON.parse(game.run('JSON.stringify(' + code + ')'))
 const TIER_TOP = 999
 const data = {
   about: 'Written by tests/godot/ref/account_data.cjs from the JavaScript game. Do not edit by hand: run it again.',
-  meta_v: J('metaV'),
+  // The port's save version: the JavaScript game's and the port's own steps (account_ref.cjs PORT_V).
+  meta_v: require('./account_ref.cjs').PORT_V,
   heroes: J(`heroes.map((h,i)=>({name:h.name,weapon:h.weapon,weapon_id:h.weaponId,color:h.color,dash:h.dash,trait:h.trait,
     base:metaHeroBase[i]||{},talents:h.talents.map(([level,name,desc,mods])=>({level,name,desc,mods})),
     signature:h.signature}))`),
@@ -39,8 +41,6 @@ const data = {
   uniques: J('uniques'),
   bounty_types: J('bountyTypes.map(b=>Object.fromEntries(Object.entries(b).filter(e=>typeof e[1]!=="function")))'),
   bounty_reward: J('bountyReward'),
-  chart: J(`({branches:treeBranches.map(b=>({id:b.id,name:b.name,glyph:b.glyph,color:b.color,blurb:b.blurb})),
-    nodes:treeNodes.map(n=>({id:n.id,branch:n.branch,kind:n.kind,name:n.name,desc:n.desc,cost:n.cost,stats:n.stats,x:n.x,y:n.y,links:n.links}))})`),
   old_ranks: J('metaOldRanks.map(([top,price])=>({top,prices:Array.from({length:top},(_,r)=>price(r))}))'),
   keep_arts: J('(()=>{const o={};metaSteps[0](o);return o.arsenal.keep})()'),
   renown_first_paid: J('rankFirstPaid'),
@@ -52,28 +52,31 @@ const data = {
   arsenal: J(`heroes.map((h,i)=>artArsenal(i).map(r=>{const d=r.def,need=Array.isArray(d.needs)
     return {id:d.id,unlock:d.unlock||null,hero:d.hero??null,union:need,
       awakeners:need?d.needs.map(artArsAwakener).filter(Boolean).map(pa=>({id:pa.id,unlock:pa.unlock||null,hero:pa.hero??null})):[]}}))`),
-  // The Renown ranks (ranks.js): the perks by rank index, the hero's stat changes and the run-wide tunes each rank
-  // brings at a fight's start (measured by running each run() on a tune of ones), and the one-time gifts (read from
-  // each once()'s source: rankGiveJade/Stones/Shards/Item and their numbers, in order).
-  ranks: J(`(()=>{const out=[];for(const [k,v] of Object.entries(rankTable)){
-    let tune=null
-    if(v.run){const keep={...runTune};for(const key in runTune)runTune[key]=1;v.run();tune={};for(const key in runTune)if(runTune[key]!==1)tune[key]=runTune[key];Object.assign(runTune,keep)}
+  // The Renown ranks (ranks.js, as account_ref.cjs gives them to the port: unlocks only): the perks by rank index and
+  // the one-time gifts (read from each once()'s source: rankGiveJade/Stones/Shards/Item and their numbers, in order);
+  // vow_order: the order the vows open in (perk vowOpen counts along it); legacy: the old table's Ascent and vow perks
+  // an account upgraded from the JavaScript game keeps up to its legacyRank; old_bonus: the old table's stat bonuses
+  // in words, by rank index (the lobby's notice); "chart": the Meridian Chart's stats that do what the ranks' stat
+  // bonuses did (account_ref.cjs PORT_CHART).
+  ranks: Object.assign(J(`(()=>{const out=[];for(const [k,v] of Object.entries(rankTable)){
+    if(v.mods||v.run)throw new Error('rank '+k+' still changes stats')
     const gifts=v.once?[...v.once.toString().matchAll(/rankGive(\\w+)\\((\\d+)\\)/g)].map(m=>({type:m[1].toLowerCase(),n:+m[2]})):[]
-    out.push({k:+k,perk:v.perk||null,mods:v.mods||null,tune,gifts})}
-    return {defaults:rankDefaults,table:out,ward_at:rankWardAt,first_paid:rankFirstPaid,echo_at:rankEchoAt,
-      echo_step:rankEchoStep,echo_pay:rankEchoPay}})()`),
+    out.push({k:+k,perk:v.perk||null,gifts})}
+    return {defaults:rankDefaults,table:out,first_paid:rankFirstPaid,echo_at:rankEchoAt,
+      echo_step:rankEchoStep,echo_pay:rankEchoPay,vow_order:__portVowOrder,legacy:__portLegacy,old_bonus:__portOldBonus}})()`),
+    { chart: require('./account_ref.cjs').PORT_CHART }),
   rules: {
     clean: { safe_max: 9007199254740991, stars_min: 1, stars_max: 5, level_per_star: 10, rarity_max: 4, tier_min: 1,
-      tier_max: 99, plus_max: 10, factor_min: 0.1, factor_max: 2, peril_max: 10, vow_cap: 30, vow_best: 6,
-      vow_best_max: 60, ascent_best: 6, ascent_max: 9999, sav_id_max: 24 },
+      tier_max: 99, plus_max: 10, factor_min: 0.1, factor_max: 2, peril_max: 10, vow_cap: J('__vowFull'), vow_best: 6,
+      vow_best_max: J('__vowFull'), ascent_best: 6, ascent_max: 9999, sav_id_max: 24 },
     progress: { xp_base: 50, xp_per_level: 35, level_per_star: 10, star_shards: [10, 20, 40, 80],
       star_jade: [50, 150, 1500, 4000], free_heroes: 2, rank_hero: 2, rank_hero_at: 1, stage_peril_from: 3 },
     gear: { main_mul: 2, plus_knee: 3, plus_main: [0.1, 0.03], plus_affix: [0.04, 0.01] },
     build: { max_min: 10, max_base: 100, hp_per_level: 2, regen_per: 5, lives_stars: 4, damage_min: 1, damage_base: 13,
       dmg_mul_min: 0.1, pct: 100, dmg_per_level: 0.02, per_star: 0.08, haste_min: 1, area_min: 1, crit_base: 0.05,
       crit_dmg_base: 1.5, speed_base: 195, dash_cap: 60, swallow: 0.65, dash_charges: 1, pickup_base: 100,
-      jade_cap: 0.6, weapon_slots: 3, bell_rank: 5, passive_slots: 4, inscription_slots: 2, enemy_hp_min: 0.25,
-      sig_start: 1, sig_rank: 4, sig_stars: 2, start_with: ['bell'], dash_min: 0.4, turtle_ward: 10 },
+      jade_cap: 0.6, weapon_slots: 3, passive_slots: 4, inscription_slots: 2, enemy_hp_min: 0.25,
+      sig_start: 1, sig_stars: 2, start_with: ['bell'], dash_min: 0.4, turtle_ward: 10 },
     power: { crit_cap: 0.75, count: 0.2, pierce: 0.05, weapon_slot: 0.25, passive_slot: 0.08, inscription_slot: 0.1,
       sig: 0.05, start_level: 0.04, start_with: 0.04, lives: 0.4, armor_cap: 60, regen: 45, ward: 300, speed: 0.4,
       charge: 20, offence: 16.5, toughness: 1.5 },
@@ -86,14 +89,16 @@ const data = {
     actions: { enhance_stones: 4, enhance_jade: 5, plus_max: 10, salvage: [2, 5, 12, 30, 80], salvage_spent: 0.5,
       bonus_tier: 3, bonus_luck: 0, bonus_min: 3, bonus_shards: 5, fresh_cap: 64 },
     daily: { seed_start: 7, seed_mul: 31, seed_mod: 2147483646, lcg_mul: 16807, lcg_mod: 2147483647, count: 3 },
-    // game.js runBank, jadeReward, the page found when every manual is complete (5 Jade).
-    bank: { win_fame: 50, elite_fame: 5, jade_stage: 0.25, jade_peril: 0.15, toad: 1.4, elder: 1.1, elder_rank: 6,
+    // game.js runBank, jadeReward (without Sect Elder's +10%: a chart point now), the page found when every manual is
+    // complete (5 Jade).
+    bank: { win_fame: 50, elite_fame: 5, jade_stage: 0.25, jade_peril: 0.15, toad: 1.4,
       xp_time: 1.2, xp_kill: 0.3, xp_win: 150, xp_peril: 0.1, peril_max: 10, page_jade: 5, win_jade: 40 },
-    // vows.js: vowBonus (per point: Jade, Renown, hero XP, loot; points counted up to bonus_cap), the ranks that open
-    // each set (vowSetRank), and the 'prestart' changes by vow and degree, in the order vows.js makes them: the run
-    // tunes multiplied (runTune keys) and the hero's stat changes (statApply lists). The suite "bank" banks runs
-    // with vows against vows.js itself, so a change there shows.
-    vows: { bonus: [0.04, 0.04, 0.03, 0.02], bonus_cap: 30, set_rank: [0, 9, 11, 14, 17],
+    // vows.js: vowBonus (per point: Jade, Renown, hero XP, loot; points counted up to bonus_cap, every vow's highest
+    // degree: the last rank's limit), the 'prestart' changes by vow and degree, in the order vows.js makes them: the
+    // run tunes multiplied (runTune keys) and the hero's stat changes (statApply lists), and the pillar of growth each
+    // peak vow leaves out of the built hero (off, account_ref.cjs PORT_PILLAR). The suite "bank" banks runs with vows
+    // against vows.js itself, so a change there shows.
+    vows: { bonus: [0.04, 0.04, 0.03, 0.02], bonus_cap: J('__vowFull'), off: require('./account_ref.cjs').PORT_PILLAR,
       tune: { iron: [{ foeHp: 1.25, bossHp: 1.15 }, { foeHp: 1.5, bossHp: 1.3 }, { foeHp: 2, bossHp: 1.5 }],
         silk: [{ foeDmg: 1.25, bossDmg: 1.25 }, { foeDmg: 1.5, bossDmg: 1.5 }, { foeDmg: 2, bossDmg: 2 }],
         thunder: [{ storm: 1.6 }, { storm: 2.5 }], swift: [{ foeSpeed: 1.12 }, { foeSpeed: 1.25 }],
@@ -113,5 +118,5 @@ if (check) {
   console.log('account.json matches the JavaScript game')
 } else {
   fs.writeFileSync(out, text)
-  console.log('wrote', out, data.heroes.length, 'heroes,', data.chart.nodes.length, 'chart nodes')
+  console.log('wrote', out, data.heroes.length, 'heroes')
 }

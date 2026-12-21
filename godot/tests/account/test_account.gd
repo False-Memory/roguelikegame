@@ -75,10 +75,26 @@ func _units(acc: Dictionary, newer: bool) -> Dictionary:
 		var p: Dictionary = HeroBuild.build(acc, i)
 		p["power"] = HeroBuild.power(p)
 		heroes.append(p)
+	var perks: Array = []
+	for k: Variant in (c.ranks["defaults"] as Dictionary):
+		perks.append([k, Ranks.perk(acc, str(k))])
+	# The heroes with every pillar a peak vow can leave out left out, the vows open and the Ascent's trials.
+	var bare: Array = []
+	for i: int in c.heroes.size():
+		var p: Dictionary = HeroBuild.build(acc, i, PackedStringArray(["stars", "talents", "gear", "chart"]))
+		p["power"] = HeroBuild.power(p)
+		bare.append(p)
+	var vows_open: Array = []
+	for v: Variant in c.vow_defs:
+		if Vows.is_open(acc, str((v as Dictionary)["id"])):
+			vows_open.append((v as Dictionary)["id"])
+	var asc: Array = []
+	for i: int in c.stages.size():
+		asc.append(Ranks.ascent_open(acc, i))
 	return {"rank": AccountProgress.rank_index(acc), "stages": stages, "unlocked": unlocked, "levelCap": caps,
 		"xpNeed": needs, "starCost": costs, "learned": learned, "items": items, "gear": AccountGear.totals(acc),
 		"tree": MeridianChart.totals(acc), "spent": MeridianChart.spent(acc), "states": states, "heroes": heroes,
-		"newer": newer}
+		"perks": perks, "bare": bare, "vowsOpen": vows_open, "ascentOpen": asc, "newer": newer}
 
 
 func _store(path: String, text: String) -> void:
@@ -133,8 +149,9 @@ func test_b_newer_refused() -> void:
 	eq(cleaner.read("[1]").status, "unreadable", "a list: unreadable")
 	eq(cleaner.read("{").status, "unreadable", "broken text: unreadable")
 	eq(cleaner.read("{\"v\":0}").status, "ok", "an older save: ok")
-	eq(cleaner.read("{\"v\":1}").status, "ok", "a save of this version: ok")
-	eq(cleaner.read("{\"v\":2}").status, "newer", "a save one version on: newer")
+	eq(cleaner.read("{\"v\":1}").status, "ok", "a save of the JavaScript game's version: ok")
+	eq(cleaner.read("{\"v\":2}").status, "ok", "a save of this version: ok")
+	eq(cleaner.read("{\"v\":3}").status, "newer", "a save one version on: newer")
 
 
 ## The numbers docs/port/inventory/account.md section K measured.
@@ -205,11 +222,18 @@ func test_g_fight_takes_enemy_hp_and_start_with() -> void:
 	eq(mb.hp, ma.hp * 1.25, "the master's health times enemyHp")
 	eq(wager.heroes[0].armory.weapons.get("bell", 0), 1, "the Jade Bell held from the start")
 	eq(plain.heroes[0].armory.weapons.has("bell"), false, "no bell without startWith")
-	var rank5: Dictionary = SaveClean.new().fresh()
-	rank5["fame"] = 260000
-	var built: Dictionary = HeroBuild.build(rank5, 0)
-	var sw: PackedStringArray = built["startWith"]
-	eq(sw.has("bell"), true, "rank 5 starts with the bell")
+	# The ranks give no stats now: the Jade Bell, its slot and the signature art's head start are chart points.
+	var high: Dictionary = SaveClean.new().fresh()
+	high["fame"] = 2000000
+	var built: Dictionary = HeroBuild.build(high, 0)
+	eq((built["startWith"] as PackedStringArray).size(), 0, "the highest rank alone gives no bell")
+	eq(built["weaponSlots"], 3.0, "nor a weapon slot")
+	eq(built["sigStart"], 1.0, "nor a signature head start")
+	high["tree"] = ["rank_bell", "rank_sig"]
+	built = HeroBuild.build(high, 0)
+	eq((built["startWith"] as PackedStringArray).has("bell"), true, "Bell of the Monastery starts with the bell")
+	eq(built["weaponSlots"], 4.0, "in a slot of its own")
+	eq(built["sigStart"], 2.0, "Signature Drills: the signature art one level higher")
 
 
 ## The test build's account (TestAccount.load_account): a save named on the command line is read and cleaned, the
@@ -221,3 +245,41 @@ func test_f_test_build_account() -> void:
 	eq(JsJson.write(acc), _text("want/now.json"), "the named save, cleaned")
 	eq(FileAccess.get_file_as_string(path), before, "the save file is unchanged")
 	eq(JsJson.write(TestAccount.load_account(PackedStringArray())), JsJson.write(SaveClean.new().fresh()), "no save: fresh")
+
+
+## The rank table opens the Ascent one trial at a time and the vows a few at a time, each rank's words name what it
+## opens, and the last rank lifts the vow limit to every vow at its highest degree.
+func test_h_what_each_rank_opens() -> void:
+	var c: AccountContent = AccountContent.shared()
+	var last: int = -1
+	for s: int in c.stages.size():
+		var k: int = Ranks.ascent_rank(s)
+		ok(k > last, "the Ascent of trial %d opens after the one before it" % s)
+		last = k
+		var words: String = str((c.realms[k] as Dictionary)["reward"])
+		ok(words.contains(str((c.stages[s] as Dictionary)["name"])), "rank %d's words name the trial it opens: %s" % [k + 1, words])
+	var order: Array = c.ranks["vow_order"]
+	eq(order.size(), c.vow_defs.size(), "every vow is in the opening order once")
+	var at: Dictionary = {}
+	for id: Variant in order:
+		var k: int = Vows.open_rank(str(id))
+		ok(k >= 0, str(id) + " opens at some rank")
+		var seen: int = at.get(k, 0)
+		at[k] = seen + 1
+		var name: String = str((c.vow_by_id[id] as Dictionary)["name"])
+		var words: String = str((c.realms[k] as Dictionary)["reward"])
+		ok(words.contains(name), "rank %d's words name the vow it opens (%s): %s" % [k + 1, name, words])
+	for k: int in at:
+		var n: int = at[k]
+		ok(n >= 1 and n <= 3, "one to three vows open at rank %d" % (k + 1))
+	var top: int = c.realms.size() - 1
+	eq(Vows.full_total(), 78.0, "every vow at its highest degree is 78 points")
+	eq(Ranks.reaches_at("vowCap", Vows.full_total()), top, "only the last rank lifts the vow limit")
+	eq(Ranks.reaches_at("vowCap", 30.0), 16, "the cap reaches 30 at rank 17")
+	ok(str((c.realms[top] as Dictionary)["reward"]).contains("No vow limit"), "and its words say so")
+	var acc: Dictionary = SaveClean.new().fresh()
+	acc["fame"] = AccountNum.f((c.realms[top] as Dictionary)["need"])
+	ok(Vows.no_limit(acc), "an account at the last rank has no vow limit")
+	var b: Array = Vows.bonus(Vows.full_total(), true)
+	for x: Variant in b:
+		ok(is_finite(AccountNum.f(x)) and AccountNum.f(x) >= 1.0 and AccountNum.f(x) < 5.0, "the reward factors at 78 points are finite and below 5")

@@ -96,10 +96,38 @@ func test_menu_locks_follow_the_account() -> void:
 	_key(m, KEY_EQUAL)
 	eq(m.menu.hero, 2, "a locked hero can be looked at")
 	eq(m.menu.stage, 0, "a locked stage cannot be chosen")
-	eq(m.menu.peril, 0, "no Tribulation above what the stage has opened")
+	eq(m.menu.peril, 1, "+ shows Tribulation 1")
+	ok(not m.menu.peril_open(), "which the stage has not opened")
 	ok(m.menu.go_button.disabled, "Start is off for a locked hero")
 	_key(m, KEY_ENTER)
 	eq(m.state, GameMain.State.MENU, "Enter does not start a run with a locked hero")
+	_done(m)
+
+
+func test_a_locked_tribulation_is_shown_and_not_entered() -> void:
+	var m: GameMain = _main(_adept())
+	var at: int = m.menu.peril_max[0]
+	eq(m.menu.peril, 0, "starts with no tribulation")
+	ok(m.menu.peril_prev.disabled and not m.menu.peril_next.disabled, "the left arrow is off at 0")
+	for i: int in at + 1:
+		_key(m, KEY_EQUAL)
+	eq(m.menu.peril, at + 1, "+ goes one past the highest open level")
+	ok(not m.menu.peril_open(), "that level is locked")
+	ok(m.menu.peril_view.text.ends_with("LOCKED"), "and says so: " + m.menu.peril_view.text)
+	ok(m.menu.page_text().contains("to open it"), "and says what opens it")
+	ok(m.menu.go_button.disabled, "Start is off on a locked level")
+	ok(m.menu.go_button.text.begins_with("Tribulation %d is locked" % (at + 1)), "and says why: " + m.menu.go_button.text)
+	_key(m, KEY_ENTER)
+	eq(m.state, GameMain.State.MENU, "Enter does not start a locked level")
+	for i: int in 20:
+		_key(m, KEY_EQUAL)
+	eq(m.menu.peril, Lobby.MAX_PERIL, "+ stops at the last level")
+	ok(m.menu.peril_next.disabled, "the right arrow is off there")
+	m.menu.peril_prev.pressed.emit()
+	eq(m.menu.peril, Lobby.MAX_PERIL - 1, "the left arrow goes down one")
+	while m.menu.peril > at:
+		_key(m, KEY_MINUS)
+	ok(m.menu.peril_open() and not m.menu.go_button.disabled, "back on an open level Start is on")
 	_done(m)
 
 
@@ -173,7 +201,8 @@ func test_menu_keys_start_a_fight() -> void:
 	ok(m.menu.visible, "menu shown")
 	eq(m.menu.hero_buttons.size(), 7, "seven heroes on the menu")
 	eq(m.menu.stage_buttons.size(), 6, "six stages on the menu")
-	eq(m.menu.peril_buttons.size(), 11, "Tribulation 0 to 10 on the menu")
+	ok(m.menu.peril_view != null and m.menu.peril_prev != null and m.menu.peril_next != null,
+			"the Tribulation selector on the menu")
 	_key(m, KEY_RIGHT)
 	_key(m, KEY_RIGHT)
 	_key(m, KEY_DOWN)

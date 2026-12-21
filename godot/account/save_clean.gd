@@ -70,6 +70,8 @@ func fresh() -> Dictionary:
 		"heroes": hs, "bag": [], "equip": equip, "pages": {}, "nextId": one, "peril": peril, "daily": null,
 		"totals": _fresh_totals(), "tree": [], "seen": {}, "refund": zero, "arsenal": {"v": one, "keep": [], "fresh": []}}
 	_clean_exts(a)
+	# Its chart is the new one from the start (old_chart).
+	a["chartRefund"] = zero
 	return a
 
 
@@ -87,6 +89,7 @@ func upgrade(old: Dictionary) -> Dictionary:
 	while n < c.meta_v:
 		_step(int(n), o)
 		n += 1.0
+	old_chart(o)
 	o["v"] = JsNum.math_max(c.meta_v, version_of(old))
 	return o
 
@@ -100,8 +103,70 @@ func _step(n: int, o: Dictionary) -> void:
 			if not (AccountNum.at(ars, "keep") is Array):
 				var fr: Variant = AccountNum.at(ars, "fresh")
 				o["arsenal"] = {"v": 1.0, "keep": c.keep_arts.duplicate(), "fresh": fr if fr is Array else []}
+		1:
+			# 1->2 (the port's own step; tests/godot/ref/account_ref.cjs PORT_STEPS is its JavaScript twin): the
+			# Meridian Chart and the Renown ranks were redrawn. Nothing is done here: old_chart, after the steps, refunds
+			# the old chart and records the old rank for a save of any version, since the version alone cannot tell
+			# whether a save comes from the JavaScript game.
+			pass
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
+
+
+## The Meridian Chart was redrawn (the port's chart; the old one is frozen in data/account/chart_v1.json). A save's
+## chartRefund field says its points are the new chart's: fresh() writes it, and this writes it once, with the Jade
+## it gave back. A save without it (any save of the JavaScript game, whatever its version: a later JavaScript save
+## step may number the save 2 or more without knowing of the port) holds the old chart's points: each is refunded
+## at its old price, the list is emptied, and the Jade goes to jade and to refund (the lobby's notice). A save with
+## no points gets the field and the refund of nothing. Run by upgrade after its steps, for every version.
+## The Renown ranks were redrawn with the chart, so the same save also gets legacyRank, the rank index its Renown
+## gave (the Ascent and vows the old table gave there stay open: Ranks.perk, account.json ranks.legacy), and
+## rankNotice 1 when that rank had stat bonuses (ranks.old_bonus, now points of the chart) for the lobby's notice.
+## The one risk left: a save that holds new-chart points but lost its chartRefund field (edited by hand, or
+## written by a future JavaScript game that copies the port's points without the field) is taken for an old one,
+## and its points are refunded at the old prices.
+static func old_chart(o: Dictionary) -> void:
+	if AccountNum.is_num(o.get("chartRefund", null)):
+		return
+	var c: AccountContent = AccountContent.shared()
+	var k: float = rank_of(AccountNum.meta_int(o.get("fame", null)))
+	o["legacyRank"] = k
+	var told: bool = false
+	for r: Variant in c.ranks.get("old_bonus", []):
+		told = told or k >= AccountContent.num(r as Dictionary, "k")
+	if told:
+		o["rankNotice"] = 1.0
+	var jade: float = 0.0
+	var tree_v: Variant = o.get("tree", null)
+	if tree_v is Array and not (tree_v as Array).is_empty():
+		var cost: Dictionary = c.old_chart_cost
+		var seen_ids: Dictionary = {}
+		for id: Variant in tree_v as Array:
+			if id is String and not seen_ids.has(id):
+				seen_ids[id] = true
+				if cost.has(id):
+					jade += AccountNum.f(cost[id])
+		o["tree"] = []
+		if jade > 0.0:
+			o["jade"] = AccountNum.meta_int(o.get("jade", null)) + jade
+			o["refund"] = AccountNum.meta_int(o.get("refund", null)) + jade
+	o["chartRefund"] = jade
+
+
+## The rank index Renown fame gives (the last realm whose need it reaches), -1 below the first.
+static func rank_of(fame: float) -> float:
+	var k: float = -1.0
+	var realms: Array = AccountContent.shared().realms
+	for i: int in realms.size():
+		if fame >= AccountContent.num(realms[i] as Dictionary, "need"):
+			k = float(i)
+	return k
+
+
+## Whether old_chart refunds points in old (a parsed save, before its upgrade), so the store writes it back at once.
+static func refunds_chart(old: Dictionary) -> bool:
+	var t: Variant = old.get("tree", null)
+	return not AccountNum.is_num(old.get("chartRefund", null)) and t is Array and not (t as Array).is_empty()
 
 
 ## meta.js metaRestore: any parsed save -> a clean account. old is not changed; fields this code does not know are
@@ -173,6 +238,10 @@ func restore(old_in: Dictionary) -> Dictionary:
 	a["jade"] = AccountNum.f(a["jade"]) + refund
 	a["refund"] = AccountNum.meta_int(old.get("refund", null)) + refund
 	a["v"] = old["v"]
+	# legacyRank is never above the rank the account's own Renown gives (account_ref.cjs, metaRestore).
+	var lr: Variant = a.get("legacyRank", null)
+	if AccountNum.is_num(lr) and AccountNum.f(lr) > rank_of(AccountNum.f(a["fame"])):
+		a["legacyRank"] = rank_of(AccountNum.f(a["fame"]))
 	_clean_exts(a)
 	return a
 

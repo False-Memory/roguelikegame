@@ -64,9 +64,10 @@ function __bank(s){
  chosen=s.hero;stage=s.stage;peril=s.peril
  p=buildHero(chosen)
  runTuneReset()
- const top=rankIndex()
- for(let k=0;k<=top;k++){statApply(p,rankTable[k]?.mods,'rank:'+(k+1));rankTable[k]?.run?.()}
- run={jade:s.jade-(s.won?40:0),elites:s.elites,events:s.events,elder:rankIndex()>=6,
+ // The ranks' 'prestart' as the port has it (account_ref.cjs: the chart's run stats raise the tunes); Sect Elder's
+ // +10% Jade is the chart's runJade there, so a run's elder is always false.
+ __portPrestart()
+ run={jade:s.jade-(s.won?40:0),elites:s.elites,events:s.events,elder:false,
   loot:{items:[],shards:heroes.map(()=>0),pages:{},stones:s.stones},bossAt:600}
  kills=s.kills;time=s.time
  __emit('prestart','vows')
@@ -107,6 +108,7 @@ function __bank(s){
  r.ranks=notes
  if(notes.length)save()
  __emit('end','vows',r)
+ __portSealed=false  // the ranks' 'end' as the port has it (account_ref.cjs __portEnd): the chart counts again
  if(account.sav)account.sav.play+=Math.round(time||0)
  artArsEnd(r)
  save()
@@ -144,7 +146,8 @@ function __act(a){
    const snap=JSON.stringify(account)
    if(!claimBonus()){account=JSON.parse(snap);return false}
    return true}
-  case 'refund_ack':if(!(account.refund>0))return false;account.refund=0;save();return true
+  // hall.js hallRefundNotice, with the port's notice of the ranks' stat bonuses (rankNotice) told with it.
+  case 'refund_ack':if(!(account.refund>0)&&!account.rankNotice)return false;account.refund=0;if('rankNotice' in account)account.rankNotice=0;save();return true
   case 'arsenal_seen':__arsSeen(a[1]);return true
   case 'rank_settle':{const n=rankSettle(a[1]);if(n.length)save();return true}
   case 'mark_seen':markSeen(a[1]);return true
@@ -192,7 +195,7 @@ const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', '
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
   'vow_step', 'vow_step', 'vow_step', 'vow_clear']
 const VOW_IDS = ['iron', 'silk', 'thunder', 'swift', 'beggar', 'twin', 'bowl', 'rain', 'pond', 'wrath', 'incense', 'blade',
-  'hunted', 'breath', 'nowhere']
+  'hunted', 'breath', 'stars', 'heart', 'robe', 'sealed', 'nowhere']
 
 function runSummary(g, artIds) {
   const stage = g.int(6), peril = g.int(4), won = g() < 0.5, tier = 1 + stage * 2 + peril
@@ -372,6 +375,10 @@ exports.prepare = dir => {
         a.fame += 1.25e6; a.refund = 750
         // Masters that fell once, so the Vows wake in those trials.
         a.peril = [0, 1, 2, 3, 4, 5].map(i => Math.max(a.peril[i] || 0, i < 4 ? 1 : 0))
+        // The chart's points that were the ranks' bonuses (account_ref.cjs portRanks): the run tunes, the Ascent's
+        // purse kept after a fall, the ward and the Bell, so that runs bank them as the JavaScript game would.
+        a.tree = [...new Set([...a.tree, 'rank_elder', 'rank_jade', 'rank_crown', 'rank_tutor', 'rank_banner',
+          'rank_loot', 'rank_fall', 'rank_rest', 'rank_revive', 'rank_ward', 'rank_bell', 'rank_sig'])]
       }
       text = JSON.stringify(a)
     }

@@ -1,0 +1,4632 @@
+{
+ "about": "Written by tools/chart/make_chart.cjs from chart_v1.json. Do not edit by hand: change the script and run it again.",
+ "branches": [
+  {
+   "id": "blade",
+   "name": "Blade",
+   "glyph": "刃",
+   "color": "#ff8f78",
+   "blurb": "Damage, critical strikes and a larger arsenal."
+  },
+  {
+   "id": "wind",
+   "name": "Wind",
+   "glyph": "风",
+   "color": "#7fd6f2",
+   "blurb": "Footwork, Wind Step and the tempo of your strikes."
+  },
+  {
+   "id": "fortune",
+   "name": "Fortune",
+   "glyph": "福",
+   "color": "#f4d48f",
+   "blurb": "Jade, luck and a say in what fate offers."
+  },
+  {
+   "id": "sect",
+   "name": "Sect",
+   "glyph": "宗",
+   "color": "#c7a6ff",
+   "blurb": "Training, head starts and broader teachings."
+  },
+  {
+   "id": "body",
+   "name": "Body",
+   "glyph": "体",
+   "color": "#a8d672",
+   "blurb": "Health, protection and second chances."
+  },
+  {
+   "id": "spirit",
+   "name": "Spirit",
+   "glyph": "气",
+   "color": "#86dfbd",
+   "blurb": "Qi itself: insight, reach and deeper scriptures."
+  }
+ ],
+ "nodes": [
+  {
+   "id": "root",
+   "branch": -1,
+   "kind": "root",
+   "name": "Dantian",
+   "desc": "The sea of qi where every meridian begins.",
+   "cost": 0,
+   "stats": {},
+   "x": 600,
+   "y": 600,
+   "links": [
+    "blade_t2_1",
+    "wind_t1_1",
+    "fortune_t1_1",
+    "sect_t1_1",
+    "body_t1_1",
+    "spirit_t1_1"
+   ]
+  },
+  {
+   "id": "blade_t2_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge I",
+   "desc": "+1.3% damage.",
+   "cost": 27,
+   "stats": {
+    "dmg": 1.3
+   },
+   "x": 600,
+   "y": 520,
+   "links": [
+    "root",
+    "blade_t2_2",
+    "blade_t2_3"
+   ]
+  },
+  {
+   "id": "blade_t2_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge II",
+   "desc": "+1.3% damage.",
+   "cost": 49,
+   "stats": {
+    "dmg": 1.3
+   },
+   "x": 566,
+   "y": 472,
+   "links": [
+    "blade_t2_1",
+    "blade_b1_1",
+    "blade_b1_2"
+   ]
+  },
+  {
+   "id": "blade_t2_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge III",
+   "desc": "+1.4% damage.",
+   "cost": 49,
+   "stats": {
+    "dmg": 1.4
+   },
+   "x": 634,
+   "y": 472,
+   "links": [
+    "blade_t2_1",
+    "blade_b1_2",
+    "blade_b1_3"
+   ]
+  },
+  {
+   "id": "blade_b1_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Steady Eye I",
+   "desc": "+0.6% crit chance.",
+   "cost": 87,
+   "stats": {
+    "crit": 0.6
+   },
+   "x": 537,
+   "y": 427,
+   "links": [
+    "blade_t2_2",
+    "blade_a2_1",
+    "blade_a2_2"
+   ]
+  },
+  {
+   "id": "blade_b1_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Steady Eye II",
+   "desc": "+0.7% crit chance.",
+   "cost": 87,
+   "stats": {
+    "crit": 0.7
+   },
+   "x": 600,
+   "y": 416,
+   "links": [
+    "blade_t2_2",
+    "blade_t2_3",
+    "blade_a2_2",
+    "blade_a2_3"
+   ]
+  },
+  {
+   "id": "blade_b1_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Steady Eye III",
+   "desc": "+0.7% crit chance.",
+   "cost": 87,
+   "stats": {
+    "crit": 0.7
+   },
+   "x": 663,
+   "y": 427,
+   "links": [
+    "blade_t2_3",
+    "blade_a2_3",
+    "blade_b2_1"
+   ]
+  },
+  {
+   "id": "blade_a2_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Folded Steel I",
+   "desc": "+2% damage.",
+   "cost": 160,
+   "stats": {
+    "dmg": 2
+   },
+   "x": 510,
+   "y": 382,
+   "links": [
+    "blade_b1_1",
+    "blade_b2_2",
+    "blade_b2_3",
+    "spirit_b1_1"
+   ]
+  },
+  {
+   "id": "blade_a2_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Folded Steel II",
+   "desc": "+2% damage.",
+   "cost": 160,
+   "stats": {
+    "dmg": 2
+   },
+   "x": 569,
+   "y": 366,
+   "links": [
+    "blade_b1_2",
+    "blade_b1_1",
+    "blade_b2_3",
+    "blade_t3_1"
+   ]
+  },
+  {
+   "id": "blade_a2_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Folded Steel III",
+   "desc": "+2% damage.",
+   "cost": 160,
+   "stats": {
+    "dmg": 2
+   },
+   "x": 631,
+   "y": 366,
+   "links": [
+    "blade_b1_2",
+    "blade_b1_3",
+    "blade_t3_1",
+    "blade_t3_2"
+   ]
+  },
+  {
+   "id": "blade_b2_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Points I",
+   "desc": "+4% crit damage.",
+   "cost": 160,
+   "stats": {
+    "critDmg": 4
+   },
+   "x": 690,
+   "y": 382,
+   "links": [
+    "blade_b1_3",
+    "blade_t3_2",
+    "blade_t3_3",
+    "wind_a1_1"
+   ]
+  },
+  {
+   "id": "blade_b2_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Points II",
+   "desc": "+4% crit damage.",
+   "cost": 280,
+   "stats": {
+    "critDmg": 4
+   },
+   "x": 483,
+   "y": 337,
+   "links": [
+    "blade_a2_1",
+    "blade_t3_4",
+    "blade_x_1"
+   ]
+  },
+  {
+   "id": "blade_b2_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Points III",
+   "desc": "+4% crit damage.",
+   "cost": 280,
+   "stats": {
+    "critDmg": 4
+   },
+   "x": 540,
+   "y": 318,
+   "links": [
+    "blade_a2_2",
+    "blade_a2_1",
+    "blade_x_1",
+    "blade_x_2"
+   ]
+  },
+  {
+   "id": "blade_t3_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Battle-Forged I",
+   "desc": "+2% damage.",
+   "cost": 280,
+   "stats": {
+    "dmg": 2
+   },
+   "x": 600,
+   "y": 312,
+   "links": [
+    "blade_a2_2",
+    "blade_a2_3",
+    "blade_x_2",
+    "blade_x_3"
+   ]
+  },
+  {
+   "id": "blade_t3_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Battle-Forged II",
+   "desc": "+2% damage.",
+   "cost": 280,
+   "stats": {
+    "dmg": 2
+   },
+   "x": 660,
+   "y": 318,
+   "links": [
+    "blade_a2_3",
+    "blade_b2_1",
+    "blade_x_3",
+    "blade_t1"
+   ]
+  },
+  {
+   "id": "blade_t3_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Battle-Forged III",
+   "desc": "+2% damage.",
+   "cost": 280,
+   "stats": {
+    "dmg": 2
+   },
+   "x": 717,
+   "y": 337,
+   "links": [
+    "blade_b2_1",
+    "blade_a1"
+   ]
+  },
+  {
+   "id": "blade_t3_4",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Battle-Forged IV",
+   "desc": "+2% damage.",
+   "cost": 510,
+   "stats": {
+    "dmg": 2
+   },
+   "x": 456,
+   "y": 292,
+   "links": [
+    "blade_b2_2",
+    "blade_t4_1"
+   ]
+  },
+  {
+   "id": "blade_x_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Flowing Cut I",
+   "desc": "+0.6% crit chance and +1% attack speed.",
+   "cost": 510,
+   "stats": {
+    "crit": 0.6,
+    "haste": 1
+   },
+   "x": 512,
+   "y": 272,
+   "links": [
+    "blade_b2_3",
+    "blade_b2_2",
+    "blade_t4_2",
+    "blade_t4_3"
+   ]
+  },
+  {
+   "id": "blade_x_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Flowing Cut II",
+   "desc": "+0.7% crit chance and +1% attack speed.",
+   "cost": 510,
+   "stats": {
+    "crit": 0.7,
+    "haste": 1
+   },
+   "x": 570,
+   "y": 261,
+   "links": [
+    "blade_t3_1",
+    "blade_b2_3",
+    "blade_t4_3",
+    "blade_t3_w"
+   ]
+  },
+  {
+   "id": "blade_x_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Flowing Cut III",
+   "desc": "+0.7% crit chance and +1% attack speed.",
+   "cost": 510,
+   "stats": {
+    "crit": 0.7,
+    "haste": 1
+   },
+   "x": 630,
+   "y": 261,
+   "links": [
+    "blade_t3_1",
+    "blade_t3_2",
+    "blade_t3_w",
+    "blade_b3_1"
+   ]
+  },
+  {
+   "id": "blade_t1",
+   "branch": 0,
+   "kind": "major",
+   "name": "Whetstone",
+   "desc": "+1 base damage on every hit.",
+   "cost": 1020,
+   "stats": {
+    "atk": 1
+   },
+   "x": 688,
+   "y": 272,
+   "links": [
+    "blade_t3_2",
+    "blade_b3_1",
+    "blade_b3_2"
+   ]
+  },
+  {
+   "id": "blade_a1",
+   "branch": 0,
+   "kind": "major",
+   "name": "Weighted Hilt",
+   "desc": "+1 base damage.",
+   "cost": 1020,
+   "stats": {
+    "atk": 1
+   },
+   "x": 744,
+   "y": 292,
+   "links": [
+    "blade_t3_3",
+    "blade_b3_3"
+   ]
+  },
+  {
+   "id": "blade_t4_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Killing Intent I",
+   "desc": "+1% crit chance and +2.6% crit damage.",
+   "cost": 920,
+   "stats": {
+    "crit": 1,
+    "critDmg": 2.6
+   },
+   "x": 430,
+   "y": 247,
+   "links": [
+    "blade_t3_4",
+    "blade_b3_4",
+    "spirit_t4_3"
+   ]
+  },
+  {
+   "id": "blade_t4_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Killing Intent II",
+   "desc": "+1% crit chance and +2.7% crit damage.",
+   "cost": 920,
+   "stats": {
+    "crit": 1,
+    "critDmg": 2.7
+   },
+   "x": 484,
+   "y": 225,
+   "links": [
+    "blade_x_1",
+    "rank_bell",
+    "blade_t5_1"
+   ]
+  },
+  {
+   "id": "blade_t4_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Killing Intent III",
+   "desc": "+1% crit chance and +2.7% crit damage.",
+   "cost": 920,
+   "stats": {
+    "crit": 1,
+    "critDmg": 2.7
+   },
+   "x": 542,
+   "y": 212,
+   "links": [
+    "blade_x_2",
+    "blade_x_1",
+    "blade_t5_1",
+    "blade_t5_2"
+   ]
+  },
+  {
+   "id": "blade_t3_w",
+   "branch": 0,
+   "kind": "major",
+   "name": "Tempered Core",
+   "desc": "+1 base damage.",
+   "cost": 1840,
+   "stats": {
+    "atk": 1
+   },
+   "x": 600,
+   "y": 208,
+   "links": [
+    "blade_x_2",
+    "blade_x_3",
+    "blade_t5_2",
+    "blade_t5_3"
+   ]
+  },
+  {
+   "id": "blade_b3_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Executioner I",
+   "desc": "+1% crit chance and +5% crit damage.",
+   "cost": 920,
+   "stats": {
+    "crit": 1,
+    "critDmg": 5
+   },
+   "x": 658,
+   "y": 212,
+   "links": [
+    "blade_x_3",
+    "blade_t1",
+    "blade_t5_3",
+    "blade_t5_4"
+   ]
+  },
+  {
+   "id": "blade_b3_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Executioner II",
+   "desc": "+1% crit chance and +5% crit damage.",
+   "cost": 920,
+   "stats": {
+    "crit": 1,
+    "critDmg": 5
+   },
+   "x": 716,
+   "y": 225,
+   "links": [
+    "blade_t1",
+    "blade_t5_4",
+    "blade_a3"
+   ]
+  },
+  {
+   "id": "blade_b3_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Executioner III",
+   "desc": "+1% crit chance and +5% crit damage.",
+   "cost": 920,
+   "stats": {
+    "crit": 1,
+    "critDmg": 5
+   },
+   "x": 770,
+   "y": 247,
+   "links": [
+    "blade_a1",
+    "blade_t5_w",
+    "wind_t3_4"
+   ]
+  },
+  {
+   "id": "blade_b3_4",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Executioner IV",
+   "desc": "+1% crit chance and +5% crit damage.",
+   "cost": 1700,
+   "stats": {
+    "crit": 1,
+    "critDmg": 5
+   },
+   "x": 404,
+   "y": 202,
+   "links": [
+    "blade_t4_1"
+   ]
+  },
+  {
+   "id": "rank_bell",
+   "branch": 0,
+   "kind": "major",
+   "name": "Bell of the Monastery",
+   "desc": "+1 weapon slot and every run begins with the Jade Bell.",
+   "cost": 3400,
+   "stats": {
+    "weaponSlots": 1,
+    "bell": 1
+   },
+   "x": 457,
+   "y": 180,
+   "links": [
+    "blade_t4_2"
+   ]
+  },
+  {
+   "id": "blade_t5_1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Master’s Edge I",
+   "desc": "+2.5% damage.",
+   "cost": 1700,
+   "stats": {
+    "dmg": 2.5
+   },
+   "x": 513,
+   "y": 165,
+   "links": [
+    "blade_t4_3",
+    "blade_t4_2"
+   ]
+  },
+  {
+   "id": "blade_t5_2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Master’s Edge II",
+   "desc": "+2.5% damage.",
+   "cost": 1700,
+   "stats": {
+    "dmg": 2.5
+   },
+   "x": 571,
+   "y": 157,
+   "links": [
+    "blade_t3_w",
+    "blade_t4_3",
+    "blade_k"
+   ]
+  },
+  {
+   "id": "blade_t5_3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Master’s Edge III",
+   "desc": "+2.5% damage.",
+   "cost": 1700,
+   "stats": {
+    "dmg": 2.5
+   },
+   "x": 629,
+   "y": 157,
+   "links": [
+    "blade_t3_w",
+    "blade_b3_1",
+    "blade_k"
+   ]
+  },
+  {
+   "id": "blade_t5_4",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Master’s Edge IV",
+   "desc": "+2.5% damage.",
+   "cost": 1700,
+   "stats": {
+    "dmg": 2.5
+   },
+   "x": 687,
+   "y": 165,
+   "links": [
+    "blade_b3_1",
+    "blade_b3_2"
+   ]
+  },
+  {
+   "id": "blade_a3",
+   "branch": 0,
+   "kind": "major",
+   "name": "Splitting Stroke",
+   "desc": "Projectile weapons fire 1 more projectile, but you deal 10% less damage.",
+   "cost": 3400,
+   "stats": {
+    "count": 1,
+    "dmg": -10
+   },
+   "x": 743,
+   "y": 180,
+   "links": [
+    "blade_b3_2"
+   ]
+  },
+  {
+   "id": "blade_t5_w",
+   "branch": 0,
+   "kind": "major",
+   "name": "Piercing Line",
+   "desc": "Projectiles pierce 1 more foe and +1 base damage.",
+   "cost": 3400,
+   "stats": {
+    "pierce": 1,
+    "atk": 1
+   },
+   "x": 796,
+   "y": 202,
+   "links": [
+    "blade_b3_3"
+   ]
+  },
+  {
+   "id": "blade_k",
+   "branch": 0,
+   "kind": "keystone",
+   "name": "Arsenal of Heaven",
+   "desc": "Wield one more weapon in every run.",
+   "cost": 30000,
+   "stats": {
+    "weaponSlots": 1
+   },
+   "x": 600,
+   "y": 104,
+   "links": [
+    "blade_t5_2",
+    "blade_t5_3"
+   ]
+  },
+  {
+   "id": "wind_t1_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Feet I",
+   "desc": "+2 move speed.",
+   "cost": 27,
+   "stats": {
+    "speed": 2
+   },
+   "x": 669,
+   "y": 560,
+   "links": [
+    "root",
+    "wind_t1_2",
+    "wind_t1_3"
+   ]
+  },
+  {
+   "id": "wind_t1_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Feet II",
+   "desc": "+2 move speed.",
+   "cost": 49,
+   "stats": {
+    "speed": 2
+   },
+   "x": 693,
+   "y": 507,
+   "links": [
+    "wind_t1_1",
+    "wind_t2_1",
+    "wind_t2_2"
+   ]
+  },
+  {
+   "id": "wind_t1_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Feet III",
+   "desc": "+2 move speed.",
+   "cost": 49,
+   "stats": {
+    "speed": 2
+   },
+   "x": 728,
+   "y": 566,
+   "links": [
+    "wind_t1_1",
+    "wind_t2_2",
+    "wind_t2_3"
+   ]
+  },
+  {
+   "id": "wind_t2_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Hands I",
+   "desc": "+1% attack speed.",
+   "cost": 87,
+   "stats": {
+    "haste": 1
+   },
+   "x": 718,
+   "y": 459,
+   "links": [
+    "wind_t1_2",
+    "wind_a1_1",
+    "wind_a1_2"
+   ]
+  },
+  {
+   "id": "wind_t2_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Hands II",
+   "desc": "+1% attack speed.",
+   "cost": 87,
+   "stats": {
+    "haste": 1
+   },
+   "x": 759,
+   "y": 508,
+   "links": [
+    "wind_t1_2",
+    "wind_t1_3",
+    "wind_a1_2",
+    "wind_a1_3"
+   ]
+  },
+  {
+   "id": "wind_t2_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Hands III",
+   "desc": "+1% attack speed.",
+   "cost": 87,
+   "stats": {
+    "haste": 1
+   },
+   "x": 781,
+   "y": 568,
+   "links": [
+    "wind_t1_3",
+    "wind_a1_3",
+    "wind_b1_1"
+   ]
+  },
+  {
+   "id": "wind_a1_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Rapid Draw I",
+   "desc": "+1% attack speed.",
+   "cost": 160,
+   "stats": {
+    "haste": 1
+   },
+   "x": 744,
+   "y": 413,
+   "links": [
+    "wind_t2_1",
+    "wind_b1_2",
+    "wind_b1_3",
+    "blade_b2_1"
+   ]
+  },
+  {
+   "id": "wind_a1_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Rapid Draw II",
+   "desc": "+1% attack speed.",
+   "cost": 160,
+   "stats": {
+    "haste": 1
+   },
+   "x": 787,
+   "y": 456,
+   "links": [
+    "wind_t2_2",
+    "wind_t2_1",
+    "wind_b1_3",
+    "wind_a2_1"
+   ]
+  },
+  {
+   "id": "wind_a1_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Rapid Draw III",
+   "desc": "+1% attack speed.",
+   "cost": 160,
+   "stats": {
+    "haste": 1
+   },
+   "x": 818,
+   "y": 510,
+   "links": [
+    "wind_t2_2",
+    "wind_t2_3",
+    "wind_a2_1",
+    "wind_a2_2"
+   ]
+  },
+  {
+   "id": "wind_b1_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Tailwind I",
+   "desc": "+2 move speed.",
+   "cost": 160,
+   "stats": {
+    "speed": 2
+   },
+   "x": 834,
+   "y": 569,
+   "links": [
+    "wind_t2_3",
+    "wind_a2_2",
+    "wind_a2_3",
+    "fortune_a1_1"
+   ]
+  },
+  {
+   "id": "wind_b1_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Tailwind II",
+   "desc": "+2 move speed.",
+   "cost": 280,
+   "stats": {
+    "speed": 2
+   },
+   "x": 769,
+   "y": 367,
+   "links": [
+    "wind_a1_1",
+    "wind_b2_1",
+    "wind_b2_2"
+   ]
+  },
+  {
+   "id": "wind_b1_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Tailwind III",
+   "desc": "+3 move speed.",
+   "cost": 280,
+   "stats": {
+    "speed": 3
+   },
+   "x": 814,
+   "y": 407,
+   "links": [
+    "wind_a1_2",
+    "wind_a1_1",
+    "wind_b2_2",
+    "wind_b2_3"
+   ]
+  },
+  {
+   "id": "wind_a2_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Flurry I",
+   "desc": "+1.3% attack speed.",
+   "cost": 280,
+   "stats": {
+    "haste": 1.3
+   },
+   "x": 849,
+   "y": 456,
+   "links": [
+    "wind_a1_2",
+    "wind_a1_3",
+    "wind_b2_3",
+    "wind_t3_1"
+   ]
+  },
+  {
+   "id": "wind_a2_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Flurry II",
+   "desc": "+1.3% attack speed.",
+   "cost": 280,
+   "stats": {
+    "haste": 1.3
+   },
+   "x": 874,
+   "y": 511,
+   "links": [
+    "wind_a1_3",
+    "wind_b1_1",
+    "wind_t3_1",
+    "wind_t3_2"
+   ]
+  },
+  {
+   "id": "wind_a2_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Flurry III",
+   "desc": "+1.4% attack speed.",
+   "cost": 280,
+   "stats": {
+    "haste": 1.4
+   },
+   "x": 886,
+   "y": 570,
+   "links": [
+    "wind_b1_1",
+    "wind_t3_3"
+   ]
+  },
+  {
+   "id": "wind_b2_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Drifting Leaf I",
+   "desc": "Wind Step recharges 2% faster.",
+   "cost": 510,
+   "stats": {
+    "dash": 2
+   },
+   "x": 795,
+   "y": 321,
+   "links": [
+    "wind_b1_2",
+    "wind_t3_4"
+   ]
+  },
+  {
+   "id": "wind_b2_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Drifting Leaf II",
+   "desc": "Wind Step recharges 2% faster.",
+   "cost": 510,
+   "stats": {
+    "dash": 2
+   },
+   "x": 840,
+   "y": 360,
+   "links": [
+    "wind_b1_3",
+    "wind_b1_2",
+    "wind_x_1",
+    "wind_x_2"
+   ]
+  },
+  {
+   "id": "wind_b2_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Drifting Leaf III",
+   "desc": "Wind Step recharges 2% faster.",
+   "cost": 510,
+   "stats": {
+    "dash": 2
+   },
+   "x": 879,
+   "y": 405,
+   "links": [
+    "wind_a2_1",
+    "wind_b1_3",
+    "wind_x_2",
+    "wind_x_3"
+   ]
+  },
+  {
+   "id": "wind_t3_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Cloud Stride I",
+   "desc": "+3 move speed and Wind Step recharges 2% faster.",
+   "cost": 510,
+   "stats": {
+    "speed": 3,
+    "dash": 2
+   },
+   "x": 908,
+   "y": 456,
+   "links": [
+    "wind_a2_1",
+    "wind_a2_2",
+    "wind_x_3",
+    "wind_t4_1"
+   ]
+  },
+  {
+   "id": "wind_t3_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Cloud Stride II",
+   "desc": "+3 move speed and Wind Step recharges 2% faster.",
+   "cost": 510,
+   "stats": {
+    "speed": 3,
+    "dash": 2
+   },
+   "x": 928,
+   "y": 512,
+   "links": [
+    "wind_a2_2",
+    "wind_t4_1",
+    "wind_t4_2"
+   ]
+  },
+  {
+   "id": "wind_t3_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Cloud Stride III",
+   "desc": "+3 move speed and Wind Step recharges 2% faster.",
+   "cost": 510,
+   "stats": {
+    "speed": 3,
+    "dash": 2
+   },
+   "x": 939,
+   "y": 570,
+   "links": [
+    "wind_a2_3",
+    "wind_t4_3"
+   ]
+  },
+  {
+   "id": "wind_t3_4",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Cloud Stride IV",
+   "desc": "+3 move speed and Wind Step recharges 2% faster.",
+   "cost": 920,
+   "stats": {
+    "speed": 3,
+    "dash": 2
+   },
+   "x": 821,
+   "y": 276,
+   "links": [
+    "wind_b2_1",
+    "wind_a3_1",
+    "blade_b3_3"
+   ]
+  },
+  {
+   "id": "wind_x_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Lucky Breeze I",
+   "desc": "+1 move speed and +5 pickup range.",
+   "cost": 920,
+   "stats": {
+    "speed": 1,
+    "pickup": 5
+   },
+   "x": 867,
+   "y": 313,
+   "links": [
+    "wind_b2_2",
+    "wind_a3_2",
+    "wind_a3_3"
+   ]
+  },
+  {
+   "id": "wind_x_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Lucky Breeze II",
+   "desc": "+2 move speed and +5 pickup range.",
+   "cost": 920,
+   "stats": {
+    "speed": 2,
+    "pickup": 5
+   },
+   "x": 906,
+   "y": 356,
+   "links": [
+    "wind_b2_3",
+    "wind_b2_2",
+    "wind_a3_3",
+    "wind_a3_4"
+   ]
+  },
+  {
+   "id": "wind_x_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Lucky Breeze III",
+   "desc": "+2 move speed and +5 pickup range.",
+   "cost": 920,
+   "stats": {
+    "speed": 2,
+    "pickup": 5
+   },
+   "x": 939,
+   "y": 404,
+   "links": [
+    "wind_b2_3",
+    "wind_t3_1",
+    "wind_a3_4",
+    "wind_b3_1"
+   ]
+  },
+  {
+   "id": "wind_t4_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Breath Control I",
+   "desc": "+1.3% attack speed and +1 move speed.",
+   "cost": 920,
+   "stats": {
+    "haste": 1.3,
+    "speed": 1
+   },
+   "x": 965,
+   "y": 457,
+   "links": [
+    "wind_t3_1",
+    "wind_t3_2",
+    "wind_b3_1",
+    "wind_b3_2"
+   ]
+  },
+  {
+   "id": "wind_t4_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Breath Control II",
+   "desc": "+1.3% attack speed and +2 move speed.",
+   "cost": 920,
+   "stats": {
+    "haste": 1.3,
+    "speed": 2
+   },
+   "x": 982,
+   "y": 513,
+   "links": [
+    "wind_t3_2",
+    "wind_b3_2",
+    "wind_b3_3"
+   ]
+  },
+  {
+   "id": "wind_t4_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Breath Control III",
+   "desc": "+1.4% attack speed and +2 move speed.",
+   "cost": 920,
+   "stats": {
+    "haste": 1.4,
+    "speed": 2
+   },
+   "x": 991,
+   "y": 571,
+   "links": [
+    "wind_t3_3",
+    "wind_b3_4",
+    "fortune_t4_1"
+   ]
+  },
+  {
+   "id": "wind_a3_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Storm Tempo I",
+   "desc": "+2% attack speed.",
+   "cost": 1700,
+   "stats": {
+    "haste": 2
+   },
+   "x": 847,
+   "y": 231,
+   "links": [
+    "wind_t3_4"
+   ]
+  },
+  {
+   "id": "wind_a3_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Storm Tempo II",
+   "desc": "+2% attack speed.",
+   "cost": 1700,
+   "stats": {
+    "haste": 2
+   },
+   "x": 893,
+   "y": 266,
+   "links": [
+    "wind_x_1",
+    "rank_dash"
+   ]
+  },
+  {
+   "id": "wind_a3_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Storm Tempo III",
+   "desc": "+2% attack speed.",
+   "cost": 1700,
+   "stats": {
+    "haste": 2
+   },
+   "x": 934,
+   "y": 307,
+   "links": [
+    "wind_x_2",
+    "wind_x_1",
+    "rank_dash",
+    "wind_t5_1"
+   ]
+  },
+  {
+   "id": "wind_a3_4",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Storm Tempo IV",
+   "desc": "+2% attack speed.",
+   "cost": 1700,
+   "stats": {
+    "haste": 2
+   },
+   "x": 969,
+   "y": 353,
+   "links": [
+    "wind_x_3",
+    "wind_x_2",
+    "wind_t5_1",
+    "wind_t5_2"
+   ]
+  },
+  {
+   "id": "wind_b3_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Vanishing Step I",
+   "desc": "Wind Step recharges 3% faster and +2 move speed.",
+   "cost": 1700,
+   "stats": {
+    "dash": 3,
+    "speed": 2
+   },
+   "x": 998,
+   "y": 404,
+   "links": [
+    "wind_x_3",
+    "wind_t4_1",
+    "wind_t5_2",
+    "wind_t5_3"
+   ]
+  },
+  {
+   "id": "wind_b3_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Vanishing Step II",
+   "desc": "Wind Step recharges 3% faster and +2 move speed.",
+   "cost": 1700,
+   "stats": {
+    "dash": 3,
+    "speed": 2
+   },
+   "x": 1020,
+   "y": 457,
+   "links": [
+    "wind_t4_1",
+    "wind_t4_2",
+    "wind_t5_3",
+    "wind_t5_4"
+   ]
+  },
+  {
+   "id": "wind_b3_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Vanishing Step III",
+   "desc": "Wind Step recharges 3% faster and +2 move speed.",
+   "cost": 1700,
+   "stats": {
+    "dash": 3,
+    "speed": 2
+   },
+   "x": 1035,
+   "y": 513,
+   "links": [
+    "wind_t4_2",
+    "wind_t5_4"
+   ]
+  },
+  {
+   "id": "wind_b3_4",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Vanishing Step IV",
+   "desc": "Wind Step recharges 3% faster and +2 move speed.",
+   "cost": 1700,
+   "stats": {
+    "dash": 3,
+    "speed": 2
+   },
+   "x": 1043,
+   "y": 571,
+   "links": [
+    "wind_t4_3"
+   ]
+  },
+  {
+   "id": "rank_dash",
+   "branch": 1,
+   "kind": "major",
+   "name": "Unhurried Step",
+   "desc": "Wind Step recharges 8% faster.",
+   "cost": 6000,
+   "stats": {
+    "dash": 8
+   },
+   "x": 961,
+   "y": 260,
+   "links": [
+    "wind_a3_3",
+    "wind_a3_2"
+   ]
+  },
+  {
+   "id": "wind_t5_1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gale Body I",
+   "desc": "+3 move speed and +1.2% attack speed.",
+   "cost": 3000,
+   "stats": {
+    "speed": 3,
+    "haste": 1.2
+   },
+   "x": 998,
+   "y": 304,
+   "links": [
+    "wind_a3_4",
+    "wind_a3_3",
+    "wind_k"
+   ]
+  },
+  {
+   "id": "wind_t5_2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gale Body II",
+   "desc": "+3 move speed and +1.2% attack speed.",
+   "cost": 3000,
+   "stats": {
+    "speed": 3,
+    "haste": 1.2
+   },
+   "x": 1030,
+   "y": 352,
+   "links": [
+    "wind_a3_4",
+    "wind_b3_1",
+    "wind_k"
+   ]
+  },
+  {
+   "id": "wind_t5_3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gale Body III",
+   "desc": "+3 move speed and +1.3% attack speed.",
+   "cost": 3000,
+   "stats": {
+    "speed": 3,
+    "haste": 1.3
+   },
+   "x": 1055,
+   "y": 404,
+   "links": [
+    "wind_b3_1",
+    "wind_b3_2",
+    "wind_k"
+   ]
+  },
+  {
+   "id": "wind_t5_4",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gale Body IV",
+   "desc": "+3 move speed and +1.3% attack speed.",
+   "cost": 3000,
+   "stats": {
+    "speed": 3,
+    "haste": 1.3
+   },
+   "x": 1075,
+   "y": 458,
+   "links": [
+    "wind_b3_2",
+    "wind_b3_3"
+   ]
+  },
+  {
+   "id": "wind_k",
+   "branch": 1,
+   "kind": "keystone",
+   "name": "Twin Swallows",
+   "desc": "Wind Step holds a second charge.",
+   "cost": 28000,
+   "stats": {
+    "dashCharges": 1
+   },
+   "x": 1075,
+   "y": 326,
+   "links": [
+    "wind_t5_2",
+    "wind_t5_1",
+    "wind_t5_3"
+   ]
+  },
+  {
+   "id": "fortune_t1_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Coin Pouch I",
+   "desc": "+2% Jade.",
+   "cost": 27,
+   "stats": {
+    "jade": 2
+   },
+   "x": 669,
+   "y": 640,
+   "links": [
+    "root",
+    "fortune_t1_2",
+    "fortune_t1_3"
+   ]
+  },
+  {
+   "id": "fortune_t1_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Coin Pouch II",
+   "desc": "+2% Jade.",
+   "cost": 49,
+   "stats": {
+    "jade": 2
+   },
+   "x": 728,
+   "y": 634,
+   "links": [
+    "fortune_t1_1",
+    "fortune_t2_1",
+    "fortune_t2_2"
+   ]
+  },
+  {
+   "id": "fortune_t1_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Coin Pouch III",
+   "desc": "+2% Jade.",
+   "cost": 49,
+   "stats": {
+    "jade": 2
+   },
+   "x": 693,
+   "y": 693,
+   "links": [
+    "fortune_t1_1",
+    "fortune_t2_2",
+    "fortune_t2_3"
+   ]
+  },
+  {
+   "id": "fortune_t2_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Sharp Eyes I",
+   "desc": "+1.6% Fortune.",
+   "cost": 87,
+   "stats": {
+    "luck": 1.6
+   },
+   "x": 781,
+   "y": 632,
+   "links": [
+    "fortune_t1_2",
+    "fortune_a1_1",
+    "fortune_a1_2"
+   ]
+  },
+  {
+   "id": "fortune_t2_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Sharp Eyes II",
+   "desc": "+1.7% Fortune.",
+   "cost": 87,
+   "stats": {
+    "luck": 1.7
+   },
+   "x": 759,
+   "y": 692,
+   "links": [
+    "fortune_t1_2",
+    "fortune_t1_3",
+    "fortune_a1_2",
+    "fortune_a1_3"
+   ]
+  },
+  {
+   "id": "fortune_t2_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Sharp Eyes III",
+   "desc": "+1.7% Fortune.",
+   "cost": 87,
+   "stats": {
+    "luck": 1.7
+   },
+   "x": 718,
+   "y": 741,
+   "links": [
+    "fortune_t1_3",
+    "fortune_a1_3",
+    "fortune_b1_1"
+   ]
+  },
+  {
+   "id": "fortune_a1_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Scavenger I",
+   "desc": "+5 pickup range.",
+   "cost": 160,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 834,
+   "y": 631,
+   "links": [
+    "fortune_t2_1",
+    "fortune_b1_2",
+    "fortune_b1_3",
+    "wind_b1_1"
+   ]
+  },
+  {
+   "id": "fortune_a1_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Scavenger II",
+   "desc": "+5 pickup range.",
+   "cost": 160,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 818,
+   "y": 690,
+   "links": [
+    "fortune_t2_2",
+    "fortune_t2_1",
+    "fortune_b1_3",
+    "fortune_a2_1"
+   ]
+  },
+  {
+   "id": "fortune_a1_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Scavenger III",
+   "desc": "+5 pickup range.",
+   "cost": 160,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 787,
+   "y": 744,
+   "links": [
+    "fortune_t2_2",
+    "fortune_t2_3",
+    "fortune_a2_1",
+    "fortune_a2_2"
+   ]
+  },
+  {
+   "id": "fortune_b1_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Haggler I",
+   "desc": "+2.6% Jade.",
+   "cost": 160,
+   "stats": {
+    "jade": 2.6
+   },
+   "x": 744,
+   "y": 787,
+   "links": [
+    "fortune_t2_3",
+    "fortune_a2_2",
+    "fortune_a2_3",
+    "sect_b1_1"
+   ]
+  },
+  {
+   "id": "fortune_b1_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Haggler II",
+   "desc": "+2.7% Jade.",
+   "cost": 280,
+   "stats": {
+    "jade": 2.7
+   },
+   "x": 886,
+   "y": 630,
+   "links": [
+    "fortune_a1_1",
+    "fortune_b2_1",
+    "fortune_b2_2"
+   ]
+  },
+  {
+   "id": "fortune_b1_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Haggler III",
+   "desc": "+2.7% Jade.",
+   "cost": 280,
+   "stats": {
+    "jade": 2.7
+   },
+   "x": 874,
+   "y": 689,
+   "links": [
+    "fortune_a1_2",
+    "fortune_a1_1",
+    "fortune_b2_2",
+    "fortune_b2_3"
+   ]
+  },
+  {
+   "id": "fortune_a2_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin I",
+   "desc": "+2.3% Fortune.",
+   "cost": 280,
+   "stats": {
+    "luck": 2.3
+   },
+   "x": 849,
+   "y": 744,
+   "links": [
+    "fortune_a1_2",
+    "fortune_a1_3",
+    "fortune_b2_3",
+    "fortune_x_1"
+   ]
+  },
+  {
+   "id": "fortune_a2_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin II",
+   "desc": "+2.3% Fortune.",
+   "cost": 280,
+   "stats": {
+    "luck": 2.3
+   },
+   "x": 814,
+   "y": 793,
+   "links": [
+    "fortune_a1_3",
+    "fortune_b1_1",
+    "fortune_x_1",
+    "fortune_x_2"
+   ]
+  },
+  {
+   "id": "fortune_a2_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin III",
+   "desc": "+2.4% Fortune.",
+   "cost": 280,
+   "stats": {
+    "luck": 2.4
+   },
+   "x": 769,
+   "y": 833,
+   "links": [
+    "fortune_b1_1",
+    "fortune_x_3"
+   ]
+  },
+  {
+   "id": "fortune_b2_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Tithe Collector I",
+   "desc": "+3.3% Jade.",
+   "cost": 510,
+   "stats": {
+    "jade": 3.3
+   },
+   "x": 939,
+   "y": 630,
+   "links": [
+    "fortune_b1_2",
+    "fortune_t4_1"
+   ]
+  },
+  {
+   "id": "fortune_b2_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Tithe Collector II",
+   "desc": "+3.3% Jade.",
+   "cost": 510,
+   "stats": {
+    "jade": 3.3
+   },
+   "x": 928,
+   "y": 688,
+   "links": [
+    "fortune_b1_3",
+    "fortune_b1_2",
+    "fortune_t4_2",
+    "fortune_t4_3"
+   ]
+  },
+  {
+   "id": "fortune_b2_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Tithe Collector III",
+   "desc": "+3.4% Jade.",
+   "cost": 510,
+   "stats": {
+    "jade": 3.4
+   },
+   "x": 908,
+   "y": 744,
+   "links": [
+    "fortune_a2_1",
+    "fortune_b1_3",
+    "fortune_t4_3",
+    "rank_reroll"
+   ]
+  },
+  {
+   "id": "fortune_x_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Patron’s Stipend I",
+   "desc": "+0.6% Jade and +2% hero experience.",
+   "cost": 510,
+   "stats": {
+    "jade": 0.6,
+    "heroXp": 2
+   },
+   "x": 879,
+   "y": 795,
+   "links": [
+    "fortune_a2_1",
+    "fortune_a2_2",
+    "rank_reroll",
+    "fortune_t3"
+   ]
+  },
+  {
+   "id": "fortune_x_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Patron’s Stipend II",
+   "desc": "+0.7% Jade and +2% hero experience.",
+   "cost": 510,
+   "stats": {
+    "jade": 0.7,
+    "heroXp": 2
+   },
+   "x": 840,
+   "y": 840,
+   "links": [
+    "fortune_a2_2",
+    "fortune_t3",
+    "fortune_a3_1"
+   ]
+  },
+  {
+   "id": "fortune_x_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Patron’s Stipend III",
+   "desc": "+0.7% Jade and +2% hero experience.",
+   "cost": 510,
+   "stats": {
+    "jade": 0.7,
+    "heroXp": 2
+   },
+   "x": 795,
+   "y": 879,
+   "links": [
+    "fortune_a2_3",
+    "fortune_a3_2"
+   ]
+  },
+  {
+   "id": "fortune_t4_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Auspicious Signs I",
+   "desc": "+2.6% Fortune and +0.6% Jade.",
+   "cost": 920,
+   "stats": {
+    "luck": 2.6,
+    "jade": 0.6
+   },
+   "x": 991,
+   "y": 629,
+   "links": [
+    "fortune_b2_1",
+    "fortune_a3_3",
+    "wind_t4_3"
+   ]
+  },
+  {
+   "id": "fortune_t4_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Auspicious Signs II",
+   "desc": "+2.7% Fortune and +0.7% Jade.",
+   "cost": 920,
+   "stats": {
+    "luck": 2.7,
+    "jade": 0.7
+   },
+   "x": 982,
+   "y": 687,
+   "links": [
+    "fortune_b2_2",
+    "fortune_a3_4",
+    "fortune_b3_1"
+   ]
+  },
+  {
+   "id": "fortune_t4_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Auspicious Signs III",
+   "desc": "+2.7% Fortune and +0.7% Jade.",
+   "cost": 920,
+   "stats": {
+    "luck": 2.7,
+    "jade": 0.7
+   },
+   "x": 965,
+   "y": 743,
+   "links": [
+    "fortune_b2_3",
+    "fortune_b2_2",
+    "fortune_b3_1",
+    "fortune_b3_2"
+   ]
+  },
+  {
+   "id": "rank_reroll",
+   "branch": 2,
+   "kind": "major",
+   "name": "Third Glance",
+   "desc": "+1 reroll of your art choices each run.",
+   "cost": 1840,
+   "stats": {
+    "rerolls": 1
+   },
+   "x": 939,
+   "y": 796,
+   "links": [
+    "fortune_b2_3",
+    "fortune_x_1",
+    "fortune_b3_2",
+    "fortune_b3_3"
+   ]
+  },
+  {
+   "id": "fortune_t3",
+   "branch": 2,
+   "kind": "major",
+   "name": "Second Glance",
+   "desc": "+1 reroll of your art choices each run.",
+   "cost": 1840,
+   "stats": {
+    "rerolls": 1
+   },
+   "x": 906,
+   "y": 844,
+   "links": [
+    "fortune_x_1",
+    "fortune_x_2",
+    "fortune_b3_3",
+    "fortune_b3_4"
+   ]
+  },
+  {
+   "id": "fortune_a3_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Sealed Scroll I",
+   "desc": "+1.2% Fortune.",
+   "cost": 920,
+   "stats": {
+    "luck": 1.2
+   },
+   "x": 867,
+   "y": 887,
+   "links": [
+    "fortune_x_2",
+    "fortune_b3_4",
+    "rank_jade"
+   ]
+  },
+  {
+   "id": "fortune_a3_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Sealed Scroll II",
+   "desc": "+1.2% Fortune.",
+   "cost": 920,
+   "stats": {
+    "luck": 1.2
+   },
+   "x": 821,
+   "y": 924,
+   "links": [
+    "fortune_x_3",
+    "rank_banish",
+    "sect_t4_3"
+   ]
+  },
+  {
+   "id": "fortune_a3_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Sealed Scroll III",
+   "desc": "+1.3% Fortune.",
+   "cost": 1700,
+   "stats": {
+    "luck": 1.3
+   },
+   "x": 1043,
+   "y": 629,
+   "links": [
+    "fortune_t4_1"
+   ]
+  },
+  {
+   "id": "fortune_a3_4",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Sealed Scroll IV",
+   "desc": "+1.3% Fortune.",
+   "cost": 1700,
+   "stats": {
+    "luck": 1.3
+   },
+   "x": 1035,
+   "y": 687,
+   "links": [
+    "fortune_t4_2",
+    "rank_loot"
+   ]
+  },
+  {
+   "id": "fortune_b3_1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Fate’s Favour I",
+   "desc": "+0.7% Jade.",
+   "cost": 1700,
+   "stats": {
+    "jade": 0.7
+   },
+   "x": 1020,
+   "y": 743,
+   "links": [
+    "fortune_t4_3",
+    "fortune_t4_2",
+    "rank_loot",
+    "rank_crown"
+   ]
+  },
+  {
+   "id": "fortune_b3_2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Fate’s Favour II",
+   "desc": "+0.7% Jade.",
+   "cost": 1700,
+   "stats": {
+    "jade": 0.7
+   },
+   "x": 998,
+   "y": 796,
+   "links": [
+    "rank_reroll",
+    "fortune_t4_3",
+    "rank_crown",
+    "fortune_a3_w"
+   ]
+  },
+  {
+   "id": "fortune_b3_3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Fate’s Favour III",
+   "desc": "+0.8% Jade.",
+   "cost": 1700,
+   "stats": {
+    "jade": 0.8
+   },
+   "x": 969,
+   "y": 847,
+   "links": [
+    "rank_reroll",
+    "fortune_t3",
+    "fortune_a3_w",
+    "fortune_b3_w"
+   ]
+  },
+  {
+   "id": "fortune_b3_4",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Fate’s Favour IV",
+   "desc": "+0.8% Jade.",
+   "cost": 1700,
+   "stats": {
+    "jade": 0.8
+   },
+   "x": 934,
+   "y": 893,
+   "links": [
+    "fortune_t3",
+    "fortune_a3_1",
+    "fortune_b3_w",
+    "fortune_t5"
+   ]
+  },
+  {
+   "id": "rank_jade",
+   "branch": 2,
+   "kind": "major",
+   "name": "Jade Tribute",
+   "desc": "+5% Jade from every run.",
+   "cost": 3400,
+   "stats": {
+    "runJade": 5
+   },
+   "x": 893,
+   "y": 934,
+   "links": [
+    "fortune_a3_1",
+    "fortune_t5"
+   ]
+  },
+  {
+   "id": "rank_banish",
+   "branch": 2,
+   "kind": "major",
+   "name": "Sealed Fate",
+   "desc": "+1 banish each run: strike an art from your choices for good.",
+   "cost": 3400,
+   "stats": {
+    "banishes": 1
+   },
+   "x": 847,
+   "y": 969,
+   "links": [
+    "fortune_a3_2"
+   ]
+  },
+  {
+   "id": "rank_loot",
+   "branch": 2,
+   "kind": "major",
+   "name": "Keen Plunder",
+   "desc": "+8% loot chance.",
+   "cost": 6000,
+   "stats": {
+    "runLoot": 8
+   },
+   "x": 1075,
+   "y": 742,
+   "links": [
+    "fortune_b3_1",
+    "fortune_a3_4"
+   ]
+  },
+  {
+   "id": "rank_crown",
+   "branch": 2,
+   "kind": "major",
+   "name": "Paragon’s Due",
+   "desc": "+10% Jade from every run, +10% Renown from every run and +10% hero experience from every run.",
+   "cost": 6000,
+   "stats": {
+    "runJade": 10,
+    "runFame": 10,
+    "runHeroXp": 10
+   },
+   "x": 1055,
+   "y": 796,
+   "links": [
+    "fortune_b3_2",
+    "fortune_b3_1",
+    "fortune_k"
+   ]
+  },
+  {
+   "id": "fortune_a3_w",
+   "branch": 2,
+   "kind": "major",
+   "name": "Banishing Seal",
+   "desc": "+1 banish each run: strike an art from your choices for good.",
+   "cost": 6000,
+   "stats": {
+    "banishes": 1
+   },
+   "x": 1030,
+   "y": 848,
+   "links": [
+    "fortune_b3_2",
+    "fortune_b3_3",
+    "fortune_k"
+   ]
+  },
+  {
+   "id": "fortune_b3_w",
+   "branch": 2,
+   "kind": "major",
+   "name": "Second Draw",
+   "desc": "+1 reroll of your art choices each run.",
+   "cost": 6000,
+   "stats": {
+    "rerolls": 1
+   },
+   "x": 998,
+   "y": 896,
+   "links": [
+    "fortune_b3_3",
+    "fortune_b3_4",
+    "fortune_k"
+   ]
+  },
+  {
+   "id": "fortune_t5",
+   "branch": 2,
+   "kind": "major",
+   "name": "Rewritten Stars",
+   "desc": "+1 reroll and +1 banish each run.",
+   "cost": 6000,
+   "stats": {
+    "rerolls": 1,
+    "banishes": 1
+   },
+   "x": 961,
+   "y": 940,
+   "links": [
+    "fortune_b3_4",
+    "rank_jade"
+   ]
+  },
+  {
+   "id": "fortune_k",
+   "branch": 2,
+   "kind": "keystone",
+   "name": "Heaven’s Wager",
+   "desc": "Foes have 25% more health. In return: +20% Jade, +25% Fortune and +15% qi.",
+   "cost": 28000,
+   "stats": {
+    "enemyHp": 25,
+    "jade": 20,
+    "luck": 25,
+    "xp": 15
+   },
+   "x": 1075,
+   "y": 874,
+   "links": [
+    "fortune_a3_w",
+    "rank_crown",
+    "fortune_b3_w"
+   ]
+  },
+  {
+   "id": "sect_t1_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Morning Drills I",
+   "desc": "+2% hero experience.",
+   "cost": 27,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 600,
+   "y": 680,
+   "links": [
+    "root",
+    "sect_t1_2",
+    "sect_t1_3"
+   ]
+  },
+  {
+   "id": "sect_t1_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Morning Drills II",
+   "desc": "+2% hero experience.",
+   "cost": 49,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 634,
+   "y": 728,
+   "links": [
+    "sect_t1_1",
+    "sect_a1_1",
+    "sect_a1_2"
+   ]
+  },
+  {
+   "id": "sect_t1_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Morning Drills III",
+   "desc": "+2% hero experience.",
+   "cost": 49,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 566,
+   "y": 728,
+   "links": [
+    "sect_t1_1",
+    "sect_a1_2",
+    "sect_a1_3"
+   ]
+  },
+  {
+   "id": "sect_a1_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Sect Dues I",
+   "desc": "+1.6% Jade.",
+   "cost": 87,
+   "stats": {
+    "jade": 1.6
+   },
+   "x": 663,
+   "y": 773,
+   "links": [
+    "sect_t1_2",
+    "sect_b1_1",
+    "sect_b1_2"
+   ]
+  },
+  {
+   "id": "sect_a1_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Sect Dues II",
+   "desc": "+1.7% Jade.",
+   "cost": 87,
+   "stats": {
+    "jade": 1.7
+   },
+   "x": 600,
+   "y": 784,
+   "links": [
+    "sect_t1_2",
+    "sect_t1_3",
+    "sect_b1_2",
+    "sect_b1_3"
+   ]
+  },
+  {
+   "id": "sect_a1_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Sect Dues III",
+   "desc": "+1.7% Jade.",
+   "cost": 87,
+   "stats": {
+    "jade": 1.7
+   },
+   "x": 537,
+   "y": 773,
+   "links": [
+    "sect_t1_3",
+    "sect_b1_3",
+    "sect_a2_1"
+   ]
+  },
+  {
+   "id": "sect_b1_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Horse Stance I",
+   "desc": "+2 max health.",
+   "cost": 160,
+   "stats": {
+    "hp": 2
+   },
+   "x": 690,
+   "y": 818,
+   "links": [
+    "sect_a1_1",
+    "sect_a2_2",
+    "sect_a2_3",
+    "fortune_b1_1"
+   ]
+  },
+  {
+   "id": "sect_b1_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Horse Stance II",
+   "desc": "+3 max health.",
+   "cost": 160,
+   "stats": {
+    "hp": 3
+   },
+   "x": 631,
+   "y": 834,
+   "links": [
+    "sect_a1_2",
+    "sect_a1_1",
+    "sect_a2_3",
+    "sect_b2_1"
+   ]
+  },
+  {
+   "id": "sect_b1_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Horse Stance III",
+   "desc": "+3 max health.",
+   "cost": 160,
+   "stats": {
+    "hp": 3
+   },
+   "x": 569,
+   "y": 834,
+   "links": [
+    "sect_a1_2",
+    "sect_a1_3",
+    "sect_b2_1",
+    "sect_b2_2"
+   ]
+  },
+  {
+   "id": "sect_a2_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Sect Chronicles I",
+   "desc": "+2.6% hero experience.",
+   "cost": 160,
+   "stats": {
+    "heroXp": 2.6
+   },
+   "x": 510,
+   "y": 818,
+   "links": [
+    "sect_a1_3",
+    "sect_b2_2",
+    "sect_b2_3",
+    "body_a1_1"
+   ]
+  },
+  {
+   "id": "sect_a2_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Sect Chronicles II",
+   "desc": "+2.7% hero experience.",
+   "cost": 280,
+   "stats": {
+    "heroXp": 2.7
+   },
+   "x": 717,
+   "y": 863,
+   "links": [
+    "sect_b1_1",
+    "sect_x_1",
+    "sect_x_2"
+   ]
+  },
+  {
+   "id": "sect_a2_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Sect Chronicles III",
+   "desc": "+2.7% hero experience.",
+   "cost": 280,
+   "stats": {
+    "heroXp": 2.7
+   },
+   "x": 660,
+   "y": 882,
+   "links": [
+    "sect_b1_2",
+    "sect_b1_1",
+    "sect_x_2",
+    "sect_x_3"
+   ]
+  },
+  {
+   "id": "sect_b2_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Stone Lifting I",
+   "desc": "+3 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 3
+   },
+   "x": 600,
+   "y": 888,
+   "links": [
+    "sect_b1_2",
+    "sect_b1_3",
+    "sect_x_3",
+    "sect_t2"
+   ]
+  },
+  {
+   "id": "sect_b2_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Stone Lifting II",
+   "desc": "+3 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 3
+   },
+   "x": 540,
+   "y": 882,
+   "links": [
+    "sect_b1_3",
+    "sect_a2_1",
+    "sect_t2",
+    "sect_t4_1"
+   ]
+  },
+  {
+   "id": "sect_b2_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Stone Lifting III",
+   "desc": "+4 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 4
+   },
+   "x": 483,
+   "y": 863,
+   "links": [
+    "sect_a2_1",
+    "sect_t4_2"
+   ]
+  },
+  {
+   "id": "sect_x_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Shared Meals I",
+   "desc": "+2 max health and +1.6% hero experience.",
+   "cost": 510,
+   "stats": {
+    "hp": 2,
+    "heroXp": 1.6
+   },
+   "x": 744,
+   "y": 908,
+   "links": [
+    "sect_a2_2",
+    "sect_t4_3"
+   ]
+  },
+  {
+   "id": "sect_x_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Shared Meals II",
+   "desc": "+3 max health and +1.7% hero experience.",
+   "cost": 510,
+   "stats": {
+    "hp": 3,
+    "heroXp": 1.7
+   },
+   "x": 688,
+   "y": 928,
+   "links": [
+    "sect_a2_3",
+    "sect_a2_2",
+    "rank_sig",
+    "sect_t3"
+   ]
+  },
+  {
+   "id": "sect_x_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Shared Meals III",
+   "desc": "+3 max health and +1.7% hero experience.",
+   "cost": 510,
+   "stats": {
+    "hp": 3,
+    "heroXp": 1.7
+   },
+   "x": 630,
+   "y": 939,
+   "links": [
+    "sect_b2_1",
+    "sect_a2_3",
+    "sect_t3",
+    "sect_a3_1"
+   ]
+  },
+  {
+   "id": "sect_t2",
+   "branch": 3,
+   "kind": "major",
+   "name": "Basic Forms",
+   "desc": "+1 base damage.",
+   "cost": 1020,
+   "stats": {
+    "atk": 1
+   },
+   "x": 570,
+   "y": 939,
+   "links": [
+    "sect_b2_1",
+    "sect_b2_2",
+    "sect_a3_1",
+    "sect_a3_2"
+   ]
+  },
+  {
+   "id": "sect_t4_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Elder’s Lessons I",
+   "desc": "+3.3% hero experience and +1% qi gained.",
+   "cost": 510,
+   "stats": {
+    "heroXp": 3.3,
+    "xp": 1
+   },
+   "x": 512,
+   "y": 928,
+   "links": [
+    "sect_b2_2",
+    "sect_a3_2",
+    "sect_a3_3"
+   ]
+  },
+  {
+   "id": "sect_t4_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Elder’s Lessons II",
+   "desc": "+3.3% hero experience and +1% qi gained.",
+   "cost": 510,
+   "stats": {
+    "heroXp": 3.3,
+    "xp": 1
+   },
+   "x": 456,
+   "y": 908,
+   "links": [
+    "sect_b2_3",
+    "sect_a3_4"
+   ]
+  },
+  {
+   "id": "sect_t4_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Elder’s Lessons III",
+   "desc": "+3.4% hero experience and +1% qi gained.",
+   "cost": 920,
+   "stats": {
+    "heroXp": 3.4,
+    "xp": 1
+   },
+   "x": 770,
+   "y": 953,
+   "links": [
+    "sect_x_1",
+    "sect_b3_1",
+    "fortune_a3_2"
+   ]
+  },
+  {
+   "id": "rank_sig",
+   "branch": 3,
+   "kind": "major",
+   "name": "Signature Drills",
+   "desc": "Your signature art starts one level higher.",
+   "cost": 1840,
+   "stats": {
+    "sigStart": 1
+   },
+   "x": 716,
+   "y": 975,
+   "links": [
+    "sect_x_2",
+    "sect_b3_2",
+    "sect_b3_3"
+   ]
+  },
+  {
+   "id": "sect_t3",
+   "branch": 3,
+   "kind": "major",
+   "name": "Outer Disciple",
+   "desc": "Begin every run with 1 free level-up.",
+   "cost": 1840,
+   "stats": {
+    "startLevel": 1
+   },
+   "x": 658,
+   "y": 988,
+   "links": [
+    "sect_x_3",
+    "sect_x_2",
+    "sect_b3_3",
+    "sect_b3_4"
+   ]
+  },
+  {
+   "id": "sect_a3_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Forbidden Shelf I",
+   "desc": "+2% hero experience.",
+   "cost": 920,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 600,
+   "y": 992,
+   "links": [
+    "sect_x_3",
+    "sect_t2",
+    "sect_b3_4",
+    "rank_elder"
+   ]
+  },
+  {
+   "id": "sect_a3_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Forbidden Shelf II",
+   "desc": "+2% hero experience.",
+   "cost": 920,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 542,
+   "y": 988,
+   "links": [
+    "sect_t2",
+    "sect_t4_1",
+    "rank_elder",
+    "rank_tutor"
+   ]
+  },
+  {
+   "id": "sect_a3_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Forbidden Shelf III",
+   "desc": "+2% hero experience.",
+   "cost": 920,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 484,
+   "y": 975,
+   "links": [
+    "sect_t4_1",
+    "rank_tutor",
+    "rank_start"
+   ]
+  },
+  {
+   "id": "sect_a3_4",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Forbidden Shelf IV",
+   "desc": "+2% hero experience.",
+   "cost": 920,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 430,
+   "y": 953,
+   "links": [
+    "sect_t4_2",
+    "rank_banner",
+    "body_t3_4"
+   ]
+  },
+  {
+   "id": "sect_b3_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Iron Discipline I",
+   "desc": "+0.7% damage reduction and +3 max health.",
+   "cost": 1700,
+   "stats": {
+    "armor": 0.7,
+    "hp": 3
+   },
+   "x": 796,
+   "y": 998,
+   "links": [
+    "sect_t4_3"
+   ]
+  },
+  {
+   "id": "sect_b3_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Iron Discipline II",
+   "desc": "+0.7% damage reduction and +3 max health.",
+   "cost": 1700,
+   "stats": {
+    "armor": 0.7,
+    "hp": 3
+   },
+   "x": 743,
+   "y": 1020,
+   "links": [
+    "rank_sig",
+    "sect_t5_1"
+   ]
+  },
+  {
+   "id": "sect_b3_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Iron Discipline III",
+   "desc": "+0.8% damage reduction and +3 max health.",
+   "cost": 1700,
+   "stats": {
+    "armor": 0.8,
+    "hp": 3
+   },
+   "x": 687,
+   "y": 1035,
+   "links": [
+    "sect_t3",
+    "rank_sig",
+    "sect_t5_1",
+    "sect_t5_2"
+   ]
+  },
+  {
+   "id": "sect_b3_4",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Iron Discipline IV",
+   "desc": "+0.8% damage reduction and +3 max health.",
+   "cost": 1700,
+   "stats": {
+    "armor": 0.8,
+    "hp": 3
+   },
+   "x": 629,
+   "y": 1043,
+   "links": [
+    "sect_a3_1",
+    "sect_t3",
+    "sect_t5_3"
+   ]
+  },
+  {
+   "id": "rank_elder",
+   "branch": 3,
+   "kind": "major",
+   "name": "Elder’s Stipend",
+   "desc": "+10% Jade from every run.",
+   "cost": 3400,
+   "stats": {
+    "runJade": 10
+   },
+   "x": 571,
+   "y": 1043,
+   "links": [
+    "sect_a3_1",
+    "sect_a3_2",
+    "sect_t5_4"
+   ]
+  },
+  {
+   "id": "rank_tutor",
+   "branch": 3,
+   "kind": "major",
+   "name": "Sect Tutelage",
+   "desc": "+10% hero experience from every run.",
+   "cost": 3400,
+   "stats": {
+    "runHeroXp": 10
+   },
+   "x": 513,
+   "y": 1035,
+   "links": [
+    "sect_a3_2",
+    "sect_a3_3",
+    "sect_a3_w",
+    "sect_t5_w"
+   ]
+  },
+  {
+   "id": "rank_start",
+   "branch": 3,
+   "kind": "major",
+   "name": "Head Disciple",
+   "desc": "Begin every run with 1 more free level-up.",
+   "cost": 3400,
+   "stats": {
+    "startLevel": 1
+   },
+   "x": 457,
+   "y": 1020,
+   "links": [
+    "sect_a3_3",
+    "sect_t5_w"
+   ]
+  },
+  {
+   "id": "rank_banner",
+   "branch": 3,
+   "kind": "major",
+   "name": "Sect Banner",
+   "desc": "+5% Renown from every run.",
+   "cost": 3400,
+   "stats": {
+    "runFame": 5
+   },
+   "x": 404,
+   "y": 998,
+   "links": [
+    "sect_a3_4"
+   ]
+  },
+  {
+   "id": "sect_t5_1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Inner Disciple I",
+   "desc": "+2.5% hero experience.",
+   "cost": 3000,
+   "stats": {
+    "heroXp": 2.5
+   },
+   "x": 742,
+   "y": 1075,
+   "links": [
+    "sect_b3_2",
+    "sect_b3_3"
+   ]
+  },
+  {
+   "id": "sect_t5_2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Inner Disciple II",
+   "desc": "+2.5% hero experience.",
+   "cost": 3000,
+   "stats": {
+    "heroXp": 2.5
+   },
+   "x": 686,
+   "y": 1088,
+   "links": [
+    "sect_b3_3"
+   ]
+  },
+  {
+   "id": "sect_t5_3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Inner Disciple III",
+   "desc": "+2.5% hero experience.",
+   "cost": 3000,
+   "stats": {
+    "heroXp": 2.5
+   },
+   "x": 629,
+   "y": 1095,
+   "links": [
+    "sect_b3_4",
+    "sect_k"
+   ]
+  },
+  {
+   "id": "sect_t5_4",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Inner Disciple IV",
+   "desc": "+2.5% hero experience.",
+   "cost": 3000,
+   "stats": {
+    "heroXp": 2.5
+   },
+   "x": 571,
+   "y": 1095,
+   "links": [
+    "rank_elder",
+    "sect_k"
+   ]
+  },
+  {
+   "id": "sect_a3_w",
+   "branch": 3,
+   "kind": "major",
+   "name": "Forbidden Index",
+   "desc": "+1 banish each run: strike an art from your choices for good.",
+   "cost": 6000,
+   "stats": {
+    "banishes": 1
+   },
+   "x": 514,
+   "y": 1088,
+   "links": [
+    "rank_tutor"
+   ]
+  },
+  {
+   "id": "sect_t5_w",
+   "branch": 3,
+   "kind": "major",
+   "name": "Inner Gate",
+   "desc": "Begin every run with 1 more free level-up.",
+   "cost": 6000,
+   "stats": {
+    "startLevel": 1
+   },
+   "x": 458,
+   "y": 1075,
+   "links": [
+    "rank_start",
+    "rank_tutor"
+   ]
+  },
+  {
+   "id": "sect_k",
+   "branch": 3,
+   "kind": "keystone",
+   "name": "Hundred Schools",
+   "desc": "Master a fifth passive art in every run.",
+   "cost": 30000,
+   "stats": {
+    "passiveSlots": 1
+   },
+   "x": 600,
+   "y": 1148,
+   "links": [
+    "sect_t5_3",
+    "sect_t5_4"
+   ]
+  },
+  {
+   "id": "body_t1_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Body I",
+   "desc": "+3 max health.",
+   "cost": 27,
+   "stats": {
+    "hp": 3
+   },
+   "x": 531,
+   "y": 640,
+   "links": [
+    "root",
+    "body_t1_2",
+    "body_t1_3"
+   ]
+  },
+  {
+   "id": "body_t1_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Body II",
+   "desc": "+3 max health.",
+   "cost": 49,
+   "stats": {
+    "hp": 3
+   },
+   "x": 507,
+   "y": 693,
+   "links": [
+    "body_t1_1",
+    "body_t2_1",
+    "body_t2_2"
+   ]
+  },
+  {
+   "id": "body_t1_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Body III",
+   "desc": "+4 max health.",
+   "cost": 49,
+   "stats": {
+    "hp": 4
+   },
+   "x": 472,
+   "y": 634,
+   "links": [
+    "body_t1_1",
+    "body_t2_2",
+    "body_t2_3"
+   ]
+  },
+  {
+   "id": "body_t2_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Thick Skin I",
+   "desc": "+0.6% damage reduction.",
+   "cost": 87,
+   "stats": {
+    "armor": 0.6
+   },
+   "x": 482,
+   "y": 741,
+   "links": [
+    "body_t1_2",
+    "body_a1_1",
+    "body_a1_2"
+   ]
+  },
+  {
+   "id": "body_t2_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Thick Skin II",
+   "desc": "+0.7% damage reduction.",
+   "cost": 87,
+   "stats": {
+    "armor": 0.7
+   },
+   "x": 441,
+   "y": 692,
+   "links": [
+    "body_t1_2",
+    "body_t1_3",
+    "body_a1_2",
+    "body_a1_3"
+   ]
+  },
+  {
+   "id": "body_t2_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Thick Skin III",
+   "desc": "+0.7% damage reduction.",
+   "cost": 87,
+   "stats": {
+    "armor": 0.7
+   },
+   "x": 419,
+   "y": 632,
+   "links": [
+    "body_t1_3",
+    "body_a1_3",
+    "body_b1_1"
+   ]
+  },
+  {
+   "id": "body_a1_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Endurance I",
+   "desc": "+3 max health.",
+   "cost": 160,
+   "stats": {
+    "hp": 3
+   },
+   "x": 456,
+   "y": 787,
+   "links": [
+    "body_t2_1",
+    "body_b1_2",
+    "body_b1_3",
+    "sect_a2_1"
+   ]
+  },
+  {
+   "id": "body_a1_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Endurance II",
+   "desc": "+3 max health.",
+   "cost": 160,
+   "stats": {
+    "hp": 3
+   },
+   "x": 413,
+   "y": 744,
+   "links": [
+    "body_t2_2",
+    "body_t2_1",
+    "body_b1_3",
+    "body_a2_1"
+   ]
+  },
+  {
+   "id": "body_a1_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Endurance III",
+   "desc": "+4 max health.",
+   "cost": 160,
+   "stats": {
+    "hp": 4
+   },
+   "x": 382,
+   "y": 690,
+   "links": [
+    "body_t2_2",
+    "body_t2_3",
+    "body_a2_1",
+    "body_a2_2"
+   ]
+  },
+  {
+   "id": "body_b1_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Breath I",
+   "desc": "Regenerate 0.1 health every 5 seconds.",
+   "cost": 160,
+   "stats": {
+    "regen": 0.1
+   },
+   "x": 366,
+   "y": 631,
+   "links": [
+    "body_t2_3",
+    "body_a2_2",
+    "body_a2_3",
+    "spirit_a1_1"
+   ]
+  },
+  {
+   "id": "body_b1_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Breath II",
+   "desc": "Regenerate 0.2 health every 5 seconds.",
+   "cost": 280,
+   "stats": {
+    "regen": 0.2
+   },
+   "x": 431,
+   "y": 833,
+   "links": [
+    "body_a1_1",
+    "body_b2_1",
+    "body_b2_2"
+   ]
+  },
+  {
+   "id": "body_b1_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Breath III",
+   "desc": "Regenerate 0.2 health every 5 seconds.",
+   "cost": 280,
+   "stats": {
+    "regen": 0.2
+   },
+   "x": 386,
+   "y": 793,
+   "links": [
+    "body_a1_2",
+    "body_a1_1",
+    "body_b2_2",
+    "body_b2_3"
+   ]
+  },
+  {
+   "id": "body_a2_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Ox Strength I",
+   "desc": "+4 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 4
+   },
+   "x": 351,
+   "y": 744,
+   "links": [
+    "body_a1_2",
+    "body_a1_3",
+    "body_b2_3",
+    "body_t3_1"
+   ]
+  },
+  {
+   "id": "body_a2_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Ox Strength II",
+   "desc": "+4 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 4
+   },
+   "x": 326,
+   "y": 689,
+   "links": [
+    "body_a1_3",
+    "body_b1_1",
+    "body_t3_1",
+    "body_t3_2"
+   ]
+  },
+  {
+   "id": "body_a2_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Ox Strength III",
+   "desc": "+4 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 4
+   },
+   "x": 314,
+   "y": 630,
+   "links": [
+    "body_b1_1",
+    "body_t3_3"
+   ]
+  },
+  {
+   "id": "body_b2_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Warm Blood I",
+   "desc": "Regenerate 0.2 health every 5 seconds.",
+   "cost": 510,
+   "stats": {
+    "regen": 0.2
+   },
+   "x": 405,
+   "y": 879,
+   "links": [
+    "body_b1_2",
+    "body_t3_4"
+   ]
+  },
+  {
+   "id": "body_b2_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Warm Blood II",
+   "desc": "Regenerate 0.3 health every 5 seconds.",
+   "cost": 510,
+   "stats": {
+    "regen": 0.3
+   },
+   "x": 360,
+   "y": 840,
+   "links": [
+    "body_b1_3",
+    "body_b1_2",
+    "body_x_1",
+    "body_x_2"
+   ]
+  },
+  {
+   "id": "body_b2_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Warm Blood III",
+   "desc": "Regenerate 0.3 health every 5 seconds.",
+   "cost": 510,
+   "stats": {
+    "regen": 0.3
+   },
+   "x": 321,
+   "y": 795,
+   "links": [
+    "body_a2_1",
+    "body_b1_3",
+    "body_x_2",
+    "body_x_3"
+   ]
+  },
+  {
+   "id": "body_t3_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Skin I",
+   "desc": "+1% damage reduction and +2 max health.",
+   "cost": 510,
+   "stats": {
+    "armor": 1,
+    "hp": 2
+   },
+   "x": 292,
+   "y": 744,
+   "links": [
+    "body_a2_1",
+    "body_a2_2",
+    "body_x_3",
+    "body_t4_1"
+   ]
+  },
+  {
+   "id": "body_t3_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Skin II",
+   "desc": "+1% damage reduction and +2 max health.",
+   "cost": 510,
+   "stats": {
+    "armor": 1,
+    "hp": 2
+   },
+   "x": 272,
+   "y": 688,
+   "links": [
+    "body_a2_2",
+    "body_t4_1",
+    "body_t4_2"
+   ]
+  },
+  {
+   "id": "body_t3_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Skin III",
+   "desc": "+1% damage reduction and +3 max health.",
+   "cost": 510,
+   "stats": {
+    "armor": 1,
+    "hp": 3
+   },
+   "x": 261,
+   "y": 630,
+   "links": [
+    "body_a2_3",
+    "body_t4_3"
+   ]
+  },
+  {
+   "id": "body_t3_4",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Skin IV",
+   "desc": "+1% damage reduction and +3 max health.",
+   "cost": 920,
+   "stats": {
+    "armor": 1,
+    "hp": 3
+   },
+   "x": 379,
+   "y": 924,
+   "links": [
+    "body_b2_1",
+    "body_a3_1",
+    "sect_a3_4"
+   ]
+  },
+  {
+   "id": "body_x_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Breathing Cycle I",
+   "desc": "Regenerate 0.2 health every 5 seconds and +1% qi gained.",
+   "cost": 920,
+   "stats": {
+    "regen": 0.2,
+    "xp": 1
+   },
+   "x": 333,
+   "y": 887,
+   "links": [
+    "body_b2_2",
+    "body_a3_2",
+    "body_a3_3"
+   ]
+  },
+  {
+   "id": "body_x_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Breathing Cycle II",
+   "desc": "Regenerate 0.2 health every 5 seconds and +1% qi gained.",
+   "cost": 920,
+   "stats": {
+    "regen": 0.2,
+    "xp": 1
+   },
+   "x": 294,
+   "y": 844,
+   "links": [
+    "body_b2_3",
+    "body_b2_2",
+    "body_a3_3",
+    "body_a3_4"
+   ]
+  },
+  {
+   "id": "body_x_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Breathing Cycle III",
+   "desc": "Regenerate 0.2 health every 5 seconds and +1% qi gained.",
+   "cost": 920,
+   "stats": {
+    "regen": 0.2,
+    "xp": 1
+   },
+   "x": 261,
+   "y": 796,
+   "links": [
+    "body_b2_3",
+    "body_t3_1",
+    "body_a3_4",
+    "body_b3_1"
+   ]
+  },
+  {
+   "id": "body_t4_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Unshaken I",
+   "desc": "+1% damage reduction and +2 max health.",
+   "cost": 920,
+   "stats": {
+    "armor": 1,
+    "hp": 2
+   },
+   "x": 235,
+   "y": 743,
+   "links": [
+    "body_t3_1",
+    "body_t3_2",
+    "body_b3_1",
+    "body_b3_2"
+   ]
+  },
+  {
+   "id": "body_t4_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Unshaken II",
+   "desc": "+1% damage reduction and +3 max health.",
+   "cost": 920,
+   "stats": {
+    "armor": 1,
+    "hp": 3
+   },
+   "x": 218,
+   "y": 687,
+   "links": [
+    "body_t3_2",
+    "body_b3_2",
+    "body_b3_3"
+   ]
+  },
+  {
+   "id": "body_t4_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Unshaken III",
+   "desc": "+1% damage reduction and +3 max health.",
+   "cost": 920,
+   "stats": {
+    "armor": 1,
+    "hp": 3
+   },
+   "x": 209,
+   "y": 629,
+   "links": [
+    "body_t3_3",
+    "body_b3_4",
+    "spirit_t3_4"
+   ]
+  },
+  {
+   "id": "body_a3_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Mountain Frame I",
+   "desc": "+6 max health.",
+   "cost": 1700,
+   "stats": {
+    "hp": 6
+   },
+   "x": 353,
+   "y": 969,
+   "links": [
+    "body_t3_4"
+   ]
+  },
+  {
+   "id": "body_a3_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Mountain Frame II",
+   "desc": "+6 max health.",
+   "cost": 1700,
+   "stats": {
+    "hp": 6
+   },
+   "x": 307,
+   "y": 934,
+   "links": [
+    "body_x_1"
+   ]
+  },
+  {
+   "id": "body_a3_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Mountain Frame III",
+   "desc": "+6 max health.",
+   "cost": 1700,
+   "stats": {
+    "hp": 6
+   },
+   "x": 266,
+   "y": 893,
+   "links": [
+    "body_x_2",
+    "body_x_1",
+    "rank_ward"
+   ]
+  },
+  {
+   "id": "body_a3_4",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Mountain Frame IV",
+   "desc": "+7 max health.",
+   "cost": 1700,
+   "stats": {
+    "hp": 7
+   },
+   "x": 231,
+   "y": 847,
+   "links": [
+    "body_x_3",
+    "body_x_2",
+    "rank_ward",
+    "rank_vessel"
+   ]
+  },
+  {
+   "id": "body_b3_1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Marrow Cleansing I",
+   "desc": "Regenerate 0.3 health every 5 seconds and +2 max health.",
+   "cost": 1700,
+   "stats": {
+    "regen": 0.3,
+    "hp": 2
+   },
+   "x": 202,
+   "y": 796,
+   "links": [
+    "body_x_3",
+    "body_t4_1",
+    "rank_vessel",
+    "body_t5"
+   ]
+  },
+  {
+   "id": "body_b3_2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Marrow Cleansing II",
+   "desc": "Regenerate 0.4 health every 5 seconds and +2 max health.",
+   "cost": 1700,
+   "stats": {
+    "regen": 0.4,
+    "hp": 2
+   },
+   "x": 180,
+   "y": 743,
+   "links": [
+    "body_t4_1",
+    "body_t4_2",
+    "body_t5"
+   ]
+  },
+  {
+   "id": "body_b3_3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Marrow Cleansing III",
+   "desc": "Regenerate 0.4 health every 5 seconds and +3 max health.",
+   "cost": 1700,
+   "stats": {
+    "regen": 0.4,
+    "hp": 3
+   },
+   "x": 165,
+   "y": 687,
+   "links": [
+    "body_t4_2"
+   ]
+  },
+  {
+   "id": "body_b3_4",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Marrow Cleansing IV",
+   "desc": "Regenerate 0.4 health every 5 seconds and +3 max health.",
+   "cost": 1700,
+   "stats": {
+    "regen": 0.4,
+    "hp": 3
+   },
+   "x": 157,
+   "y": 629,
+   "links": [
+    "body_t4_3"
+   ]
+  },
+  {
+   "id": "rank_ward",
+   "branch": 4,
+   "kind": "major",
+   "name": "Standing Ward",
+   "desc": "Every run starts under a qi ward, even without a ward of your own.",
+   "cost": 6000,
+   "stats": {
+    "wardStart": 1
+   },
+   "x": 202,
+   "y": 896,
+   "links": [
+    "body_a3_4",
+    "body_a3_3",
+    "body_k"
+   ]
+  },
+  {
+   "id": "rank_vessel",
+   "branch": 4,
+   "kind": "major",
+   "name": "Tempered Vessel",
+   "desc": "+15 max health and +3% damage.",
+   "cost": 6000,
+   "stats": {
+    "hp": 15,
+    "dmg": 3
+   },
+   "x": 170,
+   "y": 848,
+   "links": [
+    "body_a3_4",
+    "body_b3_1",
+    "body_k"
+   ]
+  },
+  {
+   "id": "body_t5",
+   "branch": 4,
+   "kind": "major",
+   "name": "Jade Skin",
+   "desc": "A qi ward blocks one hit, then recharges over 20 seconds.",
+   "cost": 6000,
+   "stats": {
+    "ward": 20
+   },
+   "x": 145,
+   "y": 796,
+   "links": [
+    "body_b3_1",
+    "body_b3_2",
+    "body_k"
+   ]
+  },
+  {
+   "id": "body_k",
+   "branch": 4,
+   "kind": "keystone",
+   "name": "Undying Root",
+   "desc": "Revive one more time each run with 50% health.",
+   "cost": 28000,
+   "stats": {
+    "lives": 1
+   },
+   "x": 125,
+   "y": 874,
+   "links": [
+    "rank_vessel",
+    "rank_ward",
+    "body_t5"
+   ]
+  },
+  {
+   "id": "spirit_t1_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Open Palm I",
+   "desc": "+5 pickup range.",
+   "cost": 27,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 531,
+   "y": 560,
+   "links": [
+    "root",
+    "spirit_t1_2",
+    "spirit_t1_3"
+   ]
+  },
+  {
+   "id": "spirit_t1_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Open Palm II",
+   "desc": "+5 pickup range.",
+   "cost": 49,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 472,
+   "y": 566,
+   "links": [
+    "spirit_t1_1",
+    "spirit_t2_1",
+    "spirit_t2_2"
+   ]
+  },
+  {
+   "id": "spirit_t1_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Open Palm III",
+   "desc": "+5 pickup range.",
+   "cost": 49,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 507,
+   "y": 507,
+   "links": [
+    "spirit_t1_1",
+    "spirit_t2_2",
+    "spirit_t2_3"
+   ]
+  },
+  {
+   "id": "spirit_t2_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Mind I",
+   "desc": "+1% qi gained.",
+   "cost": 87,
+   "stats": {
+    "xp": 1
+   },
+   "x": 419,
+   "y": 568,
+   "links": [
+    "spirit_t1_2",
+    "spirit_a1_1",
+    "spirit_a1_2"
+   ]
+  },
+  {
+   "id": "spirit_t2_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Mind II",
+   "desc": "+1% qi gained.",
+   "cost": 87,
+   "stats": {
+    "xp": 1
+   },
+   "x": 441,
+   "y": 508,
+   "links": [
+    "spirit_t1_2",
+    "spirit_t1_3",
+    "spirit_a1_2",
+    "spirit_a1_3"
+   ]
+  },
+  {
+   "id": "spirit_t2_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Mind III",
+   "desc": "+1% qi gained.",
+   "cost": 87,
+   "stats": {
+    "xp": 1
+   },
+   "x": 482,
+   "y": 459,
+   "links": [
+    "spirit_t1_3",
+    "spirit_a1_3",
+    "spirit_b1_1"
+   ]
+  },
+  {
+   "id": "spirit_a1_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Still Water I",
+   "desc": "+1% qi gained.",
+   "cost": 160,
+   "stats": {
+    "xp": 1
+   },
+   "x": 366,
+   "y": 569,
+   "links": [
+    "spirit_t2_1",
+    "spirit_b1_2",
+    "spirit_b1_3",
+    "body_b1_1"
+   ]
+  },
+  {
+   "id": "spirit_a1_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Still Water II",
+   "desc": "+1% qi gained.",
+   "cost": 160,
+   "stats": {
+    "xp": 1
+   },
+   "x": 382,
+   "y": 510,
+   "links": [
+    "spirit_t2_2",
+    "spirit_t2_1",
+    "spirit_b1_3",
+    "spirit_a2_1"
+   ]
+  },
+  {
+   "id": "spirit_a1_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Still Water III",
+   "desc": "+1% qi gained.",
+   "cost": 160,
+   "stats": {
+    "xp": 1
+   },
+   "x": 413,
+   "y": 456,
+   "links": [
+    "spirit_t2_2",
+    "spirit_t2_3",
+    "spirit_a2_1",
+    "spirit_a2_2"
+   ]
+  },
+  {
+   "id": "spirit_b1_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Extended Qi I",
+   "desc": "+1% area for every weapon.",
+   "cost": 160,
+   "stats": {
+    "area": 1
+   },
+   "x": 456,
+   "y": 413,
+   "links": [
+    "spirit_t2_3",
+    "spirit_a2_2",
+    "spirit_a2_3",
+    "blade_a2_1"
+   ]
+  },
+  {
+   "id": "spirit_b1_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Extended Qi II",
+   "desc": "+1% area for every weapon.",
+   "cost": 280,
+   "stats": {
+    "area": 1
+   },
+   "x": 314,
+   "y": 570,
+   "links": [
+    "spirit_a1_1",
+    "spirit_b2_1",
+    "spirit_b2_2"
+   ]
+  },
+  {
+   "id": "spirit_b1_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Extended Qi III",
+   "desc": "+1% area for every weapon.",
+   "cost": 280,
+   "stats": {
+    "area": 1
+   },
+   "x": 326,
+   "y": 511,
+   "links": [
+    "spirit_a1_2",
+    "spirit_a1_1",
+    "spirit_b2_2",
+    "spirit_b2_3"
+   ]
+  },
+  {
+   "id": "spirit_a2_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Deep Meditation I",
+   "desc": "+1.6% qi gained.",
+   "cost": 280,
+   "stats": {
+    "xp": 1.6
+   },
+   "x": 351,
+   "y": 456,
+   "links": [
+    "spirit_a1_2",
+    "spirit_a1_3",
+    "spirit_b2_3",
+    "spirit_t3_1"
+   ]
+  },
+  {
+   "id": "spirit_a2_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Deep Meditation II",
+   "desc": "+1.7% qi gained.",
+   "cost": 280,
+   "stats": {
+    "xp": 1.7
+   },
+   "x": 386,
+   "y": 407,
+   "links": [
+    "spirit_a1_3",
+    "spirit_b1_1",
+    "spirit_t3_1",
+    "spirit_t3_2"
+   ]
+  },
+  {
+   "id": "spirit_a2_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Deep Meditation III",
+   "desc": "+1.7% qi gained.",
+   "cost": 280,
+   "stats": {
+    "xp": 1.7
+   },
+   "x": 431,
+   "y": 367,
+   "links": [
+    "spirit_b1_1",
+    "spirit_t3_3"
+   ]
+  },
+  {
+   "id": "spirit_b2_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Stance I",
+   "desc": "+1.3% area for every weapon.",
+   "cost": 510,
+   "stats": {
+    "area": 1.3
+   },
+   "x": 261,
+   "y": 570,
+   "links": [
+    "spirit_b1_2",
+    "spirit_t3_4"
+   ]
+  },
+  {
+   "id": "spirit_b2_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Stance II",
+   "desc": "+1.3% area for every weapon.",
+   "cost": 510,
+   "stats": {
+    "area": 1.3
+   },
+   "x": 272,
+   "y": 512,
+   "links": [
+    "spirit_b1_3",
+    "spirit_b1_2",
+    "spirit_x_1",
+    "spirit_x_2"
+   ]
+  },
+  {
+   "id": "spirit_b2_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Stance III",
+   "desc": "+1.4% area for every weapon.",
+   "cost": 510,
+   "stats": {
+    "area": 1.4
+   },
+   "x": 292,
+   "y": 456,
+   "links": [
+    "spirit_a2_1",
+    "spirit_b1_3",
+    "spirit_x_2",
+    "spirit_x_3"
+   ]
+  },
+  {
+   "id": "spirit_t3_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Spirit Well I",
+   "desc": "+7 pickup range and +1.2% qi gained.",
+   "cost": 510,
+   "stats": {
+    "pickup": 7,
+    "xp": 1.2
+   },
+   "x": 321,
+   "y": 405,
+   "links": [
+    "spirit_a2_1",
+    "spirit_a2_2",
+    "spirit_x_3",
+    "spirit_t4_1"
+   ]
+  },
+  {
+   "id": "spirit_t3_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Spirit Well II",
+   "desc": "+7 pickup range and +1.2% qi gained.",
+   "cost": 510,
+   "stats": {
+    "pickup": 7,
+    "xp": 1.2
+   },
+   "x": 360,
+   "y": 360,
+   "links": [
+    "spirit_a2_2",
+    "spirit_t4_1",
+    "spirit_t4_2"
+   ]
+  },
+  {
+   "id": "spirit_t3_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Spirit Well III",
+   "desc": "+8 pickup range and +1.3% qi gained.",
+   "cost": 510,
+   "stats": {
+    "pickup": 8,
+    "xp": 1.3
+   },
+   "x": 405,
+   "y": 321,
+   "links": [
+    "spirit_a2_3",
+    "spirit_t4_3"
+   ]
+  },
+  {
+   "id": "spirit_t3_4",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Spirit Well IV",
+   "desc": "+8 pickup range and +1.3% qi gained.",
+   "cost": 920,
+   "stats": {
+    "pickup": 8,
+    "xp": 1.3
+   },
+   "x": 209,
+   "y": 571,
+   "links": [
+    "spirit_b2_1",
+    "spirit_a3_1",
+    "body_t4_3"
+   ]
+  },
+  {
+   "id": "spirit_x_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Sword Aura I",
+   "desc": "+1% area for every weapon and +1% damage.",
+   "cost": 920,
+   "stats": {
+    "area": 1,
+    "dmg": 1
+   },
+   "x": 218,
+   "y": 513,
+   "links": [
+    "spirit_b2_2",
+    "spirit_a3_2",
+    "spirit_a3_3"
+   ]
+  },
+  {
+   "id": "spirit_x_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Sword Aura II",
+   "desc": "+1% area for every weapon and +1% damage.",
+   "cost": 920,
+   "stats": {
+    "area": 1,
+    "dmg": 1
+   },
+   "x": 235,
+   "y": 457,
+   "links": [
+    "spirit_b2_3",
+    "spirit_b2_2",
+    "spirit_a3_3",
+    "spirit_a3_4"
+   ]
+  },
+  {
+   "id": "spirit_x_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Sword Aura III",
+   "desc": "+1% area for every weapon and +1% damage.",
+   "cost": 920,
+   "stats": {
+    "area": 1,
+    "dmg": 1
+   },
+   "x": 261,
+   "y": 404,
+   "links": [
+    "spirit_b2_3",
+    "spirit_t3_1",
+    "spirit_a3_4",
+    "spirit_b3_1"
+   ]
+  },
+  {
+   "id": "spirit_t4_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Resonance I",
+   "desc": "+1.3% area for every weapon and +5 pickup range.",
+   "cost": 920,
+   "stats": {
+    "area": 1.3,
+    "pickup": 5
+   },
+   "x": 294,
+   "y": 356,
+   "links": [
+    "spirit_t3_1",
+    "spirit_t3_2",
+    "spirit_b3_1",
+    "spirit_b3_2"
+   ]
+  },
+  {
+   "id": "spirit_t4_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Resonance II",
+   "desc": "+1.3% area for every weapon and +5 pickup range.",
+   "cost": 920,
+   "stats": {
+    "area": 1.3,
+    "pickup": 5
+   },
+   "x": 333,
+   "y": 313,
+   "links": [
+    "spirit_t3_2",
+    "spirit_b3_2",
+    "spirit_b3_3"
+   ]
+  },
+  {
+   "id": "spirit_t4_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Resonance III",
+   "desc": "+1.4% area for every weapon and +5 pickup range.",
+   "cost": 920,
+   "stats": {
+    "area": 1.4,
+    "pickup": 5
+   },
+   "x": 379,
+   "y": 276,
+   "links": [
+    "spirit_t3_3",
+    "spirit_b3_4",
+    "blade_t4_1"
+   ]
+  },
+  {
+   "id": "spirit_a3_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Sudden Insight I",
+   "desc": "+2.5% qi gained.",
+   "cost": 1700,
+   "stats": {
+    "xp": 2.5
+   },
+   "x": 157,
+   "y": 571,
+   "links": [
+    "spirit_t3_4"
+   ]
+  },
+  {
+   "id": "spirit_a3_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Sudden Insight II",
+   "desc": "+2.5% qi gained.",
+   "cost": 1700,
+   "stats": {
+    "xp": 2.5
+   },
+   "x": 165,
+   "y": 513,
+   "links": [
+    "spirit_x_1",
+    "rank_rest",
+    "rank_fall"
+   ]
+  },
+  {
+   "id": "spirit_a3_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Sudden Insight III",
+   "desc": "+2.5% qi gained.",
+   "cost": 1700,
+   "stats": {
+    "xp": 2.5
+   },
+   "x": 180,
+   "y": 457,
+   "links": [
+    "spirit_x_2",
+    "spirit_x_1",
+    "rank_fall",
+    "spirit_t5_1"
+   ]
+  },
+  {
+   "id": "spirit_a3_4",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Sudden Insight IV",
+   "desc": "+2.5% qi gained.",
+   "cost": 1700,
+   "stats": {
+    "xp": 2.5
+   },
+   "x": 202,
+   "y": 404,
+   "links": [
+    "spirit_x_3",
+    "spirit_x_2",
+    "spirit_t5_1",
+    "spirit_t5_2"
+   ]
+  },
+  {
+   "id": "spirit_b3_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Boundless Reach I",
+   "desc": "+2% area for every weapon.",
+   "cost": 1700,
+   "stats": {
+    "area": 2
+   },
+   "x": 231,
+   "y": 353,
+   "links": [
+    "spirit_x_3",
+    "spirit_t4_1",
+    "spirit_t5_2",
+    "spirit_t5_3"
+   ]
+  },
+  {
+   "id": "spirit_b3_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Boundless Reach II",
+   "desc": "+2% area for every weapon.",
+   "cost": 1700,
+   "stats": {
+    "area": 2
+   },
+   "x": 266,
+   "y": 307,
+   "links": [
+    "spirit_t4_1",
+    "spirit_t4_2",
+    "spirit_t5_3",
+    "spirit_t5_4"
+   ]
+  },
+  {
+   "id": "spirit_b3_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Boundless Reach III",
+   "desc": "+2% area for every weapon.",
+   "cost": 1700,
+   "stats": {
+    "area": 2
+   },
+   "x": 307,
+   "y": 266,
+   "links": [
+    "spirit_t4_2",
+    "spirit_t5_4",
+    "rank_revive"
+   ]
+  },
+  {
+   "id": "spirit_b3_4",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Boundless Reach IV",
+   "desc": "+2% area for every weapon.",
+   "cost": 1700,
+   "stats": {
+    "area": 2
+   },
+   "x": 353,
+   "y": 231,
+   "links": [
+    "spirit_t4_3"
+   ]
+  },
+  {
+   "id": "rank_rest",
+   "branch": 5,
+   "kind": "major",
+   "name": "Restful Summit",
+   "desc": "Ascent rests heal +15% of max health (25% → 40%).",
+   "cost": 6000,
+   "stats": {
+    "restHeal": 15
+   },
+   "x": 112,
+   "y": 514,
+   "links": [
+    "spirit_a3_2"
+   ]
+  },
+  {
+   "id": "rank_fall",
+   "branch": 5,
+   "kind": "major",
+   "name": "Sure Footing",
+   "desc": "A fall in the Ascent keeps +10% of the purse (50% → 60%).",
+   "cost": 6000,
+   "stats": {
+    "fallKeep": 10
+   },
+   "x": 125,
+   "y": 458,
+   "links": [
+    "spirit_a3_3",
+    "spirit_a3_2"
+   ]
+  },
+  {
+   "id": "spirit_t5_1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Ocean of Qi I",
+   "desc": "+2% area for every weapon and +1.2% qi gained.",
+   "cost": 3000,
+   "stats": {
+    "area": 2,
+    "xp": 1.2
+   },
+   "x": 145,
+   "y": 404,
+   "links": [
+    "spirit_a3_4",
+    "spirit_a3_3"
+   ]
+  },
+  {
+   "id": "spirit_t5_2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Ocean of Qi II",
+   "desc": "+2% area for every weapon and +1.2% qi gained.",
+   "cost": 3000,
+   "stats": {
+    "area": 2,
+    "xp": 1.2
+   },
+   "x": 170,
+   "y": 352,
+   "links": [
+    "spirit_a3_4",
+    "spirit_b3_1",
+    "spirit_k"
+   ]
+  },
+  {
+   "id": "spirit_t5_3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Ocean of Qi III",
+   "desc": "+2% area for every weapon and +1.3% qi gained.",
+   "cost": 3000,
+   "stats": {
+    "area": 2,
+    "xp": 1.3
+   },
+   "x": 202,
+   "y": 304,
+   "links": [
+    "spirit_b3_1",
+    "spirit_b3_2"
+   ]
+  },
+  {
+   "id": "spirit_t5_4",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Ocean of Qi IV",
+   "desc": "+2% area for every weapon and +1.3% qi gained.",
+   "cost": 3000,
+   "stats": {
+    "area": 2,
+    "xp": 1.3
+   },
+   "x": 239,
+   "y": 260,
+   "links": [
+    "spirit_b3_2",
+    "spirit_b3_3"
+   ]
+  },
+  {
+   "id": "rank_revive",
+   "branch": 5,
+   "kind": "major",
+   "name": "Peak Revival",
+   "desc": "The first Ascent rest of a run grants a revive.",
+   "cost": 6000,
+   "stats": {
+    "ascLife": 1
+   },
+   "x": 281,
+   "y": 220,
+   "links": [
+    "spirit_b3_3"
+   ]
+  },
+  {
+   "id": "spirit_k",
+   "branch": 5,
+   "kind": "keystone",
+   "name": "Third Scripture",
+   "desc": "Carry a third inscription in every run.",
+   "cost": 30000,
+   "stats": {
+    "inscriptionSlots": 1
+   },
+   "x": 125,
+   "y": 326,
+   "links": [
+    "spirit_t5_2"
+   ]
+  }
+ ]
+}

@@ -69,6 +69,21 @@ func _text(acc: Dictionary) -> String:
 	return JsJson.write(a)
 
 
+## A fresh account with fame Renown.
+func _fresh_at(fame: float) -> Dictionary:
+	var acc: Dictionary = _fresh()
+	acc["fame"] = fame
+	return acc
+
+
+## A version 1 save (the JavaScript game's) with fame Renown and no chart points.
+func _old_at(fame: float) -> Dictionary:
+	var acc: Dictionary = _fresh_at(fame)
+	acc.erase("chartRefund")
+	acc["v"] = 1.0
+	return acc
+
+
 func _ctx() -> AccountCtx:
 	# The lobby acts on today's date (its bounties refresh by day), so the copy it is compared with must too.
 	return AccountCtx.new(RngStream.new(1), SaveStore.today(), SaveStore.now_ms())
@@ -346,15 +361,15 @@ func test_meridians_buy_and_respec() -> void:
 	ok(l.page_text().contains("Total bonuses · 0 / "), "nothing opened yet")
 	ok(l.find_button("Reset the chart").disabled, "nothing to reset")
 	# A sealed point: its button is off, and buying it is refused.
-	LobbyChart.select(l, "blade_t3")
+	LobbyChart.select(l, "blade_t3_1")
 	ok(l.find_button("Sealed").disabled, "a sealed point cannot be bought")
-	LobbyChart.buy(l, "blade_t3")
+	LobbyChart.buy(l, "blade_t3_1")
 	eq(JsJson.write(m.account), JsJson.write(acc), "a refused purchase changes nothing")
 	ok(not FileAccess.file_exists(m.store.path()), "and writes nothing")
 	ok(l.flash_label.text.begins_with("Cannot open"), "the refusal shows")
 	# An open point.
-	LobbyChart.select(l, "blade_t1")
-	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), "blade_t1")
+	LobbyChart.select(l, "blade_t2_1")
+	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), "blade_t2_1")
 	_press(l.find_button("Open for"), "open")
 	eq(_text(m.account), _text(want.account), "as tree_buy() does")
 	ok(l.page_text().contains("✓ Opened"), "the point shows opened")
@@ -608,7 +623,7 @@ func test_refund_notice() -> void:
 	var m: GameMain = _main(acc, dir)
 	var l: Lobby = m.menu
 	ok(l.dialog_open(), "the lobby opens with the refund notice")
-	eq(l.dialog_title.text, "Your cultivation was refunded", "it is the refund notice")
+	eq(l.dialog_title.text, "The Meridian Chart has changed", "it is the chart's notice")
 	ok(l.dialog_body.text.contains("1,200 Jade refunded") or l.dialog_body.text.contains("1200 Jade refunded"), "it names the Jade: " + l.dialog_body.text)
 	eq(_text(m.account), _text(want.account), "the refund is cleared as refund_ack does")
 	var p: JsJson.Parsed = JsJson.parse(_stored(m))
@@ -621,6 +636,98 @@ func test_refund_notice() -> void:
 	eq(_stored(m), file, "and writes nothing more")
 	_done(m, dir)
 
+
+## The notice names what was refunded (the old paths, the old chart, or both), the rank bonuses the player had and
+## what the old ranks had opened that stays; its words are data (notices.json).
+func test_refund_text() -> void:
+	var w: Dictionary = Lobby.notices()["chart_change"]
+	var paths: Array = Lobby.chart_notice_text({"refund": 1200.0}, 1200.0)
+	eq(str(paths[0]), "The Meridian Chart has changed", "the title is data: " + str(w["title"]))
+	ok(str(paths[1]).contains("seven cultivation paths") and not str(paths[1]).contains("old chart was cleared"), "paths only: " + str(paths[1]))
+	var chart: Array = Lobby.chart_notice_text({"chartRefund": 900.0}, 900.0)
+	ok(str(chart[1]).contains("larger web of smaller steps") and str(chart[1]).contains("◆ 900.")
+			and not str(chart[1]).contains("paths"), "chart only: " + str(chart[1]))
+	var both: Array = Lobby.chart_notice_text({"chartRefund": 900.0}, 2100.0)
+	ok(str(both[1]).contains("◆ 1,200.") and str(both[1]).contains("◆ 900.")
+			and str(both[1]).contains("2,100 Jade refunded"), "both, with each part: " + str(both[1]))
+	ok(not str(chart[1]).contains("Renown ranks") and not str(chart[1]).contains("You keep"), "no rank part without the mark")
+
+
+## A save from the JavaScript game at rank 10 with old chart points: the step marks it (legacyRank 9, rankNotice 1),
+## refunds the chart, and the notice names the bonuses ranks 5 to 10 gave and what the old table had opened.
+func test_chart_notice_for_an_old_rank() -> void:
+	var acc: Dictionary = _fresh()
+	acc.erase("chartRefund")
+	acc["v"] = 1.0
+	acc["fame"] = 18000.0
+	acc["tree"] = ["body_t1"]
+	var r: SaveClean.Read = SaveClean.new().read(JsJson.write(acc))
+	var a: Dictionary = r.account
+	eq(a["legacyRank"], 9.0, "the step keeps the rank index (rank 10)")
+	eq(a["rankNotice"], 1.0, "and marks the notice")
+	eq(a["chartRefund"], 15.0, "the old chart is refunded")
+	var t: Array = Lobby.chart_notice_text(a, AccountNum.f(a["refund"]))
+	var body: String = t[1]
+	for b: String in ["The signature weapon started one level higher", "Jade Bell", "+10% Jade from every run", "+1 reroll every run"]:
+		ok(body.contains(b), "names the bonus: " + b)
+	ok(not body.contains("Ascent rests healed 40%"), "and not one of a rank it never reached")
+	ok(body.contains("The Ascent on every trial"), "what it keeps: " + body)
+	for st: int in 6:
+		ok(Ranks.ascent_open(a, st), "the Ascent stays open on trial %d (the new table opens 3 at rank 10)" % (st + 1))
+	for id: String in ["iron", "silk", "thunder", "swift", "beggar"]:
+		ok(Vows.is_open(a, id), "the old first set stays open: " + id)
+	ok(not Vows.is_open(a, "incense"), "a vow neither table gives at rank 10 stays closed")
+	ok(not Ranks.ascent_open(_fresh_at(18000.0), 3), "a new save at rank 10 has the Ascent on three trials only")
+	# At rank 11 the old second set had Empty Bowl, which the new table opens at rank 12.
+	var need11: float = AccountNum.f((AccountContent.shared().realms[10] as Dictionary)["need"])
+	var r11: Dictionary = SaveClean.new().read(JsJson.write(_old_at(need11))).account
+	ok(Vows.is_open(r11, "bowl") and not Vows.is_open(_fresh_at(need11), "bowl"), "Empty Bowl is kept at rank 11")
+	var said11: String = Lobby.chart_notice_text(r11, 0.0)[1]
+	ok(said11.contains("The vows Empty Bowl"), "and named as kept")
+	# At rank 17 the old fourth set had Single Breath, which the new table opens at rank 18.
+	var r17: Dictionary = SaveClean.new().read(JsJson.write(_old_at(80000.0))).account
+	ok(Vows.is_open(r17, "breath") and not Vows.is_open(_fresh_at(80000.0), "breath"), "Single Breath is kept at rank 17")
+	var said17: String = Lobby.chart_notice_text(r17, 0.0)[1]
+	ok(said17.contains("The vows Single Breath"), "and named as kept")
+	ok(body.contains("◆ 15 Jade refunded"), "and the Jade")
+	var told: AccountActions.Result = AccountActions.refund_ack(a, _ctx())
+	ok(told.ok and AccountNum.f(told.account["rankNotice"]) == 0.0 and AccountNum.f(told.account["refund"]) == 0.0, "told once")
+	ok(not AccountActions.refund_ack(told.account, _ctx()).ok, "and not again")
+	# A JavaScript save numbered 2 (no chartRefund: the port's step never ran on it) is marked the same way.
+	var js2: Dictionary = _old_at(18000.0)
+	js2["v"] = 2.0
+	var r2: Dictionary = SaveClean.new().read(JsJson.write(js2)).account
+	eq(r2["legacyRank"], 9.0, "a JavaScript save numbered 2 keeps its rank too")
+	eq(r2["rankNotice"], 1.0, "and gets the notice")
+	ok(Ranks.ascent_open(r2, 5), "and the Ascent on every trial")
+	# legacyRank is never above the rank the account's Renown gives.
+	var high: Dictionary = _fresh_at(18000.0)
+	high["legacyRank"] = 25.0
+	eq(SaveClean.new().read(JsJson.write(high)).account["legacyRank"], 9.0, "a legacyRank above the Renown's rank is lowered")
+	var under: Dictionary = _fresh_at(80000.0)
+	under["legacyRank"] = 9.0
+	eq(SaveClean.new().read(JsJson.write(under)).account["legacyRank"], 9.0, "one below it is kept")
+	# A rank-4 save with no points: nothing was affected, so no notice.
+	var low: Dictionary = _fresh()
+	low.erase("chartRefund")
+	low["v"] = 1.0
+	low["fame"] = 1200.0
+	var lr: Dictionary = SaveClean.new().read(JsJson.write(low)).account
+	ok(not lr.has("rankNotice") and AccountNum.f(lr["refund"]) == 0.0, "an unaffected save gets no notice")
+	ok(not AccountActions.refund_ack(lr, _ctx()).ok, "and refund_ack has nothing to tell")
+
+
+## Without notices.json (or with a text missing or holding the wrong number of %s) the notice still has every text.
+func test_notice_texts_fall_back() -> void:
+	var none: Dictionary = Lobby.notice_texts({})["chart_change"]
+	for k: Variant in Lobby.NOTICE_FALLBACK:
+		ok(none.get(k, null) is String and str(none[k]) != "", "no file: the text %s is there" % k)
+	var part: Dictionary = Lobby.notice_texts({"chart_change": {"title": "T", "chart": "no number"}})["chart_change"]
+	eq(part["title"], "T", "a text the file gives is used")
+	eq(part["chart"], Lobby.NOTICE_FALLBACK["chart"], "one without its %s is not")
+	eq(part["close"], "Close", "and one it lacks falls back")
+	var file: Dictionary = Lobby.notices()["chart_change"]
+	eq(file["title"], "The Meridian Chart has changed", "the file's own texts are read")
 
 func test_bulk_salvage_keeps_locked() -> void:
 	var dir: String = GEN + "bulk_lock"
@@ -652,11 +759,12 @@ func _extra_button(l: Lobby, prefix: String) -> Button:
 func test_vows_dialog_and_ascent_info() -> void:
 	var low: GameMain = _main(_fresh())
 	var ll: Lobby = low.menu
-	_press(ll.find_button("誓 Vows: reach"), "the Vows chip before rank 9")
-	ok(ll.dialog_open() and ll.dialog_body.text.contains("Vows open at rank 9"), "the dialog says where Vows open")
+	# The port's ranks open the Vows at rank 6 (Grandmaster) and the Ascent at rank 5 (Master, 2,500 Renown).
+	_press(ll.find_button("誓 Vows: reach Grandmaster"), "the Vows chip before rank 6")
+	ok(ll.dialog_open() and ll.dialog_body.text.contains("Vows open at rank 6 · Grandmaster"), "the dialog says where Vows open")
 	ll.close_dialog()
-	_press(ll.find_button("登 Ascent: reach"), "the Ascent chip before Summit Seeker")
-	ok(ll.dialog_body.text.contains("Summit Seeker"), "the dialog says where the Ascent opens")
+	_press(ll.find_button("登 Ascent: reach Master"), "the Ascent chip before rank 5")
+	ok(ll.dialog_body.text.contains("Reach the rank Master (2,500 Renown)"), "the dialog says where the Ascent opens")
 	_done(low)
 	var acc: Dictionary = _fresh()
 	acc["fame"] = 2000000.0
@@ -665,12 +773,12 @@ func test_vows_dialog_and_ascent_info() -> void:
 	var l: Lobby = m.menu
 	_press(l.find_button("誓 Vows ·"), "the Vows chip")
 	eq(l.dialog_title.text, "Vows", "the Vows dialog")
-	ok(l.dialog_body.text.begins_with("0 of "), "no points yet")
+	ok(l.dialog_body.text.begins_with("0 points · no limit"), "no points yet, and no limit at the last rank")
 	var first: String = (AccountContent.shared().vow_defs[0] as Dictionary)["id"]
 	var want: AccountActions.Result = Vows.vow_step(m.account, _ctx(), l.hero, first, 1.0)
 	_press(_extra_button(l, "+"), "raise the first vow")
 	eq(_text(m.account), _text(want.account), "the account is as vow_step() makes it")
-	ok(l.dialog_open() and not l.dialog_body.text.begins_with("0 of "), "the dialog shows the points")
+	ok(l.dialog_open() and l.dialog_body.text.begins_with("1 point · no limit"), "the dialog shows the points (one point)")
 	ok(l.find_button("誓 Vows ·").text.contains("pts"), "the chip too")
 	# The themed look (w8.css vow-row, vow-step, vow-chip, vow-mini), from theme.json's roles.
 	var plus: Button = _extra_button(l, "+")
@@ -696,13 +804,39 @@ func test_vows_dialog_and_ascent_info() -> void:
 	_done(m)
 
 
+## At rank 10 the Vows dialog shows the vows still closed with the rank that opens each, and the Ascent's dialog
+## lists every trial, open or with its rank.
+func test_locked_vows_and_trials_name_their_rank() -> void:
+	var c: AccountContent = AccountContent.shared()
+	var acc: Dictionary = _fresh_at(AccountNum.f((c.realms[9] as Dictionary)["need"]))
+	(acc["peril"] as Array)[0] = 1.0
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_press(l.find_button("誓 Vows ·"), "the Vows chip")
+	ok(l.dialog_body.text.begins_with("0 of 12 points"), "the limit at rank 10: " + l.dialog_body.text.left(40))
+	var said: PackedStringArray = PackedStringArray()
+	for n: Node in l.dialog_extra.find_children("*", "Label", true, false):
+		said.append((n as Label).text)
+	var all: String = "\n".join(said)
+	for id: String in ["incense", "bowl", "sealed"]:
+		var k: int = Vows.open_rank(id)
+		ok(not Vows.is_open(m.account, id) and all.contains("Opens at rank %d · " % (k + 1)), id + " is closed and names rank %d" % (k + 1))
+	ok(Vows.is_open(m.account, "rain"), "the rain vow is open at rank 10")
+	l.close_dialog()
+	_press(l.find_button("登 Ascent ·"), "the Ascent chip")
+	var t: String = l.dialog_body.text
+	ok(t.contains("%s  open" % TestAccount.stage_name(2)), "the third trial's Ascent is open at rank 10")
+	ok(t.contains("%s  opens at rank %d · " % [TestAccount.stage_name(3), Ranks.ascent_rank(3) + 1]), "the fourth names its rank")
+	_done(m)
+
+
 ## The Records page's Vows and Ascent panels (vows.js and ascent.js hallExt.records) and the hero page's best floor.
 func test_records_vows_and_ascent() -> void:
 	var low: GameMain = _main(_fresh())
 	_key(low, KEY_7)
 	var t0: String = low.menu.page_text()
-	ok(not t0.contains("Highest points"), "no Vows panel before rank 9 and before any record")
-	ok(t0.contains("Opens at the rank Summit Seeker"), "the Ascent panel says where it opens")
+	ok(not t0.contains("Highest points"), "no Vows panel before rank 6 and before any record")
+	ok(t0.contains("Opens at the rank Master (2,500 Renown)"), "the Ascent panel says where it opens")
 	_done(low)
 	var acc: Dictionary = _fresh()
 	acc["fame"] = 2000000.0
@@ -734,41 +868,138 @@ func test_records_vows_and_ascent() -> void:
 	_done(m)
 
 
+func test_meridians_double_click_buys() -> void:
+	var dir: String = GEN + "chart2"
+	var acc: Dictionary = _fresh()
+	acc["jade"] = 1000.0
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	var first: String = "blade_t2_1"
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	var pulse: LobbyChart.Pulse = st.pulse as LobbyChart.Pulse
+	var can: int = 0
+	for id: Variant in AccountContent.shared().chart_nodes:
+		if LobbyChart.buyable(m.account, str(id)):
+			can += 1
+	eq(can, 6, "the six points next to the origin can be bought")
+	eq(pulse.rings.size(), can, "each has a pulsing ring")
+	eq(pulse.colors[0].a, 1.0, "in its branch's colour")
+	# One click chooses; a second soon after buys, as the Open button does.
+	LobbyChart.tap(l, first, 1000)
+	eq(l.node_id, first, "a click chooses the point")
+	eq(AccountNum.f(m.account["jade"]), 1000.0, "and buys nothing")
+	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), first)
+	LobbyChart.tap(l, first, 1400)
+	eq(_text(m.account), _text(want.account), "a second click within half a second buys it, as tree_buy() does")
+	eq(MeridianChart.state(m.account, first), "owned", "the point is opened")
+	eq(_stored(m), JsJson.write(m.account), "the save was written")
+	var b: Button = _chart_button(l, first)
+	ok(b != null and (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == LobbyChart.branch_color(MeridianChart.node(first)),
+			"an opened point is filled with its branch's colour")
+	var c: Button = _chart_button(l, "wind_t1_1")
+	ok(c != null and (c.get_theme_stylebox("normal") as StyleBoxFlat).border_color == LobbyChart.dim(LobbyChart.branch_color(MeridianChart.node("wind_t1_1"))),
+			"a point not opened is edged in its colour greyed")
+	LobbyChart.tap(l, first, 1600)
+	eq(_text(m.account), _text(want.account), "a third click buys nothing more")
+	# Too slow: two clicks.
+	var next: String = "blade_t2_2"
+	var jade: float = AccountNum.f(m.account["jade"])
+	LobbyChart.tap(l, next, 5000)
+	LobbyChart.tap(l, next, 5000 + LobbyChart.DOUBLE_MS + 1)
+	eq(AccountNum.f(m.account["jade"]), jade, "two clicks far apart buy nothing")
+	LobbyChart.tap(l, next, 5000 + LobbyChart.DOUBLE_MS + 200)
+	eq(MeridianChart.state(m.account, next), "owned", "the click after the second, soon enough, buys it")
+	# A sealed point: a double click only chooses it.
+	var before: String = _text(m.account)
+	LobbyChart.tap(l, "blade_k", 9000)
+	LobbyChart.tap(l, "blade_k", 9100)
+	eq(_text(m.account), before, "a sealed point is not bought")
+	eq(l.node_id, "blade_k", "but chosen")
+	# The point's own button, pressed twice at once (a double click; a double tap comes as the same presses).
+	var third: String = "wind_t1_1"
+	_chart_button(l, third).pressed.emit()
+	_chart_button(l, third).pressed.emit()
+	eq(MeridianChart.state(m.account, third), "owned", "a double click on a point's button buys it")
+	_done(m, dir)
+
+
+## One redraw of the Meridians page with the whole chart opened (every point owned, so every state and line is the
+## owned kind): timed, for the record (headless desktop), and held to a generous bound.
+func test_chart_redraw_time() -> void:
+	var acc: Dictionary = _fresh()
+	var all: Array = []
+	for id: Variant in AccountContent.shared().chart_nodes:
+		if str(id) != MeridianChart.ROOT:
+			all.append(str(id))
+	acc["tree"] = all
+	acc["jade"] = 1.0e6
+	var m: GameMain = _main(acc)
+	var l: Lobby = m.menu
+	_key(m, KEY_4)
+	eq(l.page, "tree", "the chart is open")
+	eq(MeridianChart.owned_set(l.account).size(), AccountContent.shared().chart_nodes.size(), "every point is owned")
+	var times: Array[float] = []
+	for i: int in 5:
+		var t0: int = Time.get_ticks_usec()
+		l.refresh()
+		times.append((Time.get_ticks_usec() - t0) / 1000.0)
+	times.sort()
+	print("INFO chart redraw, whole chart owned (%d points): median %.1f ms, best %.1f ms, worst %.1f ms (headless desktop)" % [
+		AccountContent.shared().chart_nodes.size(), times[2], times[0], times[4]])
+	ok(times[2] < 1000.0, "a redraw takes well under a second: %.1f ms" % times[2])
+	_done(m)
+
+
+## The chart's button for point id, or null.
+func _chart_button(l: Lobby, id: String) -> Button:
+	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
+	if st == null:
+		return null
+	for ch: Node in st.view.get_children():
+		if ch is Button and ch.get_meta("chart_id", "") == id:
+			return ch as Button
+	return null
+
+
 func test_meridians_zoom_and_pan() -> void:
 	var m: GameMain = _main(_fresh())
 	var l: Lobby = m.menu
 	_key(m, KEY_4)
 	var st: LobbyChart.Stage = l.chart_stage as LobbyChart.Stage
 	ok(st != null, "the chart has its window")
-	eq(st.view.scale.x, 1.0, "the whole chart shows at first")
-	eq(st.view.position, Vector2.ZERO, "centred")
+	var fit: float = LobbyChart.fit_k()
+	ok(fit < 1.0 and fit >= LobbyChart.K_MIN, "the window is shorter than the chart: it shows whole at %s" % fit)
+	var home: Vector2 = LobbyChart.view_size() / 2.0 - LobbyChart._centre() * fit
+	eq(st.view.scale.x, fit, "the whole chart shows at first")
+	ok(st.view.position.is_equal_approx(home), "centred: %s" % st.view.position)
 	_press(l.find_button("+"), "zoom in")
-	ok(is_equal_approx(st.view.scale.x, LobbyChart.STEP), "+ zooms in by 1.35")
+	ok(is_equal_approx(st.view.scale.x, fit * LobbyChart.STEP), "+ zooms in by 1.35")
 	_press(l.find_button("−"), "zoom out")
-	ok(is_equal_approx(st.view.scale.x, 1.0), "− zooms back out")
+	ok(is_equal_approx(st.view.scale.x, fit), "− zooms back out")
 	for i: int in 3:
 		_press(l.find_button("−"), "zoom out more")
 	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MIN), "no further out than 0.8")
-	for i: int in 12:
+	for i: int in 16:
 		_key(m, KEY_EQUAL)
-	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than 4")
+	ok(is_equal_approx(st.view.scale.x, LobbyChart.K_MAX), "= zooms in, no further than 6")
 	var before: Vector2 = st.view.position
 	_key(m, KEY_LEFT)
-	eq(st.view.position, before + Vector2(LobbyChart.KEY_PAN, 0.0), "the left arrow moves the chart 60 pixels right")
+	ok(st.view.position.is_equal_approx(before + Vector2(LobbyChart.KEY_PAN, 0.0)), "the left arrow moves the chart 60 pixels right")
 	_key(m, KEY_MINUS)
 	ok(st.view.scale.x < LobbyChart.K_MAX, "- zooms out")
 	_press(l.find_button("Fit"), "fit")
-	eq(st.view.scale.x, 1.0, "Fit shows the whole chart")
-	eq(st.view.position, Vector2.ZERO, "and centres it")
+	eq(st.view.scale.x, fit, "Fit shows the whole chart")
+	ok(st.view.position.is_equal_approx(home), "and centres it")
 	# The wheel zooms about the pointer: the chart point under it stays put.
 	var at: Vector2 = Vector2(150.0, 200.0)
 	var wheel: InputEventMouseButton = InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true
+	var under: Vector2 = st.view.get_transform().affine_inverse() * at
 	ok(st.handle(wheel, at), "the wheel is used")
-	ok(st.view.scale.x > 1.0, "the wheel up zooms in")
-	var p0: Vector2 = at
-	ok(p0.distance_to(st.view.get_transform() * p0) < 0.001, "the point under the pointer stays")
+	ok(st.view.scale.x > fit, "the wheel up zooms in")
+	ok(at.distance_to(st.view.get_transform() * under) < 0.001, "the point under the pointer stays")
 	# A drag pans, and a press that moved picks no point.
 	_press(l.find_button("Fit"), "fit again")
 	var down: InputEventMouseButton = InputEventMouseButton.new()
@@ -778,15 +1009,15 @@ func test_meridians_zoom_and_pan() -> void:
 	var move: InputEventMouseMotion = InputEventMouseMotion.new()
 	move.relative = Vector2(-30.0, 0.0)
 	st.handle(move, at)
-	eq(st.view.position, Vector2(-30.0, 0.0), "a drag of 30 pixels moves the chart 30 pixels")
-	LobbyChart._pick(l, st, "blade_t1")
+	ok(st.view.position.is_equal_approx(home + Vector2(-30.0, 0.0)), "a drag of 30 pixels moves the chart 30 pixels")
+	LobbyChart._pick(l, st, "blade_t2_1")
 	eq(l.node_id, "", "a drag picks no point")
 	st.handle(down, at)
-	LobbyChart._pick(l, st, "blade_t1")
-	eq(l.node_id, "blade_t1", "a plain press picks it")
+	LobbyChart._pick(l, st, "blade_t2_1")
+	eq(l.node_id, "blade_t2_1", "a plain press picks it")
 	# The view stays when the page is built again; a branch chip centres on its branch.
 	st = l.chart_stage as LobbyChart.Stage
-	eq(st.view.position, Vector2(-30.0, 0.0), "the view is kept across a refresh")
+	ok(st.view.position.is_equal_approx(home + Vector2(-30.0, 0.0)), "the view is kept across a refresh")
 	var br: Dictionary = AccountContent.shared().chart_branches[0]
 	_press(l.find_button("%s %s" % [br["glyph"], br["name"]]), "branch chip")
 	ok(is_equal_approx(st.view.scale.x, LobbyChart.FOCUS_K), "a branch chip zooms to 1.9")
@@ -1092,6 +1323,6 @@ func test_chart_ignores_the_mouse_under_a_dialog() -> void:
 	move.relative = Vector2(-40.0, 0.0)
 	st.handle(move, Vector2.ZERO)
 	_key(m, KEY_EQUAL)
-	eq(st.view.scale.x, 1.0, "no zoom under a dialog")
-	eq(st.view.position, Vector2.ZERO, "and no pan")
+	eq(st.view.scale.x, LobbyChart.fit_k(), "no zoom under a dialog")
+	ok(st.view.position.is_equal_approx(LobbyChart.view_size() / 2.0 - LobbyChart._centre() * LobbyChart.fit_k()), "and no pan")
 	_done(m)

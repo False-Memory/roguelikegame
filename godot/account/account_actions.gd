@@ -342,15 +342,19 @@ static func claim_bonus(acc_in: Dictionary, ctx: AccountCtx) -> Result:
 
 # ---- Notices, the codex, ranks ----
 
-## hall.js hallRefundNotice: the one-time notice of the old upgrades' refund is shown, and the refund cleared.
-## value: the Jade the notice tells of.
+## hall.js hallRefundNotice: the one-time notice of the old upgrades' refund is shown, and the refund cleared; with
+## it the notice of the Renown ranks' stat bonuses moved into the chart (rankNotice, written by save step 1->2) is
+## marked told (0). value: the Jade the notice tells of (0 when only the ranks' part is told).
 static func refund_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
 	var jade: Variant = acc_in.get("refund", null)
-	if not (AccountNum.is_num(jade) and AccountNum.f(jade) > 0.0):
+	var owed: bool = AccountNum.is_num(jade) and AccountNum.f(jade) > 0.0
+	if not owed and not AccountNum.truthy(acc_in.get("rankNotice", null)):
 		return _no(acc_in, "nothing")
 	var acc: Dictionary = acc_in.duplicate(true)
 	acc["refund"] = 0.0
-	return _done(acc, jade)
+	if acc.has("rankNotice"):
+		acc["rankNotice"] = 0.0
+	return _done(acc, jade if owed else 0.0)
 
 
 ## hall.js hallHeroArts: hero i's arts page shows its New unlocks once, and they are cleared. value: the ids shown

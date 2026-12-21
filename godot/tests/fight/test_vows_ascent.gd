@@ -198,6 +198,184 @@ func test_g_vows_from_the_account() -> void:
 	eq(RunBank.start(acc, 0, 0)["vows"], {}, "the vows sleep where the master never fell")
 
 
+# A rank-30 account whose hero 0 has every pillar a peak vow can leave out: level 27 (its talents), three stars,
+# a worn Black Tortoise robe (gear stats and a unique ward) and chart points (stats, the signature head start, the
+# Jade Bell and the standing ward).
+func _peak_acc(on: Dictionary) -> Dictionary:
+	var acc: Dictionary = SaveClean.new().fresh()
+	AccountArsenal.keep(acc, false)
+	acc["fame"] = 2000000.0
+	(acc["peril"] as Array)[0] = 1.0
+	var h: Dictionary = (acc["heroes"] as Array)[0]
+	h["level"] = 27.0
+	h["stars"] = 3.0
+	acc["bag"] = [{"id": 1.0, "slot": "robe", "rarity": 3.0, "tier": 2.0, "plus": 0.0, "spent": 0.0,
+		"affixes": [["crit", 1.0]], "unique": "turtle", "name": "Robe", "fresh": false, "locked": false}]
+	acc["equip"] = {"robe": 1.0}
+	acc["tree"] = ["blade_t2_1", "rank_ward", "rank_sig", "rank_bell"]
+	(acc["vows"] as Dictionary)["on"] = on
+	return acc
+
+
+func _p(on: Dictionary) -> Dictionary:
+	return RunBank.start(_peak_acc(on), 0, 0)
+
+
+func _talents(p: Variant) -> int:
+	var n: int = 0
+	for m: Variant in (p as Dictionary)["mods"] as Array:
+		if str((m as Dictionary)["source"]).begins_with("talent:"):
+			n += 1
+	return n
+
+
+func test_g2_peak_vows() -> void:
+	var full: Dictionary = _p({})
+	var fp: Dictionary = full["p"]
+	ok(_talents(fp) > 0 and (fp["uniques"] as PackedStringArray).has("turtle") and AccountNum.f(fp["wardCd"]) > 0.0,
+		"without peak vows: talents, the robe's unique and its ward")
+	ok((fp["startWith"] as PackedStringArray).size() > 0 and AccountNum.truthy(full["ward"]), "and the chart's Jade Bell and standing ward")
+	var acc: Dictionary = _peak_acc({})
+	for id: String in ["stars", "heart", "robe", "sealed"]:
+		ok(Vows.is_open(acc, id), id + " is open at rank 30")
+	# Unlit Stars: the hero at one star.
+	var st: Dictionary = _p({"stars": 1.0})
+	eq(st["vows"]["pts"], 5.0, "Unlit Stars is worth 5 points")
+	ok(AccountNum.f(st["p"]["max"]) < AccountNum.f(fp["max"]), "Unlit Stars: less health than at three stars")
+	eq(st["p"]["max"], HeroBuild.build(acc, 0, PackedStringArray(["stars"]))["max"], "the health of a one-star hero")
+	eq(_talents(st["p"]), _talents(fp), "and keeps the talents")
+	# Unlearned Heart: no level talents.
+	var he: Dictionary = _p({"heart": 1.0})
+	eq(he["vows"]["pts"], 6.0, "Unlearned Heart is worth 6 points")
+	eq(_talents(he["p"]), 0, "Unlearned Heart: no talents")
+	eq(he["p"]["pierce"], AccountNum.f(fp["pierce"]) - 1.0, "Wind Blade's pierce is gone")
+	eq(he["p"]["max"], fp["max"], "and the stars still count")
+	# Plain Robe: worn gear gives nothing.
+	var ro: Dictionary = _p({"robe": 1.0})
+	eq(ro["vows"]["pts"], 7.0, "Plain Robe is worth 7 points")
+	ok((ro["p"]["uniques"] as PackedStringArray).is_empty(), "Plain Robe: no unique powers")
+	eq(ro["p"]["wardCd"], 0.0, "so no robe ward")
+	ok(AccountNum.f(ro["p"]["crit"]) < AccountNum.f(fp["crit"]), "and no gear stats")
+	ok(AccountNum.truthy(ro["ward"]) and (ro["p"]["startWith"] as PackedStringArray).size() > 0, "the chart still gives its ward and bell")
+	# Sealed Meridians: the chart gives nothing.
+	var se: Dictionary = _p({"sealed": 1.0})
+	eq(se["vows"]["pts"], 8.0, "Sealed Meridians is worth 8 points")
+	ok((se["p"]["startWith"] as PackedStringArray).is_empty(), "Sealed Meridians: no Jade Bell")
+	ok(not AccountNum.truthy(se["ward"]), "no standing ward")
+	eq(se["p"]["sigStart"], AccountNum.f(fp["sigStart"]) - 1.0, "no signature head start")
+	ok(AccountNum.f(se["p"]["dmgMul"]) < AccountNum.f(fp["dmgMul"]), "no chart damage")
+	ok((se["p"]["uniques"] as PackedStringArray).has("turtle"), "the robe still counts")
+	# All four: the bare hero the account suite compares with the JavaScript game, and 26 points.
+	var all: Dictionary = _p({"stars": 1.0, "heart": 1.0, "robe": 1.0, "sealed": 1.0})
+	eq(all["vows"]["pts"], 26.0, "all four: 26 points")
+	var bare: Dictionary = HeroBuild.build(acc, 0, PackedStringArray(["stars", "talents", "gear", "chart"]))
+	for k: String in ["max", "dmgMul", "crit", "pierce", "sigStart", "wardCd", "weaponSlots"]:
+		eq(all["p"][k], bare[k], "all four: " + k + " of the bare hero")
+	# The vows sleep where the master never fell, the peak vows with them.
+	var asleep: Dictionary = _peak_acc({"sealed": 1.0})
+	(asleep["peril"] as Array)[0] = 0.0
+	eq(RunBank.start(asleep, 0, 0)["p"]["startWith"], fp["startWith"], "asleep, Sealed Meridians takes nothing")
+	# The same run start, the same fight.
+	eq(_peak_fight(all), _peak_fight(_p({"stars": 1.0, "heart": 1.0, "robe": 1.0, "sealed": 1.0})),
+		"the same peak vows and seed make the same fight")
+
+
+# An account at rank index k (its Renown the rank's need), the first trial's master fallen, no gear and no chart.
+func _at_rank(k: int) -> Dictionary:
+	var acc: Dictionary = SaveClean.new().fresh()
+	AccountArsenal.keep(acc, false)
+	acc["fame"] = AccountNum.f((AccountContent.shared().realms[k] as Dictionary)["need"])
+	(acc["peril"] as Array)[0] = 1.0
+	return acc
+
+
+## The vows in force are picked once, on the hero built whole: what the Courtyard shows for that hero is what the run
+## uses and pays for, a peak vow that takes away the revive does not drop Single Breath, and a raise counts every open
+## vow saved, so switching heroes never lets the total pass the limit.
+func test_g3_one_pick_and_the_limit() -> void:
+	# Hero 0 at four stars has a revive; Unlit Stars takes it away, and Single Breath still counts.
+	var acc: Dictionary = _at_rank(29)
+	((acc["heroes"] as Array)[0] as Dictionary)["stars"] = 4.0
+	ok(AccountNum.f(HeroBuild.build(acc, 0)["lives"]) > 0.0, "hero 0 at four stars has a revive")
+	ok(AccountNum.f(HeroBuild.build(acc, 0, PackedStringArray(["stars"]))["lives"]) == 0.0, "and none at one star")
+	(acc["vows"] as Dictionary)["on"] = {"stars": 1.0, "breath": 1.0}
+	var st: Dictionary = RunBank.start(acc, 0, 0)
+	eq(st["vows"]["deg"], {"breath": 1.0, "stars": 1.0}, "both vows are in force")
+	eq(st["vows"]["pts"], 8.0, "and paid for: 3 + 5 points")
+	eq(st["vows"]["pts"], Vows.sum(Vows.sworn(acc, HeroBuild.build(acc, 0))), "as the Courtyard counts them")
+	# At rank 18 (limit 30) Single Breath is sworn by hero 0; hero 1 (one star, no revive, no ward) cannot swear it,
+	# but its points still count against the limit when hero 1 raises a vow.
+	var r18: Dictionary = _at_rank(17)
+	((r18["heroes"] as Array)[0] as Dictionary)["stars"] = 4.0
+	(r18["vows"] as Dictionary)["on"] = {"iron": 3.0, "silk": 3.0, "thunder": 2.0, "swift": 2.0, "beggar": 2.0, "twin": 2.0,
+		"bowl": 2.0, "breath": 1.0}
+	eq(Vows.sum(Vows.saved(r18)), 29.0, "29 points saved")
+	eq(Vows.sum(Vows.sworn(r18, HeroBuild.build(r18, 1))), 26.0, "26 of them in force for hero 1")
+	var ctx: AccountCtx = AccountCtx.new(RngStream.new(1), "2026-12-21", 0.0)
+	ok(not Vows.vow_step(r18, ctx, 1, "rain", 1.0).ok, "hero 1 may not raise Night Rain past the limit")
+	ok(not Vows.vow_step(r18, ctx, 0, "rain", 1.0).ok, "nor may hero 0")
+	var lower: AccountActions.Result = Vows.vow_step(r18, ctx, 1, "bowl", -1.0)
+	ok(lower.ok and Vows.vow_step(lower.account, ctx, 1, "rain", 1.0).ok, "with Empty Bowl lowered, it may")
+	# A save already past the limit (sworn before this rule): each hero's run trims it the same way the Courtyard does.
+	var over: Dictionary = r18.duplicate(true)
+	((over["vows"] as Dictionary)["on"] as Dictionary)["rain"] = 2.0
+	for hero: int in 2:
+		var s2: Dictionary = RunBank.start(over, hero, 0)
+		var shown: Dictionary = Vows.sworn(over, HeroBuild.build(over, hero))
+		eq(s2["vows"]["deg"], shown, "hero %d: the run's vows are the Courtyard's" % hero)
+		ok(AccountNum.f(s2["vows"]["pts"]) <= 30.0, "hero %d: within the limit (%s points)" % [hero, s2["vows"]["pts"]])
+	eq(RunBank.start(over, 0, 0)["vows"]["deg"], RunBank.start(over, 0, 0)["vows"]["deg"], "the trim is the same every time")
+
+
+## Under Sealed Meridians the chart gives nothing for the run: not its run tunes, its Standing Ward or its Ascent
+## perks (rests heal, the share of the purse kept after a fall, the peak's revive).
+func test_g4_sealed_meridians_takes_the_whole_chart() -> void:
+	var acc: Dictionary = _at_rank(29)
+	acc["tree"] = ["rank_elder", "rank_loot", "rank_ward", "rank_rest", "rank_fall", "rank_revive"]
+	var open: Dictionary = RunBank.start(acc, 0, 0)
+	ok(AccountNum.f(open["tune"]["jade"]) > 1.0 and AccountNum.f(open["tune"]["loot"]) > 1.0, "the chart raises the run's Jade and loot")
+	ok(AccountNum.truthy(open["ward"]), "starts the run under a ward")
+	ok(AccountNum.f(open["ascent"]["rest_heal"]) > 0.25 and AccountNum.truthy(open["ascent"]["life"]), "and raises the Ascent's perks")
+	(acc["vows"] as Dictionary)["on"] = {"sealed": 1.0}
+	var st: Dictionary = RunBank.start(acc, 0, 0)
+	var b: Array = Vows.bonus(8.0, false)
+	eq(st["tune"]["jade"], b[0], "Sealed Meridians: the run's Jade is the vow's alone")
+	eq(st["tune"]["loot"], b[3], "and its loot")
+	ok(not AccountNum.truthy(st["ward"]), "no ward")
+	eq(st["ascent"]["rest_heal"], 0.25, "rests heal as with no chart")
+	ok(not AccountNum.truthy(st["ascent"]["life"]), "no revive at the peak")
+	eq(Ranks.perk(acc, "fallKeep", false), 0.5, "the share kept after a fall without the chart")
+	ok(AccountNum.f(Ranks.perk(acc, "fallKeep")) > 0.5, "and more with it")
+	# A fall on the climb keeps half the purse under Sealed Meridians, more without it.
+	for sealed: bool in [true, false]:
+		(acc["vows"] as Dictionary)["on"] = {"sealed": 1.0} if sealed else {"iron": 1.0}
+		var s2: Dictionary = RunBank.start(acc, 0, 0)
+		var run: Dictionary = {"hero": 0, "stage": 0, "peril": 0, "won": true, "time": 200.0, "kills": 300.0,
+			"elites": 2.0, "events": 0.0, "jade": 120.0, "stones": 0.0, "loot": [], "level": 8.0, "awakens": 0.0,
+			"unions": 0.0, "seen": [], "master_fell": true,
+			"sealed": {"kills": 280.0, "elites": 2.0, "time": 180.0, "jade": 160.0},
+			"ascent": {"pay": [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], "descended": false, "cleared": 2.0, "at": 3.0}}
+		RunBank.fill(run, s2)
+		var got: Dictionary = RunBank.bank(acc, AccountCtx.new(RngStream.new(5), "2026-12-21", 0.0), run).value["ascent"]
+		var purse: float = AccountNum.f(got["purse"]["jade"])
+		var kept: float = AccountNum.f(got["kept"]["jade"])
+		ok(purse > 10.0, "a purse to keep (%s Jade)" % purse)
+		if sealed:
+			ok(absf(kept - purse * 0.5) <= 1.0, "Sealed Meridians: half the purse kept (%s of %s)" % [kept, purse])
+		else:
+			ok(kept > purse * 0.5 + 1.0, "without it the chart's share too (%s of %s)" % [kept, purse])
+
+func _peak_fight(st: Dictionary) -> String:
+	var p: Dictionary = st["p"]
+	var f: Fight = Fight.new(5, 0, 0, HeroBuild.fight_mods(p), RunBank.world_mods(st["tune"] as Dictionary), 0, 1,
+		p["startWith"] as PackedStringArray)
+	f.set_vows(st["vows"]["deg"] as Dictionary, AccountNum.f(st["vows"]["pts"]))
+	_run(f, 20.0)
+	var h: FightHero = f.heroes[0]
+	return JsJson.write({"steps": float(f.steps), "kills": float(f.kills), "hp": h.hp, "x": h.x, "y": h.y,
+		"draws": float(f.rng.draws)})
+
+
 func test_h_master_fall_opens_the_summit() -> void:
 	var f: Fight = _to_summit()
 	eq(f.result, "", "the run goes on")

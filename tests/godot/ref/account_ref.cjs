@@ -5,6 +5,28 @@
 // and game.js's runTune. localStorage is empty, so the live account is a fresh one; Math.random is seeded.
 // Used by tests/godot/ref/account_data.cjs (the content JSON) and tests/godot/expect/account.cjs (reference outputs).
 //
+// The port's own account rules are then put in, so that the JavaScript code answers for the port's account:
+//   - the Meridian Chart is the port's (godot/data/account/chart.json, written by tools/chart/make_chart.cjs): treeNodes
+//     and treeIndex are filled with its points, so treeState, treeBuy, treeTotals, buildHero and the rest use it;
+//   - the save version is PORT_V (2), one above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
+//     then PORT_STEPS, the port's own steps, then OLD_CHART: a save without the port's chartRefund field (any
+//     JavaScript save, whatever its version) has the Jade of every point of the old chart refunded at the frozen old
+//     prices (godot/data/account/chart_v1.json) and its chart emptied (SaveClean.old_chart is its GDScript twin);
+//     metaFresh writes chartRefund: 0;
+//   - the Renown ranks give unlocks only (the owner, 20 December 2026): every stat bonus a rank gave (its hero stat
+//     changes, its run tunes, the ward from rank 15, the Jade Bell and its slot from rank 6, the signature art's
+//     level from rank 5, Sect Elder's +10% Jade from rank 7, and the Ascent perks restHeal, fallKeep and ascLife) is
+//     a rare point of the chart instead (tools/chart/make_chart.cjs RANK_POINTS), and the unlocks that stay on the
+//     ranks are spread out (PORT_PERKS): the Ascent one stage at a time, the vows one to three at a time in the order
+//     of their difficulty (PORT_VOW_ORDER), the vow limit up to every vow's highest degree at the last rank. Save step
+//     1->2 writes legacyRank, so an account from the JavaScript game keeps every Ascent and vow the old table gave at
+//     its rank then; every other unlock comes no later than it did. rankTable and realms' reward texts are rewritten
+//     to say so; buildHero, rankPerk and the ranks' 'prestart' and 'start' listeners read the chart instead of the
+//     rank; __portPrestart() is the new 'prestart' (the bank suite calls it), and a run's `elder` is always false;
+//   - the peak vows (PORT_PEAK) are appended to the vows, each leaving one pillar of the hero's growth out of
+//     buildHero for the run (vows.js 'prestart' builds the hero again first); vowSworn, vowStep, vowBonus, the vows'
+//     cleaner and ascOpen read the new unlocks.
+//
 //   const game = require('./account_ref.cjs').load(root)   // root: a JavaScript checkout (default: this repository)
 //   game.run('metaRestore(JSON.parse(text))')
 const vm = require('vm'), fs = require('fs'), path = require('path')
@@ -47,7 +69,310 @@ function load(rootIn) {
   if (!t) throw new Error('account_ref: runTune not found in game.js')
   vm.runInContext(t[0] + 'function runTuneReset(){for(const k in runTune)runTune[k]=1}', ctx, { filename: 'game.js (runTune)' })
   const run = code => vm.runInContext(code, ctx)
+  port(ctx, run)
   if (run("metaExts.map(x=>x.key).join()") !== 'arsenal,renown,vows,ascent,sav') throw new Error('account_ref: cleaners are ' + run("metaExts.map(x=>x.key).join()"))
   return { run, ctx, root }
 }
-module.exports = { load }
+// The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
+const PORT_V = 2
+const PORT_STEPS = `({
+ // 1->2: the Meridian Chart and the Renown ranks were redrawn. Nothing is done here: __oldChart, after the steps,
+ // refunds the old chart and records the old rank for a save of any version (SaveClean.old_chart).
+ 1:o=>{}
+})`
+
+// SaveClean.old_chart: a save without chartRefund comes from the JavaScript game, whatever its version. Its rank
+// then is kept (PORT_PERKS redrew the ranks): legacyRank, so every Ascent map and vow the old table gave there stays
+// open (account.json ranks.legacy), and rankNotice: 1 when that rank had stat bonuses (rank 5 on, now points of the
+// chart), for the lobby's notice. Its old chart's points are refunded, each at its old price, the list emptied, the
+// Jade to jade and refund, and chartRefund written (the Jade given back; 0 with no points).
+const OLD_CHART = `o=>{
+  if(typeof o.chartRefund==='number'&&isFinite(o.chartRefund))return
+  const k=__rankOf(metaInt(o.fame));o.legacyRank=k;if(k>=__oldBonusFrom)o.rankNotice=1
+  let jade=0
+  if(Array.isArray(o.tree)&&o.tree.length){
+   for(const id of new Set(o.tree.filter(id=>typeof id==='string')))if(Object.hasOwn(__oldCost,id))jade+=__oldCost[id]
+   o.tree=[]
+   if(jade>0){o.jade=metaInt(o.jade)+jade;o.refund=metaInt(o.refund)+jade}
+  }
+  o.chartRefund=jade
+ }`
+
+function port(ctx, run) {
+  const data = path.join(__dirname, '..', '..', '..', 'godot', 'data', 'account')
+  if (run('metaV') !== PORT_V - 1) throw new Error('account_ref: the JavaScript game reads save version ' + run('metaV') +
+    '; the port\'s own steps start at version ' + (PORT_V - 1) + ' and must be renumbered')
+  const old = JSON.parse(fs.readFileSync(path.join(data, 'chart_v1.json'), 'utf8'))
+  ctx.__oldCost = Object.fromEntries(old.nodes.map(n => [n.id, n.cost]))
+  ctx.__chart = JSON.parse(fs.readFileSync(path.join(data, 'chart.json'), 'utf8'))
+  run('treeNodes.length=0;treeNodes.push(...__chart.nodes);treeIndex.clear();for(const n of treeNodes)treeIndex.set(n.id,n)')
+  run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS},__oldChart=${OLD_CHART},__fresh=metaFresh;metaFresh=function(){return Object.assign(__fresh(),{chartRefund:0})};var __rankOf=function(f){let k=-1;realms.forEach((r,i)=>{if(f>=r[0])k=i});return k};metaUp=function(old){const o=Object.assign({v:0},old)
+   for(let n=metaVer(o);n<__portV;n++)(n<metaV?metaSteps[n]:__portSteps[n])(o)
+   __oldChart(o)
+   o.v=Math.max(__portV,metaVer(old));return o}
+   // legacyRank is never above the rank the account's own Renown gives (SaveClean.restore).
+   var __restore=metaRestore;metaRestore=function(raw){const a=__restore(raw)
+    if(typeof a.legacyRank==='number'&&isFinite(a.legacyRank)){const k=__rankOf(a.fame);if(a.legacyRank>k)a.legacyRank=k}
+    return a}`)
+  portRanks(ctx, run)
+}
+
+// The unlocks each rank gives (by rank index; rank number = index + 1), replacing ranks.js's perks (the owner, 20 and
+// 21 December 2026). The Ascent opens one stage at a time (ascentMaps: stages 0 .. n-1), first map first; the vows
+// open one to three at a time, easiest first (vowOpen: the first n of PORT_VOW_ORDER); the vow limit (vowCap) rises
+// to 30 by rank 17 and to every vow's highest degree at the last rank (no limit). An account upgraded from the
+// JavaScript game keeps what the old table gave at its rank then (legacyRank, account.json ranks.legacy), so the
+// Ascent and vows may open later here than they did there; every other unlock opens no later than it did.
+const PORT_PERKS = {
+ 4: { ascent: true, ascentMaps: 1 },
+ 5: { vows: true, vowOpen: 2, vowCap: 8 },
+ 6: { vowOpen: 5 },
+ 7: { gifts: 4, ascentMaps: 2, vowCap: 12 },
+ 8: { vowOpen: 7 },
+ 9: { startGift: true, ascentMaps: 3 },
+ 10: { vowOpen: 8, vowCap: 16 },
+ 11: { vowOpen: 10 },
+ 12: { ascentMaps: 4, vowCap: 20 },
+ 13: { vowOpen: 12 },
+ 14: { ascentMaps: 5, vowCap: 24 },
+ 15: { vowOpen: 13 },
+ 16: { ascentMaps: 6, vowCap: 30 },
+ 17: { vowOpen: 14 },
+ 18: { vowOpen: 15 },
+ 19: { vowCap: 36 },
+ 20: { vowOpen: 16 },
+ 22: { vowCap: 44 },
+ 24: { vowOpen: 17 },
+ 25: { vowCap: 52 },
+ 27: { vowOpen: 18 },
+ 29: { vowCap: 'full' },
+}
+// The order the vows open in, by difficulty (points and effect): PORT_PERKS vowOpen counts along it.
+const PORT_VOW_ORDER = ['iron', 'silk', 'thunder', 'swift', 'beggar', 'twin', 'rain', 'incense', 'bowl', 'wrath', 'pond',
+  'hunted', 'blade', 'breath', 'stars', 'heart', 'robe', 'sealed']
+// The peak vows, appended to vowDefs (set 5: no set of the old table opens them). Each switches off one pillar of the
+// hero's growth for the run (PORT_PILLAR: buildHero leaves it out), so the fight needs no rule of its own.
+const PORT_PEAK = [
+ ['stars', { set: 5, name: 'Unlit Stars', glyph: '曜', deg: ['Your wanderer fights at one star in everything: health, damage, revives, the signature art, the star powers and the arts offered that need stars'], pts: [5] }],
+ ['heart', { set: 5, name: 'Unlearned Heart', glyph: '心', deg: ["Your wanderer's level talents are forgotten this run"], pts: [6] }],
+ ['robe', { set: 5, name: 'Plain Robe', glyph: '衣', deg: ['Worn gear gives nothing: no stats and no unique powers'], pts: [7] }],
+ ['sealed', { set: 5, name: 'Sealed Meridians', glyph: '锁', deg: ['The Meridian Chart gives your wanderer nothing: no stats, no head starts and no ward'], pts: [8] }],
+]
+const PORT_PILLAR = { stars: 'stars', heart: 'talents', robe: 'gear', sealed: 'chart' }
+// "Vow of the ..." for the peak vows that take "the" (vows.js vowThe).
+const PORT_THE = ['stars', 'heart', 'robe']
+// What each rank says it gives (realms' third column), by rank index.
+const PORT_REWARDS = [
+ 'Bamboo Court and two wanderers', 'Shen Wu and his Sun Staff', 'Ember Pass · faster enemies, +25% Jade',
+ 'Moon Shrine · tougher enemies, +50% Jade', 'Reedmist Ferry · the Ascent opens on Bamboo Court',
+ 'Frostbell Monastery · Vows open: Iron Tide and Thin Silk · 8 points',
+ "Jade Gate Frontier · vows: Thunder Sky, Swift Current and Beggar's Road",
+ 'Four gifts at every Ascent rest · the Ascent on Ember Pass · vow limit 12 points',
+ 'Vows: Twin Shadows and Night Rain',
+ 'The Ascent begins with a gift · the Ascent on Moon Shrine · once: 300 Spirit Stones',
+ 'Vow: Burning Incense · vow limit 16 points',
+ 'Vows: Empty Bowl and Wrathful Master · once: 10 shards for every recruited hero',
+ 'The Ascent on Reedmist Ferry · vow limit 20 points · once: 2,500 Jade',
+ 'Vows: Still Pond and The Hunted',
+ 'The Ascent on Frostbell Monastery · vow limit 24 points · once: an Epic item',
+ 'Vow: One Blade',
+ 'The Ascent on Jade Gate Frontier · vow limit 30 points',
+ 'Vow: Single Breath · once: 15 shards for every recruited hero',
+ 'Peak vow: Unlit Stars',
+ 'Vow limit 36 points',
+ 'Peak vow: Unlearned Heart',
+ 'Once: 600 Spirit Stones',
+ 'Vow limit 44 points',
+ 'Once: a Legendary item',
+ 'Peak vow: Plain Robe',
+ 'Vow limit 52 points',
+ 'Once: 5,000 Jade',
+ 'Peak vow: Sealed Meridians',
+ 'Once: 40 shards for every recruited hero and a Legendary item',
+ 'No vow limit · gold title · Echoes begin',
+]
+// The old table's stat bonuses, by rank index, in words (the lobby's notice names those a player had; they are
+// points of the chart now). Checked against ranks.js: every rank that changed stats, and nothing else.
+const PORT_OLD_BONUS = {
+ 4: 'The signature weapon started one level higher',
+ 5: 'Every run began with a Jade Bell in a bonus weapon slot',
+ 6: '+10% Jade from every run',
+ 9: '+1 reroll every run',
+ 11: 'Ascent rests healed 40%',
+ 12: '+5% Jade',
+ 14: 'Every run started under a qi ward',
+ 17: '+10% hero experience',
+ 18: 'One more free level-up at the start of every run',
+ 19: '+5% Renown',
+ 21: '+1 banish every run',
+ 23: '+8% loot chance',
+ 24: 'A fall in the Ascent kept 60% of the purse',
+ 25: '+15 health and +3% damage at the start of every run',
+ 26: 'Wind Step recharged 8% faster',
+ 27: 'The first Ascent rest of a run granted a revive',
+ 29: '+10% Jade, Renown and hero experience',
+}
+// The old table's perks kept for a legacyRank (ranks.js's own, with "ascent" as every stage's Ascent).
+const LEGACY_KEYS = ['ascent', 'vows', 'vowSets', 'vowCap']
+// The chart's stats that do what the ranks did (account.json "ranks" "chart"): the rank perks a chart stat adds to
+// (a number: default + stat / 100; true or false: default or stat > 0), the run tunes a chart stat raises
+// (tune *= 1 + stat / 100), the stat that starts a run under a ward, and the two the built hero reads.
+const PORT_CHART = { perks: ['restHeal', 'fallKeep', 'ascLife'],
+  tunes: { runJade: 'jade', runFame: 'fame', runHeroXp: 'heroXp', runLoot: 'loot' }, ward: 'wardStart',
+  sig: 'sigStart', bell: 'bell' }
+// The words for those stats (added to STATS, after every stat a gear roll can have, so no roll changes).
+const PORT_STATS = {
+  sigStart: { name: 'Signature art level at the start', plural: 'Signature art levels at the start' },
+  bell: { name: 'Jade Bell at the start' }, wardStart: { name: 'Qi ward at the start' },
+  runJade: { name: 'Jade from every run', pct: true }, runFame: { name: 'Renown from every run', pct: true },
+  runHeroXp: { name: 'Hero experience from every run', pct: true }, runLoot: { name: 'Loot chance', pct: true },
+  restHeal: { name: 'Ascent rest healing', pct: true }, fallKeep: { name: 'Purse kept after an Ascent fall', pct: true },
+  ascLife: { name: 'Revive at the first Ascent rest' },
+}
+
+function portRanks(ctx, run) {
+  if (run('realms.length') !== PORT_REWARDS.length) throw new Error('account_ref: realms has ' + run('realms.length') + ' ranks; PORT_REWARDS has ' + PORT_REWARDS.length)
+  // The peak vows, then the full total of every vow's highest degree (the last rank's limit, the reward's cap).
+  ctx.__portPeak = PORT_PEAK
+  run(`for(const [id,d] of __portPeak){if(Object.hasOwn(vowDefs,id))throw new Error('vow '+id+' exists');vowDefs[id]=d;vowIds.push(id)}
+   for(const id of ${JSON.stringify(PORT_THE)})vowThe.add(id)
+   var __vowFull=vowIds.reduce((n,id)=>n+Math.max(...vowDefs[id].pts),0)`)
+  const full = run('__vowFull')
+  const order = run('vowIds.slice().sort().join()')
+  if (PORT_VOW_ORDER.slice().sort().join() !== order) throw new Error('account_ref: PORT_VOW_ORDER does not list every vow once')
+  const perks = Object.fromEntries(Object.entries(PORT_PERKS).map(([k, p]) => [k, Object.assign({}, p, p.vowCap === 'full' ? { vowCap: full } : {})]))
+  // The old table's stat bonuses: the ranks whose mods, run or Ascent perks changed stats, the ward's, and the three
+  // buildHero and game.js read by index (the signature art at 4, the Jade Bell at 5, Sect Elder at 6).
+  const had = JSON.parse(run(`JSON.stringify(Object.entries(rankTable).filter(([,v])=>v.mods||v.run||(v.perk&&${JSON.stringify(PORT_CHART.perks)}.some(k=>k in v.perk))).map(([k])=>+k).concat([4,5,6,rankWardAt]).sort((a,b)=>a-b))`))
+  if (had.join() !== Object.keys(PORT_OLD_BONUS).join()) throw new Error('account_ref: PORT_OLD_BONUS is for ranks ' + Object.keys(PORT_OLD_BONUS) + '; the old table changed stats at ' + had)
+  // The old table's Ascent and vow perks, for legacyRank; an unlock the port gives later than the JavaScript game
+  // did is one of these (every other: refuse).
+  const legacy = JSON.parse(run(`JSON.stringify(Object.entries(rankTable).filter(e=>e[1].perk).map(([k,v])=>({k:+k,perk:Object.fromEntries(Object.entries(v.perk).filter(([key])=>${JSON.stringify(LEGACY_KEYS)}.includes(key)))})).filter(r=>Object.keys(r.perk).length))`))
+  for (const r of legacy) if (r.perk.ascent) r.perk.ascentMaps = run('stages.length')
+  const js = JSON.parse(run('JSON.stringify(Object.fromEntries(Object.entries(rankTable).filter(e=>e[1].perk).map(e=>[e[0],e[1].perk])))'))
+  const at = (perks, key, val) => Math.min(...Object.entries(perks).filter(([, p]) => p[key] !== undefined && (val === undefined || p[key] >= val)).map(([k]) => +k))
+  for (const [k, p] of Object.entries(js)) for (const [key, val] of Object.entries(p)) {
+    if (PORT_CHART.perks.includes(key) || LEGACY_KEYS.includes(key)) continue
+    const v = typeof val === 'number' ? val : undefined
+    if (!(at(perks, key, v) <= +k)) throw new Error('account_ref: the port opens ' + key + ' ' + val + ' later than rank ' + (+k + 1))
+  }
+  ctx.__portPerks = perks
+  ctx.__portLegacy = legacy
+  ctx.__portOldBonus = Object.entries(PORT_OLD_BONUS).map(([k, text]) => ({ k: +k, text }))
+  ctx.__portVowOrder = PORT_VOW_ORDER
+  ctx.__portPillar = PORT_PILLAR
+  ctx.__oldBonusFrom = Math.min(...Object.keys(PORT_OLD_BONUS).map(Number))
+  ctx.__portRewards = PORT_REWARDS
+  ctx.__portChart = PORT_CHART
+  ctx.__portStats = PORT_STATS
+  run(`for(const k of Object.keys(rankTable)){const o=rankTable[k].once;delete rankTable[k];if(o)rankTable[k]={once:o}}
+   for(const [k,perk] of Object.entries(__portPerks))rankTable[k]=Object.assign(rankTable[k]||{},{perk})
+   Object.assign(rankDefaults,{ascentMaps:0,vowOpen:0})
+   realms.forEach((r,k)=>{r[2]=__portRewards[k]})
+   for(const [k,s] of Object.entries(__portStats))if(!Object.hasOwn(STATS,k))STATS[k]=s
+   var __portWhole=k=>Math.max(0,Math.round(treeTotals()[k]||0))
+   var __portBuild=buildHero
+   // off: the pillars of growth a peak vow leaves out (PORT_PILLAR): 'stars' (one star), 'talents', 'gear', 'chart'.
+   buildHero=function(i,off){
+    off=off||[]
+    const rank=rankIndex,gt=gearTotals,tt=treeTotals,h=account.heroes[i],stars=h.stars,tal=heroes[i].talents
+    rankIndex=()=>-1
+    if(off.includes('gear'))gearTotals=()=>({t:{},u:new Set()})
+    if(off.includes('chart'))treeTotals=()=>({})
+    if(off.includes('stars'))h.stars=1
+    if(off.includes('talents'))heroes[i].talents=[]
+    let p
+    try{
+     p=__portBuild(i)
+     p.sigStart+=__portWhole(__portChart.sig)
+     if(__portWhole(__portChart.bell)>0)p.startWith=['bell']
+    }finally{rankIndex=rank;gearTotals=gt;treeTotals=tt;h.stars=stars;heroes[i].talents=tal}
+    return p
+   }
+   // The rank kept from the JavaScript game's table (save step 1->2), or -1.
+   function __portLegacyRank(){const L=account.legacyRank;return typeof L==='number'&&Number.isFinite(L)?Math.floor(L):-1}
+   // A run under Sealed Meridians: the chart's Ascent perks (restHeal, fallKeep, ascLife) count for nothing.
+   var __portSealed=false
+   var __portPerk=rankPerk
+   rankPerk=function(key){
+    let v=__portPerk(key)
+    if(!__portSealed&&__portChart.perks.includes(key)){
+     const t=treeTotals()[key]||0
+     v=typeof rankDefaults[key]==='boolean'?(!!v||t>0):v+t/100
+    }
+    const L=__portLegacyRank()
+    for(const r of __portLegacy)if(r.k<=L&&Object.hasOwn(r.perk,key)){const o=r.perk[key];v=typeof o==='boolean'?(!!v||o):Math.max(v,o)}
+    return v
+   }
+   // The vows open one by one (PORT_VOW_ORDER), or by the old table's sets for a legacyRank.
+   function __portVowOpen(id){const i=__portVowOrder.indexOf(id);return (i>=0&&i<rankPerk('vowOpen'))||vowDefs[id].set<=rankPerk('vowSets')}
+   vowSworn=function(q){
+    const on={}
+    for(const id of vowIds){const d=account.vows.on[id];if(d&&__portVowOpen(id)&&vowAllowed(id,q))on[id]=d}
+    return vowTrim(on,vowPerk('vowCap'))
+   }
+   vowBonus=function(P,won){
+    P=Math.min(__vowFull,Math.max(0,P))
+    return won?[1+.04*P,1+.04*P,1+.03*P,1+.02*P]:[1,1,1,1+.02*P]
+   }
+   hallActs.vowStep=arg=>{
+    const [id,s]=String(arg).split(':'),def=vowDefs[id]
+    if(!def)return
+    const on=account.vows.on,cur=on[id]||0,next=Math.max(0,Math.min(def.pts.length,cur+(+s||0)))
+    // Every open vow saved counts, whatever the hero, so switching heroes never lets the total pass the cap.
+    const trial={};for(const v of vowIds){const d=on[v];if(d&&__portVowOpen(v))trial[v]=d}
+    if(next)trial[id]=next;else delete trial[id]
+    if(next>cur&&(!__portVowOpen(id)||!vowAllowed(id)||vowSum(trial)>vowPerk('vowCap'))){hallSay('error');return}
+    if(next)on[id]=next;else delete on[id]
+    save();hallRefresh();vowDialog()
+   }
+   // The saved vows' cleaner, with every vow's highest degree as the cap (it was 30, and 60 for a trial's best).
+   metaExts.find(x=>x.key==='vows').clean=raw=>{
+    const on={},seals={},src=metaObj(raw?.on),sl=metaObj(raw?.seals)
+    for(const id of vowIds){
+     const d=metaInt(src[id],0,0,vowDefs[id].pts.length);if(d)on[id]=d
+     const s=metaInt(sl[id],0,0,vowDefs[id].pts.length);if(s)seals[id]=s
+    }
+    const b=Array.isArray(raw?.best)?raw.best:[]
+    const best=[0,1,2,3,4,5].map(i=>metaInt(b[i],0,0,__vowFull))
+    vowTrim(on,__vowFull)
+    return {on,best,seals}
+   }
+   // The Ascent of the trial played: open on the first ascentMaps stages.
+   ascOpen=function(){return stage<rankPerk('ascentMaps')}
+   // The vows in force for a run, picked once on the hero built whole (as the Courtyard shows them for this hero),
+   // or {} while the Vows are closed or asleep; the pillars their peak vows leave out.
+   var __portRunDeg={}
+   function __portPick(q){return !vowPerk('vows')||vowSleeps()?{}:vowSworn(q)}
+   function __portOff(deg){return vowIds.filter(id=>deg[id]&&__portPillar[id]).map(id=>__portPillar[id])}
+   // vows.js 'prestart' with the pick made in the ranks' 'prestart' (before it, on the whole hero): the hero is built
+   // again without the pillars the peak vows leave out, and the listener reads that pick, not one on the new hero.
+   function __portVowsPrestart(f){return function(){
+    const deg=__portRunDeg,off=__portOff(deg)
+    if(off.length)p=buildHero(chosen,off)
+    const sw=vowSworn;vowSworn=()=>({...deg})
+    try{return f.apply(this,arguments)}finally{vowSworn=sw}
+   }}
+   // The ranks' 'prestart': the run's vows picked, then the chart's run stats raise the tunes (none under Sealed
+   // Meridians).
+   function __portPrestart(){
+    rankUi.start=rankIndex()
+    __portSealed=false
+    __portRunDeg=__portPick(p)
+    __portSealed=__portOff(__portRunDeg).includes('chart')
+    if(__portSealed)return
+    const t=treeTotals()
+    for(const [k,key] of Object.entries(__portChart.tunes))if(t[k])runTune[key]*=1+t[k]/100
+   }
+   function __portStart(){if(__portWhole(__portChart.ward)>0&&!__portSealed)p.ward=true}
+   // The ranks' 'end': the run is over, the chart counts again.
+   function __portEnd(f){return function(){__portSealed=false;return f.apply(this,arguments)}}`)
+  // The ranks' own 'prestart' and 'start' listeners become the port's.
+  for (const e of ctx.__on) if (e.file === 'src/account/ranks.js') {
+    if (e.name === 'prestart') e.fn = ctx.__portPrestart
+    else if (e.name === 'start') e.fn = ctx.__portStart
+    else if (e.name === 'end') e.fn = ctx.__portEnd(e.fn)
+  } else if (e.file === 'src/fight/vows.js' && e.name === 'prestart') e.fn = ctx.__portVowsPrestart(e.fn)
+}
+
+module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER }

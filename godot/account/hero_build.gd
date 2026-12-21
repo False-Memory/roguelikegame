@@ -1,11 +1,12 @@
 class_name HeroBuild
 extends RefCounted
 ## meta.js buildHero: the stats hero i brings into a run from a clean account (level, stars, the worn gear, the
-## Meridian Chart, the rank, the hero's base and talents), with the JavaScript game's field names and the same
+## Meridian Chart, the hero's base and talents), with the JavaScript game's field names and the same
 ## numbers to the last bit; power(p), the rating the menus show; and fight_mods(p), the same hero as the stat
 ## changes the fight's start takes (Fight.new hero_mods, the fight's own stat names).
-## Not here: the Renown ranks' run perks, which the JavaScript game applies after buildHero ('prestart' in ranks.js),
-## and the vows; both wait for their slices.
+## The port's ranks give no stats (tests/godot/ref/account_ref.cjs): the signature art's head start and the Jade Bell
+## that buildHero gave from ranks 5 and 6 come from the chart's points (account.json "ranks" "chart" "sig", "bell").
+## Not here: the run perks (Ranks.apply_run_perks) and the vows, applied after this, as 'prestart' applies them.
 
 ## Fields of a built hero the fight's stat sheet holds, in the fight's names (data/fight/rules.json "hero", plus
 ## start_level, which the fight reads when it starts, and jade_find and hero_xp_mul, which the fight only carries:
@@ -41,6 +42,11 @@ static func _w(cond: bool) -> float:
 	return 1.0 if cond else 0.0
 
 
+## max(0, round(tree[k])): a chart stat counted in whole units (account_ref.cjs __portWhole).
+static func chart_whole(tree: Dictionary, k: String) -> float:
+	return JsNum.math_max(0.0, JsNum.math_round(AccountNum.or0(tree.get(k, null))))
+
+
 ## meta.js metaWardCd: the fastest ward recharge owned (the Black Tortoise robe, the chart's Jade Skin), 0 for none.
 static func ward_cd(u: PackedStringArray, tree: Dictionary) -> float:
 	var best: float = 0.0
@@ -53,20 +59,24 @@ static func ward_cd(u: PackedStringArray, tree: Dictionary) -> float:
 
 
 ## meta.js buildHero(i) on account acc. flags and uniques are PackedStringArrays (Sets in the JavaScript game, kept
-## in the order they were added); mods lists the talents' changes as {stat, op, value, source}.
-static func build(acc: Dictionary, i: int) -> Dictionary:
+## in the order they were added); mods lists the talents' changes as {stat, op, value, source}. off: the pillars of
+## growth the peak vows leave out (Vows.pillars, account_ref.cjs buildHero(i, off)): "stars" (the hero at one star),
+## "talents" (none), "gear" (no worn gear: no stats, no uniques), "chart" (no chart: no stats, head starts or ward).
+static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var c: AccountContent = AccountContent.shared()
 	var hs: Array = acc["heroes"]
 	var ah: Dictionary = hs[i]
 	var hero: Dictionary = c.heroes[i]
 	var base: Dictionary = AccountNum.meta_obj(hero.get("base", null))
-	var gt: Dictionary = AccountGear.totals(acc)
-	var gear: Dictionary = gt["t"]
-	var u: PackedStringArray = gt["u"]
-	var tree: Dictionary = MeridianChart.totals(acc)
-	var rank: int = AccountProgress.rank_index(acc)
+	var gear: Dictionary = {}
+	var u: PackedStringArray = PackedStringArray()
+	if not off.has("gear"):
+		var gt: Dictionary = AccountGear.totals(acc)
+		gear = gt["t"]
+		u = gt["u"]
+	var tree: Dictionary = {} if off.has("chart") else MeridianChart.totals(acc)
 	var level: float = AccountNum.f(ah["level"])
-	var stars: float = AccountNum.f(ah["stars"])
+	var stars: float = 1.0 if off.has("stars") else AccountNum.f(ah["stars"])
 	var pct: float = _b("pct")
 	var p: Dictionary = {}
 	p["hero"] = float(i)
@@ -103,23 +113,20 @@ static func build(acc: Dictionary, i: int) -> Dictionary:
 	p["heroXpMul"] = 1.0 + _bonus(gear, tree, "heroXp") / pct
 	p["rerolls"] = _whole(gear, tree, "rerolls")
 	p["banishes"] = _whole(gear, tree, "banishes")
-	p["weaponSlots"] = _b("weapon_slots") + _whole(gear, tree, "weaponSlots") + _w(float(rank) >= _b("bell_rank"))
+	p["weaponSlots"] = _b("weapon_slots") + _whole(gear, tree, "weaponSlots")
 	p["passiveSlots"] = _b("passive_slots") + _whole(gear, tree, "passiveSlots")
 	p["inscriptionSlots"] = _b("inscription_slots") + _whole(gear, tree, "inscriptionSlots")
 	p["startLevel"] = _whole(gear, tree, "startLevel")
 	p["wardCd"] = ward_cd(u, tree)
 	p["enemyHp"] = JsNum.math_max(_b("enemy_hp_min"), 1.0 + _bonus(gear, tree, "enemyHp") / pct)
-	p["sigStart"] = _b("sig_start") + _w(float(rank) >= _b("sig_rank")) + _w(stars >= _b("sig_stars"))
+	var chart: Dictionary = c.ranks["chart"]
+	p["sigStart"] = _b("sig_start") + _w(stars >= _b("sig_stars"))
 	var start_with: PackedStringArray = PackedStringArray()
-	if float(rank) >= _b("bell_rank"):
-		var sw: Array = c.build["start_with"]
-		for id: Variant in sw:
-			start_with.append(str(id))
 	p["startWith"] = start_with
 	p["flags"] = PackedStringArray()
 	p["uniques"] = u
 	p["mods"] = []
-	var talents: Array = hero["talents"]
+	var talents: Array = [] if off.has("talents") else hero["talents"]
 	for t: Variant in talents:
 		var tal: Dictionary = t
 		if level >= AccountContent.num(tal, "level"):
@@ -128,6 +135,12 @@ static func build(acc: Dictionary, i: int) -> Dictionary:
 	p["dashCd"] = JsNum.math_max(_b("dash_min"), AccountNum.f(p["dashCd"]))
 	p["max"] = JsNum.math_round(AccountNum.f(p["max"]) * (1.0 + _b("per_star") * (stars - 1.0)))
 	p["hp"] = p["max"]
+	p["sigStart"] = AccountNum.f(p["sigStart"]) + chart_whole(tree, str(chart["sig"]))
+	if chart_whole(tree, str(chart["bell"])) > 0.0:
+		var sw: Array = c.build["start_with"]
+		for id: Variant in sw:
+			start_with.append(str(id))
+		p["startWith"] = start_with
 	return p
 
 

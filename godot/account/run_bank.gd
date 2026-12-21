@@ -52,22 +52,30 @@ static func _t(d: Dictionary, key: String) -> bool:
 
 
 ## What a run starts from on the account's side (game.js start: buildHero, the run tunes reset, then ranks.js
-## 'prestart' and 'start'): {p: the built hero with the rank perks applied, tune: the run tunes, rank_start: the
+## 'prestart' and 'start'): {p: the built hero, with the Vows' changes, tune: the run tunes, rank_start: the
 ## rank, ward: whether the hero starts with a ward up (Fight.start_ward), vows: the Vows in force (Vows.apply_start:
 ## {} or {deg, list, pts}), ascent: the rank perks the Ascent reads ({open, gifts, rest_heal, start_gift, life})}.
 ## The fight is made from p (HeroBuild.fight_mods), the tunes as world changes (world_mods), the Vows' degrees
 ## (Fight.set_vows) and the Ascent's perks (Fight.ascent_rules); the bank reads the rest back from summary().
 static func start(acc: Dictionary, hero: int, stage: int) -> Dictionary:
-	var p: Dictionary = HeroBuild.build(acc, hero)
+	# The Vows in force are picked once, on the hero built whole (what the Courtyard shows for this hero), and the
+	# hero is built again without the pillars their peak vows leave out. Under Sealed Meridians the chart gives
+	# nothing for the run: no stats, no run tunes, no Standing Ward and no Ascent perks.
+	var q: Dictionary = HeroBuild.build(acc, hero)
+	var deg: Dictionary = Vows.pick(acc, q, stage)
+	var off: PackedStringArray = Vows.pillars_of(deg)
+	var chart: bool = not off.has("chart")
+	var p: Dictionary = q if off.is_empty() else HeroBuild.build(acc, hero, off)
 	var tune: Dictionary = Ranks.fresh_tune()
-	var ward: bool = Ranks.apply_run_perks(acc, p, tune)
-	var vows: Dictionary = Vows.apply_start(acc, p, tune, stage)
+	var ward: bool = Ranks.apply_run_perks(acc, tune) if chart else false
+	var vows: Dictionary = Vows.apply_start(p, tune, deg)
 	if vows.has("deg") and AccountNum.truthy((vows["deg"] as Dictionary).get("breath", null)):
 		ward = false
-	var asc: Dictionary = {"open": AccountNum.truthy(Ranks.perk(acc, "ascent")),
-		"gifts": AccountNum.or0(Ranks.perk(acc, "gifts")), "rest_heal": AccountNum.or0(Ranks.perk(acc, "restHeal")),
+	var asc: Dictionary = {"open": Ranks.ascent_open(acc, stage),
+		"gifts": AccountNum.or0(Ranks.perk(acc, "gifts")),
+		"rest_heal": AccountNum.or0(Ranks.perk(acc, "restHeal", chart)),
 		"start_gift": AccountNum.truthy(Ranks.perk(acc, "startGift")),
-		"life": AccountNum.truthy(Ranks.perk(acc, "ascLife"))}
+		"life": AccountNum.truthy(Ranks.perk(acc, "ascLife", chart))}
 	return {"p": p, "tune": tune, "rank_start": AccountProgress.rank_index(acc), "ward": ward, "vows": vows,
 		"ascent": asc}
 
@@ -272,7 +280,7 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 		var x0_base: float = s_time * _b("xp_time") + s_kills * _b("xp_kill") + _b("xp_win")
 		var hxm: float = _n(asc, "hero_xp_mul") if asc.has("hero_xp_mul") else _n(run, "hero_xp_mul")
 		var x0: float = JsNum.math_floor(x0_base * (1.0 + _b("xp_peril") * peril) * hxm * _n(tune, "heroXp"))
-		_ascent_bank(acc, r, asc, hero, stage, jade, fame, x0, _i(run, "rank_start", -1), was_open)
+		_ascent_bank(acc, r, asc, hero, stage, jade, fame, x0, _i(run, "rank_start", -1), was_open, Vows.chart_on(vows))
 	# The 'end' listeners, in the order the JavaScript game binds them: ranks.js, vows.js, saves.js, arts.js.
 	var notes: Array = Ranks.settle(acc, hero, ctx.rng)
 	r["ranks"] = notes
@@ -291,13 +299,12 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	return AccountActions._done(acc, r, 2 if not notes.is_empty() else 1)
 
 
-## game.js jadeReward, multiplied left to right as there.
+## game.js jadeReward, multiplied left to right as there (Sect Elder's +10% is the chart's runJade, in tune).
 static func _jade_reward(run: Dictionary, tune: Dictionary, base: float, jade_find: float) -> float:
 	var stage: float = float(_i(run, "stage"))
 	var jade: float = base * (1.0 + stage * _b("jade_stage") + float(_i(run, "peril")) * _b("jade_peril"))
 	jade = jade * (1.0 + jade_find)
 	jade = jade * (_b("toad") if _t(run, "toad") else 1.0)
-	jade = jade * (_b("elder") if float(_i(run, "rank_start", -1)) >= _b("elder_rank") else 1.0)
 	return JsNum.math_floor(jade * _n(tune, "jade"))
 
 
@@ -340,9 +347,10 @@ static func ascent_share(n: float) -> float:
 
 ## ascent.js 'bank': the purse (each floor cleared paid its share of the trial's reward j0, f0, x0, plus the Jade
 ## Abacus's and Chronicle Seal's bonus), kept whole after a descent and in part after a fall (the rank perk
-## fallKeep, read after the trial's Renown is in), into the account; the climb's records.
+## fallKeep, read after the trial's Renown is in, without the chart's share under Sealed Meridians), into the account;
+## the climb's records.
 static func _ascent_bank(acc: Dictionary, r: Dictionary, asc: Dictionary, hero: int, stage: int, j0: float, f0: float,
-		x0: float, rank0: int, was_open: Array[bool]) -> void:
+		x0: float, rank0: int, was_open: Array[bool], chart: bool = true) -> void:
 	var c: AccountContent = _c()
 	var pj: float = 0.0
 	var pf: float = 0.0
@@ -356,7 +364,7 @@ static func _ascent_bank(acc: Dictionary, r: Dictionary, asc: Dictionary, hero: 
 	var descended: bool = _t(asc, "descended")
 	var keep: float = 1.0
 	if not descended:
-		var fk: float = AccountNum.f(Ranks.perk(acc, "fallKeep"))
+		var fk: float = AccountNum.f(Ranks.perk(acc, "fallKeep", chart))
 		var fb: float = AccountContent.num(c.ascent_rules, "keep_fallback")
 		keep = JsNum.math_max(AccountContent.num(c.ascent_rules, "keep_least"), fk if AccountNum.truthy(fk) else fb)
 	var kept: Dictionary = {"jade": JsNum.math_floor(pj * keep), "fame": JsNum.math_floor(pf * keep),

@@ -32,6 +32,34 @@ static func bonus_text(points: float, won: bool) -> String:
 	return " · ".join(out)
 
 
+## Where the Ascent of stage s opens: "the rank <name> (<need> Renown)" (Ranks.ascent_rank).
+static func ascent_rank(s: int = 0) -> String:
+	return rank_words(Ranks.ascent_rank(s))
+
+
+## Rank index k as "the rank <name> (<need> Renown)", or "a higher rank" for none.
+static func rank_words(k: int) -> String:
+	if k < 0 or k >= _c().realms.size():
+		return "a higher rank"
+	var r: Dictionary = _c().realms[k]
+	return "the rank %s (%s Renown)" % [r["name"], LobbyText.num(AccountContent.num(r, "need"))]
+
+
+## Rank index k as "rank <number> · <name>" (the vows' and Ascent maps' locked lines).
+static func rank_line(k: int) -> String:
+	return "rank %d · %s" % [k + 1, rank_name(k + 1)] if k >= 0 else "a higher rank"
+
+
+## Points in words: "1 point", "N points".
+static func points_text(n: float) -> String:
+	return "%d point%s" % [roundi(n), "" if roundi(n) == 1 else "s"]
+
+
+## The vow limit in words: "N points", or "no limit" once it holds every vow at its highest degree.
+static func cap_text(acc: Dictionary) -> String:
+	return "no limit" if Vows.no_limit(acc) else "%d points" % roundi(Vows.perk(acc, "vowCap"))
+
+
 ## vowRankName(r): the rank r's title.
 static func rank_name(r: int) -> String:
 	var realms: Array = _c().realms
@@ -40,25 +68,33 @@ static func rank_name(r: int) -> String:
 	return "rank %d" % r
 
 
+## The vow tags the Courtyard shows on its one line before "+n more".
+const COURT_TAGS: int = 3
+
+
 ## The chips under the Courtyard's trial: Vows (with the vows sworn, asleep or not) and the Ascent.
-static func court(l: Lobby, col: VBoxContainer) -> void:
+static func court(l: Lobby, col: Container, tags_col: Container = null) -> void:
 	if l.account.is_empty():
 		return
 	var acc: Dictionary = l.account
 	var r: HFlowContainer = l.flow(col)
+	# In a heading's row (the Courtyard's Trial): the chips take the row's room, at its right.
+	if col is HBoxContainer:
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.alignment = FlowContainer.ALIGNMENT_END
 	if Vows.perk(acc, "vows") == 0.0:
-		l.button(r, "誓 Vows: reach " + rank_name(9), open_vows.bind(l), false)
+		l.button(r, "誓 Vows: reach " + rank_name(Ranks.opens_at("vows") + 1), open_vows.bind(l), false)
 	else:
 		var on: Dictionary = Vows.sworn(acc, HeroBuild.build(acc, l.hero))
 		var p: float = Vows.sum(on)
 		l.button(r, "誓 Vows · %d pts · %s" % [roundi(p), pct(AccountNum.f(Vows.bonus(p, true)[0]))],
 				open_vows.bind(l), false)
 	var best: float = _asc_best(acc, l.stage)
-	if AccountNum.truthy(Ranks.perk(acc, "ascent")):
+	if Ranks.ascent_open(acc, l.stage):
 		l.button(r, "登 Ascent · " + ("best floor %d" % roundi(best) if best > 0.0 else "no climb yet"),
 				open_ascent.bind(l), false)
 	else:
-		l.button(r, "登 Ascent: reach Summit Seeker", open_ascent.bind(l), false)
+		l.button(r, "登 Ascent: reach " + rank_name(Ranks.ascent_rank(l.stage) + 1), open_ascent.bind(l), false)
 	for c: Node in r.get_children():
 		(c as Button).theme_type_variation = "ChipButton"
 	# w8.css vow-chip: lit in the vow colour while points are sworn, dimmed while Vows are locked.
@@ -72,11 +108,17 @@ static func court(l: Lobby, col: VBoxContainer) -> void:
 		if not on2.is_empty():
 			# vow-mini: one small tag per sworn vow, faded (with a fainter edge) while the trial's master never fell.
 			var sleep: bool = Vows.sleeps(acc, l.stage)
-			var tags: HFlowContainer = l.flow(col)
+			var tags: HFlowContainer = l.flow(tags_col if tags_col != null else col)
+			# On the Courtyard the tags keep to one line: the first COURT_TAGS, then "+n more" (all named in its tip).
+			var shown: int = 0
+			var rest: PackedStringArray = PackedStringArray()
 			for v: Variant in _c().vow_defs:
 				var def: Dictionary = v
 				var id: String = def["id"]
-				if on2.has(id):
+				if on2.has(id) and tags_col != null and shown >= COURT_TAGS:
+					rest.append("%s %s" % [def["name"], ROMAN[int(AccountNum.f(on2[id]))]])
+				elif on2.has(id):
+					shown += 1
 					var pc: PanelContainer = PanelContainer.new()
 					pc.theme_type_variation = "VowMiniSleep" if sleep else "VowMini"
 					if sleep:
@@ -84,6 +126,10 @@ static func court(l: Lobby, col: VBoxContainer) -> void:
 					tags.add_child(pc)
 					l.label(pc, "%s %s %s" % [def["glyph"], def["name"], ROMAN[int(AccountNum.f(on2[id]))]], 12,
 							GameTheme.color("vow_mini"))
+			if not rest.is_empty():
+				var more: Label = l.label(tags, "+%d more" % rest.size(), 12, GameTheme.color("vow_mini"))
+				more.tooltip_text = ", ".join(rest)
+				more.mouse_filter = Control.MOUSE_FILTER_STOP
 			if sleep:
 				l.label(tags, "Vows sleep until this master has fallen once", 12, Lobby.DIM)
 
@@ -96,20 +142,22 @@ static func _asc_best(acc: Dictionary, stage: int) -> float:
 ## vowDialog.
 static func open_vows(l: Lobby) -> void:
 	var acc: Dictionary = l.account
-	var sets: float = Vows.perk(acc, "vowSets")
 	var cap: float = Vows.perk(acc, "vowCap")
 	var q: Dictionary = HeroBuild.build(acc, l.hero)
 	var on: Dictionary = (acc["vows"] as Dictionary)["on"]
-	var p: float = Vows.sum(Vows.sworn(acc, q))
-	var open: bool = sets > 0.0
+	var in_force: Dictionary = Vows.sworn(acc, q)
+	var p: float = Vows.sum(in_force)
+	var total: float = Vows.sum(Vows.saved(acc))
+	var open: bool = Vows.perk(acc, "vows") != 0.0
 	var head: String
 	if open:
-		head = "%d of %d points · %s\nIf the master does not fall: only the loot bonus (%s)." % [roundi(p), roundi(cap),
+		var of: String = ("%s · no limit" % points_text(p)) if Vows.no_limit(acc) else "%d of %d points" % [roundi(p), roundi(cap)]
+		head = "%s · %s\nIf the master does not fall: only the loot bonus (%s)." % [of,
 				bonus_text(p, true), pct(AccountNum.f(Vows.bonus(p, false)[3]))]
 		if Vows.sleeps(acc, l.stage):
 			head += "\nVows sleep in %s until its master has fallen once." % TestAccount.stage_name(l.stage)
 	else:
-		head = "Vows open at rank 9 · %s. Earn Renown to reach it." % rank_name(9)
+		head = "Vows open at %s. Earn Renown to reach it." % rank_line(Ranks.opens_at("vows"))
 	l.open_dialog("Courtyard", "Vows", head, [["Done", null, "primary"]])
 	if not open:
 		return
@@ -119,17 +167,17 @@ static func open_vows(l: Lobby) -> void:
 	# indented under it with the current one lit (vow-degs li.cur) and why it is locked (vow-why).
 	var tools: HBoxContainer = l.row(x)
 	tools.alignment = BoxContainer.ALIGNMENT_END
-	l.role(l.button(tools, "Clear all", clear_vows.bind(l), true, p == 0.0), "ghost")
+	l.role(l.button(tools, "Clear all", clear_vows.bind(l), true, total == 0.0), "ghost")
 	var vow: Color = GameTheme.color("vow")
 	for v: Variant in _c().vow_defs:
 		var def: Dictionary = v
 		var id: String = def["id"]
 		var pts: Array = def["pts"]
-		var locked: bool = AccountNum.f(def["set"]) > sets
+		var locked: bool = not Vows.is_open(acc, id)
 		var free: bool = not Vows.allowed(id, q)
 		var d: int = 0 if locked else int(AccountNum.or0(on.get(id, null)))
 		var next_cost: float = (AccountNum.f(pts[d]) - Vows.pts_of(id, float(d))) if d < pts.size() else 0.0
-		var can_up: bool = not locked and not free and d < pts.size() and p + next_cost <= cap
+		var can_up: bool = not locked and not free and d < pts.size() and total + next_cost <= cap
 		var box: PanelContainer = PanelContainer.new()
 		box.theme_type_variation = "VowRowSworn" if d > 0 else "VowRow"
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -176,10 +224,11 @@ static func open_vows(l: Lobby) -> void:
 			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if locked:
-			var sr: int = Vows.set_rank(int(AccountNum.f(def["set"])))
-			l.para(col, "Opens at rank %d · %s" % [sr, rank_name(sr)], 12, Lobby.DIM)
+			l.para(col, "Opens at " + rank_line(Vows.open_rank(id)), 12, Lobby.DIM)
 		elif free:
 			l.para(col, "This wanderer has no revive or ward to give up", 12, Lobby.DIM)
+		elif d > 0 and not in_force.has(id):
+			l.para(col, "Over the vow limit: not in force for this wanderer", 12, Lobby.DIM)
 
 
 ## hallActs.vowStep: one degree up or down, then the dialog again.
@@ -198,14 +247,24 @@ static func clear_vows(l: Lobby) -> void:
 	open_vows(l)
 
 
+## One line per trial: open, or the rank that opens its Ascent (a trial must be open itself to be climbed).
+static func ascent_maps(acc: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for s: int in TestAccount.stages().size():
+		out.append("%s  %s" % [TestAccount.stage_name(s), "open" if Ranks.ascent_open(acc, s)
+				else "opens at " + rank_line(Ranks.ascent_rank(s))])
+	return out
+
+
 ## hallActs.ascInfo.
 static func open_ascent(l: Lobby) -> void:
 	var acc: Dictionary = l.account
-	var open: bool = AccountNum.truthy(Ranks.perk(acc, "ascent"))
+	var open: bool = Ranks.ascent_open(acc, l.stage)
 	var best: float = _asc_best(acc, l.stage)
 	var text: String = ("When a trial’s master falls you may bank the trial, or ascend." if open
-			else "Reach the rank Summit Seeker (10,000 Renown) to open it.")
+			else "Reach %s to open it in %s." % [ascent_rank(l.stage), TestAccount.stage_name(l.stage)])
 	text += "\n\nEach floor is a 50 s wave and a guardian: Gate Wardens, a Duel of Echoes, or the echo of a master. Foes grow stronger every floor."
 	text += "\n\nEvery floor cleared adds a share of the trial’s reward to a purse. Descend at a rest and keep it all; fall, and you keep the trial and half the purse. Items, shards and stones found are always kept."
 	text += "\n\nBest for %s: %s" % [TestAccount.stage_name(l.stage), ("floor %d" % roundi(best)) if best > 0.0 else "none yet"]
+	text += "\n\nThe Ascent opens one trial at a time:\n" + "\n".join(ascent_maps(acc))
 	l.open_dialog("Endless mode", "The Ascent", text, [["Close", null, "primary"]])

@@ -65,7 +65,8 @@ func _ready() -> void:
 ## "pad:dash", "pad:pause", "slider" (the first shown slider: the master volume in the settings), "chart",
 ## "hero:<i>" (the Courtyard's tile of hero i), "figure" (where a drag turns the lobby's hero figure); "show" prints
 ## a WEBSHOW line (see _show_state);
-## "touch" prints a WEBTOUCH line of what touch has done (see _touch_state). Each prints a WEBCALL line.
+## "touch" prints a WEBTOUCH line of what touch has done (see _touch_state); "scroll" prints a WEBSCROLL line of the
+## page's height and the height it is shown in. Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
 	var l: Lobby = main.menu
@@ -109,6 +110,9 @@ func _call(args: Array) -> void:
 			print("WEBTOUCH " + _touch_state())
 		"show":
 			print("WEBSHOW " + _show_state())
+		"scroll":
+			# Whether the page shown needs scrolling: its content's height against the scroll box's (view units).
+			print("WEBSCROLL page=%s content=%d view=%d" % [l.page, roundi(l.body.size.y), roundi(l.scroll.size.y)])
 		_:
 			if cmd.begins_with("where:"):
 				print("WEBWHERE %s view=%s rect=%s" % [cmd.substr(6), _size(), _where(cmd.substr(6))])

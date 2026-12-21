@@ -4,19 +4,41 @@ extends RefCounted
 ## button per point at its place, lines for its links), the chosen point's branch, kind, effect, cost and Open
 ## button, the Jade available and invested, the branches, the total bonuses, and the reset with its refund. The chart
 ## zooms and pans as hall.js's does (hallZoom, hallPan, hallFocusBranch): the + − and Fit buttons, the mouse wheel,
-## a drag (a press that moves 7 pixels or more pans and picks no point), the arrow keys and + / − on the page, and a
-## branch chip to centre on that branch. Two-finger pinch is not ported.
+## a drag (a press that moves 7 pixels or more pans and picks no point), two fingers (pinch), the arrow keys and + / −
+## on the page, and a branch chip to centre on that branch. A point is drawn in its branch's colour once opened and in
+## a greyed, darker shade of it before; a point that can be bought now has a ring of its colour pulsing out of it
+## (style.css .tn-pulse, hallPulse), and a second click (or tap) on it soon after the first buys it.
 
 const SIZE: float = 560.0
 const PAD: float = 40.0
+## The chart's window: as wide as the chart (SIZE and PAD each side) and VIEW_H tall, so that the page fits a
+## 1280x720 window without scrolling; the whole chart shows at FIT zoom (the window's height over the chart's).
+const VIEW_H: float = 540.0
 const KINDS: Dictionary = {"root": "Origin", "minor": "Minor point", "major": "Major point", "keystone": "Keystone"}
 ## hallZoom's limits and step, hallFocusBranch's zoom, the arrow keys' pan in pixels, and the drag's threshold.
 const K_MIN: float = 0.8
-const K_MAX: float = 4.0
+const K_MAX: float = 6.0
 const STEP: float = 1.35
 const FOCUS_K: float = 1.9
 const KEY_PAN: float = 60.0
 const DRAG: float = 7.0
+## A second click on the same point within this many milliseconds buys it (a double click, or a double tap).
+const DOUBLE_MS: int = 500
+## The points' sizes in chart pixels at zoom 1 and their glyphs' type size: minor, major, and the origin and keystones.
+const SIDE_MINOR: float = 20.0
+const SIDE_MAJOR: float = 26.0
+const SIDE_BIG: float = 36.0
+## A point not yet opened (and its links): its branch's colour with this much of its saturation and brightness.
+const DIM_SAT: float = 0.35
+const DIM_VAL: float = 0.55
+## The point's box in each of the button's states, and an opened point's edge and glyph (style.css .tree-node.owned).
+const NODE_STATES: Array[String] = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
+const OWNED_EDGE: Color = Color("#fff6dc")
+const OWNED_GLYPH: Color = Color("#0b1719")
+## hallPulse: 1.7 s, from scale .8 at opacity .95 to scale 1.45 at opacity 0, around a circle 6 past the point.
+const PULSE_S: float = 1.7
+const PULSE_GAP: float = 6.0
+const PULSE_W: float = 2.5
 
 
 ## The chart's window: clips the chart and turns the wheel and drags into zoom and pan.
@@ -25,6 +47,8 @@ class Stage:
 	var lobby: Lobby
 	## The chart itself (lines and points), scaled and moved by the view.
 	var view: Control
+	## The rings around the points that can be bought now.
+	var pulse: Control
 	## Pixels moved since the last press; a release at 7 or more picks no point.
 	var moved: float = 0.0
 	var _down: bool = false
@@ -152,6 +176,70 @@ class Lines:
 			draw_line(segs[k * 2], segs[k * 2 + 1], colors[k], 2.0)
 
 
+## The rings pulsing out of the points that can be bought now, drawn each frame while the chart is shown.
+class Pulse:
+	extends Control
+	## Each ring's centre and radius (x, y, r) and colour.
+	var rings: PackedVector3Array = PackedVector3Array()
+	var colors: PackedColorArray = PackedColorArray()
+
+	func _process(_delta: float) -> void:
+		if not rings.is_empty() and is_visible_in_tree():
+			queue_redraw()
+
+	func _draw() -> void:
+		var t: float = fposmod(Time.get_ticks_msec() / 1000.0, PULSE_S) / PULSE_S
+		var e: float = LobbyChart.ease_out(t)
+		var k: float = lerpf(0.8, 1.45, e)
+		var a: float = lerpf(0.95, 0.0, e)
+		for i: int in rings.size():
+			var r: Vector3 = rings[i]
+			draw_arc(Vector2(r.x, r.y), r.z * k, 0.0, TAU, 40, Color(colors[i], colors[i].a * a), PULSE_W, true)
+
+
+## CSS ease-out (cubic-bezier(0, 0, .58, 1)) at t in 0..1.
+static func ease_out(t: float) -> float:
+	# Solve x(u) = t for the curve's parameter u (x(u) = 3(1-u)^2 u * 0 + 3(1-u) u^2 * .58 + u^3), then give y(u).
+	var u: float = t
+	for i: int in 8:
+		var x: float = 3.0 * (1.0 - u) * u * u * 0.58 + u * u * u
+		var dx: float = 6.0 * u * (1.0 - u) * 0.58 - 3.0 * u * u * 0.58 + 3.0 * u * u
+		if absf(dx) < 0.000001:
+			break
+		u = clampf(u - (x - t) / dx, 0.0, 1.0)
+	return 3.0 * (1.0 - u) * (1.0 - u) * u + 3.0 * (1.0 - u) * u * u + u * u * u
+
+
+## A point's boxes (normal, hover, pressed, hover_pressed, disabled) in colour c: filled with it once opened (with a
+## light edge), edged with its greyed shade before; hovered or chosen, edged brighter.
+static func _node_boxes(c: Color, owned: bool) -> Array:
+	var out: Array = []
+	for k: int in NODE_STATES.size():
+		var bx: StyleBoxFlat = (GameTheme.box("node_on" if NODE_STATES[k].contains("pressed") else "node") as StyleBoxFlat).duplicate() as StyleBoxFlat
+		var lit: bool = NODE_STATES[k].contains("hover") or NODE_STATES[k].contains("pressed")
+		if owned:
+			bx.bg_color = c
+			bx.border_color = OWNED_EDGE if not lit else Color.WHITE
+		else:
+			bx.bg_color = dim(c).darkened(0.55)
+			bx.border_color = dim(c) if not lit else c
+		bx.set_border_width_all(3 if NODE_STATES[k].contains("pressed") else 2)
+		out.append(bx)
+	return out
+
+
+## A branch colour greyed and darkened: a point or link not yet opened.
+static func dim(c: Color) -> Color:
+	return Color.from_hsv(c.h, c.s * DIM_SAT, c.v * DIM_VAL, c.a)
+
+
+## Whether the point can be bought now: linked to an opened one, and the Jade is there.
+## own: the owned set when the caller has built it (MeridianChart.owned_set), else it is built here.
+static func buyable(acc: Dictionary, id: String, own: Dictionary = {}) -> bool:
+	return MeridianChart.state_in(own if not own.is_empty() else MeridianChart.owned_set(acc), id) == "open" \
+			and AccountNum.f(acc.get("jade", 0.0)) >= AccountContent.num(MeridianChart.node(id), "cost")
+
+
 static func _c() -> AccountContent:
 	return AccountContent.shared()
 
@@ -189,21 +277,46 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	var cols: HBoxContainer = l.row(body, 14)
 	var left: VBoxContainer = VBoxContainer.new()
 	cols.add_child(left)
-	var zoom_row: HBoxContainer = l.row(left)
-	l.button(zoom_row, "+", func() -> void: zoom(l, STEP)).tooltip_text = "Zoom in"
+	_graph(l, left)
+	# The zoom buttons in the chart's top left corner, over it.
+	var zoom_row: HBoxContainer = l.row(l.chart_stage)
+	zoom_row.position = Vector2(8.0, 8.0)
+	# How to move about it is told in the side panel (_side), not over the chart.
+	l.button(zoom_row, "+", func() -> void: zoom(l, STEP)).tooltip_text = "Zoom in (or scroll, or pinch)"
 	l.button(zoom_row, "−", func() -> void: zoom(l, 1.0 / STEP)).tooltip_text = "Zoom out"
 	l.button(zoom_row, "Fit", func() -> void: fit(l)).tooltip_text = "Show the whole chart"
-	l.label(zoom_row, "Drag to pan · scroll or pinch to zoom", 13, Lobby.DIM)
-	_graph(l, left)
-	_side(l, l.panel(cols))
+	# The side panel as tall as the chart, scrolled on its own (a full chart's totals are a long list).
+	var side: ScrollContainer = ScrollContainer.new()
+	side.name = "ChartSide"
+	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.custom_minimum_size = Vector2(0.0, VIEW_H)
+	cols.add_child(side)
+	_side(l, l.panel(side))
 
 
 ## The view's centre in chart pixels (as hallTreeView: x, y) and zoom (z); z 0 means not set yet: the whole chart.
 static func _view(l: Lobby) -> Vector3:
 	if l.chart_view.z <= 0.0:
 		var c: Vector2 = _centre()
-		l.chart_view = Vector3(c.x, c.y, 1.0)
+		l.chart_view = Vector3(c.x, c.y, fit_k())
 	return l.chart_view
+
+
+## The chart's window size.
+static func view_size() -> Vector2:
+	return Vector2(SIZE + PAD * 2.0, VIEW_H)
+
+
+## The zoom that shows the whole chart in its window (1 when the window is as tall as the chart).
+static func fit_k() -> float:
+	var v: Vector2 = view_size()
+	return minf(1.0, minf(v.x, v.y) / (SIZE + PAD * 2.0))
+
+
+## The window's middle, where the view's centre is drawn.
+static func _middle() -> Vector2:
+	return view_size() / 2.0
 
 
 ## The chart's centre in chart pixels, which zoom 1 shows in the middle of the window.
@@ -227,21 +340,21 @@ static func _apply(l: Lobby) -> void:
 		return
 	var v: Vector3 = _view(l)
 	st.view.scale = Vector2(v.z, v.z)
-	st.view.position = _centre() - Vector2(v.x, v.y) * v.z
+	st.view.position = _middle() - Vector2(v.x, v.y) * v.z
 
 
 ## hallZoom without a point: zooms by f about the window's centre.
 static func zoom(l: Lobby, f: float) -> void:
-	zoom_at(l, f, _centre())
+	zoom_at(l, f, _middle())
 
 
 ## hallZoom: zooms by f keeping the chart point under s (a place on the window) where it is.
 static func zoom_at(l: Lobby, f: float, s: Vector2) -> void:
 	var v: Vector3 = _view(l)
-	var k: float = clampf(v.z * f, K_MIN, K_MAX)
+	var k: float = clampf(v.z * f, minf(K_MIN, fit_k()), K_MAX)
 	if k == v.z:
 		return
-	var c: Vector2 = _centre()
+	var c: Vector2 = _middle()
 	var p: Vector2 = Vector2(v.x, v.y) + (s - c) / v.z
 	var to: Vector2 = p - (s - c) / k
 	l.chart_view = _clamp(Vector3(to.x, to.y, k))
@@ -304,56 +417,83 @@ static func _graph(l: Lobby, parent: Control) -> void:
 	var win: Stage = Stage.new()
 	win.lobby = l
 	win.clip_contents = true
-	win.custom_minimum_size = Vector2(SIZE + PAD * 2.0, SIZE + PAD * 2.0)
+	win.custom_minimum_size = view_size()
 	parent.add_child(win)
 	var stage: Control = Control.new()
-	stage.size = win.custom_minimum_size
+	stage.size = Vector2(SIZE + PAD * 2.0, SIZE + PAD * 2.0)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	win.add_child(stage)
 	win.view = stage
 	l.chart_stage = win
 	var lines: Lines = Lines.new()
-	lines.size = win.custom_minimum_size
+	lines.size = stage.size
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(lines)
-	var jade: float = AccountNum.f(acc.get("jade", 0.0))
+	var pulse: Pulse = Pulse.new()
+	pulse.size = stage.size
+	pulse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(pulse)
+	win.pulse = pulse
+	# The owned set is built once for the whole chart (each point's state and whether it can be bought read it).
+	var own: Dictionary = MeridianChart.owned_set(acc)
 	var states: Dictionary = {}
 	for id: Variant in _c().chart_nodes:
-		states[id] = MeridianChart.state(acc, str(id))
+		states[id] = MeridianChart.state_in(own, str(id))
+	# The points' boxes, one set per colour and state, shared by the points that have them.
+	var boxes: Dictionary = {}
 	for id: Variant in _c().chart_nodes:
 		var n: Dictionary = _c().chart_nodes[id]
 		var a: Vector2 = _at(n, box)
 		for o: Variant in n.get("links", []):
 			if str(o) < str(id) and _c().chart_nodes.has(o):
 				var on: bool = states[id] == "owned" and states[o] == "owned"
+				# A link within a branch in its colour; one from the origin or across two branches in the far one's.
+				var m: Dictionary = _c().chart_nodes[o]
+				var c: Color = branch_color(n if str(n.get("kind", "")) != "root" else m)
 				lines.segs.append(a)
-				lines.segs.append(_at(_c().chart_nodes[o] as Dictionary, box))
-				lines.colors.append(Lobby.GOLD if on else Color(0.35, 0.35, 0.35))
+				lines.segs.append(_at(m, box))
+				lines.colors.append(c if on else dim(c))
 	for id: Variant in _c().chart_nodes:
 		var n: Dictionary = _c().chart_nodes[id]
 		var sid: String = str(id)
 		var st: String = states[id]
 		var br: Dictionary = _branch(n)
-		var big: bool = str(n.get("kind", "")) in ["root", "keystone"]
+		var kind: String = str(n.get("kind", ""))
+		var side: float = SIDE_BIG if kind in ["root", "keystone"] else SIDE_MAJOR if kind == "major" else SIDE_MINOR
 		var b: Button = l.button(stage, str(br.get("glyph", "·")), _pick.bind(l, win, sid))
 		b.theme_type_variation = "ChartNode"
-		b.add_theme_font_size_override("font_size", 18 if big else 13)
-		var side: float = 40.0 if big else 28.0
+		b.add_theme_font_size_override("font_size", roundi(side * 0.5))
 		b.custom_minimum_size = Vector2(side, side)
 		b.size = Vector2(side, side)
 		b.position = _at(n, box) - Vector2(side, side) / 2.0
 		b.tooltip_text = "%s · %s" % [n.get("name", ""), n.get("desc", "")]
 		b.toggle_mode = true
 		b.set_pressed_no_signal(l.node_id == sid)
-		match st:
-			"owned":
-				l.tint(b, Color.html(str(br.get("color", "#deb978"))))
-			"open":
-				l.tint(b, Lobby.GOLD if jade >= AccountContent.num(n, "cost") else GameTheme.color("text"))
-			_:
-				l.tint(b, GameTheme.color("mute"))
-				b.modulate = Color(1.0, 1.0, 1.0, 0.6)
+		b.set_meta("chart_id", sid)
+		var c: Color = branch_color(n)
+		var key: String = "%s %s" % [c.to_html(), st == "owned"]
+		if not boxes.has(key):
+			boxes[key] = _node_boxes(c, st == "owned")
+		var look: Array = boxes[key]
+		for k: int in NODE_STATES.size():
+			b.add_theme_stylebox_override(NODE_STATES[k], look[k] as StyleBox)
+		if st == "owned":
+			# style.css .tree-node.owned: filled with the branch's colour, the glyph dark on it.
+			l.tint(b, OWNED_GLYPH)
+		else:
+			l.tint(b, dim(c))
+			# style.css .tree-node.locked: opacity .7.
+			if st == "locked":
+				b.modulate = Color(1.0, 1.0, 1.0, 0.7)
+		if buyable(acc, sid, own):
+			pulse.rings.append(Vector3(b.position.x + side / 2.0, b.position.y + side / 2.0, side / 2.0 + PULSE_GAP))
+			pulse.colors.append(c)
 	_apply(l)
+
+
+## A point's branch colour (the origin's gold for the origin).
+static func branch_color(n: Dictionary) -> Color:
+	return Color.html(str(_branch(n).get("color", "#deb978")))
 
 
 static func _side(l: Lobby, col: VBoxContainer) -> void:
@@ -363,7 +503,7 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 	var n: Dictionary = MeridianChart.node(l.node_id) if l.node_id != "" else {}
 	if n.is_empty():
 		l.para(col, "Select a point on the chart. Points linked to an opened point can be bought with Jade; every bonus applies to all wanderers.", 14, Lobby.DIM)
-		l.para(col, "Colours: opened (its branch's colour) · gold: affordable · white: reachable · grey: sealed", 13, Lobby.DIM)
+		l.para(col, "Opened points shine in their branch's colour; the rest are greyed. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it. Drag the chart to pan it; scroll or pinch to zoom.", 13, Lobby.DIM)
 	else:
 		_detail(l, col, n)
 	l.label(col, "Branches", 17, Lobby.GOLD)
@@ -374,10 +514,7 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 		var chip: Button = l.button(chips, "%s %s" % [br.get("glyph", ""), br.get("name", "")], focus.bind(l, b))
 		chip.theme_type_variation = "ChipButton"
 		l.tint(chip, Color.html(str(br.get("color", "#deb978"))))
-	var owned: int = 0
-	for id: Variant in _c().chart_nodes:
-		if MeridianChart.state(acc, str(id)) == "owned":
-			owned += 1
+	var owned: int = MeridianChart.owned_set(acc).size()
 	l.label(col, "Total bonuses · %d / %d opened" % [owned - 1, _c().chart_nodes.size() - 1], 17, Lobby.GOLD)
 	var lines: PackedStringArray = LobbyText.stat_lines(MeridianChart.totals(acc))
 	l.para(col, "\n".join(lines) if not lines.is_empty() else "No meridians opened yet.", 14, Lobby.DIM if lines.is_empty() else Color(0.9, 0.9, 0.88))
@@ -408,10 +545,29 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 		l.role(l.button(col, "Open for ◆ " + LobbyText.num(cost), func() -> void: buy(l, id)), "primary")
 
 
-## A point's button: picks it unless the press was a drag.
+## A point's button: picks it unless the press was a drag; a second click soon after on the same point buys it.
+## Godot's input events carry no time, and a click is handled only after the frame before it is drawn: so the
+## double click's window starts when the first click's redraw is done, and a slow redraw does not use it up.
 static func _pick(l: Lobby, win: Stage, id: String) -> void:
 	if win.moved < DRAG:
-		select(l, id)
+		tap(l, id, Time.get_ticks_msec())
+		if l.chart_tap_ms >= 0:
+			l.chart_tap_ms = Time.get_ticks_msec()
+
+
+## A click (or tap) on point id at ms milliseconds: chooses it, and buys it when it was clicked last, less than
+## DOUBLE_MS before, and can be bought (the Open button's action). A click on a point that cannot be bought only
+## chooses it.
+static func tap(l: Lobby, id: String, ms: int) -> void:
+	var again: bool = l.chart_tap_id == id and l.chart_tap_ms >= 0 and ms - l.chart_tap_ms <= DOUBLE_MS
+	l.chart_tap_id = id
+	l.chart_tap_ms = ms
+	if again and l.node_id == id and buyable(l.account, id):
+		l.chart_tap_id = ""
+		l.chart_tap_ms = -1
+		buy(l, id)
+		return
+	select(l, id)
 
 
 static func select(l: Lobby, id: String) -> void:

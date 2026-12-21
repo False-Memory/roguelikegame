@@ -17,6 +17,10 @@ signal start_pressed
 signal ui(kind: String)
 
 const MAX_PERIL: int = 10
+## The Tribulation selector's arrows: square, big enough for a finger.
+const PERIL_ARROW: float = 44.0
+## The Tribulation selector's width (its arrows and the widest title, "Tribulation 10 · LOCKED").
+const PERIL_W: float = 290.0
 const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves"]
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
@@ -64,7 +68,11 @@ var stage: int = 0
 var peril: int = 0
 var hero_buttons: Array[Button] = []
 var stage_buttons: Array[Button] = []
-var peril_buttons: Array[Button] = []
+## The Tribulation selector: the level shown (peril, which may be above the stage's highest open one) between its
+## two arrows.
+var peril_prev: Button
+var peril_next: Button
+var peril_view: Label
 var hero_info: Label
 var stage_info: Label
 var go_button: Button
@@ -133,6 +141,9 @@ var node_id: String = ""
 var chart_view: Vector3 = Vector3.ZERO
 ## The chart's window on the page now, or null.
 var chart_stage: Control
+## The point last clicked on the chart and when (milliseconds): a second click on it soon after buys it.
+var chart_tap_id: String = ""
+var chart_tap_ms: int = -1
 var lib_tab: String = "weapon"
 ## The Library card open to its levels (an art id), "" for none.
 var lib_open: String = ""
@@ -147,7 +158,7 @@ var code_out: String = ""
 var _flash_t: float = 0.0
 ## Nodes taken off the screen; freed at the next frame (a button may still be inside its own signal) or with the lobby.
 var _trash: Array[Node] = []
-## The painted landscape behind the Courtyard (LobbyScenery) and the plain backdrop behind every other page.
+## The sect hall picture behind the Courtyard (LobbyScenery) and the plain backdrop behind every other page.
 var scenery: LobbyScenery
 var backdrop: TextureRect
 ## The chosen hero's turning figure (HeroShowcase): drawn under the menu on the Courtyard (beside it, on the ledge)
@@ -162,9 +173,10 @@ var over: Control
 var court_slot: Control = null
 var hero_slot: Control = null
 ## The Courtyard's Begin and its line, under the page beside the figure, so that it is in sight however far the
-## page is scrolled: court_gap stands for the figure's column, court_go holds the button, court_end the scroll bar.
+## page is scrolled: court_gap stands for the figure's column (the keys' two hint lines, under the figure's feet),
+## court_go holds the button, court_end the scroll bar.
 var court_bar: HBoxContainer
-var court_gap: Control
+var court_gap: VBoxContainer
 var court_go: VBoxContainer
 var court_end: Control
 
@@ -226,8 +238,10 @@ func _init() -> void:
 	court_bar = row(page_col, 14)
 	court_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	court_bar.visible = false
-	court_gap = Control.new()
+	court_gap = VBoxContainer.new()
 	court_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	court_gap.alignment = BoxContainer.ALIGNMENT_END
+	court_gap.add_theme_constant_override("separation", 2)
 	court_bar.add_child(court_gap)
 	court_go = VBoxContainer.new()
 	court_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -784,17 +798,99 @@ func set_account(acc: Dictionary) -> void:
 	refresh()
 
 
-## hall.js hallRefundNotice: once, when the lobby opens with Jade refunded from the old cultivation paths, the
-## refund is cleared through refund_ack (saved, as the JavaScript game saves) and told.
+## hall.js hallRefundNotice, grown into "The Meridian Chart has changed": once, when the lobby opens with Jade
+## refunded (the old cultivation paths of a version 0 save, the old Meridian Chart: SaveClean.old_chart keeps its
+## part in chartRefund) or with the Renown ranks' stat bonuses moved into the chart (rankNotice, written by save step
+## 1->2 for a rank that had them). It is marked told through refund_ack (saved, as the JavaScript game saves) and
+## shown: what was refunded, the bonuses this rank gave, what the old table had opened that stays (legacyRank), a
+## button to the chart and Close. The words are data/view/notices.json "chart_change".
 func refund_notice() -> void:
-	if not (AccountNum.f(account.get("refund", null)) > 0.0):
+	if not (AccountNum.f(account.get("refund", null)) > 0.0) and not AccountNum.truthy(account.get("rankNotice", null)):
 		return
+	var before: Dictionary = account
 	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.refund_ack(a, c))
 	if not r.ok:
 		return
-	open_dialog("The Meridian Chart", "Your cultivation was refunded",
-			"The seven cultivation paths have become the Meridian Chart, a web of permanent upgrades. Every piece of Jade you spent on them has been returned.\n\n◆ %s Jade refunded" % LobbyText.num(AccountNum.f(r.value)),
-			[["Open the Meridian Chart", func() -> void: open_page("tree"), "primary"], ["Later", null, "ghost"]])
+	var parts: Array = chart_notice_text(before, AccountNum.f(r.value))
+	var w: Dictionary = notices()["chart_change"]
+	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]),
+			[[str(w["open"]), func() -> void: open_page("tree"), "primary"], [str(w["close"]), null, "ghost"]])
+
+
+static var _notices: Dictionary = {}
+
+
+## data/view/notices.json.
+static func notices() -> Dictionary:
+	if _notices.is_empty():
+		var file: Dictionary = {}
+		var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string("res://data/view/notices.json"))
+		if p != null and p.ok and p.value is Dictionary:
+			file = p.value
+		else:
+			push_error("Lobby: data/view/notices.json could not be read")
+		_notices = notice_texts(file)
+	return _notices
+
+
+## The notices' texts from file (notices.json as read, or {}): every text the notice reads is there, and one the
+## file lacks, or whose %s count is wrong, falls back to NOTICE_FALLBACK's plain one.
+static func notice_texts(file: Dictionary) -> Dictionary:
+	var chart: Dictionary = NOTICE_FALLBACK.duplicate()
+	var got: Variant = file.get("chart_change", null)
+	if got is Dictionary:
+		for k: Variant in chart:
+			var t: Variant = (got as Dictionary).get(k, null)
+			if t is String and (t as String).count("%s") == (chart[k] as String).count("%s"):
+				chart[k] = t
+	return {"chart_change": chart}
+
+
+## The notice's texts when data/view/notices.json cannot give them (see notices()).
+const NOTICE_FALLBACK: Dictionary = {"eyebrow": "The Meridian Chart", "title": "The Meridian Chart has changed",
+	"intro": "The Meridian Chart has been rebuilt.", "chart": "The Jade you spent on your old chart was returned: %s.",
+	"paths": "The Jade you spent on the cultivation paths was returned: %s.",
+	"ranks": "Renown ranks now open features, and their stat bonuses are chart points. Your rank gave you:",
+	"keeps": "You keep:", "keep_maps": "The Ascent on every trial", "keep_vows": "The vows %s",
+	"keep_cap": "A vow limit of %s points", "item": "- %s", "total": "%s Jade refunded",
+	"open": "Open the Meridian Chart", "close": "Close"}
+
+
+## The notice's title and text for account acc as it was before the notice (refund, chartRefund, rankNotice,
+## legacyRank), with total Jade refunded, of which chartRefund (at most total) came from the old chart.
+static func chart_notice_text(acc: Dictionary, total: float) -> Array:
+	var w: Dictionary = notices()["chart_change"]
+	var chart: float = clampf(AccountNum.or0(acc.get("chartRefund", null)), 0.0, total)
+	var paths: float = total - chart
+	var out: PackedStringArray = PackedStringArray([str(w["intro"])])
+	if chart > 0.0:
+		out[0] += " " + str(w["chart"]) % LobbyText.num(chart)
+	if paths > 0.0:
+		out[0] += " " + str(w["paths"]) % LobbyText.num(paths)
+	if AccountNum.truthy(acc.get("rankNotice", null)):
+		var had: PackedStringArray = PackedStringArray([str(w["ranks"])])
+		for b: Variant in AccountContent.shared().ranks.get("old_bonus", []):
+			if AccountContent.num(b as Dictionary, "k") <= Ranks.legacy_rank(acc):
+				had.append(str(w["item"]) % str((b as Dictionary)["text"]))
+		out.append("\n".join(had))
+	var keeps: Dictionary = Ranks.legacy_keeps(acc)
+	var kept: PackedStringArray = PackedStringArray()
+	if keeps["maps"]:
+		kept.append(str(w["item"]) % str(w["keep_maps"]))
+	var vows: PackedStringArray = keeps["vows"]
+	if not vows.is_empty():
+		var names: PackedStringArray = PackedStringArray()
+		for id: String in vows:
+			names.append(str((AccountContent.shared().vow_by_id[id] as Dictionary)["name"]))
+		kept.append(str(w["item"]) % (str(w["keep_vows"]) % ", ".join(names)))
+	if AccountNum.f(keeps["cap"]) > 0.0:
+		kept.append(str(w["item"]) % (str(w["keep_cap"]) % LobbyText.num(AccountNum.f(keeps["cap"]))))
+	if not kept.is_empty():
+		kept.insert(0, str(w["keeps"]))
+		out.append("\n".join(kept))
+	if total > 0.0:
+		out.append(str(w["total"]) % LobbyText.num(total))
+	return [str(w["title"]), "\n\n".join(out)]
 
 
 ## hud.js hudHelp: the topics of How to play (glyph, colour, title, text).
@@ -922,13 +1018,13 @@ func refresh() -> void:
 	scroll.add_child(body)
 	hero_buttons.clear()
 	stage_buttons.clear()
-	peril_buttons.clear()
 	court_slot = null
 	hero_slot = null
 	court_bar.visible = false
-	for c: Node in court_go.get_children():
-		court_go.remove_child(c)
-		_trash.append(c)
+	for box: Control in [court_go, court_gap]:
+		for c: Node in box.get_children():
+			box.remove_child(c)
+			_trash.append(c)
 	_top_bar()
 	match page:
 		"court":
@@ -975,7 +1071,7 @@ func _show_scene() -> void:
 
 
 ## Lays the figure over its place on the page, each frame (the page scrolls, the window changes size). The
-## Courtyard's figure stands on the painted ledge (lobby_scene.json scenery.ground) in the figure column, drawn past
+## Courtyard's figure stands on the terrace (lobby_scene.json scenery.ground) in the figure column, drawn past
 ## it on each side (court_box.reach) and under the menu; the Wanderers page's fills its box and scrolls with it.
 func place_showcase() -> void:
 	if not visible:
@@ -1172,7 +1268,12 @@ func _court() -> void:
 	cols.add_child(menu_col)
 	col = menu_col
 	var left: VBoxContainer = panel(menu_col, "Choose a wanderer  (Left / Right)")
-	var right: VBoxContainer = panel(menu_col, "Trial  (Up / Down)")
+	# The Trial's heading carries the Vows and Ascent chips (and "Not saving") at its right, so that the page needs no
+	# scrolling at 1280x720.
+	var right: VBoxContainer = panel(menu_col)
+	var trial_head: HBoxContainer = row(right, 10)
+	label(trial_head, "Trial  (Up / Down)", 19, GOLD)
+	rule(right, false)
 	var hr: HFlowContainer = flow(left)
 	for i: int in hero_open.size():
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
@@ -1204,12 +1305,22 @@ func _court() -> void:
 	# The chosen hero's card: its first line (name and weapon) as a title in the hero's colour, the rest under it.
 	var card: String = LobbyText.hero_card(account, hero)
 	var cut: int = card.find("\n")
-	var hero_title: Label = label(left, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
+	# The card's last line (stars, level, Power) at the title's right, the trait under them.
+	var title_row: HBoxContainer = row(left, 12)
+	var hero_title: Label = label(title_row, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
 	hero_title.theme_type_variation = "TitleLabel"
 	# Wraps rather than widening the column: the rail leaves the page less room than the full width.
 	hero_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_title.custom_minimum_size = Vector2(200.0, 0.0)
-	hero_info = para(left, card.substr(cut + 1) if cut >= 0 else "", 16)
+	hero_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rest: PackedStringArray = (card.substr(cut + 1) if cut >= 0 else "").split("\n")
+	if rest.size() > 1:
+		var standing: Label = label(title_row, rest[rest.size() - 1], 16)
+		standing.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		standing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		standing.size_flags_vertical = Control.SIZE_FILL
+		rest.resize(rest.size() - 1)
+	hero_info = para(left, "\n".join(rest), 16)
 	var sr: GridContainer = GridContainer.new()
 	sr.columns = 3
 	sr.add_theme_constant_override("h_separation", 6)
@@ -1228,20 +1339,35 @@ func _court() -> void:
 		b.set_pressed_no_signal(i == stage)
 		b.tooltip_text = LobbyText.stage_lock(account, i, true) if not stage_open[i] else TestAccount.stage_info(i)
 		stage_buttons.append(b)
-	stage_info = para(right, "", 15, DIM)
-	label(right, "Tribulation  (- / +)", 18, GOLD)
-	rule(right, false)
-	var pr: HBoxContainer = row(right, 4)
-	for i: int in MAX_PERIL + 1:
-		var b: Button = button(pr, str(i), _set_peril.bind(i), false, i > peril_max[stage])
+	# The stage's line at the left, the Tribulation selector at the right: one level at a time between two arrows; a
+	# level above the stage's highest open one can be looked at, shown locked, with what opens it.
+	# Under the stage's line, the sworn vows' tags (and "Not saving").
+	var trial_row: HBoxContainer = row(right, 14)
+	var trial_left: VBoxContainer = VBoxContainer.new()
+	trial_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trial_left.add_theme_constant_override("separation", 4)
+	trial_row.add_child(trial_left)
+	stage_info = para(trial_left, "", 14, DIM)
+	var tri: VBoxContainer = VBoxContainer.new()
+	tri.add_theme_constant_override("separation", 2)
+	tri.custom_minimum_size = Vector2(PERIL_W, 0.0)
+	trial_row.add_child(tri)
+	label(tri, "Tribulation  (- / +)", 14, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pr: HBoxContainer = row(tri, 6)
+	peril_prev = button(pr, "◀", _set_peril.bind(peril - 1), false, peril <= 0)
+	var open: bool = peril_open()
+	peril_view = label(pr, LobbyText.peril_title(peril, open), 17, GOLD if open else DIM)
+	peril_view.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	peril_view.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	peril_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	peril_next = button(pr, "▶", _set_peril.bind(peril + 1), false, peril >= MAX_PERIL)
+	for b: Button in [peril_prev, peril_next]:
 		b.theme_type_variation = "TileButton"
-		b.custom_minimum_size = Vector2(38.0, 0.0)
-		b.toggle_mode = true
-		b.set_pressed_no_signal(i == peril)
-		peril_buttons.append(b)
-	stage_info.text = LobbyText.peril_line(account, stage, peril)
-	LobbyVows.court(self, right)
-	LobbySaves.court(self, right)
+		b.custom_minimum_size = Vector2(PERIL_ARROW, PERIL_ARROW)
+	stage_info.text = LobbyText.peril_line(account, stage, peril) if open \
+			else LobbyText.peril_lock(stage, peril, peril_max[stage])
+	LobbyVows.court(self, trial_head, trial_left)
+	LobbySaves.court(self, trial_left)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
 	var note: String = "Survive 3:00, then defeat the master."
@@ -1250,6 +1376,11 @@ func _court() -> void:
 		go_text = str(act_info.get("label", "Locked"))
 		note = str(act_info.get("note", ""))
 		off = act_info.get("ready", false) != true
+	elif not peril_open():
+		# The button says why it is off; what opens the level is in the line beside the selector.
+		go_text = "%s is locked" % LobbyText.peril_title(peril, true)
+		note = ""
+		off = true
 	court_bar.visible = true
 	court_gap.custom_minimum_size.x = court_slot.custom_minimum_size.x
 	go_button = button(court_go, go_text, start, false, off)
@@ -1258,8 +1389,12 @@ func _court() -> void:
 	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
 		para(court_go, note, 14, DIM)
-	_fight_hint = para(col, "", 14, DIM)
-	_hall_hint = para(col, "", 14, DIM)
+	# The keys' hints under the figure, beside Begin: outlined, as they lie over the picture.
+	_fight_hint = para(court_gap, "", 12, DIM)
+	_hall_hint = para(court_gap, "", 12, DIM)
+	for h: Label in [_fight_hint, _hall_hint]:
+		h.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.06, 0.9))
+		h.add_theme_constant_override("outline_size", 4)
 	_hints()
 
 
@@ -1317,6 +1452,10 @@ func _hints() -> void:
 
 ## Begin (hall.js hallBegin): a run with an unlocked hero; a locked hero that can be recruited is recruited.
 func start() -> void:
+	if is_hero_open(hero) and not peril_open():
+		say("error")
+		flash(LobbyText.peril_title(peril, false))
+		return
 	if is_hero_open(hero):
 		start_pressed.emit()
 	elif not account.is_empty() and AccountActions.can_recruit(account, hero):
@@ -1361,9 +1500,19 @@ func _set_stage(i: int) -> void:
 	refresh()
 
 
+## Shows Tribulation i (0 to MAX_PERIL): a level the stage has not opened can be looked at, not entered.
 func _set_peril(i: int) -> void:
-	peril = clampi(i, 0, peril_max[stage])
+	var to: int = clampi(i, 0, MAX_PERIL)
+	if to == peril:
+		return
+	peril = to
 	refresh()
+
+
+## Whether the Tribulation shown is open on the chosen stage (the account's peril for it: a win at the highest
+## opens the next).
+func peril_open() -> bool:
+	return stage >= 0 and stage < peril_max.size() and peril <= peril_max[stage]
 
 
 # ---------------------------------------------------------------- keys
