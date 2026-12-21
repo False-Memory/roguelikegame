@@ -129,6 +129,12 @@ var shown_solids: int = 0
 var shown_breaks: int = 0
 ## Milliseconds the last update took.
 var last_ms: float = 0.0
+## Microseconds spent in each part of update() since the probe last read them (PROF_NAMES), and the frames counted.
+var prof: PackedInt64Array = PackedInt64Array()
+var prof_frames: int = 0
+const PROF_NAMES: PackedStringArray = ["pose", "ground", "foes", "attacks", "hero_side", "held", "zones", "shots",
+	"event", "fx", "tele", "end"]
+var _lap_us: int = 0
 
 ## The camera's distance times this (1: the fight's; the look check's close pictures use less).
 var zoom: float = 1.0
@@ -598,6 +604,11 @@ func update(f: Fight, real_dt: float) -> void:
 	hero_node.visible = not figure.has_model() and h.alive() \
 			and not (h.inv > 0.0 and h.dash <= 0.0 and fmod(_clock, 0.16) < 0.05)
 	hero_body.scale = Vector3(1.15, 0.9, 1.15) if h.dash > 0.0 else Vector3.ONE
+	if prof.size() != PROF_NAMES.size():
+		prof.resize(PROF_NAMES.size())
+	prof_frames += 1
+	_lap_us = t0
+	_lap(0)
 	for b: ViewBatch in _batches:
 		b.begin()
 	art.begin(camera)
@@ -606,21 +617,32 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_hero_marks(f, h)
 	_draw_terrain(f)
 	_draw_drops(f)
+	_lap(1)
 	_draw_foes(f, h, fdt, real_dt)
+	_lap(2)
 	_draw_attacks(f)
+	_lap(3)
 	_draw_hero_side(f)
+	_lap(4)
 	if held != null:
 		held.draw(h, fdt, float(f.steps) * f.dt)
+	_lap(5)
 	if zones != null:
 		zones.draw(f, h, _clock, real_dt)
+	_lap(6)
 	shots.draw(f, self, float(f.steps) * f.dt, PITCH)
+	_lap(7)
 	_draw_event(f, h)
+	_lap(8)
 	fx.draw3d(self)
+	_lap(9)
 	if tele != null:
 		tele.finish(f, _clock, real_dt, _cam_x, _cam_y)
+	_lap(10)
 	for b: ViewBatch in _batches:
 		b.end()
 	art.end()
+	_lap(11)
 	if _hit_at.size() > 2000:
 		var old: Array = []
 		for k: Variant in _hit_at:
@@ -630,6 +652,12 @@ func update(f: Fight, real_dt: float) -> void:
 		for k: Variant in old:
 			_hit_at.erase(k)
 	last_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+
+
+func _lap(i: int) -> void:
+	var now: int = Time.get_ticks_usec()
+	prof[i] += now - _lap_us
+	_lap_us = now
 
 
 func _place_camera(h: FightHero, real_dt: float) -> void:

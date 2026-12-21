@@ -328,6 +328,15 @@ func test_hit_and_kill_pictures() -> void:
 	eq(fx.n_parts, 19 + 22 + 6 + 2, "a master's: twice the ink")
 	ok(fx._dc[FightFx.DF + 2] > small * 2.0, "and a wider stain")
 	e.boss = false
+	# Under a large crowd the browser game's low-effects counts: two sparks a hit, six ink balls and three wisps.
+	fx.begin_fight(f)
+	fx.lite_foes = 1
+	fx.take(f, [_ev("hit", e, h), _ev("kill", e, h)] as Array[Dictionary])
+	ok(fx.lite, "a crowd at the mark thins the effects")
+	eq(fx.n_parts, 1 + 2 + 6 + 3 + 2, "a hit's flash and two sparks; a kill's six ink balls, three wisps, puff, flash")
+	fx.lite_foes = 120
+	fx.take(f, [] as Array[Dictionary])
+	ok(not fx.lite, "a smaller crowd has the full effects")
 	var stains: int = fx.n_decals
 	for i: int in 90:
 		fx.step(1.0 / 60.0)

@@ -10,6 +10,13 @@
 		"particles": 520,
 		"decals": 96
 	},
+	"lite": {
+		"about": "From this many foes alive, each hit throws fewer sparks and each kill less ink and fewer wisps, the counts of the browser game's low-effects setting (r3fx.js r3xLite), so that a large crowd keeps the frame inside 60 fps.",
+		"foes": 120,
+		"sparks": 2,
+		"ink": 6,
+		"wisps": 3
+	},
 	"number": {
 		"life": 0.5,
 		"color": "#fff1b7",

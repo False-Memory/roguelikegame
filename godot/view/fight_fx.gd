@@ -60,6 +60,13 @@ var cap_numbers: int = 252
 var cap_important: int = 630
 var cap_sparks: int = 22
 var cap_debris: int = 12
+## Under a large crowd the sparks and kill ink are thinned, as the browser game's low-effects setting does
+## (r3fx.js r3xLite): from lite_foes foes alive, lite_sparks sparks a hit, lite_ink drops and lite_wisps wisps a kill.
+var lite_foes: int = 120
+var lite_sparks: int = 2
+var lite_ink: int = 6
+var lite_wisps: int = 3
+var lite: bool = false
 var cap_particles: int = 520
 ## When false (the fight paused or choosing) nothing ages and no shake decays.
 var running: bool = true
@@ -202,6 +209,11 @@ func _init(w: WorldView = null) -> void:
 	cap_important = int(_num(caps, "important_below", 630.0))
 	cap_sparks = int(_num(caps, "sparks_per_frame", 22.0))
 	cap_debris = int(_num(caps, "debris_per_frame", 12.0))
+	var lt: Dictionary = _sec("lite")
+	lite_foes = int(_num(lt, "foes", 120.0))
+	lite_sparks = int(_num(lt, "sparks", 2.0))
+	lite_ink = int(_num(lt, "ink", 6.0))
+	lite_wisps = int(_num(lt, "wisps", 3.0))
 	cap_particles = int(_num(caps, "particles", 520.0))
 	cap_decals = int(_num(caps, "decals", 96.0))
 	var all_looks: Dictionary = _sec("looks")
@@ -314,6 +326,7 @@ func take(f: Fight, evs: Array[Dictionary]) -> void:
 		return
 	var sparks: int = 0
 	var debris: int = 0
+	lite = f.alive_count() >= lite_foes
 	var count: int = evs.size()
 	for i: int in count:
 		var ev: Dictionary = evs[i]
@@ -573,7 +586,7 @@ func _sparks(e: Foe) -> void:
 	var life_r: float = _num(d, "life_rand", 0.16)
 	var size: float = _num(d, "size", 5.0)
 	var size_r: float = _num(d, "size_rand", 3.0)
-	for j: int in int(_num(d, "n", 4.0)):
+	for j: int in (lite_sparks if lite else int(_num(d, "n", 4.0))):
 		var a: float = _rand() * TAU
 		var v: float = sp + _rand() * sp_r
 		_part(P_HALO, e.x, hy, e.y, cos(a) * v, up + _rand() * up_r, sin(a) * v, life + _rand() * life_r,
@@ -597,7 +610,7 @@ func _debris(e: Foe) -> void:
 	var size: float = _num(d, "size", 3.0)
 	var size_r: float = _num(d, "size_rand_boss", 7.0) if big else _num(d, "size_rand", 4.5)
 	var hy: float = rr * _num(d, "height_k", 0.9)
-	var n: int = int(_num(d, "n", 11.0) * (_num(d, "boss_k", 2.0) if big else 1.0))
+	var n: int = int((float(lite_ink) if lite else _num(d, "n", 11.0)) * (_num(d, "boss_k", 2.0) if big else 1.0))
 	for j: int in n:
 		var a: float = _rand() * TAU
 		var v: float = sp + _rand() * sp_r
@@ -605,7 +618,7 @@ func _debris(e: Foe) -> void:
 				size + _rand() * size_r, ink, g)
 	var wisp: Color = Color.html(str(d.get("wisp_color", "#7fffd0")))
 	var wg: float = _num(d, "wisp_gravity", -40.0)
-	for j: int in int(_num(d, "wisps", 6.0)):
+	for j: int in (lite_wisps if lite else int(_num(d, "wisps", 6.0))):
 		var a: float = _rand() * TAU
 		var v: float = 20.0 + _rand() * 60.0
 		_part(P_WISP, e.x + cos(a) * rr * 0.4, rr * 0.5, e.y + sin(a) * rr * 0.4, cos(a) * v, 40.0 + _rand() * 60.0,

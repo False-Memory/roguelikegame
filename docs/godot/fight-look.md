@@ -188,7 +188,9 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - Hit sparks and kill splashes as `r3fx.js` r3xHitFx and r3xKillFx (`fight_fx.gd`, numbers in `effects.json`
   "spark", "debris", "stain"): a glowing flash and four glowing sparks that fall and bounce on a hit; on a kill
   eleven ink balls (22 for a master), six rising jade wisps, a puff of smoke, a flash and an ink stain, with a stain
-  now and then where an ink ball lands (96 stains kept, the oldest making room).
+  now and then where an ink ball lands (96 stains kept, the oldest making room). From 120 foes alive
+  (`effects.json` "lite") a hit throws two sparks and a kill six ink balls and three wisps, the counts of the
+  browser game's low-effects setting (`r3xLite`), so that a large crowd costs less.
 - Bursts (game.js burst: wards, revives, chests, the vortex and talisman, elite kills, union and awakening) as
   `r3fx.js`' ring effect: a glowing ring widening, a pale ring inside it, a beam of light up from it and a flash.
 - Side by side with the browser game: `tests/out/style/fx-side-hits.png`, `fx-side-kills.png`, `fx-side-bursts.png`

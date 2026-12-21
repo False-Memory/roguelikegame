@@ -502,6 +502,16 @@ func _process(_delta: float) -> void:
 		GameMain.State.keys()[main.state], f.time() if f != null else 0.0, _frames, _frame_us / 1000.0 / _frames,
 		_frame_max / 1000.0, steps, step_us / 1000.0 / steps if steps > 0 else 0.0, step_max / 1000.0,
 		main.world.last_ms if main.world != null else 0.0, f.alive_count() if f != null else 0])
+	if main.world != null and main.world.prof_frames > 0:
+		var w: WorldView = main.world
+		var parts: PackedStringArray = PackedStringArray()
+		for i: int in w.prof.size():
+			parts.append("%s=%.2f" % [WorldView.PROF_NAMES[i], float(w.prof[i]) / 1000.0 / w.prof_frames])
+			w.prof[i] = 0
+		w.prof_frames = 0
+		parts.append("draws=%d objects=%d" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
+		print("WEBPROF " + " ".join(parts))
 	_sound_line()
 	_win_start = now
 	_frames = 0

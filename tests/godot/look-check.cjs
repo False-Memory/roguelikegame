@@ -101,7 +101,7 @@ async function main() {
     }
     const ft = (await page.evaluate(() => window.__ft)).slice(5).sort((a, b) => a - b)
     await shot('crowd-late')
-    const stats = log.slice(from).filter(l => /^WEBSTAT/.test(l))
+    const stats = log.slice(from).filter(l => /^WEB(STAT|PROF) /.test(l))
     // The master's model (masters come from the web host's bosses/ folder) and a rival, close up.
     let master = ''
     const masterBy = Date.now() + 30000
