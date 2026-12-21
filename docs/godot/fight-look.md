@@ -1,0 +1,38 @@
+# The fight's look: JavaScript 3D view against the Godot view
+
+What the browser game's 3D view (`src/view3d/`, on `main`) draws in a fight, what the Godot port draws today, and
+the plan. Written 21 December 2026 when the port of the fight's graphics started; the "Godot now" column is updated
+as parts land (see "Done" at the end).
+
+The rules that shape the plan: the view only reads the fight; the game must run in a browser (Godot's web export,
+the Compatibility renderer, WebGL2) at a stable 60 fps with up to 220 foes; what each foe, master and hero looks like
+is data (`godot/data/view/`); randomness for looks comes from the view's own generator.
+
+## Gap list
+
+| Part | JavaScript 3D view | Godot before this work | Plan |
+|---|---|---|---|
+| Camera | 38 degree lens, pitch 0.93, follows the hero, shake and lens punch (`r3core.js`) | Same | Keep |
+| Ground | The stage's painting (`assets/grounds/<stage>.webp`) tiled every 1024 units, darkened by a stage veil, with moss/ash/snow patches and lantern pools in its shader (`land.js`, `r3world.js`) | A two-colour check | The painting and the veil per stage, tiled in world space; patches and pools later |
+| Sky, light, fog | Per stage: sky colour, fog near/far, hemisphere light, sun colour/strength/direction, ACES tone map (`r3core.js` r3Stages, stage art 3-5); a sky dome with mountains and mist (`r3sky.js`); weather particles (`r3weather.js`) | One sky colour, one sun, flat ambient | Stage table in data: sky, fog, ambient from the hemisphere, sun colour, strength and direction, tone mapping. Sky dome and weather later |
+| Terrain solids | A modelled prop per type (lanterns, bamboo, walls, pavilions, braziers, pines...), toon shaded, one instanced draw per type (`r3terrain.js`) | Grey cylinders and brown boxes | A model per type built from a few shapes listed in data (`props.json`), one MultiMesh per type |
+| Breakables | Jars, crates, stands per stage, squash and flash on a hit, debris on a break | Coloured cylinders | Same data-built models, flash and squash on a hit |
+| Scenery off the field | Chunks of bamboo, rocks, grass, emblems around the camera (`r3world.js`) | None | Later (not part of the fight's rules) |
+| Player hero | The hero's animated GLB (`assets/heroes/`), clips Idle, Steady Run, Dash, Attacking 1-4, Running Attack 1-4, Knocked Back, Victory, Defeat; turns smoothly to its way; halo ring in its colour, blob shadow, hurt flash, ward bubble, dash afterimages (`r3heroes.js`, `r3hero-clips.js`) | A capsule with a nose | The GLB from the lobby's loader with the same clips and turning; capsule while it loads or when missing; halo, shadow, flash, ward |
+| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | Plain balls | Later |
+| Foes | 7 kinds, each a baked vertex-animation model (`assets/enemies/<kind>-hi.ef` and `-lo.ef`: 14 files) drawn as one instanced draw per kind and detail level, a toon shader with a rim light and an ink outline; run cycle blended by speed, lean, bob, roll, hit squash, frost tint, spawn rise, a topple-and-sink death with an ink splash, blob shadows, stun stars, rider dust, elite purple and gold glow; the 30 nearest of a big crowd in the detailed model (`r3foes.js`) | Coloured cylinders | The same files and the same idea: one MultiMesh per kind and detail level, a shader that reads the baked poses from a texture; the motions, tints, deaths and shadows as JS |
+| Elites, rivals | Elites recoloured purple with a gold glow; a rival is the dark hero model | A gold-tinted cylinder; rivals a cylinder | Elite recolour and glow; rival as a dark capsule first, the hero model later |
+| Masters | Six rigged GLBs with props (`assets/bosses/`, manifest), clips Idle, Running, Charge Windup, Charge, Special Windup, Special Release, Defeat driven by the master's clocks; glow and wind-up tells (`r3bosses.js`, `r3boss-clips.js`) | A tall cylinder with a ring | The body GLB and its weapon in its hand, the same clip choice from the same clocks, fetched like the heroes; the cylinder while it loads |
+| Telegraphs | Native 3D telegraphs for storms, quake, casts, events (`r3tele.js`) | Flat rings and bars | Keep, improve later |
+| Effects | Projectiles with modelled parts (`r3shots.js`), zones with shaders (`r3zones.js`), art effects with brush shaders (`r3artfx.js`, `r3artx0-4.js`), status marks (`r3status.js`), decals (`r3decals.js`), sparks and splashes (`r3fx.js`), bloom and grade (`r3post.js`), cinematic moments (`r3cine.js`) | Balls, discs, rings and flat shapes (`fight_fx.gd`, `effects.json`) | Glowing additive sprites for shots and sparks, status marks on foes, kill ink splashes; bloom where the web build holds 60 fps |
+
+## Where the models come from
+
+- Ground paintings: copied into the Godot project (`godot/art/grounds/`, 1.6 MB), so they are in every build.
+- Foes: the 14 `.ef` files are copied into `godot/art/enemies/` (1 MB) and packed into the build.
+- Heroes: fetched by the lobby's loader (`view/lobby/hero_models.gd`) from `heroes/` beside the page; the fight
+  copies the chosen hero's model from it.
+- Masters: fetched the same way from `bosses/` beside the page (about 66 MB in all, never packed). The web host
+  must copy `assets/bosses/` to `bosses/` beside the page, as it copies `assets/heroes/` to `heroes/` and
+  `assets/music/` to `music/`. On the desktop a folder `bosses` beside the program, else the repository's
+  `assets/bosses`.
