@@ -156,7 +156,8 @@ static func list_under(n: Node, p: Vector2) -> ScrollContainer:
 	if found.is_empty():
 		return null
 	var sc: ScrollContainer = found[found.size() - 1]
-	if _drags_itself(sc, p):
+	# Also what is laid over the list rather than inside it (the lobby's turning hero figure).
+	if _drags_itself(n, p):
 		return null
 	return sc
 

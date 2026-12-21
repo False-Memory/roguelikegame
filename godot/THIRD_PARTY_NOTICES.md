@@ -83,3 +83,32 @@ default font and the Noto Sans SC cut behind it (`view/game_theme.gd`).
 
 Licence: SIL Open Font License 1.1. The full text, with the font's copyright line, is `fonts/OFL-NotoSerifSC.txt`
 and goes with the font file. It names no Reserved Font Name.
+
+## CMU Graphics Lab Motion Capture Database (hero animation)
+
+Used in: the hero models `../assets/heroes/*.glb`, which the lobby's hero figure shows (`view/lobby/hero_models.gd`
+reads them from beside the game; they are not packed into the build). Their Idle, run, knock-back, dash, victory
+and defeat clips are adapted from captured motion; `../assets/heroes/SOURCES.md` lists which capture each clip
+comes from.
+
+Credit, as the database asks:
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF
+EIA-0196217.
+
+Terms: use in commercial products is allowed; selling the motion data itself, in any format, is not
+(https://mocap.cs.cmu.edu/).
+
+## The hero models themselves (meshes, rigs, props and pictures)
+
+The terms above cover the captured motion only. `../assets/heroes/SOURCES.md` ("Models") says where the rest of each
+model comes from, and names no licence or permission for it. Its words:
+
+> The body meshes and skin bindings come from the project's Meshy rig exports. Blender simplified copies of the run
+> files, using Lin Yue's corrected version. The generated Kimodo motion in those files was replaced by the captured
+> stride above. The project’s Pixal props were simplified and aligned to the hands. The fan and guqin use the
+> existing gear reference art for their surface detail. These motion permissions cover the capture data only.
+
+So the bodies and skins were made with Meshy, the props with Pixal, and the fan's and the guqin's surfaces from the
+project's own gear reference art; Blender was used to simplify them. The terms under which those tools' output may be
+used are not recorded in this repository and are not stated here.

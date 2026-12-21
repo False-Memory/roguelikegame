@@ -61,20 +61,23 @@ func test_a_missing_portrait_falls_back() -> void:
 func test_the_screens_show_portraits() -> void:
 	var m: GameMain = _main(_fresh())
 	var court: Array[HeroPortrait] = []
-	_portraits(m.menu.root, court)
+	_portraits(m.menu.body, court)
 	eq(court.size(), TestAccount.heroes().size(), "the Courtyard shows one portrait per hero tile")
 	for p: HeroPortrait in court:
 		ok(p.get_parent() is Button, "the portrait sits on its hero's tile")
 		eq(p.locked, not m.menu.hero_open[p.hero], "%s is drawn locked exactly when locked" % TestAccount.hero_name(p.hero))
+	# The figure beside the menu: the chosen hero's portrait stands in until its model has come (never, here: the
+	# lobby is not in the tree).
+	var sc: HeroShowcase = m.menu.showcase
+	eq(sc.kind, "court", "the Courtyard shows the hero's figure")
+	ok(sc.fallback != null and sc.fallback.visible and sc.fallback.hero == m.menu.hero, "its portrait stands in while the model has not come")
 	m.menu.open_page("heroes")
 	var heroes: Array[HeroPortrait] = []
-	_portraits(m.menu.root, heroes)
-	eq(heroes.size(), TestAccount.heroes().size() + 1, "the Wanderers page shows the roster's portraits and the chosen hero's large one")
-	var big: int = 0
-	for p: HeroPortrait in heroes:
-		if p.custom_minimum_size.x >= 100.0:
-			big += 1
-	eq(big, 1, "one large portrait for the chosen hero")
+	_portraits(m.menu.body, heroes)
+	eq(heroes.size(), TestAccount.heroes().size(), "the Wanderers page shows the roster's portraits")
+	eq(sc.kind, "hero", "the Wanderers page shows the hero's figure")
+	ok(m.menu.hero_slot != null and m.menu.hero_slot.custom_minimum_size.x >= 300.0, "in its large box")
+	ok(sc.fallback != null and sc.fallback.visible and sc.fallback.hero == m.menu.hero, "the chosen hero's portrait fills it until the model has come")
 	m.free()
 
 

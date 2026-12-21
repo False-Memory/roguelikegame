@@ -304,6 +304,61 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    slot); the Courtyard's signature-weapon glyph; icons on the Library's manuals; a tile in an empty worn slot;
    saves.js's first-run card ("Played before? Load your save", kept in `mistbound.saves.v1`); the hold's dialog
    card (the menu's notice line says it instead).
+   Lobby scene (20 December 2026, branch `godot-showcase`; the owner: "keep the background and the selected
+   character's model that you can spin on the side of the selection menu"). The Courtyard's painted landscape
+   (peaks.js: sky, sun, clouds, five ridges with trees, the pagoda with its lamps, birds, the ledge with its grass,
+   the blossoming branches, the grain and the falling petals) is `LobbyScenery` (`godot/view/lobby/lobby_scenery.gd`),
+   painted once per window size into a 1600-pixel-wide picture with the JavaScript game's own seeded order, so it is
+   the same landscape; every colour, count and place is in `godot/data/view/lobby_scene.json` (`scenery`, `veil`,
+   `petals`). The chosen hero stands on the ledge in a column at the menu's left (`HeroShowcase`,
+   `godot/view/lobby/hero_showcase.gd`, r3lobby.js): its animated model plays its Idle clip, sways back to its pose
+   in the Courtyard and spins slowly on the Wanderers page (in the chosen hero's box there), turns under a mouse or
+   finger drag with the fling fading out, and comes back to its idle motion after 1.2 s; a new hero eases in; a
+   halo, a shadow, mist, motes and leaves in the hero's colours (`roster.json` `leaves`) stand round it, lit by a
+   warm key light and a rim light in the hero's colour. The model file, its clip and the leaf colours are per hero
+   in `roster.json` (`model`, `clip`, `leaves`); the framing, lights and motion are in `lobby_scene.json`
+   (`showcase`). The figure never takes a click meant for the menu: only its own strip of the page answers a drag
+   (`Grip`), the wheel over it still scrolls the page, and a finger dragged on it turns it rather than scrolling the
+   page (`TouchInput.list_under` asks every node laid over the list). The Courtyard's Begin button and its line
+   stand under the page beside the figure, so they are in sight however far the page scrolls, and a page opens at
+   its top (hall.js hallOpen). Tests: `godot/tests/view/test_showcase.gd` (every hero's figure from data, a model
+   made ready, the portrait while loading and after a failure and the new try after the wait, a download cut off by
+   a move fetched again, a drag and its fling, the Courtyard's figure coming home, clicks reaching the menu, a finger
+   turning the figure and not the page, the landscape painted from data); `tests/godot/web-check.cjs` waits for the
+   model in the browser, measures the frames on both pages and turns the figure with the mouse;
+   `tests/godot/touch-check.cjs` taps a hero beside the figure and drags a finger on it on both pages.
+   Loading: the models are not packed into the build. In the browser `HeroModels` fetches `heroes/<file>` beside the
+   page and reads it from the bytes with GLTFDocument on the main thread a step a frame: the file without its
+   pictures, the figure built, its size measured, then each picture decoded, its mipmaps made and put in place, so
+   that no frame holds more than one step. On the desktop it reads a `heroes` folder beside the program, or the
+   repository's `assets/heroes` when run from the project, on a worker thread (the pictures are decoded and their
+   mipmaps made there too). One download at a time, and only for the hero on show (or the chosen one behind the
+   warm-up screen): a download for a hero no longer wanted is cancelled. The loader (`HeroModels`) belongs to the
+   lobby, not to the figure, so moving the figure between the Courtyard and the Wanderers page cuts nothing. While
+   the lobby is hidden (a fight is running) a download that finishes is kept as bytes and nothing is read or made
+   until the lobby shows again, and only the model on show is kept (none when the portrait stands in). While a
+   model is on its way, and when it cannot be had, the hero's portrait stands in its place; a failed fetch is tried
+   again 20 s later, a missing file (404) after 5 minutes. The showcase's shaders are drawn once behind "Preparing
+   the world…" (`HeroShowcase.prewarm`), and every model is dressed so that this one shader draws all its surfaces.
+   The Courtyard's figure answers a drag only where it stands (its measured width and height, `showcase.grip`); a
+   finger elsewhere in its column scrolls the page. A dark band (`backing`) lies behind the side rail and the top
+   bar so their text reads over the sky.
+   **Hosting note.** A web server for the Godot build needs, beside `index.html`: the folder `heroes/` holding the
+   seven `assets/heroes/*.glb` files (32.7 MB together, 4.2 to 5.2 MB each; served as `model/gltf-binary`, or any
+   type), and, as before, `music/` holding `assets/music/*.mp3`. `tests/godot/serve-web.cjs` serves both from the
+   repository. Without them the game runs, with portraits in place of the models and the composed music.
+   Measured (headless Edge 159, RTX 4060 Ti, one run each): the build's download grew by 85,624 bytes (`index.pck`
+   1,478,020 against 1,392,396 for the same export of the commit before; `index.wasm`, `index.js` and `index.html`
+   unchanged); the first model fetched is Lin Yue's, 4,171,932 bytes. Reading it took 149 ms and making it ready
+   25 ms of the main thread in the browser, each in its own frame (102 and 14 ms in another run); on the desktop,
+   125 ms on a worker thread and 0.04 ms of the main thread when it arrives. Read a step a frame (20 December,
+   later), Lin Yue's longest step is 48 to 51 ms (the file without its pictures; its build 25 to 29 ms, each of its
+   2048-pixel pictures about 35 ms to decode, 7 ms for its mipmaps; Mei Lan's longest 30 ms), in four web checks
+   with the PC's graphics card 70 to 99% busy with another program. Frames in the browser: the Courtyard
+   p50 12.5 ms, p95 16.6 ms, p99 17.2 ms, worst 66.7 ms; the Wanderers page with the figure spinning p50 8.3 ms,
+   p95 12.6 ms, worst 13.0 ms; the figure's own step at most 0.6 ms (0.02 ms a step headless). The warm-up's first
+   frame grew from about 3.0 s to 6.3 s, and the lobby takes input 15.0 s after the page opens (11.2 to 12.1 s
+   before), because the showcase's shaders are compiled there instead of on the lobby's first frames.
    Waits: the cloud saves, the graphics settings (quality, resolution, shadows, effects,
    frame rate, the 3D/Classic view; the build has one fixed look), and a hold
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
@@ -442,6 +497,36 @@ Menus and saves (`godot/view/lobby/`, `godot/view/glyph_icon.gd`, `godot/view/he
   the port's own (归, 登) where the JavaScript dialog buttons have none.
 - A stage's lock is shown by the 锁 icon, not a "锁 " in front of its line.
 - The Armory's bag is a list of named buttons with a rarity tile each, not a bare grid of tiles.
+
+The lobby's scene (`godot/view/lobby/lobby_scenery.gd`, `hero_showcase.gd`, `hero_models.gd`):
+- The hemisphere light is an ambient colour (the mean of its sky and ground colours, at its strength): Godot has
+  no hemisphere light. The key and rim lights keep their colours, strengths and directions.
+- One look: no quality setting (the JavaScript game's showcase follows the 3D quality for its pixel density and
+  antialiasing); the figure is drawn at the screen's density up to 2, with 4x MSAA.
+- The model's size is measured a moment into the clip (2/30 s), as r3lMeasure does: about 1,500 of its skinned
+  points posed through its bones, and the corners of each rigid part's own box. r3lMeasure takes the corners of a
+  box round the rigid part's turned box, which is larger for a weapon held at a slant, so the port frames the
+  figure a few units tighter (Lin Yue's reach 50.6 against 52.9; the figure about 4% larger). Feet below the
+  ground in that pose are lifted, as there.
+- The browser reads a model a step a frame, and keeps one download at a time; the JavaScript game reads a whole
+  model at once off the page's thread and fetches each hero asked for.
+- Every model surface is drawn by one shader: a material that asks for its metal and roughness from other picture
+  channels is given the usual ones (Mei Lan's and Su Wanqing's weapons), since a second shader costs about 3 s the
+  first time it is drawn in the browser.
+- A dark band lies behind the side rail and the top bar, so that their text reads over the sky.
+- The Courtyard's figure answers a drag only where it stands; the JavaScript figure's whole canvas does.
+- The Wanderers page's figure stands in a fixed 300-pixel box (the JavaScript box follows the page's width); the
+  hero's portrait is shown in it while the model loads.
+- The phone layout of the JavaScript Courtyard (the figure above the panel) is not ported: the Godot lobby keeps
+  one layout at every size, with the figure's column narrowed when the menu needs the room.
+- The Courtyard is laid out as a figure column and one menu column (the hero choice, then the trial), with Begin
+  under the page beside the figure, in sight at any scroll; the JavaScript panel holds Begin at its end.
+  The Courtyard's hero tiles are smaller (70-pixel portraits, names in 13-pixel type cut with "…" when long)
+  so that the seven stand in one row.
+- The halo, mist, motes and leaves are flat camera-facing quads and diamonds; the grain over the landscape is
+  noise made by a shader, not a drawn texture.
+- A "drag to turn" line shows under the Wanderers page's figure.
+- A page opens scrolled to its top, as hall.js hallOpen does; before, the port kept the last page's scroll.
 
 The fight's feedback (`godot/view/fight_fx.gd`, `godot/data/view/effects.json`):
 - The looks are eight plain shapes with the JavaScript game's colours and lives, not its drawn art; the Writ's

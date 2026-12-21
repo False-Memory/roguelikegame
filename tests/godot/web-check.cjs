@@ -25,9 +25,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 async function open(browser, base, init) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const page = await context.newPage()
-  const log = [], music = []
+  const log = [], music = [], heroes = []
   page.on('console', m => log.push({ type: m.type(), text: m.text() }))
-  page.on('response', r => { if (r.url().includes('/music/')) music.push(r.status() + ' ' + r.url().split('/music/')[1]) })
+  page.on('response', r => {
+    if (r.url().includes('/music/')) music.push(r.status() + ' ' + r.url().split('/music/')[1])
+    if (r.url().includes('/heroes/')) heroes.push(r.status() + ' ' + r.url().split('/heroes/')[1])
+  })
   page.on('pageerror', e => log.push({ type: 'error', text: 'pageerror: ' + e.message }))
   await page.addInitScript(v => {
     if (sessionStorage.getItem('webcheck.seeded')) return
@@ -36,7 +39,7 @@ async function open(browser, base, init) {
   }, JSON.stringify(init || {}))
   const t0 = Date.now()
   await page.goto(base + '?probe')
-  return { context, page, log, music, t0 }
+  return { context, page, log, music, heroes, t0 }
 }
 
 // Waits until a console line matches re (searching from line `from`); returns its index or -1.
@@ -51,6 +54,78 @@ async function waitLine(p, re, ms, from = 0) {
 }
 
 const storage = p => p.page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])))
+
+// rAF frame times in the page for ms milliseconds, sorted (the first 5 dropped).
+async function frameTimes(p, ms) {
+  return (await p.page.evaluate(ms => new Promise(done => {
+    const ft = []; let last = performance.now(); const end = last + ms
+    const f = t => { ft.push(t - last); last = t; if (t < end) requestAnimationFrame(f); else done(ft) }
+    requestAnimationFrame(f)
+  }), ms)).slice(5).sort((a, b) => a - b)
+}
+const quant = (ft, f) => ft.length ? ft[Math.min(ft.length - 1, Math.floor(f * ft.length))].toFixed(1) : 'NaN'
+const frameLine = ft => `raf_frames=${ft.length} frame_avg_ms=${ft.length ? (ft.reduce((a, b) => a + b, 0) / ft.length).toFixed(2) : 'NaN'} frame_p50_ms=${quant(ft, 0.5)} frame_p95_ms=${quant(ft, 0.95)} frame_p99_ms=${quant(ft, 0.99)} frame_max_ms=${quant(ft, 1)}`
+
+// The lobby's hero figure (HeroShowcase): its model fetched from heroes/ beside the page (not in the download),
+// drawn on the Courtyard and turning on the Wanderers page at a steady frame rate, and turned by a mouse drag.
+async function lobbyFigure(p) {
+  const shown = await waitLine(p, /^WEBSHOW first/, 30000)
+  if (shown < 0) { fail('the lobby\'s hero figure was not drawn from its model in 30 s (heroes fetched: ' + (p.heroes.join(', ') || 'none') + ')'); return }
+  console.log('INFO web-check ' + p.log[shown].text)
+  console.log('INFO web-check heroes_fetched=' + p.heroes.join(', '))
+  if (!p.heroes.some(h => /^200 .*\.glb/.test(h))) fail('no hero model was fetched from heroes/')
+  for (const m of p.log) if (/^WEBSLOW/.test(m.text)) console.log('INFO web-check lobby ' + m.text)
+  const court = await frameTimes(p, 4000)
+  console.log('INFO web-check lobby_court ' + frameLine(court))
+  await p.page.evaluate(() => window.swornProbe('page:heroes'))
+  await sleep(300)
+  const s0 = p.log.length
+  const spin = await frameTimes(p, 5000)
+  console.log('INFO web-check lobby_heroes_spinning ' + frameLine(spin))
+  for (const m of p.log.slice(s0)) if (/^WEBSLOW/.test(m.text)) console.log('INFO web-check lobby_heroes ' + m.text)
+  if (+quant(spin, 0.5) > 20) fail('the turning figure does not hold 60 fps (median frame ' + quant(spin, 0.5) + ' ms)')
+  // A mouse drag across the figure turns it.
+  const w0 = p.log.length
+  await p.page.evaluate(() => window.swornProbe('where:figure'))
+  const wi = await waitLine(p, /^WEBWHERE figure/, 3000, w0)
+  const rect = wi >= 0 ? (p.log[wi].text.match(/rect=(-?\d+),(-?\d+),(\d+),(\d+)/) || null) : null
+  if (!rect) { fail('the figure has no place to drag: ' + (wi >= 0 ? p.log[wi].text : 'no WEBWHERE')); return }
+  const box = await p.page.locator('canvas').boundingBox()
+  const view = p.log[wi].text.match(/view=(\d+),(\d+)/)
+  const k = box.width / +view[1]
+  const cx = box.x + (+rect[1] + +rect[3] / 2) * k, cy = box.y + (+rect[2] + +rect[4] / 2) * k
+  const yawOf = async () => { const a = p.log.length; await p.page.evaluate(() => window.swornProbe('show')); const j = await waitLine(p, /^WEBSHOW kind/, 3000, a); return j < 0 ? NaN : +(p.log[j].text.match(/yaw=(-?[0-9.]+)/) || [0, NaN])[1] }
+  await p.page.mouse.move(cx, cy)
+  await p.page.mouse.down()
+  const y0 = await yawOf()
+  for (let i = 1; i <= 8; i++) { await p.page.mouse.move(cx + i * 10, cy); await sleep(16) }
+  const y1 = await yawOf()
+  await p.page.mouse.up()
+  console.log(`INFO web-check figure_drag yaw_before=${y0} yaw_after=${y1}`)
+  if (!(y1 > y0 + 0.3)) fail('a mouse drag on the figure did not turn it (' + y0 + ' to ' + y1 + ')')
+  const last = await (async () => { const a = p.log.length; await p.page.evaluate(() => window.swornProbe('show')); const j = await waitLine(p, /^WEBSHOW kind/, 3000, a); return j < 0 ? '' : p.log[j].text })()
+  console.log('INFO web-check ' + last)
+  await p.page.evaluate(() => window.swornProbe('page:court'))
+  await sleep(300)
+  // Another hero chosen: its model is fetched and made a step a frame while the lobby keeps drawing (the frames
+  // while it comes), then the first hero again.
+  const tapHero = async i => {
+    const a = p.log.length
+    await p.page.evaluate(n => window.swornProbe('where:hero:' + n), i)
+    const j = await waitLine(p, new RegExp('^WEBWHERE hero:' + i + ' '), 3000, a)
+    const r = j >= 0 ? (p.log[j].text.match(/rect=(-?\d+),(-?\d+),(\d+),(\d+)/) || null) : null
+    if (r) await p.page.mouse.click(box.x + (+r[1] + +r[3] / 2) * k, box.y + (+r[2] + +r[4] / 2) * k)
+    return !!r
+  }
+  if (!await tapHero(1)) { fail('the Courtyard has no tile for the second hero'); return }
+  const arriving = await frameTimes(p, 5000)
+  console.log('INFO web-check lobby_new_hero ' + frameLine(arriving))
+  const next = await (async () => { const a = p.log.length; await p.page.evaluate(() => window.swornProbe('show')); const j = await waitLine(p, /^WEBSHOW kind/, 3000, a); return j < 0 ? '' : p.log[j].text })()
+  console.log('INFO web-check ' + next)
+  if (!/live=true hero=1 /.test(next)) fail('the second hero\'s model was not shown within 5 s: ' + next)
+  await tapHero(0)
+  await sleep(300)
+}
 
 // Plays: holds direction keys in turn, presses 1 for every card and Space now and then.
 async function play(p, seconds) {
@@ -103,6 +178,10 @@ async function main() {
     })
     const ver = browser.version()
     console.log(`INFO web-check browser=${ver} gl="${gl}" load_to_lobby_ms=${loadMs} lobby_input_ms=${readyMs}`)
+    // The download: what the page loads before the game starts (the models and the music are fetched later).
+    const sizes = ['index.html', 'index.js', 'index.wasm', 'index.pck'].map(f => [f, fs.existsSync(path.join(WEB, f)) ? fs.statSync(path.join(WEB, f)).size : 0])
+    console.log('INFO web-check download ' + sizes.map(([f, n]) => f + '=' + n).join(' ') + ' total=' + sizes.reduce((a, [, n]) => a + n, 0))
+    await lobbyFigure(p)
     await p.page.focus('canvas')
     await p.page.keyboard.press('Enter')
     const run = await waitLine(p, /^WEBSTATE (RUNNING|CHOOSING)/, 10000)
