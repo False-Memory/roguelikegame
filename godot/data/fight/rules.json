@@ -14,7 +14,7 @@
  "master_dps": 14, "master_cap": 2, "master_cap_base": 1.5, "master_cap_peril": 0.05, "dps_secs": 30,
  "hurt_inv": 0.62, "revive_inv": 2, "revive_hp": 0.5, "armor_cap": 60,
  "armor_flat_k": 10, "armor_flat_cap": 0.5, "pen_cap": 0.8,
- "foe_armor_on": 1, "foe_armor_k": 5, "foe_armor_cap": 0.6, "hero_pen_cap": 0.5,
+ "foe_armor_on": 1, "foe_armor_k": 5, "foe_armor_cap": 0.85, "hero_pen_cap": 0.5,
  "foe_armor_peril": 0.1, "foe_armor_floor": 0.1, "elite_armor": 1.5,
  "spawn_margin": 45, "near_edge": 0.75, "growth_hp_secs": 170,
  "elite_hp": 8, "elite_r": 1.45, "elite_speed": 0.85, "elite_dmg": 1.5,
