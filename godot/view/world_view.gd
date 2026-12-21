@@ -96,6 +96,9 @@ var hero_node: Node3D
 var figure: HeroFigure
 var models: HeroModels = null
 var soft: ViewBatch
+## The ordinary foes and elites as their baked models (FoeCrowd); the rest (rivals, masters, a kind without a
+## model) are drawn as plain cylinders.
+var crowd: FoeCrowd
 var hero_body: MeshInstance3D
 var hero_mat: StandardMaterial3D
 ## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
@@ -103,6 +106,10 @@ var fx: FightFx
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
+## Of them: drawn as a model, as a cylinder, or left out for being far off screen.
+var shown_models: int = 0
+var shown_plain: int = 0
+var shown_culled: int = 0
 var shown_drops: int = 0
 var shown_hero_shots: int = 0
 var shown_foe_attacks: int = 0
@@ -112,6 +119,8 @@ var shown_breaks: int = 0
 ## Milliseconds the last update took.
 var last_ms: float = 0.0
 
+## The camera's distance times this (1: the fight's; the look check's close pictures use less).
+var zoom: float = 1.0
 var _cam_x: float = 0.0
 var _cam_y: float = 0.0
 var _cam_ready: bool = false
@@ -131,8 +140,9 @@ var _foe_cols: Dictionary = {}
 var _clock: float = 0.0
 ## Frames left of the warm-up behind the lobby (prewarm); 0: none.
 var warming: int = 0
-## The warm-up's frames: the ground, the hero's nose, its body, the six batches, the props, the feedback's text.
-const WARM_PARTS: int = 13
+## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
+## the foes' models, the feedback's text.
+const WARM_PARTS: int = 14
 
 
 func _init() -> void:
@@ -212,6 +222,8 @@ func _init() -> void:
 	quad.size = Vector2(1.0, 1.0)
 	soft = ViewBatch.new(self, quad, ViewShade.soft(), 64)
 	_batches = [cyl, box, ball, disc, ring, bar, soft]
+	crowd = FoeCrowd.new(self)
+	look_mats.append_array(crowd.mats)
 	figure = HeroFigure.new()
 	add_child(figure)
 	hero_node = Node3D.new()
@@ -265,6 +277,7 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	var h: FightHero = f.heroes[0]
 	_hero_i = h.index
 	figure.reset(hero_color, look)
+	crowd.reset()
 	_sig = _signature(f, h.index)
 	_strike_for = 0.0
 	_last_steps = f.steps
@@ -304,6 +317,7 @@ func _set_look(stage: int) -> void:
 		LookShader.set_stage(m, look)
 	emblem.set_look(look)
 	figure.set_look(look)
+	crowd.set_look(look)
 	env.glow_intensity = look.bloom
 	post.set_look(look)
 	_set_fog()
@@ -386,6 +400,8 @@ func warm_frame() -> void:
 	elif part - 4 == _batches.size():
 		_warm_node = HeroFigure.warm_node()
 		add_child(_warm_node)
+	elif part - 5 == _batches.size():
+		crowd.warm(true)
 	else:
 		fx.warm(true)
 
@@ -398,6 +414,7 @@ func end_prewarm() -> void:
 		_warm_node.queue_free()
 		_warm_node = null
 	fx.warm(false)
+	crowd.warm(false)
 	for b: ViewBatch in _batches:
 		b.begin()
 		b.end()
@@ -493,7 +510,7 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_hero_marks(f, h)
 	_draw_terrain(f)
 	_draw_drops(f)
-	_draw_foes(f)
+	_draw_foes(f, h, fdt)
 	_draw_attacks(f)
 	_draw_hero_side(f)
 	_draw_event(f, h)
@@ -516,7 +533,7 @@ func _place_camera(h: FightHero, real_dt: float) -> void:
 	var aspect: float = size.x / size.y if size.y > 0.0 else 16.0 / 9.0
 	post.set_aspect(aspect)
 	var tv: float = tan(deg_to_rad(FOV) / 2.0)
-	var dist: float = clampf(1280.0 * 0.92 / (2.0 * tv * aspect), 650.0, 2200.0)
+	var dist: float = clampf(1280.0 * 0.92 / (2.0 * tv * aspect), 650.0, 2200.0) * zoom
 	_cam_dist = dist
 	if not _cam_ready:
 		_cam_x = h.x
@@ -609,14 +626,25 @@ func _draw_drops(f: Fight) -> void:
 				ring.add(d.x, 2.0, d.y, 16.0, 2.0, 16.0, 0.0, Color(c, 0.6))
 
 
-func _draw_foes(f: Fight) -> void:
+func _draw_foes(f: Fight, h: FightHero, fdt: float) -> void:
 	shown_foes = 0
+	shown_plain = 0
 	var gold: Color = Color(1.0, 0.82, 0.25)
+	var t: float = float(f.steps) * f.dt
+	crowd.begin(f, t, fdt, h.x, h.y, _cam_x, _cam_y, 1280.0, 720.0, soft, ball, PITCH)
 	for e: Foe in f.foes:
 		if e.dead or e.gone:
 			continue
 		shown_foes += 1
 		var kname: String = e.kind.name
+		if not e.boss and kname != "rival":
+			var stunned: bool = e.statuses != null and e.statuses.has("stun")
+			var slowed: bool = e.statuses != null and (e.statuses.has("slow") or e.statuses.has("ice"))
+			var struck: int = _hit_at.get(e.id, -100000)
+			var since: float = float(f.steps - struck) * f.dt
+			if crowd.add(e, since, stunned, slowed):
+				continue
+		shown_plain += 1
 		var c: Color = _foe_cols.get(kname, Color(0.8, 0.3, 0.3))
 		var tall: float = e.r * 2.4
 		if e.boss:
@@ -645,6 +673,9 @@ func _draw_foes(f: Fight) -> void:
 			ring.add(e.x, 2.0, e.y, e.r + 10.0, 2.0, e.r + 10.0, 0.0, Color(gold, 0.9))
 		elif e.ev and kname != "rider":
 			ring.add(e.x, 2.0, e.y, e.r + 8.0, 2.0, e.r + 8.0, 0.0, Color(c, 0.8))
+	crowd.finish()
+	shown_models = crowd.drawn
+	shown_culled = crowd.culled
 
 
 ## A master's wind-up: where the move he is about to make will land.

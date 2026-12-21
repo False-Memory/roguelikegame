@@ -142,6 +142,7 @@ func test_drawing_never_changes_the_fight() -> void:
 		m.world.note_events(f, f.events)
 		m.world.update(f, 0.016)
 	eq(_fingerprint(f), before, "the fight is unchanged by 30 drawn frames")
+	ok(m.world.shown_models > 0, "the foes were drawn as their models (%d)" % m.world.shown_models)
 	m.free()
 
 
@@ -246,4 +247,78 @@ func test_the_capsule_stands_in_without_a_model() -> void:
 	m.world.update(m.fight, 0.016)
 	ok(not m.world.figure.has_model(), "no loader: no model")
 	ok(m.world.hero_node.visible, "the capsule is drawn")
+	m.free()
+
+
+## Every ordinary kind of foe the fight has is drawn as its baked model: both files of each kind read, and the
+## shaders' numbers are those of the file.
+func test_every_foe_kind_has_its_model() -> void:
+	var node: Node3D = Node3D.new()
+	var crowd: FoeCrowd = FoeCrowd.new(node)
+	var fd: FightData = FightData.shared()
+	for kn: Variant in fd.kinds:
+		var kname: String = str(kn)
+		if kname == "rival" or kname == "master":
+			continue
+		var k: FoeCrowd.Kind = crowd.kinds.get(kname, null)
+		ok(k != null and k.ok(), "%s has its model" % kname)
+		if k == null or not k.ok():
+			continue
+		for i: int in 3:
+			var mesh: Mesh = k.batches[i].mm.mesh
+			ok(mesh.get_surface_count() == 1 and mesh.get_faces().size() > 0, "%s: model %d has faces" % [kname, i])
+		var lay: Vector4 = k.mats[0].get_shader_parameter("pose_layout")
+		ok(lay.x > 100.0 and lay.y >= 16.0 and lay.z < lay.y + 1.0 and lay.w == 1024.0,
+				"%s: the pose picture's layout (%s)" % [kname, lay])
+		ok(k.mats[0].next_pass != null, "%s: drawn with its outline" % kname)
+	ok(crowd.fallback != null and crowd.fallback.name == "bandit", "an unknown kind is drawn as a bandit")
+	node.free()
+
+
+## A kind whose model cannot be read is drawn as the plain cylinder; the others keep their models.
+func test_a_foe_without_its_model_is_drawn_plain() -> void:
+	var d: Dictionary = ViewData.read(FoeCrowd.PATH).duplicate(true)
+	var ks: Dictionary = d["kinds"]
+	(ks["bandit"] as Dictionary)["file"] = "no-such-foe"
+	d["fallback_kind"] = "no-such-kind"
+	ViewData.put(FoeCrowd.PATH, d)
+	var m: GameMain = _main()
+	m.extra_mods = [["max", "=", 100000000.0]]
+	m.start_fight(0, 0, 0, 7)
+	for i: int in 12:
+		m.fight.spawn("bandit" if i % 2 == 0 else "scout", false, NAN, true)
+	for i: int in 3:
+		m.frame(16667)
+	ok(not (m.world.crowd.kinds["bandit"] as FoeCrowd.Kind).ok(), "the bandit has no model")
+	ok(m.world.shown_plain >= 6, "the bandits are drawn plain (%d)" % m.world.shown_plain)
+	ok(m.world.shown_models >= 6, "the scouts keep their models (%d)" % m.world.shown_models)
+	m.free()
+	ViewData.forget(FoeCrowd.PATH)
+
+
+## The crowd's own state: a struck foe flashes, a stunned one sways under its stars, an elite glows, a fallen one
+## topples and leaves a splash, and none of it is written to the fight.
+func test_the_crowd_shows_what_happens_to_the_foes() -> void:
+	var m: GameMain = _main()
+	m.extra_mods = [["max", "=", 100000000.0]]
+	m.start_fight(0, 0, 0, 9)
+	var f: Fight = m.fight
+	var a: Foe = f.spawn("guard", false, NAN, true)
+	var b: Foe = f.spawn("guard", true, NAN, true)
+	for i: int in 50:
+		m.frame(16667)
+	ok(m.world.crowd.glow.n >= 1, "the elite glows")
+	var elite_b: ViewBatch = (m.world.crowd.kinds["guard"] as FoeCrowd.Kind).batches[FoeCrowd.ELITE]
+	eq(elite_b.n, 1, "the elite is drawn with its own colours")
+	b.statuses.afflict("stun", 5.0)
+	var balls: int = m.world.ball.n
+	m.world.update(f, 0.016)
+	ok(m.world.ball.n >= balls + 3, "a stunned foe has its stars")
+	f.deal(a, 1.0e12)
+	ok(a.dead, "the guard falls")
+	var before: String = _fingerprint(f)
+	m.world.update(f, 0.016)
+	m.world.update(f, 0.016)
+	ok(m.world.crowd.fallen >= 1, "the fallen guard is drawn toppling")
+	eq(_fingerprint(f), before, "and the fight is unchanged by it")
 	m.free()

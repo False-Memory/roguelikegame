@@ -135,7 +135,8 @@ func _call(args: Array) -> void:
 				main.start_fight(0, clampi(int(cmd.substr(5)), 0, 5), 0, 7)
 				main.extra_mods = []
 			elif cmd.begins_with("lookset:"):
-				# For tuning the look by eye: lookset:<what>=<number> (post, exposure, glow).
+				# For tuning the look by eye: lookset:<what>=<number> (post, exposure, glow, zoom: the camera's distance
+				# times the number, ink: the foes' outline 0 off).
 				var kv: PackedStringArray = cmd.substr(8).split("=")
 				if kv.size() == 2:
 					var w: WorldView = main.world
@@ -148,6 +149,14 @@ func _call(args: Array) -> void:
 								m.set_shader_parameter("l_expo", v)
 						"glow":
 							w.env.glow_enabled = v > 0.5
+						"zoom":
+							w.zoom = clampf(v, 0.1, 2.0)
+						"ink":
+							for k: Variant in w.crowd.kinds:
+								var kd: FoeCrowd.Kind = w.crowd.kinds[k]
+								for i: int in kd.mats.size():
+									kd.mats[i].next_pass = kd.inks[i] if v > 0.0 else null
+									kd.inks[i].set_shader_parameter("push", 0.144 * v)
 			elif cmd.begins_with("crowd:"):
 				# For the look check: <n> foes of every ordinary kind around the hero, every tenth an elite.
 				if main.fight != null:

@@ -75,6 +75,11 @@ async function main() {
     const settle = Date.now() + 6000
     while (Date.now() < settle) { await pick(); await sleep(250) }
     await shot('crowd')
+    // Close up (a third of the distance), for judging the foes' models by eye.
+    await call('lookset:zoom=0.33')
+    await sleep(700)
+    await shot('crowd-near')
+    await call('lookset:zoom=1')
     await page.evaluate(() => { window.__ft = []; let last = performance.now(); const f = t => { window.__ft.push(t - last); last = t; if (window.__ft.length < 100000) requestAnimationFrame(f) }; requestAnimationFrame(f) })
     const from = log.length
     const end = Date.now() + LOOK_S * 1000

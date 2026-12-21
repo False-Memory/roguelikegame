@@ -82,3 +82,28 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 - Lit by the stage's light in its own shader. Not yet: the model's normal maps and the shine of its metal parts
   (the browser game's standard material reflects; here metal is kept at a quarter of its light), the rival's
   dark copy of the hero, the held weapons (flying swords, meteor hammers).
+
+### The foes
+
+- The seven ordinary kinds (bandit, scout, guard, archer, rider, warden, thief) as their baked models
+  (`godot/view/world/foe_crowd.gd`, numbers in `godot/data/view/foe_look.json`): the 14 `.ef` files read once,
+  each pose picture a half-float texture the shader reads, one MultiMesh per kind and detail (detailed, plain,
+  elite), so the whole crowd is at most 21 instanced draws plus their outlines.
+- As `r3foes.js`: the stride set by how far the foe walked, blended toward the standing pose by its speed; the
+  archer's draw and loose (seen from the fight's arrow wait); the turn toward the hero (a rider along its lane, a
+  thief away), the rise out of the ground, bob, lean, sway, a stunned foe's sway and its three stars, the white
+  flash and squash when struck, the frost tint, the topple-and-sink with an ink splash (96 kept), blob shadows,
+  the elite's purple cloth and gold glow, the thief's glow, the rider's dust. The 30 nearest of more than 60 foes
+  (and every elite) get the detailed model, foes off to the side the plain one, foes far off screen none.
+- Lit like three.js's toon material: the sun in three steps, the sky and ground light, the stage's rim light.
+- One difference on purpose: the files' triangles face both ways, and in the browser game the dark outline shows
+  through about half of them as dark flecks. Here each triangle is turned to face the way its normals point, so
+  the outline only shows at the edges.
+- A kind whose file is missing is drawn as the old cylinder; an unknown kind as a bandit. The rival and the masters
+  are still cylinders (part of the masters' work).
+- Not ported: the archer's procedural bow and the elite's extra gear (banner, shoulder plates) that the browser
+  game adds to the baked models (`r3fBakedKit`); the shadow-casting proxies (the browser game's real shadows on
+  its high setting); the graphics-quality setting (the Godot view always draws as the browser game's high).
+- Measured in the web build (headless Edge with its GPU on this PC, `tests/godot/look-check.cjs`), the crowd test
+  (about 130 to 160 live foes and the master): frame average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the
+  view's own update 1.4 to 1.5 ms (it was 0.6 to 0.9 ms with the cylinders).
