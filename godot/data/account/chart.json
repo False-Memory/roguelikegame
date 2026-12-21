@@ -4368,13 +4368,18 @@
   }
  ],
  "prestige": {
-  "about": "Prestige layers: see tools/chart/make_chart.cjs PRESTIGE_RULES. The game works out the prices (cost) and the fading stats (fade) per layer.",
+  "about": "Prestige layers: see tools/chart/make_chart.cjs PRESTIGE_RULES. The game works out the prices (cost), the fading stats (fade) and the rising stats (rise) per layer.",
   "cost": {
    "start": 0.5,
    "growth": 1.8,
    "step": 1.8
   },
   "fade": 0.5,
+  "rise": {
+   "atk": 1.25,
+   "hp": 1.25,
+   "armorFlat": 1.25
+  },
   "words": {
    "luck": "+{v}% Fortune"
   },

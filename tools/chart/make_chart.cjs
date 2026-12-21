@@ -374,6 +374,9 @@ const PRESTIGE_RULES = {
 // whole number, so Jade sums stay exact. tools and the game work them out from these numbers (ChartPrestige.cost).
 const PRESTIGE_COST = { start: 0.5, growth: 1.8, step: 1.8 }
 const PRESTIGE_FADE = 0.5
+// Flat stats that give more in every higher layer: v x rise^(layer - 1), floored to tenths (the owner, 21 December
+// 2026: "they should give more per node in the higher prestiges", so the time a player puts in keeps paying off).
+const PRESTIGE_RISE = { atk: 1.25, hp: 1.25, armorFlat: 1.25 }
 // The layer's shape: the gate below, a ring of eight around four pillars around the heart. Weights: each point's
 // share of a stat that grows (whole stats such as base damage only on the pillars).
 const RING = 8, PILLARS = 4, R_RING = 150, R_PILLAR = 75, GATE = 225
@@ -438,8 +441,8 @@ function prestige(nodes, branches) {
       points: pts.map(p => Object.assign({ id: p.id, kind: p.kind, tier: p.tier, name: p.name, desc: p.desc, stats: p.stats },
         p.fade ? { fade: p.fade } : {}, { x: Math.round(p.x), y: Math.round(p.y), links: p.links })) })
   })
-  return { about: 'Prestige layers: see tools/chart/make_chart.cjs PRESTIGE_RULES. The game works out the prices (cost) and the fading stats (fade) per layer.',
-    cost: PRESTIGE_COST, fade: PRESTIGE_FADE,
+  return { about: 'Prestige layers: see tools/chart/make_chart.cjs PRESTIGE_RULES. The game works out the prices (cost), the fading stats (fade) and the rising stats (rise) per layer.',
+    cost: PRESTIGE_COST, fade: PRESTIGE_FADE, rise: PRESTIGE_RISE,
     words: { luck: '+{v}% Fortune' }, branches: out }
 }
 
