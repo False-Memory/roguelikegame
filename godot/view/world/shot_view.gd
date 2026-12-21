@@ -62,6 +62,8 @@ var _lob_shadow: Color = Color.BLACK
 var _foe: Dictionary = {}
 var _foe_by: Dictionary = {}
 var _st: Dictionary = {}
+## The colours of _foe's looks and _st read once (section/key), not parsed from their text every frame.
+var _cols: Dictionary = {}
 var _wild: PackedStringArray = PackedStringArray(["wildfire"])
 var _tilt: Basis = Basis.IDENTITY
 var _t: float = 0.0
@@ -207,6 +209,16 @@ func draw(f: Fight, w: WorldView, t: float, pitch: float) -> void:
 		b.end()
 
 
+## The colour key of d (the foe look section, or "" for the statuses), parsed the first time it is asked for.
+func _col(section: String, d: Dictionary, key: String, fallback: Color) -> Color:
+	var at: String = section + "/" + key
+	var c: Variant = _cols.get(at, null)
+	if c == null:
+		c = ViewData.col(d, key, fallback)
+		_cols[at] = c
+	return c as Color
+
+
 func _glow(x: float, y: float, z: float, size: float, col: Color, k: float) -> void:
 	if k <= 0.0:
 		return
@@ -346,25 +358,25 @@ func _foe_shot(s: Attack) -> void:
 	var tl: float = ViewData.num(d, "trail", 40.0)
 	match id:
 		"leaf":
-			var c: Color = ViewData.col(d, "col", Color(0.61, 0.89, 0.48))
+			var c: Color = _col(id, d, "col", Color(0.61, 0.89, 0.48))
 			_w.ball.add(x, hh, z, 11.0, 1.2, 3.2, -a, c)
 			trail.add(x, hh, z, tl, 1.0, 4.4, -a, Color(c, 0.4))
 		"shard":
-			var c: Color = ViewData.col(d, "col", Color(0.9, 0.96, 1.0))
-			var g: Color = ViewData.col(d, "glow", Color(0.61, 0.86, 1.0))
+			var c: Color = _col(id, d, "col", Color(0.9, 0.96, 1.0))
+			var g: Color = _col(id, d, "glow", Color(0.61, 0.86, 1.0))
 			_w.ball.add(x, hh, z, 10.0, 3.2, 3.2, -a, c)
 			_glow(x, hh, z, 30.0, g, 0.8)
 			trail.add(x, hh, z, tl, 1.0, 5.2, -a, Color(g, 0.5))
 		_:
 			var tx: float = x - dx * 16.0
 			var tz: float = z - dz * 16.0
-			_w.bar.add(x - dx * 5.0, hh, z - dz * 5.0, 22.0, 1.7, 1.7, -a, ViewData.col(d, "shaft", Color(1.0, 0.84, 0.63)))
-			_w.ball.add(x + dx * 9.0, hh, z + dz * 9.0, 6.0, 2.9, 2.9, -a, ViewData.col(d, "head", Color(1.0, 0.48, 0.31)))
-			var fc: Color = ViewData.col(d, "fletch", Color(1.0, 0.91, 0.78))
+			_w.bar.add(x - dx * 5.0, hh, z - dz * 5.0, 22.0, 1.7, 1.7, -a, _col(id, d, "shaft", Color(1.0, 0.84, 0.63)))
+			_w.ball.add(x + dx * 9.0, hh, z + dz * 9.0, 6.0, 2.9, 2.9, -a, _col(id, d, "head", Color(1.0, 0.48, 0.31)))
+			var fc: Color = _col(id, d, "fletch", Color(1.0, 0.91, 0.78))
 			solid.add(tx, hh, tz, 5.0, 0.7, 5.0, -a, fc)
 			solid.add(tx, hh, tz, 5.0, 5.0, 0.7, -a, fc)
-			trail.add(x, hh, z, tl, 1.0, 4.8, -a, Color(ViewData.col(d, "trail_col", Color(1.0, 0.6, 0.35)), 0.45))
-			_glow(x + dx * 9.0, hh, z + dz * 9.0, 22.0, ViewData.col(d, "glow", Color(1.0, 0.54, 0.31)), 0.7)
+			trail.add(x, hh, z, tl, 1.0, 4.8, -a, Color(_col(id, d, "trail_col", Color(1.0, 0.6, 0.35)), 0.45))
+			_glow(x + dx * 9.0, hh, z + dz * 9.0, 22.0, _col(id, d, "glow", Color(1.0, 0.54, 0.31)), 0.7)
 
 
 # ---------------------------------------------------------------- the marks of statuses (r3tFrame)
@@ -394,9 +406,9 @@ func _marks(f: Fight) -> void:
 		var any: bool = false
 		if st.has("ice"):
 			any = true
-			_w.disc.add(x, 0.7, z, 1.1 * r, 0.2, 1.1 * r, 0.0, Color(ViewData.col(_st, "frost_disc", Color.WHITE), 0.3))
-			_w.ring.add(x, 0.8, z, 1.1 * r, 1.0, 1.1 * r, 0.0, Color(ViewData.col(_st, "frost_ring", Color.WHITE), 0.8))
-			var sc: Color = ViewData.col(_st, "shard", Color.WHITE)
+			_w.disc.add(x, 0.7, z, 1.1 * r, 0.2, 1.1 * r, 0.0, Color(_col("", _st, "frost_disc", Color.WHITE), 0.3))
+			_w.ring.add(x, 0.8, z, 1.1 * r, 1.0, 1.1 * r, 0.0, Color(_col("", _st, "frost_ring", Color.WHITE), 0.8))
+			var sc: Color = _col("", _st, "shard", Color.WHITE)
 			for i: int in (1 if shown_marks > 40 else 3):
 				var b: float = float(i) * 2.094 + x * 0.01
 				var rr: float = 0.62 * r
@@ -406,22 +418,22 @@ func _marks(f: Fight) -> void:
 		elif st.has("chill"):
 			any = true
 			_w.ring.add(x, 0.75, z + 0.6 * r, 0.9 * r, 1.0, 0.9 * r, 0.0,
-					Color(ViewData.col(_st, "chill", Color.WHITE), 0.8))
+					Color(_col("", _st, "chill", Color.WHITE), 0.8))
 		if st.has("burn"):
 			any = true
 			var flick: float = 1.0 + 0.22 * sin(t * 10.0 + x) + 0.08 * sin(t * 17.0 + z)
 			var sway: float = sin(t * 7.0 + x) * 0.08 * r
 			var sy: float = 1.15 * r * flick
 			var wild: bool = _wild.has(e.burn_src)
-			var c: Color = ViewData.col(_st, "wild" if wild else "flame", Color.ORANGE)
-			var cc: Color = ViewData.col(_st, "wild_core" if wild else "flame_core", Color.WHITE)
+			var c: Color = _col("", _st, "wild" if wild else "flame", Color.ORANGE)
+			var cc: Color = _col("", _st, "wild_core" if wild else "flame_core", Color.WHITE)
 			flame.add(x + sway, hh * 0.9 + sy / 2.0, z, 0.62 * r, sy, 0.62 * r, 0.0, Color(c, 0.9))
 			flame.add(x + sway, hh * 0.9 + sy * 0.35, z, 0.32 * r, sy * 0.7, 0.32 * r, 0.0, Color(cc, 0.95))
 		if st.has("venom"):
 			any = true
 			var n: int = mini(drops_most, 1 + int(floorf(st.power("venom") / per)))
-			var dc: Color = ViewData.col(_st, "drop", Color.GREEN)
-			var hc: Color = ViewData.col(_st, "drop_hi", Color.WHITE)
+			var dc: Color = _col("", _st, "drop", Color.GREEN)
+			var hc: Color = _col("", _st, "drop_hi", Color.WHITE)
 			for i: int in n:
 				var frac: float = fposmod(t * 20.0 + float(i) * 7.0 + x, 10.0) / 10.0
 				var y: float = hh + 0.2 * r + frac * 0.6 * r
@@ -431,7 +443,7 @@ func _marks(f: Fight) -> void:
 				_w.ball.add(bx - dd * 0.3, y + dd * 0.35, z + dd * 0.5, dd * 0.32, dd * 0.32, dd * 0.32, 0.0, hc)
 		if mark_on and (e.elite or e.boss):
 			any = true
-			var mc: Color = Color(ViewData.col(_st, "mark", Color.PURPLE), 0.85)
+			var mc: Color = Color(_col("", _st, "mark", Color.PURPLE), 0.85)
 			var rad: float = r + 14.0
 			for i: int in 4:
 				var b: float = t * 2.0 + float(i) * PI / 2.0

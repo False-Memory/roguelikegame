@@ -3,7 +3,8 @@ extends RefCounted
 ## Many copies of one mesh drawn in one call (a MultiMeshInstance3D), refilled every frame: begin(), add() for
 ## each copy, end(). The copies' transforms and colours go into one float buffer that grows by doubling and is
 ## never shrunk, so a frame allocates nothing once the fight has reached its size. A batch made with custom = true
-## also carries four numbers per copy for its shader (INSTANCE_CUSTOM: a foe's pose, a prop's flash).
+## also carries four numbers per copy for its shader (INSTANCE_CUSTOM: a foe's pose, a prop's flash). It grows
+## to limit copies at most; copies past it in a frame are not drawn.
 
 var floats: int = 16
 
@@ -11,6 +12,8 @@ var node: MultiMeshInstance3D
 var mm: MultiMesh
 var n: int = 0
 var cap: int = 0
+## The most copies it grows to (a runaway loop then costs a few dropped copies, not all the memory).
+var limit: int = 16384
 var _buf: PackedFloat32Array = PackedFloat32Array()
 var _shown: int = -1
 
@@ -44,7 +47,9 @@ func begin() -> void:
 ## by yaw about the vertical (yaw = -a puts the mesh's +x along the fight's angle a).
 func add(x: float, y: float, z: float, sx: float, sy: float, sz: float, yaw: float, col: Color) -> void:
 	if n >= cap:
-		_grow(cap * 2)
+		if cap >= limit:
+			return
+		_grow(mini(cap * 2, limit))
 	var o: int = n * floats
 	var c: float = cos(yaw)
 	var s: float = sin(yaw)
@@ -76,7 +81,9 @@ func add(x: float, y: float, z: float, sx: float, sy: float, sz: float, yaw: flo
 ## batch made without custom drops them).
 func add_basis(b: Basis, x: float, y: float, z: float, col: Color, cu: Color) -> void:
 	if n >= cap:
-		_grow(cap * 2)
+		if cap >= limit:
+			return
+		_grow(mini(cap * 2, limit))
 	var o: int = n * floats
 	_buf[o] = b.x.x
 	_buf[o + 1] = b.y.x

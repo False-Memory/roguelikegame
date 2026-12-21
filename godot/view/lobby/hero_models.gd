@@ -664,14 +664,16 @@ static func claim_webp(bytes: PackedByteArray) -> void:
 	var from: PackedByteArray = "\"image/webp\"".to_utf8_buffer()
 	var to: PackedByteArray = ("\"%s\"" % Pictures.WEBP).to_utf8_buffer()
 	var end: int = mini(20 + n, bytes.size()) - from.size()
-	var i: int = 20
-	while i <= end:
-		if bytes[i] == from[0] and bytes[i + 1] == from[1] and bytes.slice(i, i + from.size()) == from:
+	# From quote to quote (PackedByteArray.find, in the engine), so only the JSON's strings are looked at here.
+	var i: int = bytes.find(from[0], 20)
+	while i >= 0 and i <= end:
+		if bytes[i + 1] == from[1] and bytes.slice(i, i + from.size()) == from:
 			for j: int in to.size():
 				bytes[i + j] = to[j]
 			i += from.size()
 		else:
 			i += 1
+		i = bytes.find(from[0], i)
 
 
 ## Reads a model's pictures (JPEG, PNG or WebP) with their mipmaps: without them a 2048-pixel texture drawn at a

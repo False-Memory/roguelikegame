@@ -194,6 +194,8 @@ var culled: int = 0
 var fallen: int = 0
 
 var _many: int = 60
+## The most copies of one kind and detail drawn in a frame (crowd.cap; r3foes.js r3fCap).
+var _cap: int = 300
 var _near: int = 30
 var _far_x: float = 0.34
 var _far_y: float = 0.45
@@ -283,6 +285,8 @@ func _init(parent: Node3D, data: Dictionary = {}) -> void:
 			k.inks = [_ink_of(mh), _ink_of(ml)]
 			k.batches = [ViewBatch.new(parent, hi.mesh, mh, 16, true), ViewBatch.new(parent, lo.mesh, ml, 32, true),
 					ViewBatch.new(parent, hi.elite_mesh, mh, 4, true)]
+			for bb: ViewBatch in k.batches:
+				bb.limit = _cap
 			mats.append(mh)
 			mats.append(ml)
 			mats.append_array(k.inks)
@@ -291,13 +295,13 @@ func _init(parent: Node3D, data: Dictionary = {}) -> void:
 	var keep: int = int(ViewData.num(ViewData.part(d, "death"), "keep", 96.0))
 	for i: int in maxi(keep, 1):
 		_corpses.append(Corpse.new())
-	_dist.resize(2048)
 
 
 func _read(d: Dictionary) -> void:
 	var c: Dictionary = ViewData.part(d, "crowd")
 	_many = int(ViewData.num(c, "many", 60.0))
 	_near = int(ViewData.num(c, "near", 30.0))
+	_cap = maxi(int(ViewData.num(c, "cap", 300.0)), 1)
 	_far_x = ViewData.num(c, "far_x", _far_x)
 	_far_y = ViewData.num(c, "far_y", _far_y)
 	_cull = ViewData.num(c, "cull", _cull)
@@ -540,18 +544,21 @@ func begin(f: Fight, t: float, dt: float, px: float, py: float, cx: float, cy: f
 	glow.begin()
 	_cut = INF
 	if f.foes.size() > _many:
+		# Written straight into the one buffer, cut to the count and sorted there: no new array a frame (a packed
+		# array keeps its memory while its size stays in the same power of two).
+		_dist.resize(f.foes.size())
 		var n: int = 0
 		for e: Foe in f.foes:
-			if e.boss or e.elite or e.dead or e.gone or n >= _dist.size():
+			if e.boss or e.elite or e.dead or e.gone:
 				continue
 			var dx: float = e.x - px
 			var dy: float = e.y - py
 			_dist[n] = dx * dx + dy * dy
 			n += 1
 		if n > _near:
-			var part: PackedFloat64Array = _dist.slice(0, n)
-			part.sort()
-			_cut = part[_near - 1]
+			_dist.resize(n)
+			_dist.sort()
+			_cut = _dist[_near - 1]
 
 
 ## Draws one live foe; false when its kind has no model (the world draws it plain).

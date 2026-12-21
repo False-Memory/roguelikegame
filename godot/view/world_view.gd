@@ -129,6 +129,8 @@ var _cam_y: float = 0.0
 var _cam_ready: bool = false
 var _stage: int = 0
 var _cam_dist: float = 1000.0
+## The fog's distances last given to the materials (_set_fog gives them again only when they change).
+var _fog_set: Vector2 = Vector2(-1.0, -1.0)
 var _moon: bool = false
 var _hero_i: int = -1
 ## The hero's own weapon (its strikes play a strike clip), a strike's length when it fired, the steps seen.
@@ -334,15 +336,20 @@ func _set_look(stage: int) -> void:
 	masters.set_look(look)
 	env.glow_intensity = look.bloom
 	post.set_look(look)
-	_set_fog()
+	_set_fog(true)
 
 
-## The fog starts and ends at the stage's shares of the camera's distance (r3core.js: fogK).
-func _set_fog() -> void:
+## The fog starts and ends at the stage's shares of the camera's distance (r3core.js: fogK). The materials are
+## given it only when it changes (or force: a new stage, a new hero model); a master's model takes it when built.
+func _set_fog(force: bool = false) -> void:
+	var fog: Vector2 = Vector2(_cam_dist * look.fog_near, _cam_dist * look.fog_far)
+	if fog == _fog_set and not force:
+		return
+	_fog_set = fog
 	for m: ShaderMaterial in look_mats:
-		LookShader.set_fog(m, _cam_dist * look.fog_near, _cam_dist * look.fog_far)
-	figure.set_fog(_cam_dist * look.fog_near, _cam_dist * look.fog_far)
-	masters.set_fog(_cam_dist * look.fog_near, _cam_dist * look.fog_far)
+		LookShader.set_fog(m, fog.x, fog.y)
+	figure.set_fog(fog.x, fog.y)
+	masters.set_fog(fog.x, fog.y)
 
 
 ## The hero's own weapon: the signature art of the hero (Armory.start gives it at the start).
@@ -365,6 +372,7 @@ func _take_model() -> void:
 	var m: HeroModels.Model = models.want(file, LobbyScene.hero_clip(_hero_i))
 	if m != null:
 		figure.set_model(m)
+		_set_fog(true)
 
 
 ## Draws one of every mesh and material the fight draws, and the feedback's numbers and texts, while the lobby
