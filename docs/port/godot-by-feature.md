@@ -296,8 +296,10 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    look (boxed rows lit in the vow colour when sworn, 34-pixel steppers, the degrees indented with the current one
    lit, theme roles `VowRow`, `VowRowSworn`, `VowChipButton`, `VowMini` in `theme.json`), the Courtyard's Vows chip
    lights while points are sworn and tags each sworn vow, and a held save puts saves.js's "存 Not saving" chip in
-   the Courtyard. The Noto cuts were re-cut for the new glyphs (263 characters each). Measured: the portraits add
-   about 91 KB to the web download (seven `.ctex` of 11 to 15 KB).
+   the Courtyard. The Noto cuts were re-cut for the new glyphs (263 characters each). Measured: the web download grew by
+   158,888 bytes (`index.pck` 1,415,992 against 1,257,104 for the same export of the commit before this work;
+   `index.wasm` and `index.js` unchanged): the seven portraits 90,970 bytes, the two font cuts 20,668, the rest the
+   new scripts, data and their import files.
    Not ported yet (menus): the HUD's build row still lists its arts as text (the JavaScript HUD has a glyph per
    slot); the Courtyard's signature-weapon glyph; icons on the Library's manuals; a tile in an empty worn slot;
    saves.js's first-run card ("Played before? Load your save", kept in `mistbound.saves.v1`); the hold's dialog
