@@ -86,8 +86,7 @@
     "vow_row_sworn": {"like": "vow_row", "bg": "#2a120c66", "border": "vow"},
     "vow_chip": {"like": "chip", "bg": "#3a171088", "border": "vow"},
     "vow_mini": {"bg": "#00000000", "border": "#e3866a66", "width": 1, "radius": 99, "pad": [8, 1, 8, 1]},
-    "vow_mini_sleep": {"like": "vow_mini", "border": "#e3866a33"},
-    "badge": {"bg": "#c64a32", "radius": 9, "pad": [5, 0, 5, 0]}
+    "vow_mini_sleep": {"like": "vow_mini", "border": "#e3866a33"}
   },
   "types": {
     "Label": {"colors": {"font_color": "text"}},

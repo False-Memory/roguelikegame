@@ -37,6 +37,15 @@ func test_theme_comes_from_data() -> void:
 	ok(GameTheme.theme() == GameTheme.theme(), "the theme is built once")
 
 
+## A name given twice in theme.json keeps only its last entry, so each style and type is named once.
+func test_no_name_twice() -> void:
+	var text: String = FileAccess.get_file_as_string("res://data/view/theme.json")
+	var d: Dictionary = GameTheme.data()
+	for part: String in ["styles", "types"]:
+		for name: Variant in (d[part] as Dictionary).keys():
+			eq(text.count("\"%s\": {" % name), 1, "%s %s is named once" % [part, name])
+
+
 func test_screens_use_the_theme() -> void:
 	var l: Lobby = Lobby.new()
 	ok(l.go_button.theme_type_variation == "PrimaryButton", "the Courtyard's Begin is the primary button")
