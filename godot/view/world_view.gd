@@ -96,9 +96,10 @@ var hero_node: Node3D
 var figure: HeroFigure
 var models: HeroModels = null
 var soft: ViewBatch
-## The ordinary foes and elites as their baked models (FoeCrowd); the rest (rivals, masters, a kind without a
-## model) are drawn as plain cylinders.
+## The ordinary foes and elites as their baked models (FoeCrowd); the masters and rivals as theirs (MasterView);
+## what has no model (yet) as a plain cylinder.
 var crowd: FoeCrowd
+var masters: MasterView
 var hero_body: MeshInstance3D
 var hero_mat: StandardMaterial3D
 ## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
@@ -141,8 +142,8 @@ var _clock: float = 0.0
 ## Frames left of the warm-up behind the lobby (prewarm); 0: none.
 var warming: int = 0
 ## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
-## the foes' models, the feedback's text.
-const WARM_PARTS: int = 14
+## the foes' models, the masters' glow, the feedback's text.
+const WARM_PARTS: int = 15
 
 
 func _init() -> void:
@@ -224,6 +225,8 @@ func _init() -> void:
 	_batches = [cyl, box, ball, disc, ring, bar, soft]
 	crowd = FoeCrowd.new(self)
 	look_mats.append_array(crowd.mats)
+	masters = MasterView.new()
+	add_child(masters)
 	figure = HeroFigure.new()
 	add_child(figure)
 	hero_node = Node3D.new()
@@ -278,6 +281,7 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	_hero_i = h.index
 	figure.reset(hero_color, look)
 	crowd.reset()
+	masters.reset(f)
 	_sig = _signature(f, h.index)
 	_strike_for = 0.0
 	_last_steps = f.steps
@@ -318,6 +322,7 @@ func _set_look(stage: int) -> void:
 	emblem.set_look(look)
 	figure.set_look(look)
 	crowd.set_look(look)
+	masters.set_look(look)
 	env.glow_intensity = look.bloom
 	post.set_look(look)
 	_set_fog()
@@ -328,6 +333,7 @@ func _set_fog() -> void:
 	for m: ShaderMaterial in look_mats:
 		LookShader.set_fog(m, _cam_dist * look.fog_near, _cam_dist * look.fog_far)
 	figure.set_fog(_cam_dist * look.fog_near, _cam_dist * look.fog_far)
+	masters.set_fog(_cam_dist * look.fog_near, _cam_dist * look.fog_far)
 
 
 ## The hero's own weapon: the signature art of the hero (Armory.start gives it at the start).
@@ -402,6 +408,8 @@ func warm_frame() -> void:
 		add_child(_warm_node)
 	elif part - 5 == _batches.size():
 		crowd.warm(true)
+	elif part - 6 == _batches.size():
+		masters.warm(true)
 	else:
 		fx.warm(true)
 
@@ -415,6 +423,7 @@ func end_prewarm() -> void:
 		_warm_node = null
 	fx.warm(false)
 	crowd.warm(false)
+	masters.warm(false)
 	for b: ViewBatch in _batches:
 		b.begin()
 		b.end()
@@ -487,6 +496,7 @@ func update(f: Fight, real_dt: float) -> void:
 		for m: ShaderMaterial in look_mats:
 			LookShader.set_moon(m, look, f.moon)
 		figure.set_moon(f.moon)
+		masters.set_moon(f.moon)
 	_set_fog()
 	ground.position = Vector3(floorf(_cam_x / GROUND_TILE / 2.0) * GROUND_TILE * 2.0, 0.0,
 			floorf(_cam_y / GROUND_TILE / 2.0) * GROUND_TILE * 2.0)
@@ -510,7 +520,7 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_hero_marks(f, h)
 	_draw_terrain(f)
 	_draw_drops(f)
-	_draw_foes(f, h, fdt)
+	_draw_foes(f, h, fdt, real_dt)
 	_draw_attacks(f)
 	_draw_hero_side(f)
 	_draw_event(f, h)
@@ -626,17 +636,22 @@ func _draw_drops(f: Fight) -> void:
 				ring.add(d.x, 2.0, d.y, 16.0, 2.0, 16.0, 0.0, Color(c, 0.6))
 
 
-func _draw_foes(f: Fight, h: FightHero, fdt: float) -> void:
+func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
 	shown_foes = 0
 	shown_plain = 0
 	var gold: Color = Color(1.0, 0.82, 0.25)
 	var t: float = float(f.steps) * f.dt
 	crowd.begin(f, t, fdt, h.x, h.y, _cam_x, _cam_y, 1280.0, 720.0, soft, ball, PITCH)
+	masters.update(f, fdt, real_dt, t, PITCH, _hit_at, soft, ring)
 	for e: Foe in f.foes:
 		if e.dead or e.gone:
 			continue
 		shown_foes += 1
 		var kname: String = e.kind.name
+		if MasterView.draws(e) and masters.has_model(e):
+			if e.boss:
+				_draw_wind(f, e)
+			continue
 		if not e.boss and kname != "rival":
 			var stunned: bool = e.statuses != null and e.statuses.has("stun")
 			var slowed: bool = e.statuses != null and (e.statuses.has("slow") or e.statuses.has("ice"))
@@ -674,7 +689,7 @@ func _draw_foes(f: Fight, h: FightHero, fdt: float) -> void:
 		elif e.ev and kname != "rider":
 			ring.add(e.x, 2.0, e.y, e.r + 8.0, 2.0, e.r + 8.0, 0.0, Color(c, 0.8))
 	crowd.finish()
-	shown_models = crowd.drawn
+	shown_models = crowd.drawn + masters.shown_models
 	shown_culled = crowd.culled
 
 

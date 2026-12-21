@@ -67,7 +67,9 @@ func _ready() -> void:
 ## a WEBSHOW line (see _show_state);
 ## "touch" prints a WEBTOUCH line of what touch has done (see _touch_state); "scroll" prints a WEBSCROLL line of the
 ## page's height and the height it is shown in. For the look check (tests/godot/look-check.cjs), which are not a
-## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now.
+## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now,
+## "rival:<hero>" sends a rival copying hero <hero>, "masters" prints a WEBMASTER line (the masters' and rivals'
+## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took).
 ## Each prints a WEBCALL line.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
@@ -120,6 +122,17 @@ func _call(args: Array) -> void:
 			# For the look check (tests/godot/look-check.cjs): the stage's master arrives at the next step.
 			if main.fight != null:
 				main.fight.set_master_at(main.fight.time())
+		"masters":
+			var mv: MasterView = main.world.masters
+			var clip: String = "-"
+			for r: MasterView.Rig in mv._all_rigs():
+				if r.body != null:
+					clip = r.body.active
+			var bl: HeroModels = mv.bosses
+			print("WEBMASTER shown=%d clip=%s came=%d failed=%d loading=%d worst_ms=%.1f rivals_came=%d" % [
+					mv.shown_models, clip, bl.arrived_n if bl != null else 0, bl.failed_n if bl != null else 0,
+					bl.loading() if bl != null else 0, bl.arrive_worst_ms if bl != null else 0.0,
+					mv.heroes.arrived_n if mv.heroes != null else 0])
 		"scroll":
 			# Whether the page shown needs scrolling: its content's height against the scroll box's (view units).
 			print("WEBSCROLL page=%s content=%d view=%d" % [l.page, roundi(l.body.size.y), roundi(l.scroll.size.y)])
@@ -157,6 +170,13 @@ func _call(args: Array) -> void:
 								for i: int in kd.mats.size():
 									kd.mats[i].next_pass = kd.inks[i] if v > 0.0 else null
 									kd.inks[i].set_shader_parameter("push", 0.144 * v)
+			elif cmd.begins_with("rival:"):
+				# For the look check: a rival copying hero <n> beside the hero.
+				if main.fight != null:
+					var h: FightHero = main.fight.heroes[0]
+					var rv: Foe = main.fight.spawn("rival", false, NAN, false, h.x + 160.0, h.y + 40.0)
+					if rv != null:
+						rv.look = clampi(int(cmd.substr(6)), 0, 6)
 			elif cmd.begins_with("crowd:"):
 				# For the look check: <n> foes of every ordinary kind around the hero, every tenth an elite.
 				if main.fight != null:

@@ -5,9 +5,10 @@
 //   node tests/godot/look-check.cjs              build the web export first
 //   node tests/godot/look-check.cjs --no-build   use the build made last
 //   LOOK_S=20 node tests/godot/look-check.cjs    measure the crowd for 20 s (default 15)
-// Uses the probe's look commands (godot/view/web_probe.gd: look:<stage>, crowd:<n>, master). Prints INFO lines and
-// LOOK CHECK PASSED, or the reasons and LOOK CHECK FAILED. It fails on a script error in the page, not on a slow
-// frame: the frame numbers depend on this computer and are reported, not judged.
+// Uses the probe's look commands (godot/view/web_probe.gd: look:<stage>, crowd:<n>, master, masters, rival:<hero>).
+// Prints INFO lines and LOOK CHECK PASSED, or the reasons and LOOK CHECK FAILED. It fails on a script error in the
+// page or a master or rival drawn without its model, not on a slow frame: the frame numbers depend on this computer
+// and are reported, not judged.
 const fs = require('fs'), path = require('path')
 const { build, start, WEB, REPO } = require('./serve-web.cjs')
 const { launch } = require('../lib/browser.cjs')
@@ -75,6 +76,35 @@ async function main() {
     const settle = Date.now() + 6000
     while (Date.now() < settle) { await pick(); await sleep(250) }
     await shot('crowd')
+    // The master's model (masters come from the web host's bosses/ folder) and a rival, close up.
+    let master = ''
+    const masterBy = Date.now() + 30000
+    while (Date.now() < masterBy) {
+      await pick()
+      const n = log.length
+      await call('masters')
+      master = log.slice(n).find(l => /^WEBMASTER/.test(l)) || ''
+      if (/shown=[1-9]/.test(master) || /loading=0/.test(master) && /failed=[1-9]/.test(master)) break
+      await sleep(1000)
+    }
+    if (!/shown=[1-9]/.test(master)) bad.push('the master is drawn without its model: ' + (master || 'WEBMASTER none'))
+    await call('rival:2')
+    await call('lookset:zoom=0.5')
+    // Taken when no card hand is open (a crowd this size drops chests and levels the hero quickly).
+    await sleep(1500)
+    for (let i = 0; i < 40; i++) {
+      await pick(); await sleep(150)
+      const states = log.filter(l => /^WEBSTATE/.test(l))
+      if (/RUNNING/.test(states[states.length - 1] || '')) break
+    }
+    await shot('master')
+    {
+      const n = log.length
+      await call('masters')
+      master = log.slice(n).find(l => /^WEBMASTER/.test(l)) || 'WEBMASTER none'
+      console.log('INFO look-check ' + master)
+      if (!/rivals_came=[1-9]/.test(master)) bad.push('the rival is drawn without its hero model: ' + master)
+    }
     // Close up (a third of the distance), for judging the foes' models by eye.
     await call('lookset:zoom=0.33')
     await sleep(700)

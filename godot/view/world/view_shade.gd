@@ -8,6 +8,7 @@ extends RefCounted
 static var _opaque: Shader = null
 static var _clear: Shader = null
 static var _soft: Shader = null
+static var _glow: Shader = null
 
 
 ## An unlit material coloured by its vertices' (and a batch's copies') sRGB colour, shown as that colour on screen;
@@ -50,4 +51,23 @@ void fragment() {
 """
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = _soft
+	return m
+
+
+## An additive glow on a 1 x 1 plane (r3core.js r3Glow, its radial texture: the copy's colour at full in the middle,
+## 0.45 of it a third of the way out, none at the edge), times the copy's alpha.
+static func glow() -> ShaderMaterial:
+	if _glow == null:
+		_glow = Shader.new()
+		_glow.code = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
+void fragment() {
+	float d = length(UV - 0.5) * 2.0;
+	float a = d < 0.03 ? 1.0 : (d < 0.35 ? mix(1.0, 0.45, (d - 0.03) / 0.32) : mix(0.45, 0.0, (d - 0.35) / 0.65));
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * clamp(a, 0.0, 1.0);
+}
+"""
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = _glow
 	return m

@@ -100,10 +100,38 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   through about half of them as dark flecks. Here each triangle is turned to face the way its normals point, so
   the outline only shows at the edges.
 - A kind whose file is missing is drawn as the old cylinder; an unknown kind as a bandit. The rival and the masters
-  are still cylinders (part of the masters' work).
+  are drawn by the masters' view (below).
 - Not ported: the archer's procedural bow and the elite's extra gear (banner, shoulder plates) that the browser
   game adds to the baked models (`r3fBakedKit`); the shadow-casting proxies (the browser game's real shadows on
   its high setting); the graphics-quality setting (the Godot view always draws as the browser game's high).
 - Measured in the web build (headless Edge with its GPU on this PC, `tests/godot/look-check.cjs`), the crowd test
   (about 130 to 160 live foes and the master): frame average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the
   view's own update 1.4 to 1.5 ms (it was 0.6 to 0.9 ms with the cylinders).
+
+### The masters and the rival
+
+- The six masters as their rigged models (`godot/view/world/master_view.gd`, numbers in
+  `godot/data/view/master_look.json`: which model each master wears, its colour, height, clip names, the props and
+  how the weapon sits in the hand). The body, its weapon and its props are fetched from `bosses/` by a second
+  model loader, only the stage's master first; an Ascent master's body when it is called.
+- As `r3bosses.js` and `r3boss-clips.js`: the clip chosen from the master's clocks (Idle, Running when it moves,
+  Charge Windup in the last 0.6 s before a lunge, Charge during it, Special Windup over the wind-up, Special Release
+  for half a second after it, Defeat when it falls), the head and hat following the head bone, Qing's orbiting
+  swords, the bell, banner and drum props, the white hit flash, the fade after Defeat. Around it: the blob shadow,
+  the aura and back glow in the master's colour, the charge rings before a lunge, the lunge streak, the burst of
+  motes at a release, stun stars.
+- The rival: the hero's own model from the lobby's loader (or fetched), tinted dark (#a96665) and with no
+  afterimages, at the rival's height, with Dash while it dashes and Idle while it aims, and its dark wisps.
+- A master whose model is missing or lacks a clip is drawn as the old tall cylinder with its ring, and so is a
+  master while its model loads (in the web probe on this PC the stage-1 master was on screen 2.6 s into the fight,
+  measured).
+- The masters' pictures are WebP. Godot's own WebP reader would decode them all in one frame (and without
+  mipmaps), and in the web build it made the body fail to load. The loader renames their type in the file it
+  has read (`HeroModels.claim_webp`), so they are decoded by the loader's own picture step, one per frame.
+- Not ported: the robe-floor trick in the browser game's shader (it keeps a master's robe from sinking into the
+  ground on a slope; the Godot ground is flat); the shadow-casting proxy.
+- Measured in the web build (headless Edge with its GPU on this PC, `tests/godot/look-check.cjs`): all 15 master
+  files loaded with none failed; the worst single frame of the loading was 73 to 80 ms (one 5 to 9 MB model read
+  in one frame; it happens as the fight opens or when an Ascent master is called). With the master drawn and a
+  rival beside it, the crowd test (about 145 to 160 live foes) kept frame average 16.67 ms, p99 17.1 ms, 0 frames
+  over 20 ms; the view's own update 1.7 to 1.8 ms.

@@ -63,6 +63,9 @@ class Job:
 ## The folders searched on the desktop (first found wins), and the web's folder beside the page.
 var folders: PackedStringArray = PackedStringArray()
 var web_dir: String = "heroes/"
+## False: a model is kept at the size and place its file gives (the masters' bodies and props, MasterView, which
+## place them by their own numbers), and a file without clips is taken when asked for with clip "".
+var fit: bool = true
 ## Tests: loads started do not finish while true (the portrait stays).
 var hold: bool = false
 ## Set by the lobby while it is hidden (a fight runs): nothing is read or made on the main thread.
@@ -263,6 +266,7 @@ func _job_step(job: Job) -> void:
 			job.doc = GLTFDocument.new()
 			job.st = GLTFState.new()
 			job.st.set_additional_data(Pictures.LATER, job.pics)
+			claim_webp(job.bytes)
 			var ok: bool = job.doc.append_from_buffer(job.bytes, "", job.st) == OK
 			job.bytes = PackedByteArray()
 			job.textures = job.st.get_images()
@@ -274,7 +278,7 @@ func _job_step(job: Job) -> void:
 			job.model.parse_ms = (Time.get_ticks_usec() - t0) / 1000.0
 		1:
 			var parse_ms: float = job.model.parse_ms
-			job.model = build(job.doc, job.st, str(_clips.get(job.file, "")))
+			job.model = build(job.doc, job.st, str(_clips.get(job.file, "")), fit)
 			if job.model == null:
 				_fail_job(job)
 				return
@@ -282,7 +286,8 @@ func _job_step(job: Job) -> void:
 			job.model.build_ms = (Time.get_ticks_usec() - t0) / 1000.0
 			job.step = 2
 		2:
-			measure(job.model, job.st)
+			if fit:
+				measure(job.model, job.st)
 			job.model.build_ms += (Time.get_ticks_usec() - t0) / 1000.0
 			job.step = 3
 		3:
@@ -341,7 +346,8 @@ func _load(file: String) -> void:
 	var out: Array = []
 	var dirs: PackedStringArray = folders
 	var clip: String = str(_clips.get(file, ""))
-	var id: int = WorkerThreadPool.add_task(func() -> void: out.append(read_file(dirs, file, clip)))
+	var fits: bool = fit
+	var id: int = WorkerThreadPool.add_task(func() -> void: out.append(read_file(dirs, file, clip, fits)))
 	_loading = [file, id, out]
 
 
@@ -358,7 +364,7 @@ func _finish_loads() -> void:
 
 
 ## The first folder that has file: read and built (null when none has it, or it is not a model with clip).
-static func read_file(dirs: PackedStringArray, file: String, clip: String) -> Model:
+static func read_file(dirs: PackedStringArray, file: String, clip: String, fits: bool = true) -> Model:
 	for dir: String in dirs:
 		var path: String = dir.path_join(file)
 		if not FileAccess.file_exists(path):
@@ -369,10 +375,11 @@ static func read_file(dirs: PackedStringArray, file: String, clip: String) -> Mo
 			continue
 		var doc: GLTFDocument = GLTFDocument.new()
 		var st: GLTFState = GLTFState.new()
+		claim_webp(bytes)
 		if doc.append_from_buffer(bytes, "", st) != OK:
 			continue
 		var t1: int = Time.get_ticks_usec()
-		var m: Model = make(doc, st, clip)
+		var m: Model = make(doc, st, clip, fits)
 		if m != null:
 			m.parse_ms = (t1 - t0) / 1000.0
 			m.build_ms = (Time.get_ticks_usec() - t1) / 1000.0
@@ -416,24 +423,27 @@ static func page_dir() -> String:
 
 ## The scene of a read file, made ready to stand on the turntable and measured (build, then measure). Null (and
 ## nothing kept) when the file has no animation player or lacks the clip.
-static func make(doc: GLTFDocument, st: GLTFState, clip: String) -> Model:
-	var m: Model = build(doc, st, clip)
-	if m != null:
+static func make(doc: GLTFDocument, st: GLTFState, clip: String, fits: bool = true) -> Model:
+	var m: Model = build(doc, st, clip, fits)
+	if m != null and fits:
 		measure(m, st)
 	return m
 
 
 ## The scene of a read file: its clip looping, its materials the showcase's (HeroModels.lit), scaled to HEIGHT with
-## its feet on y = 0 (r3hero-clips.js r3ClipModel: by its resting box).
-static func build(doc: GLTFDocument, st: GLTFState, clip: String) -> Model:
+## its feet on y = 0 (r3hero-clips.js r3ClipModel: by its resting box). fits false: left at its own size, and
+## clip "" takes a file without clips.
+static func build(doc: GLTFDocument, st: GLTFState, clip: String, fits: bool = true) -> Model:
 	var scene: Node3D = doc.generate_scene(st) as Node3D
 	if scene == null:
 		return null
 	var player: AnimationPlayer = scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if player == null or not player.has_animation(clip):
+	var bare: bool = not fits and clip == ""
+	if not bare and (player == null or not player.has_animation(clip)):
 		scene.free()
 		return null
-	player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	if player != null and player.has_animation(clip):
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	var white: ImageTexture = _plain(Color.WHITE)
 	var flat: ImageTexture = _plain(Color(0.5, 0.5, 1.0))
 	var lo: Vector3 = Vector3.INF
@@ -451,9 +461,10 @@ static func build(doc: GLTFDocument, st: GLTFState, clip: String) -> Model:
 	if not (tall > 0.0 and is_finite(tall)):
 		scene.free()
 		return null
-	var k: float = HEIGHT / tall
-	scene.scale = Vector3(k, k, k)
-	scene.position = Vector3(0.0, -lo.y * k, 0.0)
+	if fits:
+		var k: float = HEIGHT / tall
+		scene.scale = Vector3(k, k, k)
+		scene.position = Vector3(0.0, -lo.y * k, 0.0)
 	var holder: Node3D = Node3D.new()
 	holder.name = "Hero"
 	holder.add_child(scene)
@@ -606,14 +617,36 @@ static func dress(src: BaseMaterial3D, white: Texture2D, flat: Texture2D) -> Sta
 	return m
 
 
-## Reads a model's pictures (JPEG or PNG) with their mipmaps: without them a 2048-pixel texture drawn at a third of
-## its size shimmers as the model turns. On the thread that reads the file, so it asks the renderer for nothing. A
-## read whose state holds an array under LATER (the web, Job) keeps each picture's bytes there instead, in the
-## file's order, and gives a one-pixel stand-in: the pictures are decoded afterwards, a step a frame.
+## Renames the WebP pictures of a binary glTF file (the masters' bodies) to WEBP, a type of the same length, in its
+## JSON chunk: Godot's own WebP reader would otherwise take them before Pictures sees them, decoding them at once
+## (on the web, all in one frame) and without their mipmaps.
+static func claim_webp(bytes: PackedByteArray) -> void:
+	if bytes.size() < 20 or bytes.decode_u32(0) != 0x46546C67:
+		return
+	var n: int = bytes.decode_u32(12)
+	var from: PackedByteArray = "\"image/webp\"".to_utf8_buffer()
+	var to: PackedByteArray = ("\"%s\"" % Pictures.WEBP).to_utf8_buffer()
+	var end: int = mini(20 + n, bytes.size()) - from.size()
+	var i: int = 20
+	while i <= end:
+		if bytes[i] == from[0] and bytes[i + 1] == from[1] and bytes.slice(i, i + from.size()) == from:
+			for j: int in to.size():
+				bytes[i + j] = to[j]
+			i += from.size()
+		else:
+			i += 1
+
+
+## Reads a model's pictures (JPEG, PNG or WebP) with their mipmaps: without them a 2048-pixel texture drawn at a
+## third of its size shimmers as the model turns. On the thread that reads the file, so it asks the renderer for
+## nothing. A read whose state holds an array under LATER (the web, Job) keeps each picture's bytes there instead, in
+## the file's order, and gives a one-pixel stand-in: the pictures are decoded afterwards, a step a frame.
 class Pictures:
 	extends GLTFDocumentExtension
 
 	const LATER: StringName = &"sworn_pictures_later"
+	## A WebP picture as claim_webp renames it (the length of "image/webp").
+	const WEBP: String = "image/webx"
 
 	func _parse_image_data(state: GLTFState, image_data: PackedByteArray, mime_type: String, ret_image: Image) -> Error:
 		var later: Variant = state.get_additional_data(LATER)
@@ -628,7 +661,7 @@ class Pictures:
 		ret_image.copy_from(img)
 		return OK
 
-	## A JPEG or PNG picture's pixels; null when it is neither or will not read.
+	## A JPEG, PNG or WebP picture's pixels; null when it is none of them or will not read.
 	static func decode(data: PackedByteArray, mime_type: String) -> Image:
 		var img: Image = Image.new()
 		var err: Error = ERR_SKIP
@@ -636,4 +669,6 @@ class Pictures:
 			err = img.load_jpg_from_buffer(data)
 		elif mime_type == "image/png":
 			err = img.load_png_from_buffer(data)
+		elif mime_type == "image/webp" or mime_type == WEBP:
+			err = img.load_webp_from_buffer(data)
 		return img if err == OK else null

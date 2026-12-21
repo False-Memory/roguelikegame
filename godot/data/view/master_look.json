@@ -1,0 +1,51 @@
+{
+  "about": "The stage masters and the rivals as the fight draws them (MasterView), after the browser game's r3bosses.js and r3boss-clips.js. A master is its animated model from assets/bosses (copied by the web host to bosses/ beside the page; on the desktop a folder bosses beside the program, else the repository's assets/bosses): masters names each master by its name, its model and colour (the aura, glow, streak and motes); a master not listed takes by_attack's model for its move (_ the rest) and color. models: each model's body file and its props (the numbers are assets/bosses/manifest.json's): scale and ground place the body, which is height_k x the master's radius tall (the model is about 1.85 units); hand and head name the nodes a weapon is held by and a hat sits on; a weapon prop is turned by turn (a quaternion x, y, z, w), scaled by scale and held at grip; any other prop is scaled to scale units across and placed by its role (hat, orbit, bell, banner, drum) as r3boss-clips.js places it. clips: the clip of each mode (idle, charge wind-up, lunge, special wind-up, special release), running and defeat; a model without one of them, or without its hand and head, is not used. rival: the duelist is the hero model it copies, its colours times dark, height_k x its radius tall but at least min_height, in color. die: seconds a master's and a rival's death takes. Until a model has come, or when it cannot, the figure is a plain cylinder with the effects.",
+  "folders": {"desktop": "bosses", "repository": "../assets/bosses", "web": "bosses/"},
+  "masters": {
+    "Summit Master Qing": {"model": "qing", "color": "#9be37a"},
+    "Ember Warlord Chiyan": {"model": "chiyan", "color": "#ff8a4a"},
+    "Moonveil Abbess": {"model": "abbess", "color": "#9cdcff"},
+    "Lotus Tide Mistress Wan": {"model": "wan", "color": "#ff8fc8"},
+    "Frostbell Abbot Huiyan": {"model": "huiyan", "color": "#a98bff"},
+    "Iron Banner Marshal Yan Tieshan": {"model": "tieshan", "color": "#40e8d0"}
+  },
+  "by_attack": {"quake": "chiyan", "blink": "abbess", "_": "qing"},
+  "color": "#ffd27a",
+  "height_k": 3.42,
+  "clips": {"modes": ["Idle", "Charge Windup", "Charge", "Special Windup", "Special Release"], "run": "Running", "defeat": "Defeat"},
+  "rival": {"color": "#ff7a6a", "dark": "#a96665", "height_k": 2.816, "min_height": 64},
+  "die": {"master": 1.7, "rival": 0.8, "gone": 0.45},
+  "models": {
+    "qing": {"body": "models/boss-qing.glb", "hand": "WeaponGrip", "head": "Crown", "scale": 2.07519, "ground": 0.9083,
+      "props": [
+        {"file": "models/prop-qing-jian.glb", "role": "weapon", "scale": 1.34, "count": 1, "grip": [0.326, 0.071, -0.021], "turn": [0.021091, 0.027496, 0.792974, -0.608269]},
+        {"file": "models/prop-qing-spirit-sword.glb", "role": "orbit", "scale": 0.42, "count": 7}
+      ]},
+    "chiyan": {"body": "models/boss-chiyan.glb", "hand": "WeaponGrip", "head": "Crown", "scale": 2.076435, "ground": 0.902408,
+      "props": [
+        {"file": "models/prop-chiyan-mace.glb", "role": "weapon", "scale": 1.62, "count": 1, "grip": [0.019, -0.035, 0.028], "turn": [0.048999, 0.000268, -0.005458, 0.998784]}
+      ]},
+    "abbess": {"body": "models/boss-abbess.glb", "hand": "WeaponGrip", "head": "Crown", "scale": 2.057369, "ground": 0.903794,
+      "props": [
+        {"file": "models/prop-abbess-staff.glb", "role": "weapon", "scale": 2.04, "count": 1, "grip": [-0.022, -0.155, 0.031], "turn": [0.091384, -0.007341, 0.079741, 0.992591]},
+        {"file": "models/prop-abbess-hat.glb", "role": "hat", "scale": 0.54, "count": 1},
+        {"file": "models/prop-abbess-moon-bead.glb", "role": "orbit", "scale": 0.17, "count": 8}
+      ]},
+    "wan": {"body": "models/boss-wan.glb", "hand": "WeaponGrip", "head": "Crown", "scale": 2.084383, "ground": 0.890672,
+      "props": [
+        {"file": "models/prop-wan-oar.glb", "role": "weapon", "scale": 1.79, "count": 1, "grip": [0.083, 0.033, -0.012], "turn": [0.215167, 0.16695, 0.750857, -0.601701]},
+        {"file": "models/prop-wan-hat.glb", "role": "hat", "scale": 0.53, "count": 1}
+      ]},
+    "huiyan": {"body": "models/boss-huiyan.glb", "hand": "WeaponGrip", "head": "Crown", "scale": 2.030251, "ground": 0.955994,
+      "props": [
+        {"file": "models/prop-huiyan-spade.glb", "role": "weapon", "scale": 1.94, "count": 1, "grip": [-0.137, 0.016, -0.068], "turn": [0.127111, 0.143181, -0.650463, 0.73501]},
+        {"file": "models/prop-huiyan-bell.glb", "role": "bell", "scale": 1.04, "count": 1}
+      ]},
+    "tieshan": {"body": "models/boss-tieshan.glb", "hand": "WeaponGrip", "head": "Crown", "scale": 2.079296, "ground": 0.905299,
+      "props": [
+        {"file": "models/prop-tieshan-glaive.glb", "role": "weapon", "scale": 1.93, "count": 1, "grip": [0.024, 0.037, -0.028], "turn": [0.176469, -0.225498, 0.299102, 0.910246]},
+        {"file": "models/prop-tieshan-banner.glb", "role": "banner", "scale": 1.57, "count": 1},
+        {"file": "models/prop-tieshan-drum.glb", "role": "drum", "scale": 0.69, "count": 1}
+      ]}
+  }
+}

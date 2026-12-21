@@ -23,8 +23,13 @@ uniform sampler2D orm : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float metal = 0.0;
 uniform vec3 flash = vec3(0.0);
+uniform float fade = 1.0;
 %s
 void fragment() {
+	// Fading out (a master's death): a share of the pixels left out, so the body stays opaque and sorted.
+	if (fade < 0.999 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= fade) {
+		discard;
+	}
 	vec4 a = texture(tex, UV) * tint;
 	float m = metal * texture(orm, UV).b;
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -89,6 +94,10 @@ var ghost_age: PackedFloat32Array = PackedFloat32Array()
 var ghost_mats: Array[ShaderMaterial] = []
 var ghost_t: float = 0.0
 var color: Color = Color.WHITE
+## The model's colours times this (the rival's dark copy: r3hero-clips.js opts.dark), and whether a dash leaves
+## afterimages (the hero's own figure).
+var dark: Color = Color.WHITE
+var afterimages: bool = true
 var _look: StageLook = null
 var _moon: bool = false
 
@@ -203,7 +212,12 @@ func set_model(src: HeroModels.Model) -> bool:
 				made[from] = _material(from as BaseMaterial3D)
 			mi.set_surface_override_material(s, made[from] as ShaderMaterial)
 	for m: Variant in made.values():
-		mats.append(m as ShaderMaterial)
+		var sm: ShaderMaterial = m
+		if dark != Color.WHITE:
+			var tv: Variant = sm.get_shader_parameter("tint")
+			var c: Color = tv if tv is Color else Color.WHITE
+			sm.set_shader_parameter("tint", Color(c.r * dark.r, c.g * dark.g, c.b * dark.b, c.a))
+		mats.append(sm)
 	model = copy
 	player = p
 	for n: Node in copy.find_children("*", "Skeleton3D", true, false):
@@ -236,7 +250,7 @@ static func _material(src: BaseMaterial3D) -> ShaderMaterial:
 
 ## The afterimages: copies of the model without its clips, posed by copying the hero's bones when one is left.
 func _make_ghosts() -> void:
-	if skeleton == null:
+	if skeleton == null or not afterimages:
 		return
 	var gm: ShaderMaterial = ShaderMaterial.new()
 	gm.shader = ghost_shader()
@@ -342,6 +356,16 @@ func pose(f: Fight, h: FightHero, dt: float, real: float, t: float, strike_for: 
 	_advance(pdt)
 	flash_t = maxf(0.0, flash_t - (real if over else dt))
 	_afterimages(h, dt if not over else real)
+
+
+## Poses a figure that is not the hero (the rival, r3bosses.js r3bApply): mode as r3ClipModes names it (an unknown
+## one stands Idle), the clip moved on by dt.
+func pose_mode(mode: String, dt: float) -> void:
+	if model == null:
+		return
+	model.rotation = Vector3(0.0, yaw, 0.0)
+	_play(str(MODES.get(mode, "Idle")), 0.17 if mode == "dash" and active != "Dash" else 0.0)
+	_advance(dt)
 
 
 func _play(clip: String, duration: float) -> void:
