@@ -302,6 +302,9 @@ func test_f_the_built_hero() -> void:
 	var p3a: Dictionary = p3.duplicate()
 	p3a.erase("armorFlat")
 	var w: Dictionary = _c().power
+	# The Power figure's copy of Armor's constants is the fight's own (data/fight/rules.json).
+	for k: String in ["armor_flat_k", "armor_flat_cap"]:
+		eq(AccountNum.f(w[k]), FightData.shared().rule(k), "the Power figure's " + k + " is the fight's")
 	var cut: float = minf(AccountNum.f(w["armor_flat_cap"]), flat / (flat + AccountNum.f(w["armor_flat_k"]) * AccountNum.f(w["armor_flat_hit"])))
 	p3a["max"] = AccountNum.f(p3["max"]) / (1.0 - cut)
 	eq(HeroBuild.power(p3), HeroBuild.power(p3a), "Armor counts in Power as the health it saves on a hit of " + JsNum.num_text(AccountNum.f(w["armor_flat_hit"])))

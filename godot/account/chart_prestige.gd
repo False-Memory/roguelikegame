@@ -265,6 +265,8 @@ static func spent(acc: Dictionary) -> float:
 ## in the chart's order: only when the base branch is all owned; done a whole number from 0 to max_layers; cur the
 ## known points of the branch once each, in saved order, those reachable from the gate through cur; a full layer in
 ## cur counts as one more layer done. Entries with nothing done or bought are left out.
+## Paid layers are dropped here with no Jade back. So a release that adds base points to a branch, or raises prices
+## so that max_layers falls, needs its own save upgrade step that refunds the prestige it would drop.
 static func clean(v: Variant, acc: Dictionary) -> Variant:
 	if not v is Dictionary:
 		return null

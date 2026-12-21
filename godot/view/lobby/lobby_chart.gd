@@ -495,6 +495,8 @@ static func layer_name(acc: Dictionary, bid: String) -> String:
 	if bid == "":
 		return "Base chart"
 	var br: Dictionary = _c().chart_branches[ChartPrestige.branch_index(bid)]
+	if ChartPrestige.layer(acc, bid) > ChartPrestige.max_layers(bid):
+		return "%s %s · Prestige complete" % [br.get("glyph", ""), br.get("name", "")]
 	return "%s %s · Prestige %d" % [br.get("glyph", ""), br.get("name", ""), ChartPrestige.layer(acc, bid)]
 
 
@@ -703,6 +705,8 @@ static func _prestige_list(l: Lobby, col: VBoxContainer) -> void:
 		var text: String
 		if not ChartPrestige.base_done(acc, bid):
 			text = "%s · own every point to open (%d left)" % [head, ChartPrestige.base_left(acc, bid)]
+		elif ChartPrestige.layer(acc, bid) > ChartPrestige.max_layers(bid):
+			text = "%s · Prestige complete" % head
 		else:
 			text = "%s · Prestige %d · %d / %d" % [head, ChartPrestige.layer(acc, bid),
 					(ChartPrestige.entry(acc, bid)["cur"] as Array).size(), ChartPrestige.points(bid).size()]
