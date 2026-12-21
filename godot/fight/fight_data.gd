@@ -184,6 +184,12 @@ static func roman(n: int) -> String:
 	return out
 
 
+## A stage's length in seconds: the pace's run_length when on (data/fight/rules.json pace), else run_length.
+func stage_seconds() -> float:
+	var pace: Dictionary = rules.get("pace", {})
+	return num(pace, "run_length") if num(pace, "on") > 0.0 else rule("run_length")
+
+
 func rule(key: String) -> float:
 	if not rules.has(key):
 		push_error("FightData: no rule " + key)

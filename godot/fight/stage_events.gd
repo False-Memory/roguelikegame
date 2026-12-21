@@ -43,7 +43,7 @@ static func start(f: Fight) -> void:
 			var at: Array = row["at"]
 			for a: Variant in at:
 				var af: float = a
-				f.ev_slots.append(af)
+				f.ev_slots.append(af * f.pace_stretch())
 			return
 
 

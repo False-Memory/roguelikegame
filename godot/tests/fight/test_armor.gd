@@ -36,6 +36,7 @@ func _near(f: Fight, kind: String, elite: bool = false) -> Foe:
 ## The same digest as the code before the change was measured with (the hero walks a slow circle).
 func _digest(stage_i: int, peril_n: int, secs: float, mul: float = 1.0) -> String:
 	var f: Fight = Fight.new(21, stage_i, peril_n, [["max", "=", 1000000000.0], ["dmg_mul", "=", mul], ["haste", "=", mul]])
+	f.use_js_pace()
 	f.foe_armor = false
 	var n: int = int(secs * 60.0)
 	for i: int in n:

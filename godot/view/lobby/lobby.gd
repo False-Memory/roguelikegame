@@ -937,7 +937,7 @@ func help() -> void:
 	for t: Variant in HELP_TOPICS:
 		var a: Array = t
 		parts.append("%s  %s\n%s" % [a[0], a[2], a[3]])
-	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().rule("run_length")), "How to play",
+	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().stage_seconds()), "How to play",
 			"\n\n".join(parts), [["Close", null, "primary"]])
 
 
@@ -1400,7 +1400,7 @@ func _court() -> void:
 	LobbySaves.court(self, trial_left)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
-	var note: String = "Survive 3:00, then defeat the master."
+	var note: String = "Survive %s, then defeat the master." % FightHud.clock_text(FightData.shared().stage_seconds())
 	var off: bool = false
 	if not is_hero_open(hero):
 		go_text = str(act_info.get("label", "Locked"))

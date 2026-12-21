@@ -1,7 +1,8 @@
 extends PortTest
 ## The endless stages (data/fight/endless.json) keep the six stages' fights exactly as they were: fight digests of
 ## stages 1 to 6 taken with the code before stages became endless (origin/port ec41db4, with this file's _digest)
-## must come out the same, foe Armor on, the master's arrival and fight included.
+## must come out the same, foe Armor on, the master's arrival and fight included, at the JavaScript game's pace
+## (Fight.use_js_pace: the 3:00 stage; the 5-minute pace is test_stage_pace's).
 
 ## [stage index, Tribulation, seconds, digest], measured on origin/port ec41db4.
 const BEFORE: Array = [
@@ -19,6 +20,8 @@ const BEFORE: Array = [
 ## the heroes, the damage, kills, spawns, Jade, every foe's place, health, speed, damage, Armor and id, the master.
 static func _digest(stage_i: int, peril_n: int, secs: float) -> String:
 	var f: Fight = Fight.new(77, stage_i, peril_n, [["max", "=", 1000000000.0], ["dmg_mul", "=", 3.0], ["haste", "=", 2.0]])
+	# The JavaScript game's 3:00 pace (data/fight/rules.json pace is the 5-minute stage).
+	f.use_js_pace()
 	var n: int = int(secs * 60.0)
 	for i: int in n:
 		var a: float = float(f.steps) / 240.0

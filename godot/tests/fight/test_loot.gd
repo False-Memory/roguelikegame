@@ -490,6 +490,7 @@ func test_drop_odds() -> void:
 
 func _play(seed32: int, secs: float) -> Dictionary:
 	var f: Fight = Fight.new(seed32, 0, 0, [["max", "=", 1000000000.0]])
+	f.use_js_pace()
 	var h: FightHero = f.heroes[0]
 	var most: int = 0
 	var levels: int = 0

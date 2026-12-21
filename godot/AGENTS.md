@@ -162,6 +162,10 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   (`SaveClean`, `AccountProgress.stage_unlocked`); per-look lists (`ascent.best`, Vows bests, rank gifts) stay six
   long. The Ascent is its own mode (`AscentMode`, `Fight.ascent_mode(from)`): floors only, checkpoints every
   `ascent.checkpoint_every` floors from `ascent.best[look]`, each look opened by its Renown rank.
+- A stage lasts 5 minutes (`data/fight/rules.json` `pace`): the master at `Fight.run_length()`, the director's
+  schedule, the event timeline and Burning Incense stretched by `Fight.pace_stretch()`, foe health growing until then
+  and fixed at spawn, hits growing at the moment they land (`Fight.hurt_time`). A test that compares a fight with the
+  JavaScript game (3:00, digests, timings ported from it) calls `f.use_js_pace()` right after `Fight.new`.
 
 ## Godot 4.8 facts found the hard way
 - Godot exits with code 0 after a script error, parse error or failed load. Only the output tells. The runner scans it.

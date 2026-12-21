@@ -101,16 +101,29 @@ var terrain: Terrain
 var vows: FightVows = null
 var asc: FightAscent = null
 var master_fell: bool = false
+## Damage to heroes is multiplied by this as well, at the moment of the hit: on a paced stage 1 + pace dmg_per_min x
+## the run's minutes (step), in the Ascent mode FightAscent.time_hurt (the longer a run and a floor last, the more a
+## hit hurts); 1 with use_js_pace. A foe's health is fixed when it spawns and never grows.
+var hurt_time: float = 1.0
 ## Whether foes' Armor cuts the heroes' hits (data/fight/rules.json foe_armor_on). The JavaScript game has no foe
 ## Armor, so the tests that compare a fight with it switch this off before the first step; deal() reads it at every
 ## hit, so the opening bandits made in _init follow it too.
 var foe_armor: bool = true
+## The stage's own length (data/fight/rules.json pace): the master at pace run_length and the director's schedule
+## stretched to it, getting hit growing with the minutes (hurt_time). use_js_pace() switches it off for the tests that
+## compare a fight with the JavaScript game (3:00, no growth of the hits), before the first step.
+var paced: bool = false
 
 var _hz: float = 60.0
 var _alive: int = 0
 var _spawn_in: float = 0.0
 var _next_elite: float = 0.0
 var _master_at: float = 0.0
+# The stage's length (rules run_length, or pace run_length when paced), the director's stretch (that over rules
+# run_length; exactly 1 when not paced, so the JavaScript game's numbers are untouched) and the hits' growth a minute.
+var _run_len: float = 0.0
+var _stretch: float = 1.0
+var _pace_dmg: float = 0.0
 var _diff_dmg: float = 1.0
 # The Blood Moon's spawn rate and foe pace (data/fight/events.json).
 var _moon_spawn: float = 1.0
@@ -184,8 +197,13 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	# Levels a hero starts with (start_level, from outside the fight), each queuing its choice.
 	for i: int in int(h.stats.get_stat("start_level")):
 		Loot.level_up(self, h)
-	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
-	_master_at = data.rule("run_length")
+	var pace: Dictionary = data.rules.get("pace", {})
+	paced = FightData.num(pace, "on") > 0.0
+	_run_len = FightData.num(pace, "run_length") if paced else data.rule("run_length")
+	_stretch = _run_len / data.rule("run_length") if paced else 1.0
+	_pace_dmg = FightData.num(pace, "dmg_per_min") if paced else 0.0
+	_next_elite = data.rule("elite_first") * _stretch / world.get_stat("elite_rate")
+	_master_at = _run_len
 	_diff_dmg = stage.dmg * _power(data.rule("peril_dmg"), peril)
 	var moon_rules: Dictionary = data.events["moon"]
 	_moon_spawn = FightData.num(moon_rules, "spawn")
@@ -262,6 +280,30 @@ func ascent_act(what: String) -> bool:
 ## Moves the master's arrival (Burning Incense; the Ascent: never).
 func set_master_at(t: float) -> void:
 	_master_at = t
+
+
+## The JavaScript game's pace for the tests that compare with it: the master at 3:00, the schedule unstretched, no
+## growth of the hits. Called before the first step and before set_vows (it sets the master's time back).
+func use_js_pace() -> void:
+	paced = false
+	_run_len = data.rule("run_length")
+	_stretch = 1.0
+	_pace_dmg = 0.0
+	hurt_time = 1.0
+	_master_at = _run_len
+	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
+	StageEvents.start(self)
+
+
+## The stage's length in seconds (when the master is due unless a vow or the Ascent moves it).
+func run_length() -> float:
+	return _run_len
+
+
+## The director's stretch: the stage's length over the JavaScript game's 3:00 (1 when not paced). The event timeline
+## and Burning Incense are timed by it too.
+func pace_stretch() -> float:
+	return _stretch
 
 
 ## The field cleared for the Ascent (ascClearField): every foe leaves, the foes' attacks and storms end, and the
@@ -467,6 +509,9 @@ func step() -> void:
 	events.clear()
 	steps += 1
 	var t: float = time()
+	# Getting hit grows more lethal with the minutes of a paced stage (the Ascent mode sets its own in asc.tick).
+	if paced and (asc == null or not asc.mode):
+		hurt_time = 1.0 + _pace_dmg * t / 60.0
 	_sample_dps(t)
 	_direct(t)
 	StageEvents.tick(self, t)
@@ -593,6 +638,8 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 		return
 	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
+	if hurt_time != 1.0:
+		raw *= hurt_time
 	# Armor (armor_flat, from the chart's prestige layers) after damage reduction; 0 for every hero by default.
 	var flat: float = h.stats.get_stat("armor_flat")
 	if flat > 0.0 and not ignore:
@@ -712,7 +759,9 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 			d += rng.next() * spread
 		x = heroes[0].x + ux * d
 		y = heroes[0].y + uy * d
-	var g: float = minf(t, data.rule("run_length"))
+	# Health grows until the stage's length and is fixed now; speed follows the stretched schedule to the same top.
+	var g: float = minf(t, _run_len)
+	var gs: float = minf(t / _stretch, data.rule("run_length"))
 	var hp: float
 	if k.boss:
 		hp = _master_hp(k)
@@ -729,7 +778,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	e.r = k.r * (data.rule("elite_r") if elite else 1.0)
 	e.hp = maxf(1.0, JsNum.math_ceil(hp))
 	e.max_hp = e.hp
-	e.speed = ((k.speed + g * k.growth) * (data.rule("elite_speed") if elite else 1.0) * stage.speed
+	e.speed = ((k.speed + gs * k.growth) * (data.rule("elite_speed") if elite else 1.0) * stage.speed
 		* (1.0 if k.boss else world.get_stat("foe_speed")))
 	# foe_dmg and master_dmg are applied at the touch, so a change mid-fight reaches every foe.
 	e.dmg = k.dmg if k.boss else k.dmg * (data.rule("elite_dmg") if elite else 1.0) * _ramp(t)
@@ -768,17 +817,17 @@ func make_room(n: int) -> void:
 ## Touch damage is halved at 0:00 and grows to full at 1:30, so the opening is gentle.
 func _ramp(t: float) -> float:
 	var from: float = data.rule("ramp_from")
-	return from + (1.0 - from) * minf(1.0, t / data.rule("ramp_secs"))
+	return from + (1.0 - from) * minf(1.0, t / (data.rule("ramp_secs") * _stretch))
 
 
 func _pick_kind(t: float) -> String:
 	var roll: float = rng.next()
 	var m: PackedFloat64Array = stage.mix
-	if t > data.rule("guard_after") and roll < m[0]:
+	if t > data.rule("guard_after") * _stretch and roll < m[0]:
 		return "guard"
-	if t > stage.archer_after and roll < m[0] + m[1]:
+	if t > stage.archer_after * _stretch and roll < m[0] + m[1]:
 		return "archer"
-	if t > data.rule("scout_after") and roll > 1.0 - m[2]:
+	if t > data.rule("scout_after") * _stretch and roll > 1.0 - m[2]:
 		return "scout"
 	return "bandit"
 
@@ -798,18 +847,18 @@ func _direct(t: float) -> void:
 	# An elite never arrives while an event is announced, so the two announcements do not collide.
 	if master == null and t >= _next_elite and not StageEvents.warning(self):
 		_next_elite += (maxf(data.rule("elite_every_min"), data.rule("elite_every") - peril * data.rule("elite_every_peril"))
-			/ world.get_stat("elite_rate"))
-		spawn("guard" if t > data.rule("elite_guard_after") else "bandit", true)
+			* _stretch / world.get_stat("elite_rate"))
+		spawn("guard" if t > data.rule("elite_guard_after") * _stretch else "bandit", true)
 	Storms.direct(self, t)
 	_spawn_in -= dt
 	if _spawn_in <= 0.0:
-		_spawn_in = (maxf(data.rule("spawn_every_min"), data.rule("spawn_every") - t * data.rule("spawn_every_drop"))
+		_spawn_in = (maxf(data.rule("spawn_every_min"), data.rule("spawn_every") - t / _stretch * data.rule("spawn_every_drop"))
 			/ (1.0 + peril * data.rule("spawn_peril")) / (_moon_spawn if moon else 1.0)
 			/ world.get_stat("spawn_rate"))
 		if _alive < int(data.rule("spawn_cap")):
 			spawn()
-			var from: float = data.rule("double_from")
-			var full: float = data.rule("double_full")
+			var from: float = data.rule("double_from") * _stretch
+			var full: float = data.rule("double_full") * _stretch
 			if master == null and t > from and (t >= full or rng.next() < (t - from) / (full - from)):
 				spawn()
 
