@@ -8,26 +8,37 @@ extends RefCounted
 ## on the page, and a branch chip to centre on that branch. A point is drawn in its branch's colour once opened and in
 ## a greyed, darker shade of it before; a point that can be bought now has a ring of its colour pulsing out of it
 ## (style.css .tn-pulse, hallPulse), and a second click (or tap) on it soon after the first buys it.
+## Minor points are plain circles, major points carry their branch's character, keystones are larger, with the
+## character in a double ring; the origin is drawn as before.
+## The chart's prestige layers (ChartPrestige, the owner, 21 December 2026): a selector above the side panel shows
+## the base chart or a branch's layer under way, each its own small tree, drawn, picked and bought the same way;
+## the side panel lists every branch's layers (or what opens them), and the total bonuses count every layer.
 
-const SIZE: float = 560.0
+## The room around the points, in pixels at zoom 1.
 const PAD: float = 40.0
-## The chart's window: as wide as the chart (SIZE and PAD each side) and VIEW_H tall, so that the page fits a
-## 1280x720 window without scrolling; the whole chart shows at FIT zoom (the window's height over the chart's).
+## The chart's window: VIEW_W wide and VIEW_H tall, so that the page fits a 1280x720 window without scrolling. The
+## base chart is drawn one pixel a chart unit at zoom 1 and shows whole at fit_k (the window over the chart); a
+## prestige layer, a small tree, is drawn larger, so that it fills the window at zoom 1.
+const VIEW_W: float = 640.0
 const VIEW_H: float = 540.0
 const KINDS: Dictionary = {"root": "Origin", "minor": "Minor point", "major": "Major point", "keystone": "Keystone"}
 ## hallZoom's limits and step, hallFocusBranch's zoom, the arrow keys' pan in pixels, and the drag's threshold.
-const K_MIN: float = 0.8
-const K_MAX: float = 6.0
+const K_MIN: float = 0.2
+const K_MAX: float = 3.0
 const STEP: float = 1.35
-const FOCUS_K: float = 1.9
+const FOCUS_K: float = 1.0
 const KEY_PAN: float = 60.0
 const DRAG: float = 7.0
 ## A second click on the same point within this many milliseconds buys it (a double click, or a double tap).
 const DOUBLE_MS: int = 500
-## The points' sizes in chart pixels at zoom 1 and their glyphs' type size: minor, major, and the origin and keystones.
-const SIDE_MINOR: float = 20.0
-const SIDE_MAJOR: float = 26.0
-const SIDE_BIG: float = 36.0
+## The points' sizes in chart pixels at zoom 1: minor, major, the origin, and keystones (with a second ring
+## RING_GAP outside them).
+const SIDE_MINOR: float = 22.0
+const SIDE_MAJOR: float = 32.0
+const SIDE_BIG: float = 40.0
+const SIDE_KEY: float = 44.0
+const RING_GAP: float = 6.0
+const LINE_W: float = 3.0
 ## A point not yet opened (and its links): its branch's colour with this much of its saturation and brightness.
 const DIM_SAT: float = 0.35
 const DIM_VAL: float = 0.55
@@ -165,15 +176,21 @@ class Stage:
 		LobbyChart.pan(lobby, m1 - m0)
 
 
-## The links between the points, drawn under the buttons.
+## The links between the points, drawn under the buttons, and the keystones' outer rings.
 class Lines:
 	extends Control
 	var segs: PackedVector2Array = PackedVector2Array()
 	var colors: PackedColorArray = PackedColorArray()
+	## Each outer ring's centre and radius (x, y, r) and colour.
+	var rings: PackedVector3Array = PackedVector3Array()
+	var ring_colors: PackedColorArray = PackedColorArray()
 
 	func _draw() -> void:
 		for k: int in colors.size():
-			draw_line(segs[k * 2], segs[k * 2 + 1], colors[k], 2.0)
+			draw_line(segs[k * 2], segs[k * 2 + 1], colors[k], LobbyChart.LINE_W, true)
+		for i: int in rings.size():
+			var r: Vector3 = rings[i]
+			draw_arc(Vector2(r.x, r.y), r.z, 0.0, TAU, 48, ring_colors[i], 2.5, true)
 
 
 ## The rings pulsing out of the points that can be bought now, drawn each frame while the chart is shown.
@@ -211,8 +228,9 @@ static func ease_out(t: float) -> float:
 
 
 ## A point's boxes (normal, hover, pressed, hover_pressed, disabled) in colour c: filled with it once opened (with a
-## light edge), edged with its greyed shade before; hovered or chosen, edged brighter.
-static func _node_boxes(c: Color, owned: bool) -> Array:
+## light edge), edged with its greyed shade before; hovered or chosen, edged brighter. Every point but the origin is
+## round (side across); a minor point not yet opened is an empty circle.
+static func _node_boxes(c: Color, owned: bool, kind: String, side: float) -> Array:
 	var out: Array = []
 	for k: int in NODE_STATES.size():
 		var bx: StyleBoxFlat = (GameTheme.box("node_on" if NODE_STATES[k].contains("pressed") else "node") as StyleBoxFlat).duplicate() as StyleBoxFlat
@@ -221,11 +239,30 @@ static func _node_boxes(c: Color, owned: bool) -> Array:
 			bx.bg_color = c
 			bx.border_color = OWNED_EDGE if not lit else Color.WHITE
 		else:
-			bx.bg_color = dim(c).darkened(0.55)
+			bx.bg_color = dim(c).darkened(0.8 if kind == "minor" else 0.55)
 			bx.border_color = dim(c) if not lit else c
 		bx.set_border_width_all(3 if NODE_STATES[k].contains("pressed") else 2)
+		if kind != "root":
+			bx.set_corner_radius_all(ceili(side / 2.0))
 		out.append(bx)
 	return out
+
+
+## A point's size across at zoom 1.
+static func side_of(kind: String) -> float:
+	match kind:
+		"root":
+			return SIDE_BIG
+		"keystone":
+			return SIDE_KEY
+		"major":
+			return SIDE_MAJOR
+	return SIDE_MINOR
+
+
+## The words on a point: none on a minor point, its branch's character on the rest.
+static func glyph_of(kind: String, br: Dictionary) -> String:
+	return "" if kind == "minor" else str(br.get("glyph", "·"))
 
 
 ## A branch colour greyed and darkened: a point or link not yet opened.
@@ -240,8 +277,47 @@ static func buyable(acc: Dictionary, id: String, own: Dictionary = {}) -> bool:
 			and AccountNum.f(acc.get("jade", 0.0)) >= AccountContent.num(MeridianChart.node(id), "cost")
 
 
+## Whether point pid of branch bid's layer under way can be bought now: open, and the Jade is there.
+static func prestige_buyable(acc: Dictionary, bid: String, pid: String) -> bool:
+	return ChartPrestige.state(acc, bid, pid) == "open" \
+			and AccountNum.f(acc.get("jade", 0.0)) >= ChartPrestige.cost(bid, ChartPrestige.layer(acc, bid), pid)
+
+
+## Whether any point of any branch's layer under way can be bought now (the page's badge).
+static func any_prestige_buyable(acc: Dictionary) -> bool:
+	for bid: String in ChartPrestige.ids():
+		if not ChartPrestige.base_done(acc, bid):
+			continue
+		for p: Variant in ChartPrestige.points(bid):
+			if prestige_buyable(acc, bid, str((p as Dictionary)["id"])):
+				return true
+	return false
+
+
+## Whether point id of the chart shown can be bought now.
+static func _can_buy(l: Lobby, id: String) -> bool:
+	if l.chart_layer == "":
+		return buyable(l.account, id)
+	return prestige_buyable(l.account, l.chart_layer, id)
+
+
 static func _c() -> AccountContent:
 	return AccountContent.shared()
+
+
+## The points of the chart shown: the base chart, or the layer under way of branch l.chart_layer (ChartPrestige
+## layer_nodes); the base chart when l is null.
+static func _nodes(l: Lobby) -> Dictionary:
+	if l == null or l.chart_layer == "" or ChartPrestige.branch(l.chart_layer).is_empty():
+		return _c().chart_nodes
+	return ChartPrestige.layer_nodes(l.chart_layer, ChartPrestige.layer(l.account, l.chart_layer))
+
+
+## A point's state on the chart shown: "owned", "open" or "locked".
+static func _state(l: Lobby, id: String, own: Dictionary) -> String:
+	if l.chart_layer == "":
+		return MeridianChart.state_in(own, id)
+	return ChartPrestige.state(l.account, l.chart_layer, id)
 
 
 static func _branch(n: Dictionary) -> Dictionary:
@@ -251,21 +327,32 @@ static func _branch(n: Dictionary) -> Dictionary:
 	return {"name": "Origin", "glyph": "元", "color": "#deb978"}
 
 
-## The chart's frame in tree units: the points' bounding box.
-static func _box() -> Rect2:
+## The chart's frame in tree units: the points' bounding box (the base chart's when l is null).
+static func _box(l: Lobby = null) -> Rect2:
+	var nodes: Dictionary = _nodes(l)
 	var lo: Vector2 = Vector2(INF, INF)
 	var hi: Vector2 = Vector2(-INF, -INF)
-	for id: Variant in _c().chart_nodes:
-		var n: Dictionary = _c().chart_nodes[id]
+	for id: Variant in nodes:
+		var n: Dictionary = nodes[id]
 		var p: Vector2 = Vector2(AccountContent.num(n, "x"), AccountContent.num(n, "y"))
 		lo = lo.min(p)
 		hi = hi.max(p)
 	return Rect2(lo, hi - lo)
 
 
+## Pixels a tree unit at zoom 1: 1 for the base chart; more for a small tree, so that it fills the window.
+static func _scale(box: Rect2) -> float:
+	return maxf(1.0, (VIEW_H - PAD * 2.0) / maxf(1.0, maxf(box.size.x, box.size.y)))
+
+
 static func _at(n: Dictionary, box: Rect2) -> Vector2:
-	var k: float = SIZE / maxf(box.size.x, box.size.y)
+	var k: float = _scale(box)
 	return Vector2(PAD + (AccountContent.num(n, "x") - box.position.x) * k, PAD + (AccountContent.num(n, "y") - box.position.y) * k)
+
+
+## The drawn chart's size in pixels at zoom 1.
+static func _stage_size(box: Rect2) -> Vector2:
+	return box.size * _scale(box) + Vector2(PAD, PAD) * 2.0
 
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
@@ -274,6 +361,8 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
+	if l.chart_layer != "" and ChartPrestige.branch(l.chart_layer).is_empty():
+		l.chart_layer = ""
 	var cols: HBoxContainer = l.row(body, 14)
 	var left: VBoxContainer = VBoxContainer.new()
 	cols.add_child(left)
@@ -298,20 +387,21 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 ## The view's centre in chart pixels (as hallTreeView: x, y) and zoom (z); z 0 means not set yet: the whole chart.
 static func _view(l: Lobby) -> Vector3:
 	if l.chart_view.z <= 0.0:
-		var c: Vector2 = _centre()
-		l.chart_view = Vector3(c.x, c.y, fit_k())
+		var c: Vector2 = _centre(l)
+		l.chart_view = Vector3(c.x, c.y, fit_k(l))
 	return l.chart_view
 
 
 ## The chart's window size.
 static func view_size() -> Vector2:
-	return Vector2(SIZE + PAD * 2.0, VIEW_H)
+	return Vector2(VIEW_W, VIEW_H)
 
 
-## The zoom that shows the whole chart in its window (1 when the window is as tall as the chart).
-static func fit_k() -> float:
+## The zoom that shows the whole chart shown in its window (at most 1).
+static func fit_k(l: Lobby = null) -> float:
 	var v: Vector2 = view_size()
-	return minf(1.0, minf(v.x, v.y) / (SIZE + PAD * 2.0))
+	var s: Vector2 = _stage_size(_box(l))
+	return minf(1.0, minf(v.x / s.x, v.y / s.y))
 
 
 ## The window's middle, where the view's centre is drawn.
@@ -320,17 +410,13 @@ static func _middle() -> Vector2:
 
 
 ## The chart's centre in chart pixels, which zoom 1 shows in the middle of the window.
-static func _centre() -> Vector2:
-	var box: Rect2 = _box()
-	var k: float = SIZE / maxf(box.size.x, box.size.y)
-	return Vector2(PAD, PAD) + box.size * k / 2.0
+static func _centre(l: Lobby = null) -> Vector2:
+	return _stage_size(_box(l)) / 2.0
 
 
 ## hallTreeClamp: the centre stays on the chart.
-static func _clamp(v: Vector3) -> Vector3:
-	var box: Rect2 = _box()
-	var k: float = SIZE / maxf(box.size.x, box.size.y)
-	var hi: Vector2 = Vector2(PAD, PAD) + box.size * k
+static func _clamp(l: Lobby, v: Vector3) -> Vector3:
+	var hi: Vector2 = _stage_size(_box(l)) - Vector2(PAD, PAD)
 	return Vector3(clampf(v.x, PAD, hi.x), clampf(v.y, PAD, hi.y), v.z)
 
 
@@ -351,20 +437,20 @@ static func zoom(l: Lobby, f: float) -> void:
 ## hallZoom: zooms by f keeping the chart point under s (a place on the window) where it is.
 static func zoom_at(l: Lobby, f: float, s: Vector2) -> void:
 	var v: Vector3 = _view(l)
-	var k: float = clampf(v.z * f, minf(K_MIN, fit_k()), K_MAX)
+	var k: float = clampf(v.z * f, minf(K_MIN, fit_k(l)), K_MAX)
 	if k == v.z:
 		return
 	var c: Vector2 = _middle()
 	var p: Vector2 = Vector2(v.x, v.y) + (s - c) / v.z
 	var to: Vector2 = p - (s - c) / k
-	l.chart_view = _clamp(Vector3(to.x, to.y, k))
+	l.chart_view = _clamp(l, Vector3(to.x, to.y, k))
 	_apply(l)
 
 
 ## hallPan: moves the chart by d window pixels.
 static func pan(l: Lobby, d: Vector2) -> void:
 	var v: Vector3 = _view(l)
-	l.chart_view = _clamp(Vector3(v.x - d.x / v.z, v.y - d.y / v.z, v.z))
+	l.chart_view = _clamp(l, Vector3(v.x - d.x / v.z, v.y - d.y / v.z, v.z))
 	_apply(l)
 
 
@@ -374,8 +460,14 @@ static func fit(l: Lobby) -> void:
 	_apply(l)
 
 
-## hallFocusBranch: centres the chart on branch b and zooms in on it.
+## hallFocusBranch: centres the base chart on branch b and zooms in on it (from a prestige layer, the base chart
+## comes back first).
 static func focus(l: Lobby, b: int) -> void:
+	if l.chart_layer != "":
+		l.chart_layer = ""
+		l.node_id = ""
+		l.chart_view = Vector3.ZERO
+		l.refresh()
 	var box: Rect2 = _box()
 	var sum: Vector2 = Vector2.ZERO
 	var count: int = 0
@@ -387,8 +479,40 @@ static func focus(l: Lobby, b: int) -> void:
 	if count == 0:
 		return
 	var at: Vector2 = sum / float(count)
-	l.chart_view = Vector3(at.x, at.y, FOCUS_K)
+	l.chart_view = _clamp(l, Vector3(at.x, at.y, FOCUS_K))
 	_apply(l)
+
+
+## The layers the selector steps through: the base chart (""), then every branch that has layers.
+static func layers() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray([""])
+	out.append_array(ChartPrestige.ids())
+	return out
+
+
+## The selector's words for layer bid ("" the base chart).
+static func layer_name(acc: Dictionary, bid: String) -> String:
+	if bid == "":
+		return "Base chart"
+	var br: Dictionary = _c().chart_branches[ChartPrestige.branch_index(bid)]
+	return "%s %s · Prestige %d" % [br.get("glyph", ""), br.get("name", ""), ChartPrestige.layer(acc, bid)]
+
+
+## The selector's arrows: the layer d steps on (wrapping round), drawn whole.
+static func step_layer(l: Lobby, d: int) -> void:
+	var list: PackedStringArray = layers()
+	var at: int = maxi(0, list.find(l.chart_layer))
+	show_layer(l, list[posmod(at + d, list.size())])
+
+
+## Shows layer bid ("" the base chart) whole, with no point chosen.
+static func show_layer(l: Lobby, bid: String) -> void:
+	l.chart_layer = bid
+	l.node_id = ""
+	l.chart_tap_id = ""
+	l.chart_tap_ms = -1
+	l.chart_view = Vector3.ZERO
+	l.refresh()
 
 
 ## The page's keys (hallKey on the chart): the arrows pan, + and = zoom in, − zooms out. True when used.
@@ -413,14 +537,15 @@ static func key(l: Lobby, code: Key) -> bool:
 
 static func _graph(l: Lobby, parent: Control) -> void:
 	var acc: Dictionary = l.account
-	var box: Rect2 = _box()
+	var nodes: Dictionary = _nodes(l)
+	var box: Rect2 = _box(l)
 	var win: Stage = Stage.new()
 	win.lobby = l
 	win.clip_contents = true
 	win.custom_minimum_size = view_size()
 	parent.add_child(win)
 	var stage: Control = Control.new()
-	stage.size = Vector2(SIZE + PAD * 2.0, SIZE + PAD * 2.0)
+	stage.size = _stage_size(box)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	win.add_child(stage)
 	win.view = stage
@@ -437,32 +562,32 @@ static func _graph(l: Lobby, parent: Control) -> void:
 	# The owned set is built once for the whole chart (each point's state and whether it can be bought read it).
 	var own: Dictionary = MeridianChart.owned_set(acc)
 	var states: Dictionary = {}
-	for id: Variant in _c().chart_nodes:
-		states[id] = MeridianChart.state_in(own, str(id))
-	# The points' boxes, one set per colour and state, shared by the points that have them.
+	for id: Variant in nodes:
+		states[id] = _state(l, str(id), own)
+	# The points' boxes, one set per colour, state, kind and size, shared by the points that have them.
 	var boxes: Dictionary = {}
-	for id: Variant in _c().chart_nodes:
-		var n: Dictionary = _c().chart_nodes[id]
+	for id: Variant in nodes:
+		var n: Dictionary = nodes[id]
 		var a: Vector2 = _at(n, box)
 		for o: Variant in n.get("links", []):
-			if str(o) < str(id) and _c().chart_nodes.has(o):
+			if str(o) < str(id) and nodes.has(o):
 				var on: bool = states[id] == "owned" and states[o] == "owned"
 				# A link within a branch in its colour; one from the origin or across two branches in the far one's.
-				var m: Dictionary = _c().chart_nodes[o]
+				var m: Dictionary = nodes[o]
 				var c: Color = branch_color(n if str(n.get("kind", "")) != "root" else m)
 				lines.segs.append(a)
 				lines.segs.append(_at(m, box))
 				lines.colors.append(c if on else dim(c))
-	for id: Variant in _c().chart_nodes:
-		var n: Dictionary = _c().chart_nodes[id]
+	for id: Variant in nodes:
+		var n: Dictionary = nodes[id]
 		var sid: String = str(id)
 		var st: String = states[id]
 		var br: Dictionary = _branch(n)
 		var kind: String = str(n.get("kind", ""))
-		var side: float = SIDE_BIG if kind in ["root", "keystone"] else SIDE_MAJOR if kind == "major" else SIDE_MINOR
-		var b: Button = l.button(stage, str(br.get("glyph", "·")), _pick.bind(l, win, sid))
+		var side: float = side_of(kind)
+		var b: Button = l.button(stage, glyph_of(kind, br), _pick.bind(l, win, sid))
 		b.theme_type_variation = "ChartNode"
-		b.add_theme_font_size_override("font_size", roundi(side * 0.5))
+		b.add_theme_font_size_override("font_size", roundi(side * (0.5 if kind != "keystone" else 0.55)))
 		b.custom_minimum_size = Vector2(side, side)
 		b.size = Vector2(side, side)
 		b.position = _at(n, box) - Vector2(side, side) / 2.0
@@ -471,9 +596,9 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		b.set_pressed_no_signal(l.node_id == sid)
 		b.set_meta("chart_id", sid)
 		var c: Color = branch_color(n)
-		var key: String = "%s %s" % [c.to_html(), st == "owned"]
+		var key: String = "%s %s %s" % [c.to_html(), st == "owned", kind]
 		if not boxes.has(key):
-			boxes[key] = _node_boxes(c, st == "owned")
+			boxes[key] = _node_boxes(c, st == "owned", kind, side)
 		var look: Array = boxes[key]
 		for k: int in NODE_STATES.size():
 			b.add_theme_stylebox_override(NODE_STATES[k], look[k] as StyleBox)
@@ -485,8 +610,14 @@ static func _graph(l: Lobby, parent: Control) -> void:
 			# style.css .tree-node.locked: opacity .7.
 			if st == "locked":
 				b.modulate = Color(1.0, 1.0, 1.0, 0.7)
-		if buyable(acc, sid, own):
-			pulse.rings.append(Vector3(b.position.x + side / 2.0, b.position.y + side / 2.0, side / 2.0 + PULSE_GAP))
+		var mid: Vector2 = b.position + Vector2(side, side) / 2.0
+		if kind == "keystone":
+			# The keystone's second ring.
+			lines.rings.append(Vector3(mid.x, mid.y, side / 2.0 + RING_GAP))
+			lines.ring_colors.append(c if st == "owned" else Color(dim(c), 0.7 if st == "locked" else 1.0))
+		var can: bool = buyable(acc, sid, own) if l.chart_layer == "" else prestige_buyable(acc, l.chart_layer, sid)
+		if can:
+			pulse.rings.append(Vector3(mid.x, mid.y, side / 2.0 + PULSE_GAP + (RING_GAP if kind == "keystone" else 0.0)))
 			pulse.colors.append(c)
 	_apply(l)
 
@@ -499,8 +630,18 @@ static func branch_color(n: Dictionary) -> Color:
 static func _side(l: Lobby, col: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
 	var spent: float = MeridianChart.spent(acc)
+	# The layer selector: the base chart, then each branch's prestige layer under way.
+	var sel: HBoxContainer = l.row(col, 8)
+	l.button(sel, "◀", func() -> void: step_layer(l, -1)).tooltip_text = "The layer before"
+	var title: Label = l.label(sel, layer_name(acc, l.chart_layer), 17, Lobby.GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.button(sel, "▶", func() -> void: step_layer(l, 1)).tooltip_text = "The next layer"
 	l.label(col, "Jade available ◆ %s   ·   Invested ◆ %s" % [LobbyText.num(AccountNum.f(acc.get("jade", 0.0))), LobbyText.num(spent)], 16)
-	var n: Dictionary = MeridianChart.node(l.node_id) if l.node_id != "" else {}
+	if l.chart_layer != "":
+		_layer_head(l, col, l.chart_layer)
+	var nodes: Dictionary = _nodes(l)
+	var n: Dictionary = nodes.get(l.node_id, {}) if l.node_id != "" else {}
 	if n.is_empty():
 		l.para(col, "Select a point on the chart. Points linked to an opened point can be bought with Jade; every bonus applies to all wanderers.", 14, Lobby.DIM)
 		l.para(col, "Opened points shine in their branch's colour; the rest are greyed. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it. Drag the chart to pan it; scroll or pinch to zoom.", 13, Lobby.DIM)
@@ -514,22 +655,74 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 		var chip: Button = l.button(chips, "%s %s" % [br.get("glyph", ""), br.get("name", "")], focus.bind(l, b))
 		chip.theme_type_variation = "ChipButton"
 		l.tint(chip, Color.html(str(br.get("color", "#deb978"))))
+	_prestige_list(l, col)
 	var owned: int = MeridianChart.owned_set(acc).size()
 	l.label(col, "Total bonuses · %d / %d opened" % [owned - 1, _c().chart_nodes.size() - 1], 17, Lobby.GOLD)
+	var layers_done: int = 0
+	for bid: String in ChartPrestige.ids():
+		layers_done += int(AccountNum.f(ChartPrestige.entry(acc, bid)["done"]))
+	if layers_done > 0:
+		l.para(col, "With %d prestige layer%s completed and the layers under way." % [layers_done, "" if layers_done == 1 else "s"], 13, Lobby.DIM)
 	var lines: PackedStringArray = LobbyText.stat_lines(MeridianChart.totals(acc))
 	l.para(col, "\n".join(lines) if not lines.is_empty() else "No meridians opened yet.", 14, Lobby.DIM if lines.is_empty() else Color(0.9, 0.9, 0.88))
 	l.role(l.button(col, "Reset the chart  (full refund · ◆ %s)" % LobbyText.num(spent), func() -> void: respec_dialog(l), true, spent == 0.0), "danger")
 
 
-## hall.js hallNodeDetail.
+## The prestige layer shown: what opens it, or its progress and price.
+static func _layer_head(l: Lobby, col: VBoxContainer, bid: String) -> void:
+	var acc: Dictionary = l.account
+	var br: Dictionary = _c().chart_branches[ChartPrestige.branch_index(bid)]
+	var e: Dictionary = ChartPrestige.entry(acc, bid)
+	var layer: int = ChartPrestige.layer(acc, bid)
+	var total: int = ChartPrestige.points(bid).size()
+	if not ChartPrestige.base_done(acc, bid):
+		l.para(col, "Sealed. Own every point of the %s branch on the base chart to open its first prestige layer: %d still to open." % [
+				br.get("name", ""), ChartPrestige.base_left(acc, bid)], 14, Lobby.GOLD)
+	elif layer > ChartPrestige.max_layers(bid):
+		l.para(col, "Every prestige layer of the %s branch is complete." % br.get("name", ""), 14, Lobby.GOOD)
+	else:
+		l.para(col, "Layer %d: %d / %d opened · ◆ %s for the whole layer. Completing it opens layer %d, which gives the same again%s." % [
+				layer, (e["cur"] as Array).size(), total, LobbyText.num(ChartPrestige.layer_cost(bid, layer)), layer + 1,
+				" (Fortune a little less each layer)" if not (ChartPrestige.branch(bid)["fade_share"] as Dictionary).is_empty() else ""], 14, Lobby.DIM)
+
+
+## Every branch's prestige: its layer under way (a chip that shows it), what opens it, or none (Wind).
+static func _prestige_list(l: Lobby, col: VBoxContainer) -> void:
+	var acc: Dictionary = l.account
+	l.label(col, "Prestige", 17, Lobby.GOLD)
+	var box: VBoxContainer = VBoxContainer.new()
+	col.add_child(box)
+	for b: int in _c().chart_branches.size():
+		var br: Dictionary = _c().chart_branches[b]
+		var bid: String = str(br.get("id", ""))
+		var head: String = "%s %s" % [br.get("glyph", ""), br.get("name", "")]
+		var color: Color = Color.html(str(br.get("color", "#deb978")))
+		if ChartPrestige.branch(bid).is_empty():
+			l.label(box, head + " · no prestige", 14, Lobby.DIM)
+			continue
+		var text: String
+		if not ChartPrestige.base_done(acc, bid):
+			text = "%s · own every point to open (%d left)" % [head, ChartPrestige.base_left(acc, bid)]
+		else:
+			text = "%s · Prestige %d · %d / %d" % [head, ChartPrestige.layer(acc, bid),
+					(ChartPrestige.entry(acc, bid)["cur"] as Array).size(), ChartPrestige.points(bid).size()]
+		var chip: Button = l.button(box, text, show_layer.bind(l, bid))
+		chip.theme_type_variation = "ChipButton"
+		chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.tint(chip, color if ChartPrestige.base_done(acc, bid) else dim(color))
+
+
+## hall.js hallNodeDetail, for a point of the chart shown.
 static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 	var acc: Dictionary = l.account
 	var br: Dictionary = _branch(n)
 	var id: String = str(n["id"])
-	var st: String = MeridianChart.state(acc, id)
+	var bid: String = l.chart_layer
+	var st: String = MeridianChart.state(acc, id) if bid == "" else ChartPrestige.state(acc, bid, id)
 	var cost: float = AccountContent.num(n, "cost")
 	var jade: float = AccountNum.f(acc.get("jade", 0.0))
-	l.label(col, "%s %s · %s" % [br.get("glyph", ""), br.get("name", ""), KINDS.get(str(n.get("kind", "")), str(n.get("kind", "")))], 14, Lobby.DIM)
+	var where: String = "" if bid == "" else " · Prestige %d" % ChartPrestige.layer(acc, bid)
+	l.label(col, "%s %s%s · %s" % [br.get("glyph", ""), br.get("name", ""), where, KINDS.get(str(n.get("kind", "")), str(n.get("kind", "")))], 14, Lobby.DIM)
 	l.label(col, str(n.get("name", "")), 22, Color.html(str(br.get("color", "#deb978"))))
 	l.para(col, str(n.get("desc", "")), 15)
 	var stats: PackedStringArray = LobbyText.stat_lines(AccountNum.meta_obj(n.get("stats", null)))
@@ -538,7 +731,13 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 	if st == "owned":
 		l.label(col, "✓ Opened", 16, Lobby.GOOD)
 	elif st == "locked":
-		l.button(col, "Sealed  (open a linked point first · ◆ %s)" % LobbyText.num(cost), func() -> void: buy(l, id), true, true)
+		var why: String = "open a linked point first"
+		if bid != "" and not ChartPrestige.base_done(acc, bid):
+			why = "own the whole branch first"
+		elif bid != "" and ChartPrestige.layer(acc, bid) > ChartPrestige.max_layers(bid):
+			why = "every layer is complete"
+		var price: String = " · ◆ " + LobbyText.num(cost) if is_finite(cost) else ""
+		l.button(col, "Sealed  (%s%s)" % [why, price], func() -> void: buy(l, id), true, true)
 	elif jade < cost:
 		l.button(col, "Need ◆ %s more  (costs ◆ %s)" % [LobbyText.num(cost - jade), LobbyText.num(cost)], func() -> void: buy(l, id), true, true)
 	else:
@@ -562,7 +761,7 @@ static func tap(l: Lobby, id: String, ms: int) -> void:
 	var again: bool = l.chart_tap_id == id and l.chart_tap_ms >= 0 and ms - l.chart_tap_ms <= DOUBLE_MS
 	l.chart_tap_id = id
 	l.chart_tap_ms = ms
-	if again and l.node_id == id and buyable(l.account, id):
+	if again and l.node_id == id and _can_buy(l, id):
 		l.chart_tap_id = ""
 		l.chart_tap_ms = -1
 		buy(l, id)
@@ -575,8 +774,12 @@ static func select(l: Lobby, id: String) -> void:
 	l.refresh()
 
 
-## hall.js hallTreeBuy.
+## hall.js hallTreeBuy; on a prestige layer, AccountActions.prestige_buy.
 static func buy(l: Lobby, id: String) -> void:
+	var bid: String = l.chart_layer
+	if bid != "" and not ChartPrestige.point(bid, id).is_empty():
+		_buy_prestige(l, bid, id)
+		return
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
 			return AccountActions.tree_buy(a, c, id))
 	var n: Dictionary = MeridianChart.node(id)
@@ -588,13 +791,34 @@ static func buy(l: Lobby, id: String) -> void:
 	l.flash(str(n.get("name", id)) + " opened")
 
 
+static func _buy_prestige(l: Lobby, bid: String, id: String) -> void:
+	var name: String = str(ChartPrestige.point(bid, id).get("name", id))
+	var before: int = ChartPrestige.layer(l.account, bid)
+	var st: String = ChartPrestige.state(l.account, bid, id)
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.prestige_buy(a, c, bid, id))
+	l.say("buy" if r.ok else "error")
+	if not r.ok:
+		l.flash("Cannot open %s: %s" % [name, "not enough Jade" if st == "open" else "already opened" if st == "owned"
+				else "it is not linked to an opened point"])
+		return
+	if ChartPrestige.layer(l.account, bid) > before:
+		l.node_id = ""
+		l.chart_view = Vector3.ZERO
+		l.refresh()
+		l.flash("Prestige %d complete: layer %d opens" % [before, before + 1])
+		return
+	l.flash(name + " opened")
+
+
 ## hall.js hallRespec.
 static func respec_dialog(l: Lobby) -> void:
 	var spent: float = MeridianChart.spent(l.account)
 	if spent == 0.0:
 		return
 	l.open_dialog("Reset the chart", "Close every meridian?",
-			"All points except the origin close, and every piece of Jade invested returns to you. You can reopen them at any time.\n\n◆ %s refunded" % LobbyText.num(spent),
+			"All points except the origin close%s, and every piece of Jade invested returns to you. You can reopen them at any time.\n\n◆ %s refunded" % [
+				", and so do the prestige layers" if l.account.has(ChartPrestige.KEY) else "", LobbyText.num(spent)],
 			[["Reset and refund ◆ " + LobbyText.num(spent), func() -> void: respec(l), "danger"], ["Keep my meridians", null, "ghost"]])
 
 
@@ -605,5 +829,7 @@ static func respec(l: Lobby) -> void:
 		l.flash("Nothing to refund")
 		return
 	l.node_id = ""
+	l.chart_layer = ""
+	l.chart_view = Vector3.ZERO
 	l.refresh()
 	l.flash(LobbyText.num(AccountNum.f(r.value)) + " Jade refunded")
