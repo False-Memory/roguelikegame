@@ -296,14 +296,19 @@ func test_f_the_built_hero() -> void:
 	var layer_hp: float = 0.0
 	for p: Variant in ChartPrestige.points("blade"):
 		layer_dmg += AccountNum.or0(ChartPrestige.point_stats(p as Dictionary, 1).get("dmg", null))
-	for p: Variant in ChartPrestige.points("body"):
-		layer_hp += AccountNum.or0(ChartPrestige.point_stats(p as Dictionary, 1).get("hp", null))
+	var layer_armor: float = 0.0
+	# Health and Armor are rising stats: each layer gives more (data "rise"), so layers 1 to 3 are summed one by one.
+	for n: int in [1, 2, 3]:
+		for p: Variant in ChartPrestige.points("body"):
+			layer_hp += AccountNum.or0(ChartPrestige.point_stats(p as Dictionary, n).get("hp", null))
+			layer_armor += AccountNum.or0(ChartPrestige.point_stats(p as Dictionary, n).get("armorFlat", null))
 	_near(AccountNum.f(t3["dmg"]) - AccountNum.f(t0["dmg"]), 3.0 * layer_dmg, 1e-9, "three Blade layers add three times a layer's damage")
 	var gate_hp: float = AccountNum.or0(ChartPrestige.point_stats(ChartPrestige.point("body", "body_p1"), 4).get("hp", null))
-	_near(AccountNum.f(t3["hp"]) - AccountNum.f(t0["hp"]), 3.0 * layer_hp + gate_hp, 1e-9, "Body: three layers and the fourth's gate")
+	_near(AccountNum.f(t3["hp"]) - AccountNum.f(t0["hp"]), layer_hp + gate_hp, 1e-9, "Body: three layers and the fourth's gate")
 	ok(not t0.has("armorFlat"), "the base chart gives no Armor")
 	var a0: float = AccountNum.f(ChartPrestige.point_stats(ChartPrestige.point("body", "body_p1"), 4).get("armorFlat", 0.0))
-	_near(AccountNum.f(t3["armorFlat"]), 60.0 + a0, 1e-9, "20 Armor a Body layer")
+	_near(AccountNum.f(t3["armorFlat"]), layer_armor + a0, 1e-9, "Armor: three Body layers and the fourth's gate")
+	ok(layer_armor > 60.0, "each Body layer gives more Armor than the one before (20 in the first)")
 	_near(AccountNum.f(t3["luck"]) - AccountNum.f(t0["luck"]), 45.0 + 22.5, 1e-9, "Fortune: 45 then 22.5")
 	var p0: Dictionary = HeroBuild.build(bare, 0)
 	var p3: Dictionary = HeroBuild.build(deep, 0)
@@ -329,3 +334,23 @@ func test_f_the_built_hero() -> void:
 			"under Sealed Meridians the layers give nothing")
 	eq(JsJson.write(HeroBuild.build(deep, 0, sealed)), JsJson.write(HeroBuild.build(_acc([], 0.0), 0, sealed)),
 			"as the base chart gives nothing")
+
+
+func test_g_flat_stats_rise_each_layer() -> void:
+	# The owner, 21 December 2026: flat attack, health and Armor give more in every higher layer.
+	var rise: Dictionary = ChartPrestige.rises()
+	eq((rise.keys() as Array).size(), 3, "three rising stats")
+	for k: String in ["atk", "hp", "armorFlat"]:
+		ok(AccountNum.f(rise.get(k, 0.0)) > 1.0, k + " rises")
+	eq(ChartPrestige.rise_at(8.0, 1.25, 1), 8.0, "layer 1: as written")
+	eq(ChartPrestige.rise_at(8.0, 1.25, 2), 10.0, "layer 2: 1.25 times")
+	eq(ChartPrestige.rise_at(8.0, 1.25, 3), 12.5, "layer 3")
+	eq(ChartPrestige.rise_at(8.0, 1.25, 10), 59.6, "layer 10, floored to tenths")
+	var atk: Array[float] = [0.0, 0.0]
+	var dmg: Array[float] = [0.0, 0.0]
+	for n: int in [1, 2]:
+		for p: Variant in ChartPrestige.points("blade"):
+			atk[n - 1] += AccountNum.or0(ChartPrestige.point_stats(p as Dictionary, n).get("atk", null))
+			dmg[n - 1] += AccountNum.or0(ChartPrestige.point_stats(p as Dictionary, n).get("dmg", null))
+	ok(atk[1] > atk[0], "Blade's flat attack grows from layer 1 to 2")
+	_near(dmg[1], dmg[0], 1e-9, "its damage % does not")
