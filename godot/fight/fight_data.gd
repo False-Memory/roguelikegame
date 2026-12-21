@@ -85,6 +85,12 @@ class FoeKind:
 	## Health does not grow with time.
 	var fixed: bool
 	var boss: bool
+	## Armor at depth 1 (Fight.foe_armor_at scales it with the stage, the Tribulation and the Ascent floor), the
+	## share of a hero's Armor its hits take away (penetration, at most pen_cap), and whether its hits skip a hero's
+	## Armor altogether (ignoreArmor). Neither touches damage reduction (the hero's "armor" percentage).
+	var armor: float
+	var pen: float
+	var ignore_armor: bool
 
 
 ## One roll of a drop table: a drop of type with chance (1 or more: certain), its value (0: the type's own) and,
@@ -103,6 +109,8 @@ class StageRules:
 	var hp: float
 	var speed: float
 	var dmg: float
+	## The foes' armor depth on this stage (0: none; Fight.foe_armor_at).
+	var armor: float
 	## Chances: guard, archer, scout (see Fight._pick_kind).
 	var mix: PackedFloat64Array
 	var archer_after: float
@@ -170,6 +178,9 @@ func _load(dir: String) -> void:
 			k.jade = d.get("jade", false) == true
 			k.fixed = d.get("fixed", false) == true
 			k.boss = d.get("boss", false) == true
+			k.armor = _num(d, "armor", name)
+			k.pen = _num(d, "pen", name)
+			k.ignore_armor = d.get("ignoreArmor", false) == true
 			kinds[name] = k
 	var s: Variant = _read("stages.json")
 	if s is Array:
@@ -181,6 +192,7 @@ func _load(dir: String) -> void:
 			st.hp = _num(d, "hp", st.name)
 			st.speed = _num(d, "speed", st.name)
 			st.dmg = _num(d, "dmg", st.name)
+			st.armor = _num(d, "armor", st.name)
 			st.archer_after = _num(d, "archer_after", st.name)
 			var mix: Array = d.get("mix", [])
 			for m: Variant in mix:
