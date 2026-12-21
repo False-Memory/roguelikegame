@@ -62,8 +62,11 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 		else:
 			var st: Dictionary = AccountGear.stats_in_slot(acc, it)
 			var id: float = AccountNum.f(it["id"])
-			var b: Button = l.button(line, "%s +%s · %s · %s" % [s["name"], LobbyText.num(level), _name(it),
-					LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))], func() -> void: open_item(l, id))
+			# The tile shows the slot; the row gives the slot's level and the item (its main stat there in the tooltip,
+			# the bonuses below and the item's own page: with the upgrade button beside it the row has no room).
+			var b: Button = l.button(line, "+%s · %s" % [LobbyText.num(level), _name(it)], func() -> void: open_item(l, id))
+			b.tooltip_text = "%s slot at +%s: %s" % [s["name"], LobbyText.num(level),
+					LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))]
 			l.tint(b, LobbyText.rarity_color(it))
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -368,7 +371,7 @@ static func _salvage(l: Lobby, id: float) -> void:
 	l.flash("Salvaged for %s Spirit Stones" % LobbyText.num(AccountNum.f(r.value)))
 
 
-## hall.js hallBulkSalvage: three choices (Common only, Fine and below, Rare and below) and Cancel.
+## hall.js hallBulkSalvage: three choices (Common only, Uncommon and below, Rare and below) and Cancel.
 static func bulk_dialog(l: Lobby) -> void:
 	var acc: Dictionary = l.account
 	var actions: Array = []

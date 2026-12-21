@@ -241,7 +241,7 @@ func test_armory_item_actions() -> void:
 	eq(_text(m.account), _text(want.account), "upgrade as enhance_slot() does")
 	eq(AccountGear.slot_level(m.account, sid), 1.0, "the slot is at +1")
 	ok(l.flash_label.text.ends_with("+1"), "the flash says so")
-	ok(l.page_text().contains("%s +1 · " % (AccountContent.shared().slot_by_id[sid] as Dictionary)["name"]), "the slot's row shows its level")
+	ok(l.page_text().contains("+1 · %s" % LobbyArmory._name(AccountGear.item_by_id(m.account, ids[0]))), "the slot's row shows its level")
 	ok(l.page_text().contains("→") and l.page_text().contains("at +1"), "the open item shows its stats at the slot's level")
 	ok(_slot_button(l, sid).text.begins_with("Upgrade +2"), "the next level is offered")
 	# Swap a different item into the slot: the level stays on the slot and the new item gets it.
@@ -324,16 +324,16 @@ func test_armory_refusals_and_bulk() -> void:
 	for it: Dictionary in LobbyArmory.bag_items(l):
 		eq(it["slot"], l.bag_slot, "the filter keeps one slot")
 	eq(JsJson.write(m.account), before, "sorting and filtering change nothing")
-	# Bulk salvage, Fine and below, with one of them equipped and none locked.
+	# Bulk salvage, Uncommon and below, with one of them equipped and none locked.
 	l.bag_slot = "all"
 	LobbyArmory.equip(l, ids[0])
 	_press(l.find_button("Salvage…"), "bulk")
 	ok(l.dialog_open(), "the bulk salvage asks")
 	want = AccountActions.bulk_salvage(m.account, _ctx(), 1)
-	_press(l.dialog_button("Fine and below"), "fine and below")
+	_press(l.dialog_button("Uncommon and below"), "fine and below")
 	eq(_text(m.account), _text(want.account), "as bulk_salvage() does")
 	ok(not AccountGear.item_by_id(m.account, ids[0]).is_empty(), "the worn item is kept")
-	ok(AccountGear.item_by_id(m.account, ids[1]).is_empty(), "the Fine item is gone")
+	ok(AccountGear.item_by_id(m.account, ids[1]).is_empty(), "the Uncommon item is gone")
 	ok(l.flash_label.text.begins_with("Salvaged 1 item for"), "the flash counts it")
 	_press(l.find_button("Salvage…"), "bulk again")
 	ok(l.dialog_button("Common only").disabled, "nothing Common left: that choice is off")

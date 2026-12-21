@@ -45,6 +45,12 @@ async function main() {
     // A dialog that opens with the lobby (a rank notice) is closed first.
     await page.focus('canvas')
     await page.keyboard.press('Escape'); await sleep(300)
+    // A save may open a few (the chart, the ranks, the gear), one after another.
+    for (let n = 0; n < 3; n++) {
+      await call('dialog')
+      if (!/ dialog=true /.test(log.filter(l => /^WEBCALL dialog /.test(l)).pop() || '')) break
+      await page.keyboard.press('Escape'); await sleep(300)
+    }
     for (const p of ['court', 'heroes', 'armory', 'tree', 'library', 'bounties', 'records', 'ranks', 'saves']) {
       await call('page:' + p)
       if (p === 'heroes') await sleep(700)  // the figure's ease-in when it moves to this page

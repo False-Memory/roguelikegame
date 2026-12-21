@@ -103,11 +103,13 @@ async function main() {
     const shot = async name => { await page.screenshot({ path: path.join(OUT, name + '.png') }) }
     // A notice that opens with the lobby ("The Meridian Chart has changed", for a save the chart's rebuild touched) is
     // closed with a tap on Close.
-    const notice = await probe(p, 'dialog', /^WEBCALL dialog /)
-    if (/ dialog=true /.test(notice)) {
+    // A save may open a few (the chart, the ranks, the gear), one after another.
+    for (let n = 0; n < 4; n++) {
+      const notice = await probe(p, 'dialog', /^WEBCALL dialog /)
+      if (!/ dialog=true /.test(notice)) break
       console.log('INFO touch-check lobby_notice ' + notice)
       await tapAt('button:Close', 'the notice\'s Close')
-      if (/ dialog=true /.test(await probe(p, 'dialog', /^WEBCALL dialog /))) fail('a tap on Close did not close the notice')
+      if (n === 3 && / dialog=true /.test(await probe(p, 'dialog', /^WEBCALL dialog /))) fail('a tap on Close did not close the notice')
     }
     const s0 = await state(p)
     console.log('INFO touch-check start ' + JSON.stringify(s0))
