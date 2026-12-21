@@ -70,7 +70,8 @@ func _text(acc: Dictionary) -> String:
 
 
 func _ctx() -> AccountCtx:
-	return AccountCtx.new(RngStream.new(1), "2026-12-20", 1766200000000.0)
+	# The lobby acts on today's date (its bounties refresh by day), so the copy it is compared with must too.
+	return AccountCtx.new(RngStream.new(1), SaveStore.today(), SaveStore.now_ms())
 
 
 ## A fresh account rich enough to enhance, with gear in the bag: one item of each rarity 0 to 4 (made by the game's
