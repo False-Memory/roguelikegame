@@ -32,7 +32,7 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 		"recruit":
 			return AccountActions.recruit(acc, ctx, _num(arg))
 		"enhance":
-			return AccountActions.enhance(acc, ctx, AccountNum.f(arg))
+			return AccountActions.enhance_slot(acc, ctx, str(arg))
 		"salvage":
 			return AccountActions.salvage(acc, ctx, AccountNum.f(arg))
 		"equip":
@@ -59,6 +59,8 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 			return AccountActions.claim_bonus(acc, ctx)
 		"refund_ack":
 			return AccountActions.refund_ack(acc, ctx)
+		"slot_ack":
+			return AccountActions.slot_notice_ack(acc, ctx)
 		"arsenal_seen":
 			return AccountActions.arsenal_seen(acc, ctx, _num(arg))
 		"rank_settle":

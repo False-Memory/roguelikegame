@@ -1,6 +1,6 @@
 {
  "about": "Written by tests/godot/ref/account_data.cjs from the JavaScript game. Do not edit by hand: run it again.",
- "meta_v": 2,
+ "meta_v": 3,
  "heroes": [
   {
    "name": "Lin Yue",
@@ -3412,7 +3412,8 @@
     30,
     80
    ],
-   "salvage_spent": 0.5,
+   "slot_stones": 20,
+   "slot_jade": 25,
    "bonus_tier": 3,
    "bonus_luck": 0,
    "bonus_min": 3,

@@ -133,7 +133,7 @@ function __act(a){
    if(got.length){artArsFresh(got.map(d=>d.id));save()}
    return true}
   case 'recruit':return recruit(a[1])
-  case 'enhance':{const x=it();return !!(x&&enhance(x))}
+  case 'enhance':return __slotEnhance(a[1])
   case 'salvage':{const x=it();return !!(x&&salvage(x))}
   case 'equip':{const x=it();if(!x)return false;equip(x);return true}
   case 'lock':{const x=it();if(!x)return false;x.locked=!x.locked;save();return true}
@@ -158,6 +158,8 @@ function __act(a){
    return true}
   // hall.js hallRefundNotice, with the port's notice of the ranks' stat bonuses (rankNotice) told with it.
   case 'refund_ack':if(!(account.refund>0)&&!account.rankNotice)return false;account.refund=0;if('rankNotice' in account)account.rankNotice=0;save();return true
+  // The notice that gear upgrades moved to the slots (Lobby.gear_notice, AccountActions.slot_notice_ack).
+  case 'slot_ack':if(!account.slotNotice)return false;account.slotNotice=0;save();return true
   case 'arsenal_seen':__arsSeen(a[1]);return true
   case 'rank_settle':{const n=rankSettle(a[1]);if(n.length)save();return true}
   case 'mark_seen':markSeen(a[1]);return true
@@ -202,7 +204,7 @@ function chooser(seed) {
 
 const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', 'salvage', 'equip', 'equip', 'lock',
   'open_item', 'seen_all', 'bulk_salvage', 'tree_buy', 'tree_buy', 'tree_respec', 'daily', 'claim_bounty', 'claim_bounty',
-  'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
+  'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'slot_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
   'vow_step', 'vow_step', 'vow_step', 'vow_clear']
 // The prestige cases' steps (the chart's prestige layers): mostly buying, now and then the base chart; the chart
@@ -257,7 +259,9 @@ function makeSteps(game, g, types, artIds, kinds) {
   const kind = g.of(kinds || KINDS)
   switch (kind) {
     case 'ascend': case 'recruit': case 'arsenal_seen': case 'rank_settle': return [kind, g.int(8)]
-    case 'enhance': case 'salvage': case 'equip': case 'lock': case 'open_item': return [kind, id()]
+    // enhance upgrades a slot (account_ref.cjs __slotEnhance), now and then one that does not exist.
+    case 'enhance': return [kind, g() < 0.95 ? g.of(['charm', 'robe', 'boots', 'pendant']) : 'nowhere']
+    case 'salvage': case 'equip': case 'lock': case 'open_item': return [kind, id()]
     case 'tree_buy': return [kind, st.open.length && g() < 0.85 ? g.of(st.open) : g.of(['root', 'nowhere', 'blade_k'])]
     case 'prestige_buy': return st.popen.length && g() < 0.85 ? [kind, ...g.of(st.popen)]
       : [kind, g.of(['blade', 'wind', 'sect', 'body', 'nope']), g.of(['blade_p1', 'blade_p5', 'body_p14', 'x'])]

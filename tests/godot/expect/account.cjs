@@ -102,6 +102,28 @@ const ODD = {
   'vows-full': { v: 2, fame: 2000000, chartRefund: 0, vows: { on: { iron: 3, silk: 3, thunder: 2, swift: 2, beggar: 2,
     twin: 2, bowl: 2, rain: 2, pond: 2, wrath: 2, incense: 2, blade: 2, hunted: 2, breath: 1, stars: 1, heart: 1,
     robe: 1, sealed: 1 }, best: [78, 79, 30] } },
+  // Gear upgrades moved from the items to the slots (SaveClean.old_gear, account_ref.cjs __oldGear): the owner's
+  // example (charms at +3, +7 and +10, the +3 one worn: the slot takes +10, the other two are refunded); a tie for
+  // the highest plus won by the worn item, and one won by the first in the bag; an item of every rarity and tiers past
+  // the cap; a save holding slotPlus (cleaned, never moved again: odd levels, an unknown slot, a missing one); and
+  // slotPlus that is not an object (text, a list, null: moved as if missing).
+  'gear-move': { v: 1, stones: 5, jade: 7, bag: [
+    { id: 1, slot: 'charm', rarity: 2, tier: 3, plus: 3, affixes: [['crit', 1]] },
+    { id: 2, slot: 'charm', rarity: 2, tier: 3, plus: 7, affixes: [] },
+    { id: 3, slot: 'charm', rarity: 2, tier: 3, plus: 10, affixes: [['atk', 1.2]] },
+    { id: 4, slot: 'robe', rarity: 1, tier: 2, plus: 0 }], equip: { charm: 1, robe: 4 } },
+  'gear-tie': { v: 2, chartRefund: 0, bag: [
+    { id: 1, slot: 'boots', rarity: 4, tier: 9, plus: 5, unique: 'swallow' }, { id: 2, slot: 'boots', rarity: 0, tier: 1, plus: 5 },
+    { id: 3, slot: 'pendant', rarity: 3, tier: 4, plus: 2 }, { id: 4, slot: 'pendant', rarity: 1, tier: 6, plus: 2 },
+    { id: 5, slot: 'robe', rarity: 4, tier: 120, plus: 14, spent: 999 }, { id: 6, slot: 'robe', rarity: 9, tier: -3, plus: 3.7 }],
+    equip: { boots: 2, pendant: 1, robe: 5 } },
+  'gear-saved': { v: 3, chartRefund: 0, slotPlus: { robe: 12, charm: 2.5, boots: -1, ring: 4, pendant: '3' },
+    bag: [{ id: 1, slot: 'charm', rarity: 3, tier: 5, plus: 9 }, { id: 2, slot: 'robe', rarity: 1, tier: 2, plus: 1 }], equip: { charm: 1, robe: 2 } },
+  'gear-saved-empty': { v: 3, chartRefund: 0, slotPlus: {}, slotRefund: 'x', slotNotice: 1,
+    bag: [{ id: 1, slot: 'charm', rarity: 3, tier: 5, plus: 9 }], equip: { charm: 1 } },
+  'gear-text': { v: 3, chartRefund: 0, slotPlus: 'all', bag: [{ id: 1, slot: 'robe', rarity: 2, tier: 4, plus: 4 }, { id: 2, slot: 'robe', rarity: 2, tier: 4, plus: 1 }] },
+  'gear-list': { v: 2, chartRefund: 0, slotPlus: [3, 3], slotRefund: { stones: 1 }, bag: [{ id: 1, slot: 'charm', plus: 2 }] },
+  'gear-null': { v: 2, chartRefund: 0, slotPlus: null, bag: [] },
 }
 
 // The chart's prestige layers (godot/account/chart_prestige.gd): saves whose base branches are owned whole, with

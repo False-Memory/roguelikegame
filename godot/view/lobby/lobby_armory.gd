@@ -1,9 +1,10 @@
 class_name LobbyArmory
 extends RefCounted
-## The Armory page (hall.js hallArmory, hallWorn, hallBag, hallItemPanel, hallCompare, hallBulkSalvage): the worn gear
-## per slot with the combined bonuses and legendary effects, the bag filtered and sorted, and the open item with its
-## stats, the comparison with the item worn in its slot, and Equip, Enhance, Lock and Salvage. Every change is a
-## named action (AccountActions) run through Lobby.act.
+## The Armory page (hall.js hallArmory, hallWorn, hallBag, hallItemPanel, hallCompare, hallBulkSalvage): the slots
+## with their upgrade level, the item worn in each and the slot's Upgrade button (upgrades belong to the slot:
+## AccountGear), the combined bonuses and legendary effects, the bag filtered and sorted, and the open item with its
+## base stats and what they are at its slot's level, the comparison with the item worn in its slot, and Equip, Lock
+## and Salvage. Every change is a named action (AccountActions) run through Lobby.act.
 
 const SORTS: Array[String] = ["rarity", "tier", "newest"]
 const SORT_NAMES: Array[String] = ["Rarity", "Tier", "Newest"]
@@ -49,18 +50,26 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 	var equip: Dictionary = AccountNum.meta_obj(acc.get("equip", null))
 	for sv: Variant in _c().slots:
 		var s: Dictionary = sv
-		var it: Dictionary = AccountGear.item_by_id(acc, equip.get(s["id"], null))
+		var sid: String = str(s["id"])
+		var level: float = AccountGear.slot_level(acc, sid)
+		var line: HBoxContainer = l.row(col, 6)
+		var it: Dictionary = AccountGear.item_by_id(acc, equip.get(sid, null))
 		var main: String = str(s["main"])
 		if it.is_empty():
-			l.label(col, "%s %s · Empty · %s slot" % [s["glyph"], s["name"], (_c().stats[main] as Dictionary)["name"]], 15, Lobby.DIM)
-			continue
-		var st: Dictionary = AccountGear.item_stats(it)
-		var id: float = AccountNum.f(it["id"])
-		var b: Button = l.button(col, "%s · %s · %s" % [s["name"], _name(it), LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))],
-				func() -> void: open_item(l, id))
-		l.tint(b, LobbyText.rarity_color(it))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.with_art(b, tile(it, WORN_TILE), false)
+			var e: Label = l.label(line, "%s %s +%s · Empty · %s slot" % [s["glyph"], s["name"], LobbyText.num(level),
+					(_c().stats[main] as Dictionary)["name"]], 15, Lobby.DIM)
+			e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			var st: Dictionary = AccountGear.stats_in_slot(acc, it)
+			var id: float = AccountNum.f(it["id"])
+			var b: Button = l.button(line, "%s +%s · %s · %s" % [s["name"], LobbyText.num(level), _name(it),
+					LobbyText.stat(main, AccountNum.f(st.get(main, 0.0)))], func() -> void: open_item(l, id))
+			l.tint(b, LobbyText.rarity_color(it))
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.clip_text = true
+			l.with_art(b, tile(it, WORN_TILE, level), false)
+		_upgrade_button(l, line, sid, level)
 	l.label(col, "Combined bonuses", 17, Lobby.GOLD)
 	var tot: Dictionary = AccountGear.totals(acc)
 	var all: Dictionary = tot["t"]
@@ -81,6 +90,21 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 	if not effects.is_empty():
 		l.label(col, "Legendary effects", 17, Lobby.GOLD)
 		l.para(col, "\n".join(effects), 15, Color(1.0, 0.75, 0.4))
+
+
+## Slot sid's Upgrade button on its row: the next level and its price, off when the slot is full or the price is
+## more than the account has.
+static func _upgrade_button(l: Lobby, parent: Control, sid: String, level: float) -> Button:
+	var acc: Dictionary = l.account
+	var top: float = AccountGear.plus_max()
+	var cost: Dictionary = AccountGear.slot_cost(level)
+	var can: bool = level < top and AccountNum.f(acc.get("stones", 0.0)) >= AccountNum.f(cost["stones"]) \
+			and AccountNum.f(acc.get("jade", 0.0)) >= AccountNum.f(cost["jade"])
+	var text: String = "Slot full  (+%s)" % LobbyText.num(top) if level >= top else "Upgrade +%s  ◇ %s · ◆ %s" % [
+			LobbyText.num(level + 1.0), LobbyText.num(AccountNum.f(cost["stones"])), LobbyText.num(AccountNum.f(cost["jade"]))]
+	var b: Button = l.button(parent, text, func() -> void: enhance_slot(l, sid), true, not can)
+	b.tooltip_text = "Upgrades the %s slot: whatever you wear there gets its level." % str((_c().slot_by_id[sid] as Dictionary)["name"])
+	return b
 
 
 # ---------------------------------------------------------------- bag
@@ -108,9 +132,9 @@ static func _before(a: Dictionary, b: Dictionary, by: String) -> bool:
 	var keys: Array[String] = ["id"]
 	match by:
 		"rarity":
-			keys = ["rarity", "tier", "plus", "id"]
+			keys = ["rarity", "tier", "id"]
 		"tier":
-			keys = ["tier", "rarity", "plus", "id"]
+			keys = ["tier", "rarity", "id"]
 	for k: String in keys:
 		var x: float = AccountNum.f(a.get(k, 0.0))
 		var y: float = AccountNum.f(b.get(k, 0.0))
@@ -149,19 +173,20 @@ static func _bag(l: Lobby, col: VBoxContainer) -> void:
 		var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
 		var b: Button = l.button(grid, _name(it), func() -> void: open_item(l, id))
 		l.tint(b, LobbyText.rarity_color(it))
-		# hall.js itemTile: the slot's glyph in the rarity's colour, the tier, the plus, 锁 and NEW on the tile.
+		# hall.js itemTile: the slot's glyph in the rarity's colour, the tier, 锁 and NEW on the tile (no plus: an
+		# item has none of its own).
 		l.with_art(b, tile(it, BAG_TILE), false)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(l.item_id == id)
 		b.tooltip_text = LobbyText.item_line(it)
 
 
-## An item's tile (hall.js hallTileHtml) of size px, its marks from the item.
-static func tile(it: Dictionary, px: float) -> GlyphIcon:
+## An item's tile (hall.js hallTileHtml) of size px, its marks from the item, and plus (the level of the slot it
+## sits in, 0 for none) as its + mark.
+static func tile(it: Dictionary, px: float, plus: float = 0.0) -> GlyphIcon:
 	var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
 	var g: GlyphIcon = GlyphIcon.make_tile(str(s.get("glyph", "?")), LobbyText.rarity_color(it), px)
 	g.tier = "T" + LobbyText.num(AccountNum.f(it.get("tier", 1.0)))
-	var plus: float = AccountNum.f(it.get("plus", 0.0))
 	g.plus = "+" + LobbyText.num(plus) if plus > 0.0 else ""
 	g.item_locked = AccountNum.truthy(it.get("locked", null))
 	g.fresh = AccountNum.truthy(it.get("fresh", null))
@@ -169,8 +194,7 @@ static func tile(it: Dictionary, px: float) -> GlyphIcon:
 
 
 static func _name(it: Dictionary) -> String:
-	var plus: float = AccountNum.f(it.get("plus", 0.0))
-	return str(it.get("name", "")) + (" +" + LobbyText.num(plus) if plus > 0.0 else "")
+	return str(it.get("name", ""))
 
 
 # ---------------------------------------------------------------- the open item
@@ -183,6 +207,8 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	var rar: Dictionary = _c().rarities[clampi(int(AccountNum.f(it.get("rarity", 0.0))), 0, _c().rarities.size() - 1)]
 	var worn: bool = AccountActions._is_equipped(acc, it)
 	var locked: bool = AccountNum.truthy(it.get("locked", null))
+	var sid: String = str(it.get("slot", ""))
+	var level: float = AccountGear.slot_level(acc, sid)
 	var head: HBoxContainer = l.row(col, 10)
 	head.add_child(tile(it, HEAD_TILE))
 	var title: Label = l.label(head, _name(it), 22, LobbyText.rarity_color(it))
@@ -191,10 +217,9 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	l.role(l.button(head, "× Close  (Esc)", func() -> void: close_item(l)), "ghost")
 	l.label(col, "%s %s · Tier %s%s" % [rar["name"], s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))),
 			" · Equipped" if worn else ""], 14, Lobby.DIM)
-	var st: Dictionary = AccountGear.item_stats(it)
-	var lines: PackedStringArray = PackedStringArray()
-	for k: Variant in st:
-		lines.append(LobbyText.stat(str(k), AccountNum.f(st[k])))
+	var lines: PackedStringArray = stat_lines(acc, it)
+	l.label(col, ("Base stats  →  in the %s slot at +%s" if level > 0.0 else "Base stats  (the %s slot is at +%s)")
+			% [s.get("name", ""), LobbyText.num(level)], 14, Lobby.GOLD)
 	l.para(col, "\n".join(lines), 16)
 	var u: Variant = it.get("unique", null)
 	if AccountNum.truthy(u):
@@ -205,14 +230,6 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 		l.para(col, "\n".join(cmp), 15)
 	var acts: HFlowContainer = l.flow(col, 8)
 	l.role(l.button(acts, "Unequip" if worn else "Equip", func() -> void: equip(l, id)), "ghost" if worn else "primary")
-	var cost: Dictionary = AccountActions.enhance_cost(it)
-	var plus: float = AccountNum.f(it.get("plus", 0.0))
-	var top: float = AccountContent.num(_c().actions, "plus_max")
-	var can: bool = plus < top and AccountNum.f(acc.get("stones", 0.0)) >= AccountNum.f(cost["stones"]) \
-			and AccountNum.f(acc.get("jade", 0.0)) >= AccountNum.f(cost["jade"])
-	var etext: String = "Fully enhanced" if plus >= top else "Enhance to +%s  (◇ %s · ◆ %s)" % [LobbyText.num(plus + 1.0),
-			LobbyText.num(AccountNum.f(cost["stones"])), LobbyText.num(AccountNum.f(cost["jade"]))]
-	l.button(acts, etext, func() -> void: enhance(l, id), true, not can)
 	l.role(l.button(acts, "锁 Unlock" if locked else "Lock", func() -> void: lock(l, id)), "ghost")
 	var stext: String = "Salvage  (%s)" % ("unequip first" if worn else ("unlock first" if locked else
 			"◇ +" + LobbyText.num(AccountRolls.salvage_value(it))))
@@ -221,7 +238,22 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 			LobbyText.num(AccountNum.f(acc.get("stones", 0.0)))], 14, Lobby.DIM)
 
 
-## hall.js hallCompare: the stat differences against the item worn in the same slot (none when it is that item or
+## The open item's stat lines: each base value, and with the slot's level after an arrow when the slot has one
+## (AccountGear.item_stats at 0 and AccountGear.stats_in_slot).
+static func stat_lines(acc: Dictionary, it: Dictionary) -> PackedStringArray:
+	var level: float = AccountGear.slot_level(acc, str(it.get("slot", "")))
+	var base: Dictionary = AccountGear.item_stats(it, 0.0)
+	var up: Dictionary = AccountGear.stats_in_slot(acc, it)
+	var out: PackedStringArray = PackedStringArray()
+	for k: Variant in base:
+		var t: String = LobbyText.stat(str(k), AccountNum.f(base[k]))
+		if level > 0.0:
+			t += "   →   " + LobbyText.stat(str(k), AccountNum.or0(up.get(k, null)))
+		out.append(t)
+	return out
+
+
+## hall.js hallCompare: the stat differences against the item worn in the same slot, both at the slot's level (none when it is that item or
 ## the slot is empty). The first line names the worn item.
 static func compare(acc: Dictionary, it: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
@@ -230,8 +262,8 @@ static func compare(acc: Dictionary, it: Dictionary) -> PackedStringArray:
 	if worn.is_empty() or is_same(worn, it) or AccountNum.same(worn.get("id", null), it.get("id", null)):
 		return out
 	out.append("Compared with " + _name(worn))
-	var a: Dictionary = AccountGear.item_stats(it)
-	var b: Dictionary = AccountGear.item_stats(worn)
+	var a: Dictionary = AccountGear.stats_in_slot(acc, it)
+	var b: Dictionary = AccountGear.stats_in_slot(acc, worn)
 	var rows: int = 0
 	var tenth: float = 1.0 / 20.0
 	for k: Variant in _c().stats:
@@ -290,15 +322,16 @@ static func equip(l: Lobby, id: float) -> void:
 		l.flash("Equipped" if r.value == true else "Unequipped")
 
 
-static func enhance(l: Lobby, id: float) -> void:
+## A slot's Upgrade button: one more level for the slot (AccountActions.enhance_slot).
+static func enhance_slot(l: Lobby, sid: String) -> void:
 	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
-			return AccountActions.enhance(a, c, id))
-	var it: Dictionary = AccountGear.item_by_id(l.account, id)
+			return AccountActions.enhance_slot(a, c, sid))
+	var name: String = str((_c().slot_by_id.get(sid, {}) as Dictionary).get("name", sid))
 	l.say("upgrade" if r.ok else "error")
 	if r.ok:
-		l.flash("%s enhanced to +%s" % [it.get("name", ""), LobbyText.num(AccountNum.f(r.value))])
+		l.flash("%s slot upgraded to +%s" % [name, LobbyText.num(AccountNum.f(r.value))])
 	else:
-		l.flash("Cannot enhance: " + ("it is fully enhanced" if AccountNum.f(it.get("plus", 0.0)) >= AccountContent.num(_c().actions, "plus_max")
+		l.flash("Cannot upgrade: " + ("the slot is full" if AccountGear.slot_level(l.account, sid) >= AccountGear.plus_max()
 				else "not enough Spirit Stones or Jade"))
 
 
@@ -306,13 +339,13 @@ static func lock(l: Lobby, id: float) -> void:
 	l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.lock(a, c, id))
 
 
-## hall.js salvage: Rare and finer items, and enhanced ones, ask first.
+## hall.js salvage: Epic and Legendary items ask first (an item has no upgrades of its own to lose).
 static func salvage(l: Lobby, id: float) -> void:
 	var it: Dictionary = AccountGear.item_by_id(l.account, id)
 	if it.is_empty():
 		return
 	var rarity: int = int(AccountNum.f(it.get("rarity", 0.0)))
-	if rarity < 3 and not AccountNum.truthy(it.get("plus", null)):
+	if rarity < 3:
 		_salvage(l, id)
 		return
 	var rar: Dictionary = _c().rarities[clampi(rarity, 0, _c().rarities.size() - 1)]
@@ -350,7 +383,7 @@ static func bulk_dialog(l: Lobby) -> void:
 				func() -> void: bulk(l, max_r), "danger", n == 0])
 	actions.append(["Cancel", null, "ghost"])
 	l.open_dialog("Bulk salvage", "Break down unwanted gear",
-			"Equipped and locked items are always kept. Salvaging returns Spirit Stones, plus half of those spent enhancing.", actions)
+			"Equipped and locked items are always kept. Salvaging returns Spirit Stones by rarity; upgrades stay on the slots.", actions)
 
 
 static func bulk(l: Lobby, rarity_max: int) -> void:

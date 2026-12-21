@@ -70,8 +70,9 @@ func fresh() -> Dictionary:
 		"heroes": hs, "bag": [], "equip": equip, "pages": {}, "nextId": one, "peril": peril, "daily": null,
 		"totals": _fresh_totals(), "tree": [], "seen": {}, "refund": zero, "arsenal": {"v": one, "keep": [], "fresh": []}}
 	_clean_exts(a)
-	# Its chart is the new one from the start (old_chart).
+	# Its chart is the new one from the start (old_chart), and its upgrades are the slots' (old_gear).
 	a["chartRefund"] = zero
+	a[AccountGear.SLOTS_KEY] = AccountGear.slot_clean({})
 	return a
 
 
@@ -108,6 +109,11 @@ func _step(n: int, o: Dictionary) -> void:
 			# Meridian Chart and the Renown ranks were redrawn. Nothing is done here: old_chart, after the steps, refunds
 			# the old chart and records the old rank for a save of any version, since the version alone cannot tell
 			# whether a save comes from the JavaScript game.
+			pass
+		2:
+			# 2->3 (the port's own step; account_ref.cjs PORT_STEPS): gear upgrades moved from the items to the
+			# slots. Nothing is done here: old_gear, at the end of restore, makes the slot levels and the refund for
+			# a save without slotPlus. The new number keeps an older build of the port from writing over such a save.
 			pass
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
@@ -250,7 +256,67 @@ func restore(old_in: Dictionary) -> Dictionary:
 			a.erase(ChartPrestige.KEY)
 		else:
 			a[ChartPrestige.KEY] = pr
+	# The slots' upgrade levels: cleaned when the save has them, made once from the items when it has not.
+	if a.get(AccountGear.SLOTS_KEY, null) is Dictionary:
+		a[AccountGear.SLOTS_KEY] = AccountGear.slot_clean(a[AccountGear.SLOTS_KEY])
+	else:
+		old_gear(a)
 	return a
+
+
+## Gear upgrades moved from the items to the equipment slots (the owner, 21 December 2026; AccountGear). Run once, by
+## restore, on a clean account a without the slotPlus field (every save made before the move: the JavaScript game's
+## and the port's up to version 2); slotPlus is the record that it ran, and restore only cleans it afterwards, so it
+## never runs twice on one account. Nobody loses their best upgrade, and nothing spent is lost:
+##   - each slot's level is the highest plus among the bag's items of that slot (0 when none);
+##   - the item that gave it counts as moved to the slot: the worn item when it has that plus, else the first such
+##     item in the bag;
+##   - every other item's enhancing is paid back at the old per-item prices (AccountGear.item_spent: meta.js
+##     enhanceCost summed over its levels), Spirit Stones to stones and Jade to jade.
+## Written: slotPlus, slotRefund {stones, jade} (what was paid back), and slotNotice 1 when any item had a plus (the
+## lobby tells of the change once: AccountActions.slot_notice_ack). Items keep their plus and spent; nothing reads
+## them any more (salvage pays the rarity's stones only). account_ref.cjs __oldGear is its JavaScript twin.
+static func old_gear(a: Dictionary) -> void:
+	var c: AccountContent = AccountContent.shared()
+	var levels: Dictionary = {}
+	for s: String in c.slot_ids:
+		levels[s] = 0.0
+	var kept: Dictionary = {}
+	var stones: float = 0.0
+	var jade: float = 0.0
+	var any: bool = false
+	var equip: Dictionary = AccountNum.meta_obj(a.get("equip", null))
+	for v: Variant in a.get("bag", []):
+		var it: Dictionary = v
+		var plus: float = AccountNum.f(it.get("plus", null))
+		if not (plus > 0.0):
+			continue
+		any = true
+		var spent: Dictionary = AccountGear.item_spent(it)
+		stones += AccountNum.f(spent["stones"])
+		jade += AccountNum.f(spent["jade"])
+		var slot: String = str(it["slot"])
+		var worn: bool = AccountNum.same(equip.get(slot, null), it["id"])
+		var k: Dictionary = kept.get(slot, {})
+		if k.is_empty() or plus > AccountNum.f(k["plus"]) or (plus == AccountNum.f(k["plus"]) and worn and not k["worn"]):
+			kept[slot] = {"plus": plus, "spent": spent, "worn": worn}
+	for s: String in c.slot_ids:
+		if kept.has(s):
+			var k: Dictionary = kept[s]
+			levels[s] = k["plus"]
+			stones -= AccountNum.f((k["spent"] as Dictionary)["stones"])
+			jade -= AccountNum.f((k["spent"] as Dictionary)["jade"])
+	a["stones"] = AccountNum.f(a.get("stones", null)) + stones
+	a["jade"] = AccountNum.f(a.get("jade", null)) + jade
+	a[AccountGear.SLOTS_KEY] = levels
+	a["slotRefund"] = {"stones": stones, "jade": jade}
+	if any:
+		a["slotNotice"] = 1.0
+
+
+## Whether restore runs old_gear on old (a parsed save, before its upgrade), so the store writes the result at once.
+static func moves_gear(old: Dictionary) -> bool:
+	return not (old.get(AccountGear.SLOTS_KEY, null) is Dictionary)
 
 
 ## meta.js metaHero

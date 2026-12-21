@@ -140,35 +140,31 @@ static func recruit(acc_in: Dictionary, _ctx: AccountCtx, i: int) -> Result:
 
 # ---- Gear ----
 
-## meta.js enhanceCost(it): {stones, jade}.
-static func enhance_cost(it: Dictionary) -> Dictionary:
-	var plus1: float = AccountNum.f(it.get("plus", null)) + 1.0
-	var t: float = JsNum.math_floor(AccountNum.f(it.get("tier", null)))
-	return {"stones": _a("enhance_stones") * plus1 * (AccountNum.f(it.get("rarity", null)) + 1.0),
-		"jade": _a("enhance_jade") * plus1 * JsNum.math_max(1.0, t if AccountNum.truthy(t) else 1.0)}
-
-
-## meta.js enhance(it): one more + for stones and Jade (the stones count as spent on it), then the day's forge
-## bounty counts it. value: the item's new +.
-static func enhance(acc_in: Dictionary, ctx: AccountCtx, id: float) -> Result:
-	var it0: Dictionary = _item(acc_in, id)
-	if it0.is_empty():
+## One more level for equipment slot slot_id (AccountGear: upgrades belong to the slot, the owner, 21 December 2026),
+## for AccountGear.slot_cost of its level in Spirit Stones and Jade, up to plus_max; then the day's forge bounty
+## counts it. Whatever item is worn there, or put there later, counts at the new level. value: the slot's new level.
+## tests/godot/ref/account_ref.cjs __slotEnhance is the JavaScript twin.
+static func enhance_slot(acc_in: Dictionary, ctx: AccountCtx, slot_id: String) -> Result:
+	if not _c().slot_by_id.has(slot_id):
 		return _no(acc_in, "missing")
-	var c: Dictionary = enhance_cost(it0)
-	if AccountNum.f(it0.get("plus", null)) >= _a("plus_max") or AccountNum.f(acc_in.get("stones", null)) < AccountNum.f(c["stones"]) \
+	var level: float = AccountGear.slot_level(acc_in, slot_id)
+	var c: Dictionary = AccountGear.slot_cost(level)
+	if level >= AccountGear.plus_max() or AccountNum.f(acc_in.get("stones", null)) < AccountNum.f(c["stones"]) \
 			or AccountNum.f(acc_in.get("jade", null)) < AccountNum.f(c["jade"]):
 		return _no(acc_in, "cannot")
 	var acc: Dictionary = acc_in.duplicate(true)
-	var it: Dictionary = _item(acc, id)
 	acc["stones"] = AccountNum.f(acc["stones"]) - AccountNum.f(c["stones"])
 	acc["jade"] = AccountNum.f(acc["jade"]) - AccountNum.f(c["jade"])
-	it["spent"] = AccountNum.or0(it.get("spent", null)) + AccountNum.f(c["stones"])
-	it["plus"] = AccountNum.f(it["plus"]) + 1.0
+	if not (acc.get(AccountGear.SLOTS_KEY, null) is Dictionary):
+		acc[AccountGear.SLOTS_KEY] = AccountGear.slot_clean({})
+	var levels: Dictionary = acc[AccountGear.SLOTS_KEY]
+	levels[slot_id] = level + 1.0
 	Bounties.track(acc, ctx.day, "forge", 1.0)
-	return _done(acc, it["plus"])
+	return _done(acc, level + 1.0)
 
 
-## meta.js salvage(it): the item breaks into Spirit Stones; a worn or locked item is refused. value: the stones.
+## meta.js salvage(it): the item breaks into Spirit Stones (its rarity's, AccountRolls.salvage_value); a worn or
+## locked item is refused. value: the stones.
 static func salvage(acc_in: Dictionary, _ctx: AccountCtx, id: float) -> Result:
 	var it0: Dictionary = _item(acc_in, id)
 	if it0.is_empty():
@@ -382,6 +378,17 @@ static func refund_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
 	if acc.has("rankNotice"):
 		acc["rankNotice"] = 0.0
 	return _done(acc, jade if owed else 0.0)
+
+
+## The one-time notice that gear upgrades moved to the slots (slotNotice, written by SaveClean.old_gear) is marked
+## told (0). value: {stones, jade}, what the move paid back (slotRefund).
+static func slot_notice_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
+	if not AccountNum.truthy(acc_in.get("slotNotice", null)):
+		return _no(acc_in, "nothing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["slotNotice"] = 0.0
+	var paid: Dictionary = AccountNum.meta_obj(acc.get("slotRefund", null))
+	return _done(acc, {"stones": AccountNum.meta_int(paid.get("stones", null)), "jade": AccountNum.meta_int(paid.get("jade", null))})
 
 
 ## hall.js hallHeroArts: hero i's arts page shows its New unlocks once, and they are cleared. value: the ids shown

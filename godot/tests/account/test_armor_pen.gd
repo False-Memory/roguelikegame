@@ -10,7 +10,8 @@ func _item(slot: String, rarity: float, tier: float, plus: float, affixes: Array
 
 
 func _pen_of(it: Dictionary) -> float:
-	return AccountNum.or0(AccountGear.item_stats(it).get("armorPen", null))
+	# The test items carry the level they are counted at (the level of the slot they would sit in).
+	return AccountNum.or0(AccountGear.item_stats(it, AccountNum.f(it["plus"])).get("armorPen", null))
 
 
 func test_a_it_rolls_on_charms_only() -> void:
@@ -60,6 +61,8 @@ func test_c_a_save_keeps_it_on_a_charm_only() -> void:
 	acc["nextId"] = AccountNum.f(acc["nextId"]) + 1.0
 	(acc["bag"] as Array).append(it)
 	(acc["equip"] as Dictionary)["charm"] = it["id"]
+	# Upgrades belong to the slot: the charm slot at the item's +2.
+	(acc[AccountGear.SLOTS_KEY] as Dictionary)["charm"] = 2.0
 	var text: String = JsJson.write(acc)
 	ok(text != "", "the account writes")
 	var back: SaveClean.Read = cl.read(text)

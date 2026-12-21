@@ -248,12 +248,10 @@ static func slot_name(row: Dictionary) -> String:
 	return "Third weapon" if AccountNum.truthy(u.get("stars", null)) else ("Second weapon" if AccountNum.truthy(u.get("level", null)) else "Weapon")
 
 
-## An item's one-line name: "Bronze Charm +1 · Epic · T2".
+## An item's one-line name: "Bronze Charm · Epic · T2" (upgrades belong to the slot, not the item).
 static func item_line(it: Dictionary) -> String:
 	var rar: Dictionary = _c().rarities[clampi(int(AccountNum.f(it.get("rarity", 0.0))), 0, _c().rarities.size() - 1)]
-	var plus: float = AccountNum.f(it.get("plus", 0.0))
-	return "%s%s · %s · T%s" % [str(it.get("name", "")), " +%s" % num(plus) if plus > 0.0 else "", str(rar["name"]),
-		num(AccountNum.f(it.get("tier", 1.0)))]
+	return "%s · %s · T%s" % [str(it.get("name", "")), str(rar["name"]), num(AccountNum.f(it.get("tier", 1.0)))]
 
 
 static func rarity_color(it: Dictionary) -> Color:

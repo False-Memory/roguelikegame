@@ -109,11 +109,11 @@ static func random_shard_hero(acc: Dictionary, rng: RngStream) -> int:
 	return int(floorf(rng.next() * float(n)))
 
 
-## meta.js salvageValue: the stones an item breaks into.
+## meta.js salvageValue without its half of the stones spent enhancing the item: the stones an item breaks into, by
+## its rarity. Upgrades belong to the slots now, and what items had spent was refunded (SaveClean.old_gear).
 static func salvage_value(it: Dictionary) -> float:
 	var vals: Array = _c().actions["salvage"]
-	return AccountNum.f(vals[int(AccountNum.f(it.get("rarity", null)))]) \
-			+ JsNum.math_floor(AccountNum.or0(it.get("spent", null)) * AccountContent.num(_c().actions, "salvage_spent"))
+	return AccountNum.f(vals[int(AccountNum.f(it.get("rarity", null)))])
 
 
 ## meta.js storeItem: puts a new item in the bag marked fresh (true), or salvages it into stones when the bag is
