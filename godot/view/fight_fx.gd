@@ -41,6 +41,11 @@ class Look:
 	var fill: float = 0.0
 	var alpha: float = 1.0
 	var life_from_r: bool = false
+	## The browser game's drawing of it (ArtLooks; NONE: the generic kind above), its tint and whether it stuns.
+	var draw: int = ArtLooks.NONE
+	var tint: Color = Color.WHITE
+	var tinted: bool = false
+	var stun: bool = false
 
 
 static var _cache: Dictionary = {}
@@ -75,6 +80,9 @@ var _fx_a: PackedFloat32Array = PackedFloat32Array()
 var _fx_half: PackedFloat32Array = PackedFloat32Array()
 var _fx_x2: PackedFloat32Array = PackedFloat32Array()
 var _fx_y2: PackedFloat32Array = PackedFloat32Array()
+## The picture's own spin and roll of each art look (never the fight's randomness).
+var _fx_spin: PackedFloat32Array = PackedFloat32Array()
+var _fx_roll: PackedFloat32Array = PackedFloat32Array()
 var _fx_age: PackedFloat32Array = PackedFloat32Array()
 var _fx_life: PackedFloat32Array = PackedFloat32Array()
 var _fx_col: PackedColorArray = PackedColorArray()
@@ -133,6 +141,8 @@ var _crit_col: Color
 var _outline: Color
 var _bar_bg: Color = Color(0.02, 0.06, 0.07, 0.8)
 var _pale: Color = Color.html("#fffacc")
+var _art_looks: ArtLooks = null
+var _art_fx: ArtLooks.Fx = ArtLooks.Fx.new()
 ## The characters drawn once at every size during the warm-up behind the lobby (warm); empty: none.
 var _warm: String = ""
 var _ev: Dictionary = {}
@@ -220,6 +230,8 @@ func _init(w: WorldView = null) -> void:
 	_fx_half.resize(shapes)
 	_fx_x2.resize(shapes)
 	_fx_y2.resize(shapes)
+	_fx_spin.resize(shapes)
+	_fx_roll.resize(shapes)
 	_fx_age.resize(shapes)
 	_fx_life.resize(shapes)
 	_fx_col.resize(shapes)
@@ -255,6 +267,10 @@ static func _look(id: String, d: Dictionary) -> Look:
 	k.fill = _num(d, "fill", 0.0)
 	k.alpha = _num(d, "alpha", 1.0)
 	k.life_from_r = d.get("life_from_r", false) == true
+	k.draw = ArtLooks.id_of(str(d.get("draw", "")))
+	k.tinted = d.has("tint")
+	k.tint = Color.html(str(d.get("tint", "#ffffff")))
+	k.stun = d.get("stun", false) == true
 	return k
 
 
@@ -504,6 +520,9 @@ func _vfx(ev: Dictionary) -> void:
 	_fx_half[i] = _fv(ev["half"]) if _fv(ev["half"]) > 0.0 else look.half
 	_fx_x2[i] = _fv(ev["x2"])
 	_fx_y2[i] = _fv(ev["y2"])
+	# The browser game rolls these with Math.random: a sweep's start, a quake's cracks, a bolt's jags.
+	_fx_spin[i] = _rand() * TAU if ArtLooks.SPIN_ROLLED.has(look.draw) else _fx_x2[i]
+	_fx_roll[i] = _rand() * 99.0
 	if look.kind == Kind.SPIN:
 		# A spin's start and way round are the picture's own (the JavaScript game rolls them with Math.random).
 		_fx_a[i] = _rand() * TAU
@@ -689,6 +708,8 @@ func _fx_move(from: int, to: int) -> void:
 		_fx_half[to] = _fx_half[from]
 		_fx_x2[to] = _fx_x2[from]
 		_fx_y2[to] = _fx_y2[from]
+		_fx_spin[to] = _fx_spin[from]
+		_fx_roll[to] = _fx_roll[from]
 		_fx_age[to] = _fx_age[from]
 		_fx_life[to] = _fx_life[from]
 		_fx_col[to] = _fx_col[from]
@@ -791,6 +812,25 @@ func draw3d(w: WorldView) -> void:
 		var col: Color = _fx_col[i]
 		var fade: float = (1.0 - u) * k.alpha
 		var r: float = _fx_r[i]
+		if k.draw != ArtLooks.NONE and w.art != null:
+			_art_fx.x = x
+			_art_fx.y = y
+			_art_fx.r = r
+			_art_fx.a = _fx_a[i]
+			_art_fx.half = _fx_half[i]
+			_art_fx.spin = _fx_spin[i]
+			_art_fx.roll = _fx_roll[i]
+			_art_fx.x2 = _fx_x2[i]
+			_art_fx.y2 = _fx_y2[i]
+			_art_fx.tint = k.tint
+			_art_fx.tinted = k.tinted
+			_art_fx.stun = k.stun
+			_art_fx.time = _clock
+			_art_fx.stage = w.stage_no()
+			if _art_looks == null or _art_looks.d != w.art:
+				_art_looks = ArtLooks.new(w.art)
+			_art_looks.draw(k.draw, _art_fx, 1.0 - u, u)
+			continue
 		match k.kind:
 			Kind.RING:
 				var rr: float = r * (1.0 - (1.0 - k.grow) * u) if k.shrink else r * (k.grow + (1.0 - k.grow) * _ease(u))
@@ -874,8 +914,8 @@ func _burst_draw(w: WorldView, x: float, y: float, r: float, col: Color, u: floa
 	var rr: float = r * u
 	if rr > 0.5:
 		var a: float = minf(1.0, k + 0.15)
-		art.arc(art.sheet_add, x, y, 3.0, rr * 0.95, 0.0, TAU, rr * 0.1, 0.0, col, a, a)
-		art.arc(art.sheet_add, x, y, 3.4, rr * 0.91 * 0.95, 0.0, TAU, rr * 0.091, 0.0, _pale, k * 0.8, k * 0.8)
+		art.arc(ArtDraw.A, x, y, 3.0, rr * 0.95, 0.0, TAU, rr * 0.1, 0.0, col, a, a, false)
+		art.arc(ArtDraw.A, x, y, 3.4, rr * 0.91 * 0.95, 0.0, TAU, rr * 0.091, 0.0, _pale, k * 0.8, k * 0.8, false)
 	if rr > 8.0:
 		art.beam(x, 0.0, y, rr, 10.0 + 22.0 * k, col, k * 0.7)
 	if k > 0.45:

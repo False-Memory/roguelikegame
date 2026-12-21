@@ -196,9 +196,28 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   ground and the foes around a flash with a point light (not ported: the Godot view's lit surfaces use their own
   shaders).
 
+### The art looks of swings, sweeps, bolts and quakes
+
+- `godot/view/world/art_looks.gd` (ArtLooks): the 30 looks of `r3artfx.js` line for line (bell, chime, tribulation,
+  sweep, wheel, ribbon, aurora, stomp, collapse, after, peak, thrust, azure, crescent, split, bolt, heavens, chain,
+  leap, boom, bloomBurst, splash, meteor, pillarFall, pillar, eclipse, goldbell, cleave, roar, qinring), drawn on
+  the three layers of the browser game (light added, colour over it, ink over that; a light band or ribbon also
+  drawn as colour under it, `r3vDual`), with the brush cut's flecks and glint, bolts with forks, spikes with shaded
+  faces. 38 entries of `effects.json` name one with `"draw"` (variants pass the browser game's `tint` or `stun`);
+  their generic type stays as the fallback when the art batches are off. The spin of a sweep, wheel or crescent
+  and the roll of a quake or bolt come from the view's own generator.
+- A ribbon of more than two points is ONE copy: its points go up once a frame in a float texture (`effects.json`
+  "art_draw" "points") and the shader builds it. Measured in the web build with 124 foes and 200 art looks at once
+  (the art looks' cap): the 3D view took 9.4 ms a frame (19.5 ms when every ribbon segment was a copy) and frames
+  stayed at 16.7 ms on average.
+- Side by side: `tests/out/style/fx-side-looks-1.png` to `-4.png` (12 looks of the table each, in a ring around the
+  hero; the Godot camera is nearer, so the outer ones are cut off). Not ported: `r3vFlash`'s point lights, and the
+  browser game's lower detail when its frame-time governor steps down (`r3vDetail`).
+
 ### Not ported (the effects)
 
 - The zones' shaders (`r3zones.js`: the brush's ink pools, fire fields and the rest are still flat discs and rings),
-  the art effects of swings and sweeps beyond the shapes in `effects.json` (`r3artfx.js`, `r3artx0-4.js`), the
+  the art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
+  still use the generic shapes of `effects.json`), the
   ground decals (`r3decals.js`), the storm and hazard models (`r3fx.js` mortars, whirlpools, fissures; the
   telegraphs of `r3tele.js`), the held weapons orbiting the hero (`r3held.js`), the sky dome and weather.

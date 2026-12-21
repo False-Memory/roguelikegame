@@ -152,6 +152,11 @@ var warming: int = 0
 const WARM_PARTS: int = 17
 
 
+
+## The stage's number in the fight's list (the art looks' stone).
+func stage_no() -> int:
+	return _stage
+
 func _init() -> void:
 	name = "World"
 	camera = Camera3D.new()

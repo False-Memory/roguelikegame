@@ -421,3 +421,56 @@ func test_speed_busy_fight_with_effects() -> void:
 	print("INFO fx: %d frames, up to %d foes, %d art effects and %d numbers/texts at once: world update with feedback %.3f ms a frame (worst %.3f) (headless, no GPU)"
 			% [frames, m.world.shown_foes, most_fx, most_text, world_ms / frames, worst])
 	m.free()
+
+
+# Every look with a "draw" is drawn with the art batches (the browser game's look), within their caps, and the same
+# each time; without the art batches it falls back on its generic kind. The view's drawing leaves the fight as it was.
+func test_art_looks() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 5)
+	var f: Fight = m.fight
+	var fx: FightFx = m.world.fx
+	var w: WorldView = m.world
+	var h: FightHero = f.heroes[0]
+	var before: String = "%s %s %d" % [h.x, h.y, f.foes.size()]
+	var drawn: int = 0
+	for id: String in fx.looks:
+		var look: FightFx.Look = fx.looks[id]
+		if look.draw == ArtLooks.NONE:
+			continue
+		drawn += 1
+		fx.begin_fight(f)
+		fx.take(f, [{"type": "vfx", "foe": null, "hero": h, "amount": 120.0, "source": id, "x": h.x + 40.0,
+			"y": h.y, "a": 0.5, "half": 0.9, "x2": h.x + 200.0, "y2": h.y - 60.0}] as Array[Dictionary])
+		for i: int in 3:
+			fx.step(1.0 / 60.0)
+		var counts: PackedInt32Array = PackedInt32Array()
+		for pass_i: int in 2:
+			for b: ViewBatch in w._batches:
+				b.begin()
+			w.art.begin(w.camera)
+			fx.draw3d(w)
+			var art_n: int = 0
+			for b: ViewBatch in w.art._all:
+				art_n += b.n
+				ok(b.n <= b.limit, "%s stays within its batch's cap" % id)
+			var plain_n: int = w.ring.n + w.bar.n + w.cyl.n + w.disc.n
+			counts.append(art_n)
+			ok(art_n > 0, "%s draws with the art batches" % id)
+			eq(plain_n, 0, "%s draws no generic shapes" % id)
+			w.art.end()
+			for b: ViewBatch in w._batches:
+				b.end()
+		eq(counts[0], counts[1], "%s draws the same twice" % id)
+		var art: ArtDraw = w.art
+		w.art = null
+		for b: ViewBatch in w._batches:
+			b.begin()
+		fx.draw3d(w)
+		ok(w.ring.n + w.bar.n + w.cyl.n + w.disc.n + w.ball.n > 0, "%s falls back on its generic kind" % id)
+		for b: ViewBatch in w._batches:
+			b.end()
+		w.art = art
+	ok(drawn >= 38, "the browser game's art looks are drawn (%d)" % drawn)
+	eq("%s %s %d" % [h.x, h.y, f.foes.size()], before, "drawing changed nothing in the fight")
+	m.free()

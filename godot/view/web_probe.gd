@@ -300,8 +300,12 @@ func _fx_show(what: String) -> void:
 				var y: float = h.y + sin(a) * d * 0.75
 				var k: Variant = fx.looks.get(ids[i])
 				var r: float = (k as FightFx.Look).r if k is FightFx.Look else 0.0
+				var half: float = (k as FightFx.Look).half if k is FightFx.Look else 0.0
+				# As the browser game's check passes them: a lash turns the positive way (its x2) and a fan is 0.9 wide.
+				var lash: bool = k is FightFx.Look and (k as FightFx.Look).draw in [ArtLooks.RIBBON, ArtLooks.AURORA]
 				evs.append({"type": "vfx", "foe": null, "hero": null, "amount": r if r > 0.0 else 120.0,
-					"source": str(ids[i]), "x": x, "y": y, "a": a + 0.6, "half": 0.0, "x2": x + 140.0, "y2": y - 60.0})
+					"source": str(ids[i]), "x": x, "y": y, "a": a + 0.6, "half": half if half > 0.0 else 0.9,
+					"x2": 1.0 if lash else x + 140.0, "y2": y - 60.0})
 	if not evs.is_empty():
 		fx.take(f, evs)
 

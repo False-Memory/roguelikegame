@@ -1,5 +1,5 @@
 {
-	"about": "The fight's pictures in the view (src/fight/game.js runFx, src/view3d/effects/*): what each art effect, damage number, floating text, burst and shake looks like. Every 'vfx' event the fight emits names a look here; a look is one of the generic types ring, arc, edge, spin, line, link, bolt and mark. Lives are seconds, sizes are fight units, colours are sRGB.",
+	"about": "The fight's pictures in the view (src/fight/game.js runFx, src/view3d/effects/*): what each art effect, damage number, floating text, burst and shake looks like. Every 'vfx' event the fight emits names a look here; a look is one of the generic types ring, arc, edge, spin, line, link, bolt and mark. A look with a 'draw' is drawn as the browser game's art look of that name (r3artfx.js, ArtLooks), with its 'tint' (the colour the browser game passes) and 'stun' (a stunning sweep's wider cut); its generic type is then the fallback when the art batches are off. Lives are seconds, sizes are fight units, colours are sRGB.",
 	"caps": {
 		"effects": 420,
 		"art_looks": 200,
@@ -95,11 +95,15 @@
 		"drip_life": 0.9
 	},
 	"art_draw": {
-		"about": "The most copies of each of the art batches (ArtDraw) a frame draws: light bands, colour bands, ink bands, ribbons, ink ribbons, sprites, smoke, brush cuts, ink stains and spikes.",
-		"sheets": 1200,
-		"ink": 400,
-		"segments": 1200,
-		"sprites": 1600,
+		"about": "The most copies a frame draws in each of the art batches (ArtDraw), per layer (light added, colour over it, ink over that): bands (sheets; ink: the ink layer's bands, ribbons and quads), two-point lines, ribbons (one copy each, their points sent up in a texture: points is the most points a frame), quads and triangles; and in all: light sprites, ink sprites, smoke, brush cuts, ink stains and spikes. What passes a cap in a frame is not drawn.",
+		"sheets": 2000,
+		"ink": 1200,
+		"segments": 2000,
+		"ribbons": 1500,
+		"points": 16384,
+		"quads": 1500,
+		"sprites": 2000,
+		"ink_sprites": 64,
 		"smoke": 320,
 		"cuts": 64,
 		"blots": 160,
@@ -107,6 +111,7 @@
 	},
 	"looks": {
 		"cleave": {
+			"draw": "cleave",
 			"type": "arc",
 			"color": "#86dfbd",
 			"life": 0.2,
@@ -114,6 +119,7 @@
 			"sweep": true
 		},
 		"goldbell": {
+			"draw": "goldbell",
 			"type": "edge",
 			"color": "#f7c948",
 			"life": 0.3,
@@ -122,6 +128,7 @@
 			"half": 0.7
 		},
 		"sweep": {
+			"draw": "sweep",
 			"type": "spin",
 			"color": "#ffda79",
 			"life": 0.28,
@@ -129,6 +136,8 @@
 			"r": 110
 		},
 		"sweep_stun": {
+			"draw": "sweep",
+			"stun": true,
 			"type": "spin",
 			"color": "#fff1a0",
 			"life": 0.28,
@@ -136,6 +145,7 @@
 			"r": 110
 		},
 		"wheel": {
+			"draw": "wheel",
 			"type": "spin",
 			"color": "#ff9a3c",
 			"life": 0.4,
@@ -143,6 +153,7 @@
 			"r": 140
 		},
 		"ribbon": {
+			"draw": "ribbon",
 			"type": "arc",
 			"color": "#ff6f8e",
 			"life": 0.32,
@@ -150,6 +161,7 @@
 			"sweep": true
 		},
 		"aurora": {
+			"draw": "aurora",
 			"type": "arc",
 			"color": "#ff6f8e",
 			"life": 0.32,
@@ -157,12 +169,14 @@
 			"sweep": true
 		},
 		"qinring": {
+			"draw": "qinring",
 			"type": "ring",
 			"color": "#9fd8ff",
 			"life": 0.4,
 			"grow": 0.25
 		},
 		"roar": {
+			"draw": "roar",
 			"type": "ring",
 			"color": "#9ec252",
 			"life": 0.45,
@@ -170,6 +184,7 @@
 			"grow": 0.3
 		},
 		"roar_big": {
+			"draw": "roar",
 			"type": "ring",
 			"color": "#c4d89a",
 			"life": 0.5,
@@ -184,6 +199,7 @@
 			"grow": 0.6
 		},
 		"bloomBurst": {
+			"draw": "bloomBurst",
 			"type": "ring",
 			"color": "#ff8fb5",
 			"life": 0.35,
@@ -191,6 +207,8 @@
 			"grow": 0.2
 		},
 		"bloomBurst_feather": {
+			"draw": "bloomBurst",
+			"tint": "#ff6a3d",
 			"type": "ring",
 			"color": "#ff6a3d",
 			"life": 0.35,
@@ -198,6 +216,7 @@
 			"grow": 0.2
 		},
 		"peak": {
+			"draw": "peak",
 			"type": "ring",
 			"color": "#d9a066",
 			"life": 0.7,
@@ -205,6 +224,7 @@
 			"fill": 0.3
 		},
 		"stomp": {
+			"draw": "stomp",
 			"type": "ring",
 			"color": "#d9a066",
 			"life": 0.6,
@@ -212,6 +232,7 @@
 			"fill": 0.18
 		},
 		"collapse": {
+			"draw": "collapse",
 			"type": "ring",
 			"color": "#ffcf6a",
 			"life": 0.6,
@@ -219,12 +240,14 @@
 			"fill": 0.22
 		},
 		"after": {
+			"draw": "after",
 			"type": "ring",
 			"color": "#d9a066",
 			"life": 0.4,
 			"grow": 0.4
 		},
 		"bell": {
+			"draw": "bell",
 			"type": "ring",
 			"color": "#a7fbe0",
 			"life": 0.6,
@@ -232,6 +255,7 @@
 			"grow": 0.6
 		},
 		"chime": {
+			"draw": "chime",
 			"type": "ring",
 			"color": "#ffda79",
 			"life": 0.6,
@@ -239,6 +263,8 @@
 			"grow": 0.6
 		},
 		"splash": {
+			"draw": "splash",
+			"tint": "#ff9b5e",
 			"type": "ring",
 			"color": "#ff9b5e",
 			"life": 0.35,
@@ -246,6 +272,8 @@
 			"fill": 0.3
 		},
 		"splash_awake": {
+			"draw": "splash",
+			"tint": "#ffd56a",
 			"type": "ring",
 			"color": "#ffd56a",
 			"life": 0.35,
@@ -253,6 +281,8 @@
 			"fill": 0.3
 		},
 		"boom": {
+			"draw": "boom",
+			"tint": "#ffe08a",
 			"type": "ring",
 			"color": "#ffe08a",
 			"life": 0.3,
@@ -260,6 +290,8 @@
 			"fill": 0.3
 		},
 		"boom_sigil": {
+			"draw": "boom",
+			"tint": "#ffcf4a",
 			"type": "ring",
 			"color": "#ffcf4a",
 			"life": 0.3,
@@ -267,6 +299,8 @@
 			"fill": 0.3
 		},
 		"boom_wild": {
+			"draw": "boom",
+			"tint": "#7fe3ff",
 			"type": "ring",
 			"color": "#7fe3ff",
 			"life": 0.3,
@@ -274,6 +308,7 @@
 			"fill": 0.3
 		},
 		"meteor": {
+			"draw": "meteor",
 			"type": "ring",
 			"color": "#ff7a2a",
 			"life": 0.45,
@@ -282,6 +317,7 @@
 			"fill": 0.35
 		},
 		"tribulation": {
+			"draw": "tribulation",
 			"type": "ring",
 			"color": "#8d6bff",
 			"life": 0.7,
@@ -289,6 +325,7 @@
 			"grow": 0.1
 		},
 		"eclipse": {
+			"draw": "eclipse",
 			"type": "ring",
 			"color": "#9a6bff",
 			"life": 0.55,
@@ -297,36 +334,43 @@
 			"fill": 0.4
 		},
 		"bolt": {
+			"draw": "bolt",
 			"type": "bolt",
 			"color": "#b48cff",
 			"life": 0.32,
 			"w": 16
 		},
 		"heavens": {
+			"draw": "heavens",
 			"type": "bolt",
 			"color": "#c3a6ff",
 			"life": 0.32,
 			"w": 20
 		},
 		"heavens_trib": {
+			"draw": "heavens",
+			"tint": "#c3a6ff",
 			"type": "bolt",
 			"color": "#c3a6ff",
 			"life": 0.32,
 			"w": 20
 		},
 		"pillarFall": {
+			"draw": "pillarFall",
 			"type": "bolt",
 			"color": "#ffe9a0",
 			"life": 0.25,
 			"w": 30
 		},
 		"pillar": {
+			"draw": "pillar",
 			"type": "bolt",
 			"color": "#ffd36b",
 			"life": 0.6,
 			"w": 40
 		},
 		"thrust": {
+			"draw": "thrust",
 			"type": "line",
 			"color": "#7fd4ff",
 			"life": 0.24,
@@ -334,6 +378,7 @@
 			"w": 14
 		},
 		"azure": {
+			"draw": "azure",
 			"type": "line",
 			"color": "#7fd4ff",
 			"life": 0.24,
@@ -341,12 +386,14 @@
 			"w": 18
 		},
 		"split": {
+			"draw": "split",
 			"type": "line",
 			"color": "#ffd36b",
 			"life": 0.45,
 			"w": 18
 		},
 		"crescent": {
+			"draw": "crescent",
 			"type": "spin",
 			"color": "#ffd36b",
 			"life": 0.35,
@@ -354,18 +401,23 @@
 			"r": 90
 		},
 		"chain": {
+			"draw": "chain",
+			"tint": "#f4e06a",
 			"type": "link",
 			"color": "#9fd0ff",
 			"life": 0.2,
 			"w": 5
 		},
 		"chain_trib": {
+			"draw": "chain",
+			"tint": "#d9c6ff",
 			"type": "link",
 			"color": "#d9c6ff",
 			"life": 0.2,
 			"w": 6
 		},
 		"leap": {
+			"draw": "leap",
 			"type": "link",
 			"color": "#7fe3ff",
 			"life": 0.3,

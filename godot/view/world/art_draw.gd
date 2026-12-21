@@ -211,15 +211,105 @@ void fragment() {
 }
 """
 
-## Light added to the picture (the browser game's r3vA and additive pools), colour laid over it (r3vS) and ink
-## over that (r3vD): one sheet and one segment batch of each, drawn in that order.
-var sheet_add: ViewBatch
-var sheet_mix: ViewBatch
-var sheet_ink: ViewBatch
-var seg_add: ViewBatch
-var seg_mix: ViewBatch
-var seg_ink: ViewBatch
+## A quad (two triangles a b c and b d c, as r3vQ) from four corners: MODEL_MATRIX's columns a, b, c and its origin
+## d; INSTANCE_CUSTOM the alpha at each. A triangle is a quad whose d is its c.
+const _QUAD: String = """
+varying float v_a;
+void vertex() {
+	mat4 m = MODEL_MATRIX;
+	vec3 ab = mix(m[0].xyz, m[1].xyz, UV.y);
+	vec3 cd = mix(m[2].xyz, m[3].xyz, UV.y);
+	VERTEX = mix(ab, cd, UV.x);
+	v_a = mix(mix(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, UV.y), mix(INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.w, UV.y), UV.x);
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ALPHA = clamp(v_a * COLOR.a, 0.0, 1.0);
+}
+"""
+
+## A ribbon through up to PMAX points (r3vStrip) as ONE copy: its points are in the texture pts (one point a texel,
+## PW a row), from MODEL_MATRIX[0].x on, [0].y of them, [0].z wide; INSTANCE_CUSTOM: alpha at its start and its end,
+## its profile (plus FACING when it lies flat; the other way round from a sheet, as r3vStrip's flat).
+const PMAX: int = 96
+const PW: int = 1024
+const _POLY: String = """
+uniform sampler2D pts : filter_nearest;
+varying float v_a;
+vec3 pt(int i) {
+	return texelFetch(pts, ivec2(i % 1024, i / 1024), 0).xyz;
+}
+float s_prof(float p, float u) {
+	if (p < 0.5) return 1.0;
+	if (p < 1.5) return 0.25 + 0.75 * sin(3.14159265 * u);
+	if (p < 2.5) return max(0.03, 1.0 - u);
+	if (p < 3.5) return 0.03 + 0.97 * u;
+	return max(0.03, sin(3.14159265 * u));
+}
+void vertex() {
+	mat4 m = MODEL_MATRIX;
+	int s = int(m[0].x + 0.5);
+	int n = max(int(m[0].y + 0.5), 2);
+	int i = min(int(UV.x * 95.0 + 0.5), n - 1);
+	vec3 p = pt(s + i);
+	vec3 t = pt(s + min(i + 1, n - 1)) - pt(s + max(i - 1, 0));
+	float u = float(i) / float(n - 1);
+	float mode = INSTANCE_CUSTOM.z;
+	vec3 side;
+	if (mode >= 7.5) {
+		side = vec3(t.z, 0.0, -t.x);
+		mode -= 8.0;
+	} else {
+		side = cross(t, INV_VIEW_MATRIX[3].xyz - p);
+	}
+	float l = length(side);
+	side = l > 0.00001 ? side / l : vec3(1.0, 0.0, 0.0);
+	VERTEX = p + side * ((UV.y - 0.5) * m[0].z * s_prof(mode, u));
+	v_a = mix(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, u);
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ALPHA = clamp(v_a * COLOR.a, 0.0, 1.0);
+}
+"""
+
+## r3vSpike's faces: each lit by its way round (0.55 to 1.1 of the colour, brightest toward the light).
+const _SPIKE: String = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;
+varying vec3 v_w;
+void vertex() {
+	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec3 n = cross(dFdx(v_w), dFdy(v_w));
+	if (!FRONT_FACING) n = -n;
+	float sh = 0.55 + 0.55 * max(0.0, cos(atan(n.z, n.x) + 0.9));
+	ALBEDO = min(COLOR.rgb * sh, vec3(1.0));
+	ALPHA = COLOR.a;
+}
+"""
+
+## The three layers of the browser game's effects (r3vA light added to the picture, r3vS colour over it, r3vD ink
+## over that): every drawing call names one.
+const A: int = 0
+const S: int = 1
+const D: int = 2
+## An additive band or ribbon is drawn twice, the second time as colour under it at this share of its alpha
+## (r3vDual), so that it reads on a light ground too.
+const DUAL: float = 0.8
+
+var sheets: Array[ViewBatch] = []
+var segs: Array[ViewBatch] = []
+var polys: Array[ViewBatch] = []
+## The ribbons' points this frame (x, y, z and a spare, one texel each) and the texture they go up in.
+var n_pts: int = 0
+var cap_pts: int = PW
+var _pts: PackedFloat32Array = PackedFloat32Array()
+var _pts_img: Image
+var _pts_tex: ImageTexture
+var quads: Array[ViewBatch] = []
 var bill: ViewBatch
+var bill_ink: ViewBatch
 var smoke: ViewBatch
 var cut: ViewBatch
 var blot: ViewBatch
@@ -228,36 +318,66 @@ var _all: Array[ViewBatch] = []
 ## The camera's right and up (sprites face it) and where it is.
 var cam_basis: Basis = Basis.IDENTITY
 var cam_pos: Vector3 = Vector3.ZERO
+var rx: Vector3 = Vector3.RIGHT
+var ux: Vector3 = Vector3.UP
 var _sprite: Basis = Basis.IDENTITY
+## Scratch points of a ribbon (r3vPX, r3vPY, r3vPZ).
+var px: PackedFloat32Array = PackedFloat32Array()
+var py: PackedFloat32Array = PackedFloat32Array()
+var pz: PackedFloat32Array = PackedFloat32Array()
 
 static var _grain: ImageTexture = null
 static var _blot: ImageTexture = null
+static var _cols: Dictionary = {}
 
 
 func _init(caps: Dictionary = {}) -> void:
 	name = "ArtDraw"
-	var sheet: ArrayMesh = _strip_mesh(SEGS)
-	var seg: ArrayMesh = _strip_mesh(1)
-	var quad: PlaneMesh = PlaneMesh.new()
-	quad.size = Vector2(1.0, 1.0)
+	px.resize(96)
+	py.resize(96)
+	pz.resize(96)
+	var sheet_mesh: ArrayMesh = _strip_mesh(SEGS)
+	var seg_mesh: ArrayMesh = _strip_mesh(1)
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2(1.0, 1.0)
 	var cone: CylinderMesh = CylinderMesh.new()
 	cone.top_radius = 0.0
 	cone.bottom_radius = 1.0
 	cone.height = 1.0
 	cone.radial_segments = 5
 	cone.rings = 1
-	sheet_add = _batch(sheet, _shader("blend_add", _SHEET_V, 6), int(ViewData.num(caps, "sheets", 1200.0)))
-	sheet_mix = _batch(sheet, _shader("blend_mix", _SHEET_V, 5), int(ViewData.num(caps, "sheets", 1200.0)))
-	sheet_ink = _batch(sheet, _shader("blend_mix", _SHEET_V, 8), int(ViewData.num(caps, "ink", 400.0)))
-	seg_add = _batch(seg, _shader("blend_add", _SEG_V, 6), int(ViewData.num(caps, "segments", 1200.0)))
-	seg_mix = _batch(seg, _shader("blend_mix", _SEG_V, 5), int(ViewData.num(caps, "segments", 1200.0)))
-	seg_ink = _batch(seg, _shader("blend_mix", _SEG_V, 8), int(ViewData.num(caps, "ink", 400.0)))
-	bill = _batch(quad, _plain(_BILL, "blend_add", 10), int(ViewData.num(caps, "sprites", 1600.0)))
-	smoke = _batch(quad, _plain(_SMOKE, "", 7), int(ViewData.num(caps, "smoke", 320.0)))
-	cut = _batch(sheet, _cut_mat(), int(ViewData.num(caps, "cuts", 64.0)))
-	blot = _batch(quad, _blot_mat(), int(ViewData.num(caps, "blots", 160.0)))
-	spike = _batch(cone, _plain("", "", 8), int(ViewData.num(caps, "spikes", 200.0)))
-	_all = [sheet_add, sheet_mix, sheet_ink, seg_add, seg_mix, seg_ink, bill, smoke, cut, blot, spike]
+	var n_sheet: int = int(ViewData.num(caps, "sheets", 1200.0))
+	var n_seg: int = int(ViewData.num(caps, "segments", 2400.0))
+	var n_quad: int = int(ViewData.num(caps, "quads", 1200.0))
+	var n_ink: int = int(ViewData.num(caps, "ink", 600.0))
+	var rows: int = maxi(1, ceili(ViewData.num(caps, "points", 16384.0) / float(PW)))
+	cap_pts = rows * PW
+	_pts.resize(cap_pts * 4)
+	_pts_img = Image.create_empty(PW, rows, false, Image.FORMAT_RGBAF)
+	_pts_tex = ImageTexture.create_from_image(_pts_img)
+	var poly_mesh: ArrayMesh = _strip_mesh(PMAX - 1)
+	var n_poly: int = int(ViewData.num(caps, "ribbons", 1200.0))
+	var blends: PackedStringArray = PackedStringArray(["blend_add", "blend_mix", "blend_mix"])
+	var orders: PackedInt32Array = PackedInt32Array([6, 5, 8])
+	for i: int in 3:
+		var n_sh: int = n_ink if i == D else n_sheet
+		sheets.append(_batch(sheet_mesh, _shader(blends[i], _SHEET_V, orders[i]), n_sh))
+		segs.append(_batch(seg_mesh, _shader(blends[i], _SEG_V, orders[i]), n_ink if i == D else n_seg))
+		quads.append(_batch(seg_mesh, _shader(blends[i], _QUAD, orders[i]), n_ink if i == D else n_quad))
+		var pm: ShaderMaterial = _shader(blends[i], _POLY, orders[i])
+		pm.set_shader_parameter("pts", _pts_tex)
+		polys.append(_batch(poly_mesh, pm, n_ink if i == D else n_poly))
+	bill = _batch(plane, _plain(_BILL, "blend_add", 10), int(ViewData.num(caps, "sprites", 1600.0)))
+	bill_ink = _batch(plane, _plain(_BILL, "blend_mix", 8), int(ViewData.num(caps, "ink_sprites", 64.0)))
+	smoke = _batch(plane, _plain(_SMOKE, "", 7), int(ViewData.num(caps, "smoke", 320.0)))
+	cut = _batch(sheet_mesh, _cut_mat(), int(ViewData.num(caps, "cuts", 64.0)))
+	blot = _batch(plane, _blot_mat(), int(ViewData.num(caps, "blots", 160.0)))
+	spike = _batch(cone, _plain(_SPIKE, "", 8), int(ViewData.num(caps, "spikes", 200.0)))
+	_all.append_array(sheets)
+	_all.append_array(segs)
+	_all.append_array(quads)
+	_all.append_array(polys)
+	_all.append_array([bill, bill_ink, smoke, cut, blot, spike])
 
 
 func _batch(mesh: Mesh, mat: Material, limit: int) -> ViewBatch:
@@ -297,7 +417,7 @@ static var _shaders: Dictionary = {}
 
 
 static func _shader(blend: String, body: String, order: int) -> ShaderMaterial:
-	var key: String = blend + str(body.length())
+	var key: String = blend + str(body.hash())
 	var sh: Shader = _shaders.get(key, null)
 	if sh == null:
 		sh = Shader.new()
@@ -312,7 +432,7 @@ static func _shader(blend: String, body: String, order: int) -> ShaderMaterial:
 
 ## A sprite or plain material: body after its render mode (an empty body: the copy's colour).
 static func _plain(body: String, blend: String, order: int) -> ShaderMaterial:
-	var key: String = "plain" + blend + str(body.length())
+	var key: String = "plain" + blend + str(body.hash())
 	var sh: Shader = _shaders.get(key, null)
 	if sh == null:
 		sh = Shader.new()
@@ -356,10 +476,20 @@ static func _blot_mat() -> ShaderMaterial:
 	return m
 
 
+## A colour from its "#rrggbb", read once (r3vC's cache).
+static func col(hex: String) -> Color:
+	var c: Variant = _cols.get(hex)
+	if c is Color:
+		return c
+	var out: Color = Color.html(hex)
+	_cols[hex] = out
+	return out
+
+
 ## r3vH: the browser game's hash of a whole number and a seed, in [0, 1) (a picture's own numbers, never the
 ## fight's).
-static func hash01(i: float, seed: float) -> float:
-	var s: float = sin(i * 127.1 + seed * 311.7) * 43758.5453
+static func hash01(i: float, sd: float) -> float:
+	var s: float = sin(i * 127.1 + sd * 311.7) * 43758.5453
 	return s - floorf(s)
 
 
@@ -389,10 +519,11 @@ static func blot_texture() -> ImageTexture:
 			s = (s * 16807) % 2147483647
 			var r: float = 2.0 + float(s) / 2147483647.0 * 6.0
 			blobs.append_array(PackedFloat32Array([32.0 + cos(a) * d, 32.0 + sin(a) * d, r]))
+		var nb: int = floori(blobs.size() / 3.0)
 		for y: int in 64:
 			for x: int in 64:
 				var cov: float = 0.0
-				for b: int in floori(blobs.size() / 3.0):
+				for b: int in nb:
 					var dx: float = float(x) + 0.5 - blobs[b * 3]
 					var dy: float = float(y) + 0.5 - blobs[b * 3 + 1]
 					cov = maxf(cov, clampf(blobs[b * 3 + 2] - sqrt(dx * dx + dy * dy) + 0.5, 0.0, 1.0))
@@ -407,63 +538,72 @@ func begin(cam: Camera3D) -> void:
 	if cam != null:
 		cam_basis = cam.transform.basis
 		cam_pos = cam.transform.origin
+	rx = cam_basis.x
+	ux = cam_basis.y
 	# A 1 x 1 plane lies in x and z: its x goes along the camera's right, its z along the camera's up, and its
 	# normal toward the camera.
 	_sprite = Basis(cam_basis.x, cam_basis.z, cam_basis.y)
 	for b: ViewBatch in _all:
 		b.begin()
+	n_pts = 0
 
 
 func end() -> void:
 	for b: ViewBatch in _all:
 		b.end()
+	if n_pts > 0:
+		_pts_img.set_data(PW, ceili(float(cap_pts) / float(PW)), false, Image.FORMAT_RGBAF, _pts.to_byte_array())
+		_pts_tex.update(_pts_img)
 
 
-## A sheet (see the class's note). mode: a profile 0 to 4, plus FACING to turn it to the camera.
-func sheet(b: ViewBatch, cx: float, cz: float, th0: float, th1: float, th2: float, d0: float, d1: float, y0: float,
-		y1: float, y2: float, wn: float, wl: float, mode: float, col: Color, a0: float, a1: float, av: float) -> void:
+## A sheet (see the class's note) on layer l. mode: a profile 0 to 4, plus FACING to turn it to the camera.
+func sheet(l: int, cx: float, cz: float, th0: float, th1: float, th2: float, d0: float, d1: float, y0: float,
+		y1: float, y2: float, wn: float, wl: float, mode: float, c: Color, a0: float, a1: float, av: float) -> void:
 	if a0 <= 0.0 and a1 <= 0.0:
 		return
-	b.add_basis(Basis(Vector3(th0, th1, th2), Vector3(d0, d1, wn), Vector3(y1, y2, wl)), cx, y0, cz, col,
+	sheets[l].add_basis(Basis(Vector3(th0, th1, th2), Vector3(d0, d1, wn), Vector3(y1, y2, wl)), cx, y0, cz, c,
 			Color(mode, a0, a1, av))
 
 
 ## r3vArc: a band along a circle of radius r from angle a0 to a1, w wide, its outer edge lift higher; alpha al0 to
-## al1 along it.
-func arc(b: ViewBatch, x: float, z: float, y: float, r: float, a0: float, a1: float, w: float, lift: float, col: Color,
-		al0: float, al1: float) -> void:
+## al1 along it. On the light layer it is drawn as colour under it too (r3vDual).
+func arc(l: int, x: float, z: float, y: float, r: float, a0: float, a1: float, w: float, lift: float, c: Color,
+		al0: float, al1: float, dual: bool = true) -> void:
 	var ri: float = maxf(0.5, r - w * 0.5)
 	var ro: float = r + w * 0.5
-	sheet(b, x, z, a0, a1 - a0, 0.0, (ri + ro) * 0.5, 0.0, y, 0.0, 0.0, ro - ri, lift, 0.0, col, al0, al1, 1.0)
+	if l == A and dual:
+		sheet(S, x, z, a0, a1 - a0, 0.0, (ri + ro) * 0.5, 0.0, y, 0.0, 0.0, ro - ri, lift, 0.0, c, al0 * DUAL, al1 * DUAL,
+				1.0)
+	sheet(l, x, z, a0, a1 - a0, 0.0, (ri + ro) * 0.5, 0.0, y, 0.0, 0.0, ro - ri, lift, 0.0, c, al0, al1, 1.0)
 
 
-## r3vRing: a crisp band and, on the light batch, a soft falloff just outside it.
-func ring(b: ViewBatch, x: float, z: float, y: float, r: float, w: float, col: Color, a: float) -> void:
-	arc(b, x, z, y, r, 0.0, TAU, w, 0.0, col, a, a)
-	if b == sheet_add and w > 2.5:
+## r3vRing: a crisp band and, on the light layer, a soft falloff just outside it.
+func ring(l: int, x: float, z: float, y: float, r: float, w: float, c: Color, a: float) -> void:
+	arc(l, x, z, y, r, 0.0, TAU, w, 0.0, c, a, a)
+	if l == A and w > 2.5:
 		var fw: float = minf(20.0, w * 2.2)
 		var ri: float = r + w * 0.5
-		sheet(b, x, z, 0.0, TAU, 0.0, ri + fw * 0.5, 0.0, y, 0.0, 0.0, fw, 0.0, 0.0, col, a * 0.3, a * 0.3, 0.0)
+		sheet(A, x, z, 0.0, TAU, 0.0, ri + fw * 0.5, 0.0, y, 0.0, 0.0, fw, 0.0, 0.0, c, a * 0.3, a * 0.3, 0.0)
 
 
 ## r3vGlowFlat: a soft disc on the ground, aC in the middle and none at the edge.
-func glow_flat(b: ViewBatch, x: float, z: float, y: float, r: float, col: Color, ac: float) -> void:
-	sheet(b, x, z, 0.0, TAU, 0.0, r * 0.5, 0.0, y, 0.0, 0.0, r, 0.0, 0.0, col, ac, ac, 0.0)
+func glow_flat(l: int, x: float, z: float, y: float, r: float, c: Color, ac: float) -> void:
+	sheet(l, x, z, 0.0, TAU, 0.0, r * 0.5, 0.0, y, 0.0, 0.0, r, 0.0, 0.0, c, ac, ac, 0.0)
 
 
 ## r3vWall: an open cylinder (or cone), radius r0 at y0 and r1 at y0 + h, alpha aB at the bottom and aT at the top.
-func wall(b: ViewBatch, x: float, z: float, y0: float, r0: float, r1: float, h: float, col: Color, ab: float,
+func wall(l: int, x: float, z: float, y0: float, r0: float, r1: float, h: float, c: Color, ab: float,
 		at: float) -> void:
-	var k: float = at / ab if ab > 0.0 else 0.0
-	if ab <= 0.0 and at > 0.0:
-		# Dark at the bottom, light at the top: drawn upside down.
-		sheet(b, x, z, 0.0, TAU, 0.0, (r0 + r1) * 0.5, 0.0, y0 + h, 0.0, 0.0, r0 - r1, -h, 0.0, col, at, at, 0.0)
+	if ab <= 0.0:
+		if at > 0.0:
+			# Clear at the bottom, seen at the top: drawn from the top down.
+			sheet(l, x, z, 0.0, TAU, 0.0, (r0 + r1) * 0.5, 0.0, y0 + h, 0.0, 0.0, r0 - r1, -h, 0.0, c, at, at, 0.0)
 		return
-	sheet(b, x, z, 0.0, TAU, 0.0, (r0 + r1) * 0.5, 0.0, y0, 0.0, 0.0, r1 - r0, h, 0.0, col, ab, ab, k)
+	sheet(l, x, z, 0.0, TAU, 0.0, (r0 + r1) * 0.5, 0.0, y0, 0.0, 0.0, r1 - r0, h, 0.0, c, ab, ab, at / ab)
 
 
 ## r3vDome: a half shell of radius r and height h in lat layers, alpha aB at its foot and aT at its top.
-func dome(b: ViewBatch, x: float, z: float, r: float, h: float, col: Color, ab: float, at: float, lat: int) -> void:
+func dome(l: int, x: float, z: float, r: float, h: float, c: Color, ab: float, at: float, lat: int) -> void:
 	for j: int in lat:
 		var p0: float = float(j) / float(lat) * PI / 2.0
 		var p1: float = float(j + 1) / float(lat) * PI / 2.0
@@ -472,23 +612,17 @@ func dome(b: ViewBatch, x: float, z: float, r: float, h: float, col: Color, ab: 
 		var y0: float = sin(p0) * h
 		var r0: float = cos(p0) * r
 		var r1: float = cos(p1) * r
-		sheet(b, x, z, 0.0, TAU, 0.0, (r0 + r1) * 0.5, 0.0, y0, 0.0, 0.0, r1 - r0, sin(p1) * h - y0, 0.0, col, a0, a0,
-				a1 / a0 if a0 > 0.0 else 0.0)
+		wall(l, x, z, y0, r0, r1, sin(p1) * h - y0, c, a0, a1)
 
 
-## A ribbon between two points w0 wide at a and w1 at b, alpha a0 to a1; flat on the ground or facing the camera.
-func seg(b: ViewBatch, ax: float, ay: float, az: float, bx: float, by: float, bz: float, w0: float, w1: float,
-		flat: bool, col: Color, a0: float, a1: float) -> void:
+## A ribbon between two points w0 wide at the first and w1 at the second, alpha a0 to a1; flat on the ground or
+## facing the camera.
+func seg(l: int, ax: float, ay: float, az: float, bx: float, by: float, bz: float, w0: float, w1: float,
+		flat: bool, c: Color, a0: float, a1: float) -> void:
 	if a0 <= 0.0 and a1 <= 0.0:
 		return
-	b.add_basis(Basis(Vector3(ax, ay, az), Vector3(bx, by, bz), Vector3(w0, w1, 1.0 if flat else 0.0)), 0.0, 0.0, 0.0,
-			col, Color(a0, a1, 0.0, 0.0))
-
-
-## r3vLine: a two-point ribbon w wide with r3vStrip's profile prof at its two ends.
-func line(b: ViewBatch, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, w: float, prof: int,
-		flat: bool, col: Color, a0: float, a1: float) -> void:
-	seg(b, x0, y0, z0, x1, y1, z1, w * prof_at(prof, 0.0), w * prof_at(prof, 1.0), flat, col, a0, a1)
+	segs[l].add_basis(Basis(Vector3(ax, ay, az), Vector3(bx, by, bz), Vector3(w0, w1, 1.0 if flat else 0.0)), 0.0, 0.0,
+			0.0, c, Color(a0, a1, 0.0, 0.0))
 
 
 static func prof_at(prof: int, u: float) -> float:
@@ -504,87 +638,238 @@ static func prof_at(prof: int, u: float) -> float:
 	return 1.0
 
 
-## A ribbon through n points of px, py, pz (r3vStrip with its profile), one segment between each two.
-func strip(b: ViewBatch, px: PackedFloat32Array, py: PackedFloat32Array, pz: PackedFloat32Array, n: int, w: float,
-		prof: int, flat: bool, col: Color, a0: float, a1: float) -> void:
+## r3vStrip: a ribbon through the first n scratch points (px, py, pz), w wide with the profile prof, alpha a0 to
+## a1 along it; flat on the ground or facing the camera. On the light layer it is drawn as colour under it too
+## unless dual is false.
+func strip(l: int, n: int, w: float, prof: int, flat: bool, c: Color, a0: float, a1: float, dual: bool = true) -> void:
 	if n < 2:
 		return
+	if n == 2:
+		if l == A and dual:
+			_strip(S, n, w, prof, flat, c, a0 * DUAL, a1 * DUAL)
+		_strip(l, n, w, prof, flat, c, a0, a1)
+		return
+	if a0 <= 0.0 and a1 <= 0.0:
+		return
+	# Longer ribbons: their points go up in the texture once and one copy per layer draws them.
+	n = mini(n, PMAX)
+	if n_pts + n > cap_pts:
+		return
+	var at: int = n_pts
+	var o: int = at * 4
+	for i: int in n:
+		_pts[o] = px[i]
+		_pts[o + 1] = py[i]
+		_pts[o + 2] = pz[i]
+		o += 4
+	n_pts += n
+	var basis: Basis = Basis(Vector3(float(at), float(n), w), Vector3.ZERO, Vector3.ZERO)
+	var mode: float = float(prof) + (FACING if flat else 0.0)
+	if l == A and dual:
+		polys[S].add_basis(basis, 0.0, 0.0, 0.0, c, Color(a0 * DUAL, a1 * DUAL, mode, 0.0))
+	polys[l].add_basis(basis, 0.0, 0.0, 0.0, c, Color(a0, a1, mode, 0.0))
+
+
+func _strip(l: int, n: int, w: float, prof: int, flat: bool, c: Color, a0: float, a1: float) -> void:
 	var da: float = (a1 - a0) / float(n - 1)
+	var b: ViewBatch = segs[l]
+	var fl: float = 1.0 if flat else 0.0
+	var w0: float = w * prof_at(prof, 0.0)
 	for i: int in n - 1:
-		var u0: float = float(i) / float(n - 1)
 		var u1: float = float(i + 1) / float(n - 1)
-		seg(b, px[i], py[i], pz[i], px[i + 1], py[i + 1], pz[i + 1], w * prof_at(prof, u0), w * prof_at(prof, u1), flat,
-				col, a0 + da * float(i), a0 + da * float(i + 1))
+		var w1: float = w * prof_at(prof, u1)
+		var al0: float = a0 + da * float(i)
+		if al0 > 0.0 or al0 + da > 0.0:
+			b.add_basis(Basis(Vector3(px[i], py[i], pz[i]), Vector3(px[i + 1], py[i + 1], pz[i + 1]), Vector3(w0, w1, fl)),
+					0.0, 0.0, 0.0, c, Color(al0, al0 + da, 0.0, 0.0))
+		w0 = w1
 
 
-## A sprite of the given kind (0 fan, 1 glow, 2 spark) size across at (x, y, z), facing the camera.
-func sprite(kind: int, x: float, y: float, z: float, size: float, col: Color, a: float, edge: float = 0.0) -> void:
+## r3vLine: a two-point ribbon.
+func line(l: int, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, w: float, prof: int,
+		flat: bool, c: Color, a0: float, a1: float) -> void:
+	px[0] = x0
+	py[0] = y0
+	pz[0] = z0
+	px[1] = x1
+	py[1] = y1
+	pz[1] = z1
+	strip(l, 2, w, prof, flat, c, a0, a1)
+
+
+## r3vQ: a quad of the corners a, b, c, d (triangles a b c and b d c) with an alpha at each.
+func quad(l: int, ax: float, ay: float, az: float, aa: float, bx: float, by: float, bz: float, ba: float, cx: float,
+		cy: float, cz: float, ca: float, dx: float, dy: float, dz: float, da: float, c: Color) -> void:
+	if aa <= 0.0 and ba <= 0.0 and ca <= 0.0 and da <= 0.0:
+		return
+	quads[l].add_basis(Basis(Vector3(ax, ay, az), Vector3(bx, by, bz), Vector3(cx, cy, cz)), dx, dy, dz, c,
+			Color(aa, ba, ca, da))
+
+
+## r3vT: a triangle.
+func tri(l: int, ax: float, ay: float, az: float, aa: float, bx: float, by: float, bz: float, ba: float, cx: float,
+		cy: float, cz: float, ca: float, c: Color) -> void:
+	quad(l, ax, ay, az, aa, bx, by, bz, ba, cx, cy, cz, ca, cx, cy, cz, ca, c)
+
+
+## A sprite of the given kind (0 fan, 1 glow, 2 spark) size across at (x, y, z), facing the camera; light added
+## (ink: laid over the picture).
+func sprite(kind: int, x: float, y: float, z: float, size: float, c: Color, a: float, edge: float = 0.0,
+		ink: bool = false) -> void:
 	if a <= 0.0 or size <= 0.0:
 		return
 	var s: Basis = _sprite
-	bill.add_basis(Basis(s.x * size, s.y, s.z * size), x, y, z, col, Color(a, edge, float(kind), 0.0))
+	(bill_ink if ink else bill).add_basis(Basis(s.x * size, s.y, s.z * size), x, y, z, c, Color(a, edge, float(kind), 0.0))
 
 
-## r3vGlowBill: a soft fan of radius r facing the camera, aC in the middle and aE at its edge.
-func glow_bill(x: float, y: float, z: float, r: float, col: Color, ac: float, ae: float = 0.0) -> void:
-	sprite(0, x, y, z, r * 2.0, col, ac, ae / ac if ac > 0.0 else 0.0)
+## r3vGlowBill: a soft fan of radius r facing the camera, aC in the middle and aE at its edge (on the ink layer:
+## r3vFan on r3vD).
+func glow_bill(l: int, x: float, y: float, z: float, r: float, c: Color, ac: float, ae: float = 0.0) -> void:
+	sprite(0, x, y, z, r * 2.0, c, ac, ae / ac if ac > 0.0 else 0.0, l != A)
 
 
 ## r3vSpark: four tapered rays r long (the ones up and down 1.4 r) facing the camera.
-func spark(x: float, y: float, z: float, r: float, col: Color, a: float) -> void:
-	sprite(2, x, y, z, r * 2.8, col, a)
+func spark(x: float, y: float, z: float, r: float, c: Color, a: float) -> void:
+	sprite(2, x, y, z, r * 2.8, c, a)
 
 
 ## r3fx.js r3xBill('halo'): the glow texture size across, times k.
-func halo(x: float, y: float, z: float, size: float, col: Color, k: float) -> void:
-	sprite(1, x, y, z, size, col, minf(k, 1.0))
+func halo(x: float, y: float, z: float, size: float, c: Color, k: float) -> void:
+	sprite(1, x, y, z, size, c, minf(k, 1.0))
 
 
 ## r3fx.js smoke: the glow texture size across, blended over the picture at half opacity.
-func smoke_at(x: float, y: float, z: float, size: float, col: Color, k: float) -> void:
+func smoke_at(x: float, y: float, z: float, size: float, c: Color, k: float) -> void:
 	if size <= 0.0:
 		return
 	var s: Basis = _sprite
-	smoke.add_basis(Basis(s.x * size, s.y, s.z * size), x, y, z, Color(col, 0.5 * clampf(k, 0.0, 1.0)), Color())
+	smoke.add_basis(Basis(s.x * size, s.y, s.z * size), x, y, z, Color(c, 0.5 * clampf(k, 0.0, 1.0)), Color())
 
 
 ## An ink blot s across on the ground, turned by rot.
-func blot_at(x: float, z: float, s: float, rot: float, col: Color, a: float) -> void:
-	blot.add(x, 2.0, z, s, 1.0, s, rot, Color(col, a))
+func blot_at(x: float, z: float, s: float, rot: float, c: Color, a: float) -> void:
+	blot.add(x, 2.0, z, s, 1.0, s, rot, Color(c, a))
 
 
-## r3vSpike: a five-sided spike br wide at y0 and h high (h < 0 points down), turned by tilt.
-func spike_at(x: float, z: float, y0: float, br: float, h: float, col: Color, a: float, tilt: float) -> void:
-	spike.add_basis(Basis(Vector3.UP, -tilt).scaled(Vector3(br, h, br)), x, y0 + h * 0.5, z, Color(col, a), Color())
+## r3vSpike: a five-sided spike br wide at y0 and h high (h < 0 points down), turned by tilt, its faces shaded.
+func spike_at(x: float, z: float, y0: float, br: float, h: float, c: Color, a: float, tilt: float) -> void:
+	if a <= 0.0:
+		return
+	spike.add_basis(Basis(Vector3.UP, -tilt).scaled(Vector3(br, h, br)), x, y0 + h * 0.5, z, Color(c, a), Color())
 
 
 ## r3fx.js beam: an open cylinder r wide and h high from y, bright at its foot and gone at its top.
-func beam(x: float, y: float, z: float, r: float, h: float, col: Color, k: float) -> void:
-	sheet(sheet_add, x, z, 0.0, TAU, 0.0, r, 0.0, y, 0.0, 0.0, 0.0, h, 0.0, col, 0.95 * k, 0.95 * k, 0.0)
+func beam(x: float, y: float, z: float, r: float, h: float, c: Color, k: float) -> void:
+	sheet(A, x, z, 0.0, TAU, 0.0, r, 0.0, y, 0.0, 0.0, 0.0, h, 0.0, c, 0.95 * k, 0.95 * k, 0.0)
 
 
-## r3vCut: a brush cut around (x, z) from angle from to to, radius r, width w, at age u (0 new) with palette pal
-## (0 jade, 1 sun, 2 silk, 3 aurora). The caller works out the start's curl (r3vCut's from).
-func cut_at(x: float, z: float, from: float, span: float, r: float, w: float, u: float, pal: int) -> void:
-	cut.add_basis(Basis(Vector3(x, z, from), Vector3(span, r, w), Vector3.ZERO), 0.0, 0.0, 0.0, Color.WHITE,
+## r3vBolt: a jagged bolt from one point to another through segs segments (jit: how far they stray, sd: which
+## way), a glow ribbon and a hot core, and forks off it.
+func bolt(l: int, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, n_seg: int, jit: float,
+		sd: float, w: float, a: float, forks: int, core: Color, glow: Color) -> void:
+	var n: int = mini(n_seg + 1, px.size())
+	var dx: float = x1 - x0
+	var dy: float = y1 - y0
+	var dz: float = z1 - z0
+	for i: int in n:
+		var t: float = float(i) / float(n - 1)
+		var j: float = 0.0 if i == 0 or i == n - 1 else jit
+		px[i] = x0 + dx * t + (hash01(i, sd) - 0.5) * 2.0 * j
+		py[i] = y0 + dy * t + (hash01(i + 40, sd) - 0.5) * j
+		pz[i] = z0 + dz * t + (hash01(i + 80, sd) - 0.5) * 2.0 * j
+	strip(l, n, w * 2.2, 1, false, glow, a * 0.5, a * 0.5)
+	strip(l, n, w, 1, false, core, a, a)
+	for fk: int in forks:
+		var m: int = 1 + int(hash01(fk, sd + 9.0) * float(n - 3))
+		var sx: float = px[m]
+		var sy: float = py[m]
+		var sz: float = pz[m]
+		var side: float = -1.0 if hash01(fk + 5, sd) < 0.5 else 1.0
+		bolt(l, sx, sy, sz, sx + dx * 0.18 + side * jit * 2.2, sy + dy * 0.22,
+				sz + dz * 0.18 + (hash01(fk + 7, sd) - 0.5) * jit * 3.0, 3, jit * 0.6, sd + fk + 3.0, w * 0.6, a * 0.8, 0,
+				core, glow)
+
+
+## r3vCut: the brush cut of a sweep around (x, z) from angle from to to, radius r and width w at strength k (1 new,
+## 0 gone) with palette pal (0 jade, 1 sun, 2 silk, 3 aurora): the cut, flecks of paint thrown off it and a glint
+## on its leading edge.
+func cut_arc(x: float, z: float, k: float, from: float, to: float, r: float, w: float, pal: int) -> void:
+	var u: float = 1.0 - k
+	var span: float = to - from
+	if k <= 0.0 or absf(span) < 0.02:
+		return
+	# A fast release followed by a slower curl back towards the tip.
+	from += span * u * u * u * 0.8
+	var radius: float = r * (0.94 + 0.06 * minf(1.0, u * 3.0))
+	cut.add_basis(Basis(Vector3(x, z, from), Vector3(to - from, radius, w), Vector3.ZERO), 0.0, 0.0, 0.0, Color.WHITE,
 			Color(u, float(pal), 0.0, 0.0))
+	_flecks(x, z, u, from, to - from, radius, pal)
+	var a: float = to - (to - from) * 0.065
+	var gx: float = x + cos(a) * radius
+	var gz: float = z + sin(a) * radius
+	var h: float = 17.0 + 7.0 * sin(4.0 + u * 3.0)
+	var flash: float = minf(1.0, k * 2.0) * minf(1.0, absf(span)) * (0.42 + 0.58 * sin(PI * minf(1.0, u * 1.5)))
+	glow_bill(A, gx, h, gz, 18.0, col("#8ce052") if pal == 0 else (col("#e69e22") if pal == 1 else col("#e86688")),
+			0.18 * flash)
+	glow_bill(A, gx, h, gz, 5.5, col("#f2e8b8"), 0.48 * flash)
+	for j: int in 4:
+		var b: float = a + 0.33 + PI * float(j) * 0.5
+		var ln: float = (15.0 if j % 2 == 1 else 9.0) * flash
+		var d: Vector3 = rx * cos(b) + ux * sin(b)
+		line(A, gx, h, gz, gx + d.x * ln, h + d.y * ln, gz + d.z * ln, 2.0, 2, false, col("#f2e8b8"), 0.62 * flash,
+				0.06 * flash)
+
+
+func _flecks(x: float, z: float, u: float, from: float, span: float, r: float, pal: int) -> void:
+	var sgn: float = signf(span)
+	var silk: bool = pal >= 2
+	for i: int in 16:
+		var sd: float = hash01(i, 1.0)
+		var t: float = 0.08 + 0.9 * hash01(i, 2.0)
+		var age: float = u * (1.06 - 0.52 * t)
+		var a: float = from + span * t + sgn * age * (0.1 + sd * 0.47)
+		var c: float = cos(a)
+		var s: float = sin(a)
+		var d: float = r + (hash01(i, 5.0) - 0.35) * (24.0 + age * 64.0)
+		var fx: float = x + c * d
+		var fz: float = z + s * d
+		var y: float = 20.0 + 17.0 * (1.0 - t) + age * (sd * 42.0 - 10.0)
+		var long: float = (2.6 + sd * sd * 10.0) * sgn
+		var short: float = (1.7 if silk else 1.15) * (0.42 + sd)
+		var alpha: float = minf(1.0, (1.0 - u) * 2.0) * minf(1.0, absf(span) * 0.9) * (0.28 + sd * 0.42)
+		var cl: Color = col("#e8a83e")
+		var l: int = A
+		if i % 3 == 0:
+			cl = col("#e86488") if silk else col("#091d22")
+			l = S
+		elif i % 3 == 2:
+			cl = col("#f0e49e")
+		quad(l, fx + s * long, y - 1.0, fz - c * long, 0.0, fx + c * short, y + short, fz + s * short, alpha,
+				fx - c * short, y - short, fz - s * short, alpha, fx - s * long * 0.45, y + 1.0, fz + c * long * 0.45,
+				alpha * 0.5, cl)
 
 
 ## One of each batch, for the warm-up behind the lobby (WorldView.prewarm): their shaders compile then.
 func warm(yes: bool) -> void:
 	for b: ViewBatch in _all:
 		b.begin()
+	n_pts = 0
 	if yes:
 		var c: Color = Color(1.0, 1.0, 1.0, 0.01)
-		ring(sheet_add, 0.0, 0.0, -50.0, 10.0, 4.0, c, 0.01)
-		ring(sheet_mix, 0.0, 0.0, -50.0, 10.0, 4.0, c, 0.01)
-		ring(sheet_ink, 0.0, 0.0, -50.0, 10.0, 4.0, c, 0.01)
-		for sb: ViewBatch in [seg_add, seg_mix, seg_ink]:
-			seg(sb, 0.0, -50.0, 0.0, 10.0, -50.0, 0.0, 2.0, 2.0, false, c, 0.01, 0.01)
+		for l: int in 3:
+			glow_flat(l, 0.0, 0.0, -50.0, 10.0, c, 0.01)
+			seg(l, 0.0, -50.0, 0.0, 10.0, -50.0, 0.0, 2.0, 2.0, false, c, 0.01, 0.01)
+			tri(l, 0.0, -50.0, 0.0, 0.01, 10.0, -50.0, 0.0, 0.01, 0.0, -50.0, 10.0, 0.01, c)
+			for i: int in 3:
+				px[i] = float(i) * 5.0
+				py[i] = -50.0
+				pz[i] = 0.0
+			strip(l, 3, 2.0, 0, l == S, c, 0.01, 0.01, false)
 		sprite(0, 0.0, -50.0, 0.0, 4.0, c, 0.01)
+		sprite(0, 0.0, -50.0, 0.0, 4.0, c, 0.01, 0.0, true)
 		smoke_at(0.0, -50.0, 0.0, 4.0, c, 0.01)
-		cut_at(0.0, 0.0, 0.0, 1.0, 10.0, 4.0, 0.5, 0)
+		cut.add_basis(Basis(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 10.0, 4.0), Vector3.ZERO), 0.0, 0.0, 0.0, Color.WHITE,
+				Color(0.99, 0.0, 0.0, 0.0))
 		blot.add(0.0, -50.0, 0.0, 1.0, 1.0, 1.0, 0.0, c)
 		spike_at(0.0, 0.0, -50.0, 1.0, 1.0, c, 0.01, 0.0)
-	for b: ViewBatch in _all:
-		b.end()
+	end()
