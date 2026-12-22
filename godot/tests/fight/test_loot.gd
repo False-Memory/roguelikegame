@@ -170,6 +170,8 @@ func test_elite_chest_and_choice() -> void:
 
 func test_level_up() -> void:
 	var f: Fight = _empty(24)
+	# The JavaScript game's line (5 more qi a level); the 5-minute stage's curve is tests/levels'.
+	f.use_js_pace()
 	var h: FightHero = f.heroes[0]
 	eq(h.level, 1, "level 1")
 	eq(h.goal, 5.0, "5 qi to the next")

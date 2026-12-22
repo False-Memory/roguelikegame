@@ -169,6 +169,11 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   schedule, the event timeline and Burning Incense stretched by `Fight.pace_stretch()`, foe health growing until then
   and fixed at spawn, hits growing at the moment they land (`Fight.hurt_time`). A test that compares a fight with the
   JavaScript game (3:00, digests, timings ported from it) calls `f.use_js_pace()` right after `Fight.new`.
+- The in-run level curve is steeper on a paced stage (`data/fight/loot.json` `level_curve`, `Loot.goal_at`): level L
+  needs floor((base + step x (L - 1)) x growth^(L - 1)) qi, the power by repeated products (no `pow`). With
+  `use_js_pace` (or `level_curve.on` 0) it is the JavaScript game's 5 more a level. The pace is read before the
+  hero's start levels. `tests/levels/support_bot.gd` is a stand-in player (walks to qi and chests, picks toward awakenings) and
+  `tools/xp_probe.gd` measures levels, awakenings and full slots with it (`-- 0,2 0,1,2,3,4,5,6 1,2,3 400`).
 
 ## Godot 4.8 facts found the hard way
 - Godot exits with code 0 after a script error, parse error or failed load. Only the output tells. The runner scans it.
