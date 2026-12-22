@@ -126,28 +126,6 @@ static func glyph(f: Fight, id: String) -> String:
 	return "?"
 
 
-## hud.js hudBuild: the bar of slots along the bottom, one group per kind (its mark, then each art's glyph and
-## level, ★ when awakened, unions as their glyph alone, · for an empty slot).
-static func build_bar(f: Fight) -> String:
-	var ar: Armory = f.heroes[0].armory
-	var marks: Dictionary = {"weapons": "武", "passives": "心", "inscriptions": "符"}
-	var groups: PackedStringArray = PackedStringArray()
-	for kind: Variant in SLOT_KINDS:
-		var k: Array = kind
-		var group: Dictionary = ar.get(str(k[0]))
-		var slots: PackedStringArray = PackedStringArray()
-		for id: Variant in group:
-			var lv: int = group[id]
-			slots.append("%s%d%s" % [glyph(f, str(id)), lv, "★" if ar.awake.has(str(id)) else ""])
-		if str(k[0]) == "weapons":
-			for id: Variant in ar.fused:
-				slots.append(glyph(f, str(id)))
-		for i: int in range(slots.size(), ar.slot_cap(str(k[1]))):
-			slots.append("·")
-		groups.append("%s  %s" % [marks.get(str(k[0]), ""), " ".join(slots)])
-	return "    ".join(groups)
-
-
 ## hud.js hudBuildList: each kind with its slots, every art with its level pips, Awakened or Union.
 static func build_list(f: Fight) -> String:
 	var ar: Armory = f.heroes[0].armory
