@@ -167,6 +167,8 @@ function __act(a){
   // heroes' reset (save step 5->6; AccountActions.hero_notice_ack).
   case 'level_buy':return __levelBuy(a[1])
   case 'start_pick':return __startPick(a[1],a[2])
+  // The welcome to a player of the browser game (SaveClean.old_chart; AccountActions.port_notice_ack).
+  case 'port_ack':if(!account.portNotice)return false;account.portNotice=0;save();return true
   case 'hero_ack':if(!account.heroNotice)return false;account.heroNotice=0;save();return true
   case 'arsenal_seen':__arsSeen(a[1]);return true
   case 'rank_settle':{const n=rankSettle(a[1]);if(n.length)save();return true}
@@ -258,7 +260,7 @@ const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', '
   'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'slot_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
   'vow_step', 'vow_step', 'vow_step', 'vow_clear', 'level_buy', 'level_buy', 'level_buy', 'hero_ack',
-  'start_pick']
+  'start_pick', 'port_ack']
 // The prestige cases' steps (the chart's prestige layers): mostly buying, now and then the base chart; the chart
 // reset (refunding the layers) only where a case asks for it (respecAt: the step).
 const PRESTIGE_KINDS = ['prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy',

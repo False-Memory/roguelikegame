@@ -16,7 +16,7 @@ const fs = require('fs'), path = require('path')
 const { build, start, WEB, REPO } = require('./serve-web.cjs')
 const { launch } = require('../lib/browser.cjs')
 
-const KEY = 'mistbound.godot.preview.v1', JS_KEY = 'mistbound.survival.v1', CLOUD = 'mistbound.godot.cloud.only.v1', JS_CLOUD = 'mistbound.cloud.only.v1'
+const KEY = 'sworntotheend.account.v1', JS_KEY = 'mistbound.survival.v1', CLOUD = 'sworntotheend.cloud.only.v1', JS_CLOUD = 'mistbound.cloud.only.v1'
 const PLAY_S = +(process.env.PLAY_S || 30)
 const failures = []
 const fail = why => { failures.push(why); console.log('FAIL ' + why) }
@@ -55,9 +55,9 @@ async function waitLine(p, re, ms, from = 0) {
 }
 
 // A notice that opens with the lobby ("The Meridian Chart has changed", for a save the chart's rebuild touched) is
-// read, then closed; a save may open a few, one after another (the chart, the ranks, the gear).
+// read, then closed; a save may open a few, one after another (the welcome, the chart, the ranks, the gear, the heroes).
 async function closeNotice(p) {
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < 6; n++) {
     const a = p.log.length
     await p.page.evaluate(() => window.swornProbe('dialog'))
     const j = await waitLine(p, /^WEBCALL dialog /, 3000, a)

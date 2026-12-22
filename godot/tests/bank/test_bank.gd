@@ -65,6 +65,8 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 			return AccountActions.level_buy(acc, ctx, _num(arg))
 		"start_pick":
 			return AccountActions.start_pick(acc, ctx, _num(arg), str(s[2]))
+		"port_ack":
+			return AccountActions.port_notice_ack(acc, ctx)
 		"hero_ack":
 			return AccountActions.hero_notice_ack(acc, ctx)
 		"arsenal_seen":

@@ -73,3 +73,17 @@ func test_c_resume() -> void:
 	ok(not CloudRules.confirmed(other, JsJson.write(other), mark, 11.0), "nor other progress with the same stamp")
 	ok(not CloudRules.confirmed(marked, text, mark, 12.0), "nor for another account")
 	ok(not CloudRules.confirmed(marked, text, mark, -1.0), "nor when the player's number is not known")
+
+
+## The developers' test build lets in the player numbers of data/web/cloud.json dev_numbers (0 to 10), whole
+## numbers only; an unknown number (-1) or a broken range lets nobody in.
+func test_the_developers_numbers() -> void:
+	var d: Variant = CloudLink.data().get("dev_numbers", null)
+	eq(d, [0.0, 10.0], "the developers are players 0 to 10, as the owner asked")
+	for n: float in [0.0, 1.0, 10.0]:
+		ok(CloudRules.is_dev(n, d), "player %s is a developer" % JsNum.num_text(n))
+	for n: float in [-1.0, 11.0, 2.5, 1000.0]:
+		ok(not CloudRules.is_dev(n, d), "player %s is not" % JsNum.num_text(n))
+	ok(not CloudRules.is_dev(NAN, d), "nor a number that is not one")
+	ok(not CloudRules.is_dev(1.0, null) and not CloudRules.is_dev(1.0, [0.0]) and not CloudRules.is_dev(1.0, ["0", 10.0]),
+			"a missing or broken range lets nobody in")

@@ -674,6 +674,33 @@ func test_refund_notice() -> void:
 	_done(m, dir)
 
 
+## A save of the browser game (no chartRefund): the lobby opens with the welcome once, and its button leads on to
+## the notices of what changed. A new account is never welcomed.
+func test_welcome_notice() -> void:
+	ok(not _fresh().has("portNotice"), "a new account has no welcome")
+	var dir: String = GEN + "welcome"
+	var old: Dictionary = _fresh()
+	old.erase("chartRefund")
+	old["fame"] = 3000.0
+	var acc: Dictionary = SaveClean.new().read(JsJson.write(old)).account
+	eq(AccountNum.f(acc["portNotice"]), 1.0, "a browser-game save marks the welcome")
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	ok(l.dialog_open(), "the lobby opens with the welcome")
+	eq(l.dialog_title.text, "The game has been rebuilt", "it is the welcome")
+	ok(l.dialog_body.text.contains("came with you"), "it says the progress came along: " + l.dialog_body.text)
+	eq(AccountNum.f(m.account["portNotice"]), 0.0, "it is marked told")
+	var p: JsJson.Parsed = JsJson.parse(_stored(m))
+	ok(p.ok and AccountNum.f((p.value as Dictionary).get("portNotice", null)) == 0.0, "and saved")
+	_press(l.dialog_button("Close"), "close the welcome")
+	ok(l.dialog_open(), "the notices of what changed follow")
+	eq(l.dialog_title.text, "The Meridian Chart has changed", "the chart's first")
+	l.close_dialog()
+	m.show_menu()
+	ok(not l.dialog_open() or l.dialog_title.text != "The game has been rebuilt", "the welcome shows once")
+	_done(m, dir)
+
+
 ## A save from before the move of the upgrades to the slots: the lobby opens with the gear notice once, naming each
 ## slot's level and what was paid back, and leads to the Armory.
 func test_gear_notice() -> void:
@@ -1329,7 +1356,7 @@ func test_save_page_undo() -> void:
 	_done(m, dir)
 
 
-## The Undo record (saves.js savApply and savUndo) is kept beside the save as mistbound.saves.undo, with saves.js's
+## The Undo record (saves.js savApply and savUndo) is kept beside the save as sworntotheend.saves.undo, with saves.js's
 ## layout, so it is still offered after the program is closed and opened again; it ends after a week.
 func test_the_undo_survives_a_restart() -> void:
 	var dir: String = GEN + "undo_restart"
@@ -1343,7 +1370,7 @@ func test_the_undo_survives_a_restart() -> void:
 	_load_file(m, dir, 777.0)
 	_press(l.dialog_button("OK"), "OK")
 	var file: String = dir.path_join(SaveStore.UNDO_KEY + ".json")
-	ok(FileAccess.file_exists(file), "the Undo is kept as mistbound.saves.undo")
+	ok(FileAccess.file_exists(file), "the Undo is kept as sworntotheend.saves.undo")
 	ok(not FileAccess.file_exists(file + ".tmp"), "written through a temporary file that is gone")
 	var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(file))
 	ok(p.ok and p.value is Dictionary, "as save text")
@@ -1414,7 +1441,7 @@ func test_the_undo_on_the_web() -> void:
 	acc["jade"] = 777.0
 	eq(m.load_save(acc, JsJson.write(acc)), "", "a save is loaded")
 	ok(mem.items.has(WebSaveStore.KEY + ".saves.undo"), "the Undo is kept under this build's key")
-	ok(not mem.items.has(SaveStore.UNDO_KEY), "not the browser game's mistbound.saves.undo")
+	ok(not mem.items.has("mistbound.saves.undo"), "not the browser game's mistbound.saves.undo")
 	m.store = WebSaveStore.new(mem)
 	m.account = m.store.load_account(_ctx())
 	ok(m.undo_shown(), "after the page is opened again the Undo is offered")

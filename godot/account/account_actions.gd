@@ -175,6 +175,16 @@ static func shard_give(h: Dictionary, n: float) -> float:
 	return g
 
 
+## The one-time welcome to a player whose account came from the browser game (portNotice, SaveClean.old_chart) is
+## marked told.
+static func port_notice_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
+	if not AccountNum.truthy(acc_in.get("portNotice", null)):
+		return _no(acc_in, "nothing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["portNotice"] = 0.0
+	return _done(acc, null)
+
+
 ## The one-time notice of the heroes' reset (save step 5->6) is marked told. value: heroRefund {jade, pills, shards}.
 static func hero_notice_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
 	if not AccountNum.truthy(acc_in.get("heroNotice", null)):

@@ -1,16 +1,23 @@
 class_name GameSettings
 extends RefCounted
-## The player's settings that are not progress: the sound (sound.js, key mistbound.audio.v1) and the gameplay
-## preferences (hud.js, key mistbound.prefs.v1), under the browser game's own keys and in its own layouts:
-##   mistbound.audio.v1  {"master":0.7,"music":0.55,"effects":0.7,"mute":false}   (sndSet, written whole)
-##   mistbound.prefs.v1  {"autoBoon":"ginseng"|"pouch"|"stone"|""}  merged into what is there (hudPrefSave)
+## The player's settings that are not progress: the sound (sound.js) and the gameplay preferences (hud.js), in the
+## browser game's layouts, under this build's keys (the game's name, not mistbound: the owner, 22 December 2026):
+##   sworntotheend.audio.v1  {"master":0.7,"music":0.55,"effects":0.7,"mute":false}   (sndSet, written whole)
+##   sworntotheend.prefs.v1  {"autoBoon":"ginseng"|"pouch"|"stone"|""}  merged into what is there (hudPrefSave)
+## On a start where this build has none of them yet, the browser game's (mistbound.audio.v1, mistbound.prefs.v1) are
+## copied over once; the browser game's keys are only read, never written.
 ## Kept the way the port keeps the account: on the desktop a file per key in the user folder (<key>.json), in a web
 ## build the browser's localStorage under the key. The text is made and read with JsJson, never Godot's JSON.
 ## Made with no folder (tests) it keeps everything in memory.
 
-const AUDIO_KEY: String = "mistbound.audio.v1"
-const PREFS_KEY: String = "mistbound.prefs.v1"
-## The 3D view's settings (r3core.js r3Gfx), only read: the port draws its own way and does not write them.
+const AUDIO_KEY: String = "sworntotheend.audio.v1"
+const PREFS_KEY: String = "sworntotheend.prefs.v1"
+## The browser game's keys for the same settings: read once, never written. OLD_AUDIO_KEY is also the sound's name
+## inside a save file and the Undo record (saves.js savKeys), whose layout stays the browser game's.
+const OLD_AUDIO_KEY: String = "mistbound.audio.v1"
+const OLD_PREFS_KEY: String = "mistbound.prefs.v1"
+## The browser game's 3D view settings (r3core.js r3Gfx), only read: the port draws its own way and does not write
+## them (and the name inside a save file and the Undo record).
 const GFX_KEY: String = "mistbound.gfx.v1"
 ## hud.js hudAutoBoons: the boons a maxed level-up can pick by itself.
 const AUTO_BOONS: PackedStringArray = ["ginseng", "pouch", "stone"]
@@ -92,9 +99,20 @@ func remove(key: String) -> void:
 
 
 func load_all() -> void:
+	_carry(OLD_AUDIO_KEY, AUDIO_KEY)
+	_carry(OLD_PREFS_KEY, PREFS_KEY)
 	read_audio(read(AUDIO_KEY))
 	read_prefs(read(PREFS_KEY))
 	read_gfx(read(GFX_KEY))
+
+
+## The browser game's setting copied under this build's key, once: when this build has none and that game has one.
+func _carry(old: String, key: String) -> void:
+	if read(key) != "":
+		return
+	var text: String = read(old)
+	if text != "":
+		write(key, text)
 
 
 ## r3core.js r3Gfx: cine is on unless it is stored as false.
@@ -185,7 +203,7 @@ func set_auto_boon(id: String) -> void:
 	last_error = write(PREFS_KEY, JsJson.write(o))
 
 
-## saves.js savApply for the sound: a save file's mistbound.audio.v1 (its stored text) is kept and used.
+## saves.js savApply for the sound: a save file's mistbound.audio.v1 (its stored text) is kept under AUDIO_KEY and used.
 func apply_loaded_audio(text: String) -> void:
 	if text == "":
 		return

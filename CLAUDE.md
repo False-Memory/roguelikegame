@@ -132,6 +132,11 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 - Never rename a storage key: `mistbound.survival.v1` (the account), `mistbound.gfx.v1`, `mistbound.audio.v1`,
   `mistbound.saves.v1`, `mistbound.saves.undo`, the IndexedDB database `mistbound-saves`. The same holds for the
   keys the collaborator's features added: `mistbound.prefs.v1` and `mistbound.cloud.only.v1`.
+- The Godot version writes only keys under the new name (the owner, 22 December 2026: "use the new name
+  sworntotheend ... and not mistbound"), and these are never renamed either: `sworntotheend.account.v1`,
+  `sworntotheend.audio.v1`, `sworntotheend.prefs.v1`, `sworntotheend.saves.undo`, `sworntotheend.cloud.only.v1`,
+  `sworntotheend.cloud.v1`, and in the tab's session storage `sworntotheend.cloud.tab.v1`, `.justLoaded.v1` and
+  `.guest.v1`. It reads the `mistbound` keys above to carry progress over, and never writes them.
 - Leave the save and cloud-save code as it is (`saves.js`, `cloud.js`, `cloud/`, the save plumbing in `meta.js`)
   until the owner brings saves up again (quoted above). A problem found there is reported, not fixed unasked. The
   known ones are C1 to C13 in the review document.

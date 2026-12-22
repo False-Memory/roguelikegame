@@ -147,7 +147,8 @@ func _step(n: int, o: Dictionary) -> void:
 ## no points gets the field and the refund of nothing. Run by upgrade after its steps, for every version.
 ## The Renown ranks were redrawn with the chart, so the same save also gets legacyRank, the rank index its Renown
 ## gave (the Ascent and vows the old table gave there stay open: Ranks.perk, account.json ranks.legacy), and
-## rankNotice 1 when that rank had stat bonuses (ranks.old_bonus, now points of the chart) for the lobby's notice.
+## rankNotice 1 when that rank had stat bonuses (ranks.old_bonus, now points of the chart) for the lobby's notice,
+## and portNotice 1: the lobby's welcome to a player of the browser game, told once (AccountActions.port_notice_ack).
 ## The one risk left: a save that holds new-chart points but lost its chartRefund field (edited by hand, or
 ## written by a future JavaScript game that copies the port's points without the field) is taken for an old one,
 ## and its points are refunded at the old prices.
@@ -157,6 +158,7 @@ static func old_chart(o: Dictionary) -> void:
 	var c: AccountContent = AccountContent.shared()
 	var k: float = rank_of(AccountNum.meta_int(o.get("fame", null)))
 	o["legacyRank"] = k
+	o["portNotice"] = 1.0
 	var told: bool = false
 	for r: Variant in c.ranks.get("old_bonus", []):
 		told = told or k >= AccountContent.num(r as Dictionary, "k")

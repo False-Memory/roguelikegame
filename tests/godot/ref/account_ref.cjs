@@ -184,11 +184,11 @@ const PORT_SLOT = { stones: 20, jade: 25 }
 // SaveClean.old_chart: a save without chartRefund comes from the JavaScript game, whatever its version. Its rank
 // then is kept (PORT_PERKS redrew the ranks): legacyRank, so every Ascent map and vow the old table gave there stays
 // open (account.json ranks.legacy), and rankNotice: 1 when that rank had stat bonuses (rank 5 on, now points of the
-// chart), for the lobby's notice. Its old chart's points are refunded, each at its old price, the list emptied, the
+// chart), for the lobby's notice, and portNotice: 1, the lobby's welcome to a player of the browser game. Its old chart's points are refunded, each at its old price, the list emptied, the
 // Jade to jade and refund, and chartRefund written (the Jade given back; 0 with no points).
 const OLD_CHART = `o=>{
   if(typeof o.chartRefund==='number'&&isFinite(o.chartRefund))return
-  const k=__rankOf(metaInt(o.fame));o.legacyRank=k;if(k>=__oldBonusFrom)o.rankNotice=1
+  const k=__rankOf(metaInt(o.fame));o.legacyRank=k;o.portNotice=1;if(k>=__oldBonusFrom)o.rankNotice=1
   let jade=0
   if(Array.isArray(o.tree)&&o.tree.length){
    for(const id of new Set(o.tree.filter(id=>typeof id==='string')))if(Object.hasOwn(__oldCost,id))jade+=__oldCost[id]

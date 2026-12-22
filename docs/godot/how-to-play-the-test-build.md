@@ -64,7 +64,7 @@ repository folder (it needs Node, which the tests already use; nothing is downlo
 It plays like the desktop program: same keys, same lobby. Differences:
 
 - **Saves.** The browser keeps this build's progress for the address it was opened at (http://127.0.0.1:8060/),
-  under its own key, `mistbound.godot.preview.v1`. On its first start it reads the browser game's progress
+  under its own key, `sworntotheend.account.v1`. On its first start it reads the browser game's progress
   (`mistbound.survival.v1`) when the browser holds one for the same address, and carries on from it; it never
   writes the browser game's key, so the browser game's progress is never changed. A browser keeps each address's
   saves apart, so at this local address there is no browser-game progress and the build starts fresh: bring your
@@ -72,7 +72,7 @@ It plays like the desktop program: same keys, same lobby. Differences:
   says "Your progress is in the cloud: export a save file from the main game" and saves nothing.
 - **The Save page** offers "Download a save file" (the browser saves it to your Downloads folder) and "Load a save
   file…" (the browser's file picker) instead of typed paths. The save code works as on the desktop. Before a load,
-  your progress is kept in the browser under `mistbound.godot.preview.v1.before-load-<time>`.
+  your progress is kept in the browser under `sworntotheend.account.v1.before-load-<time>`.
 - **The first fight freezes for about 4 seconds** at its start (measured in headless Edge on this PC; later fights do
   not): the browser is preparing the drawing for the first time. A fix comes with the view work.
 - **Characters:** the Wind Step charges (■ □) and the ◆ in a notice show as empty boxes in the browser, because

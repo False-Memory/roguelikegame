@@ -264,13 +264,13 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    default; a held newer save is exported byte for byte, as savShownAcc does), shows the save code, and loads a
    file or a pasted code through `SaveImport.check` with the JavaScript game's comparison and "Load this
    progress?" question. A load keeps the save it replaces as `account.json.before-load-<time>` (in the browser
-   `mistbound.godot.preview.v1.before-load-<time>`), then reads the new save as at start; a "Progress loaded" notice
+   `sworntotheend.account.v1.before-load-<time>`), then reads the new save as at start; a "Progress loaded" notice
    and an Undo line on the Save page (for a week, until a run is played, as saves.js savUndoShown) put that copy back
    through the store, which keeps the progress it replaces as the next Undo; a held store writes nothing. The Undo
    record is saves.js's own (`{at, keys, after}` with the account, 3D-view, sound and set-aside keys in savKeys
    order, written before the load and put back if the load fails; an Undo writes `{at, keys}` with no `after`), kept
    by the store as `mistbound.saves.undo.json` beside the save, so the Undo is still offered after the program is
-   closed and opened again (in the browser under `mistbound.godot.preview.v1.saves.undo`, see the shifts). The Meridian Chart
+   closed and opened again (in the browser under `sworntotheend.account.v1.saves.undo`, see the shifts). The Meridian Chart
    zooms and pans as hall.js's (+, −, Fit, the wheel about the pointer, a drag of 7 pixels or more, the arrow keys
    and + / −, branch chips that centre on a branch; hall.js hallPinch's two-finger pinch: zoom by the change of
    the fingers' distance about their midpoint, pan with the midpoint, and a second finger never picks a point). The lobby tells the rank gifts
@@ -396,7 +396,7 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    address) prints the numbers for the check, and `FightDriver` now counts the time inside the fight's steps.
    Step 7: `WebSaveStore` (`godot/account/web_save_store.gd`, over `WebStorage`, the browser's localStorage through
    JavaScriptBridge, text only, JsJson only) follows convention 22: it reads `mistbound.survival.v1` when it has no
-   save of its own and never writes it, writes `mistbound.godot.preview.v1`, holds every write when
+   save of its own and never writes it, writes `sworntotheend.account.v1`, holds every write when
    `mistbound.cloud.only.v1` is "1" (with the convention's notice), and keeps the desktop store's holds (newer,
    unreadable set aside as `.unreadable`, old versions kept as `.v<n>`, a load's replaced save as
    `.before-load-<time>`). The Save page offers a download and the browser's file picker (`WebFiles`) in place of
@@ -484,7 +484,7 @@ Sound (`godot/view/audio/`):
 
 Menus and saves (`godot/view/lobby/`, `godot/view/glyph_icon.gd`, `godot/view/hero_portrait.gd`):
 - The Undo record is kept by the desktop store as the file `mistbound.saves.undo.json` beside the save, and by the
-  web store under `mistbound.godot.preview.v1.saves.undo`, not `mistbound.saves.undo`: the browser game on the same
+  web store under `sworntotheend.account.v1.saves.undo`, not `mistbound.saves.undo`: the browser game on the same
   address reads that key and would offer an Undo of the port's load over its own save (convention 22). The record's
   text is saves.js's; the desktop file is written through a temporary file and renamed, as the save is. An Undo
   puts back the account and the sound setting (removing a stored sound setting when the record holds none, as

@@ -1,5 +1,13 @@
 {
- "about": "The lobby's one-time notices (Lobby.refund_notice, Lobby.chart_notice_text, Lobby.gear_notice_text). Each %s is filled in by the code, in order.",
+ "about": "The lobby's one-time notices (Lobby.refund_notice, Lobby.chart_notice_text, Lobby.gear_notice_text, Lobby.welcome_notice). Each %s is filled in by the code, in order.",
+ "port_change": {
+  "eyebrow": "Welcome back",
+  "title": "The game has been rebuilt",
+  "intro": "Sworn to the End has been rebuilt on a new engine.",
+  "carried": "Your account came with you: your Jade, heroes, gear and Renown.",
+  "next": "Some systems work differently now, and a few were paid back. The notices after this one say what changed for your account.",
+  "close": "Close"
+ },
  "chart_change": {
   "eyebrow": "The Meridian Chart",
   "title": "The Meridian Chart has changed",
