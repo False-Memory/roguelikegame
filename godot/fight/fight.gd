@@ -702,8 +702,9 @@ func timed_hit(boss: bool) -> bool:
 
 
 ## timed false: the hit does not take hurt_time (a paced stage's master: timed_hit).
-func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore: bool = false, timed: bool = true) -> void:
-	if h.inv > 0.0 or not (n > 0.0) or not h.alive():
+func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore: bool = false, timed: bool = true,
+		fixed: float = 0.0) -> void:
+	if h.inv > 0.0 or not (n > 0.0 or fixed > 0.0) or not h.alive():
 		return
 	if h.ward:
 		h.ward = false
@@ -718,6 +719,9 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
 	if hurt_time != 1.0 and timed:
 		raw *= hurt_time
+	# fixed: damage no growth scales (a storm burst's share of max health), cut by the same armor.
+	if fixed > 0.0:
+		raw += fixed * (1.0 - armor / 100.0)
 	# Armor (armor_flat, from the chart's prestige layers) after damage reduction; 0 for every hero by default.
 	var flat: float = h.stats.get_stat("armor_flat")
 	if flat > 0.0 and not ignore:

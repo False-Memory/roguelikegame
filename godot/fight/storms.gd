@@ -208,9 +208,18 @@ static func hit(f: Fight, h: FightHero, s: Attack) -> void:
 	h.storm_x = h.x
 	h.storm_y = h.y
 	h.storm_t = t
-	var share: float = FightData.num(g, "share") + FightData.num(g, "share_peril") * f.peril
-	var n: float = maxf(FightData.num(g, "floor"), share * h.stats.get_stat("max") / f.diff_dmg())
-	f.hurt(h, n * (FightData.num(g, "rooted_mul") if rooted else 1.0) * f.world.get_stat("foe_dmg"), "storm")
+	var split: bool = f.paced and FightData.num(g, "split") > 0.0
+	var share: float = FightData.num(g, "split_share" if split else "share") + FightData.num(g, "share_peril") * f.peril
+	var rmul: float = FightData.num(g, "rooted_mul") if rooted else 1.0
+	if split:
+		# A paced stage, an endless stage and the Ascent (the owner, 22 December 2026: a share of max health plus a
+		# scaling number, so that a burst never takes all of a hero's health at once): the share of max health is
+		# fixed, and only the flat part grows with the stage, Tribulation, the floors and the run's time.
+		f.hurt(h, FightData.num(g, "flat") * rmul * f.world.get_stat("foe_dmg"), "storm", 0.0, false, true,
+			share * h.stats.get_stat("max") * rmul)
+	else:
+		var n: float = maxf(FightData.num(g, "floor"), share * h.stats.get_stat("max") / f.diff_dmg())
+		f.hurt(h, n * rmul * f.world.get_stat("foe_dmg"), "storm")
 	h.hit_inv = FightData.num(g, "never")
 
 
