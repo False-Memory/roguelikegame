@@ -2,8 +2,8 @@
 // The Godot web build in a headless browser (no window appears): build it, serve it on this computer, load it,
 // and check that the lobby comes up, a fight starts by key and plays by scripted keys for PLAY_S seconds, the run is
 // banked into the preview save key while the browser game's key mistbound.survival.v1 stays exactly as it was, a
-// reload plays from the preview key, and with the cloud-only flag set (and no sign-in on this server) the build
-// still keeps its working copy under its own key only. Prints INFO lines with the frame
+// reload plays from the preview key, and with the cloud-only flags set (this build's and the browser game's; no
+// sign-in on this server) the build still keeps its working copy under its own key only and touches neither flag. Prints INFO lines with the frame
 // time and the fight's step time measured in the browser, and WEB CHECK PASSED (exit 0) or WEB CHECK FAILED.
 //   node tests/godot/web-check.cjs              build, then check
 //   node tests/godot/web-check.cjs --no-build   check the build made last
@@ -16,7 +16,7 @@ const fs = require('fs'), path = require('path')
 const { build, start, WEB, REPO } = require('./serve-web.cjs')
 const { launch } = require('../lib/browser.cjs')
 
-const KEY = 'mistbound.godot.preview.v1', JS_KEY = 'mistbound.survival.v1', CLOUD = 'mistbound.cloud.only.v1'
+const KEY = 'mistbound.godot.preview.v1', JS_KEY = 'mistbound.survival.v1', CLOUD = 'mistbound.godot.cloud.only.v1', JS_CLOUD = 'mistbound.cloud.only.v1'
 const PLAY_S = +(process.env.PLAY_S || 30)
 const failures = []
 const fail = why => { failures.push(why); console.log('FAIL ' + why) }
@@ -289,8 +289,9 @@ async function main() {
     const errs = errorsIn(p)
     if (errs.length) fail('errors in the console: ' + errs.slice(0, 5).join(' | '))
     await p.context.close()
-    // 4. Cloud only: the working copy is kept under the preview key (review finding C1), never the browser game's.
-    const c = await open(browser, base, { [JS_KEY]: jsSave, [CLOUD]: '1' })
+    // 4. Cloud only: the working copy is kept under the preview key (review finding C1), never the browser game's;
+    // the browser game's own cloud-only flag is that game's and stays as it is.
+    const c = await open(browser, base, { [JS_KEY]: jsSave, [CLOUD]: '1', [JS_CLOUD]: '1' })
     if ((await waitLine(c, /^SAVE the progress is kept in the cloud/, 60000)) < 0) fail('the cloud-only flag was not seen')
     await waitLine(c, /^WEBREADY/, 60000)
     await closeNotice(c)
@@ -304,7 +305,7 @@ async function main() {
     await waitLine(c, /^WEBSTATE MENU/, 5000, cb)
     await sleep(300)
     const cs = await storage(c)
-    if (!cs[KEY] || Object.keys(cs).length !== 3 || cs[JS_KEY] !== jsSave || cs[CLOUD] !== '1') fail('cloud only: not only the working copy was written: ' + Object.keys(cs).join(', '))
+    if (!cs[KEY] || Object.keys(cs).length !== 4 || cs[JS_KEY] !== jsSave || cs[CLOUD] !== '1' || cs[JS_CLOUD] !== '1') fail('cloud only: not only the working copy was written: ' + Object.keys(cs).join(', '))
     const cerr = errorsIn(c)
     if (cerr.length) fail('errors in the console (cloud only): ' + cerr.slice(0, 5).join(' | '))
     await c.context.close()

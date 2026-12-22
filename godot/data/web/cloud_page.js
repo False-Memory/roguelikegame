@@ -21,11 +21,17 @@
   })
   const post = m => { try { frame.contentWindow.postMessage(m, bridgeOrigin) } catch (e) { } }
   // The bridge's answers are heard for the whole visit, so a late "ready" still lets later calls through (C10).
+  // Only an https bridge is opened (plain http only on this computer, for the checks), and only its own frame is
+  // heard: a message from any other window of that origin is ignored.
   const openBridge = url => {
-    try { bridgeOrigin = new URL(url).origin } catch (e) { return }
+    let u = null
+    try { u = new URL(url) } catch (e) { return false }
+    const local = u.hostname === '127.0.0.1' || u.hostname === 'localhost'
+    if (!(u.protocol === 'https:' || (u.protocol === 'http:' && local))) return false
+    bridgeOrigin = u.origin
     bridgeUrl = url
     addEventListener('message', e => {
-      if (e.origin !== bridgeOrigin || !e.data || typeof e.data !== 'object') return
+      if (e.origin !== bridgeOrigin || !frame || e.source !== frame.contentWindow || !e.data || typeof e.data !== 'object') return
       if (e.data.type === 'sworn-bridge-ready') {
         bridgeReady = true
         for (const m of waiting.splice(0)) post(m)

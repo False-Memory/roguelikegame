@@ -12,15 +12,20 @@ extends RefCounted
 ##   - It remembers what the cloud last confirmed (MARK_KEY: player number, save lineage and counter), so a page
 ##     load carries on syncing without asking when nothing can be lost (C4), and another account signed in on the
 ##     same browser is not offered this browser's progress as the main button (C3).
-##   - An upload is refused when another tab wrote the save since it was read (C8), for every kind of upload.
+##   - Another tab's write is caught before this tab writes the save (WebSaveStore.write), and before any upload
+##     (C8): nothing is written or sent over it, and sync stops until the page is reloaded. A refusal (409) also
+##     drops the mark, so a reload asks.
 ##   - The old site's save is imported only after a comparison and a yes, and the load keeps an Undo copy (C2).
 ##   - A cloud save this version cannot read can be replaced after a confirmation (C7).
+##   - Its cloud-only choice is its own key (ONLY_KEY): it never writes or removes the browser game's
+##     mistbound.cloud.only.v1, so a choice made here does not change how the browser game loads.
 
 const TAB_KEY: String = "mistbound.cloud.tab.v1"
 const JUST_LOADED_KEY: String = "mistbound.cloud.justLoaded.v1"
 const GUEST_KEY: String = "mistbound.cloud.guest.v1"
-const ONLY_KEY: String = "mistbound.cloud.only.v1"
-## This build's own key: {number, id, n} of the save the cloud last confirmed for this browser.
+## This build's own cloud-only choice ("1"); the browser game's is mistbound.cloud.only.v1, never touched here.
+const ONLY_KEY: String = "mistbound.godot.cloud.only.v1"
+## This build's own key: {number, id, n, sum} of the save the cloud last confirmed for this browser.
 const MARK_KEY: String = "mistbound.godot.cloud.v1"
 
 const MSG_READY: String = "Sign in to save across devices, or play as guest locally."
@@ -33,7 +38,7 @@ const MSG_TAB: String = "Sync paused. Check the local save before continuing."
 const MSG_SIGNED_OUT: String = "Signed out. Local saves are active for guest play."
 const MSG_UNAVAILABLE: String = "Sign-in unavailable. You can still play locally. Reload to retry."
 const MSG_LOADED: String = "Sync paused: a save was loaded on this device. Compare saves to choose which progress to keep."
-const OLDER_GAME: String = "Note: once this game saves to the cloud, the browser game's older version can no longer open your cloud save (it says the save was made by a newer version). Its own copy in that browser stays as it is."
+const OLDER_GAME: String = "Note: once this game saves to the cloud, the browser game (the older version) can no longer open your cloud save: it says the save was made by a newer version. Its own save in this browser is not changed, but if you chose \"Use the cloud save from now on\" there, it keeps no save of its own and cannot be played with this progress until it is updated."
 
 var main: GameMain
 var link: CloudLink
@@ -66,6 +71,8 @@ var _read: Dictionary = {}
 var _first_session: bool = true
 var _self_load: bool = false
 var _stale: bool = false
+## A read asked for while an upload was on its way (-1: none, 0: a read, 1: Compare saves), made after its answer.
+var _queued: int = -1
 
 
 func _init(m: GameMain, l: CloudLink) -> void:
@@ -123,6 +130,7 @@ func _session(id: String) -> void:
 	if session != "":
 		_pause()
 	var was: String = session
+	var was_number: float = number
 	session = id
 	number = -1.0 if was != id else number
 	if id != "":
@@ -142,21 +150,31 @@ func _session(id: String) -> void:
 		if tab.get_item(GUEST_KEY) != "1":
 			welcome_pending = true
 		return
-	_signed_out(was)
+	_signed_out(was_number)
 
 
 ## cloud.js on sign-out. In cloud-only mode the browser game empties the account; here the working copy is only
-## dropped when the cloud has confirmed it (nothing is lost), else it stays for guest play and the player is told.
-func _signed_out(_was: String) -> void:
+## dropped when it is the very save the cloud confirmed for the player who signed out (was_number), no write is
+## waiting to be sent, and no other tab wrote since: nothing is lost. The drop is a load (GameMain.cloud_fresh), so
+## Undo on the Save page puts the progress back. Else the copy stays for guest play and the player is told.
+func _signed_out(was_number: float) -> void:
 	var kept: bool = false
+	var why: String = ""
 	if cloud_only or _only_stored():
 		_disable_only()
 		var mark: Dictionary = CloudRules.mark_read(_text(local.get_item(MARK_KEY)))
-		if CloudRules.confirmed(main.account, mark, AccountNum.f(mark.get("number", -1.0))):
-			main.cloud_fresh()
+		var stored: String = main.store.stored_text() if main.store != null else ""
+		if not dirty and not syncing and main.store != null and not main.store.other_tab_wrote() \
+				and CloudRules.confirmed(main.account, stored, mark, was_number):
+			why = main.cloud_fresh()
+			kept = why != ""
 		else:
 			kept = true
 	number = -1.0
+	dirty = false
+	if why != "":
+		_status("Signed out. The progress in this browser could not be cleared (%s): it stays here for guest play." % why)
+		return
 	_status(MSG_SIGNED_OUT if not kept else "Signed out. This browser still holds progress the cloud has not received: it stays here for guest play.")
 
 
@@ -179,10 +197,11 @@ func _reply(req: int, status: int, body: String) -> void:
 	_waits.erase(req)
 	var kind: String = str(w["kind"])
 	if kind == "get":
-		_got(w, status, body)
+		_got(req, w, status, body)
 		return
 	syncing = false
 	if str(w["session"]) != session:
+		_run_queued()
 		return
 	var rev: float = CloudRules.read_put(body) if status == 200 else -1.0
 	match kind:
@@ -193,13 +212,16 @@ func _reply(req: int, status: int, body: String) -> void:
 					_status(_synced())
 				else:
 					_error(status)
+			elif status == 409:
+				_forget_mark()
 		"upload":
 			if rev >= 0.0:
 				_remember(rev, str(w["text"]))
 				_status(_synced())
 				if AccountNum.truthy(w.get("ask", null)):
-					_keep_or_delete(w.get("legacy", null))
+					_keep_or_delete(null)
 			else:
+				dirty = false
 				_error(status)
 				if AccountNum.truthy(w.get("ask", null)):
 					_refuse(MSG_CONFLICT if status == 409 else "Could not upload your local save to the cloud. Nothing was changed.")
@@ -207,17 +229,31 @@ func _reply(req: int, status: int, body: String) -> void:
 			if rev >= 0.0:
 				_imported(rev, w)
 			else:
+				dirty = false
 				_error(status)
 				_refuse("Another device updated your cloud save. Compare saves to try again." if status == 409
 						else "Could not upload the imported save to the cloud. Nothing was changed.")
+	if _run_queued():
+		return
 	if dirty:
 		flush()
+
+
+## A read asked for while an upload was on its way, made now (true when one was).
+func _run_queued() -> bool:
+	if _queued < 0:
+		return false
+	var compare: bool = _queued == 1
+	_queued = -1
+	read(compare)
+	return true
 
 
 ## cloud.js cloudError.
 func _error(status: int) -> void:
 	_pause()
 	if status == 409:
+		_forget_mark()
 		_status(MSG_CONFLICT)
 		return
 	_status(MSG_PAUSED_ONLY if cloud_only else MSG_PAUSED)
@@ -228,7 +264,13 @@ func _error(status: int) -> void:
 ## cloud.js cloudRead: the cloud's save (and the old site's, when its bridge is named), then sync carries on, the
 ## cloud save is taken, or the player is asked. compare: the player pressed Compare saves (asked at once).
 func read(compare: bool) -> void:
-	if session == "" or syncing:
+	if session == "":
+		return
+	if syncing:
+		# Made once the upload's answer is in (cloud.js would drop it).
+		_queued = maxi(_queued, 1 if compare else 0)
+		if compare and main.menu != null:
+			main.menu.flash("Saves are compared once the upload on its way is done")
 		return
 	if compare:
 		_pause()
@@ -241,8 +283,8 @@ func read(compare: bool) -> void:
 		link.legacy(_req, "sworn-save-read")
 
 
-func _got(w: Dictionary, status: int, body: String) -> void:
-	if _read.is_empty() or str(w["session"]) != session or str(_read["session"]) != session:
+func _got(req: int, w: Dictionary, status: int, body: String) -> void:
+	if _read.is_empty() or _read.get("req", -1) != req or str(w["session"]) != session or str(_read["session"]) != session:
 		return
 	var r: CloudRules.Reply = CloudRules.read_get(body) if status == 200 else null
 	if r == null or not r.ok:
@@ -383,11 +425,14 @@ func _ask(ctx: Dictionary, manual: bool) -> void:
 	var mark: Dictionary = CloudRules.mark_read(_text(local.get_item(MARK_KEY)))
 	var other: bool = has_local and not mark.is_empty() and AccountNum.f(mark["number"]) != number
 	var note: String = ""
-	if has_cloud and AccountNum.f(ctx["version"]) < AccountContent.shared().meta_v:
+	# Whatever is chosen here, this build then writes its own version to the cloud: the browser game is told so
+	# whenever the cloud does not hold this version yet (it holds none, or the browser game's).
+	if not has_cloud or AccountNum.f(ctx["version"]) < AccountContent.shared().meta_v:
 		note += "\n\n" + OLDER_GAME
 	if other:
 		note += "\n\nThe progress in this browser was last synced with another cloud account (%s)." % CloudRules.title(AccountNum.f(mark["number"]))
-	var upload: Callable = func() -> void: _upload(rev, has_local or legacy != null, legacy)
+	# The old site's save is offered for removal only after it was itself imported (_imported), never here.
+	var upload: Callable = func() -> void: _upload(rev, has_local)
 	var load_it: Callable = func() -> void: _load_cloud(ctx, false)
 	var import_old: Callable = func() -> void: _confirm_import(ctx)
 	var title: String = ""
@@ -425,7 +470,7 @@ func _ask(ctx: Dictionary, manual: bool) -> void:
 	elif not has_cloud and not has_local:
 		title = "Sync this tab?"
 		body = "No cloud save yet. Cloud sync will save your progress automatically as you play. To bring an exported save file or save code, load it on the Save page first, then compare saves again."
-		acts.append(["Start sync", func() -> void: _upload(rev, false, null), "primary", held])
+		acts.append(["Start sync", func() -> void: _upload(rev, false), "primary", held])
 		acts.append(["Cancel", null, "ghost"])
 	elif has_cloud and has_local:
 		title = "Sync this tab?" if manual else "Existing local save detected"
@@ -458,7 +503,7 @@ func _ask_unreadable(ctx: Dictionary) -> void:
 	main.menu.open_dialog(CloudRules.title(number), "The cloud save cannot be opened here",
 			res.err + "\n\nYou can replace the cloud save with this device's progress. What the cloud holds now is then gone"
 			+ " (if it comes from a newer version of the game, open it there instead).",
-			[["Replace the cloud save", func() -> void: _upload(rev, false, null), "danger", _held()], ["Cancel", null, "ghost"]])
+			[["Replace the cloud save", func() -> void: _upload(rev, false), "danger", _held()], ["Cancel", null, "ghost"]])
 
 
 ## The welcome for a player who has not signed in (cloud.js cloudShowWelcome), once a tab.
@@ -535,7 +580,7 @@ func _confirm_import(ctx: Dictionary) -> void:
 
 ## cloud.js cloudUploadLocal: this device's save to the cloud at the revision read. ask: then offer the
 ## keep-or-delete choice.
-func _upload(rev: float, ask: bool, legacy: Variant) -> void:
+func _upload(rev: float, ask: bool) -> void:
 	if session == "" or syncing or _held():
 		return
 	if main.store.other_tab_wrote():
@@ -554,7 +599,7 @@ func _upload(rev: float, ask: bool, legacy: Variant) -> void:
 		return
 	syncing = true
 	_status("Importing local save to cloud…")
-	_send("upload", "PUT", body, {"text": text, "ask": ask, "legacy": legacy})
+	_send("upload", "PUT", body, {"text": text, "ask": ask})
 
 
 ## cloud.js cloudCommitImport for the old site's save: stamped as cloudStampAcc does, sent, then loaded here.
@@ -637,9 +682,18 @@ func store_replaced() -> void:
 	_status(MSG_LOADED)
 
 
+## GameMain tells this when the store was held by a write (another tab wrote the save): sync stops.
+func store_held() -> void:
+	if session == "":
+		return
+	_pause()
+	_status(MSG_TAB)
+
+
 ## cloud.js cloudSaved: the store wrote the account; when this tab follows the cloud, it is sent.
 func saved(_text_written: String) -> void:
-	if revision < 0.0 or session == "":
+	if session == "" or (revision < 0.0 and not syncing):
+		# While an upload is on its way the write is sent after its answer (when sync is then on).
 		return
 	dirty = true
 	flush()
@@ -748,9 +802,16 @@ func _remember(rev: float, text: String) -> void:
 		return
 	var p: JsJson.Parsed = JsJson.parse(text)
 	if p.ok and p.value is Dictionary:
-		var m: String = CloudRules.mark_text(number, p.value as Dictionary)
+		var m: String = CloudRules.mark_text(number, p.value as Dictionary, text)
 		if m != "":
 			local.set_item(MARK_KEY, m)
+
+
+## After a refusal (409): what the cloud holds is no longer the marked save, so a page load asks instead of
+## carrying on (it may never "send" over the other write).
+func _forget_mark() -> void:
+	local.remove_item(MARK_KEY)
+
 
 
 func _consume_just_loaded() -> void:

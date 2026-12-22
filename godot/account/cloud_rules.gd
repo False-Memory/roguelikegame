@@ -124,22 +124,24 @@ static func same_save(a: Dictionary, b: Dictionary) -> bool:
 	return not sa.is_empty() and not sb.is_empty() and sa["id"] == sb["id"] and sa["n"] == sb["n"] and SaveImport.compare(a, b) == 0
 
 
-## The mark this browser keeps of what the cloud last confirmed (key CloudSync.MARK_KEY): the player's number and
-## the save's stamp. Its text, written by JsJson.
-static func mark_text(number: float, acc: Dictionary) -> String:
+## The mark this browser keeps of what the cloud last confirmed (key CloudSync.MARK_KEY): the player's number, the
+## save's stamp, and a digest of the save text the cloud confirmed (sum: its MD5, to tell that text apart from any
+## other, not a protection). Its text, written by JsJson.
+static func mark_text(number: float, acc: Dictionary, text: String) -> String:
 	var s: Dictionary = stamp_of(acc)
-	if s.is_empty():
+	if s.is_empty() or text == "":
 		return ""
-	return JsJson.write({"number": number, "id": s["id"], "n": s["n"]})
+	return JsJson.write({"number": number, "id": s["id"], "n": s["n"], "sum": text.md5_text()})
 
 
-## The mark read back: {number, id, n}, or {} when there is none or it cannot be read.
+## The mark read back: {number, id, n, sum}, or {} when there is none or it cannot be read.
 static func mark_read(text: String) -> Dictionary:
 	var p: JsJson.Parsed = JsJson.parse(text)
 	if text == "" or not p.ok or not (p.value is Dictionary):
 		return {}
 	var d: Dictionary = p.value
-	if not (d.get("number", null) is float) or not (d.get("id", null) is String) or not (d.get("n", null) is float):
+	if not (d.get("number", null) is float) or not (d.get("id", null) is String) or not (d.get("n", null) is float) \
+			or not (d.get("sum", null) is String):
 		return {}
 	return d
 
@@ -172,9 +174,10 @@ static func resume(local: Dictionary, cloud: Dictionary, mark: Dictionary, numbe
 	return "ask"
 
 
-## Whether the browser's save is the one the cloud last confirmed for this player (nothing would be lost by
-## dropping the browser's copy).
-static func confirmed(local: Dictionary, mark: Dictionary, number: float) -> bool:
+## Whether the browser's save (text: the save text stored in this browser, local: that save read) is the very save
+## the cloud last confirmed for this player: the same lineage, the same write counter and the same text. Only then
+## would nothing be lost by dropping the browser's copy. number < 0 (not known) is never confirmed.
+static func confirmed(local: Dictionary, text: String, mark: Dictionary, number: float) -> bool:
 	var ls: Dictionary = stamp_of(local)
-	return not mark.is_empty() and not ls.is_empty() and AccountNum.f(mark["number"]) == number \
-			and ls["id"] == mark["id"] and AccountNum.f(ls["n"]) == AccountNum.f(mark["n"])
+	return number >= 0.0 and text != "" and not mark.is_empty() and not ls.is_empty() and AccountNum.f(mark["number"]) == number \
+			and ls["id"] == mark["id"] and AccountNum.f(ls["n"]) == AccountNum.f(mark["n"]) and str(mark["sum"]) == text.md5_text()
