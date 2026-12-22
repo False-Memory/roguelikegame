@@ -361,7 +361,7 @@ func test_drop_tables() -> void:
 	eq(Terrain.roll_row(small, 0.3501, 1.0), 2, "a stone up to 0.41")
 	eq(Terrain.roll_row(small, 0.4101, 1.0), -1, "nothing above")
 	var medium: Array = t.table(1)
-	var want: Array[String] = ["jade", "bun", "stone", "vortex", "talisman", "shard", "gear"]
+	var want: Array[String] = ["jade", "bun", "stone", "vortex", "talisman", "shard", "merit"]
 	var ends: Array[float] = [0.40, 0.52, 0.64, 0.70, 0.74, 0.77, 0.774]
 	for k: int in want.size():
 		var row: Array = medium[k]

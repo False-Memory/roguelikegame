@@ -166,16 +166,10 @@ static func give_shards(acc: Dictionary, n: float, only: int = -1) -> int:
 	return who
 
 
-## ranks.js rankGiveItem(min): an item of the best tier of the stages open (1 + 2 x stage + Tribulation reached),
-## at least rarity min, into the bag (or salvaged when it is full).
+## ranks.js rankGiveItem(min): an item of the tier of the highest stage open (AccountGear.best_tier; Tribulation
+## never changes the tier), at merit level 1 raised to rarity min, into the bag (or salvaged when it is full).
 static func give_item(acc: Dictionary, rng: RngStream, rarity_min: float) -> Dictionary:
-	var best: float = 1.0
-	var peril: Array = acc["peril"]
-	# The six original stages (a rank's gift does not follow the endless stages past them).
-	for k: int in _c().stages.size():
-		if AccountProgress.stage_unlocked(acc, k):
-			best = JsNum.math_max(best, 1.0 + 2.0 * float(k) + AccountNum.or0(AccountNum.item(peril, k)))
-	var it: Dictionary = AccountRolls.make_item(acc, rng, best, 0.0, rarity_min)
+	var it: Dictionary = AccountRolls.make_item(acc, rng, AccountGear.best_tier(acc), 1.0, rarity_min)
 	var kept: bool = AccountRolls.store_item(acc, it)
 	return {"type": "item", "item": it.duplicate(true), "kept": kept}
 

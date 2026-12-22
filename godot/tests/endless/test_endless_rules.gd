@@ -76,7 +76,7 @@ func test_a_stage_past_the_sixth_fights_in_its_look() -> void:
 			ge = e
 	ok(fe != null and ge != null and fe.max_hp > ge.max_hp * 1.9, "stage 7's foes have about twice stage 1's health")
 	ok(fe != null and fe.armor > 0.0, "and Armor, which stage 1's have not")
-	eq(Loot.tier(f), 13, "gear from stage 7 is tier 13 (1 + 2 x 6)")
+	eq(AccountGear.stage_tier(float(f.stage_index + 1)), 2.0, "gear from stage 7 is tier 2 (one tier every 5 stages)")
 	f.strike(f.spawn("bandit", true), 1.0e12, "test")
 	var run: Dictionary = RunBank.summary(f, 0, RunBank.start(_fresh(), 0, 6))
 	eq(run["stage_number"], 7.0, "the summary names stage 7")

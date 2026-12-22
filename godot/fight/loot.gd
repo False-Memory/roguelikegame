@@ -5,10 +5,12 @@ extends RefCounted
 ## The JavaScript original is in src/fight/game.js (kill, runRollDrops, runDrop, runPickups, runChestLoot,
 ## runCollect, runBossLoot, runSweepField, runLevelUp); the numbers and drop tables are in data/fight/loot.json.
 ##
-## The fight has no account: gear, hero shards and manual pages are rolled with the JavaScript game's odds and
-## recorded in Fight.loot as entries ({type: "gear", tier, luck, min}, {type: "shard", n, own}, {type: "page"}) for
-## the account slice to turn into real items (makeItem, randomShardHero and nextPage are not ported, and draw
-## nothing here). Jade and spirit stones go to Fight.jade and Fight.stones.
+## The fight has no account: hero shards and manual pages are rolled with the JavaScript game's odds and recorded in
+## Fight.loot as entries ({type: "shard", n, own}, {type: "page"}) for the account to make real (randomShardHero and
+## nextPage draw nothing here). Gear is not found in a run any more (the owner, 21 December 2026): what was a gear
+## drop is a merit seal, with the same odds and the same draws, recorded as {type: "merit", n}; the run's gear is
+## rolled from its merit when it is banked (account/run_bank.gd merit). Jade and spirit stones go to Fight.jade and
+## Fight.stones.
 ## The Blood Moon (Fight.moon, set by StageEvents) doubles qi and triples drop odds; the Jade Thief's hoard is his drop
 ## table. Not here yet: the gear uniques (moon, ember, dragon, toad) wait for the gear slice.
 ## More than one hero: a drop drifts toward and is picked up by the nearest living hero (for one hero, the
@@ -28,11 +30,13 @@ static func on_kill(f: Fight, e: Foe, by: FightHero) -> void:
 		return
 	var h: FightHero = by if by != null else f.heroes[0]
 	if e.kind.qi != 0.0:
-		drop(f, "qi", e.x, e.y, e.kind.qi * (_n(f, "moon_qi") if f.moon else 1.0), 0.0, 0.0, h)
+		drop(f, "qi", e.x, e.y, e.kind.qi * (_n(f, "moon_qi") if f.moon else 1.0))
 	roll_drops(f, e, h)
 	if e.elite:
 		f.elites += 1
 		f.jade += _n(f, "elite_jade")
+	elif e.kind.ai_id == FightData.Ai.RIVAL:
+		f.rivals += 1
 	# Mercy bun (Tribulation 0): a hero under 40% health makes a kill drop a bun, at most once every 20 s.
 	if f.peril == 0:
 		var t: float = f.time()
@@ -40,12 +44,12 @@ static func on_kill(f: Fight, e: Foe, by: FightHero) -> void:
 			for o: FightHero in f.heroes:
 				if o.hp > 0.0 and o.hp < o.stats.get_stat("max") * _n(f, "mercy_hp"):
 					f.mercy_t = t
-					drop(f, "bun", e.x, e.y, 0.0, 0.0, 0.0, h)
+					drop(f, "bun", e.x, e.y)
 					break
 
 
 ## The foe's drop table, each roll on its own: chance times (1 + luck), times 3 under the Blood Moon, times the
-## world's loot tune for gear, chests, shards and pages; a certain roll stays certain unless the loot tune is below 1.
+## world's loot tune for merit seals, chests, shards and pages; a certain roll stays certain unless the loot tune is below 1.
 static func roll_drops(f: Fight, e: Foe, h: FightHero) -> void:
 	var table: Array = f.data.drop_tables.get(e.loot, [])
 	if table.is_empty():
@@ -59,13 +63,12 @@ static func roll_drops(f: Fight, e: Foe, h: FightHero) -> void:
 		var k: float = tune if r.loot_kind else 1.0
 		var odds: float = minf(1.0, k) if r.chance >= 1.0 else r.chance * luck * frenzy * k
 		if f.rng.next() < odds:
-			drop(f, r.type, e.x, e.y, r.value, spread, r.min, h)
+			drop(f, r.type, e.x, e.y, r.value, spread)
 
 
 ## Puts a drop on the ground around (x, y), within spread each way. value 0: the type's own (a pouch of 3 Jade, else
 ## 1). With drop_cap drops down, new qi is added to the last qi orb instead (returned) and nothing is drawn.
-static func drop(f: Fight, type: String, x: float, y: float, value: float = 0.0, spread: float = 0.0,
-		gear_min: float = 0.0, h: FightHero = null) -> Drop:
+static func drop(f: Fight, type: String, x: float, y: float, value: float = 0.0, spread: float = 0.0) -> Drop:
 	if type == "qi" and f.drops.size() >= int(_n(f, "drop_cap")):
 		for i: int in range(f.drops.size() - 1, -1, -1):
 			var orb: Drop = f.drops[i]
@@ -80,22 +83,12 @@ static func drop(f: Fight, type: String, x: float, y: float, value: float = 0.0,
 		d.value = value
 	else:
 		d.value = _n(f, "pouch") if type == "jade" else _n(f, "value")
-	var who: FightHero = h if h != null else f.heroes[0]
-	if type == "gear":
-		d.item = _gear(f, who, float(tier(f)), gear_min)
+	if type == "merit":
+		d.item = {"type": "merit", "n": _n(f, "merit_seal")}
 	elif type == "shard":
 		d.item = {"type": "shard", "n": 1.0, "own": f.rng.next() < _n(f, "shard_own")}
 	f.drops.append(d)
 	return d
-
-
-## The run's item tier: 1 + stage x 2 + Tribulation.
-static func tier(f: Fight) -> int:
-	return 1 + f.stage_index * 2 + f.peril
-
-
-static func _gear(f: Fight, h: FightHero, t: float, rarity_min: float) -> Dictionary:
-	return {"type": "gear", "tier": t, "luck": h.stats.get_stat("luck"), "min": rarity_min}
 
 
 ## Moves the drops each step (after the foes and weapons): one within pickup_at of its nearest living hero is picked
@@ -151,7 +144,7 @@ static func pick(f: Fight, h: FightHero, o: Drop) -> void:
 		"qi":
 			var mul: float = h.stats.get_stat("xp_mul")
 			h.xp += o.value * (mul if mul != 0.0 else 1.0) * f.world.get_stat("qi")
-		"gear", "shard":
+		"merit", "shard":
 			f.loot.append(o.item.duplicate())
 		"page":
 			# The account decides which manual (nextPage); a page picked up from the ground when every manual is
@@ -190,10 +183,9 @@ static func stone_count(f: Fight) -> int:
 	return 1 + int(floorf(f.stage_index / _n(f, "stone_stage") + f.peril / _n(f, "stone_peril")))
 
 
-## A chest's goods without the free art: a gear piece (rarity 1 or better), 1 to 2 shards (more with Tribulation),
-## and a page at chest_page times the loot tune.
-static func chest_loot(f: Fight, h: FightHero) -> void:
-	f.loot.append(_gear(f, h, float(tier(f)), _n(f, "chest_min")))
+## A chest's goods without the free art: 1 to 2 shards (more with Tribulation) and a page at chest_page times the
+## loot tune (the gear piece it gave is the elite's merit now, counted when the run is banked).
+static func chest_loot(f: Fight, _h: FightHero) -> void:
 	var n: float = 1.0 + floorf(f.rng.next() * _n(f, "chest_shards_roll") + f.peril / _n(f, "chest_shards_peril"))
 	var own: bool = f.rng.next() < _n(f, "shard_own")
 	f.loot.append({"type": "shard", "n": n, "own": own})
@@ -233,14 +225,9 @@ static func win(f: Fight) -> void:
 	sweep_field(f)
 
 
-## The master's loot: 2 gear pieces a tier up (3 from Tribulation 3; rarity 2 or better, 3 from Tribulation 6),
-## 5 + Tribulation shards of the hero played, 20 + 5 per Tribulation stones and a page.
+## The master's loot: 5 + Tribulation shards of the hero played, 20 + 5 per Tribulation stones and a page (the gear
+## pieces it gave are the master's merit now, counted when the run is banked).
 static func boss_loot(f: Fight) -> void:
-	var h: FightHero = f.heroes[0]
-	var rarity_min: float = _n(f, "boss_min_high") if f.peril >= int(_n(f, "boss_min_peril")) else _n(f, "boss_min")
-	var count: int = int(_n(f, "boss_items")) + (1 if f.peril >= int(_n(f, "boss_items_peril")) else 0)
-	for i: int in count:
-		f.loot.append(_gear(f, h, float(tier(f) + 1), rarity_min))
 	f.loot.append({"type": "shard", "n": _n(f, "boss_shards") + f.peril, "own": true})
 	f.stones += int(_n(f, "boss_stones")) + f.peril * int(_n(f, "boss_stones_peril"))
 	f.loot.append({"type": "page"})

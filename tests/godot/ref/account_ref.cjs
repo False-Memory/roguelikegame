@@ -8,7 +8,7 @@
 // The port's own account rules are then put in, so that the JavaScript code answers for the port's account:
 //   - the Meridian Chart is the port's (godot/data/account/chart.json, written by tools/chart/make_chart.cjs): treeNodes
 //     and treeIndex are filled with its points, so treeState, treeBuy, treeTotals, buildHero and the rest use it;
-//   - the save version is PORT_V (2), one above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
+//   - the save version is PORT_V (4), above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
 //     then PORT_STEPS, the port's own steps, then OLD_CHART: a save without the port's chartRefund field (any
 //     JavaScript save, whatever its version) has the Jade of every point of the old chart refunded at the frozen old
 //     prices (godot/data/account/chart_v1.json) and its chart emptied (SaveClean.old_chart is its GDScript twin);
@@ -26,6 +26,16 @@
 //   - the peak vows (PORT_PEAK) are appended to the vows, each leaving one pillar of the hero's growth out of
 //     buildHero for the run (vows.js 'prestart' builds the hero again first); vowSworn, vowStep, vowBonus, the vows'
 //     cleaner and ascOpen read the new unlocks.
+//   - gear upgrades belong to the equipment slot, not the item (the owner, 21 December 2026; portSlots): one optional
+//     saved field slotPlus ({slot id: level}); itemStats gives an item the level of its slot, enhancing is
+//     __slotEnhance(slot) at PORT_SLOT's prices, salvage pays the rarity's stones only, and a save without slotPlus
+//     (any save before this) has its slot levels made from its items and the rest refunded (__oldGear, after
+//     metaRestore's other cleaners; SaveClean.old_gear is its GDScript twin). Save step 2->3 does nothing itself.
+//   - the gear rules of 21 December 2026 (portGear, godot/data/account/gear.json): an item's main stat comes from
+//     its slot, its tier and its slot's level only, its substats (subs) are rolled once and never grow, rarities
+//     are seven, the bag holds bag_cap, crit chance before a run stops at crit_start_cap, the daily bonus and the
+//     rank gifts roll at the tier of the best open stage, and every item without subs (any save before this) is
+//     made new once (__convertOld, after the other cleaners). Save step 3->4 does nothing itself.
 //
 //   const game = require('./account_ref.cjs').load(root)   // root: a JavaScript checkout (default: this repository)
 //   game.run('metaRestore(JSON.parse(text))')
@@ -74,12 +84,26 @@ function load(rootIn) {
   return { run, ctx, root }
 }
 // The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
-const PORT_V = 2
+const PORT_V = 4
+// The JavaScript game's own save version: the port's steps follow it.
+const JS_V = 1
 const PORT_STEPS = `({
  // 1->2: the Meridian Chart and the Renown ranks were redrawn. Nothing is done here: __oldChart, after the steps,
  // refunds the old chart and records the old rank for a save of any version (SaveClean.old_chart).
- 1:o=>{}
+ 1:o=>{},
+ // 2->3: gear upgrades moved from the items to the slots. Nothing is done here: __oldGear, after metaRestore's
+ // cleaners, makes the slot levels and the refund for a save without slotPlus (SaveClean.old_gear). The new version
+ // keeps an older port build from writing over such a save (it reads it as newer).
+ 2:o=>{},
+ // 3->4: the gear rules of 21 December 2026 (tiers, substats, rarities, merit). Nothing is done here: after
+ // metaRestore's cleaners, every item without a subs list is made new (__convertOld, AccountGear.convert_old).
+ 3:o=>{}
 })`
+// The prices of a slot's upgrades (the owner, 21 December 2026: the slot holds the level, so its price cannot
+// depend on the item worn there, or a cheap item would be worn to upgrade): level L to L + 1 costs
+// stones * (L + 1) Spirit Stones and jade * (L + 1) Jade, up to plus_max. stones is what a Legendary item paid
+// (4 x (rarity + 1) = 20), jade what a tier 5 item paid (5 x tier = 25). account_data.cjs writes them to account.json.
+const PORT_SLOT = { stones: 20, jade: 25 }
 
 // SaveClean.old_chart: a save without chartRefund comes from the JavaScript game, whatever its version. Its rank
 // then is kept (PORT_PERKS redrew the ranks): legacyRank, so every Ascent map and vow the old table gave there stays
@@ -100,8 +124,8 @@ const OLD_CHART = `o=>{
 
 function port(ctx, run) {
   const data = path.join(__dirname, '..', '..', '..', 'godot', 'data', 'account')
-  if (run('metaV') !== PORT_V - 1) throw new Error('account_ref: the JavaScript game reads save version ' + run('metaV') +
-    '; the port\'s own steps start at version ' + (PORT_V - 1) + ' and must be renumbered')
+  if (run('metaV') !== JS_V) throw new Error('account_ref: the JavaScript game reads save version ' + run('metaV') +
+    '; the port\'s own steps start at version ' + JS_V + ' and must be renumbered')
   const old = JSON.parse(fs.readFileSync(path.join(data, 'chart_v1.json'), 'utf8'))
   ctx.__oldCost = Object.fromEntries(old.nodes.map(n => [n.id, n.cost]))
   ctx.__chart = JSON.parse(fs.readFileSync(path.join(data, 'chart.json'), 'utf8'))
@@ -116,7 +140,195 @@ function port(ctx, run) {
     return a}`)
   portRanks(ctx, run)
   portPrestige(ctx, run)
+  portSlots(ctx, run)
+  portGear(ctx, run)
   portEndless(ctx, run)
+}
+
+// The gear rules of 21 December 2026 (godot/data/account/gear.json; account_gear.gd, account_rolls.gd, the item
+// cleaner and restore of save_clean.gd, hero_build.gd's crit cap). Keep it equal to the GDScript, step for step: the
+// same draws in the same order, the same sums in the same order.
+function portGear(ctx, run) {
+  ctx.__gear = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'godot', 'data', 'account', 'gear.json'), 'utf8'))
+  // The fight's run lengths merit's caps are made from (account_content.gd stage_secs, floor_secs).
+  ctx.__fightNum = (file, key) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'godot', 'data', 'fight', file + '.json'), 'utf8'))[key]
+  // merit's caps: the stage's length (rules.json pace.run_length when the pace is on) and the Ascent mode's floor.
+  const __rules = ctx.__fightNum('rules', 'pace') || {}
+  ctx.__stageSecs = __rules.on ? __rules.run_length : ctx.__fightNum('rules', 'run_length')
+  ctx.__floorSecs = (ctx.__fightNum('ascent', 'mode') || {}).wave
+  run(`var __tierUp=[];{let x=1;for(let i=0;i<__gear.tier_max;i++){__tierUp.push(x);x*=__gear.tier_growth}}
+   function __tierF(t){return __tierUp[Math.min(__tierUp.length-1,Math.max(0,Math.trunc(t)-1))]}
+   function __stageTier(n){return 1+Math.floor(Math.max(0,n-1)/__gear.stages_per_tier)}
+   function __bestTier(){let b=1;stages.forEach((_,k)=>{if(stageUnlocked(k))b=Math.max(b,__stageTier(k+1))});return b}
+   // A rarity on the merit level's row of odds (one draw), and where a substat lands in its range (skew).
+   function __rollRarity(level){
+    const odds=__gear.merit.odds,row=odds[Math.min(odds.length-1,Math.max(0,Math.trunc(level)-1))],r=Math.random()*100
+    let sum=0,top=0
+    for(let i=0;i<row.length;i++){const p=row[i];if(p>0)top=i;sum+=p;if(r<sum)return i}
+    return top
+   }
+   function __subRoll(rarity){
+    const skew=Math.trunc(__gear.rarities[rarity].skew)
+    if(skew===0)return 1
+    let x=Math.random()
+    for(let i=0;i<Math.abs(skew)-1;i++){const y=Math.random();x=skew>0?Math.max(x,y):Math.min(x,y)}
+    return x
+   }
+   function __makeItem(tierIn,level=1,min=0){
+    const g=__gear,s=pick(slots),t=Math.floor(tierIn)
+    const tier=Math.min(g.tier_max,Math.max(1,t||1))
+    const rarity=Math.min(g.rarities.length-1,Math.max(min,__rollRarity(level)))
+    const [lo,hi]=g.rarities[rarity].subs
+    let want=lo
+    if(hi>lo)want=lo+Math.floor(Math.random()*(hi-lo+1))
+    const main=g.main[s.id][0],pool=Object.keys(g.subs).filter(k=>k!==main&&__portSlotOk(k,s.id)),subs=[]
+    while(subs.length<want&&pool.length){
+     const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0],[a,b]=g.subs[k]
+     subs.push([k,+(a+(b-a)*__subRoll(rarity)).toFixed(2)])
+    }
+    const id=account.nextId++
+    const item={id,slot:s.id,rarity,tier,plus:0,spent:0,affixes:[],subs,name:pick(s.bases)}
+    if(rarity>=g.unique_from){const u=pick(uniques[s.id]);item.unique=u.id;item.name=u.name}
+    return item
+   }
+   makeItem=function(tier,level,min){return __makeItem(tier,level,min)}
+   // The main stat from the slot, the tier and the level; the substats as they are; a stat's cap.
+   function __gearStats(it,L){
+    const out={},m=__gear.main[it.slot]
+    const rm=__gear.rarity_main
+    out[m[0]]=m[1]*__tierF(it.tier)*(1+__gear.slot_step*L)*rm[Math.min(rm.length-1,Math.max(0,Math.trunc(it.rarity)))]
+    if(Array.isArray(it.subs))for(const [k,v] of it.subs)out[k]=(out[k]||0)+v
+    for(const k of Object.keys(out))if(Object.hasOwn(STATS,k)&&typeof STATS[k].cap==='number')out[k]=Math.min(STATS[k].cap,out[k])
+    return out
+   }
+   __itemStatsAt=function(it,L){return __gearStats(it,L)}
+   itemStats=function(it){return __gearStats(it,__slotLv(account,it.slot))}
+   // An item from before, made new in place (gear.json old.about).
+   function __convertOld(it,plus){
+    const muls=__gear.old.rarity_mul,m=muls[Math.min(muls.length-1,Math.max(0,Math.trunc(it.rarity)))]*tierMul(it.tier)
+    const subs=it.affixes.map(([k,f])=>[String(k),STATS[k].roll*m*f*metaPlusAffix(plus)])
+    const mk=(__gear.old.main_moved||{})[it.slot]
+    if(mk!==undefined){
+     const mv=STATS[mk].roll*2*m*metaPlusMain(plus)
+     let merged=false
+     for(const a of subs)if(a[0]===mk){a[1]=a[1]+mv;merged=true}
+     if(!merged)subs.unshift([mk,mv])
+    }
+    let t=1
+    while(__tierF(t)<m&&t<__tierUp.length)t++
+    it.oldTier=it.tier;it.tier=t;it.affixes=[];it.subs=subs
+   }
+   function __subsClean(raw,slot){
+    const out=[]
+    for(const e of raw){
+     if(out.length>=__gear.subs_most)break
+     if(!Array.isArray(e))continue
+     const k=e[0],v=e[1]
+     if(typeof k!=='string'||!Object.hasOwn(__gear.subs,k)||!__portSlotOk(k,slot))continue
+     if(typeof v!=='number'||!Number.isFinite(v))continue
+     out.push([k,Math.min(__gear.sub_max,Math.max(0,v))])
+    }
+    return out
+   }
+   var __gMetaItem=metaItem
+   metaItem=function(raw){
+    const it=__gMetaItem(raw)
+    if(!it)return it
+    const o=metaObj(raw)
+    if(Array.isArray(o.subs)){
+     it.rarity=metaInt(o.rarity,0,0,__gear.rarities.length-1);it.tier=metaInt(o.tier,1,1,__gear.tier_max)
+     it.subs=__subsClean(o.subs,it.slot);it.affixes=[]
+    }
+    return it
+   }
+   var __gRestore=metaRestore;metaRestore=function(raw){const a=__gRestore(raw)
+    let any=false
+    for(const it of a.bag)if(!Array.isArray(it.subs)){__convertOld(it,__slotLv(a,it.slot));any=true}
+    if(any)a.slotNotice=1
+    return a}
+   __salvageValue=it=>__gear.rarities[it.rarity].salvage
+   storeItem=function(it){
+    if(account.bag.length>=__gear.bag_cap){account.stones+=__salvageValue(it);return false}
+    it.fresh=true;account.bag.push(it);return true
+   }
+   var __gBuild=buildHero;buildHero=function(i,off){const p=__gBuild(i,off);p.crit=Math.min(__gear.crit_start_cap,p.crit);return p}
+   claimBonus=function(){
+    const d=daily()
+    if(d.bonus||!d.list.every(b=>b.claimed))return null
+    d.bonus=true
+    const item=__makeItem(__bestTier(),__gear.merit.bonus_level,3),hero=randomShardHero(),stored=storeItem(item)
+    account.heroes[hero].shards+=5
+    save();return {item,hero,stored}
+   }
+   rankGiveItem=function(min){
+    const it=__makeItem(__bestTier(),1,min),kept=storeItem(it)
+    return (min>=4?'a Legendary':'an Epic')+' '+(it.name||'item')+(kept?'':' (bag full: salvaged into Spirit Stones)')
+   }`)
+}
+
+// Gear upgrades on the slots (godot/account/account_gear.gd, account_actions.gd enhance_slot, save_clean.gd
+// old_gear; the owner, 21 December 2026). Keep it equal to the GDScript, step for step.
+//   slotPlus: {slot id: level 0..10}, every slot in slot order. metaFresh writes it with zeros.
+//   __oldGear(a), for a cleaned account without slotPlus (not a plain object): each slot's level is the highest
+//   plus of the bag's items of that slot; the item that gave it (the worn one when it has that plus, else the first
+//   in the bag) counts as moved to the slot, and every other item's enhancing is paid back at enhanceCost's prices
+//   (Spirit Stones to stones, Jade to jade). Written: slotPlus, slotRefund {stones, jade}, and slotNotice: 1 when any
+//   item had a plus (the lobby's notice). Items keep their plus and spent, which nothing reads any more. The refund
+//   belongs to the save step 2->3: a save read at version 3 or more gets its levels made again and is paid nothing.
+function portSlots(ctx, run) {
+  run(`var __slotPrice=${JSON.stringify(PORT_SLOT)}
+   function __slotPlain(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
+   function __slotClean(v){const o=metaObj(v),out={};for(const s of slotIds)out[s]=metaInt(o[s],0,0,10);return out}
+   function __slotLv(acc,s){return __slotPlain(acc&&acc.slotPlus)?metaInt(acc.slotPlus[s],0,0,10):0}
+   function __slotCost(L){return {stones:__slotPrice.stones*(L+1),jade:__slotPrice.jade*(L+1)}}
+   function __itemSpent(it){let stones=0,jade=0;for(let p=0;p<it.plus;p++){const c=enhanceCost(Object.assign({},it,{plus:p}));stones+=c.stones;jade+=c.jade}return {stones,jade}}
+   function __oldGear(a,refund){
+    const lv={},kept={}
+    for(const s of slotIds)lv[s]=0
+    let stones=0,jade=0,any=false
+    for(const it of a.bag){
+     if(!(it.plus>0))continue
+     any=true
+     const c=__itemSpent(it),k=kept[it.slot],worn=a.equip[it.slot]===it.id
+     stones+=c.stones;jade+=c.jade
+     if(!k||it.plus>k.it.plus||(it.plus===k.it.plus&&worn&&!k.worn))kept[it.slot]={it,c,worn}
+    }
+    for(const s of slotIds)if(kept[s]){lv[s]=kept[s].it.plus;stones-=kept[s].c.stones;jade-=kept[s].c.jade}
+    if(!refund){stones=0;jade=0;any=false}
+    a.stones+=stones;a.jade+=jade
+    a.slotPlus=lv;a.slotRefund={stones,jade}
+    if(any)a.slotNotice=1
+   }
+   var __slRestore=metaRestore;metaRestore=function(raw){const a=__slRestore(raw)
+    if(__slotPlain(a.slotPlus))a.slotPlus=__slotClean(a.slotPlus);else __oldGear(a,metaVer(raw)<3)
+    return a}
+   var __slFresh=metaFresh;metaFresh=function(){return Object.assign(__slFresh(),{slotPlus:__slotClean({})})}
+   // An item counts at its slot's level.
+   var __slItemStats=itemStats;itemStats=function(it){return __slItemStats(Object.assign({},it,{plus:__slotLv(account,it.slot)}))}
+   // The item's stats at a level of its own choosing (the lobby's base stats: level 0).
+   function __itemStatsAt(it,L){return __slItemStats(Object.assign({},it,{plus:L}))}
+   // One more level for the slot, for its stones and Jade; the day's forge bounty counts it.
+   function __slotEnhance(s){
+    if(!slotIds.includes(s))return false
+    const L=__slotLv(account,s),c=__slotCost(L)
+    if(L>=10||account.stones<c.stones||account.jade<c.jade)return false
+    account.stones-=c.stones;account.jade-=c.jade
+    if(!__slotPlain(account.slotPlus))account.slotPlus=__slotClean({})
+    account.slotPlus[s]=L+1
+    track('forge',1);save();return true
+   }
+   // Salvage pays the rarity's stones: the stones spent enhancing an item were refunded with the move to the slots.
+   var __salvageValue=it=>[2,5,12,30,80][it.rarity]
+   salvage=function(it){
+    if(!account.bag.includes(it)||isEquipped(it)||it.locked)return 0
+    account.bag=account.bag.filter(x=>x!==it)
+    const n=__salvageValue(it);account.stones+=n
+    save();return n
+   }
+   storeItem=function(it){
+    if(account.bag.length>=bagCap){account.stones+=__salvageValue(it);return false}
+    it.fresh=true;account.bag.push(it);return true
+   }`)
 }
 
 // The endless stages (godot/account/account_progress.gd stage_unlocked, save_clean.gd; the owner, 21 December
@@ -134,7 +346,9 @@ function portEndless(ctx, run) {
     const old=raw&&typeof raw==='object'?raw.peril:null
     if(Array.isArray(old))for(let i=a.peril.length;i<Math.min(old.length,__portEndless.stage_max);i++){
      const v=metaInt(old[i],0,0,10);if(!(v>=1))break;a.peril.push(v)}
-    return a}`)
+    return a}
+   __bestTier=function(){const n=Math.min(Math.max(stages.length,account.peril.length+1),__portEndless.stage_max)
+    let t=0;for(let i=0;i<n;i++)if(stageUnlocked(i))t=i;return __stageTier(t+1)}`)
 }
 
 // The Meridian Chart's prestige layers (godot/account/chart_prestige.gd, the owner, 21 December 2026), which the
@@ -539,4 +753,4 @@ function portRanks(ctx, run) {
   } else if (e.file === 'src/fight/vows.js' && e.name === 'prestart') e.fn = ctx.__portVowsPrestart(e.fn)
 }
 
-module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER, PORT_ENDLESS }
+module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER, PORT_SLOT, PORT_ENDLESS }

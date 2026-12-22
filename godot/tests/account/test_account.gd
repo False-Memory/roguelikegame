@@ -66,7 +66,7 @@ func _units(acc: Dictionary, newer: bool) -> Dictionary:
 		learned.append(AccountProgress.learned(acc, id))
 	var items: Array = []
 	for it: Dictionary in acc["bag"]:
-		items.append(AccountGear.item_stats(it))
+		items.append(AccountGear.stats_in_slot(acc, it))
 	var states: Array = []
 	for id: String in c.chart_nodes:
 		states.append(MeridianChart.state(acc, id))
@@ -159,7 +159,7 @@ func test_b_newer_refused() -> void:
 	eq(cleaner.read("{\"v\":0}").status, "ok", "an older save: ok")
 	eq(cleaner.read("{\"v\":1}").status, "ok", "a save of the JavaScript game's version: ok")
 	eq(cleaner.read("{\"v\":2}").status, "ok", "a save of this version: ok")
-	eq(cleaner.read("{\"v\":3}").status, "newer", "a save one version on: newer")
+	eq(cleaner.read("{\"v\":%s}" % JsNum.num_text(AccountContent.shared().meta_v + 1.0)).status, "newer", "a save one version on: newer")
 
 
 ## The numbers docs/port/inventory/account.md section K measured.
@@ -179,7 +179,7 @@ func test_c_section_k_numbers() -> void:
 	check("now_max", bits_hex(AccountNum.f(q["max"])))
 	var bag: Array = now["bag"]
 	var first: Dictionary = bag[0]
-	var st: Dictionary = AccountGear.item_stats(first)
+	var st: Dictionary = AccountGear.stats_in_slot(now, first)
 	for k: String in ["dmg", "pickup", "crit", "dash"]:
 		check("now_item0_" + k, bits_hex(AccountNum.f(st[k])))
 	eq(", ".join(PackedStringArray(st.keys())), "dmg, pickup, crit, dash", "itemStats keys in order")

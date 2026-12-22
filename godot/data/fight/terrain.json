@@ -19,9 +19,9 @@
  "master_reach": 6, "master_dmg": 999,
  "drops": {
   "small": [["jade", 0.28, 3], ["bun", 0.07], ["stone", 0.06]],
-  "medium": [["jade", 0.40, 8], ["bun", 0.12], ["stone", 0.12], ["vortex", 0.06], ["talisman", 0.04], ["shard", 0.03], ["gear", 0.004]]
+  "medium": [["jade", 0.40, 8], ["bun", 0.12], ["stone", 0.12], ["vortex", 0.06], ["talisman", 0.04], ["shard", 0.03], ["merit", 0.004]]
  },
- "loot_tuned": ["shard", "gear"],
+ "loot_tuned": ["shard", "merit"],
  "fire": {"r": 70, "secs": 4, "first": 0.2, "every": 0.5, "mul": 0.6, "most": 6},
  "steel": {"mul": 1.25, "secs": 10},
  "mind": {"mul": 1.3, "secs": 12},

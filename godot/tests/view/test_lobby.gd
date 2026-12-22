@@ -56,6 +56,16 @@ func _press(b: Button, what: String) -> void:
 	b.pressed.emit()
 
 
+## The Upgrade button on slot sid's row of the Armory (found by its tooltip, which names the slot).
+func _slot_button(l: Lobby, sid: String) -> Button:
+	var name: String = str((AccountContent.shared().slot_by_id[sid] as Dictionary)["name"])
+	for n: Node in l.find_children("*", "Button", true, false):
+		var b: Button = n
+		if b.tooltip_text.begins_with("Upgrades the %s slot" % name):
+			return b
+	return null
+
+
 func _fresh() -> Dictionary:
 	var acc: Dictionary = SaveClean.new().fresh()
 	AccountArsenal.keep(acc, false)
@@ -220,11 +230,32 @@ func test_armory_item_actions() -> void:
 	var cmp: PackedStringArray = LobbyArmory.compare(m.account, other)
 	ok(cmp.size() >= 2 and cmp[0].begins_with("Compared with "), "a bag item is compared with the worn one")
 	eq(LobbyArmory.compare(m.account, it).size(), 0, "the worn item is not compared with itself")
-	# Enhance it.
-	want = AccountActions.enhance(m.account, _ctx(), ids[0])
-	_press(l.find_button("Enhance to +1"), "enhance")
-	eq(_text(m.account), _text(want.account), "enhance as enhance() does")
+	# Upgrade its slot: the button is on the slot's row, the item counts at the slot's level, and the open item
+	# shows its base stats and the upgraded ones.
+	var sid: String = str(it["slot"])
+	ok(l.find_button("Enhance") == null, "an item has no Enhance button of its own")
+	ok(not l.page_text().contains("→"), "at +0 the item shows its base stats only")
+	want = AccountActions.enhance_slot(m.account, _ctx(), sid)
+	ok(_slot_button(l, sid).text.begins_with("Upgrade +1"), "the slot's row offers +1: " + _slot_button(l, sid).text)
+	_press(_slot_button(l, sid), "upgrade the slot")
+	eq(_text(m.account), _text(want.account), "upgrade as enhance_slot() does")
+	eq(AccountGear.slot_level(m.account, sid), 1.0, "the slot is at +1")
 	ok(l.flash_label.text.ends_with("+1"), "the flash says so")
+	ok(l.page_text().contains("+1 · %s" % LobbyArmory._name(AccountGear.item_by_id(m.account, ids[0]))), "the slot's row shows its level")
+	ok(l.page_text().contains("→") and l.page_text().contains("at +1"), "the open item shows its stats at the slot's level")
+	ok(_slot_button(l, sid).text.begins_with("Upgrade +2"), "the next level is offered")
+	# Swap a different item into the slot: the level stays on the slot and the new item gets it.
+	var main: String = str((AccountContent.shared().slot_by_id[sid] as Dictionary)["main"])
+	var before_swap: float = AccountNum.f((AccountGear.totals(m.account)["t"] as Dictionary).get(main, 0.0))
+	LobbyArmory.equip(l, AccountNum.f(other["id"]))
+	eq(AccountGear.slot_level(m.account, sid), 1.0, "a swap keeps the slot's level")
+	var worn_now: Dictionary = AccountGear.equipped(m.account)[0]
+	eq(worn_now["id"], other["id"], "the other item is worn")
+	eq(AccountNum.f((AccountGear.totals(m.account)["t"] as Dictionary).get(main, 0.0)),
+			AccountNum.f(AccountGear.item_stats(other, 1.0)[main]), "and counts at +1")
+	ok(before_swap > 0.0, "the first item counted too")
+	LobbyArmory.equip(l, ids[0])
+	LobbyArmory.open_item(l, ids[0])
 	# Lock and the salvage it refuses.
 	LobbyArmory.open_item(l, ids[1])
 	_press(l.find_button("Lock"), "lock")
@@ -271,14 +302,14 @@ func test_armory_refusals_and_bulk() -> void:
 	_key(m, KEY_3)
 	var ids: Array[float] = _bag_ids(m.account)
 	LobbyArmory.open_item(l, ids[2])
-	var b: Button = l.find_button("Enhance")
-	ok(b != null and b.disabled, "no stones: Enhance is off")
+	var b: Button = l.find_button("Upgrade +1")
+	ok(b != null and b.disabled, "no stones: Upgrade is off")
 	var before: String = JsJson.write(m.account)
 	var file: String = _stored(m)
-	LobbyArmory.enhance(l, ids[2])
-	eq(JsJson.write(m.account), before, "a refused enhance changes nothing")
+	LobbyArmory.enhance_slot(l, "charm")
+	eq(JsJson.write(m.account), before, "a refused upgrade changes nothing")
 	eq(_stored(m), file, "and writes nothing")
-	ok(l.flash_label.text.begins_with("Cannot enhance"), "the refusal shows")
+	ok(l.flash_label.text.begins_with("Cannot upgrade"), "the refusal shows")
 	# Mark all as seen.
 	var want: AccountActions.Result = AccountActions.seen_all(m.account, _ctx())
 	_press(l.find_button("Mark 2 new as seen"), "seen all")
@@ -293,16 +324,16 @@ func test_armory_refusals_and_bulk() -> void:
 	for it: Dictionary in LobbyArmory.bag_items(l):
 		eq(it["slot"], l.bag_slot, "the filter keeps one slot")
 	eq(JsJson.write(m.account), before, "sorting and filtering change nothing")
-	# Bulk salvage, Fine and below, with one of them equipped and none locked.
+	# Bulk salvage, Uncommon and below, with one of them equipped and none locked.
 	l.bag_slot = "all"
 	LobbyArmory.equip(l, ids[0])
 	_press(l.find_button("Salvage…"), "bulk")
 	ok(l.dialog_open(), "the bulk salvage asks")
 	want = AccountActions.bulk_salvage(m.account, _ctx(), 1)
-	_press(l.dialog_button("Fine and below"), "fine and below")
+	_press(l.dialog_button("Uncommon and below"), "fine and below")
 	eq(_text(m.account), _text(want.account), "as bulk_salvage() does")
 	ok(not AccountGear.item_by_id(m.account, ids[0]).is_empty(), "the worn item is kept")
-	ok(AccountGear.item_by_id(m.account, ids[1]).is_empty(), "the Fine item is gone")
+	ok(AccountGear.item_by_id(m.account, ids[1]).is_empty(), "the Uncommon item is gone")
 	ok(l.flash_label.text.begins_with("Salvaged 1 item for"), "the flash counts it")
 	_press(l.find_button("Salvage…"), "bulk again")
 	ok(l.dialog_button("Common only").disabled, "nothing Common left: that choice is off")
@@ -630,6 +661,35 @@ func test_refund_notice() -> void:
 	ok(p.ok and AccountNum.f((p.value as Dictionary).get("refund", null)) == 0.0, "and saved")
 	_press(l.dialog_button("Open the Meridian Chart"), "open the chart")
 	eq(l.page, "tree", "the notice leads to the chart")
+	var file: String = _stored(m)
+	m.show_menu()
+	ok(not l.dialog_open(), "the notice shows once")
+	eq(_stored(m), file, "and writes nothing more")
+	_done(m, dir)
+
+
+## A save from before the move of the upgrades to the slots: the lobby opens with the gear notice once, naming each
+## slot's level and what was paid back, and leads to the Armory.
+func test_gear_notice() -> void:
+	var dir: String = GEN + "gearnotice"
+	var old: Dictionary = _fresh()
+	old.erase("slotPlus")
+	old["v"] = 2.0
+	old["bag"] = [{"id": 1.0, "slot": "charm", "rarity": 2.0, "tier": 3.0, "plus": 3.0, "affixes": []},
+		{"id": 2.0, "slot": "charm", "rarity": 2.0, "tier": 3.0, "plus": 7.0, "affixes": []},
+		{"id": 3.0, "slot": "charm", "rarity": 2.0, "tier": 3.0, "plus": 10.0, "affixes": []}]
+	old["nextId"] = 4.0
+	var acc: Dictionary = SaveClean.new().read(JsJson.write(old)).account
+	eq(acc["slotNotice"], 1.0, "the move marks the notice")
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	ok(l.dialog_open(), "the lobby opens with the gear notice")
+	eq(l.dialog_title.text, "Gear has new rules", "it is the gear notice")
+	ok(l.dialog_body.text.contains("Charm +10"), "it names the slot's level: " + l.dialog_body.text)
+	ok(l.dialog_body.text.contains("408 Spirit Stones") and l.dialog_body.text.contains("510 Jade"), "and what was paid back")
+	eq(AccountNum.f(m.account["slotNotice"]), 0.0, "it is marked told")
+	_press(l.dialog_button("Open the Armory"), "open the armory")
+	eq(l.page, "armory", "the notice leads to the Armory")
 	var file: String = _stored(m)
 	m.show_menu()
 	ok(not l.dialog_open(), "the notice shows once")

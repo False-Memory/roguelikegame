@@ -5,7 +5,8 @@ extends RefCounted
 ## sealed and, after an interlude, the hero is offered the summit (a choice of kind "summit": bank the trial, or
 ## ascend). Each floor is a wave (wave seconds) and a guardian: Gate Wardens, echoes of rival duelists or the echo of
 ## a master, in turn. A floor cleared pays a share of the trial's reward into the purse (recorded in pay; the
-## account pays it, account/run_bank.gd) and gives loot; then a rest offers gifts (a choice of kind "gift") or a
+## account pays it, account/run_bank.gd) and gives shards, stones and pages (its gear is merit, counted when the run is
+## banked); then a rest offers gifts (a choice of kind "gift") or a
 ## descent (Fight.ascent_act "descend"). The climb ends when the hero falls (a win that keeps part of the purse),
 ## descends or banks at the summit. Floors raise the world's foe health, damage, speed, numbers, elites and storms.
 ## Gifts are dealt when the rest opens, from the fight's stream; the Spirit of the Peak draws its blessing then.
@@ -198,7 +199,7 @@ func _begin(f: Fight) -> void:
 	t = _n("interlude")
 	began = true
 	f.set_master_at(INF)
-	sealed = {"kills": float(f.kills), "elites": float(f.elites), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
+	sealed = {"kills": float(f.kills), "elites": float(f.elites), "rivals": float(f.rivals), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
 		"time": f.time(), "loot_n": float(f.loot.size())}
 	StageEvents.wind_up(f)
 	_clear(f)
@@ -393,10 +394,7 @@ func _floor_clear(f: Fight) -> void:
 	var h: FightHero = f.heroes[0]
 	h.inv = maxf(h.inv, _n("inv_clear"))
 	f.heal(h, h.stats.get_stat("max") * maxf(_n("rest_heal_least"), rest_heal))
-	@warning_ignore("integer_division")
-	var tier: float = float(Loot.tier(f)) + minf(_n("item_tier_most"), float(n / 2))
-	f.loot.append({"type": "gear", "tier": tier, "luck": h.stats.get_stat("luck"),
-		"min": _n("item_min_high") if n >= int(_n("item_luck_from")) else _n("item_min")})
+	# No gear piece: a floor cleared is merit, counted when the run is banked (RunBank.merit_input).
 	@warning_ignore("integer_division")
 	f.loot.append({"type": "shard", "n": _n("shards") + float(n / int(_n("shards_per"))), "own": true})
 	f.stones += int(_n("stones")) + int(_n("stones_per")) * n
