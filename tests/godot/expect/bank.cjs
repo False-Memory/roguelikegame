@@ -189,7 +189,12 @@ function __digest(){
 // cases have no Ascent-mode runs (their reading, from ascent_floors, is checked in test_gear_rules.gd).
 function __kWorth(md,k){
  const raw=k.grunts*md.grunt+k.elites*md.elite+k.rivals*md.rival
- return raw*(1+md.time_growth*(k.secs/60)/2)
+ return raw*__tFactor(md,k.secs/60)
+}
+function __tFactor(md,m){
+ const g=md.time_growth,top=md.time_cap
+ if(!(g>0)||m*g<=top-1)return 1+g*m/2
+ return top-(top-1)*(top-1)/(2*g*m)
 }
 function __fill(md,raw,cap){const knee=md.knee*cap;return raw<=knee?raw:Math.min(cap,knee+md.slow*(raw-knee))}
 function __mLevel(md,points){let n=0;for(const t of md.levels)if(points>=t)n++;return Math.max(1,n)}

@@ -813,6 +813,11 @@ func master(f: Fight, e: Foe) -> void:
 # ---------- the step ----------
 
 ## One step (runSolids), after the foes moved and before the attacks.
+## The longest move a circle makes between two pushes out of the solids (data sweep_step).
+func sweep_step() -> float:
+	return _sweep_step
+
+
 func step(f: Fight) -> void:
 	if not on:
 		return

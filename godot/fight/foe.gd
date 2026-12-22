@@ -78,6 +78,15 @@ var phase: int = 0
 var phase_t: float = 0.0
 var aim_x: float = 0.0
 var aim_y: float = 0.0
+## A rival by the paced stage's rule: when he came, his first speed and how much of it he gains a second (0: none).
+var born: float = 0.0
+var base_speed: float = 0.0
+var grow: float = 0.0
+## Brought by the Swarm (its speed and damage factors are in speed and dmg already).
+var swarm: bool = false
+## An Ascent echo floor's guardian (a rival duelist's echo): the floor's guardian, not one of the chasing rivals
+## (not in Fight.rivals_alive), and an elite for kill merit, not a rival.
+var echo: bool = false
 ## Master: its stage entry in masters.json, the charge clock and direction, the cast clock, the wind-up.
 var spec: Dictionary = {}
 var charge: float = 0.0
