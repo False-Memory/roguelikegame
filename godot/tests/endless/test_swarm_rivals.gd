@@ -367,19 +367,72 @@ func test_the_rival_chance_rises_until_one_comes() -> void:
 	var f: Fight = _fight()
 	var g: Dictionary = _riv()
 	var base: float = FightData.num(g, "base")
-	var per: float = FightData.num(g, "per_sec")
+	var dbl: float = FightData.num(g, "doubling")
+	var most: float = FightData.num(g, "most")
+	# The owner (21 December 2026): exponential, so that at least one comes in a 5-minute stage.
+	var full: float = dbl * log(most / base) / log(2.0)
+	ok(full < 240.0, "the chance is certain after %s s of waiting" % full)
 	var last: float = -1.0
-	for t: float in [30.0, 60.0, 120.0, 240.0]:
+	var line: PackedStringArray = PackedStringArray()
+	for t: float in [0.0, 30.0, 60.0, 120.0, 180.0, 226.0, 240.0]:
 		f.rival_wait = t
 		var c: float = StageEvents.rival_chance(f)
-		ok(absf(c - minf(FightData.num(g, "most"), base + per * t)) < 1e-12, "after %s s: %s" % [t, c])
-		ok(c > last, "rising")
+		var want: float = minf(most, base * pow(2.0, t / dbl))
+		ok(absf(c - want) < 1e-12 * maxf(1.0, want), "after %s s: %s (want %s)" % [t, c, want])
+		ok(c > last or c == most, "rising")
 		last = c
+		line.append("%ds %.4f" % [int(t), c])
+	print("RIVAL chance by seconds waited: " + ", ".join(line))
 	f.rival_wait = 1.0e9
-	ok(StageEvents.rival_chance(f) <= FightData.num(g, "most"), "at most most")
+	eq(StageEvents.rival_chance(f), most, "at most most")
 	StageEvents.rival_comes(f, f.time())
 	eq_bits(f.rival_wait, 0.0, "a rival came: the wait starts again from 0")
-	eq_bits(StageEvents.rival_chance(f), minf(FightData.num(g, "most"), base), "and the chance with it")
+	eq_bits(StageEvents.rival_chance(f), base, "and the chance with it")
+
+
+# A paced stage's event and rival rules alone, step by step up to its master (StageEvents.tick, without the rest of
+# the fight: no foe moves or falls, so every event runs to its full time, which is the longest the checks can be
+# held off). Each rival is felled after kill_after seconds (0: never). Returns [first rival's second, rivals that came].
+func _rivals_only(seed32: int, peril: int, kill_after: float) -> Array[float]:
+	var f: Fight = Fight.new(seed32, 0, peril, [["max", "=", 1000000000.0]])
+	var first: float = INF
+	var end: float = f.master_at()
+	while f.time() < end:
+		f.steps += 1
+		f.events.clear()
+		var t: float = f.time()
+		StageEvents.tick(f, t)
+		if f.rivals_came > 0 and is_inf(first):
+			first = t
+		if kill_after > 0.0:
+			for e: Foe in f.rivals_up:
+				if not e.dead and t - e.born >= kill_after:
+					f.deal(e, 1.0e12, "test")
+	return [first, float(f.rivals_came)]
+
+
+func test_every_stage_gets_a_rival_before_its_master() -> void:
+	var firsts: Array[float] = []
+	var came: float = 0.0
+	var n: int = 200
+	var late: int = 0
+	for i: int in n:
+		var r: Array[float] = _rivals_only(1000 + i * 7919, 0, 30.0)
+		firsts.append(r[0])
+		came += r[1]
+		if not (r[0] < 300.0):
+			late += 1
+	eq(late, 0, "every one of %d stages got a rival before 300 s" % n)
+	# The harder timeline (Tribulation 5: more events, each holding the checks off), fewer seeds.
+	var late5: int = 0
+	for i: int in 40:
+		var r5: Array[float] = _rivals_only(5000 + i * 104729, 5, 30.0)
+		if not (r5[0] < 300.0):
+			late5 += 1
+	eq(late5, 0, "and every one of 40 at Tribulation 5")
+	firsts.sort()
+	print("RIVAL first by seed (%d stages, Tribulation 0): earliest %.1f s, median %.1f s, latest %.1f s; %.2f rivals a stage (each felled 30 s after he came)"
+			% [n, firsts[0], firsts[n >> 1], firsts[n - 1], came / n])
 
 
 func test_seeded_repeatability() -> void:

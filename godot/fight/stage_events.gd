@@ -495,10 +495,13 @@ static func rival_window(f: Fight) -> bool:
 	return f.master == null
 
 
-## The chance that a rival comes at a check: base + per_sec x the seconds it has been rising (rival_wait), at most most.
+## The chance that a rival comes at a check: base doubled for every doubling seconds it has been rising
+## (rival_wait), at most most: base x 2^(rival_wait / doubling), with the project's own exp.
 static func rival_chance(f: Fight) -> float:
 	var g: Dictionary = paced_rules(f)["rivals"]
-	return minf(FightData.num(g, "most"), FightData.num(g, "base") + FightData.num(g, "per_sec") * f.rival_wait)
+	var doublings: float = f.rival_wait / FightData.num(g, "doubling")
+	var grow: float = DetMathV8.exp_v8(doublings * (DetMathV8.LN2HI + DetMathV8.LN2LO))
+	return minf(FightData.num(g, "most"), FightData.num(g, "base") * grow)
 
 
 ## A rival duelist comes by the rule, alone (not the hero's own, away from the hero, off the solids); his chasing
@@ -517,6 +520,8 @@ static func rival_comes(f: Fight, t: float) -> Foe:
 	spot.id = "rival"
 	_nearby(f, spot, h, FightData.num(g, "away"))
 	f.terrain.free_spot(spot)
+	# Room is made as for an event's foes (the farthest ordinary foe sent away), so a full field does not keep him off.
+	f.make_room(1)
 	var e: Foe = f.spawn("rival", false, NAN, false, spot.spot_x, spot.spot_y)
 	if e == null:
 		return null
