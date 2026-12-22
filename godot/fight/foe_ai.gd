@@ -99,7 +99,20 @@ static func _rival(f: Fight, e: Foe, h: FightHero, d: float, pace: float) -> voi
 		e.phase_t -= f.dt
 	match e.phase:
 		Foe.Duel.CHASE:
-			f.walk_to(e, h.x, h.y, e.speed * pace)
+			var v: float = e.speed * pace
+			var reach: float = v * f.dt
+			var step: float = f.terrain.sweep_step()
+			if e.grow > 0.0 and f.terrain.on and step > 0.0 and reach > step:
+				# A rule rival grown fast: his step is cut into pieces no longer than the hero's sweep, each pushed out
+				# of the solids, so he never passes through one (other foes never come here).
+				var n: int = int(ceilf(reach / step))
+				for k: int in n:
+					f.walk_to(e, h.x, h.y, v / n)
+					f.terrain.push(e.x, e.y, e.r)
+					e.x = f.terrain.px
+					e.y = f.terrain.py
+			else:
+				f.walk_to(e, h.x, h.y, v)
 			if e.phase_t <= 0.0 and d < FightData.num(g, "aim_within"):
 				e.phase = Foe.Duel.AIM
 				e.phase_t = FightData.num(g, "aim")

@@ -65,7 +65,14 @@ static func start(f: Fight) -> void:
 
 ## The paced stage's rules (events.json paced).
 static func paced_rules(f: Fight) -> Dictionary:
-	return f.data.events.get("paced", {"on": 0.0, "rivals": {}, "pool": []})
+	return f.data.events.get("paced", _NO_PACED)
+
+
+# How many times a swarm spot is pushed out of the heroes' circles before it is given up.
+const SWARM_PASSES: int = 4
+
+# What paced_rules gives when events.json has no paced part (made once, not at every call).
+static var _NO_PACED: Dictionary = {"on": 0.0, "rivals": {}, "pool": []}
 
 
 # A paced stage's draws, each made as late as it can be, so that a fight's first seconds draw nothing new (and
@@ -433,19 +440,30 @@ static func _swarm_wave(f: Fight, s: StageEvent, n: int) -> void:
 		var d: float = ring + f.rng.next() * spread
 		var x: float = h.x + DetMathV8.cos_v8(a) * d
 		var y: float = h.y + DetMathV8.sin_v8(a) * d
-		for o: FightHero in f.heroes:
-			if not o.alive():
-				continue
-			var dx: float = x - o.x
-			var dy: float = y - o.y
-			var od: float = sqrt(dx * dx + dy * dy)
-			if od < safe:
-				if od == 0.0:
-					dx = 1.0
-					dy = 0.0
-					od = 1.0
-				x = o.x + dx / od * safe
-				y = o.y + dy / od * safe
+		# Pushed out of every living hero's circle, pass after pass (one hero's push may land it in another's);
+		# a spot still inside one after a few passes is skipped (the next pulse tops the swarm up).
+		var clear: bool = false
+		for pass_i: int in SWARM_PASSES:
+			clear = true
+			for o: FightHero in f.heroes:
+				if not o.alive():
+					continue
+				var dx: float = x - o.x
+				var dy: float = y - o.y
+				var od: float = sqrt(dx * dx + dy * dy)
+				if od < safe:
+					clear = false
+					if od == 0.0:
+						dx = 1.0
+						dy = 0.0
+						od = 1.0
+					# A hair past the edge, so the spot is outside after rounding.
+					x = o.x + dx / od * safe * (1.0 + 1e-9)
+					y = o.y + dy / od * safe * (1.0 + 1e-9)
+			if clear:
+				break
+		if not clear:
+			continue
 		var roll: float = f.rng.next()
 		var kind: String = "bandit" if roll < k_bandit else ("scout" if roll < k_bandit + k_scout else "guard")
 		var e: Foe = f.spawn(kind, f.rng.next() < elite_p, NAN, false, x, y)

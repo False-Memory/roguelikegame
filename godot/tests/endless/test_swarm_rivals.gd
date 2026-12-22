@@ -188,6 +188,26 @@ func test_the_swarm_ring_is_outside_the_no_spawn_circle() -> void:
 		var dy: float = e.y - two.y
 		ok(sqrt(dx * dx + dy * dy) >= safe - 1e-6, "outside the second hero's circle too")
 	g.heroes.pop_back()
+	# The review's case: a second hero 680 away, whose push-out could land a spot inside the focus hero's circle.
+	var k: Fight = _fight(12)
+	var far: FightHero = FightHero.new()
+	far.stats = StatSheet.new(k.data.hero)
+	far.hp = 100.0
+	far.x = k.heroes[0].x + 680.0
+	far.y = k.heroes[0].y
+	k.heroes.append(far)
+	StageEvents.begin(k, "swarm")
+	StageEvents._fire(k, k.ev)
+	var inside: int = 0
+	for e: Foe in k.ev.band:
+		for o: FightHero in k.heroes:
+			var dx: float = e.x - o.x
+			var dy: float = e.y - o.y
+			if sqrt(dx * dx + dy * dy) < safe - 1e-6:
+				inside += 1
+	ok(k.ev.band.size() > 0, "the swarm came (%d)" % k.ev.band.size())
+	eq(inside, 0, "no spot inside either hero's circle, the focus hero's included")
+	k.heroes.pop_back()
 
 
 func test_the_swarm_fills_the_cap_without_passing_it() -> void:
@@ -433,6 +453,196 @@ func test_every_stage_gets_a_rival_before_its_master() -> void:
 	firsts.sort()
 	print("RIVAL first by seed (%d stages, Tribulation 0): earliest %.1f s, median %.1f s, latest %.1f s; %.2f rivals a stage (each felled 30 s after he came)"
 			% [n, firsts[0], firsts[n >> 1], firsts[n - 1], came / n])
+
+
+func test_the_chance_is_paused_while_two_stand() -> void:
+	var f: Fight = _fight()
+	_steps(f, 60)
+	StageEvents.rival_comes(f, f.time())
+	_steps(f, 120)
+	StageEvents.rival_comes(f, f.time())
+	eq(f.rivals_alive, 2, "two stand")
+	eq_bits(f.rival_wait, 0.0, "the second just came: the wait is 0")
+	var came: int = f.rivals_came
+	_steps(f, 60 * 60)
+	eq_bits(f.rival_wait, 0.0, "a minute with two standing: the wait has not grown")
+	eq(f.rivals_came, came, "and no third came")
+	var e: Foe = f.rivals_up[0]
+	f.deal(e, e.hp * 10.0, "test")
+	_steps(f, 60)
+	ok(f.rival_wait > 0.0 and f.rival_wait <= 1.0 + 1e-9, "one fell: the wait starts again from 0 (%s s after a second)" % f.rival_wait)
+	ok(StageEvents.rival_chance(f) < 0.03, "so the chance is low again (%s)" % StageEvents.rival_chance(f))
+
+
+func test_rivals_come_only_before_the_master() -> void:
+	var f: Fight = _fight()
+	_steps(f, 60)
+	var before: Foe = StageEvents.rival_comes(f, f.time())
+	ok(StageEvents.rival_window(f), "before the master the window is open")
+	f._master_at = f.time() + f.dt
+	_steps(f, 2)
+	ok(f.master != null, "the master came")
+	ok(not StageEvents.rival_window(f), "then it is shut")
+	var w: float = f.rival_wait
+	var came: int = f.rivals_came
+	_steps(f, 60 * 30)
+	eq(f.rivals_came, came, "no rival after the master")
+	eq_bits(f.rival_wait, w, "and the wait does not grow")
+	ok(not before.dead and not before.gone, "the one who came before stays")
+	# Felled after the master, he still gives merit (counted as a rival, raised by time like the rest).
+	f.deal(before, before.hp * 10.0, "test")
+	eq(f.rivals, 1, "a rival felled")
+	var run: Dictionary = RunBank.summary(f, 0, RunBank.start(SaveClean.new().fresh(), 0, 0))
+	eq(run["rivals"], 1.0, "the run's result counts him")
+	var mi: Dictionary = RunBank.merit_input(run)
+	eq((mi["stage"] as Dictionary)["rivals"], 1.0, "and merit counts him")
+	var st: Dictionary = mi["stage"]
+	var none: Dictionary = st.duplicate()
+	none["rivals"] = 0.0
+	none["grunts"] = AccountNum.f(none["grunts"]) + 1.0
+	var md: Dictionary = AccountContent.shared().gear2["merit"]
+	ok(RunBank._kill_worth(md, st) > RunBank._kill_worth(md, none), "worth more than a grunt")
+
+
+func test_ascent_rivals_only_in_a_floor_wave_and_the_wait_carries_over() -> void:
+	var f: Fight = Fight.new(5, 0, 0, [["max", "=", 1000000000.0], ["dmg_mul", "=", 6.0]])
+	f.ascent_mode(0)
+	ok(f.rivals_on, "the rule runs in the Ascent mode")
+	var seen: Dictionary = {}
+	var floor_n: int = f.asc.n
+	var floors: int = 0
+	var prev_wait: float = f.rival_wait
+	var prev_came: int = f.rivals_came
+	var back: int = 0
+	var carried: PackedStringArray = PackedStringArray()
+	while f.time() < 420.0 and f.result == "":
+		f.step()
+		f.heroes[0].hp = f.heroes[0].stats.get_stat("max")
+		_answer(f)
+		var ph: String = f.asc.phase
+		var open: bool = StageEvents.rival_window(f)
+		seen[ph] = open
+		if ph != "wave" and open:
+			ok(false, "open in phase %s" % ph)
+		# The wait only goes back when a rival comes, never at a new floor.
+		if f.rival_wait < prev_wait and f.rivals_came == prev_came:
+			back += 1
+		if f.asc.n != floor_n:
+			floors += 1
+			carried.append("floor %d: %.1f s" % [f.asc.n, f.rival_wait])
+			floor_n = f.asc.n
+		prev_wait = f.rival_wait
+		prev_came = f.rivals_came
+	var wave_open: bool = seen.get("wave", false)
+	var guard_open: bool = seen.get("guardian", true)
+	ok(wave_open, "open in a floor's wave: %s" % [seen])
+	ok(seen.has("guardian") and not guard_open, "shut while the guardian stands: %s" % [seen])
+	ok(floors >= 2, "floors passed: %d" % floors)
+	eq(back, 0, "the wait was never set back but by a rival")
+	print("RIVAL Ascent wait at each new floor: %s; %d rivals came in %.0f s" % [", ".join(carried), f.rivals_came, f.time()])
+
+
+func test_a_hunter_waits_while_two_rivals_stand() -> void:
+	# The review's seed: the Hunted vow and the rule's rivals together once brought a third.
+	var f: Fight = _fight(11)
+	f.set_vows({"hunted": 1}, 0.0)
+	var most: int = 0
+	var hunters: int = 0
+	for s: int in 160 * 60:
+		f.rival_wait = 1000000.0
+		f.step()
+		f.heroes[0].hp = f.heroes[0].stats.get_stat("max")
+		var c: int = 0
+		for e: Foe in f.foes:
+			if not e.dead and e.kind.ai_id == FightData.Ai.RIVAL:
+				c += 1
+		most = maxi(most, c)
+		if f.vows.hunter[0] != null:
+			hunters += 1
+		# Felling the rule's rivals now and then makes a place, which the hunter or a rival takes.
+		if s % (40 * 60) == 0 and not f.rivals_up.is_empty():
+			f.deal(f.rivals_up[0], 1.0e12, "test")
+	ok(most <= 2, "never more than two rival duelists standing (%d)" % most)
+	ok(hunters > 0, "the hunter still came when there was a place")
+	f.rivals_alive = 2
+	ok(not FightVows._hunt_room(f), "no place while two stand")
+	f.rivals_alive = 1
+	ok(FightVows._hunt_room(f), "a place while one stands")
+	var a: Fight = Fight.new(5, 0, 0)
+	a.ascent_mode(0)
+	a.rivals_alive = 0
+	ok(not FightVows._hunt_room(a), "never a hunter in the Ascent mode")
+	var js: Fight = Fight.new(5, 0, 0)
+	js.use_js_pace()
+	js.rivals_alive = 5
+	ok(FightVows._hunt_room(js), "the JavaScript pace as before (no cap)")
+
+
+func test_the_rage_goes_with_the_master() -> void:
+	# The old climb after the master: his compounding rage must not carry over to what comes after him.
+	var m: Fight = _fight(13)
+	m.ascent_rules(true, 3.0, 0.0, false, false)
+	m.set_master_at(1.0)
+	_steps(m, 120)
+	var ms: Foe = m.master
+	ok(ms != null, "the master came")
+	_steps(m, 150 * 60)
+	ok(m.master_rage >= 4, "he raged (%d)" % m.master_rage)
+	m.deal(ms, 1.0e15, "test")
+	_steps(m, 5)
+	eq(m.master_rage, 0, "his rage is gone with him")
+	eq(m.rage_mul(true), 1.0, "a later master's hit starts calm")
+
+
+func test_echo_guardians_are_the_floor_not_rivals() -> void:
+	var f: Fight = Fight.new(5, 0, 0, [["max", "=", 1000000000.0]])
+	f.ascent_mode(0)
+	for e: Foe in f.foes:
+		f.vanish(e)
+	f.asc.n = 2
+	eq(f.asc.guardian_kind(2), 1, "floor 2 is an echo floor")
+	f.asc._guardian(f)
+	var echoes: Array[Foe] = []
+	for e: Foe in f.foes:
+		if not e.dead and e.echo:
+			echoes.append(e)
+	ok(echoes.size() >= 2, "the echoes came (%d)" % echoes.size())
+	eq(f.rivals_alive, 0, "they are not among the chasing rivals")
+	var rivals: int = f.rivals
+	var elites: int = f.elites
+	f.deal(echoes[0], 1.0e15, "test")
+	eq(f.rivals, rivals, "an echo felled is not a rival's merit")
+	eq(f.elites, elites + 1, "but an elite's, as before")
+	eq(f.rivals_alive, 0, "and the count stays right")
+
+
+func test_a_fast_rival_does_not_pass_through_a_solid() -> void:
+	var f: Fight = _fight(21)
+	f.step()
+	var h: FightHero = f.heroes[0]
+	var rock: Terrain.Solid = null
+	for s: Terrain.Solid in f.terrain.solids:
+		if s.shape == 0 and s.r < 40.0 and not s.shattered:
+			rock = s
+			break
+	ok(rock != null, "a small round solid on the field")
+	if rock == null:
+		return
+	var e: Foe = StageEvents.rival_comes(f, f.time())
+	# The hero beyond the rock, the rival just before it, all on one line; 60 units a step (six sweeps of 10).
+	h.x = rock.x + 300.0
+	h.y = rock.y
+	e.x = rock.x - rock.r - e.r - 1.0
+	e.y = rock.y
+	e.born = f.time()
+	e.grow = 1e-12
+	e.base_speed = 60.0 * 60.0
+	e.phase = Foe.Duel.CHASE
+	e.phase_t = 100.0
+	var x0: float = e.x
+	FoeAi.move(f, e, h, 300.0 + rock.r, 1.0, f.time())
+	ok(e.x < rock.x, "stopped at the rock, not through it (from %s to %s, rock at %s)" % [x0, e.x, rock.x])
+	ok(not Terrain.overlap(e.x, e.y, e.r - 0.5, rock), "and not inside it")
 
 
 func test_seeded_repeatability() -> void:

@@ -181,7 +181,11 @@ func start_mode(f: Fight, from_floors: int) -> void:
 	f.schedule_full()
 	f.ascent_growth(FightData.num(m.get("time", {}) as Dictionary, "hp_secs"))
 	f.ev_pool = m.get("events", f.data.events["order"])
-	f.rivals_on = FightData.num((f.data.events.get("paced", {}) as Dictionary).get("rivals", {}) as Dictionary, "ascent") > 0.0
+	var rules: Dictionary = StageEvents.paced_rules(f)["rivals"]
+	f.rivals_on = FightData.num(rules, "ascent") > 0.0
+	# The checks' clock, also when the paced stage's events are off (pace.on 0 left it at INF).
+	if f.rivals_on and is_inf(f.rival_next):
+		f.rival_next = f.time() + FightData.num(rules, "first")
 	sealed = {}
 	var h: FightHero = f.heroes[0]
 	# Two levels for each floor behind the start; at most by_hand of them wait for the player, the rest are taken at
@@ -208,6 +212,7 @@ func _begin(f: Fight) -> void:
 	t = _n("interlude")
 	began = true
 	f.set_master_at(INF)
+	f.master_rage = 0
 	sealed = {"kills": float(f.kills), "elites": float(f.elites), "rivals": float(f.rivals), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
 		"time": f.time(), "loot_n": float(f.loot.size())}
 	StageEvents.wind_up(f)
@@ -374,6 +379,9 @@ func _guardian(f: Fight) -> void:
 			if e != null:
 				e.ev = true
 				e.elite = true
+				# The floor's guardian: not one of the chasing rivals (their cap of two), an elite for merit.
+				e.echo = true
+				f.rivals_alive -= 1
 				e.name = _text("echo_name").replace("{name}", str(who["name"]))
 				e.look = int(FightData.num(who, "hero"))
 				e.phase = Foe.Duel.CHASE

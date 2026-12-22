@@ -790,12 +790,14 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 	e.dead = true
 	e.hp = minf(0.0, e.hp)
 	_alive -= 1
-	if e.kind.ai_id == FightData.Ai.RIVAL:
+	if e.kind.ai_id == FightData.Ai.RIVAL and not e.echo:
 		rivals_alive -= 1
 	kills += 1
 	if e.boss:
 		master_fell = true
 		boss_kills += 1
+		# His rage goes with him: a later master or guardian starts calm.
+		master_rage = 0
 	Loot.on_kill(self, e, by)
 	if by != null:
 		Afflict.on_kill(self, by, e, crit)
@@ -965,7 +967,7 @@ func vanish(e: Foe) -> void:
 	e.dead = true
 	e.hp = 0.0
 	_alive -= 1
-	if e.kind.ai_id == FightData.Ai.RIVAL:
+	if e.kind.ai_id == FightData.Ai.RIVAL and not e.echo:
 		rivals_alive -= 1
 	_emit("vanish", e)
 
