@@ -26,7 +26,7 @@ jobs:
   build:
     name: Godot tests and web export
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     outputs:
       sha256: ${{ steps.pack.outputs.sha256 }}
     env:
@@ -67,7 +67,11 @@ jobs:
 
       # tests/godot/run.cjs finds Godot through the environment variable GODOT. Godot's exit code is not used by the
       # runner (it is 0 after a script error too); the runner reads the output and ends with its own verdict.
+      # They took 22 minutes on the owner's PC (measured, 22 Dec 2026); GODOT_TIMEOUT_MIN lifts the runner's
+      # 30-minute limit per Godot call for a slower machine.
       - name: Godot test suites
+        env:
+          GODOT_TIMEOUT_MIN: "90"
         run: |
           set -o pipefail
           node tests/godot/run.cjs all | tee "$RUNNER_TEMP/godot-tests.txt"
@@ -86,6 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf godot/build/web && mkdir -p godot/build/web
+          touch godot/build/.gdignore   # Godot must not import the build folder back into the project
           "$GODOT" --headless --path godot --import > "$RUNNER_TEMP/import.log" 2>&1 || { cat "$RUNNER_TEMP/import.log"; exit 1; }
           "$GODOT" --headless --path godot --export-release "Web" build/web/index.html 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot' "$RUNNER_TEMP/export.log"; then
@@ -100,7 +105,7 @@ jobs:
         id: pack
         run: |
           set -euo pipefail
-          tar -czf "$RUNNER_TEMP/godot-web.tar.gz" -C godot/build/web .
+          tar -czf "$RUNNER_TEMP/godot-web.tar.gz" --exclude='*.import' -C godot/build/web .
           sum=$(sha256sum "$RUNNER_TEMP/godot-web.tar.gz" | cut -d' ' -f1)
           echo "sha256=$sum" >> "$GITHUB_OUTPUT"
           echo "godot-web.tar.gz $(stat -c %s "$RUNNER_TEMP/godot-web.tar.gz") bytes, sha256 $sum"

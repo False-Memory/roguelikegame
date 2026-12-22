@@ -93,7 +93,7 @@ What the handler must do:
    `refs/heads/main`, `workflow_ref` starts with `False-Memory/roguelikegame/.github/workflows/deploy.yml@`.
 2. **If `X-Sworn-Build` is absent, do exactly what it does today** (the JavaScript game). This lets the new handler
    go live before the merge without changing anything: pushes to `main` before the launch carry no body.
-3. With `X-Sworn-Build: godot-web`: cap the body (the archive is about 60 MB, estimated; 200 MB is a safe cap),
+3. With `X-Sworn-Build: godot-web`: cap the body (the archive was 13 MB when measured on 22 December 2026; 100 MB is a safe cap),
    check its SHA-256 against the header, and list it before unpacking: only regular files and folders, no absolute
    paths, no `..`, no links. It must hold `index.html`, `index.js`, `index.wasm` and `index.pck`.
 4. Bring the repository checkout to `X-Sworn-Commit` (`git fetch && git checkout --detach <sha>`), so the copied
@@ -123,7 +123,7 @@ host name to it. That stays as it is: `/api/config` and `/api/save` are the same
 - **`.wasm` must be served as `application/wasm`** (needed for streaming compile). `.pck` as
   `application/octet-stream`, `.glb` as `model/gltf-binary`, `.mp3` as `audio/mpeg`.
 - **Cache.** Today the service answers everything with `Cache-Control: no-store`, so every visit downloads
-  `index.wasm` and `index.pck` again (about 50 MB together, estimated). The file names do not change between
+  `index.wasm` and `index.pck` again (36 MB together, measured on 22 December 2026). The file names do not change between
   releases, so **never** `immutable` or a long `max-age` on them: a browser would mix an old `.wasm` with a new
   `.pck`. Recommended, set at the proxy (the cloud code is on hold, see CLAUDE.md, so not in `server.js` without the
   owner's yes):
@@ -173,7 +173,7 @@ Rollback: delete `GAME_ROOT/next/`.
 
 1. Server: the new handler (step 2) and the proxy settings (step 3) are live. Fresh backup (step 1).
 2. We: merge the launch PR into `main` (only after step 0). The push runs `deploy.yml`: checks, Godot tests and
-   export (about 20 to 30 minutes, estimated), then `/_deploy` with the archive.
+   export (30 to 60 minutes, estimated: the Godot tests alone took 22 minutes on the owner's PC, measured), then `/_deploy` with the archive.
 3. Check: the run is green; `https://sworntotheend.michaelyklam.me/` shows the Godot game; `curl -s / | grep -c
    index.pck` is 1; `index.wasm` is `application/wasm`; the served folder holds no `src/` or `styles/`.
 
