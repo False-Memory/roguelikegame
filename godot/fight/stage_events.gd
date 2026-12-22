@@ -16,6 +16,11 @@ extends RefCounted
 ## hero (focus); the ring is broken free when every living hero is out of it; the shrine counts any hero in its circle
 ## and gives each living hero a blessing to choose. The thief's, the shrine's and the rival's spot is moved off the
 ## terrain's solids when the event is announced and again when it begins (Terrain.free_spot).
+##
+## A paced stage (Fight.paced, events.json paced.on) has its own timeline instead (Fight.ev_paced): about one event a
+## minute from paced.pool, each slot moved by the fight's stream; the Swarm once, at a drawn moment around minutes 3
+## to 4; and the rival duelists by their own rule (paced.rivals), not on the timeline. use_js_pace, the Ascent and the
+## master's arrival switch these off, so the JavaScript game's events play exactly as before there.
 
 
 static func _n(f: Fight, key: String) -> float:
@@ -36,15 +41,41 @@ static func start(f: Fight) -> void:
 	f.ev_seen = {}
 	f.ev_calm = 0.0
 	f.ev_slots = PackedFloat64Array()
-	var rows: Array = f.data.events.get("timeline", [])
+	var pr: Dictionary = paced_rules(f)
+	f.ev_paced = f.paced and FightData.num(pr, "on") > 0.0
+	f.ev_rolled = false
+	f.swarm_at = INF
+	f.swarm_came = false
+	f.rival_next = FightData.num(pr["rivals"] as Dictionary, "first") if f.ev_paced else INF
+	f.rival_last = 0.0
+	f.rivals_up = []
+	f.rivals_came = 0
+	var rows: Array = pr.get("timeline", []) if f.ev_paced else f.data.events.get("timeline", [])
 	for v: Variant in rows:
 		var row: Dictionary = v
 		if f.peril >= int(FightData.num(row, "from_peril")):
 			var at: Array = row["at"]
 			for a: Variant in at:
 				var af: float = a
-				f.ev_slots.append(af * f.pace_stretch())
+				f.ev_slots.append(af if f.ev_paced else af * f.pace_stretch())
 			return
+
+
+## The paced stage's rules (events.json paced).
+static func paced_rules(f: Fight) -> Dictionary:
+	return f.data.events.get("paced", {"on": 0.0, "rivals": {}})
+
+
+# At the first step of a paced stage: each slot moved by up to jitter seconds either way, and the Swarm's moment.
+# Drawn here, not in start, so that use_js_pace (right after Fight.new) finds the stream untouched.
+static func _roll(f: Fight) -> void:
+	f.ev_rolled = true
+	var pr: Dictionary = paced_rules(f)
+	var jit: float = FightData.num(pr, "jitter")
+	for i: int in f.ev_slots.size():
+		f.ev_slots[i] = f.ev_slots[i] + (f.rng.next() * 2.0 - 1.0) * jit
+	var lo: float = FightData.num(pr, "swarm_from")
+	f.swarm_at = lo + f.rng.next() * (FightData.num(pr, "swarm_to") - lo)
 
 
 ## An event is being announced (no elite and no desert wind then).
@@ -62,8 +93,17 @@ static func focus(f: Fight) -> FightHero:
 
 ## Each step after the director (evTick).
 static func tick(f: Fight, t: float) -> void:
+	if f.ev_paced:
+		if not f.ev_rolled:
+			_roll(f)
+		_rivals(f, t)
 	var s: StageEvent = f.ev
 	if s == null:
+		if (f.ev_paced and not f.swarm_came and t >= f.swarm_at and t >= f.ev_calm and f.master == null
+				and t < f.master_at() - _n(f, "pick_before")):
+			f.swarm_came = true
+			begin(f, "swarm")
+			return
 		if f.ev_slots.size() > 0 and t >= f.ev_slots[0] and t >= f.ev_calm and f.master == null:
 			f.ev_slots.remove_at(0)
 			if t < f.master_at() - _n(f, "pick_before"):
@@ -88,12 +128,15 @@ static func wind_up(f: Fight) -> void:
 	if f.ev != null:
 		finish(f, f.ev, "boss")
 	f.ev_slots.clear()
+	f.ev_paced = false
+	f.swarm_at = INF
+	f.rival_next = INF
 
 
 # One of the events not seen this run, at random (evPick).
 static func _pick(f: Fight) -> String:
 	var open: Array[String] = []
-	var order: Array = f.data.events["order"]
+	var order: Array = paced_rules(f)["pool"] if f.ev_paced else f.data.events["order"]
 	for v: Variant in order:
 		var id: String = v
 		if not f.ev_seen.has(id):
@@ -190,6 +233,12 @@ static func _fire(f: Fight, s: StageEvent) -> void:
 				s.rival.elite = true
 				if f.vows != null:
 					f.vows.on_rival(s.rival)
+		"swarm":
+			s.size = int(minf(_dn(s, "size_max"), _dn(s, "size") + _dn(s, "size_peril") * f.peril))
+			s.band = []
+			s.wave = 0
+			s.next = _dn(s, "pulse")
+			_swarm_wave(f, s, int(_dn(s, "burst")))
 	f._emit("event_begin", null, null, 0.0, s.id)
 	f.terrain.free_spot(s)
 
@@ -277,6 +326,24 @@ static func _tick(f: Fight, s: StageEvent, t: float) -> bool:
 				announce(f, _text(s, "beaten_text").replace("{name}", str(s.who["name"])))
 				return true
 			return false
+		"swarm":
+			s.next -= f.dt
+			if s.next <= 0.0:
+				s.next += _dn(s, "pulse")
+				var up: Array[Foe] = []
+				for e: Foe in s.band:
+					if not e.dead:
+						up.append(e)
+				s.band = up
+				var room: int = mini(int(_dn(s, "per_pulse")), int(_dn(s, "hold")) - s.band.size())
+				if room > 0:
+					_swarm_wave(f, s, room)
+			if s.wave < s.size:
+				return false
+			for e: Foe in s.band:
+				if not e.dead:
+					return false
+			return true
 	return false
 
 
@@ -309,6 +376,15 @@ static func finish(f: Fight, s: StageEvent, why: String) -> void:
 			if why != "done" and s.rival != null and not s.rival.dead:
 				f.vanish(s.rival)
 				announce(f, _text(s, "gone_text").replace("{name}", str(s.who["name"])))
+		"swarm":
+			# Those still standing stay as ordinary foes (with their speed and damage).
+			for e: Foe in s.band:
+				e.ev = false
+			if why == "done":
+				announce(f, _text(s, "done_text"))
+				f.jade += _dn(s, "jade")
+			elif why == "timeout":
+				announce(f, _text(s, "gone_text"))
 	f.ev = null
 	f.ev_calm = f.time() + _n(f, "calm")
 	f._emit("event_end", null, null, 0.0, s.id)
@@ -326,6 +402,120 @@ static func _nearby(f: Fight, s: StageEvent, h: FightHero, d: float) -> void:
 	var a: float = f.rng.next() * TAU
 	s.spot_x = h.x + DetMathV8.cos_v8(a) * d
 	s.spot_y = h.y + DetMathV8.sin_v8(a) * d
+
+
+# n more of the Swarm (at most what is left of its size), evenly round a full ring about the focus hero from a
+# random start, ring to ring + spread away; a spot within safe of a living hero is pushed out to safe from him.
+static func _swarm_wave(f: Fight, s: StageEvent, n: int) -> void:
+	n = mini(n, s.size - s.wave)
+	if n <= 0:
+		return
+	var h: FightHero = focus(f)
+	var ring: float = _dn(s, "ring")
+	var spread: float = _dn(s, "spread")
+	var safe: float = _dn(s, "safe")
+	var kinds: Array = s.def["kinds"]
+	var k_bandit: float = kinds[0]
+	var k_scout: float = kinds[1]
+	var elite_p: float = _dn(s, "elite")
+	var fast: float = _dn(s, "speed")
+	var soft: float = _dn(s, "dmg")
+	var off: float = f.rng.next() * TAU
+	f.make_room(n)
+	for i: int in n:
+		var a: float = off + float(i) / n * TAU
+		var d: float = ring + f.rng.next() * spread
+		var x: float = h.x + DetMathV8.cos_v8(a) * d
+		var y: float = h.y + DetMathV8.sin_v8(a) * d
+		for o: FightHero in f.heroes:
+			if not o.alive():
+				continue
+			var dx: float = x - o.x
+			var dy: float = y - o.y
+			var od: float = sqrt(dx * dx + dy * dy)
+			if od < safe:
+				if od == 0.0:
+					dx = 1.0
+					dy = 0.0
+					od = 1.0
+				x = o.x + dx / od * safe
+				y = o.y + dy / od * safe
+		var roll: float = f.rng.next()
+		var kind: String = "bandit" if roll < k_bandit else ("scout" if roll < k_bandit + k_scout else "guard")
+		var e: Foe = f.spawn(kind, f.rng.next() < elite_p, NAN, false, x, y)
+		if e == null:
+			return
+		e.ev = true
+		e.swarm = true
+		e.speed *= fast
+		e.dmg *= soft
+		s.band.append(e)
+		s.wave += 1
+
+
+# The rival duelists of a paced stage (paced.rivals): the fallen are let go, then a check every few seconds.
+static func _rivals(f: Fight, t: float) -> void:
+	if not f.rivals_up.is_empty():
+		var up: Array[Foe] = []
+		for e: Foe in f.rivals_up:
+			if not e.dead:
+				up.append(e)
+			elif not e.gone:
+				var defs: Dictionary = f.data.events["defs"]
+				announce(f, str((defs["rival"] as Dictionary)["beaten_text"]).replace("{name}", e.name))
+		f.rivals_up = up
+	if t < f.rival_next:
+		return
+	var g: Dictionary = paced_rules(f)["rivals"]
+	f.rival_next += FightData.num(g, "every")
+	if f.master != null or warning(f) or (f.ev != null and f.ev.id == "swarm"):
+		return
+	if f.rivals_up.size() >= int(FightData.num(g, "alive_max")):
+		return
+	if f.rng.next() < rival_chance(f, t):
+		rival_comes(f, t)
+
+
+## The chance that a rival comes at a check at time t: rising with the seconds since the last one came.
+static func rival_chance(f: Fight, t: float) -> float:
+	var g: Dictionary = paced_rules(f)["rivals"]
+	return minf(FightData.num(g, "most"), FightData.num(g, "base") + FightData.num(g, "per_sec") * (t - f.rival_last))
+
+
+## A rival duelist comes by the paced stage's rule (not the hero's own, away from the hero, off the solids); his
+## chasing speed grows with every second he lives. Null when the fight is full.
+static func rival_comes(f: Fight, t: float) -> Foe:
+	var g: Dictionary = paced_rules(f)["rivals"]
+	var h: FightHero = focus(f)
+	var pool: Array[Dictionary] = []
+	var rivals: Array = f.data.events["rivals"]
+	for v: Variant in rivals:
+		var r: Dictionary = v
+		if int(FightData.num(r, "hero")) != h.index:
+			pool.append(r)
+	var who: Dictionary = pool[int(f.rng.next() * pool.size())]
+	var spot: StageEvent = StageEvent.new()
+	spot.id = "rival"
+	_nearby(f, spot, h, FightData.num(g, "away"))
+	f.terrain.free_spot(spot)
+	var e: Foe = f.spawn("rival", false, NAN, false, spot.spot_x, spot.spot_y)
+	if e == null:
+		return null
+	e.ev = true
+	e.elite = true
+	e.name = str(who["name"])
+	e.look = int(FightData.num(who, "hero"))
+	e.born = t
+	e.base_speed = e.speed
+	e.grow = FightData.num(g, "speed_per_s")
+	if f.vows != null:
+		f.vows.on_rival(e)
+	f.rivals_up.append(e)
+	f.rivals_came += 1
+	f.rival_last = t
+	var defs: Dictionary = f.data.events["defs"]
+	announce(f, str((defs["rival"] as Dictionary)["challenge_text"]).replace("{name}", e.name))
+	return e
 
 
 # One wave of the ambush from every side (evAmbushWave): a third of the band (the last wave the rest).

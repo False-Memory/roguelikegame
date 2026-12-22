@@ -15,7 +15,8 @@ func test_the_master_comes_at_five_minutes() -> void:
 	eq(f.run_length(), 300.0, "a 5-minute stage")
 	eq(FightData.shared().stage_seconds(), 300.0, "the lobby reads the same length")
 	ok(absf(f.pace_stretch() - 300.0 / 180.0) < 1e-12, "the schedule stretched by 5/3")
-	# The event timeline is stretched too: its first slot later by 5/3.
+	# The paced stage has its own event timeline (events.json paced, test_swarm_rivals); use_js_pace brings back
+	# the JavaScript game's.
 	var first: float = 0.0
 	var rows: Array = FightData.shared().events["timeline"]
 	for v: Variant in rows:
@@ -24,7 +25,10 @@ func test_the_master_comes_at_five_minutes() -> void:
 			var at: Array = row["at"]
 			first = at[0]
 			break
-	ok(absf(f.ev_slots[0] - first * 300.0 / 180.0) < 1e-9, "the first event slot at %s s, not %s s" % [f.ev_slots[0], first])
+	var paced_rows: Array = (FightData.shared().events["paced"] as Dictionary)["timeline"]
+	var paced_first: Array = (paced_rows.back() as Dictionary)["at"]
+	var p0: float = paced_first[0]
+	eq(f.ev_slots[0], p0, "the paced stage's first event slot")
 	f.use_js_pace()
 	ok(not f.paced, "the JavaScript game's pace")
 	eq(f.master_at(), 180.0, "the master back at 3:00")

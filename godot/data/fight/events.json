@@ -4,6 +4,13 @@
  "timeline": [{"from_peril": 5, "at": [35, 60, 85, 110, 135, 160]}, {"from_peril": 2, "at": [40, 70, 100, 130, 160]},
   {"from_peril": 0, "at": [50, 85, 125, 160]}],
  "order": ["ambush", "stampede", "encircle", "thief", "shrine", "moon", "rival"],
+ "paced": {"about": "The 5-minute stage's own events (StageEvents, Fight.ev_paced: a paced stage with on; not with Fight.use_js_pace, not in the Ascent, and off once the master comes). timeline: the first row whose from_peril the Tribulation reaches gives the slots in seconds of the stage (not stretched), each moved by up to jitter seconds either way (drawn from the fight's stream at its first step); each slot starts one event of pool not seen yet this run (rules as above: calm, pick_before, one event at a time). The Swarm comes once per stage at a moment drawn between swarm_from and swarm_to (it waits for an event under way and the calm). The rival duelists are not on the timeline here: see rivals.",
+  "on": 1, "jitter": 8, "swarm_from": 170, "swarm_to": 195,
+  "timeline": [{"from_peril": 5, "at": [30, 70, 110, 145, 240, 270]}, {"from_peril": 2, "at": [35, 85, 135, 240, 270]},
+   {"from_peril": 0, "at": [40, 95, 145, 250]}],
+  "pool": ["ambush", "stampede", "encircle", "thief", "shrine", "moon"],
+  "rivals": {"about": "Rival duelists on a paced stage, by their own rule. From first seconds on, every every seconds (no check while an event is announced, during the Swarm, or once the master has come), when fewer than alive_max rivals stand, a rival comes with chance base + per_sec x the seconds since the last rival came (or since the stage began), at most most. No limit per stage; a rival stays until he falls. He is an elite rival (the rival's drops), not the hero's own, away from the hero, and his chasing speed grows by speed_per_s of his first speed for every second he lives, with no cap (his dash keeps its own speed). His hits grow with the run's time like every foe's.",
+   "first": 30, "every": 10, "base": 0, "per_sec": 0.0018, "most": 1, "alive_max": 2, "speed_per_s": 0.015, "away": 340}},
  "defs": {
   "ambush": {"name": "Ambush", "color": "#df705a", "dur": 12, "warn_text": "Ambush! Foes close in from every side",
    "warn_desc": "Steel glints at every edge", "desc": "Hold out against the flood",
@@ -27,7 +34,13 @@
    "warn_desc": "The sky bleeds red", "desc": "Frenzied foes · double qi · more loot", "gone_text": "The Blood Moon sets"},
   "rival": {"name": "Rival Duelist", "color": "#ff7a6a", "dur": 35, "warn_text": "", "warn_desc": "A challenger approaches",
    "desc": "", "away": 340, "challenge_text": "{name} challenges you to a duel!", "duel_desc": "Defeat {name}",
-   "beaten_text": "{name} is defeated!", "gone_text": "{name} withdraws into the mist"}
+   "beaten_text": "{name} is defeated!", "gone_text": "{name} withdraws into the mist"},
+  "swarm": {"name": "Swarm", "color": "#e8504a", "dur": 45, "warn_text": "A Swarm! Cut them down before they reach you",
+   "warn_desc": "The ground shakes on every side", "desc": "Kill them before they close in",
+   "about": "Once per paced stage (paced.swarm_from to swarm_to). Foes come in a full ring around the first living hero, ring to ring + spread units away (the fixed 1280 x 720 view's edge is 640 and 360 away), never within safe of any living hero (pushed out to it). burst at once, then every pulse seconds up to per_pulse more while fewer than hold of the swarm stand, until size + size_peril x Tribulation (at most size_max) have come. hold stays below the 220-foe cap: the swarm makes room by sending away the farthest ordinary foes, and the director spawns nothing while 160 stand. Each is a bandit, scout or guard by kinds (shares, in that order), an elite with chance elite, and moves speed times and hits dmg times as hard as its kind. Ends done (jade) when all have come and fallen, else after dur; foes still standing then stay as ordinary foes.",
+   "ring": 600, "spread": 80, "safe": 420, "burst": 90, "pulse": 0.5, "per_pulse": 24, "hold": 180,
+   "size": 360, "size_peril": 20, "size_max": 500, "kinds": [0.7, 0.2, 0.1], "elite": 0.01,
+   "speed": 1.25, "dmg": 0.8, "jade": 10, "done_text": "The swarm is cut down!", "gone_text": "The swarm breaks against you"}
  },
  "moon": {"about": "Under the Blood Moon: ordinary foes move pace times as fast and spawn spawn times as often (qi and drop odds: loot.json moon_qi and moon_odds).",
   "pace": 1.2, "spawn": 1.6},

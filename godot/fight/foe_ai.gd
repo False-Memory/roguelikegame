@@ -92,6 +92,9 @@ static func _thief(f: Fight, e: Foe, h: FightHero, d: float, pace: float, t: flo
 ## A rival duels: chases, stops to aim, dashes in a straight line, rests. A stun breaks the dash.
 static func _rival(f: Fight, e: Foe, h: FightHero, d: float, pace: float) -> void:
 	var g: Dictionary = f.data.rival
+	# A rival by the paced stage's rule chases faster for every second he lives, with no cap.
+	if e.grow > 0.0:
+		e.speed = e.base_speed * (1.0 + e.grow * (f.time() - e.born))
 	if pace > 0.0:
 		e.phase_t -= f.dt
 	match e.phase:

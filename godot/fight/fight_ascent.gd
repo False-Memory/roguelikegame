@@ -284,7 +284,7 @@ func _next_floor(f: Fight) -> void:
 	echo = null
 	f.ev_slots = PackedFloat64Array([f.time() + _n("event_after")])
 	var all_seen: bool = true
-	for id: Variant in f.data.events["defs"]:
+	for id: Variant in f.data.events["order"]:
 		if not f.ev_seen.has(id):
 			all_seen = false
 	if all_seen:

@@ -78,6 +78,17 @@ var ev_slots: PackedFloat64Array = PackedFloat64Array()
 var ev_seen: Dictionary = {}
 var ev_calm: float = 0.0
 var events_run: int = 0
+## The paced stage's own event rules (events.json paced; StageEvents.start): on, whether its slots' jitter and the
+## Swarm's moment are drawn yet (at the first step), when the Swarm comes (INF: not this stage) and whether it came;
+## the rival duelists' rule: the next check, when the last rival came, the rivals standing and how many came.
+var ev_paced: bool = false
+var ev_rolled: bool = false
+var swarm_at: float = INF
+var swarm_came: bool = false
+var rival_next: float = INF
+var rival_last: float = 0.0
+var rivals_up: Array[Foe] = []
+var rivals_came: int = 0
 ## Storms: when the next falls; stage 6's desert wind: whether it blows, its direction, seconds left, the next one.
 var storm_next: float = 0.0
 var gust_on: bool = false
