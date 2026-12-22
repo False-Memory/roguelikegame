@@ -54,12 +54,13 @@ function standIn() {
       try { body = JSON.parse(Buffer.concat(chunks)) } catch { s.log.push('PUT 400'); return send(400) }
       const g = body?.progress
       if (!Number.isSafeInteger(body?.revision) || !Number.isSafeInteger(g?.v) || g.v < 0 || !Number.isFinite(g.fame) || !Number.isFinite(g.jade) || !Array.isArray(g.heroes)) { s.log.push('PUT 400'); return send(400) }
-      if (body.revision !== p.revision) { s.log.push('PUT 409 ' + m[1]); return send(409) }
+      if (body.revision !== p.revision) { s.log.push('PUT 409 ' + m[1]); return setTimeout(() => send(409), s.delay || 0) }
       p.progress = JSON.stringify(g); p.revision++
       s.log.push('PUT 200 ' + m[1] + ' r' + p.revision + (s.lose ? ' (answer lost)' : ''))
       // s.lose: the server saves the write, and its answer never reaches the browser.
       if (s.lose) { req.socket.destroy(); return }
-      send(200, { revision: body.revision + 1 })
+      // s.delay: the answer to a PUT comes that many ms late (an upload still on its way when the player acts).
+      setTimeout(() => send(200, { revision: body.revision + 1 }), s.delay || 0)
     })
   }
   return s
@@ -157,6 +158,16 @@ async function clearNotices(p) {
     if (!/Meridian|Rank|rank|Chart|Gear|Armory/.test(t)) return
     await closeNotice(p); await sleep(300)
   }
+}
+// Plays as a guest from the welcome (when a cloud is configured), then closes the lobby's notices.
+async function asGuest(p) {
+  if (/^Sign in or play as guest$/.test(await waitDialog(p, /^Sign in or play as guest$/, 8000))) await probe(p, 'dpress:Play as guest')
+  await sleep(300); await clearNotices(p)
+}
+// Closes the "Progress loaded" message after a load or an Undo, and the lobby notices it may bring.
+async function closeLoaded(p) {
+  if (/^Progress loaded$/.test(await waitDialog(p, /^Progress loaded$/, 5000))) await probe(p, 'dpress:OK')
+  await sleep(300); await clearNotices(p)
 }
 async function ready(p, label, from = 0) {
   if (!check((await waitLine(p, /^WEBREADY/, 90000, from)) >= 0, label + ': the lobby did not take input in 90 s')) return false
@@ -640,6 +651,145 @@ async function main() {
       }
       await closeAll(p, label)
     } else fail('case 6 left no confirmed save to start from')
+
+    // 16. Compare saves pressed while the first upload is on its way (s.delay holds its answer): the upload's own
+    //     question settles it, and after "Keep local save" sync is on as the page says, and a write is sent.
+    label = 'upload + compare'
+    p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.next': 'user_Q' })
+    if (await ready(p, label)) {
+      await waitDialog(p, /^Sign in or play as guest$/)
+      await probe(p, 'dpress:Sign in')
+      await waitDialog(p, /^Existing local save detected$/)
+      s.delay = 3000
+      await probe(p, 'dpress:Import local save to cloud')
+      await clearNotices(p)
+      await probe(p, 'save_page')
+      await probe(p, 'press:Compare saves')
+      check(/^Save imported to cloud$/.test(await waitDialog(p, /^Save imported to cloud$/, 15000)), 'no keep-or-delete question after the upload')
+      await sleep(2000)
+      await probe(p, 'dpress:Keep local save')
+      s.delay = 0
+      await sleep(1500)
+      const st = await state(p)
+      const shown = await dialog(p)
+      check(/ revision=1 .*msg=Cloud sync is on/.test(st) || shown !== '', 'sync is off while the page says it is on, and no question is shown: ' + st)
+      const before = s.player('user_Q').revision
+      await probe(p, 'touch_save'); await sleep(2000)
+      check(shown !== '' || s.player('user_Q').revision === before + 1, 'a write after "Keep local save" was not sent (cloud revision ' + s.player('user_Q').revision + ')')
+    }
+    await closeAll(p, label)
+    // 17. The first upload is refused (409: another device saved first) while a Compare is queued: the compare is
+    //     kept and asked once the refusal is closed.
+    label = '409 + compare'
+    p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.next': 'user_R' })
+    if (await ready(p, label)) {
+      await waitDialog(p, /^Sign in or play as guest$/)
+      await probe(p, 'dpress:Sign in')
+      await waitDialog(p, /^Existing local save detected$/)
+      const r = s.player('user_R'); r.progress = now; r.revision = 1
+      s.delay = 3000
+      await probe(p, 'dpress:Import local save to cloud')
+      await clearNotices(p)
+      await probe(p, 'save_page')
+      await probe(p, 'press:Compare saves')
+      const t = await waitDialog(p, /^Not loaded$/, 15000)
+      s.delay = 0
+      if (check(t === 'Not loaded', 'the refused upload was not reported')) {
+        await probe(p, 'dpress:OK')
+        const q = await waitDialog(p, /^(?!Not loaded$).+/, 10000)
+        check(q !== '' && q !== 'Not loaded', 'the compare asked during the refused upload was dropped')
+        check(/ revision=-1 /.test(await state(p)), 'sync went on after a refused upload')
+      }
+    }
+    await closeAll(p, label)
+    // 18. Three tabs of one browser: each write over another tab's save is refused, the first tab is not hurt,
+    //     and the refused tabs' progress is kept beside the save.
+    label = 'three tabs'
+    // Tab A upgrades the old save and closes the lobby's notices (whose answers are saved), so that tabs B and C
+    // open on a save that needs no write on loading.
+    p = await open(browser, g.base, { [KEY]: now })
+    if (await ready(p, label)) {
+      await asGuest(p)
+      await probe(p, 'touch_save'); await sleep(800)
+      const b = await tab(p, g.base); await ready(b, 'three tabs: tab B')
+      const c = await tab(p, g.base); await ready(c, 'three tabs: tab C')
+      await probe(p, 'touch_save'); await sleep(800)
+      const aText = (await storage(p))[KEY]
+      check(!!aText, 'tab A did not save')
+      await probe(b, 'touch_save'); await sleep(800)
+      await probe(c, 'touch_save'); await sleep(800)
+      let ls = await storage(p)
+      check(Object.keys(ls).filter(k => k.startsWith(KEY + '.other-tab-')).length === 2, 'the two refused tabs were not both kept beside the save')
+      // Tab A may have saved again meanwhile (it is the tab that holds the save); it goes on saving, which it would
+      // refuse if B or C had written over its save.
+      const n0 = JSON.parse(ls[KEY]).sav.n
+      check(n0 >= JSON.parse(aText).sav.n, 'the save went back')
+      await probe(p, 'touch_save'); await sleep(800)
+      ls = await storage(p)
+      check(JSON.parse(ls[KEY]).sav.n > n0 && !p.log.some(m => /another tab changed the save/.test(m.text)), 'tab A could not save any more: tab B or C wrote over its save')
+      check(b.log.some(m => /another tab changed the save/.test(m.text)) && c.log.some(m => /another tab changed the save/.test(m.text)), 'tab B or C was not refused')
+      await b.page.close(); await c.page.close()
+    }
+    await closeAll(p, label)
+    // 19. Undo and a file load followed by writes: this tab's own load is not another tab's write.
+    label = 'undo then write'
+    p = await open(browser, g.base, { [KEY]: now })
+    if (await ready(p, label)) {
+      await asGuest(p)
+      await probe(p, 'touch_save'); await sleep(800)
+      // The save as this build wrote it (upgraded), with more Jade: a load is seen by its Jade.
+      const other = JSON.parse((await storage(p))[KEY]); other.jade += 1234; delete other.sav
+      const file = JSON.stringify({ app: 'wuxia-survivors-save', format: 1, saved: new Date().toISOString(), summary: {}, data: { [JS_KEY]: other } })
+      await probe(p, 'save_page')
+      const fc = p.page.waitForEvent('filechooser', { timeout: 10000 })
+      await probe(p, 'pick')
+      try { await (await fc).setFiles({ name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(file, 'utf8') }) } catch (e) { fail('the file picker did not open: ' + e.message) }
+      const t = await waitDialog(p, /^Load this progress\?$/, 5000)
+      if (check(t === 'Load this progress?', 'no question for a loaded file: ' + t)) {
+        await probe(p, 'dpress:Load it'); await sleep(2000); await closeLoaded(p)
+        let ls = await storage(p)
+        check(JSON.parse(ls[KEY]).jade === other.jade, 'the file was not loaded')
+        await probe(p, 'touch_save'); await sleep(800)
+        ls = await storage(p)
+        check(!Object.keys(ls).some(k => k.startsWith(KEY + '.other-tab-')), 'a write after a file load was taken for another tab\'s')
+        await probe(p, 'save_page'); await probe(p, 'press:Undo')
+        await waitDialog(p, /Undo/i, 5000); await probe(p, 'dpress:Undo'); await sleep(2000); await closeLoaded(p)
+        ls = await storage(p)
+        check(JSON.parse(ls[KEY]).jade !== other.jade, 'Undo did not put the progress back')
+        await probe(p, 'touch_save'); await sleep(800)
+        ls = await storage(p)
+        check(!Object.keys(ls).some(k => k.startsWith(KEY + '.other-tab-')), 'a write after an Undo was taken for another tab\'s')
+      }
+    }
+    await closeAll(p, label)
+    // 20. Many loads: only the newest three copies of the replaced save stay (and no key of the browser game is
+    //     touched). 21. A tab's progress kept beside the save is listed on the Save page and loads from there.
+    label = 'bounded copies'
+    const seeded = { [KEY]: now, [JS_KEY]: now }
+    for (let i = 0; i < 6; i++) seeded[KEY + '.before-load-' + (1766000000000 + i)] = now
+    p = await open(browser, g.base, seeded)
+    if (await ready(p, label)) {
+      await asGuest(p)
+      await probe(p, 'touch_save'); await sleep(800)
+      let ls = await storage(p)
+      // A tab's progress kept beside the save (as a refused write keeps it), with more Jade than the save.
+      const tabAcc = JSON.parse(ls[KEY]); tabAcc.jade += 777; delete tabAcc.sav
+      await p.page.evaluate(([k, t]) => localStorage.setItem(k, t), [KEY + '.other-tab-1766000000000', JSON.stringify(tabAcc)])
+      check(Object.keys(ls).filter(k => k.startsWith(KEY + '.before-load-')).length === 3, 'more than three before-load copies stay: ' + Object.keys(ls).filter(k => k.startsWith(KEY + '.before-load-')).length)
+      check(ls[JS_KEY] === now, 'the browser game\'s save was touched')
+      label = 'restore tab copy'
+      await probe(p, 'save_page'); await sleep(300)
+      const pressed = await probe(p, 'press:Load this copy')
+      const t = await waitDialog(p, /^Load this progress\?$/, 5000)
+      if (check(t === 'Load this progress?', 'the kept tab copy has no Load button on the Save page (' + pressed + ', ' + t + ')')) {
+        await probe(p, 'dpress:Load it'); await sleep(2000); await closeLoaded(p)
+        ls = await storage(p)
+        check(JSON.parse(ls[KEY]).jade === tabAcc.jade, 'the kept tab copy was not loaded')
+        check(Object.keys(ls).filter(k => k.startsWith(KEY + '.before-load-')).length === 3, 'the load left more than three copies')
+        check(!!ls[KEY + '.saves.undo'], 'the load has no Undo record')
+      }
+    }
+    await closeAll(p, label)
     label = ''
     console.log('INFO cloud-check server ' + s.log.join(', '))
   } finally {
