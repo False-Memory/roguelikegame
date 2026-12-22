@@ -48,6 +48,24 @@ func test_a_fresh_and_browser_game() -> void:
 	eq(s3.source, K, "the preview key is read once it exists")
 	eq(JsJson.write(acc3), str(mem2.items[K]), "and played as stored")
 	eq(s3.stored_text(), str(mem2.items[K]), "stored_text is the preview save")
+	# A save of the test builds from before the rename (PREVIEW_KEY) is read before the browser game's, and left as it was.
+	var mem8: WebStorage = WebStorage.new()
+	var pre: Dictionary = SaveClean.new().fresh()
+	pre["jade"] = 321.0
+	var pre_text: String = JsJson.write(pre)
+	mem8.items[WebSaveStore.PREVIEW_KEY] = pre_text
+	mem8.items[JS] = js_text
+	var s8: WebSaveStore = WebSaveStore.new(mem8)
+	var acc8: Dictionary = s8.load_account(ctx)
+	eq(s8.source, WebSaveStore.PREVIEW_KEY, "the earlier test builds' save is read first")
+	eq(AccountNum.f(acc8["jade"]), 321.0, "with its progress")
+	ok(s8.write(acc8, ctx), "written")
+	eq(str(mem8.items[WebSaveStore.PREVIEW_KEY]), pre_text, "the old key is left as it was")
+	eq(str(mem8.items[JS]), js_text, "and the browser game's too")
+	ok(mem8.items.has(K) and not K.begins_with("mistbound"), "the progress goes under this build's own name")
+	var s9: WebSaveStore = WebSaveStore.new(mem8)
+	s9.load_account(ctx)
+	eq(s9.source, K, "next start: this build's own key")
 	# An unreadable browser-game save: a fresh account, the key left alone, progress kept in the preview key.
 	var mem4: WebStorage = WebStorage.new()
 	mem4.items[JS] = "{damaged"
@@ -76,7 +94,7 @@ func test_b_cloud_only_and_holds() -> void:
 	eq(str(mem.items[JS]), text, "the browser game's key is left as it was")
 	ok(mem.items.has(K) and s.last_text == str(mem.items[K]), "the working copy is the text last written")
 	ok(not s.other_tab_wrote(), "no other tab wrote")
-	eq(WebSaveStore.CLOUD_ONLY_KEY, "mistbound.godot.cloud.only.v1", "this build's own cloud-only key, not the browser game's")
+	eq(WebSaveStore.CLOUD_ONLY_KEY, "sworntotheend.cloud.only.v1", "this build's own cloud-only key, not the browser game's")
 	var theirs: String = str(mem.items[K]) + " "
 	mem.items[K] = theirs
 	ok(s.other_tab_wrote(), "another tab's write is seen")
@@ -141,6 +159,12 @@ func test_b_cloud_only_and_holds() -> void:
 	var s7: WebSaveStore = WebSaveStore.new(mem7, true)
 	ok(not s7.write(s7.load_account(ctx), ctx), "read-only")
 	eq(mem7.items.size(), 0, "nothing written")
+	# Read only over an old save (the developers' gate): no copy is set aside either.
+	var mem7b: WebStorage = WebStorage.new()
+	mem7b.items[K] = old
+	WebSaveStore.new(mem7b, true).load_account(ctx)
+	eq(mem7b.items.keys(), [K], "an old save read only: no .v0 copy")
+	eq(str(mem7b.items[K]), old, "and the save as it was")
 	# Outside a web build the browser storage finds nothing and writes nothing.
 	var b: WebStorage = WebStorage.browser()
 	eq(b.get_item(K), null, "no browser storage here")

@@ -56,7 +56,8 @@ func test_settings_keep_the_browser_layout() -> void:
 	again.folder = dir
 	again.load_all()
 	eq([again.effects, again.auto_boon], [0.25, "ginseng"], "read back from the files")
-	ok(FileAccess.file_exists(dir.path_join("mistbound.audio.v1.json")), "under the browser game's key")
+	ok(FileAccess.file_exists(dir.path_join(GameSettings.AUDIO_KEY + ".json")), "under this build's own key")
+	ok(not FileAccess.file_exists(dir.path_join(GameSettings.OLD_AUDIO_KEY + ".json")), "never under the browser game's key")
 	for f: String in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(f))
 	DirAccess.remove_absolute(dir)
@@ -64,7 +65,21 @@ func test_settings_keep_the_browser_layout() -> void:
 	var w: GameSettings = GameSettings.new()
 	w.web = WebStorage.new()
 	w.set_mute(true)
-	eq(str(w.web.get_item("mistbound.audio.v1")), '{"master":0.7,"music":0.55,"effects":0.7,"mute":true}', "localStorage, same key and text")
+	eq(str(w.web.get_item(GameSettings.AUDIO_KEY)), '{"master":0.7,"music":0.55,"effects":0.7,"mute":true}', "localStorage, this build's key, same text")
+	eq(w.web.get_item(GameSettings.OLD_AUDIO_KEY), null, "the browser game's key is not written")
+	# The browser game's settings are carried over once, and left as they were.
+	var c: GameSettings = GameSettings.new()
+	c.web = WebStorage.new()
+	var old_snd: String = '{"master":0.3,"music":0.2,"effects":0.4,"mute":false}'
+	c.web.set_item(GameSettings.OLD_AUDIO_KEY, old_snd)
+	c.load_all()
+	eq(c.effects, 0.4, "the browser game's sound setting is read")
+	eq(str(c.web.get_item(GameSettings.AUDIO_KEY)), old_snd, "copied to this build's key")
+	c.set_volume("effects", 0.9)
+	eq(str(c.web.get_item(GameSettings.OLD_AUDIO_KEY)), old_snd, "the browser game's key stays as it was")
+	c.web.set_item(GameSettings.OLD_AUDIO_KEY, '{"master":0,"music":0,"effects":0,"mute":true}')
+	c.load_all()
+	eq(c.effects, 0.9, "once copied, this build's own setting wins")
 
 
 func test_a_save_file_carries_the_sound() -> void:
@@ -74,7 +89,7 @@ func test_a_save_file_carries_the_sound() -> void:
 	var p: JsJson.Parsed = JsJson.parse(text)
 	var data: Dictionary = (p.value as Dictionary)["data"]
 	eq(data.keys(), [SaveImport.KEY_ACC, SaveImport.KEY_SND], "the account, then the sound (savKeys' order)")
-	ok(not data.has("mistbound.prefs.v1"), "the gameplay preferences stay on the device, as in the browser game")
+	ok(not data.has(GameSettings.PREFS_KEY) and not data.has(GameSettings.OLD_PREFS_KEY), "the gameplay preferences stay on the device, as in the browser game")
 	var back: SaveImport.Checked = SaveImport.check(text)
 	ok(back.ok and back.data.has(SaveImport.KEY_SND), "loaded back with its sound setting")
 	var s: GameSettings = GameSettings.new()

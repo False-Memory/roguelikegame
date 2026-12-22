@@ -35,6 +35,12 @@ func start() -> void:
 	JavaScriptBridge.eval("window.swornCloud&&window.swornCloud.start(%s)" % ",".join(args), true)
 
 
+## data/web/cloud.json as read ({} when it cannot be).
+static func data() -> Dictionary:
+	var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(DATA))
+	return p.value as Dictionary if p.ok and p.value is Dictionary else {}
+
+
 ## The events the page queued since the last call, oldest first.
 func take() -> Array:
 	if not _started:

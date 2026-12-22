@@ -35,6 +35,13 @@ var account: Dictionary = {}
 var store: SaveStore = null
 ## Sign-in and cloud saves (web build only, when the server names a sign-in key); null elsewhere.
 var cloud: CloudSync = null
+## The developers' test build (export preset "Web (developers)", feature dev_only; or a check build opened with
+## ?devonly): nothing is played, saved or sent until an account with a developer's number has signed in
+## (CloudRules.is_dev). While dev_locked the lobby is hidden behind the gate, the save is opened read only and no
+## fight starts; a developer's sign-in opens it (dev_unlock) and a sign-out closes it again (dev_lock).
+var dev_only: bool = false
+var dev_locked: bool = false
+var gate: DevGate = null
 ## True when the account came from --account=<path>: the lobby may change it in memory, nothing is written.
 var read_only: bool = false
 ## The account's random draws (gear, shard heroes, pages, a save's id): one stream, seeded from the clock.
@@ -91,6 +98,8 @@ func _ready() -> void:
 		cloud = CloudSync.new(self, CloudLink.new())
 		_watch_store()
 		cloud.start()
+	if dev_locked:
+		_show_gate()
 	WebProbe.attach(self)
 	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
 	# a circle and takes the first card of every hand (the test build's own check; a player never passes it).
@@ -116,7 +125,7 @@ func setup() -> void:
 	# Settings are kept where the account is (a file in the user folder, or the browser's storage); with no store
 	# (tests, --smoke, --account) in memory only.
 	if settings == null:
-		settings = GameSettings.for_build() if store != null else GameSettings.new()
+		settings = GameSettings.for_build(not dev_locked) if store != null else GameSettings.new()
 	sound = SoundMixer.new()
 	sound.settings = settings
 	add_child(sound)
@@ -169,12 +178,70 @@ func open_account(args: PackedStringArray) -> void:
 			return
 	if args.has("--smoke"):
 		return
-	# A web build keeps its save in the browser's storage (WebSaveStore), the desktop in the user folder.
-	store = WebSaveStore.new() if OS.has_feature("web") else SaveStore.new()
+	# A web build keeps its save in the browser's storage (WebSaveStore), the desktop in the user folder. The
+	# developers' test build opens it read only until a developer has signed in.
+	dev_only = dev_build()
+	dev_locked = dev_only
+	store = WebSaveStore.new(null, dev_locked) if OS.has_feature("web") else SaveStore.new()
 	account = store.load_account(account_ctx())
 	print("SAVE %s read as %s" % [store.where(), store.status])
 	for n: String in store.notes:
 		print("SAVE " + n)
+
+
+## Whether this is the developers' test build: a web build exported with the feature dev_only, or a check build
+## (WebProbe.checks_allowed) opened with ?devonly in its address, for tests/godot/cloud-check.cjs.
+static func dev_build() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	if OS.has_feature("dev_only"):
+		return true
+	if not WebProbe.checks_allowed():
+		return false
+	var q: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).has('devonly')?'yes':'no'", true)
+	return q is String and q == "yes"
+
+
+func _show_gate() -> void:
+	if menu != null:
+		menu.close_dialog()
+		menu.visible = false
+	if gate == null:
+		gate = DevGate.new(self)
+		add_child(gate)
+	gate.visible = true
+	gate.refresh()
+
+
+## The developers' test build, once an account with a developer's number has signed in (CloudSync): the save is
+## opened again, now written, and the lobby shown.
+func dev_unlock() -> void:
+	if not dev_locked:
+		return
+	dev_locked = false
+	if settings != null:
+		settings.load_all()
+	store = WebSaveStore.new()
+	account = store.load_account(account_ctx())
+	_watch_store()
+	if menu != null:
+		menu.set_notice(store.notice())
+	if gate != null:
+		gate.visible = false
+	show_menu()
+
+
+## The developers' test build after a sign-out: locked again, the save read only.
+func dev_lock() -> void:
+	if not dev_only or dev_locked:
+		return
+	dev_locked = true
+	store = WebSaveStore.new(null, true)
+	account = store.load_account(account_ctx())
+	_watch_store()
+	if menu != null:
+		menu.set_account(account)
+	_show_gate()
 
 
 ## One of the lobby's account actions (a Callable taking the account and a context, returning a Result): the
@@ -273,7 +340,7 @@ func _undo_keys() -> Dictionary:
 	var gfx: String = settings.read(GameSettings.GFX_KEY) if settings != null else ""
 	var snd: String = settings.read(GameSettings.AUDIO_KEY) if settings != null else ""
 	return {SaveStore.UNDO_ACC: acc_text if acc_text != "" else null, GameSettings.GFX_KEY: gfx if gfx != "" else null,
-		GameSettings.AUDIO_KEY: snd if snd != "" else null, SaveStore.UNDO_ACC + ".unreadable": store.unreadable_text()}
+		GameSettings.OLD_AUDIO_KEY: snd if snd != "" else null, SaveStore.UNDO_ACC + ".unreadable": store.unreadable_text()}
 
 
 ## saves.js savUndoRead: the stored Undo record, checked: {at, keys, acc (the account before the load, as text),
@@ -358,7 +425,7 @@ func undo_load() -> String:
 		store.backup_path = was
 		return "; ".join(store.notes.slice(seen))
 	# saves.js savUndo: each key is written back, and removed when the record holds no string for it.
-	var snd: Variant = keys.get(GameSettings.AUDIO_KEY, null)
+	var snd: Variant = keys.get(GameSettings.OLD_AUDIO_KEY, null)
 	if settings != null and snd is String and str(snd) != settings.read(GameSettings.AUDIO_KEY):
 		settings.apply_loaded_audio(str(snd))
 	elif settings != null and not (snd is String) and settings.read(GameSettings.AUDIO_KEY) != "":
@@ -386,8 +453,9 @@ func show_menu() -> void:
 	fight = null
 	driver = null
 	menu.set_account(account)
-	menu.visible = true
-	menu.refund_notice()
+	menu.visible = not dev_locked
+	if not dev_locked:
+		menu.welcome_notice()
 	if store != null and not store.rank_notes.is_empty() and menu.rank_notice(store.rank_notes):
 		store.rank_notes = []
 	hud.visible = false
@@ -452,12 +520,14 @@ func _end_warm_up() -> void:
 		_show_warm.queue_free()
 		_show_warm = null
 	if state == State.MENU:
-		menu.visible = true
+		menu.visible = not dev_locked
 
 
 ## A new fight. seed_in below 0: a seed from the clock. from 0 or more: the Ascent mode in stage's look (0 to 5)
 ## from that checkpoint (AscentMode), with no Tribulation.
 func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int = -1) -> void:
+	if dev_locked:
+		return
 	end_run(true)
 	hero_i = hero
 	stage_i = stage
@@ -781,6 +851,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## What a key does in each state. Returns true when it was used.
 func handle_key(code: Key) -> bool:
 	if portrait_shown():
+		return true
+	# The developers' gate takes no keys: the lobby behind it stays shut.
+	if dev_locked:
 		return true
 	match state:
 		State.MENU:

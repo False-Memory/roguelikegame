@@ -20,13 +20,13 @@ extends RefCounted
 ##   - Its cloud-only choice is its own key (ONLY_KEY): it never writes or removes the browser game's
 ##     mistbound.cloud.only.v1, so a choice made here does not change how the browser game loads.
 
-const TAB_KEY: String = "mistbound.cloud.tab.v1"
-const JUST_LOADED_KEY: String = "mistbound.cloud.justLoaded.v1"
-const GUEST_KEY: String = "mistbound.cloud.guest.v1"
+const TAB_KEY: String = "sworntotheend.cloud.tab.v1"
+const JUST_LOADED_KEY: String = "sworntotheend.cloud.justLoaded.v1"
+const GUEST_KEY: String = "sworntotheend.cloud.guest.v1"
 ## This build's own cloud-only choice ("1"); the browser game's is mistbound.cloud.only.v1, never touched here.
-const ONLY_KEY: String = "mistbound.godot.cloud.only.v1"
+const ONLY_KEY: String = "sworntotheend.cloud.only.v1"
 ## This build's own key: {number, id, n, sum} of the save the cloud last confirmed for this browser.
-const MARK_KEY: String = "mistbound.godot.cloud.v1"
+const MARK_KEY: String = "sworntotheend.cloud.v1"
 
 const MSG_READY: String = "Sign in to save across devices, or play as guest locally."
 const MSG_CHECKING: String = "Checking cloud save…"
@@ -39,6 +39,8 @@ const MSG_STORAGE: String = "Sync paused: this browser's storage could not be re
 const MSG_SIGNED_OUT: String = "Signed out. Local saves are active for guest play."
 const MSG_UNAVAILABLE: String = "Sign-in unavailable. You can still play locally. Reload to retry."
 const MSG_LOADED: String = "Sync paused: a save was loaded on this device. Compare saves to choose which progress to keep."
+const MSG_DEV_SIGN_IN: String = "Sign in with a developer account to play this test version."
+const MSG_DEV_REFUSED: String = "This test version is open to the developers' accounts only. Nothing was changed: your progress is as it was. Sign out to use another account."
 const OLDER_GAME: String = "Note: once this game saves to the cloud, the browser game (the older version) can no longer open your cloud save: it says the save was made by a newer version. Its own save in this browser is not changed, but if you chose \"Use the cloud save from now on\" there, it keeps no save of its own and cannot be played with this progress until it is updated."
 
 var main: GameMain
@@ -113,7 +115,7 @@ func _event(e: Dictionary) -> void:
 			_status(MSG_UNAVAILABLE)
 		"ready":
 			ready = true
-			_status(MSG_READY)
+			_status(MSG_DEV_SIGN_IN if main.dev_locked and session == "" else MSG_READY)
 		"session":
 			_session(str(e.get("id", "")))
 		"reply":
@@ -136,6 +138,10 @@ func _session(id: String) -> void:
 	var was_number: float = number
 	session = id
 	number = -1.0 if was != id else number
+	# The developers' test copy: a switch from one account straight to another closes the gate again first, so the
+	# new account is checked too (a sign-out closes it in _signed_out).
+	if main.dev_only and id != "" and was != "" and was != id:
+		main.dev_lock()
 	if id != "":
 		welcome_pending = false
 		tab.remove_item(GUEST_KEY)
@@ -145,6 +151,9 @@ func _session(id: String) -> void:
 				main.menu.close_dialog()
 		_status(MSG_CHECKING)
 		read(false)
+		return
+	if first and main.dev_locked:
+		_status(MSG_DEV_SIGN_IN if ready else MSG_CHECKING)
 		return
 	if first:
 		# Signed out at start: as cloud.js, the cloud-only choice is forgotten, and the welcome is offered once a tab.
@@ -175,10 +184,13 @@ func _signed_out(was_number: float) -> void:
 			kept = true
 	number = -1.0
 	dirty = false
+	if main.dev_only:
+		main.dev_lock()
 	if why != "":
 		_status("Signed out. The progress in this browser could not be cleared (%s): it stays here for guest play." % why)
 		return
-	_status(MSG_SIGNED_OUT if not kept else "Signed out. This browser still holds progress the cloud has not received: it stays here for guest play.")
+	_status(MSG_DEV_SIGN_IN if main.dev_only else MSG_SIGNED_OUT if not kept
+			else "Signed out. This browser still holds progress the cloud has not received: it stays here for guest play.")
 
 
 # ---------------------------------------------------------------- requests
@@ -343,6 +355,13 @@ func _read_done() -> void:
 	var r: CloudRules.Reply = rd["reply"]
 	var compare: bool = rd["compare"]
 	number = r.number
+	# The developers' test build: only a developer's account gets past the gate; any other is told and nothing is
+	# written, loaded or sent.
+	if main.dev_locked:
+		if not CloudRules.is_dev(number, CloudLink.data().get("dev_numbers", null)):
+			_status(MSG_DEV_REFUSED)
+			return
+		main.dev_unlock()
 	# The cloud-only choice made on an earlier visit stays for this signed-in player (cloud.js reads it at start).
 	if _only_stored():
 		cloud_only = true
@@ -834,6 +853,9 @@ func _consume_just_loaded() -> void:
 
 func _mark_guest() -> void:
 	welcome_pending = false
+	# Behind the developers' gate nothing is written, not even in the tab's own storage.
+	if main.dev_locked:
+		return
 	tab.set_item(GUEST_KEY, "1")
 
 
@@ -848,6 +870,9 @@ func _enable_only() -> void:
 
 func _disable_only() -> void:
 	cloud_only = false
+	# Behind the developers' gate nothing is written or removed (the choice is a developer's, kept for them).
+	if main.dev_locked:
+		return
 	local.remove_item(ONLY_KEY)
 
 
@@ -862,6 +887,8 @@ func _lobby_dialog() -> bool:
 
 func _status(text: String) -> void:
 	message = text
+	if main.gate != null and main.gate.visible:
+		main.gate.refresh()
 	_refresh()
 
 

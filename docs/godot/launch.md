@@ -16,12 +16,18 @@ and tests (`checks.yml`), without sending anything.
 
 ## The one thing that cannot be undone by swapping files back
 
-The Godot build writes a newer save version than the JavaScript game can read. On `port` at 7cf9514 it writes
-version 5 (`meta_v` in `godot/data/account/account.json`); the JavaScript game reads only version 1. Once a signed-in
-player has played the Godot build, their cloud save is version 5 or later and **the JavaScript game refuses it**
+The Godot build writes a newer save version than the JavaScript game can read. On `port` at 1b8871d it writes
+version 6 (`meta_v` in `godot/data/account/account.json`); the JavaScript game reads only version 1. Once a signed-in
+player has played the Godot build, their cloud save is version 6 or later and **the JavaScript game refuses it**
 ("made by a newer version"). Worse, the JavaScript game then treats the cloud as empty and offers "Import local save
 to cloud" as its main button (`src/account/cloud.js`, the `!hasCloud && hasLocal` branch), which would write the
 player's old browser save over their Godot progress.
+
+**The owner accepted this on 22 December 2026:** "we can just go ahead to the port, and notify players of existing
+accounts of the change, new players will simply gain access to the game normally." The backups of step 1 stay the
+safety net. Players are told in the game: an account that came from the browser game opens the lobby with a
+one-time welcome ("The game has been rebuilt", `portNotice`, words in `godot/data/view/notices.json`), followed by
+the notices of what changed for it (the chart, the gear, the heroes). A new account sees none of them.
 
 So after launch, going back to the JavaScript game means one of two things, and nothing else:
 
@@ -31,7 +37,8 @@ So after launch, going back to the JavaScript game means one of two things, and 
    cloud save refused and be offered the upload that overwrites it.
 
 On the player's own browser nothing is lost either way: the Godot build never writes or deletes the JavaScript
-game's keys (`mistbound.survival.v1` and the rest), and keeps its own progress under `mistbound.godot.preview.v1`.
+game's keys (`mistbound.survival.v1` and the rest), and keeps its own progress under `sworntotheend.account.v1`
+(every key it writes is `sworntotheend.*`, the owner's choice of 22 December 2026; the list is in CLAUDE.md, Saves).
 A rolled-back player gets their browser save from the day of the switch, without what they earned since.
 
 Rolling back **before any player has signed in to the Godot build** is free: swap the files back (step 5).
@@ -66,7 +73,7 @@ sqlite3 /somewhere/private/game-before-godot-*.sqlite "PRAGMA integrity_check; S
 ```
 
 gives `ok`, and the same count as the live database. Keep the copy off the served folder and off the repository: it
-holds every player's save. Take it **again right before step 4** (the switch); that later copy is the one a rollback
+holds every player's save. Take it **again right before step 5** (the switch); that later copy is the one a rollback
 restores.
 
 Rollback: none needed; this step changes nothing.
@@ -123,7 +130,11 @@ host name to it. That stays as it is: `/api/config` and `/api/save` are the same
 - **`.wasm` must be served as `application/wasm`** (needed for streaming compile). `.pck` as
   `application/octet-stream`, `.glb` as `model/gltf-binary`, `.mp3` as `audio/mpeg`.
 - **Cache.** Today the service answers everything with `Cache-Control: no-store`, so every visit downloads
-  `index.wasm` and `index.pck` again (36 MB together, measured on 22 December 2026). The file names do not change between
+  `index.wasm` and `index.pck` again (36 MB together, measured on 22 December 2026). The owner, 22 December 2026:
+  "36mb download is negligable, as long as it is deleted from the player's computers or kept within temp files and
+  doesnt duplicated everytime it is opened". Both settings below meet that: with `no-store` the browser keeps no copy
+  at all; with `no-cache` it keeps one copy in its own cache, replaced in place when a release changes the file,
+  never one more copy per visit. So `no-store` may simply stay; `no-cache` saves the download on a return visit. The file names do not change between
   releases, so **never** `immutable` or a long `max-age` on them: a browser would mix an old `.wasm` with a new
   `.pck`. Recommended, set at the proxy (the cloud code is on hold, see CLAUDE.md, so not in `server.js` without the
   owner's yes):
@@ -133,41 +144,56 @@ host name to it. That stays as it is: `/api/config` and `/api/save` are the same
   - `/api/*`: unchanged (`no-store`).
 - **Compression.** gzip or brotli at the proxy for `.wasm`, `.pck`, `.js`, `.html` (not `.mp3`).
 
-Check (on the staging path of step 4, then on `/`):
+Check (on the test copy's path of step 4, then on `/`):
 
 ```sh
-curl -sI https://sworntotheend.michaelyklam.me/next/index.wasm | grep -i 'content-type\|cache-control\|cross-origin\|content-encoding'
+curl -sI https://sworntotheend.michaelyklam.me/beta/index.wasm | grep -i 'content-type\|cache-control\|cross-origin\|content-encoding'
 curl -s  https://sworntotheend.michaelyklam.me/api/config
 ```
 
 Rollback: put the old proxy settings back; they do not touch saves.
 
-## Step 4. Staging dry run on a test path (server, then we)
+## Step 4. Dry run with the developers' test copy (server, then we)
 
-Before the merge, serve the build on a path of the live site that no player knows, `/next/`. The game fetches its
-files beside the page, so it works on a path; it asks for `/api/config` and `/api/save` at the site's root, so it
-uses the real cloud.
+The owner, 22 December 2026, against a hidden test page: "using hidden pages on live sights could cause problems
+incase someone figures out the url and logs into it causing them to lose all their progress in the current version.
+What we could try is only allowing the dev's accounts to access a test/beta version, player Id from 0 to 10."
 
-1. Server: download the artifact `godot-web` from the launch PR's latest **Checks** run, and make
-   `GAME_ROOT/next/` exactly as step 2.5 says. (`rsync --delete` in step 2.6 must then leave `next/` alone, or be
-   pointed at it.)
-2. Server and we: open `https://sworntotheend.michaelyklam.me/next/` in a normal browser and in a private window.
-   Check: the lobby comes up with the turning hero model; a fight starts and plays with music; the master appears
-   as a model; the browser console shows no errors; the network tab shows `heroes/`, `bosses/models/` and `music/`
-   answering 200 and no COEP header; reload keeps the progress.
-3. Sign in **only with a test account made for this** (a new Clerk user), never with a real player's account: the
-   first sync moves that account's cloud save to the Godot version for good (see the top). Check: the welcome
-   question, a sync after a run (server log `PUT /api/save 200`), a reload with no question, sign-out.
+So the dry run uses a separate copy of the game, the **developers' test copy**: the export preset
+"Web (developers)" (feature `dev_only`), built by every **Checks** run beside the players' build as the artifact
+`godot-web-dev`. It is the same game with a gate in front:
+
+- It opens on a page that says it is the developers' test version and offers only **Sign in**. The lobby stays
+  hidden, no fight can start, the browser save is opened read only and nothing is sent to the cloud.
+- After sign-in it asks the server for the player's number (`GET /api/save`, a read). Only numbers 0 to 10 get in
+  (`dev_numbers` in `godot/data/web/cloud.json`, the same range as the browser game's auto-dodge in
+  `src/fight/autododge.js`). Then the save is opened for writing and the game goes on as the players' build does.
+- Any other account is told "This test version is open to the developers' accounts only. Nothing was changed" and
+  can only sign out. Its cloud save, and the save in its browser, are not touched (checked by
+  `tests/godot/cloud-check.cjs`, part "dev gate": nothing written, no `PUT`).
+
+A stranger who finds the address therefore cannot lose anything. A developer who signs in **does** move their own
+cloud save to the Godot version for good (see the top of this page): the browser game then refuses it. Use an
+account you are willing to move, or make a fresh one and give it a number from 0 to 10 in the database.
+
+1. Server: download `godot-web-dev` from the launch PR's latest **Checks** run and make a folder from it exactly as
+   step 2.5 says, served at a path of the site, for example `GAME_ROOT/beta/` (`rsync --delete` in step 2.6 must
+   then leave `beta/` alone, or be pointed at it). The game fetches its files beside the page, so it works on a
+   path; it asks for `/api/config` and `/api/save` at the site's root, so it uses the real cloud.
+2. Open it in a private window, not signed in: only the gate shows. Sign in with an account above 10: refused, and
+   its `revision` in the database is unchanged.
+3. A developer account (0 to 10) in a normal browser: the lobby comes up with the turning hero model; a fight
+   starts and plays with music; the master appears as a model; the console shows no errors; the network tab shows
+   `heroes/`, `bosses/models/` and `music/` answering 200 and no COEP header; after a run the server log shows
+   `PUT /api/save 200`; a reload asks nothing; sign-out closes the gate again.
 4. A phone or tablet: touch controls come up and a fight plays.
 
-The JavaScript game at `/` shares this address, so the Godot build reads its browser save (`mistbound.survival.v1`)
-on its first start: this is the real first-start path players will take. It never writes that key.
+On the same address as the JavaScript game the copy reads that game's browser save (`mistbound.survival.v1`) on its
+first start, the real first-start path players will take, and never writes it. The browser game's cloud code removes only its
+own keys on sign-out and in cloud-only mode (`cloudDeleteLocalKeys` in `src/account/cloud.js`: the account, its
+Undo, its unreadable copy and `.v0`), so it cannot remove the copy's `sworntotheend.*` progress either.
 
-Note: the blueprint (convention 22) asks that a Godot build is not served on a path of the live site. That rule
-predates the Godot cloud sign-in; the owner should say yes to this dry run first. The alternative is a separate
-host name with its own container, an empty database and the Clerk instance allowing that origin.
-
-Rollback: delete `GAME_ROOT/next/`.
+Rollback: delete `GAME_ROOT/beta/`.
 
 ## Step 5. The switch (we, then server watches)
 

@@ -6,7 +6,7 @@ extends RefCounted
 ## with the JavaScript game's comparison and question. A load replaces the save through GameMain.load_save, which
 ## keeps the save it replaces beside it (account.json.before-load-<time>); the Undo line and button (saves.js
 ## savUndo) put back the progress from before the load, from the Undo record the store keeps as saves.js does
-## (mistbound.saves.undo beside the save on the desktop, this build's own KEY.saves.undo on the web), so the Undo
+## (sworntotheend.saves.undo beside the save on the desktop, this build's own KEY.saves.undo on the web), so the Undo
 ## is still offered after the program is closed and opened again, for a week and until a run is played.
 ## The page writes nothing but the exported file the player asked for. In the web build the cloud's panel
 ## (CloudSync.panel: sign in, compare saves, account, sign out) stands under the progress, as in the JavaScript

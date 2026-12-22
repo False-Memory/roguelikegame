@@ -101,6 +101,11 @@ func _call(args: Array) -> void:
 				print("WEBCLOUD on=%s ready=%s session=%s number=%s revision=%s syncing=%s only=%s title=%s msg=%s" % [c.on, c.ready,
 						c.session if c.session != "" else "-", JsNum.num_text(c.number), JsNum.num_text(c.revision), c.syncing,
 						c.cloud_only, CloudRules.title(c.number), c.message])
+		"gate":
+			# The developers' test build's gate, for tests/godot/cloud-check.cjs.
+			var gt: DevGate = main.gate
+			print("WEBGATE locked=%s shown=%s lobby=%s text=%s" % [main.dev_locked, gt != null and gt.visible, l.visible,
+					gt.body.text.replace("\n", " | ") if gt != null else "-"])
 		"dialog_text":
 			var names: PackedStringArray = PackedStringArray()
 			for b: Button in l.dialog_buttons:
@@ -260,6 +265,11 @@ func _call(args: Array) -> void:
 				var db: Button = l.dialog_button(cmd.substr(7)) if l.dialog_open() else null
 				if db != null and not db.disabled:
 					db.pressed.emit()
+			elif cmd.begins_with("gpress:"):
+				# The developers' gate's button whose text begins so.
+				var gb: Button = main.gate.find_button(cmd.substr(7)) if main.gate != null and main.gate.visible else null
+				if gb != null:
+					gb.pressed.emit()
 			elif cmd.begins_with("press:"):
 				var b: Button = l.find_button(cmd.substr(6))
 				# As a click: a disabled button does nothing.

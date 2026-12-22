@@ -6,7 +6,8 @@
 # release's SHA512-SUMS.txt), and thrown away with the machine.
 #
 # Order: Godot test suites (tests/godot/run.cjs all) -> web export with the players' "Web" preset -> the files the
-# page needs are there -> one archive, godot-web.tar.gz, uploaded as the workflow artifact "godot-web".
+# page needs are there -> one archive, godot-web.tar.gz, uploaded as the workflow artifact "godot-web". The
+# developers' test copy ("Web (developers)" preset) is built beside it as the artifact "godot-web-dev" only.
 # The archive holds only the export (index.html, index.js, index.wasm, index.pck, the worklets and icons). The
 # folders music/, heroes/ and bosses/ are not in it: the server copies them from the repository's assets/
 # (docs/godot/web-host.md, docs/godot/launch.md).
@@ -100,6 +101,32 @@ jobs:
             [ -s "godot/build/web/$f" ] || { echo "the export did not write $f"; exit 1; }
           done
           ls -la godot/build/web
+
+      # The developers' test copy: the same game with the feature dev_only, which keeps it shut until an account
+      # numbered 0 to 10 signs in (GameMain.dev_locked, docs/godot/launch.md step 4). Kept as the artifact
+      # "godot-web-dev" for the server to put up by hand; deploy.yml never sends it.
+      - name: Export the developers' test copy
+        run: |
+          set -euo pipefail
+          rm -rf godot/build/web-dev && mkdir -p godot/build/web-dev
+          "$GODOT" --headless --path godot --export-release "Web (developers)" build/web-dev/index.html 2>&1 | tee "$RUNNER_TEMP/export-dev.log"
+          if grep -E 'ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot' "$RUNNER_TEMP/export-dev.log"; then
+            echo "the export printed errors"; exit 1
+          fi
+          for f in index.html index.js index.wasm index.pck; do
+            [ -s "godot/build/web-dev/$f" ] || { echo "the export did not write $f"; exit 1; }
+          done
+          tar -czf "$RUNNER_TEMP/godot-web-dev.tar.gz" --exclude='*.import' -C godot/build/web-dev .
+          echo "godot-web-dev.tar.gz $(stat -c %s "$RUNNER_TEMP/godot-web-dev.tar.gz") bytes, sha256 $(sha256sum "$RUNNER_TEMP/godot-web-dev.tar.gz" | cut -d' ' -f1)"
+
+      - name: Upload the developers' test copy
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-web-dev
+          path: ${{ runner.temp }}/godot-web-dev.tar.gz
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Pack the site
         id: pack

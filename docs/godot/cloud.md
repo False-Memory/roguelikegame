@@ -24,32 +24,33 @@ keeps an Undo copy.
 ## What a player sees (as the browser game)
 
 - No key in `/api/config`, or no answer: guest play, no sign-in buttons, no error.
-- Not signed in: once a tab, "Sign in or play as guest" (`mistbound.cloud.guest.v1` in sessionStorage).
+- Not signed in: once a tab, "Sign in or play as guest" (`sworntotheend.cloud.guest.v1` in sessionStorage).
 - Signed in: the title "Player #000011". The questions of cloud.js: "Existing local save detected", "Cloud save
   found", "Existing save detected" (the old site), "Sync this tab?" (Compare saves), "Save imported to cloud" (keep
   the local save, or use the cloud save from now on). This build keeps that choice under its own key,
-  `mistbound.godot.cloud.only.v1`; the browser game's `mistbound.cloud.only.v1` is never read, written or removed
+  `sworntotheend.cloud.only.v1`; the browser game's `mistbound.cloud.only.v1` is never read, written or removed
   here, so a choice made in one build does not change how the other loads.
 - Sync after each account save, with the revision; a 409 pauses with "Another device updated your cloud save.
   Compare saves to continue."; a network failure pauses and play goes on in the browser.
-- `mistbound.cloud.tab.v1` resumes a reloaded tab; `mistbound.cloud.justLoaded.v1` is read and removed as cloud.js
+- `sworntotheend.cloud.tab.v1` resumes a reloaded tab; `sworntotheend.cloud.justLoaded.v1` is read and removed as cloud.js
   does (this build never reloads the page after a load, so it never sets it).
 - Sign out: in cloud-only mode the browser's copy is cleared once the cloud holds it. The clearing is a load of a
-  fresh account, so the progress is kept beside it (`mistbound.godot.preview.v1.before-load-<time>`) and Undo on
+  fresh account, so the progress is kept beside it (`sworntotheend.account.v1.before-load-<time>`) and Undo on
   the Save page puts it back.
-- The sessionStorage keys (`mistbound.cloud.tab.v1`, `.justLoaded.v1`, `.guest.v1`) are the ones cloud.js uses, as
-  asked. They live in one tab only and end with it; the browser game reads them only in its own tabs.
+- The sessionStorage keys (`sworntotheend.cloud.tab.v1`, `.justLoaded.v1`, `.guest.v1`) play the part of cloud.js's
+  `mistbound.cloud.*` ones under this game's own name (the owner, 22 December 2026: use "sworntotheend", not
+  "mistbound"). They live in one tab only and end with it.
 
 ## Differences from the browser game
 
 1. **The browser keeps a working copy in cloud-only mode** (the review's cure for C1, C5 and C6). "Use the cloud
-   save from now on" does not delete anything: the copy under `mistbound.godot.preview.v1` stays, with every
+   save from now on" does not delete anything: the copy under `sworntotheend.account.v1` stays, with every
    backup. What the mode changes: later visits load the cloud save without asking when this browser holds nothing
    newer, and sign-out clears the copy here, but only when it is the very save the cloud confirmed for the player
    who signs out (same lineage, write counter and text), no write is waiting to be sent and no other tab wrote since
    (otherwise it is kept and the player is told).
 2. **No question on a reload when nothing changed** (C4). This browser keeps a mark of what the cloud last
-   confirmed (`mistbound.godot.cloud.v1`: player number, the save's stamp, and an MD5 digest of the save text, used
+   confirmed (`sworntotheend.cloud.v1`: player number, the save's stamp, and an MD5 digest of the save text, used
    only to tell two texts apart). A reload carries on quietly when both copies are the same save, when only the
    cloud went on (it is loaded), or when only this browser went on (it is sent); anything else asks. A refusal from
    the server (409: the cloud holds a write this browser never saw) removes the mark, so the next reload asks.
@@ -62,7 +63,7 @@ keeps an Undo copy.
 5. **A cloud save this build cannot read** can be replaced, behind a confirmation (C7).
 6. **Two tabs** (C8). Before this build writes the save, it checks that the browser still holds what this tab last
    read or wrote. When another tab wrote it since, nothing is written over it: this tab's progress is kept beside it
-   (`mistbound.godot.preview.v1.other-tab-<time>`), the tab stops saving and syncing, and the menu says to reload
+   (`sworntotheend.account.v1.other-tab-<time>`), the tab stops saving and syncing, and the menu says to reload
    (the reload goes on with the newer save). The same check runs before every upload. The Save page lists the
    copies kept this way ("Copies kept in this browser"), each with a "Load this copy" button that goes through the
    usual load (compared, asked, and undoable). Only the newest three `other-tab` copies and the newest three

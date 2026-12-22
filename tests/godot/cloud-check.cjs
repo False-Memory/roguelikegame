@@ -15,9 +15,9 @@ const fs = require('fs'), path = require('path'), http = require('http'), crypto
 const { build, start, WEB, REPO } = require('./serve-web.cjs')
 const { launch } = require('../lib/browser.cjs')
 
-const KEY = 'mistbound.godot.preview.v1', JS_KEY = 'mistbound.survival.v1', ONLY = 'mistbound.godot.cloud.only.v1'
+const KEY = 'sworntotheend.account.v1', JS_KEY = 'mistbound.survival.v1', ONLY = 'sworntotheend.cloud.only.v1'
 const JS_ONLY = 'mistbound.cloud.only.v1'
-const TAB = 'mistbound.cloud.tab.v1', GUEST = 'mistbound.cloud.guest.v1', MARK = 'mistbound.godot.cloud.v1'
+const TAB = 'sworntotheend.cloud.tab.v1', GUEST = 'sworntotheend.cloud.guest.v1', MARK = 'sworntotheend.cloud.v1'
 const ISSUER = 'https://clerk.fake.test', BRIDGE = 'https://old.fake.test/bridge.html'
 const failures = []
 // Each failure names its case ([label]) so that a run on an older build says which cases found a bug.
@@ -107,7 +107,7 @@ async function open(browser, base, init, opts = {}) {
     sessionStorage.setItem('cloudcheck.seeded', '1')
     for (const [a, b] of Object.entries(JSON.parse(v))) localStorage.setItem(a, b)
   }, JSON.stringify(init || {}))
-  await page.goto(base + (opts.js ? '' : '?probe'))
+  await page.goto(base + (opts.js ? '' : '?probe' + (opts.dev ? '&devonly' : '')))
   return { context, page, log, requests, bridged }
 }
 async function waitLine(p, re, ms, from = 0) {
@@ -146,16 +146,16 @@ async function waitDialog(p, re, ms = 20000) {
   while (Date.now() < end) {
     t = await dialog(p)
     if (re.test(t)) return t
-    if (/Meridian|Rank|rank|Chart|Gear|Armory/.test(t)) { console.log('INFO cloud-check notice closed: ' + t); await closeNotice(p) }
+    if (/Meridian|Rank|rank|Chart|Gear|Armory|Heroes grow|rebuilt/.test(t)) { console.log('INFO cloud-check notice closed: ' + t); await closeNotice(p) }
     await sleep(300)
   }
   return t
 }
-// Closes the lobby's own notices (the chart's refund, the gear's new rules) so that a button press reaches the page.
+// Closes the lobby's own notices (the welcome, the chart's refund, the gear's new rules, the heroes') so that a button press reaches the page.
 async function clearNotices(p) {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const t = await dialog(p)
-    if (!/Meridian|Rank|rank|Chart|Gear|Armory/.test(t)) return
+    if (!/Meridian|Rank|rank|Chart|Gear|Armory|Heroes grow|rebuilt/.test(t)) return
     await closeNotice(p); await sleep(300)
   }
 }
@@ -259,7 +259,7 @@ async function main() {
         console.log('INFO cloud-check crossOriginIsolated=' + iso)
         check(!p.requests.some(r => /\/api\/save|clerk\.fake\.test/.test(r)), 'guest: a cloud request was made: ' + p.requests.filter(r => /api|clerk/.test(r)).join(', '))
         await probe(p, 'save_page'); await sleep(300)
-        check((await dialog(p)) === '' || /Meridian|Chart|Rank|Gear|Armory/.test(await dialog(p)), 'guest: a dialog other than the lobby notice came up')
+        check((await dialog(p)) === '' || /Meridian|Chart|Rank|Gear|Armory|Heroes grow|rebuilt/.test(await dialog(p)), 'guest: a dialog other than the lobby notice came up')
       }
       const gst = await storage(p)
       s.guestText = gst[KEY] || ''
@@ -388,8 +388,9 @@ async function main() {
         await probe(q, 'touch_save'); await sleep(500)
         const qs = await storage(q)
         const a1 = JSON.parse(qs[KEY] || 'null'), a2 = JSON.parse(JSON.stringify(mine))
-        // Not compared: the save stamp, and whether the chart's refund notice was shown and closed (this tab closed it).
-        if (a1) for (const k of ['sav', 'refund', 'rankNotice']) { delete a1[k]; delete a2[k] }
+        // Not compared: the save stamp, and whether the welcome and the chart's refund notice were shown and closed
+        // (this tab closed them).
+        if (a1) for (const k of ['sav', 'refund', 'rankNotice', 'portNotice']) { delete a1[k]; delete a2[k] }
         check(a1 && JSON.stringify(a1) === JSON.stringify(a2), 'the cloud save does not load with the same values as the same save read from the browser: ' + (a1 ? keyDiff(a1, a2) : 'nothing read'))
         console.log('INFO cloud-check js_save runs=' + mine.totals.runs + ' fame=' + mine.fame + ' jade=' + mine.jade + ' same_as_browser_read=' + !!(a1 && JSON.stringify(a1) === JSON.stringify(a2)))
       }
@@ -788,6 +789,48 @@ async function main() {
         check(Object.keys(ls).filter(k => k.startsWith(KEY + '.before-load-')).length === 3, 'the load left more than three copies')
         check(!!ls[KEY + '.saves.undo'], 'the load has no Undo record')
       }
+    }
+    await closeAll(p, label)
+    label = 'dev gate'
+    // The developers' test build (a check build opened with ?devonly; the players' copy is the "Web (developers)"
+    // preset): the lobby stays shut and nothing is written or sent until an account numbered 0 to 10 signs in. A
+    // player numbered 600 is refused and nothing changes; player 3 gets in, and the usual questions follow.
+    s.players.set('user_out', { number: 600, revision: 0, progress: null })
+    s.players.set('user_dev', { number: 3, revision: 0, progress: null })
+    p = await open(browser, g.base, { [KEY]: now, 'fakeclerk.next': 'user_out' }, { dev: true })
+    if (check((await waitLine(p, /^WEBPROBE ready/, 90000)) >= 0, 'the dev build did not start')) {
+      const gate = async (re, ms = 20000) => { const end = Date.now() + ms; let t = ''
+        while (Date.now() < end) { t = await probe(p, 'gate', /^WEBGATE /); if (re.test(t)) return t; await sleep(300) }
+        return t }
+      let t = await gate(/locked=true shown=true lobby=false text=.*Sign in with a developer account to play this test/)
+      check(/locked=true shown=true lobby=false .*Sign in with a developer account to play this test/.test(t), 'the gate is not shown at start: ' + t)
+      check((await dialog(p)) === '', 'a dialog (the guest welcome?) came up behind the gate')
+      const putsBefore = s.puts
+      await probe(p, 'gpress:Sign in')
+      t = await gate(/open to the developers' accounts only/)
+      check(/locked=true shown=true lobby=false .*open to the developers' accounts only/.test(t), 'player 600 was not refused: ' + t)
+      await probe(p, 'save_page'); await probe(p, 'touch_save'); await probe(p, 'page:tree')
+      await sleep(1000)
+      const ls = await storage(p)
+      check(ls[KEY] === now, 'the refused player\'s save was changed: ' + firstDiff(ls[KEY], now))
+      check(s.puts === putsBefore && !s.log.some(l => /PUT .*user_out/.test(l)), 'something was sent for the refused player: ' + s.log.join(', '))
+      check(Object.keys(ls).every(k => !k.startsWith(KEY + '.')), 'copies were written beside the save: ' + Object.keys(ls).join(', '))
+      await probe(p, 'gpress:Sign out')
+      t = await gate(/locked=true .*Sign in with a developer account to play this test/)
+      check(/locked=true /.test(t), 'not locked after the sign-out: ' + t)
+      await p.page.evaluate(() => localStorage.setItem('fakeclerk.next', 'user_dev'))
+      await probe(p, 'gpress:Sign in')
+      t = await gate(/locked=false shown=false lobby=true/)
+      check(/locked=false shown=false lobby=true/.test(t), 'player 3 did not get past the gate: ' + t)
+      const st = await waitState(p, / number=3 /)
+      check(/ number=3 /.test(st), 'the developer is not player 3: ' + st)
+      check(/^Existing local save detected$/.test(await waitDialog(p, /^Existing local save detected$/)), 'the usual question about the local save did not follow')
+      // A switch from the developer straight to another account (no sign-out between) closes the gate again.
+      await p.page.evaluate(() => { localStorage.setItem('fakeclerk.next', 'user_out'); window.Clerk.openSignIn() })
+      t = await gate(/locked=true .*open to the developers' accounts only/)
+      check(/locked=true shown=true lobby=false .*open to the developers' accounts only/.test(t), 'a switch to player 600 was not refused: ' + t)
+      await sleep(1000)
+      check(!s.log.some(l => /PUT .*user_out/.test(l)), 'something was sent for player 600 after the switch: ' + s.log.join(', '))
     }
     await closeAll(p, label)
     label = ''

@@ -126,7 +126,7 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   serves it at http://127.0.0.1:8060/; `node tests/godot/web-check.cjs` builds, plays and checks it in a headless
   browser (needs `tests/node_modules`, see `tests/README.md`; last line `WEB CHECK PASSED`). Run it after changing the
   view, the lobby or the save store. On the web the save is `WebSaveStore` (localStorage through JavaScriptBridge):
-  it only reads `mistbound.survival.v1` and writes `mistbound.godot.preview.v1` (blueprint, convention 22); never
+  it only reads `mistbound.survival.v1` and writes `sworntotheend.account.v1` (blueprint, convention 22); never
   let it write the browser game's keys. Cloud sign-in and cloud saves (web only) are `CloudSync`
   (`godot/view/cloud/`, page glue in `godot/data/web/cloud_page.js`) over the rules in `CloudRules`; they are
   described in `docs/godot/cloud.md` and checked by `node tests/godot/cloud-check.cjs` (last line

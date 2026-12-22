@@ -214,7 +214,7 @@ func _write_text(text: String) -> bool:
 ## saves.js savUndoKey: the Undo record of the last load, {at, keys, after} as saves.js writes it (GameMain makes
 ## and reads it with JsJson). On the desktop a file of that name in the save's folder (as GameSettings keeps each key,
 ## <key>.json); the web store keeps it under a key of its own (WebSaveStore.undo_where).
-const UNDO_KEY: String = "mistbound.saves.undo"
+const UNDO_KEY: String = "sworntotheend.saves.undo"
 ## saves.js savKeyAcc: the name the record gives the account's text (the browser game's key; only a name inside the
 ## record, never a key this store writes).
 const UNDO_ACC: String = "mistbound.survival.v1"

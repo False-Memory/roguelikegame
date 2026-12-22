@@ -817,6 +817,24 @@ func set_account(acc: Dictionary) -> void:
 	refresh()
 
 
+## Once, when the account came from the browser game (portNotice, written by SaveClean.old_chart for any save of
+## the JavaScript game): a welcome saying the game was rebuilt and the progress came along. Marked told through
+## port_notice_ack. Its one button leads to the notices of what changed (refund_notice, then the gear's and the
+## heroes'), which follow as before; with nothing to welcome they show at once. The words are data/view/notices.json
+## "port_change".
+func welcome_notice() -> void:
+	if not AccountNum.truthy(account.get("portNotice", null)):
+		refund_notice()
+		return
+	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.port_notice_ack(a, c))
+	if not r.ok:
+		refund_notice()
+		return
+	var w: Dictionary = notices()["port_change"]
+	open_dialog(str(w["eyebrow"]), str(w["title"]), "\n\n".join(PackedStringArray([str(w["intro"]), str(w["carried"]), str(w["next"])])),
+			[[str(w["close"]), func() -> void: refund_notice(), "primary"]])
+
+
 ## hall.js hallRefundNotice, grown into "The Meridian Chart has changed": once, when the lobby opens with Jade
 ## refunded (the old cultivation paths of a version 0 save, the old Meridian Chart: SaveClean.old_chart keeps its
 ## part in chartRefund) or with the Renown ranks' stat bonuses moved into the chart (rankNotice, written by save step
@@ -922,7 +940,8 @@ static func notices() -> Dictionary:
 ## file lacks, or whose %s count is wrong, falls back to NOTICE_FALLBACK's plain one.
 static func notice_texts(file: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
-	var fallback: Dictionary = {"chart_change": NOTICE_FALLBACK, "gear_change": GEAR_FALLBACK, "hero_change": HERO_FALLBACK}
+	var fallback: Dictionary = {"chart_change": NOTICE_FALLBACK, "gear_change": GEAR_FALLBACK, "hero_change": HERO_FALLBACK,
+		"port_change": PORT_FALLBACK}
 	for id: String in fallback:
 		var texts: Dictionary = (fallback[id] as Dictionary).duplicate()
 		var got: Variant = file.get(id, null)
@@ -951,6 +970,9 @@ const GEAR_FALLBACK: Dictionary = {"eyebrow": "The Armory", "title": "Gear has n
 	"refund": "Paid back: %s Spirit Stones and %s Jade.", "none": "Nothing needed paying back.",
 	"rules": "Upgrades raise the main stat only; items now come from merit at the end of a run.",
 	"open": "Open the Armory", "close": "Close"}
+const PORT_FALLBACK: Dictionary = {"eyebrow": "Welcome back", "title": "The game has been rebuilt",
+	"intro": "Sworn to the End has been rebuilt on a new engine.", "carried": "Your progress came with you.",
+	"next": "The notices after this one say what changed for your account.", "close": "Close"}
 const HERO_FALLBACK: Dictionary = {"eyebrow": "The heroes", "title": "Heroes grow in a new way",
 	"intro": "Hero levels are now bought with Jade and Bone-Tempering Pills.", "reset": "Every hero is back at level 1 and one star.",
 	"refund": "Paid back: %s Jade, %s pills and %s star shards.", "none": "Nothing needed paying back.",

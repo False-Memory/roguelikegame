@@ -2,10 +2,12 @@ class_name WebSaveStore
 extends SaveStore
 ## The save in a web build: the browser's localStorage (WebStorage), behind the same calls as the desktop store.
 ## The rule until the owner says otherwise (blueprint, convention 22):
-##   - The browser game's account key, mistbound.survival.v1, is only ever READ, never written. On a start with no
-##     save of this build yet, the browser game's save is read (and cleaned by SaveClean) and played; from the first
-##     write on, this build keeps its own progress under KEY (mistbound.godot.preview.v1), a key of its own.
-##   - If mistbound.godot.cloud.only.v1 is "1" (the player chose to keep the progress in the cloud, in this build),
+##   - This build's keys carry the game's name, sworntotheend (the owner, 22 December 2026: "use the new name and not
+##     mistbound"). The browser game's account key, mistbound.survival.v1, is only ever READ, never written. On a
+##     start with no save of this build yet, the save of the test builds before the rename (PREVIEW_KEY), else the
+##     browser game's save, is read (and cleaned by SaveClean) and played; neither is ever written. From the first
+##     write on, this build keeps its own progress under KEY (sworntotheend.account.v1).
+##   - If sworntotheend.cloud.only.v1 is "1" (the player chose to keep the progress in the cloud, in this build),
 ##     this build still keeps its working copy under KEY: the cloud sync (CloudSync) loads and sends it. Keeping no
 ##     copy in the browser is what lost progress in the browser game (review finding C1), so it is not copied. The
 ##     browser game's own choice (mistbound.cloud.only.v1) is that game's: this build never reads or writes it.
@@ -21,13 +23,17 @@ extends SaveStore
 ##     never touched.
 ##   - localStorage writes a key whole or not at all, so there is no temporary key; each write is read back.
 
-const KEY: String = "mistbound.godot.preview.v1"
+const KEY: String = "sworntotheend.account.v1"
 const BROWSER_KEY: String = "mistbound.survival.v1"
+## The test builds' own key before the rename: read once like the browser game's, never written.
+const PREVIEW_KEY: String = "mistbound.godot.preview.v1"
+## The keys read, in order, when KEY holds nothing; none of them is ever written.
+const OLD_KEYS: PackedStringArray = [PREVIEW_KEY, BROWSER_KEY]
 ## The cloud-only choice of this build (CloudSync.ONLY_KEY), read only for a note here.
-const CLOUD_ONLY_KEY: String = "mistbound.godot.cloud.only.v1"
+const CLOUD_ONLY_KEY: String = "sworntotheend.cloud.only.v1"
 
 var storage: WebStorage
-## Which key the save was read from: KEY, BROWSER_KEY, or "" (none: a fresh account).
+## Which key the save was read from: KEY, one of OLD_KEYS, or "" (none: a fresh account).
 var source: String = ""
 ## Where this tab's progress was set aside when another tab had written the save ("" when it was not).
 var tab_copy: String = ""
@@ -67,9 +73,11 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 		notes.append("the browser's storage could not be read: nothing is written this session")
 	source = KEY if text != "" else ""
 	last_text = text
-	if text == "":
-		text = _text_at(BROWSER_KEY)
-		source = BROWSER_KEY if text != "" else ""
+	for old: String in OLD_KEYS:
+		if text != "":
+			break
+		text = _text_at(old)
+		source = old if text != "" else ""
 	stored = text != ""
 	var r: SaveClean.Read = SaveClean.new().read(text)
 	status = r.status
@@ -77,7 +85,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	var migrated: bool = false
 	match status:
 		"unreadable":
-			if source == BROWSER_KEY:
+			if OLD_KEYS.has(source):
 				notes.append("the browser game's save could not be read: a fresh account is played (that save is left as it is)")
 			else:
 				aside_path = KEY + ".unreadable"
@@ -90,7 +98,7 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 			_hold("newer")
 			notes.append("the save is from a newer version (%s): it is played and never written" % JsNum.num_text(r.version))
 		"ok":
-			if source == BROWSER_KEY:
+			if OLD_KEYS.has(source):
 				notes.append("the browser game's save was read; this build keeps its own progress under " + KEY)
 			elif r.version < AccountContent.shared().meta_v:
 				var old_key: String = "%s.v%s" % [KEY, JsNum.num_text(r.version)]
@@ -210,10 +218,9 @@ func other_tab_wrote() -> bool:
 	return _text_at(KEY) != last_text
 
 
-## The Undo record on the web: the same text as saves.js writes, under this build's own key (KEY.saves.undo), not
-## the browser game's mistbound.saves.undo. The two share this address's storage, and the browser game would offer
-## (and carry out) an Undo of this build's load over its own save (convention 22: never write the browser game's
-## keys). At CL1, when this build takes over the browser game's keys, this becomes UNDO_KEY.
+## The Undo record on the web: the same text as saves.js writes, under this build's own key (KEY.saves.undo), never
+## the browser game's mistbound.saves.undo: the two share this address's storage, and the browser game would offer
+## (and carry out) an Undo of this build's load over its own save.
 func undo_where() -> String:
 	return KEY + ".saves.undo"
 
@@ -260,6 +267,9 @@ func _set_aside_copy(text: String, key: String) -> bool:
 
 
 func _set_aside_text(text: String, key: String) -> bool:
+	# A read-only store (the developers' gate) writes nothing, not even a copy beside the save.
+	if not writable:
+		return true
 	var there: String = _text_at(key)
 	if there != "":
 		return there == text

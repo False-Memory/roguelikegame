@@ -11,6 +11,20 @@ const MAX_BODY: int = 2000000
 const SAFE_INT: float = float((1 << 53) - 1)
 
 
+## Whether player number n (the server's, -1 when not known) may play the developers' test build: a whole number
+## in dev_numbers [from, to] (data/web/cloud.json), as src/fight/autododge.js autoDodgeAllowed opens the auto-dodge
+## to numbers 0 to 10. The owner, 22 December 2026: "only allowing the dev's accounts to access a test/beta
+## version, player Id from 0 to 10". A range that is not two numbers lets nobody in.
+static func is_dev(n: float, dev_numbers: Variant) -> bool:
+	if not (dev_numbers is Array) or (dev_numbers as Array).size() != 2:
+		return false
+	var lo: Variant = (dev_numbers as Array)[0]
+	var hi: Variant = (dev_numbers as Array)[1]
+	if not AccountNum.is_num(lo) or not AccountNum.is_num(hi) or not AccountNum.is_num(n):
+		return false
+	return JsNum.math_floor(n) == n and n >= AccountNum.f(lo) and n <= AccountNum.f(hi)
+
+
 ## cloud.js cloudTitle: "Player #000011" once the server has given the player's number, else "Cloud save".
 static func title(number: float) -> String:
 	if number >= 0.0 and JsNum.math_floor(number) == number and number <= SAFE_INT:
