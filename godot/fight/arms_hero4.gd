@@ -114,7 +114,7 @@ static func _count(h: FightHero) -> float:
 
 
 static func _haste(h: FightHero) -> float:
-	return h.stats.get_stat("haste")
+	return h.haste()
 
 
 # Rings a broadsword holds at most.

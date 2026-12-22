@@ -174,6 +174,9 @@ func test_e2_with_foe_armor_on_the_heroes_deal_less() -> void:
 	var on: Fight = Fight.new(21, 5, 4, [["max", "=", 1000000000.0], ["dmg_mul", "=", 6.0], ["haste", "=", 6.0]])
 	var off: Fight = Fight.new(21, 5, 4, [["max", "=", 1000000000.0], ["dmg_mul", "=", 6.0], ["haste", "=", 6.0]])
 	off.foe_armor = false
+	# Attack speed x6 to fill the field with hits, past the game's limit (rules.json haste_cap): the limit is off.
+	for f: Fight in [on, off]:
+		f.heroes[0].haste_cap = 0.0
 	for i: int in 60 * 60:
 		for f: Fight in [on, off]:
 			var a: float = float(f.steps) / 240.0

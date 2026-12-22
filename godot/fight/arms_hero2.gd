@@ -137,7 +137,7 @@ static func _count(h: FightHero) -> int:
 
 
 static func _haste(h: FightHero) -> float:
-	return h.stats.get_stat("haste")
+	return h.haste()
 
 
 # Every foe within r is struck, then pushed away from (x, y) and stunned for stun seconds (ax2Blast).

@@ -1,6 +1,6 @@
 {
  "about": "Written by tests/godot/ref/account_data.cjs from the JavaScript game. Do not edit by hand: run it again.",
- "meta_v": 4,
+ "meta_v": 5,
  "heroes": [
   {
    "name": "Lin Yue",

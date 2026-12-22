@@ -64,7 +64,7 @@ static func _count(h: FightHero) -> int:
 
 
 static func _haste(h: FightHero) -> float:
-	return h.stats.get_stat("haste")
+	return h.haste()
 
 
 static func _alive(e: Foe) -> bool:

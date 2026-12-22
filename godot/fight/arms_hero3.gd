@@ -536,7 +536,7 @@ static func _trail(f: Fight, h: FightHero, w: WeaponState) -> void:
 	if target == null:
 		return
 	w.t = (_n(f, "ink_trail", "cd_still") if w.still >= _n(f, "ink_trail", "still_secs") else _n(f, "ink_trail", "cd")) \
-		/ h.stats.get_stat("haste")
+		/ h.haste()
 	Arms._ink_flick(f, h, h.x, h.y, target, int(_n(f, "ink_trail", "count")) + _count(h),
 		ArmsUnion._hero_dmg(f, h) * _n(f, "ink_trail", "flick_mul"), true)
 

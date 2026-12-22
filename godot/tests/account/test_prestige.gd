@@ -41,18 +41,20 @@ func _base_ids(bids: Array) -> Array:
 
 ## A clean account owning the base branches named, with jade, and the prestige field given (none for null).
 func _acc(bids: Array, jade: float, prestige: Variant = null) -> Dictionary:
-	var raw: Dictionary = {"v": 2.0, "chartRefund": 0.0, "jade": jade, "tree": _base_ids(bids)}
+	var raw: Dictionary = {"v": 5.0, "chartRefund": 0.0, "jade": jade, "tree": _base_ids(bids)}
 	if prestige != null:
 		raw["prestige"] = prestige
 	return SaveClean.new().restore(raw)
 
 
-## The base chart's own total of stat k in branch bid (positive values only, as make_chart.cjs counts them).
+## The base chart's own total of stat k in branch bid (positive values only, as make_chart.cjs counts them), without
+## the small points that fill the branch's shape in the hexagon: the layers are made from the branch's points as
+## they were before them (chart_v2.json; make_chart.cjs prestige()).
 func _base_total(bid: String, k: String) -> float:
 	var b: int = ChartPrestige.branch_index(bid)
 	var sum: float = 0.0
-	for id: Variant in _c().chart_nodes:
-		var n: Dictionary = _c().chart_nodes[id]
+	for id: Variant in _c().v2_chart_nodes:
+		var n: Dictionary = _c().v2_chart_nodes[id]
 		if int(AccountContent.num(n, "branch")) == b:
 			var v: float = AccountNum.or0((n["stats"] as Dictionary).get(k, null))
 			if v > 0.0:

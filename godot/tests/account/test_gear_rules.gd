@@ -432,6 +432,42 @@ func test_h_crit_caps() -> void:
 	eq_bits(AccountNum.f(base["crit"]), 0.05, "a hero with nothing starts at 5%")
 
 
+
+## Attack speed before a run stops at gear.json haste_start_cap (x1.75: the owner, 22 December 2026), however much the
+## items and the chart give; the items keep their substats. The whole chart alone stays below it, so gear is needed to
+## reach it, and new items' substats (four slots at most 8% each) with the chart reach it.
+func test_h2_haste_caps() -> void:
+	var c: AccountContent = AccountContent.shared()
+	var cap: float = AccountContent.num(c.gear2, "haste_start_cap")
+	eq(cap, 1.75, "the cap is +75%")
+	var acc: Dictionary = SaveClean.new().fresh()
+	var bag: Array = acc["bag"]
+	var id: float = 1.0
+	for s: String in ["charm", "robe", "boots", "pendant"]:
+		bag.append({"id": id, "slot": s, "rarity": 6.0, "tier": 1.0, "plus": 0.0, "spent": 0.0, "affixes": [],
+			"subs": [["haste", 40.0]], "name": "Haste"})
+		(acc["equip"] as Dictionary)[s] = id
+		id += 1.0
+	acc["nextId"] = id
+	var all_chart: Array = []
+	for n: Variant in c.chart_nodes:
+		all_chart.append(n)
+	acc["tree"] = all_chart
+	var p: Dictionary = HeroBuild.build(acc, 0)
+	eq(p["haste"], cap, "160% from items and the whole chart: stopped at +75%")
+	eq(AccountGear.totals(acc)["t"]["haste"], 160.0, "the items keep their substats")
+	var chart_only: Dictionary = acc.duplicate(true)
+	chart_only["equip"] = {}
+	var hc: float = AccountNum.f(HeroBuild.build(chart_only, 0)["haste"])
+	ok(hc > 1.3 and hc < cap, "the whole chart alone gives about +35%% (%s), below the cap" % JsNum.num_text(hc))
+	var sub: Array = c.gear2["subs"]["haste"]
+	ok(hc + 4.0 * AccountNum.f(sub[1]) / 100.0 >= cap - 0.1, "the chart and four best new substats come near or reach it")
+	var most: float = 0.0
+	for n: Variant in c.chart_nodes:
+		most = maxf(most, AccountNum.or0((c.chart_nodes[n]["stats"] as Dictionary).get("haste", null)))
+	ok(most <= 1.6, "no point of the chart gives more than 1.6%% attack speed (%s)" % JsNum.num_text(most))
+	eq(FightData.shared().rule("haste_cap"), 2.5, "in a run it stops at x2.5 (data/fight/rules.json haste_cap)")
+
 func test_i_hostile_items_are_cleaned() -> void:
 	var cl: SaveClean = SaveClean.new()
 	var it: Dictionary = cl.item({"id": 1.0, "slot": "robe", "rarity": 99.0, "tier": 5000.0,

@@ -179,7 +179,7 @@ static func _step_mul(f: Fight, lv: int, id: String = "") -> float:
 
 
 static func _haste(f: Fight, h: FightHero, lv: int) -> float:
-	return h.stats.get_stat("haste") * (_sh(f, "fast") if lv >= 5 else 1.0)
+	return h.haste() * (_sh(f, "fast") if lv >= 5 else 1.0)
 
 
 static func _flag(h: FightHero, name: String) -> bool:

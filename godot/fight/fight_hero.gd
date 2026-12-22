@@ -96,7 +96,18 @@ var wolf_t: float = 0.0
 var wolf_haste: float = 0.0
 var root_t: float = 0.0
 var breath_acc: float = 0.0
+## The most attack speed counts for in a run (data/fight/rules.json haste_cap, set by Fight; 0: no limit, as in the
+## JavaScript game and with Fight.use_js_pace). The haste stat itself keeps every change, so a bonus that fades
+## (Dancer's Rhythm) is taken off what it added; only what the weapons read (haste()) stops at the cap.
+var haste_cap: float = 0.0
 
 
 func alive() -> bool:
 	return hp > 0.0
+
+
+## The attack speed the weapons use: the haste stat, at most haste_cap when there is one (the owner, 22 December
+## 2026: "no character should attack like a machine gun in later stages").
+func haste() -> float:
+	var v: float = stats.get_stat("haste")
+	return v if haste_cap <= 0.0 or v < haste_cap else haste_cap
