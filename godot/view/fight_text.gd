@@ -277,7 +277,7 @@ static func stats(f: Fight) -> String:
 	var charges: float = s.get_stat("dash_charges")
 	var rows: Array = [
 		["Damage", str(int(JsNum.math_round(s.get_stat("damage") * s.get_stat("dmg_mul"))))],
-		["Attack speed", "+" + pct(s.get_stat("haste") - 1.0)],
+		["Attack speed", "+" + pct(h.haste() - 1.0)],
 		["Crit", pct(minf(0.75, s.get_stat("crit"))) + " ×%.2f" % s.get_stat("crit_dmg")],
 		["Area", "+" + pct(s.get_stat("area") - 1.0)],
 		["Health", "%d / %d" % [ceili(maxf(h.hp, 0.0)), int(JsNum.math_round(s.get_stat("max")))]],

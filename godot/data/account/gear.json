@@ -25,6 +25,8 @@
  "sub_max": 1000000,
  "subs_most": 7,
  "crit_start_cap": 0.75,
+ "haste_start_cap_about": "Attack speed before a run stops at x1.75 (+75%), after the talents (the owner, 22 December 2026: \"attack speed% is another one of those upgrades that should be regulated and capped before stage\"; fast, \"just not at super machine gun speeds\"). It caps the built hero, never an item's substats. In a run the fight's own limit applies (data/fight/rules.json haste_cap).",
+ "haste_start_cap": 1.75,
  "old": {
   "about": "Items from before these rules (no subs list): each substat keeps the value it had at its slot's level, frozen; the tier becomes the lowest whose main stat at +0 is at least the old item's (old rarity x old tier multiplier), so no stat is lost at any slot level (1 + slot_step x L is never below the old upgrade factor). Pendants: crit chance becomes crit damage in proportion (main_base 18 for the old 4.4), and main_moved keeps the old main stat too, as a substat of the value it had at the slot's level (added to a substat of that stat the item already has), so no hero's crit output falls.",
   "rarity_mul": [1, 1.3, 1.7, 2.2, 3],

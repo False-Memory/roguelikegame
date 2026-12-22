@@ -838,7 +838,7 @@ func _auras(f: Fight, h: FightHero, t: float, dt: float, p0: int) -> void:
 	if _pillar_a > 0.003 and h != null:
 		var big: float = Arms._n(f, "pillar", "aura_r") * h.stats.get_stat("area")
 		var w: WeaponState = h.ws.get("pillar")
-		var per: float = Arms._n(f, "pillar", "aura") / maxf(0.05, h.stats.get_stat("haste"))
+		var per: float = Arms._n(f, "pillar", "aura") / maxf(0.05, h.haste())
 		var ph: float = clampf(1.0 - w.t2 / per, 0.0, 1.0) if w != null and per > 0.0 else fmod(t * 2.5, 1.0)
 		_slot(h.x, h.y, big, _pillar_a, 7.0, 0.0, ph, p0, AURA_PER[0], true)
 		wall.visible = true

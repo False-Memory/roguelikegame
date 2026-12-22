@@ -35,7 +35,8 @@
 //     its slot, its tier and its slot's level only, its substats (subs) are rolled once and never grow, rarities
 //     are seven, the bag holds bag_cap, crit chance before a run stops at crit_start_cap, the daily bonus and the
 //     rank gifts roll at the tier of the best open stage, and every item without subs (any save before this) is
-//     made new once (__convertOld, after the other cleaners). Save step 3->4 does nothing itself.
+//     made new once (__convertOld, after the other cleaners). Save step 3->4 does nothing itself. Attack speed
+//     before a run stops at haste_start_cap (22 December 2026), as crit chance does.
 //   - the chart was redrawn again (the hexagon of 21 December 2026): save step 4->5 (PORT_STEPS[4]) empties a port
 //     save's chart and prestige layers and pays them back at the second chart's frozen prices
 //     (godot/data/account/chart_v2.json; SaveClean.reset_v2_chart is its GDScript twin).
@@ -302,7 +303,7 @@ function portGear(ctx, run) {
     if(account.bag.length>=__gear.bag_cap){account.stones+=__salvageValue(it);return false}
     it.fresh=true;account.bag.push(it);return true
    }
-   var __gBuild=buildHero;buildHero=function(i,off){const p=__gBuild(i,off);p.crit=Math.min(__gear.crit_start_cap,p.crit);return p}
+   var __gBuild=buildHero;buildHero=function(i,off){const p=__gBuild(i,off);p.crit=Math.min(__gear.crit_start_cap,p.crit);p.haste=Math.min(__gear.haste_start_cap,p.haste);return p}
    claimBonus=function(){
     const d=daily()
     if(d.bonus||!d.list.every(b=>b.claimed))return null

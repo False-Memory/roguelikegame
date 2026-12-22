@@ -136,6 +136,9 @@ static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedString
 	# Crit chance before a run stops at gear.json crit_start_cap (75%: the owner, 21 December 2026), after the
 	# talents; inside the run the fight's crit_cap (100%) is the limit (Eagle Eye's +25% can reach it).
 	p["crit"] = JsNum.math_min(AccountContent.num(c.gear2, "crit_start_cap"), AccountNum.f(p["crit"]))
+	# Attack speed before a run stops at gear.json haste_start_cap (x1.75: the owner, 22 December 2026), the same way;
+	# the items keep their substats, only the built hero is capped. In a run: data/fight/rules.json haste_cap.
+	p["haste"] = JsNum.math_min(AccountContent.num(c.gear2, "haste_start_cap"), AccountNum.f(p["haste"]))
 	p["max"] = JsNum.math_round(AccountNum.f(p["max"]) * (1.0 + _b("per_star") * (stars - 1.0)))
 	p["hp"] = p["max"]
 	p["sigStart"] = AccountNum.f(p["sigStart"]) + chart_whole(tree, str(chart["sig"]))
