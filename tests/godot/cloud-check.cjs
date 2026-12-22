@@ -133,23 +133,29 @@ async function waitState(p, re, ms = 15000) {
   while (Date.now() < end) { t = await probe(p, 'cloud', /^WEBCLOUD /); if (re.test(t)) return t; await sleep(300) }
   return t
 }
+// Closes a lobby notice with its Close button, as a player does: the next notice (the gear's after the chart's)
+// then opens in the same visit, and Escape only where it has none.
+async function closeNotice(p) {
+  if (/ \|\| buttons=.*\bClose\b/.test(await dialogText(p))) await probe(p, 'dpress:Close')
+  else { await p.page.focus('canvas'); await p.page.keyboard.press('Escape') }
+}
 // Waits for a dialog whose title matches re; the lobby's own notices (the chart's refund) are closed on the way.
 async function waitDialog(p, re, ms = 20000) {
   const end = Date.now() + ms; let t = ''
   while (Date.now() < end) {
     t = await dialog(p)
     if (re.test(t)) return t
-    if (/Meridian|Rank|rank|Chart/.test(t)) { console.log('INFO cloud-check notice closed: ' + t); await p.page.focus('canvas'); await p.page.keyboard.press('Escape') }
+    if (/Meridian|Rank|rank|Chart|Gear|Armory/.test(t)) { console.log('INFO cloud-check notice closed: ' + t); await closeNotice(p) }
     await sleep(300)
   }
   return t
 }
-// Closes the lobby's own notices (the chart's refund) so that a button press reaches the page.
+// Closes the lobby's own notices (the chart's refund, the gear's new rules) so that a button press reaches the page.
 async function clearNotices(p) {
   for (let i = 0; i < 4; i++) {
     const t = await dialog(p)
-    if (!/Meridian|Rank|rank|Chart/.test(t)) return
-    await p.page.focus('canvas'); await p.page.keyboard.press('Escape'); await sleep(300)
+    if (!/Meridian|Rank|rank|Chart|Gear|Armory/.test(t)) return
+    await closeNotice(p); await sleep(300)
   }
 }
 async function ready(p, label, from = 0) {
@@ -242,7 +248,7 @@ async function main() {
         console.log('INFO cloud-check crossOriginIsolated=' + iso)
         check(!p.requests.some(r => /\/api\/save|clerk\.fake\.test/.test(r)), 'guest: a cloud request was made: ' + p.requests.filter(r => /api|clerk/.test(r)).join(', '))
         await probe(p, 'save_page'); await sleep(300)
-        check((await dialog(p)) === '' || /Meridian|Chart|Rank/.test(await dialog(p)), 'guest: a dialog other than the lobby notice came up')
+        check((await dialog(p)) === '' || /Meridian|Chart|Rank|Gear|Armory/.test(await dialog(p)), 'guest: a dialog other than the lobby notice came up')
       }
       const gst = await storage(p)
       s.guestText = gst[KEY] || ''
