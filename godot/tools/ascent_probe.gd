@@ -3,7 +3,7 @@ extends SceneTree
 ## tests/levels/support_bot.gd (kept alive; headless):
 ## Godot --headless --path godot --script res://tools/ascent_probe.gd -- <stages> <heroes> <seeds> <secs> [from] [full] [nostorm]
 ## full: every slot open (5 weapons, 5 passives, 3 inscriptions) and level 3 at the start, as a grown account, and health no hit takes in one step (the bot keeps climbing).
-## One line per run: the level each minute, when every slot was full and maxed (time and level), floors cleared.
+## One line per run: the level each minute, when 3, 2, 1 and 0 upgrades were left (Loot.last_left), when every slot was full and maxed (time and level), floors cleared.
 
 const Bot: GDScript = preload("res://tests/levels/support_bot.gd")
 
@@ -38,12 +38,18 @@ func _go() -> void:
 				var full: String = "-"
 				var maxed: String = "-"
 				var tally: Dictionary = {}
+				var left_at: PackedStringArray = PackedStringArray()
+				var last_left: int = 99
 				var max_tally: String = "-"
 				for i: int in int(secs * 60.0):
 					Bot.call("steer", f)
 					f.step()
 					Bot.call("answer", f, tally)
 					h.hp = h.stats.get_stat("max")
+					var lf: int = Loot.last_left(f, h)
+					if lf >= 0 and lf < last_left:
+						last_left = lf
+						left_at.append("%d:L%d@%d" % [lf, h.level, int(f.time())])
 					if f.steps % 3600 == 0:
 						per_min.append(str(h.level))
 					if full == "-" and Bot.call("all_full", h.armory):
@@ -53,5 +59,5 @@ func _go() -> void:
 						max_tally = str(tally).replace(" ", "")
 					if f.result != "":
 						break
-				print("ASC stage=%s hero=%s seed=%s full=%s maxed=%s picks_at_max=%s result=%s phase=%s level=%d floors=%d per_min=%s ms=%d" % [s, hv, sd,
-					full, maxed, max_tally, f.result, str(f.asc.phase), h.level, f.asc.cleared, ",".join(per_min), Time.get_ticks_msec() - t0])
+				print("ASC stage=%s hero=%s seed=%s full=%s maxed=%s picks_at_max=%s left=%s result=%s phase=%s level=%d floors=%d per_min=%s ms=%d" % [s, hv, sd,
+					full, maxed, max_tally, ",".join(left_at), f.result, str(f.asc.phase), h.level, f.asc.cleared, ",".join(per_min), Time.get_ticks_msec() - t0])

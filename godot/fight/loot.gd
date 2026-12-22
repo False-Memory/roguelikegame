@@ -199,7 +199,7 @@ static func chest_loot(f: Fight, _h: FightHero) -> void:
 ## A level gained: the next goal (goal_at), a small heal, and a choice queued.
 static func level_up(f: Fight, h: FightHero) -> void:
 	h.level += 1
-	h.goal = goal_at(f, h.level)
+	h.goal = goal_for(f, h)
 	f.heal(h, _n(f, "level_heal"))
 	queue_choice(f, h, "level")
 	f._emit("levelup", null, h, float(h.level))
@@ -221,6 +221,44 @@ static func goal_at(f: Fight, level: int) -> float:
 		var top: float = _curve_goal(c, wf)
 		return top + (top - _curve_goal(c, wf - 1)) * float(level - wf)
 	return _curve_goal(c, level)
+
+
+## The qi hero h needs for its next level: goal_at, and in the endless modes (endless_plateau) times
+## level_curve left_mul[upgrades left] once the hero has left_last upgrades or fewer left (Armory.upgrades_left; the
+## owner, 22 December 2026: every weapon and passive can be maxed in an endless run, but the last 2 or 3 upgrades
+## take a lot of effort and anything past them is difficult). Worked out again after every card taken (refresh_goal).
+static func goal_for(f: Fight, h: FightHero) -> float:
+	var g: float = goal_at(f, h.level)
+	var left: int = last_left(f, h)
+	if left < 0:
+		return g
+	var muls: Array = (f.data.loot.get("level_curve", {}) as Dictionary).get("left_mul", [])
+	if left < muls.size():
+		var m: float = muls[left]
+		return floorf(g * m)
+	return g
+
+
+## The upgrades hero h has left when the endless modes' last-upgrades rule is on for it and it has left_last or
+## fewer (Armory.upgrades_left); -1 otherwise.
+static func last_left(f: Fight, h: FightHero) -> int:
+	var c: Dictionary = f.data.loot.get("level_curve", {})
+	if not f.paced or FightData.num(c, "on") <= 0.0 or FightData.num(c, "left_on") <= 0.0 or not endless_plateau(f) or h.armory == null:
+		return -1
+	var picks: Dictionary = c.get("left_picks", {})
+	var left: int = h.armory.upgrades_left(picks)
+	return left if left <= int(FightData.num(c, "left_last")) else -1
+
+
+## Whether a chest of hero h offers boons only: the endless modes' last upgrades come from levels alone.
+static func chest_filler(f: Fight, h: FightHero) -> bool:
+	return last_left(f, h) >= 0
+
+
+## The goal again after the hero's cards changed (a card taken; a level's goal was set before its card).
+static func refresh_goal(f: Fight, h: FightHero) -> void:
+	if endless_plateau(f) and f.paced:
+		h.goal = goal_for(f, h)
 
 
 ## Whether the level curve is flat past its wall in this fight (level_curve endless_plateau): an endless stage

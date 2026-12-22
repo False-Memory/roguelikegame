@@ -460,6 +460,10 @@ func next_choice(hero_i: int) -> Dictionary:
 			var card: Dictionary = v
 			h.hand.append(card)
 		_emit("offer", null, h)
+	elif str(c.get("kind", "")) == "chest" and Loot.chest_filler(self, h):
+		# The endless modes' last upgrades come from levels alone: a chest offers boons.
+		h.hand = h.armory.boon_hand(int(FightData.num(data.deal, "hand")))
+		_emit("offer", null, h)
 	else:
 		offer(hero_i)
 	return c
@@ -484,6 +488,7 @@ func pick(hero_i: int, i: int) -> bool:
 		return blessed
 	var ok: bool = h.armory.take(card)
 	_armory_events(h)
+	Loot.refresh_goal(self, h)
 	_emit("picked", null, h, 0.0, str(card["id"]))
 	return ok
 
@@ -491,7 +496,7 @@ func pick(hero_i: int, i: int) -> bool:
 ## A whole new hand, for one reroll.
 func reroll(hero_i: int) -> bool:
 	var h: FightHero = heroes[hero_i]
-	if h.hand.is_empty() or h.rerolls <= 0 or ["blessing", "ascent", "gift"].has(str(h.hand[0]["kind"])):
+	if h.hand.is_empty() or h.rerolls <= 0 or ["blessing", "ascent", "gift", "boon"].has(str(h.hand[0]["kind"])):
 		return false
 	h.rerolls -= 1
 	offer(hero_i)
