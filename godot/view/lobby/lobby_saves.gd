@@ -50,6 +50,8 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		l.button(wr, "Load a save file…", func() -> void: WebFiles.pick(l))
 	else:
 		_path_rows(l, file)
+	if store is WebSaveStore:
+		_copy_rows(l, body, store as WebSaveStore)
 	var code: VBoxContainer = l.panel(body, "Save code")
 	l.para(code, "The same progress as a piece of text, handy to send to yourself.", 14)
 	var cr: HBoxContainer = l.row(code, 8)
@@ -70,6 +72,40 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	inp.text_changed.connect(func() -> void: l.code_in = inp.text)
 	code.add_child(inp)
 	l.button(code, "Load this code", func() -> void: import_code(l))
+
+
+## The copies this browser keeps beside the save (WebSaveStore: the newest few of each kind), each with a Load
+## button that goes through the usual load (checked, compared, asked, and undoable).
+static func _copy_rows(l: Lobby, body: VBoxContainer, store: WebSaveStore) -> void:
+	var rows: Array[Array] = []
+	for kind: String in ["other-tab", "before-load"]:
+		for c: Dictionary in store.copies(kind):
+			var what: String = "Progress from a tab that stopped saving" if kind == "other-tab" else "Progress before a load"
+			rows.append([what + ", " + when(AccountNum.f(c["at"])), str(c["key"])])
+	if rows.is_empty():
+		return
+	var box: VBoxContainer = l.panel(body, "Copies kept in this browser")
+	l.para(box, "When another tab saved over this one, or a save was loaded, the progress it replaced is kept here (the newest %d of each)." % WebSaveStore.COPIES_KEPT, 14)
+	for r: Array in rows:
+		var key: String = str(r[1])
+		var row: HBoxContainer = l.row(box, 8)
+		l.label(row, str(r[0]), 14)
+		l.button(row, "Load this copy", func() -> void: load_copy(l, key))
+
+
+## Loads a kept copy as a save file would be loaded: the copy's text is the account, wrapped as a file unchanged.
+static func load_copy(l: Lobby, key: String) -> void:
+	var store: SaveStore = l.main.store if l.main != null else null
+	var text: String = store.kept_text(key) if store != null else ""
+	if text == "":
+		refuse(l, "That copy is no longer in this browser.")
+		return
+	var ms: float = SaveStore.now_ms()
+	var file: String = SaveImport.file_text({}, SaveImport.iso_text(ms), text)
+	if file == "" or file.find(text) < 0:
+		refuse(l, "That copy could not be read.")
+		return
+	import_text(l, file, "This copy")
 
 
 ## saves.js hallExt.court: while the store holds the save (nothing is written this session) the Courtyard has a chip

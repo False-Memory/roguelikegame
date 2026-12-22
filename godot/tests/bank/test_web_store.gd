@@ -176,3 +176,64 @@ func test_c_cloud_only_and_failed_reads() -> void:
 	ok(not s2.write(acc2, ctx), "and nothing is written over the preview save")
 	eq(str(mem2.items[K]), text, "which stays as it was")
 	ok(s2.notice().contains("could not be read"), "the menu is told")
+
+
+## Copies beside the save are bounded (the newest COPIES_KEPT of each kind stay, never another key is pruned), a
+## full storage prunes to make room for a copy, a read that fails mid-session holds the store as a storage problem
+## (not another tab's write), and the copies are listed newest first for the Save page.
+func test_d_bounded_copies_and_mid_session_reads() -> void:
+	var text: String = JsJson.write(SaveClean.new().fresh())
+	var mem: WebStorage = WebStorage.new()
+	mem.items[K] = text
+	mem.items[JS] = "js"
+	mem.items[K + ".v0"] = "old"
+	mem.items[K + ".unreadable"] = "{bad"
+	mem.items[K + ".saves.undo"] = "{}"
+	mem.items["mistbound.survival.v1.before-load-1"] = "js copy"
+	var s: WebSaveStore = WebSaveStore.new(mem)
+	var acc: Dictionary = s.load_account(_ctx())
+	for i: int in range(8):
+		var c: AccountCtx = AccountCtx.new(RngStream.new(91), "2026-12-20", 1766200000000.0 + float(i) * 1000.0)
+		ok(s.replace_with(text.replace("\"jade\":", "\"jade\":" + " ".repeat(i + 1)), c), "load %d" % i)
+	var kept: Array[Dictionary] = s.copies("before-load")
+	eq(kept.size(), WebSaveStore.COPIES_KEPT, "only the newest copies stay after many loads")
+	eq(str(kept[0]["key"]), K + ".before-load-1766200007000", "newest first")
+	eq(str(kept[kept.size() - 1]["key"]), K + ".before-load-1766200005000", "the oldest kept")
+	for k: String in [JS, K + ".v0", K + ".unreadable", K + ".saves.undo", "mistbound.survival.v1.before-load-1"]:
+		ok(mem.items.has(k), "never pruned: " + k)
+	# Other-tab copies: each refused write in a new session adds one; the newest stay.
+	for i: int in range(5):
+		var t: WebSaveStore = WebSaveStore.new(mem)
+		var a: Dictionary = t.load_account(_ctx())
+		mem.items[K] = str(mem.items[K]) + " "
+		var c: AccountCtx = AccountCtx.new(RngStream.new(91), "2026-12-20", 1766300000000.0 + float(i) * 1000.0)
+		a["jade"] = float(i)
+		ok(not t.write(a, c), "refused over another tab %d" % i)
+		eq(t.tab_copy, K + ".other-tab-%s" % JsNum.num_text(c.now_ms), "its copy is kept %d" % i)
+		var w: WebSaveStore = WebSaveStore.new(mem)
+		ok(w.write(w.load_account(_ctx()), _ctx()), "a write prunes %d" % i)
+	var tabs: Array[Dictionary] = s.copies("other-tab")
+	eq(tabs.size(), WebSaveStore.COPIES_KEPT, "only the newest other-tab copies stay")
+	eq(AccountNum.f((JsJson.parse(s.kept_text(str(tabs[0]["key"]))).value as Dictionary)["jade"]), 4.0, "the newest is the last tab's progress")
+	eq(s.kept_text(K + ".v0"), "", "kept_text reads only the timed copies")
+	# A full storage: older copies are pruned to make room for the new one.
+	var full: WebStorage = WebStorage.new()
+	full.items[K] = text
+	for i: int in range(3):
+		full.items[K + ".before-load-%d" % (i + 1)] = "copy"
+	var f: WebSaveStore = WebSaveStore.new(full)
+	f.load_account(_ctx())
+	full.fail_writes = true
+	ok(not f.replace_with(text + " ", _ctx()), "a full storage that stays full loads nothing")
+	ok(not full.items.has(K + ".before-load-1") and full.items.has(K + ".before-load-3"), "the oldest copy was pruned to make room")
+	# A read that fails mid-session: a storage problem, not another tab.
+	var mid: WebStorage = WebStorage.new()
+	mid.items[K] = text
+	var m: WebSaveStore = WebSaveStore.new(mid)
+	var ma: Dictionary = m.load_account(_ctx())
+	mid.fail_reads = true
+	ok(not m.write(ma, _ctx()), "a write after a failed read is refused")
+	eq(m.held, "storage", "held as a storage problem")
+	eq(m.tab_copy, "", "no other-tab copy is made")
+	ok(m.notice().contains("could not be read"), "the menu is told the storage could not be read")
+	eq(str(mid.items[K]), text, "the save stays as it was")

@@ -1115,8 +1115,9 @@ func save_failed() -> void:
 	if store.writable:
 		menu.flash("Progress could not be saved: " + last)
 		menu.set_notice("The last change could not be saved (%s). It is kept while the game stays open and is saved again with the next change." % last)
-	elif store.held == "other-tab":
-		# Held by this write (another tab wrote the save): the player is told now, and the cloud sync stops.
+	elif store.held == "other-tab" or store.held == "storage":
+		# Held by this write (another tab wrote the save, or the storage could not be read): the player is told now,
+		# and the cloud sync stops.
 		menu.flash("Progress could not be saved: " + last)
 		menu.set_notice(store.notice())
 		if cloud != null:

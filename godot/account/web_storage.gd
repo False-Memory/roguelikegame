@@ -69,6 +69,34 @@ func set_item(key: String, text: String) -> String:
 	return str(got) if got is String else "the browser storage did not answer"
 
 
+## The keys that begin with prefix, in no set order (none when the storage cannot be read; read_failed is then set).
+func keys(prefix: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	if not _browser:
+		if fail_reads:
+			read_failed = true
+			return out
+		for k: Variant in items.keys():
+			if str(k).begins_with(prefix):
+				out.append(str(k))
+		return out
+	if not OS.has_feature("web"):
+		return out
+	var p: String = JsJson.write(prefix)
+	var code: String = "(function(){try{var o=[];for(var i=0;i<%s.length;i++){var k=%s.key(i);if(k!==null&&k.indexOf(%s)===0)o.push(k)}return 'v'+JSON.stringify(o)}catch(e){return 'e'+e}})()" \
+			% [_area, _area, p]
+	var got: Variant = JavaScriptBridge.eval(code, true)
+	if not (got is String) or not (got as String).begins_with("v"):
+		read_failed = true
+		return out
+	var parsed: JsJson.Parsed = JsJson.parse((got as String).substr(1))
+	if parsed.ok and parsed.value is Array:
+		for k: Variant in parsed.value as Array:
+			if k is String:
+				out.append(k as String)
+	return out
+
+
 ## Removes key (nothing when there is none or the storage cannot be reached).
 func remove_item(key: String) -> void:
 	if not _browser:

@@ -11,7 +11,9 @@ extends SaveStore
 ##     browser game's own choice (mistbound.cloud.only.v1) is that game's: this build never reads or writes it.
 ##   - Two tabs share KEY. A write first checks that KEY still holds what this tab last read or wrote; when another
 ##     tab wrote it since, nothing is written over it: this tab's progress is set aside under
-##     KEY.other-tab-<time>, and the store is held for the session (the player reloads to go on with the newer save).
+##     KEY.other-tab-<time>, and the store is held for the session (the player reloads to go on with the newer save;
+##     the Save page lists those copies, and loading one goes through the usual load, so Undo works). Only the
+##     newest COPIES_KEPT copies of each kind are kept. A read that fails before a write holds the store as well.
 ##   - Like the desktop store: a save read as "newer" is played and never written; an unreadable save of this
 ##     build is set aside under KEY.unreadable (never overwritten with other text, else nothing is written); an
 ##     older-version save of this build is kept once under KEY.v<n> before it is written; a load keeps the save it
@@ -29,6 +31,8 @@ var storage: WebStorage
 var source: String = ""
 ## Where this tab's progress was set aside when another tab had written the save ("" when it was not).
 var tab_copy: String = ""
+## How many copies of each kind (KEY.before-load-<time>, KEY.other-tab-<time>) are kept: the newest ones.
+const COPIES_KEPT: int = 3
 
 
 func _init(store_in: WebStorage = null, read_only: bool = false) -> void:
@@ -113,15 +117,26 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 ## read or wrote, this tab's account is set aside under KEY.other-tab-<time> (unstamped, as it is), the store is held
 ## and nothing else is written. Returns whether the save was written.
 func write(acc: Dictionary, ctx: AccountCtx, times: int = 1) -> bool:
-	if writable and times > 0 and other_tab_wrote():
-		var keep: String = "%s.other-tab-%s" % [KEY, JsNum.num_text(ctx.now_ms)]
-		var text: String = JsJson.write(acc)
-		tab_copy = keep if text != "" and _set_aside_text(text, keep) else ""
-		_hold("other-tab")
-		notes.append("another tab changed the save in this browser: nothing was written over it"
-				+ (" (this tab's progress was kept as %s)" % keep if tab_copy != "" else ""))
-		return false
-	return super(acc, ctx, times)
+	if writable and times > 0:
+		storage.read_failed = false
+		var there: String = _text_at(KEY)
+		if storage.read_failed:
+			# A read that fails is not another tab's write: the storage itself is the problem, and nothing is written.
+			_hold("storage")
+			notes.append("the browser's storage could not be read: nothing was written")
+			return false
+		if there != last_text:
+			var keep: String = "%s.other-tab-%s" % [KEY, JsNum.num_text(ctx.now_ms)]
+			var text: String = JsJson.write(acc)
+			tab_copy = keep if text != "" and _set_aside_copy(text, keep) else ""
+			_hold("other-tab")
+			notes.append("another tab changed the save in this browser: nothing was written over it"
+					+ (" (this tab's progress was kept as %s)" % keep if tab_copy != "" else ""))
+			return false
+	var done: bool = super(acc, ctx, times)
+	if done:
+		prune_copies()
+	return done
 
 
 func notice() -> String:
@@ -140,14 +155,39 @@ func replace_with(text: String, ctx: AccountCtx) -> bool:
 	var now: String = _text_at(KEY)
 	if now != "":
 		var keep: String = "%s.before-load-%s" % [KEY, JsNum.num_text(ctx.now_ms)]
-		if not _set_aside_text(now, keep):
+		if not _set_aside_copy(now, keep):
 			notes.append("the save could not be kept as %s: nothing was loaded" % keep)
 			return false
 		backup_path = keep
 	if not _write_text(text):
 		return false
 	last_text = text
+	prune_copies()
 	return true
+
+
+## The copies of one kind ("before-load" or "other-tab"), newest first: [{key, at}] with at the time in ms.
+func copies(kind: String) -> Array[Dictionary]:
+	var prefix: String = "%s.%s-" % [KEY, kind]
+	var out: Array[Dictionary] = []
+	for k: String in storage.keys(prefix):
+		var tail: String = k.substr(prefix.length())
+		if tail.is_valid_float():
+			out.append({"key": k, "at": tail.to_float()})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return AccountNum.f(a["at"]) > AccountNum.f(b["at"]) or (AccountNum.f(a["at"]) == AccountNum.f(b["at"]) and str(a["key"]) > str(b["key"])))
+	return out
+
+
+## Removes all but the newest COPIES_KEPT copies of each kind (and the newest `room` fewer, to make space for one
+## more). Only KEY's own copies: never the browser game's keys, KEY itself, KEY.v<n>, KEY.unreadable or the Undo.
+func prune_copies(room: int = 0) -> void:
+	for kind: String in ["before-load", "other-tab"]:
+		var list: Array[Dictionary] = copies(kind)
+		for i: int in range(maxi(COPIES_KEPT - room, 0), list.size()):
+			var k: String = str(list[i]["key"])
+			if k != tab_copy or room > 0:
+				storage.remove_item(k)
 
 
 ## Only this build's own key is kept: a browser-game save read in its place is never copied (nor touched).
@@ -156,7 +196,9 @@ func keeps_copy() -> bool:
 
 
 func kept_text(at: String) -> String:
-	return _text_at(at) if at.begins_with(KEY + ".before-load-") else ""
+	if at.begins_with(KEY + ".before-load-") or at.begins_with(KEY + ".other-tab-"):
+		return _text_at(at)
+	return ""
 
 
 func stored_text() -> String:
@@ -206,6 +248,17 @@ func _write_text(text: String) -> bool:
 
 ## Like the desktop's _set_aside: an existing copy with the same text counts as done, one with other text is never
 ## overwritten.
+## A timed copy (before-load, other-tab): when the storage is full, the older copies are pruned to make room and
+## the copy is tried once more.
+func _set_aside_copy(text: String, key: String) -> bool:
+	if _set_aside_text(text, key):
+		return true
+	if _text_at(key) != "":
+		return false
+	prune_copies(1)
+	return _set_aside_text(text, key)
+
+
 func _set_aside_text(text: String, key: String) -> bool:
 	var there: String = _text_at(key)
 	if there != "":
