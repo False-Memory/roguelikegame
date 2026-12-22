@@ -394,6 +394,9 @@ static func union(f: Fight, h: FightHero, id: String, w: WeaponState) -> bool:
 		var a: Dictionary = f.data.arts.get(part, {})
 		var top: int = int(FightData.num(a, "max"))
 		Arms._kit(f, h, part, pw, top, true)
+		# Signature Drills' attack speed (Arms._start_fast, 1 without them) holds for the starting weapon in a union too.
+		if pw.t > t0 and part == h.armory.start_id:
+			pw.t /= Arms._start_fast(h)
 		var fired: bool = pw.t > t0 or pw.fire
 		if fired:
 			pw.fire = false

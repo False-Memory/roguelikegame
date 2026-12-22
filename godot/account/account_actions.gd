@@ -96,15 +96,20 @@ static func can_level(acc: Dictionary, i: int) -> bool:
 
 
 ## The hero page's level buy (account_ref.cjs __levelBuy): one level for its Jade and Bone-Tempering Pills.
-static func level_buy(acc_in: Dictionary, _ctx: AccountCtx, i: int) -> Result:
+static func level_buy(acc_in: Dictionary, ctx: AccountCtx, i: int) -> Result:
 	if not can_level(acc_in, i):
 		return _no(acc_in, "cannot")
 	var acc: Dictionary = acc_in.duplicate(true)
 	var h: Dictionary = _hero(acc, i)
+	var before: Dictionary = {"level": h["level"], "stars": h["stars"]}
 	var cost: Dictionary = level_cost(AccountNum.f(h["level"]))
 	acc["jade"] = AccountNum.f(acc["jade"]) - AccountNum.f(cost["jade"])
 	acc["pills"] = AccountNum.f(acc["pills"]) - AccountNum.f(cost["pills"])
 	h["level"] = AccountNum.f(h["level"]) + 1.0
+	# The arts the new level opens are marked New on the hero page, as a star's are (ascend).
+	var got: PackedStringArray = AccountArsenal.unlocks_between(acc, i, before, h, ctx.stored)
+	if not got.is_empty():
+		AccountArsenal.add_fresh(acc, got)
 	return _done(acc)
 
 

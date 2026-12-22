@@ -476,7 +476,7 @@ func test_a_climb_from_the_game() -> void:
 	m.hud.show_result(m.fight, m.banked, m.account)
 	var rt: String = FightHud.panel_text(m.hud.result_panel)
 	ok(rt.contains("Fell on floor 1 · 0 cleared"), "the results show the climb: " + rt)
-	ok(rt.contains("Purse kept (fall): ◆ 0 · ★ 0 · 0 XP"), "and the purse kept")
+	ok(rt.contains("Purse kept (fall): ◆ 0 · ★ 0") and not rt.contains(" XP"), "and the purse kept, with no hero experience")
 	_done(m)
 
 

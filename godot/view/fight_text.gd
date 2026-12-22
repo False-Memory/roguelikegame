@@ -326,9 +326,9 @@ static func ascent_pause(f: Fight, purse: Dictionary) -> Array:
 	var k: Dictionary = purse.get("kept", {})
 	var head: String = "Ending the climb here counts as a fall: you keep what you found and" if f.asc.mode \
 			else "Ending the run here counts as a fall: you keep the trial and"
-	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("%s ◆ %s · ✦ %s · %s experience of the purse. Descend at a rest to keep all of it." % [
-			head, asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null))),
-			asc_num(AccountNum.or0(k.get("xp", null)))])]
+	# Runs give no hero experience any more (the owner, 22 December 2026): the purse's xp is not shown.
+	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("%s ◆ %s · ✦ %s of the purse. Descend at a rest to keep all of it." % [
+			head, asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null)))])]
 
 
 ## The pause's sections, in hud.js hudPauseParts's order.
@@ -482,8 +482,7 @@ static func ascent_result(r: Dictionary) -> Array:
 
 
 static func _purse(x: Dictionary) -> String:
-	return "◆ %s · ✦ %s · %s XP" % [asc_num(AccountNum.or0(x.get("jade", null))), asc_num(AccountNum.or0(x.get("fame", null))),
-		asc_num(AccountNum.or0(x.get("xp", null)))]
+	return "◆ %s · ✦ %s" % [asc_num(AccountNum.or0(x.get("jade", null))), asc_num(AccountNum.or0(x.get("fame", null)))]
 
 
 ## The results' sections on the left (hud.js hudResultParts's gains), in its order: the rewards, the hero's

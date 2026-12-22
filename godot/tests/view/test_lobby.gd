@@ -477,6 +477,12 @@ func test_library_records_and_ranks() -> void:
 	_press(card, "open the card")
 	eq(l.lib_open, "sword", "the card opens to its levels")
 	ok(l.page_text().contains("\n  1. "), "the levels are listed")
+	# The codex lists the unions a run can forge: with the wider arsenal on, not the retired hero unions.
+	var cu: Array[Dictionary] = LobbyBooks.codex_unions()
+	var data: FightData = FightData.shared()
+	eq(cu.size(), data.unions.filter(func(u: Dictionary) -> bool: return not u.has("hero")).size() + data.wide_unions.size(),
+			"the codex has the unions any hero forges and the wider arsenal's")
+	ok(l.find_button("Unions  0 / %d" % cu.size()) != null, "and its Unions tab counts them")
 	_press(l.find_button("Manuals"), "manuals tab")
 	ok(l.page_text().contains("pages"), "the manuals count their pages")
 	eq(JsJson.write(m.account), before, "reading changes nothing")

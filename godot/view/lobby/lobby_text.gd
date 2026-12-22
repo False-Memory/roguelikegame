@@ -219,7 +219,7 @@ static func art(id: String) -> Dictionary:
 	if d.arts.has(id):
 		var a: Dictionary = d.arts[id]
 		return a
-	for u: Dictionary in d.unions:
+	for u: Dictionary in d.all_unions():
 		if str(u.get("id", "")) == id:
 			return u
 	return {}

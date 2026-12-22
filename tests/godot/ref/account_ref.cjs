@@ -255,7 +255,11 @@ function portLevels(ctx, run) {
     if(!h||h.level>=levelCap(h))return false
     const j=__lvJade(h.level),q=__lvPills(h.level)
     if(account.jade<j||account.pills<q)return false
-    account.jade-=j;account.pills-=q;h.level++;save();return true}
+    const before={level:h.level,stars:h.stars}
+    account.jade-=j;account.pills-=q;h.level++
+    // The arts the new level opens are marked New, as a star's are (hall.js hallAscend).
+    artArsFresh(artUnlocksBetween(i,before,h).map(d=>d.id))
+    save();return true}
    // The starting weapon chosen on the hero page (AccountActions.start_pick): one of the hero's three, open at its
    // stars, kept in the hero's start field (metaHero keeps fields it does not know).
    var __startPick=function(i,id){
