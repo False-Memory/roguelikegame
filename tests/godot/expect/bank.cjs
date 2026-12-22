@@ -184,33 +184,33 @@ function __state(){
 function __digest(){
  return {jade:account.jade,stones:account.stones,fame:account.fame,nextId:account.nextId,bag:account.bag.length}
 }
-// RunBank.merit and ascent_merit_floors: the run's merit points, level, items and tier (godot/data/account/gear.json
-// merit), from the summary s as the bank case gives it (the trial sealed: s.sealed, the climb: s.asc).
-function __kWorth(md,k,e,rv,seals,secs){
- const raw=Math.max(0,k-e-rv)*md.grunt+e*md.elite+rv*md.rival
- return raw*(1+md.time_growth*(secs/60)/2)+seals*md.seal
+// RunBank.merit and merit_input: the run's merit points, level, items and tier (godot/data/account/gear.json merit),
+// from the summary s as the bank case gives it (the trial sealed: s.sealed, the climb on from it: s.asc). The bank
+// cases have no Ascent-mode runs (their reading, from ascent_floors, is checked in test_gear_rules.gd).
+function __kWorth(md,k){
+ const raw=k.grunts*md.grunt+k.elites*md.elite+k.rivals*md.rival
+ return raw*(1+md.time_growth*(k.secs/60)/2)
 }
 function __fill(md,raw,cap){const knee=md.knee*cap;return raw<=knee?raw:Math.min(cap,knee+md.slow*(raw-knee))}
 function __mLevel(md,points){let n=0;for(const t of md.levels)if(points>=t)n++;return Math.max(1,n)}
 function __merit(s){
- const md=__gear.merit,stageN=s.stage+1,grow=1+md.cap_growth*(stageN-1),cap=md.cap_per_s*__fightNum('rules','run_length')*grow,floorCap=md.floor_cap_per_s*__fightNum('ascent','wave')*grow
+ const md=__gear.merit,stageN=s.stage+1,grow=1+md.cap_growth*(stageN-1),cap=md.cap_per_s*__stageSecs*grow,floorCap=md.floor_cap_per_s*__floorSecs*grow
  let seals=0
- for(const e of s.loot)if(e.type==='merit')seals+=e.n||0
- const st=s.asc?(s.sealed||{}):s
- let kills=__fill(md,__kWorth(md,st.kills||0,st.elites||0,st.rivals||0,seals,st.time||0),cap)
- let guardians=0,skipped=0,played=0
+ for(const e of s.loot)if(e.type==='merit')seals+=Math.max(0,e.n||0)
+ const rv0=Math.max(0,s.rivals||0),el0=Math.max(0,s.elites||0)
+ const whole={grunts:Math.max(0,(s.kills||0)-el0-rv0),elites:el0,rivals:rv0,secs:Math.max(0,s.time||0)}
+ let stage=whole,floors=[],guardians=0
  if(s.asc){
-  const cleared=Math.floor(Math.max(0,s.asc.cleared||0)),start=1,every=Math.max(1,md.floor_boss_every)
-  played=cleared+(s.asc.descended?0:1)
-  guardians=Math.floor((start-1+cleared)/every)-Math.floor((start-1)/every)
-  skipped=cleared>0?start-1:0
-  const se=s.sealed||{}
-  const secs=Math.max(0,(s.time||0)-(se.time||0)),k=Math.max(0,(s.kills||0)-(se.kills||0)),e=Math.max(0,(s.elites||0)-(se.elites||0)),rv=Math.max(0,(s.rivals||0)-(se.rivals||0))
-  for(let i=0;i<played;i++)kills+=__fill(md,__kWorth(md,k/played,e/played,rv/played,0,secs/played),floorCap)
+  const se=s.sealed||{},srv=Math.max(0,se.rivals||0),sel=Math.max(0,se.elites||0)
+  stage={grunts:Math.max(0,(se.kills||0)-sel-srv),elites:sel,rivals:srv,secs:Math.max(0,se.time||0)}
+  const cleared=Math.floor(Math.max(0,s.asc.cleared||0)),n=cleared+(s.asc.descended?0:1),every=Math.max(1,md.floor_boss_every)
+  guardians=Math.floor(cleared/every)
+  for(let i=0;i<n;i++){const fl={};for(const key of ['grunts','elites','rivals','secs'])fl[key]=Math.max(0,whole[key]-stage[key])/n;floors.push(fl)}
  }
+ let kills=__fill(md,__kWorth(md,stage),cap)
+ for(const fl of floors)kills+=__fill(md,__kWorth(md,fl),floorCap)
  const boss=('master_fell' in s)?!!s.master_fell:!!s.won
- let points=kills
- points+=skipped*md.skip_credit*md.floor_boss*floorCap
+ let points=kills+seals*md.seal
  points+=s.peril*md.peril
  points+=Math.max(0,vowPoints())*md.vow
  const before=__mLevel(md,points)
@@ -219,7 +219,7 @@ function __merit(s){
  const anyBoss=boss||guardians>0
  if(anyBoss&&level<=before)level=Math.min(md.levels.length,before+1)
  const items=points>=md.min?(anyBoss?md.items_boss:md.items):0
- return {points,level,items,tier:s.asc?__bestTier():__stageTier(stageN),boss:anyBoss,kills,floors:played}
+ return {points,level,items,tier:s.asc?__bestTier():__stageTier(stageN),boss:anyBoss,kills,floors:floors.length}
 }`
 
 function loadGame() {

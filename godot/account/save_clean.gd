@@ -44,6 +44,10 @@ func read(text: String) -> Read:
 
 
 ## meta.js metaVer: a whole number >= 0, else 0.
+## The save version made by the step that moved gear upgrades to the slots (2->3; old_gear's refund).
+const GEAR_STEP_V: float = 3.0
+
+
 static func version_of(o: Variant) -> float:
 	var v: Variant = AccountNum.at(o, "v")
 	if v is float:
@@ -275,7 +279,7 @@ func restore(old_in: Dictionary) -> Dictionary:
 	if a.get(AccountGear.SLOTS_KEY, null) is Dictionary:
 		a[AccountGear.SLOTS_KEY] = AccountGear.slot_clean(a[AccountGear.SLOTS_KEY])
 	else:
-		old_gear(a)
+		old_gear(a, version_of(old_in) < GEAR_STEP_V)
 	# Items from before the gear rules of 21 December 2026 are made new once, at their slot's level (convert_old).
 	var converted: bool = false
 	for v: Variant in bag:
@@ -298,9 +302,11 @@ func restore(old_in: Dictionary) -> Dictionary:
 ##   - every other item's enhancing is paid back at the old per-item prices (AccountGear.item_spent: meta.js
 ##     enhanceCost summed over its levels), Spirit Stones to stones and Jade to jade.
 ## Written: slotPlus, slotRefund {stones, jade} (what was paid back), and slotNotice 1 when any item had a plus (the
-## lobby tells of the change once: AccountActions.slot_notice_ack). Items keep their plus and spent; nothing reads
-## them any more (salvage pays the rarity's stones only). account_ref.cjs __oldGear is its JavaScript twin.
-static func old_gear(a: Dictionary) -> void:
+## lobby tells of the change once: AccountActions.slot_notice_ack). Items keep their plus and spent, which nothing
+## else reads. The refund belongs to the save step 2->3 (refund: the save was read at a version below 3): a save of
+## version 3 or more has been through it, so one whose slotPlus was lost or damaged gets its slot levels made again
+## from its items and is paid nothing twice. account_ref.cjs __oldGear is its JavaScript twin.
+static func old_gear(a: Dictionary, refund: bool = true) -> void:
 	var c: AccountContent = AccountContent.shared()
 	var levels: Dictionary = {}
 	for s: String in c.slot_ids:
@@ -330,6 +336,10 @@ static func old_gear(a: Dictionary) -> void:
 			levels[s] = k["plus"]
 			stones -= AccountNum.f((k["spent"] as Dictionary)["stones"])
 			jade -= AccountNum.f((k["spent"] as Dictionary)["jade"])
+	if not refund:
+		stones = 0.0
+		jade = 0.0
+		any = false
 	a["stones"] = AccountNum.f(a.get("stones", null)) + stones
 	a["jade"] = AccountNum.f(a.get("jade", null)) + jade
 	a[AccountGear.SLOTS_KEY] = levels

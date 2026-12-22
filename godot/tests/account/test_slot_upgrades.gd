@@ -61,6 +61,18 @@ func test_b_it_runs_once() -> void:
 	b.erase("slotRefund")
 	b.erase("slotNotice")
 	eq(AccountNum.f(_restore(b)["stones"]), AccountNum.f(a["stones"]), "no refund without slotPlus missing")
+	# Nor does losing slotPlus itself (review, 21 December 2026): the refund belongs to the save step 2->3, so a save
+	# of version 3 or more gets its slot levels made again from its items and is paid nothing twice.
+	for bad: Variant in [null, "all", [3, 3], 7.0]:
+		var d: Dictionary = a.duplicate(true)
+		if bad == null:
+			d.erase("slotPlus")
+		else:
+			d["slotPlus"] = bad
+		var r: Dictionary = _restore(d)
+		eq(AccountNum.f(r["stones"]), AccountNum.f(a["stones"]), "slotPlus %s: no second refund of stones" % JsJson.write(bad))
+		eq(AccountNum.f(r["jade"]), AccountNum.f(a["jade"]), "slotPlus %s: nor of Jade" % JsJson.write(bad))
+		eq(JsJson.write(r["slotPlus"]), JsJson.write(a["slotPlus"]), "slotPlus %s: the slot levels made again" % JsJson.write(bad))
 	# A fresh account has its slots from the start: nothing to move, no notice.
 	var f: Dictionary = SaveClean.new().read("").account
 	ok(f.get("slotPlus", null) is Dictionary and not f.has("slotNotice"), "a fresh account has slot levels and no notice")

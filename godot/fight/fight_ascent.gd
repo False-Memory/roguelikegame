@@ -379,7 +379,7 @@ func _floor_clear(f: Fight) -> void:
 	var h: FightHero = f.heroes[0]
 	h.inv = maxf(h.inv, _n("inv_clear"))
 	f.heal(h, h.stats.get_stat("max") * maxf(_n("rest_heal_least"), rest_heal))
-	# No gear piece: a floor cleared is merit, counted when the run is banked (RunBank.ascent_merit_floors).
+	# No gear piece: a floor cleared is merit, counted when the run is banked (RunBank.merit_input).
 	@warning_ignore("integer_division")
 	f.loot.append({"type": "shard", "n": _n("shards") + float(n / int(_n("shards_per"))), "own": true})
 	f.stones += int(_n("stones")) + int(_n("stones_per")) * n

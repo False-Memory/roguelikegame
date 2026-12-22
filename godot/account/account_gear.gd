@@ -111,7 +111,7 @@ static func stats_in_slot(acc: Dictionary, it: Dictionary) -> Dictionary:
 
 ## Item it's stats at slot level plus (0: the item's base stats), main stat first, then its substats in order (the
 ## owner, 21 December 2026, data/account/gear.json): the main stat is main_base x tier_growth^(tier - 1) x (1 +
-## slot_step x plus), whatever the rarity; substats are the values the item rolled (or kept from before: convert_old)
+## slot_step x plus) x rarity_main[rarity] (rarity raises it a little: the owner, 21 December 2026); substats are the values the item rolled (or kept from before: convert_old)
 ## and never grow with upgrades. A stat with a "cap" stops there (armor penetration: 25% an item).
 static func item_stats(it: Dictionary, plus: float) -> Dictionary:
 	var c: AccountContent = _c()
@@ -119,7 +119,9 @@ static func item_stats(it: Dictionary, plus: float) -> Dictionary:
 	var out: Dictionary = {}
 	var slot: Dictionary = c.slot_by_id[it["slot"]]
 	var main: String = slot["main"]
-	out[main] = main_base(str(it["slot"])) * tier_factor(AccountNum.f(it["tier"])) * (1.0 + AccountContent.num(g, "slot_step") * plus)
+	var rm: Array = g["rarity_main"]
+	out[main] = main_base(str(it["slot"])) * tier_factor(AccountNum.f(it["tier"])) * (1.0 + AccountContent.num(g, "slot_step") * plus) \
+			* AccountNum.f(rm[clampi(int(AccountNum.f(it.get("rarity", null))), 0, rm.size() - 1)])
 	var subs: Variant = it.get("subs", null)
 	if subs is Array:
 		for e: Variant in subs:
@@ -152,13 +154,10 @@ static func stage_tier(n: float) -> float:
 	return 1.0 + JsNum.math_floor(JsNum.math_max(0.0, n - 1.0) / per)
 
 
-## The tier of the highest stage open on account acc: what the Ascent, rank gifts and the daily bonus give.
+## The tier of the highest stage open on account acc (endless stages included, AccountProgress.top_stage): what the
+## Ascent, rank gifts and the daily bonus give.
 static func best_tier(acc: Dictionary) -> float:
-	var best: float = 1.0
-	for k: int in _c().stages.size():
-		if AccountProgress.stage_unlocked(acc, k):
-			best = JsNum.math_max(best, stage_tier(float(k + 1)))
-	return best
+	return stage_tier(float(AccountProgress.top_stage(acc) + 1))
 
 
 ## Whether item it follows the gear rules of 21 December 2026 (a list of substats); items from before are converted
@@ -183,6 +182,20 @@ static func convert_old(it: Dictionary, plus: float) -> void:
 		var k: String = AccountNum.prop_key(a[0])
 		var stat: Dictionary = c.stats[k]
 		subs.append([k, AccountContent.num(stat, "roll") * m * AccountNum.f(a[1]) * plus_affix(plus)])
+	# A slot whose main stat changed keeps the old one as a substat (gear.json old.main_moved; meta.js itemStats: the
+	# main stat was roll x 2 x m x plus_main(plus)).
+	var moved: Dictionary = old.get("main_moved", {})
+	if moved.has(it["slot"]):
+		var mk: String = str(moved[it["slot"]])
+		var mv: float = AccountContent.num(c.stats[mk] as Dictionary, "roll") * 2.0 * m * plus_main(plus)
+		var merged: bool = false
+		for e: Variant in subs:
+			var a: Array = e
+			if str(a[0]) == mk:
+				a[1] = AccountNum.f(a[1]) + mv
+				merged = true
+		if not merged:
+			subs.push_front([mk, mv])
 	var t: float = 1.0
 	while tier_factor(t) < m and t < float(c.tier_up.size()):
 		t += 1.0

@@ -115,7 +115,8 @@ const ODD = {
   // example (charms at +3, +7 and +10, the +3 one worn: the slot takes +10, the other two are refunded); a tie for
   // the highest plus won by the worn item, and one won by the first in the bag; an item of every rarity and tiers past
   // the cap; a save holding slotPlus (cleaned, never moved again: odd levels, an unknown slot, a missing one); and
-  // slotPlus that is not an object (text, a list, null: moved as if missing).
+  // slotPlus that is not an object (text, a list, null: moved as if missing; a save of version 3 or more has had its
+  // refund, so it only gets its levels made again from its items).
   'gear-move': { v: 1, stones: 5, jade: 7, bag: [
     { id: 1, slot: 'charm', rarity: 2, tier: 3, plus: 3, affixes: [['crit', 1]] },
     { id: 2, slot: 'charm', rarity: 2, tier: 3, plus: 7, affixes: [] },
@@ -279,10 +280,11 @@ exports.expect = () => {
   // The inventory measured 2.6105283536938093 with now.json's chart points; the port's save step 1->2 refunds them,
   // so the damage is the hero's and the gear's alone (its max health never had a chart bonus).
   // The gear rules of 21 December 2026 convert now.json's items, never to less (gear.json old.about): the inventory
-  // measured 2.4694723536938086 damage, 283 health and item 0's dmg 22.043865883128113 before; its substats stay.
-  want.now_dmg_mul = [now.dmgMul, 2.554310535442494]; want.now_max = [now.max, 316]
+  // measured 2.4694723536938086 damage, 283 health and item 0's dmg 22.043865883128113 before; its substats stay. The main stat
+  // grows with rarity (gear.json rarity_main, the owner, 21 December 2026): item 0 is Epic (x1.15).
+  want.now_dmg_mul = [now.dmgMul, 2.6253378791924935]; want.now_max = [now.max, 344]
   const st = JSON.parse(game.run('JSON.stringify(itemStats(account.bag[0]))'))
-  const k = { dmg: 26.855468750000004, pickup: 39.70300644332129, crit: 6.132603488686241, dash: 12.60909128514928 }
+  const k = { dmg: 30.8837890625, pickup: 39.70300644332129, crit: 6.132603488686241, dash: 12.60909128514928 }
   if (!(now.dmgMul >= 2.4694723536938086 && now.max >= 283 && st.dmg >= 22.043865883128113)) throw new Error('account: converted gear gives less than before')
   if (Object.keys(st).join() !== Object.keys(k).join()) throw new Error('itemStats(now bag[0]) keys are ' + Object.keys(st))
   for (const key of Object.keys(k)) want['now_item0_' + key] = [st[key], k[key]]

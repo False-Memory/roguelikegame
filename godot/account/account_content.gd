@@ -192,11 +192,30 @@ func _load_gear(path: String) -> void:
 		x *= num(gear2, "tier_growth")
 	if rarities.is_empty() or tier_up.is_empty() or not (gear2.get("merit", null) is Dictionary):
 		errors.append(path + ": a gear table is missing")
-	stage_secs = _fight_num("res://data/fight/rules.json", "run_length")
-	floor_secs = _fight_num("res://data/fight/ascent.json", "wave")
+	# The highest stage's tier (one every stages_per_tier stages, up to clean.stage_max) must have a main stat factor,
+	# or an item rolled there would be clamped to a lower tier when the save is read again.
+	var per: float = num(gear2, "stages_per_tier")
+	if not (per >= 1.0) or 1.0 + floorf((num(clean, "stage_max") - 1.0) / per) > float(tier_up.size()):
+		errors.append(path + ": the highest stage's tier is past tier_max")
+	# The stage's length (rules.json pace.run_length when the pace is on, else run_length) and the Ascent mode's
+	# floor (ascent.json mode.wave), up to the master and the guardian.
+	var pace: Dictionary = _fight_obj("res://data/fight/rules.json", "pace")
+	stage_secs = num(pace, "run_length") if AccountNum.truthy(pace.get("on", null)) \
+			else _fight_num("res://data/fight/rules.json", "run_length")
+	floor_secs = num(_fight_obj("res://data/fight/ascent.json", "mode"), "wave")
+	if not (stage_secs > 0.0 and floor_secs > 0.0):
+		errors.append("the fight's run lengths are missing (rules.json pace, ascent.json mode.wave)")
 
 
 ## One number of a fight table, read for the account's rules (an error when it is missing).
+func _fight_obj(path: String, key: String) -> Dictionary:
+	var parsed: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(path))
+	if not parsed.ok or not (parsed.value is Dictionary) or not ((parsed.value as Dictionary).get(key, null) is Dictionary):
+		errors.append("%s: no %s" % [path, key])
+		return {}
+	return (parsed.value as Dictionary)[key]
+
+
 func _fight_num(path: String, key: String) -> float:
 	var parsed: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(path))
 	if not parsed.ok or not (parsed.value is Dictionary) or not AccountNum.is_num((parsed.value as Dictionary).get(key, null)):

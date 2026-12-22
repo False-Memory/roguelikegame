@@ -674,6 +674,7 @@ func test_gear_notice() -> void:
 	var dir: String = GEN + "gearnotice"
 	var old: Dictionary = _fresh()
 	old.erase("slotPlus")
+	old["v"] = 2.0
 	old["bag"] = [{"id": 1.0, "slot": "charm", "rarity": 2.0, "tier": 3.0, "plus": 3.0, "affixes": []},
 		{"id": 2.0, "slot": "charm", "rarity": 2.0, "tier": 3.0, "plus": 7.0, "affixes": []},
 		{"id": 3.0, "slot": "charm", "rarity": 2.0, "tier": 3.0, "plus": 10.0, "affixes": []}]

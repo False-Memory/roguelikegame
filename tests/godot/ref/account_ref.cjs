@@ -152,6 +152,10 @@ function portGear(ctx, run) {
   ctx.__gear = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'godot', 'data', 'account', 'gear.json'), 'utf8'))
   // The fight's run lengths merit's caps are made from (account_content.gd stage_secs, floor_secs).
   ctx.__fightNum = (file, key) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'godot', 'data', 'fight', file + '.json'), 'utf8'))[key]
+  // merit's caps: the stage's length (rules.json pace.run_length when the pace is on) and the Ascent mode's floor.
+  const __rules = ctx.__fightNum('rules', 'pace') || {}
+  ctx.__stageSecs = __rules.on ? __rules.run_length : ctx.__fightNum('rules', 'run_length')
+  ctx.__floorSecs = (ctx.__fightNum('ascent', 'mode') || {}).wave
   run(`var __tierUp=[];{let x=1;for(let i=0;i<__gear.tier_max;i++){__tierUp.push(x);x*=__gear.tier_growth}}
    function __tierF(t){return __tierUp[Math.min(__tierUp.length-1,Math.max(0,Math.trunc(t)-1))]}
    function __stageTier(n){return 1+Math.floor(Math.max(0,n-1)/__gear.stages_per_tier)}
@@ -269,7 +273,8 @@ function portGear(ctx, run) {
 //   plus of the bag's items of that slot; the item that gave it (the worn one when it has that plus, else the first
 //   in the bag) counts as moved to the slot, and every other item's enhancing is paid back at enhanceCost's prices
 //   (Spirit Stones to stones, Jade to jade). Written: slotPlus, slotRefund {stones, jade}, and slotNotice: 1 when any
-//   item had a plus (the lobby's notice). Items keep their plus and spent, which nothing reads any more.
+//   item had a plus (the lobby's notice). Items keep their plus and spent, which nothing reads any more. The refund
+//   belongs to the save step 2->3: a save read at version 3 or more gets its levels made again and is paid nothing.
 function portSlots(ctx, run) {
   run(`var __slotPrice=${JSON.stringify(PORT_SLOT)}
    function __slotPlain(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
@@ -277,7 +282,7 @@ function portSlots(ctx, run) {
    function __slotLv(acc,s){return __slotPlain(acc&&acc.slotPlus)?metaInt(acc.slotPlus[s],0,0,10):0}
    function __slotCost(L){return {stones:__slotPrice.stones*(L+1),jade:__slotPrice.jade*(L+1)}}
    function __itemSpent(it){let stones=0,jade=0;for(let p=0;p<it.plus;p++){const c=enhanceCost(Object.assign({},it,{plus:p}));stones+=c.stones;jade+=c.jade}return {stones,jade}}
-   function __oldGear(a){
+   function __oldGear(a,refund){
     const lv={},kept={}
     for(const s of slotIds)lv[s]=0
     let stones=0,jade=0,any=false
@@ -289,13 +294,13 @@ function portSlots(ctx, run) {
      if(!k||it.plus>k.it.plus||(it.plus===k.it.plus&&worn&&!k.worn))kept[it.slot]={it,c,worn}
     }
     for(const s of slotIds)if(kept[s]){lv[s]=kept[s].it.plus;stones-=kept[s].c.stones;jade-=kept[s].c.jade}
-    for(const it of a.bag){it.plus=0;it.spent=0}
+    if(!refund){stones=0;jade=0;any=false}
     a.stones+=stones;a.jade+=jade
     a.slotPlus=lv;a.slotRefund={stones,jade}
     if(any)a.slotNotice=1
    }
    var __slRestore=metaRestore;metaRestore=function(raw){const a=__slRestore(raw)
-    if(__slotPlain(a.slotPlus))a.slotPlus=__slotClean(a.slotPlus);else __oldGear(a)
+    if(__slotPlain(a.slotPlus))a.slotPlus=__slotClean(a.slotPlus);else __oldGear(a,metaVer(raw)<3)
     return a}
    var __slFresh=metaFresh;metaFresh=function(){return Object.assign(__slFresh(),{slotPlus:__slotClean({})})}
    // An item counts at its slot's level.
