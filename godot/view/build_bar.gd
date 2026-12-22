@@ -87,13 +87,11 @@ func _entries(f: Fight, ar: Armory, kind: String) -> Array[Dictionary]:
 		out.append({"kind": kind, "id": sid, "level": lv, "max": int(FightData.num(def, "max")),
 				"look": "awake" if ar.awake.has(sid) else "", "glyph": str(def.get("glyph", "")), "color": def.get("color", null)})
 	if kind == "weapon":
-		for id: Variant in ar.fused:
-			var sid: String = str(id)
-			var u: Dictionary = {}
-			for d: Dictionary in f.data.unions:
-				if str(d.get("id")) == sid:
-					u = d
-					break
+		# In the data's order of unions, as arts.js artSummary lists them.
+		for u: Dictionary in f.data.unions:
+			var sid: String = str(u.get("id"))
+			if not ar.fused.has(sid):
+				continue
 			out.append({"kind": "union", "id": sid, "level": 0, "max": 0, "look": "fused", "glyph": str(u.get("glyph", "")),
 					"color": u.get("color", null)})
 	return out
