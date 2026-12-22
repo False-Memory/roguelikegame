@@ -9,7 +9,7 @@
   "enemy_hp": 1, "armor_flat": 0, "armor_pen": 0},
  "ward_inv": 0.4,
  "dash_secs": 0.17, "dash_speed": 820, "dash_inv": 0.32, "dash_inv_gap": 0.4,
- "revive_reach": 320, "revive_hit": 3, "crit_cap": 0.75,
+ "revive_reach": 320, "revive_hit": 3, "crit_cap": 1,
  "knock_fade": 10, "knock_max": 3000, "knock_stop": 4, "knock_elite": 0.5,
  "master_dps": 14, "master_cap": 2, "master_cap_base": 1.5, "master_cap_peril": 0.05, "dps_secs": 30,
  "hurt_inv": 0.62, "revive_inv": 2, "revive_hp": 0.5, "armor_cap": 60,
@@ -26,5 +26,9 @@
  "vanish_view": 0.8, "vanish_extra": 160,
  "slow_pace": 0.65, "separate_push": 0.3, "separate_margin": 12,
  "opening_angles": [-0.48, 0, 0.48],
- "peril_hp": 1.4, "peril_dmg": 1.22, "peril_master_hp": 1.5
+ "peril_hp": 1.4, "peril_dmg": 1.22, "peril_master_hp": 1.5,
+ "pace": {"about": "The stage's own length (Fight.paced): with on, the master comes at run_length seconds instead of the JavaScript game's run_length above, and the director's clock (elites, spawn speed, double spawns, which foes come, the touch ramp, foe speed growth, the event timeline and Burning Incense) is stretched by run_length / that one, so the run plays the same schedule over the longer time. Foe health keeps growing at growth_hp_secs until run_length (fixed when a foe spawns); getting hit grows by dmg_per_min for each minute of the run, at the moment of the hit (Fight.hurt_time). Tests that compare a fight with the JavaScript game call Fight.use_js_pace() before the first step.",
+  "on": 1, "run_length": 300, "dmg_per_min": 0.15,
+  "rage_about": "The stage master takes no dmg_per_min; for every rage_every seconds it lives it gains a rage, each adding rage_step to its damage (additive: x1.1 after 30 s, x1.2 after 60 s). Not in the Ascent mode, not with use_js_pace.",
+  "rage_every": 30, "rage_step": 0.1}
 }

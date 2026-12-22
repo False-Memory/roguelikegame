@@ -7,6 +7,7 @@ extends PortTest
 # A fight with an empty field and a hero who cannot fall.
 func _fight(stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [["max", "=", 1000000000.0]], hero_i: int = 0) -> Fight:
 	var f: Fight = Fight.new(11, stage_i, peril_n, hero_mods, [], hero_i)
+	f.use_js_pace()
 	_clear(f)
 	return f
 
@@ -363,7 +364,7 @@ func test_thief_caught_drops_his_hoard() -> void:
 	eq(_why(log), "done", "caught")
 	var jade: int = 0
 	var stones: int = 0
-	var gear: int = 0
+	var seals: int = 0
 	for o: Drop in f.drops:
 		if o.type == "jade":
 			jade += 1
@@ -371,11 +372,11 @@ func test_thief_caught_drops_his_hoard() -> void:
 		elif o.type == "stone":
 			stones += 1
 	for o: Drop in f.drops:
-		if o.type == "gear":
-			gear += 1
+		if o.type == "merit":
+			seals += 1
 	eq(jade, 4, "four Jade pouches")
 	eq(stones, 3, "three spirit stones")
-	eq(gear, 1, "a piece of gear")
+	eq(seals, 1, "a merit seal")
 
 
 func test_shrine_gives_a_blessing() -> void:
@@ -543,6 +544,7 @@ func test_master_winds_up_the_event() -> void:
 func test_speed_long_fight_with_storms_and_events() -> void:
 	# A burst takes a share of health, so a huge health pool would still fall: the hero is healed after each step.
 	var f: Fight = Fight.new(2026, 5, 5)
+	f.use_js_pace()
 	var storms: int = 0
 	var begun: int = 0
 	var bursts: int = 0

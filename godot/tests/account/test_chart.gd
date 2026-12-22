@@ -225,7 +225,7 @@ func test_e_an_old_chart_is_refunded_and_emptied() -> void:
 	# blade_t1 15, blade_t2 40, wind_t1 15 at the old prices; the root, a repeat and an unknown id give nothing.
 	var r: SaveClean.Read = _read("{\"v\":1,\"jade\":1000,\"refund\":0,\"tree\":[\"blade_t1\",\"blade_t2\",\"root\",\"wind_t1\",\"blade_t1\",\"nowhere\"]}")
 	eq(r.status, "ok", "an old save is read")
-	eq(r.account["v"], 2.0, "and upgraded to version 2")
+	eq(r.account["v"], AccountContent.shared().meta_v, "and upgraded to the current version")
 	eq(r.account["jade"], 1070.0, "the old points' Jade is back")
 	eq(r.account["refund"], 70.0, "and told as a refund")
 	eq(r.account["tree"], [], "the chart is empty")
@@ -256,7 +256,7 @@ func test_f_a_save_without_points_changes_only_its_version() -> void:
 		# Without chartRefund either is the JavaScript game's: both get the rank they had kept (legacyRank 0).
 		var same: SaveClean.Read = _read(text.replace("\"v\":1", "\"v\":2"))
 		eq(JsJson.write(r.account), JsJson.write(same.account), "as version 2: " + text)
-		eq(r.account["v"], 2.0, "upgraded: " + text)
+		eq(r.account["v"], AccountContent.shared().meta_v, "upgraded: " + text)
 	# A save marked with chartRefund keeps its points of the new chart.
 	var now: SaveClean.Read = _read("{\"v\":2,\"jade\":5,\"chartRefund\":0,\"tree\":[\"blade_t2_1\",\"blade_t1\"]}")
 	eq(now.account["tree"], ["blade_t2_1", "blade_t1"], "a version 2 save keeps its points")
@@ -293,8 +293,8 @@ func test_g_the_store_banks_the_refund_at_once() -> void:
 	var acc: Dictionary = store.load_account(AccountCtx.new(RngStream.new(3), "2026-12-21", 1797529479998.0))
 	eq(acc["jade"], 10.0 + 15.0 + 40.0, "the store reads the refund")
 	var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(dir.path_join(SaveStore.FILE)))
-	ok(p.ok and AccountNum.f((p.value as Dictionary).get("v", null)) == 2.0 and AccountNum.f((p.value as Dictionary).get("jade", null)) == 65.0,
-			"and writes it back at once as version 2")
+	ok(p.ok and AccountNum.f((p.value as Dictionary).get("v", null)) == AccountContent.shared().meta_v and AccountNum.f((p.value as Dictionary).get("jade", null)) == 65.0,
+			"and writes it back at once at the current version")
 	eq(FileAccess.get_file_as_string(dir.path_join(SaveStore.FILE + ".v1")), text, "the version 1 save is kept once")
 	var again: Dictionary = SaveStore.new(dir).load_account(AccountCtx.new(RngStream.new(3), "2026-12-21", 1797529479998.0))
 	eq(again["jade"], 65.0, "loaded again: no second refund")

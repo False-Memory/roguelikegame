@@ -64,7 +64,7 @@ const FOE_COLORS: Dictionary = {
 }
 const DROP_COLORS: Dictionary = {
 	"qi": "#5fe0ff", "jade": "#6ee08a", "stone": "#6aaaff", "bun": "#ffe8c8", "vortex": "#b080ff",
-	"talisman": "#ffd24a", "chest": "#e0a030", "gear": "#ff9a3a", "shard": "#c582ff", "page": "#f4f0e0",
+	"talisman": "#ffd24a", "chest": "#e0a030", "merit": "#ff9a3a", "shard": "#c582ff", "page": "#f4f0e0",
 }
 const STORM_COLORS: Dictionary = {"fire": "#ff7a3a", "spout": "#5ac8ff", "ice": "#bfe8ff", "arrows": "#d8c890"}
 
@@ -327,7 +327,7 @@ func leave() -> void:
 
 ## Sets the stage's colours and the hero's colour for a new fight.
 func begin_fight(f: Fight, hero_color: Color) -> void:
-	_stage = maxi(f.stage_index, 0)
+	_stage = maxi(f.look, 0)
 	_cam_ready = false
 	_hit_at.clear()
 	_set_look(_stage)

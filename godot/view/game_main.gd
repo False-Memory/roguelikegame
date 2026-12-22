@@ -24,6 +24,8 @@ var fight_seed: int = 0
 var hero_i: int = 0
 var stage_i: int = 0
 var peril_n: int = 0
+## The Ascent mode's checkpoint (the floors behind the climb's start; stage_i is its look), or -1 for a stage run.
+var ascent_from: int = -1
 ## Extra stat changes for hero 0 (tests use them; the menu passes none).
 var extra_mods: Array = []
 ## The account the heroes are built from, and where it is kept. The game opens the save in its user folder
@@ -135,6 +137,7 @@ func setup() -> void:
 	world.masters.lobby = menu.models
 	world.masters.make_loaders()
 	menu.start_pressed.connect(func() -> void: start_fight(menu.hero, menu.stage, menu.peril))
+	menu.ascent_pressed.connect(func() -> void: start_fight(menu.hero, menu.asc_look, 0, -1, menu.asc_from))
 	hud.card_clicked.connect(choose)
 	hud.reroll_clicked.connect(reroll)
 	hud.banish_clicked.connect(toggle_banish)
@@ -452,22 +455,24 @@ func _end_warm_up() -> void:
 		menu.visible = true
 
 
-## A new fight. seed_in below 0: a seed from the clock.
-func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
+## A new fight. seed_in below 0: a seed from the clock. from 0 or more: the Ascent mode in stage's look (0 to 5)
+## from that checkpoint (AscentMode), with no Tribulation.
+func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int = -1) -> void:
 	end_run(true)
 	hero_i = hero
 	stage_i = stage
-	peril_n = peril
+	peril_n = peril if from < 0 else 0
+	ascent_from = from
 	fight_seed = seed_in if seed_in >= 0 else clock_seed()
 	# The hero as the account builds it (meta.js buildHero) with the run perks (Ranks.apply_run_perks) and the
 	# sworn Vows (vows.js prestart); the Vows' fight rules and the Ascent's rank perks go to the fight.
 	_rank_before = AccountProgress.rank_index(account)
-	run_start = RunBank.start(account, hero, stage)
+	run_start = RunBank.start(account, hero, stage, from)
 	banked = {}
 	run_open = true
 	var built: Dictionary = run_start["p"]
 	var start_with: PackedStringArray = built["startWith"]
-	fight = Fight.new(fight_seed, stage, peril, HeroBuild.fight_mods(built) + extra_mods,
+	fight = Fight.new(fight_seed, stage, peril_n, HeroBuild.fight_mods(built) + extra_mods,
 			RunBank.world_mods(run_start["tune"] as Dictionary), hero, int(AccountNum.f(built["stars"])), start_with)
 	var vows: Dictionary = run_start["vows"]
 	if not vows.is_empty():
@@ -478,6 +483,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	if run_start["ward"] == true:
 		fight.start_ward()
 	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), _kept_arts(), _learned_manuals())
+	if AccountNum.truthy(asc["mode"]):
+		fight.ascent_mode(int(AccountNum.f(asc["from"])))
 	driver = FightDriver.new(fight)
 	if preparing != null and preparing.visible:
 		_end_warm_up()
@@ -495,7 +502,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 	banishing = false
 	autoing = false
 	if cues != null:
-		cues.run_start(stage)
+		cues.run_start(fight.look)
 		music.run_start()
 	# game.js runStart's announcement, for touch or for keys.
 	hud.note("Drag anywhere to move  ·  tap 风 to dash" if touch.used else "Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
@@ -506,7 +513,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1) -> void:
 
 
 func restart() -> void:
-	start_fight(hero_i, stage_i, peril_n)
+	start_fight(hero_i, stage_i, peril_n, -1, ascent_from)
 
 
 static func clock_seed() -> int:
@@ -1087,7 +1094,7 @@ func _sound_end() -> void:
 		return
 	var won: bool = fight.result == "won"
 	cues.run_end(won, _rank_before, AccountProgress.rank_index(account))
-	music.run_end(won, stage_i)
+	music.run_end(won, fight.look)
 
 
 func _bank() -> void:

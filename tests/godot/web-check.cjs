@@ -55,12 +55,13 @@ async function waitLine(p, re, ms, from = 0) {
 }
 
 // A notice that opens with the lobby ("The Meridian Chart has changed", for a save the chart's rebuild touched) is
-// read, then closed.
+// read, then closed; a save may open a few, one after another (the chart, the ranks, the gear).
 async function closeNotice(p) {
-  const a = p.log.length
-  await p.page.evaluate(() => window.swornProbe('dialog'))
-  const j = await waitLine(p, /^WEBCALL dialog /, 3000, a)
-  if (j >= 0 && / dialog=true /.test(p.log[j].text)) {
+  for (let n = 0; n < 4; n++) {
+    const a = p.log.length
+    await p.page.evaluate(() => window.swornProbe('dialog'))
+    const j = await waitLine(p, /^WEBCALL dialog /, 3000, a)
+    if (j < 0 || !/ dialog=true /.test(p.log[j].text)) return
     console.log('INFO web-check lobby_notice ' + p.log[j].text)
     await p.page.focus('canvas'); await p.page.keyboard.press('Escape'); await sleep(300)
   }

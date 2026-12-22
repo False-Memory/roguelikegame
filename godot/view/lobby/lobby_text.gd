@@ -113,15 +113,17 @@ static func master_name(i: int) -> String:
 
 
 ## hall.js hallStageLock(i): why stage i is shut, short (the card) or full (the tooltip and records). "" when open.
+## The endless stages (AccountProgress.stage_unlocked): every stage needs the one before it cleared, the first six a
+## rank above them as well.
 static func stage_lock(acc: Dictionary, i: int, full: bool) -> String:
 	if AccountProgress.stage_unlocked(acc, i):
 		return ""
-	var rank: bool = AccountProgress.rank_index(acc) > i
+	var rank: bool = float(i) >= AccountContent.num(_c().progress, "ranked") or AccountProgress.rank_index(acc) > i
 	var perils: Array = acc.get("peril", [])
-	var beat: bool = i >= 3 and not (AccountNum.or0(AccountNum.item(perils, i - 1)) >= 1.0)
+	var beat: bool = not (AccountNum.or0(AccountNum.item(perils, i - 1)) >= 1.0)
 	var realms: Array = _c().realms
 	var reach: String = "Reach " + (str((realms[i + 1] as Dictionary)["name"]) if i + 1 < realms.size() else "a higher rank")
-	var who: String = master_name(i - 1)
+	var who: String = master_name(FightData.shared().look_of(i - 1))
 	var foe: String = "%s in %s" % [who, TestAccount.stage_name(i - 1)]
 	if not full:
 		var words: PackedStringArray = who.split(" ")
@@ -248,12 +250,10 @@ static func slot_name(row: Dictionary) -> String:
 	return "Third weapon" if AccountNum.truthy(u.get("stars", null)) else ("Second weapon" if AccountNum.truthy(u.get("level", null)) else "Weapon")
 
 
-## An item's one-line name: "Bronze Charm +1 · Epic · T2".
+## An item's one-line name: "Bronze Charm · Epic · T2" (upgrades belong to the slot, not the item).
 static func item_line(it: Dictionary) -> String:
 	var rar: Dictionary = _c().rarities[clampi(int(AccountNum.f(it.get("rarity", 0.0))), 0, _c().rarities.size() - 1)]
-	var plus: float = AccountNum.f(it.get("plus", 0.0))
-	return "%s%s · %s · T%s" % [str(it.get("name", "")), " +%s" % num(plus) if plus > 0.0 else "", str(rar["name"]),
-		num(AccountNum.f(it.get("tier", 1.0)))]
+	return "%s · %s · T%s" % [str(it.get("name", "")), str(rar["name"]), num(AccountNum.f(it.get("tier", 1.0)))]
 
 
 static func rarity_color(it: Dictionary) -> Color:

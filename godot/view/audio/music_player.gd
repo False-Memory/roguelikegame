@@ -127,7 +127,7 @@ static func recording(key: String) -> String:
 
 ## musTarget: the piece the game wants. state: running, paused, choosing, over or lobby.
 func target(state: String, f: Fight) -> String:
-	var s: int = f.stage_index if f != null else 0
+	var s: int = f.look if f != null else 0
 	if state == "running" or state == "paused" or state == "choosing":
 		if f != null and f.master != null and not f.master.dead:
 			return "master:%d" % s

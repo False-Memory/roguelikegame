@@ -28,7 +28,12 @@ extends RefCounted
 ##                             Renown, Jade and hero experience are paid from it (game.js runBank, jadeReward)
 ##   ascent                    (only when the climb began) {cleared, at, descended, pay: [[floor, bonus_jade,
 ##                             bonus_fame] per floor cleared], jade_find, hero_xp_mul (the hero's at the summit)};
-##                             the purse is paid from it (ascent.js 'bank')
+##                             the purse is paid from it (ascent.js 'bank'); in the Ascent mode also mode: true and
+##                             from (the checkpoint's floors), and stage is the look climbed
+##   mode                      "ascent" for the Ascent mode (AscentMode): no trial, so no win, no Tribulation and no
+##                             master; the run's own kills, time and Jade pay as a run that was not won, and the purse
+##                             pays its shares of AscentMode.trial() as a won trial would; ascent.best[stage] keeps
+##                             the highest floor cleared (the checkpoints)
 
 
 static func _c() -> AccountContent:
@@ -51,18 +56,165 @@ static func _t(d: Dictionary, key: String) -> bool:
 	return AccountNum.truthy(d.get(key, null))
 
 
+## What merit (RunBank.merit) reads of a run result, in one place: {mode, stage_n, tribulation, seals, master,
+## stage, floors, guardians, skipped}. mode: the separate Ascent mode (run.mode "ascent"); stage_n: the stage by
+## number; stage: the kills on the stage ({grunts, elites, rivals, secs}; empty in the Ascent mode); floors: one such
+## Dictionary per Ascent floor played; guardians: the floor guardians felled; skipped: the floors below the checkpoint
+## a climb started from, credited once a floor is cleared this run; seals: the merit seals picked up.
+## The fields read (summary()): stage_number, tribulation, kills_grunts (rival duelists included: f.rivals are taken
+## out), kills_elites, rivals, run_seconds, master_fell and, in the Ascent mode, ascent_from, ascent_floors_cleared
+## and ascent_floors [{floor, guardian_down, seconds}]. The result gives no kills per floor, so a climb's kills are
+## shared over its floors by their seconds. A result without those fields (older summaries; a climb on from a
+## stage's trial, which reads its stage from sealed and shares the rest evenly over its floors) falls back on stage,
+## peril, kills, elites and time.
+static func merit_input(run: Dictionary) -> Dictionary:
+	var mode: bool = str(run.get("mode", "")) == "ascent"
+	var rivals: float = JsNum.math_max(0.0, _n(run, "rivals"))
+	var elites: float = JsNum.math_max(0.0, _n(run, "kills_elites") if run.has("kills_elites") else _n(run, "elites"))
+	var grunts: float = JsNum.math_max(0.0, _n(run, "kills_grunts") - rivals) if run.has("kills_grunts") \
+			else JsNum.math_max(0.0, _n(run, "kills") - elites - rivals)
+	var secs: float = JsNum.math_max(0.0, _n(run, "run_seconds") if run.has("run_seconds") else _n(run, "time"))
+	var seals: float = 0.0
+	for e: Variant in run.get("loot", []):
+		if e is Dictionary and str((e as Dictionary).get("type", "")) == "merit":
+			seals += JsNum.math_max(0.0, _n(e as Dictionary, "n"))
+	var out: Dictionary = {"mode": mode,
+		"stage_n": JsNum.math_max(1.0, JsNum.math_floor(_n(run, "stage_number"))) if run.has("stage_number") else float(_i(run, "stage")) + 1.0,
+		"tribulation": JsNum.math_max(0.0, _n(run, "tribulation")) if run.has("tribulation") else float(_i(run, "peril")),
+		"seals": seals, "master": _t(run, "master_fell") if run.has("master_fell") else _t(run, "won"),
+		"stage": {}, "floors": [], "guardians": 0.0, "skipped": 0.0}
+	var whole: Dictionary = {"grunts": grunts, "elites": elites, "rivals": rivals, "secs": secs}
+	if mode:
+		out["master"] = false
+		var played: Array = []
+		var total: float = 0.0
+		var guardians: float = 0.0
+		for v: Variant in run.get("ascent_floors", []):
+			if v is Dictionary:
+				var t: float = JsNum.math_max(0.0, _n(v as Dictionary, "seconds"))
+				played.append(t)
+				total += t
+				if _t(v as Dictionary, "guardian_down"):
+					guardians += 1.0
+		var floors: Array = []
+		for t: Variant in played:
+			var share: float = AccountNum.f(t) / total if total > 0.0 else 1.0 / float(played.size())
+			floors.append({"grunts": grunts * share, "elites": elites * share, "rivals": rivals * share, "secs": AccountNum.f(t)})
+		out["floors"] = floors
+		out["guardians"] = guardians
+		if _n(run, "ascent_floors_cleared") > 0.0:
+			out["skipped"] = JsNum.math_max(0.0, JsNum.math_floor(_n(run, "ascent_from")))
+		return out
+	if not (run.get("ascent", null) is Dictionary):
+		out["stage"] = whole
+		return out
+	# A climb on from a stage's trial: the stage up to the trial sealed, the rest shared evenly over the floors.
+	var sealed: Dictionary = AccountNum.meta_obj(run.get("sealed", null))
+	var s_rivals: float = JsNum.math_max(0.0, _n(sealed, "rivals"))
+	var s_elites: float = JsNum.math_max(0.0, _n(sealed, "elites"))
+	var on_stage: Dictionary = {"grunts": JsNum.math_max(0.0, _n(sealed, "kills") - s_elites - s_rivals), "elites": s_elites,
+		"rivals": s_rivals, "secs": JsNum.math_max(0.0, _n(sealed, "time"))}
+	out["stage"] = on_stage
+	var asc: Dictionary = run["ascent"]
+	var cleared: float = JsNum.math_floor(JsNum.math_max(0.0, _n(asc, "cleared")))
+	var n: float = cleared + (0.0 if _t(asc, "descended") else 1.0)
+	var every: float = JsNum.math_max(1.0, AccountContent.num(_c().gear2["merit"] as Dictionary, "floor_boss_every"))
+	out["guardians"] = JsNum.math_floor(cleared / every)
+	var list: Array = []
+	for i: int in int(n):
+		var fl: Dictionary = {}
+		for key: String in ["grunts", "elites", "rivals", "secs"]:
+			fl[key] = JsNum.math_max(0.0, AccountNum.f(whole[key]) - AccountNum.f(on_stage[key])) / n
+		list.append(fl)
+	out["floors"] = list
+	return out
+
+
+## Kill points worth over secs seconds on one stage or floor ({grunts, elites, rivals, secs}: merit_input): grunts x
+## grunt + elites x elite + rivals x rival (a rival duelist is neither a grunt nor an elite), times the time factor
+## 1 + time_growth x minutes / 2 (each kill worth 1 + time_growth x the minute it fell, on average).
+static func _kill_worth(md: Dictionary, k: Dictionary) -> float:
+	var raw: float = AccountNum.f(k["grunts"]) * AccountContent.num(md, "grunt") + AccountNum.f(k["elites"]) * AccountContent.num(md, "elite") \
+			+ AccountNum.f(k["rivals"]) * AccountContent.num(md, "rival")
+	return raw * (1.0 + AccountContent.num(md, "time_growth") * (AccountNum.f(k["secs"]) / 60.0) / 2.0)
+
+
+## Kill points raw filling a cap of cap: in full up to knee x cap, then at slow, never past cap.
+static func _fill(md: Dictionary, raw: float, cap: float) -> float:
+	var knee: float = AccountContent.num(md, "knee") * cap
+	if raw <= knee:
+		return raw
+	return JsNum.math_min(cap, knee + AccountContent.num(md, "slow") * (raw - knee))
+
+
+## How many merit thresholds points reaches (at least 1).
+static func _merit_level(md: Dictionary, points: float) -> float:
+	var level: float = 0.0
+	for t: Variant in md["levels"]:
+		if points >= AccountNum.f(t):
+			level += 1.0
+	return JsNum.math_max(1.0, level)
+
+
+## The run's merit and what it rolls (the owner, 21 December 2026; data/account/gear.json merit about): {points,
+## level, items, tier, boss, kills, floors}. kills: the merit of the kills (stage and floors, each filled against its
+## cap); floors: the floors played this run. Seals count in full, outside the caps (on a stage or a floor alike).
+## The Ascent mode's tier and cap growth follow the highest stage open (AccountProgress.top_stage), not the look climbed.
+static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
+	var md: Dictionary = _c().gear2["merit"]
+	var inp: Dictionary = merit_input(run)
+	var mode: bool = inp["mode"]
+	var stage_n: float = float(AccountProgress.top_stage(acc) + 1) if mode else AccountNum.f(inp["stage_n"])
+	var grow: float = 1.0 + AccountContent.num(md, "cap_growth") * (stage_n - 1.0)
+	var cap: float = AccountContent.num(md, "cap_per_s") * _c().stage_secs * grow
+	var floor_cap: float = AccountContent.num(md, "floor_cap_per_s") * _c().floor_secs * grow
+	var on_stage: Dictionary = inp["stage"]
+	var kills: float = 0.0 if on_stage.is_empty() else _fill(md, _kill_worth(md, on_stage), cap)
+	var floors: Array = inp["floors"]
+	for fl: Variant in floors:
+		kills += _fill(md, _kill_worth(md, fl as Dictionary), floor_cap)
+	var boss: bool = inp["master"]
+	var guardians: float = AccountNum.f(inp["guardians"])
+	var points: float = kills + AccountNum.f(inp["seals"]) * AccountContent.num(md, "seal")
+	points += AccountNum.f(inp["skipped"]) * AccountContent.num(md, "skip_credit") * AccountContent.num(md, "floor_boss") * floor_cap
+	points += AccountNum.f(inp["tribulation"]) * AccountContent.num(md, "peril")
+	var vows: Dictionary = AccountNum.meta_obj(run.get("vows", null))
+	points += JsNum.math_max(0.0, _n(vows, "pts")) * AccountContent.num(md, "vow")
+	var before: float = _merit_level(md, points)
+	points += (AccountContent.num(md, "boss") * cap if boss else 0.0) + guardians * AccountContent.num(md, "floor_boss") * floor_cap
+	var level: float = _merit_level(md, points)
+	var any_boss: bool = boss or guardians > 0.0
+	if any_boss and level <= before:
+		level = JsNum.math_min(float((md["levels"] as Array).size()), before + 1.0)
+	var n: float = 0.0
+	if points >= AccountContent.num(md, "min"):
+		n = AccountContent.num(md, "items_boss") if any_boss else AccountContent.num(md, "items")
+	var tier: float = AccountGear.best_tier(acc) if mode or run.get("ascent", null) is Dictionary else AccountGear.stage_tier(stage_n)
+	return {"points": points, "level": level, "items": n, "tier": tier, "boss": any_boss, "kills": kills,
+		"floors": float(floors.size())}
+
+
 ## What a run starts from on the account's side (game.js start: buildHero, the run tunes reset, then ranks.js
 ## 'prestart' and 'start'): {p: the built hero, with the Vows' changes, tune: the run tunes, rank_start: the
 ## rank, ward: whether the hero starts with a ward up (Fight.start_ward), vows: the Vows in force (Vows.apply_start:
 ## {} or {deg, list, pts}), ascent: the rank perks the Ascent reads ({open, gifts, rest_heal, start_gift, life})}.
 ## The fight is made from p (HeroBuild.fight_mods), the tunes as world changes (world_mods), the Vows' degrees
 ## (Fight.set_vows) and the Ascent's perks (Fight.ascent_rules); the bank reads the rest back from summary().
-static func start(acc: Dictionary, hero: int, stage: int) -> Dictionary:
+## ascent_from: the Ascent mode from that checkpoint (AscentMode; stage is the look), or -1 for a stage run, which
+## no longer offers the Ascent when its master falls (the owner, 21 December 2026: the Ascent is its own mode).
+static func start(acc: Dictionary, hero: int, stage: int, ascent_from: int = -1) -> Dictionary:
 	# The Vows in force are picked once, on the hero built whole (what the Courtyard shows for this hero), and the
 	# hero is built again without the pillars their peak vows leave out. Under Sealed Meridians the chart gives
 	# nothing for the run: no stats, no run tunes, no Standing Ward and no Ascent perks.
+	# A climb begins only from a checkpoint the account has reached (AscentMode.can_start): a later one asked for is
+	# brought down to the highest reached at or below it, and a look not yet open to floor 0.
+	if ascent_from > 0 and not AscentMode.can_start(acc, stage, ascent_from):
+		@warning_ignore("integer_division")
+		var asked: int = ascent_from / AscentMode.every() * AscentMode.every()
+		ascent_from = mini(asked, AscentMode.top_checkpoint(acc, stage)) if AscentMode.look_open(acc, stage) else 0
 	var q: Dictionary = HeroBuild.build(acc, hero)
-	var deg: Dictionary = Vows.pick(acc, q, stage)
+	# Vows belong to stages, as the Tribulation does: the Ascent mode swears none (no handicap, no bonus).
+	var deg: Dictionary = {} if ascent_from >= 0 else Vows.pick(acc, q, stage)
 	var off: PackedStringArray = Vows.pillars_of(deg)
 	var chart: bool = not off.has("chart")
 	var p: Dictionary = q if off.is_empty() else HeroBuild.build(acc, hero, off)
@@ -71,7 +223,8 @@ static func start(acc: Dictionary, hero: int, stage: int) -> Dictionary:
 	var vows: Dictionary = Vows.apply_start(p, tune, deg)
 	if vows.has("deg") and AccountNum.truthy((vows["deg"] as Dictionary).get("breath", null)):
 		ward = false
-	var asc: Dictionary = {"open": Ranks.ascent_open(acc, stage),
+	var asc: Dictionary = {"open": ascent_from >= 0 and AscentMode.can_start(acc, stage, ascent_from),
+		"mode": ascent_from >= 0, "from": maxi(ascent_from, 0),
 		"gifts": AccountNum.or0(Ranks.perk(acc, "gifts")),
 		"rest_heal": AccountNum.or0(Ranks.perk(acc, "restHeal", chart)),
 		"start_gift": AccountNum.truthy(Ranks.perk(acc, "startGift")),
@@ -101,14 +254,34 @@ static func world_mods(tune: Dictionary) -> Array:
 static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 	var h: FightHero = f.heroes[0]
 	# game.js end(): a run ended while the Ascent's gate is open (the master fell) is won, however it ends.
-	var won: bool = f.result == "won" or (f.asc != null and f.asc.began)
+	var mode: bool = f.asc != null and f.asc.mode
+	var won: bool = not mode and (f.result == "won" or (f.asc != null and f.asc.began))
 	var run: Dictionary = {"hero": hero, "stage": f.stage_index, "peril": f.peril, "won": won,
-		"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run),
-		"jade": f.jade, "stones": float(f.stones), "loot": f.loot.duplicate(true), "level": float(h.level),
+		"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "rivals": float(f.rivals),
+		"events": float(f.events_run), "jade": f.jade, "stones": float(f.stones), "loot": f.loot.duplicate(true), "level": float(h.level),
 		"awakens": float(h.armory.awake.size()), "unions": float(h.armory.fused.size()), "seen": Array(f.seen)}
 	fill(run, st)
 	run["master_fell"] = f.master_fell
-	if f.asc != null and f.asc.began:
+	# For what is paid at the run's end beyond the bank (gear drops): the stage and Tribulation by number, and the kills
+	# by kind (grunts + elites + bosses = kills).
+	run["run_seconds"] = f.time()
+	run["stage_number"] = float(f.stage_index + 1)
+	run["tribulation"] = float(f.peril)
+	run["kills_grunts"] = float(f.kills - f.elites - f.boss_kills)
+	run["kills_elites"] = float(f.elites)
+	run["kills_bosses"] = float(f.boss_kills)
+	if mode:
+		run["mode"] = "ascent"
+		run["master_fell"] = false
+		run["ascent"] = f.asc.record()
+		# The climb: its start (the checkpoint: floors before it were not climbed this run, 0 = floor 1), the highest
+		# floor cleared this run (ascent_from when none), how many were cleared, and floor by floor whether its
+		# guardians fell.
+		run["ascent_from"] = float(f.asc.from)
+		run["ascent_top"] = float(f.asc.cleared)
+		run["ascent_floors_cleared"] = float(f.asc.cleared - f.asc.from)
+		run["ascent_floors"] = f.asc.floors_summary(f)
+	elif f.asc != null and f.asc.began:
 		run["sealed"] = f.asc.sealed.duplicate()
 		if f.asc.on:
 			run["ascent"] = f.asc.record()
@@ -151,7 +324,8 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	var hero: int = _i(run, "hero")
 	var stage: int = _i(run, "stage")
 	var peril: float = float(_i(run, "peril"))
-	var won: bool = _t(run, "won")
+	var mode: bool = str(run.get("mode", "")) == "ascent"
+	var won: bool = _t(run, "won") and not mode
 	var time: float = _n(run, "time")
 	var kills: float = _n(run, "kills")
 	var elites: float = _n(run, "elites")
@@ -161,7 +335,7 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	if vows.has("pts") and (_t(run, "master_fell") if run.has("master_fell") else won):
 		Vows.master_down(vows, tune)
 	# The Ascent: the trial sealed as the master fell pays Renown, Jade and experience (game.js runBank, jadeReward).
-	var sealed: Dictionary = run.get("sealed", {})
+	var sealed: Dictionary = run.get("sealed", {}) if not mode else {}
 	var asc: Dictionary = run.get("ascent", {})
 	var s_kills: float = _n(sealed, "kills") if not sealed.is_empty() else _n(run, "kills")
 	var s_elites: float = _n(sealed, "elites") if not sealed.is_empty() else _n(run, "elites")
@@ -182,8 +356,6 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	for li: int in loot_list.size():
 		var ed: Dictionary = loot_list[li]
 		match str(ed.get("type", "")):
-			"gear":
-				items.append(AccountRolls.make_item(acc, ctx.rng, _n(ed, "tier"), _n(ed, "luck"), _n(ed, "min")))
 			"shard":
 				var who: int = hero if _t(ed, "own") else AccountRolls.random_shard_hero(acc, ctx.rng)
 				shards[who] = AccountNum.f(shards[who]) + _n(ed, "n")
@@ -195,10 +367,15 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 					run_jade += _b("page_jade")
 					if li < loot_n:
 						sealed_page_jade += _b("page_jade")
+	# The run's gear, rolled once from its merit (the owner, 21 December 2026), at the tier of the stage played (the
+	# Ascent: of the highest stage open), before anything else changes the account.
+	var m: Dictionary = merit(acc, run)
+	for k: int in int(AccountNum.f(m["items"])):
+		items.append(AccountRolls.make_item(acc, ctx.rng, AccountNum.f(m["tier"]), AccountNum.f(m["level"])))
 	var loot_stones: float = _n(run, "stones")
 	var h: Dictionary = acc["heroes"][hero]
 	var was_open: Array[bool] = []
-	for i: int in c.stages.size():
+	for i: int in AccountProgress.stage_count(acc) + 1:
 		was_open.append(AccountProgress.stage_unlocked(acc, i))
 	var totals: Dictionary = acc["totals"]
 	if won:
@@ -208,9 +385,11 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 		"elites": elites, "events": _n(run, "events"), "jade": 0.0, "fame": 0.0, "stones": loot_stones, "xp": 0.0,
 		"levelBefore": 0.0, "levelAfter": 0.0, "capped": false, "shards": shards.duplicate(), "pages": pages.duplicate(),
 		"learned": [], "items": items.duplicate(true), "salvaged": [], "salvageStones": 0.0, "perilUnlocked": false,
-		"rankUp": false, "trialsOpened": []}
+		"rankUp": false, "trialsOpened": [], "merit": m}
 	var old_rank: int = AccountProgress.rank_index(acc)
 	var fame: float = JsNum.math_round((s_kills + (_b("win_fame") if won else 0.0) + s_elites * _b("elite_fame")) * _n(tune, "fame"))
+	if stage > int(_b("past_from")):
+		fame = JsNum.math_round(fame * past_factor(stage, "fame_past"))
 	r["fame"] = fame
 	acc["fame"] = AccountNum.f(acc["fame"]) + fame
 	var jade_base: float = _n(sealed, "jade") + sealed_page_jade if not sealed.is_empty() else run_jade
@@ -222,6 +401,8 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	r["levelBefore"] = h["level"]
 	var xp_base: float = s_time * _b("xp_time") + s_kills * _b("xp_kill") + (_b("xp_win") if won else 0.0)
 	var xp: float = JsNum.math_floor(xp_base * (1.0 + _b("xp_peril") * peril) * _n(run, "hero_xp_mul") * _n(tune, "heroXp"))
+	if stage > int(_b("past_from")):
+		xp = JsNum.math_floor(xp * past_factor(stage, "xp_past"))
 	r["xp"] = xp
 	AccountActions.gain_hero_xp(acc, hero, xp)
 	r["levelAfter"] = h["level"]
@@ -229,7 +410,7 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	var perils: Array = acc["peril"]
 	if won and peril >= AccountNum.or0(AccountNum.item(perils, stage)) and peril < _b("peril_max"):
 		while perils.size() <= stage:
-			perils.append(null)
+			perils.append(null if perils.size() < c.stages.size() else 0.0)
 		perils[stage] = peril + 1.0
 		r["perilUnlocked"] = true
 	var stones_before: float = AccountNum.f(acc["stones"])
@@ -261,11 +442,7 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	totals["elites"] = AccountNum.f(totals["elites"]) + elites
 	totals["items"] = AccountNum.f(totals["items"]) + float(items.size())
 	r["rankUp"] = AccountProgress.rank_index(acc) > old_rank
-	var opened: Array = []
-	for i: int in c.stages.size():
-		if not was_open[i] and AccountProgress.stage_unlocked(acc, i):
-			opened.append(i)
-	r["trialsOpened"] = opened
+	r["trialsOpened"] = _opened(acc, was_open)
 	# game.js runTrack: the day's bounty counts.
 	var track: Array = [["kills", kills], ["elites", elites], ["seconds", time], ["items", float(items.size())],
 		["level", _n(run, "level")], ["events", _n(run, "events")], ["awakens", _n(run, "awakens")],
@@ -276,7 +453,15 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 		var ta: Array = t
 		Bounties.track(acc, ctx.day, str(ta[0]), AccountNum.f(ta[1]))
 	# The 'bank' listener: ascent.js pays the climb's purse.
-	if not asc.is_empty():
+	if mode:
+		var mt: Dictionary = AscentMode.trial()
+		var mj: float = _jade_reward(run, tune, _n(mt, "jade"), _n(asc, "jade_find") if asc.has("jade_find") else _n(run, "jade_find"))
+		var mf: float = JsNum.math_round((_n(mt, "kills") + _b("win_fame") + _n(mt, "elites") * _b("elite_fame")) * _n(tune, "fame"))
+		var mx_base: float = _n(mt, "time") * _b("xp_time") + _n(mt, "kills") * _b("xp_kill") + _b("xp_win")
+		var mhxm: float = _n(asc, "hero_xp_mul") if asc.has("hero_xp_mul") else _n(run, "hero_xp_mul")
+		var mx: float = JsNum.math_floor(mx_base * mhxm * _n(tune, "heroXp"))
+		_ascent_bank(acc, r, asc, hero, stage, mj, mf, mx, _i(run, "rank_start", -1), was_open, Vows.chart_on(vows))
+	elif not asc.is_empty():
 		var x0_base: float = s_time * _b("xp_time") + s_kills * _b("xp_kill") + _b("xp_win")
 		var hxm: float = _n(asc, "hero_xp_mul") if asc.has("hero_xp_mul") else _n(run, "hero_xp_mul")
 		var x0: float = JsNum.math_floor(x0_base * (1.0 + _b("xp_peril") * peril) * hxm * _n(tune, "heroXp"))
@@ -299,10 +484,33 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 	return AccountActions._done(acc, r, 2 if not notes.is_empty() else 1)
 
 
+## The stages newly open after the run: those not open before it (was_open) and open now.
+static func _opened(acc: Dictionary, was_open: Array[bool]) -> Array:
+	var opened: Array = []
+	for i: int in AccountProgress.stage_count(acc) + 1:
+		if not (i < was_open.size() and was_open[i]) and AccountProgress.stage_unlocked(acc, i):
+			opened.append(i)
+	return opened
+
+
+## The endless stages' growth of Renown or hero experience past stage past_from + 1 (key: fame_past, xp_past):
+## 1 + share x (stage - past_from); 1 up to the sixth stage.
+static func past_factor(stage: int, key: String) -> float:
+	return 1.0 + _b(key) * float(maxi(0, stage - int(_b("past_from"))))
+
+
+## The stage's share of the run's Jade (jadeReward's stage x jade_stage): the first six stages as the JavaScript game
+## pays them (stage 6: +125%); past them each stage adds jade_past (the owner, 21 December 2026: +50% of stage 1's).
+static func stage_jade(stage: int) -> float:
+	var top: int = int(_b("past_from"))
+	if stage <= top:
+		return float(stage) * _b("jade_stage")
+	return float(top) * _b("jade_stage") + float(stage - top) * _b("jade_past")
+
+
 ## game.js jadeReward, multiplied left to right as there (Sect Elder's +10% is the chart's runJade, in tune).
 static func _jade_reward(run: Dictionary, tune: Dictionary, base: float, jade_find: float) -> float:
-	var stage: float = float(_i(run, "stage"))
-	var jade: float = base * (1.0 + stage * _b("jade_stage") + float(_i(run, "peril")) * _b("jade_peril"))
+	var jade: float = base * (1.0 + stage_jade(_i(run, "stage")) + float(_i(run, "peril")) * _b("jade_peril"))
 	jade = jade * (1.0 + jade_find)
 	jade = jade * (_b("toad") if _t(run, "toad") else 1.0)
 	return JsNum.math_floor(jade * _n(tune, "jade"))
@@ -380,19 +588,17 @@ static func _ascent_bank(acc: Dictionary, r: Dictionary, asc: Dictionary, hero: 
 	r["capped"] = AccountNum.f(h["level"]) >= AccountProgress.level_cap(h)
 	if AccountProgress.rank_index(acc) > rank0:
 		r["rankUp"] = true
-	var opened: Array = []
-	for i: int in c.stages.size():
-		if not was_open[i] and AccountProgress.stage_unlocked(acc, i):
-			opened.append(i)
-	r["trialsOpened"] = opened
+	r["trialsOpened"] = _opened(acc, was_open)
 	var rec: Dictionary = acc["ascent"]
 	var n: float = _n(asc, "cleared")
+	# The Ascent mode: the floors climbed are the ones past the checkpoint; the record is the highest floor cleared.
+	var climbed: float = n - _n(asc, "from") if _t(asc, "mode") else n
 	var best: Array = rec["best"]
 	var heroes: Array = rec["hero"]
 	var old_best: float = AccountNum.or0(AccountNum.item(best, stage))
 	var old_hero: float = AccountNum.or0(AccountNum.item(heroes, hero))
 	rec["climbs"] = AccountNum.f(rec["climbs"]) + 1.0
-	rec["floors"] = AccountNum.f(rec["floors"]) + n
+	rec["floors"] = AccountNum.f(rec["floors"]) + climbed
 	while best.size() <= stage:
 		best.append(null)
 	best[stage] = JsNum.math_max(old_best, n)

@@ -5,11 +5,16 @@ extends RefCounted
 ## sealed and, after an interlude, the hero is offered the summit (a choice of kind "summit": bank the trial, or
 ## ascend). Each floor is a wave (wave seconds) and a guardian: Gate Wardens, echoes of rival duelists or the echo of
 ## a master, in turn. A floor cleared pays a share of the trial's reward into the purse (recorded in pay; the
-## account pays it, account/run_bank.gd) and gives loot; then a rest offers gifts (a choice of kind "gift") or a
+## account pays it, account/run_bank.gd) and gives shards, stones and pages (its gear is merit, counted when the run is
+## banked); then a rest offers gifts (a choice of kind "gift") or a
 ## descent (Fight.ascent_act "descend"). The climb ends when the hero falls (a win that keeps part of the purse),
 ## descends or banks at the summit. Floors raise the world's foe health, damage, speed, numbers, elites and storms.
 ## Gifts are dealt when the rest opens, from the fight's stream; the Spirit of the Peak draws its blessing then.
 ## Numbers and texts: data/fight/ascent.json.
+## The Ascent is now its own mode (start_mode; the owner, 21 December 2026): the climb begins at once in a stage's
+## look, from floor 1 or a checkpoint (from: the floors behind it), with no trial, no master and no Tribulation, and
+## goes straight from the interlude to the floors. A stage's master no longer opens it (RunBank.start gives open
+## false), so gate() never begins a climb in a stage run; its code stays for the climb's own echo masters.
 
 ## "" until the master falls; then interlude, summit, wave, guardian, cleared, rest.
 var phase: String = ""
@@ -22,6 +27,9 @@ var life_perk: bool = false
 ## The trial's master fell and the gate opened (the trial is sealed); the climb began at the summit.
 var began: bool = false
 var on: bool = false
+## The climb is the Ascent mode (start_mode), begun after from floors (a checkpoint; 0: floor 1).
+var mode: bool = false
+var from: int = 0
 ## The trial as the master fell: {kills, elites, jade (the win's included), time}.
 var sealed: Dictionary = {}
 ## The floor reached, the last floor cleared, the phase's clock.
@@ -42,6 +50,11 @@ var life_used: bool = false
 var descended: bool = false
 ## Per floor cleared: [floor, bonus_j, bonus_f] as it was cleared (the purse is paid from it).
 var pay: Array = []
+## Per floor climbed this run, in order: {floor, guardian_down} (a floor is cleared when its guardians are down; the
+## floor the run ended on, if it was begun and not cleared, is last with guardian_down false). Read by the summary.
+var floors_run: Array = []
+## When the current floor began (fight seconds); floor_seconds() is the time on it.
+var floor_at: float = 0.0
 ## The hero's Jade find and hero experience factor at the summit (the trial's reward is fixed there).
 var jade_find: float = 0.0
 var hero_xp_mul: float = 1.0
@@ -60,6 +73,16 @@ func _n(key: String) -> float:
 	return FightData.num(_g, key)
 
 
+## Seconds of a floor's wave before its guardian (the mode's own, longer one; the Ascent after a master: wave).
+func wave_secs() -> float:
+	return mode_wave(_g) if mode else _n("wave")
+
+
+## The Ascent mode's wave from the ascent rules (data/fight/ascent.json mode.wave), for the lobby too.
+static func mode_wave(g: Dictionary) -> float:
+	return FightData.num(g.get("mode", {}) as Dictionary, "wave")
+
+
 func _text(key: String) -> String:
 	return str(_g[key])
 
@@ -70,8 +93,36 @@ func _vow(f: Fight, id: String) -> int:
 
 ## What the bank reads of the climb (the run summary's "ascent", account/run_bank.gd).
 func record() -> Dictionary:
-	return {"cleared": float(cleared), "at": float(n), "descended": descended, "pay": pay.duplicate(true),
+	var r: Dictionary = {"cleared": float(cleared), "at": float(n), "descended": descended, "pay": pay.duplicate(true),
 		"jade_find": jade_find, "hero_xp_mul": hero_xp_mul}
+	if mode:
+		r["mode"] = true
+		r["from"] = float(from)
+	return r
+
+
+## The climb's floors for the run's summary, {floor, guardian_down, seconds}: those cleared, then the floor the run
+## ended on if it was not cleared.
+func floors_summary(f: Fight) -> Array:
+	var out: Array = floors_run.duplicate(true)
+	if on and n > cleared:
+		out.append({"floor": float(n), "guardian_down": false, "seconds": floor_seconds(f)})
+	return out
+
+
+## Seconds on the current floor (0 before the first floor begins).
+func floor_seconds(f: Fight) -> float:
+	return f.time() - floor_at if on else 0.0
+
+
+## The Ascent mode's damage by time (ascent.json mode.time, the owner, 21 December 2026): a run that has lasted r minutes
+## and a floor that has lasted m minutes hurt by (1 + run_k x r) x (1 + floor_a x m + floor_b x m x m). A climb from
+## a checkpoint starts at r = 0, so its floors are milder than the same floors at the end of a long climb.
+func time_hurt(f: Fight) -> float:
+	var tm: Dictionary = (_g.get("mode", {}) as Dictionary).get("time", {})
+	var r: float = f.time() / 60.0
+	var m: float = floor_seconds(f) / 60.0
+	return (1.0 + FightData.num(tm, "run_k") * r) * (1.0 + FightData.num(tm, "floor_a") * m + FightData.num(tm, "floor_b") * m * m)
 
 
 ## How often a gift was taken this climb.
@@ -106,12 +157,49 @@ func gate(f: Fight, fallen: Foe) -> bool:
 	return true
 
 
+## The Ascent mode: the climb begins now, after from floors (a checkpoint the account has reached; AscentMode).
+## The hero gets ascent.json mode's levels for the floors behind it (cards to pick in the interlude); the floors'
+## world factors start at the checkpoint's. Called once before the first step, after Fight.ascent_rules.
+func start_mode(f: Fight, from_floors: int) -> void:
+	mode = true
+	open = true
+	from = maxi(0, from_floors)
+	n = from
+	cleared = from
+	var m: Dictionary = _g.get("mode", {})
+	var tn: Dictionary = tune_at(n)
+	for stat: Variant in tn:
+		f.world.apply([[stat, "*", tn[stat]]], "ascent")
+		_tune[stat] = tn[stat]
+	_begin(f)
+	f.schedule_full()
+	sealed = {}
+	var h: FightHero = f.heroes[0]
+	# Two levels for each floor behind the start; at most by_hand of them wait for the player, the rest are taken at
+	# once, each a card of the hand the game deals drawn from the fight's seeded stream.
+	var levels: int = int(FightData.num(m, "levels") * from)
+	var auto: int = maxi(0, levels - int(FightData.num(m, "by_hand")))
+	# The choices already waiting (start levels, gifts) are set aside while the automatic ones are taken.
+	var waiting: Array[Dictionary] = h.choices.duplicate()
+	h.choices.clear()
+	for i: int in levels:
+		Loot.level_up(f, h)
+		if i < auto:
+			while not h.choices.is_empty() or not h.hand.is_empty():
+				if h.hand.is_empty():
+					f.next_choice(0)
+				if h.hand.is_empty() or not f.pick(0, floori(f.rng.next() * h.hand.size())):
+					h.hand = []
+	waiting.append_array(h.choices)
+	h.choices = waiting
+
+
 func _begin(f: Fight) -> void:
 	phase = "interlude"
 	t = _n("interlude")
 	began = true
 	f.set_master_at(INF)
-	sealed = {"kills": float(f.kills), "elites": float(f.elites), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
+	sealed = {"kills": float(f.kills), "elites": float(f.elites), "rivals": float(f.rivals), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
 		"time": f.time(), "loot_n": float(f.loot.size())}
 	StageEvents.wind_up(f)
 	_clear(f)
@@ -131,15 +219,20 @@ static func _free(f: Fight) -> bool:
 
 ## After the step's own work and the Vows' (the 'tick' listener).
 func tick(f: Fight, _now: float) -> void:
+	if mode:
+		f.hurt_time = time_hurt(f)
 	match phase:
 		"interlude":
 			t -= f.dt
 			if t <= 0.0 and _free(f):
 				_clear(f)
-				_summit(f)
+				if mode:
+					_go(f)
+				else:
+					_summit(f)
 		"wave":
 			t += f.dt
-			if t >= _n("wave"):
+			if t >= wave_secs():
 				_guardian(f)
 		"guardian":
 			if not guards.is_empty():
@@ -187,6 +280,7 @@ func _next_floor(f: Fight) -> void:
 		_tune[stat] = tn[stat]
 	phase = "wave"
 	t = 0.0
+	floor_at = f.time()
 	guards = []
 	echo = null
 	f.ev_slots = PackedFloat64Array([f.time() + _n("event_after")])
@@ -257,7 +351,7 @@ func _guardian(f: Fight) -> void:
 	else:
 		var masters: Array[Dictionary] = f.data.masters
 		@warning_ignore("integer_division")
-		var which: int = (f.stage_index + n / 3) % masters.size()
+		var which: int = (f.look + n / 3) % masters.size()
 		var spec: Dictionary = masters[which]
 		f.make_room(3)
 		var e: Foe = f.spawn("master", false, f.rng.next() * TAU)
@@ -285,7 +379,7 @@ func _guardian(f: Fight) -> void:
 	# A guardian the foe cap could not place comes back on the next step.
 	if (g < 2 and guards.is_empty()) or (g == 2 and echo == null):
 		phase = "wave"
-		t = _n("retry_at")
+		t = FightData.num(_g.get("mode", {}) as Dictionary, "retry_at") if mode else _n("retry_at")
 
 
 func _floor_clear(f: Fight) -> void:
@@ -300,16 +394,14 @@ func _floor_clear(f: Fight) -> void:
 	var h: FightHero = f.heroes[0]
 	h.inv = maxf(h.inv, _n("inv_clear"))
 	f.heal(h, h.stats.get_stat("max") * maxf(_n("rest_heal_least"), rest_heal))
-	@warning_ignore("integer_division")
-	var tier: float = float(Loot.tier(f)) + minf(_n("item_tier_most"), float(n / 2))
-	f.loot.append({"type": "gear", "tier": tier, "luck": h.stats.get_stat("luck"),
-		"min": _n("item_min_high") if n >= int(_n("item_luck_from")) else _n("item_min")})
+	# No gear piece: a floor cleared is merit, counted when the run is banked (RunBank.merit_input).
 	@warning_ignore("integer_division")
 	f.loot.append({"type": "shard", "n": _n("shards") + float(n / int(_n("shards_per"))), "own": true})
 	f.stones += int(_n("stones")) + int(_n("stones_per")) * n
 	if n % int(_n("page_every")) == 0:
 		f.loot.append({"type": "page"})
 	pay.append([float(n), bonus_j, bonus_f])
+	floors_run.append({"floor": float(n), "guardian_down": true, "seconds": f.time() - floor_at})
 	StageEvents.announce(f, _text("cleared_text").replace("{n}", str(n)))
 
 

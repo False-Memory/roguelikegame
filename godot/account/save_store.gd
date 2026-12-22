@@ -111,7 +111,8 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 					notes.append("the version %s save could not be kept as %s: nothing is written this session"
 							% [JsNum.num_text(r.version), old_path])
 			var parsed: JsJson.Parsed = JsJson.parse(text)
-			migrated = parsed.ok and ((parsed.value as Dictionary).has("ranks") or SaveClean.refunds_chart(parsed.value as Dictionary))
+			migrated = parsed.ok and ((parsed.value as Dictionary).has("ranks") or SaveClean.refunds_chart(parsed.value as Dictionary)
+					or SaveClean.moves_gear(parsed.value as Dictionary))
 	if migrated:
 		write(acc, ctx)
 	ctx.stored = stored

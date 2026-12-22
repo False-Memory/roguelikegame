@@ -20,6 +20,13 @@ static func trial(stage: int, peril: int) -> String:
 	return TestAccount.stage_name(stage) + (" · Tribulation %d" % peril if peril > 0 else "")
 
 
+## The fight's trial, or "The Ascent · <look>" in the Ascent mode.
+static func trial_of(f: Fight) -> String:
+	if f.asc != null and f.asc.mode:
+		return "The Ascent · " + TestAccount.stage_name(f.look)
+	return trial(f.stage_index, f.peril)
+
+
 ## hudPct: a share as a whole percentage.
 static func pct(v: float) -> String:
 	return "%d%%" % int(JsNum.math_round(v * 100.0))
@@ -54,9 +61,12 @@ static func clock(f: Fight) -> Dictionary:
 	var a: FightAscent = f.asc
 	var now: float = f.time()
 	if a != null and a.phase != "":
+		if not a.on and a.mode:
+			# The Ascent mode's opening breath: the first floor is about to begin.
+			return {"timer": FightHud.clock_text(now), "wave": "FLOOR %d · ASCENT" % (a.n + 1), "progress": 0.0, "final": false}
 		if not a.on:
 			return {"timer": FightHud.clock_text(now), "wave": "MASTER DEFEATED", "progress": 1.0, "final": false}
-		var wave: float = FightData.num(f.data.ascent, "wave")
+		var wave: float = a.wave_secs()
 		match a.phase:
 			"wave":
 				return {"timer": FightHud.clock_text(maxf(0.0, wave - a.t)), "wave": "FLOOR %d · ASCENT" % a.n,
@@ -235,25 +245,28 @@ static func recipes(f: Fight) -> Array:
 	return out
 
 
-## hud.js hudLoot: what the run has found so far.
+## hud.js hudLoot: what the run has found so far. Gear is rolled from the run's merit when it ends (the owner, 21
+## December 2026): the merit seals picked up are counted here.
 static func loot_so_far(f: Fight, jade: float) -> String:
 	var shards: int = 0
 	var pages: int = 0
-	var items: int = 0
+	var seals: int = 0
 	for e: Dictionary in f.loot:
 		match str(e.get("type", "")):
 			"shard":
 				shards += int(FightData.num(e, "n"))
 			"page":
 				pages += 1
-			"gear":
-				items += 1
+			"merit":
+				seals += int(FightData.num(e, "n"))
 	var out: PackedStringArray = PackedStringArray(["◆ %d Jade" % int(jade), "◈ %d Spirit Stones" % f.stones])
 	if shards > 0:
 		out.append("%d hero shard%s" % [shards, "s" if shards > 1 else ""])
 	if pages > 0:
 		out.append("%d manual page%s" % [pages, "s" if pages > 1 else ""])
-	out.append("%d equipment" % items)
+	if seals > 0:
+		out.append("%d merit seal%s" % [seals, "s" if seals > 1 else ""])
+	out.append("gear at the end")
 	return GameFont.shown(" · ".join(out))
 
 
@@ -311,8 +324,10 @@ static func ascent_pause(f: Fight, purse: Dictionary) -> Array:
 	if f.asc == null or not f.asc.on:
 		return []
 	var k: Dictionary = purse.get("kept", {})
-	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("Ending the run here counts as a fall: you keep the trial and ◆ %s · ✦ %s · %s experience of the purse. Descend at a rest to keep all of it." % [
-			asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null))),
+	var head: String = "Ending the climb here counts as a fall: you keep what you found and" if f.asc.mode \
+			else "Ending the run here counts as a fall: you keep the trial and"
+	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("%s ◆ %s · ✦ %s · %s experience of the purse. Descend at a rest to keep all of it." % [
+			head, asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null))),
 			asc_num(AccountNum.or0(k.get("xp", null)))])]
 
 
@@ -502,6 +517,11 @@ static func result_gains(r: Dictionary, acc: Dictionary) -> Array:
 		var d: Dictionary = it
 		if not lost_ids.has(AccountNum.or0(d.get("id", null))):
 			kept.append(LobbyText.item_line(d))
+	var m: Dictionary = AccountNum.meta_obj(r.get("merit", null))
+	if not m.is_empty():
+		kept.insert(0, "Merit %s · level %s%s" % [LobbyText.num(JsNum.math_floor(AccountNum.or0(m.get("points", null)))),
+				LobbyText.num(AccountNum.or0(m.get("level", null))), " · tier %s" % LobbyText.num(AccountNum.or0(m.get("tier", null)))
+				if AccountNum.or0(m.get("items", null)) > 0.0 else " · too little for gear"])
 	if not kept.is_empty():
 		out.append(["Equipment found", "\n".join(kept)])
 	if not lost.is_empty():

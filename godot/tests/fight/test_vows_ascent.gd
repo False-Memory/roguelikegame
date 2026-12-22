@@ -8,7 +8,10 @@ const STURDY: Array = [["max", "=", 1000000000.0]]
 
 
 func _fight(seed32: int = 11, stage_i: int = 0) -> Fight:
-	return Fight.new(seed32, stage_i, 0, STURDY)
+	var f: Fight = Fight.new(seed32, stage_i, 0, STURDY)
+	# The JavaScript game's 3:00 pace (data/fight/rules.json pace is the 5-minute stage).
+	f.use_js_pace()
+	return f
 
 
 # Steps secs seconds, circling; level-ups and chests are taken (first card) as they come. Stops early when an
@@ -210,7 +213,7 @@ func _peak_acc(on: Dictionary) -> Dictionary:
 	h["level"] = 27.0
 	h["stars"] = 3.0
 	acc["bag"] = [{"id": 1.0, "slot": "robe", "rarity": 3.0, "tier": 2.0, "plus": 0.0, "spent": 0.0,
-		"affixes": [["crit", 1.0]], "unique": "turtle", "name": "Robe", "fresh": false, "locked": false}]
+		"affixes": [], "subs": [["crit", 8.0]], "unique": "turtle", "name": "Robe", "fresh": false, "locked": false}]
 	acc["equip"] = {"robe": 1.0}
 	acc["tree"] = ["blade_t2_1", "rank_ward", "rank_sig", "rank_bell"]
 	(acc["vows"] as Dictionary)["on"] = on
@@ -425,7 +428,7 @@ func test_j_a_floor_its_guardians_and_a_rest() -> void:
 	eq(f.asc.phase, "cleared", "floor 1 cleared")
 	eq(f.asc.cleared, 1, "cleared 1")
 	eq(f.asc.pay, [[1.0, 0.0, 0.0]], "the purse's record")
-	ok(f.loot.size() >= loot0 + 2, "an item and shards")
+	ok(f.loot.size() >= loot0 + 1, "shards (gear comes from the run's merit at the end)")
 	ok(_run(f, 2.0), "the rest opens")
 	var h: FightHero = f.heroes[0]
 	f.next_choice(0)

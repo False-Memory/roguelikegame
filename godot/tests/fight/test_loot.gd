@@ -64,7 +64,7 @@ func test_qi_orb_and_the_rolls_in_order() -> void:
 	c.next()
 	var want: PackedStringArray = PackedStringArray(["qi"])
 	var draws: int = 2
-	var base: Array = [["gear", 0.001], ["shard", 0.002], ["page", 0.0003], ["jade", 0.01], ["stone", 0.014],
+	var base: Array = [["merit", 0.001], ["shard", 0.002], ["page", 0.0003], ["jade", 0.01], ["stone", 0.014],
 		["bun", 0.002], ["vortex", 0.001], ["talisman", 0.0012]]
 	for v: Variant in base:
 		var row: Array = v
@@ -93,7 +93,7 @@ func test_qi_orb_and_the_rolls_in_order() -> void:
 	var t: Foe = f.spawn("thief", false, NAN, false, 100.0, 0.0)
 	var n: int = f.drops.size()
 	f.strike(t, t.hp)
-	eq(f.drops[n].type, "gear", "a thief has no qi; its gear comes first")
+	eq(f.drops[n].type, "merit", "a thief has no qi; its merit seal comes first")
 	eq(_count(f, "jade"), 4 + want.count("jade"), "four pouches")
 	var far: float = 0.0
 	for i: int in range(n, f.drops.size()):
@@ -139,9 +139,8 @@ func test_elite_chest_and_choice() -> void:
 	var n: float = 1.0 + floorf(c.next() * 2.0 + 1.0 / 4.0)
 	var own: bool = c.next() < 0.6
 	var page: bool = c.next() < 0.35
-	eq(f.loot.size(), 3 if page else 2, "a gear piece, shards and maybe a page")
-	eq(str(f.loot[0]), str({"type": "gear", "tier": 2.0, "luck": 0.0, "min": 1.0}), "gear of the run's tier, rarity 1 up")
-	eq(str(f.loot[1]), str({"type": "shard", "n": n, "own": own}), "1 or 2 shards")
+	eq(f.loot.size(), 2 if page else 1, "shards and maybe a page (no gear: the run's gear comes from its merit)")
+	eq(str(f.loot[0]), str({"type": "shard", "n": n, "own": own}), "1 or 2 shards")
 	eq(h.choices.size(), 1, "a choice waits")
 	eq(str(h.choices[0]), str({"kind": "chest", "title": "Treasure chest", "kicker": "A FREE ART FROM THE ELITE’S HOARD"}), "the chest's")
 	var dealt: Dictionary = f.next_choice(0)
@@ -156,9 +155,9 @@ func test_elite_chest_and_choice() -> void:
 	for i: int in 20000:
 		f.loot.clear()
 		Loot.chest_loot(f, h)
-		if f.loot.size() == 3:
+		if f.loot.size() == 2:
 			pages += 1
-		var s: Dictionary = f.loot[1]
+		var s: Dictionary = f.loot[0]
 		var sn: float = s["n"]
 		if sn == 2.0:
 			twos += 1
@@ -384,8 +383,8 @@ func test_master_loot_and_field_sweep() -> void:
 	_put(f, "stone", 900.0, 0.0)
 	_put(f, "qi", 900.0, 0.0, 50.0)
 	_put(f, "bun", 900.0, 0.0)
-	var gear: Drop = _put(f, "gear", 900.0, 0.0)
-	gear.item = {"type": "gear", "tier": 6.0, "luck": 0.0, "min": 0.0}
+	var seal: Drop = _put(f, "merit", 900.0, 0.0)
+	seal.item = {"type": "merit", "n": 1.0}
 	_put(f, "chest", 900.0, 0.0)
 	f.master = f.spawn("master", false, 0.0)
 	f.strike(f.master, f.master.hp)
@@ -401,12 +400,9 @@ func test_master_loot_and_field_sweep() -> void:
 	ok(f.drops.is_empty(), "the field is cleared")
 	eq(f.heroes[0].xp, 0.0, "loose qi is not gathered")
 	var want: Array = []
-	for i: int in 3:
-		want.append({"type": "gear", "tier": 7.0, "luck": 0.0, "min": 2.0})
 	want.append({"type": "shard", "n": 8.0, "own": true})
 	want.append({"type": "page"})
-	want.append({"type": "gear", "tier": 6.0, "luck": 0.0, "min": 0.0})
-	want.append({"type": "gear", "tier": 6.0, "luck": 0.0, "min": 1.0})
+	want.append({"type": "merit", "n": 1.0})
 	var n: float = 1.0 + floorf(c.next() * 2.0 + 3.0 / 4.0)
 	want.append({"type": "shard", "n": n, "own": c.next() < 0.6})
 	if c.next() < 0.35:
@@ -415,12 +411,9 @@ func test_master_loot_and_field_sweep() -> void:
 	ok(f.heroes[0].choices.is_empty(), "a swept chest gives no art")
 	var g: Fight = _empty(33, 0, 6)
 	Loot.boss_loot(g)
-	eq(_loot_count(g, "gear"), 3, "three pieces from Tribulation 3")
-	var first: Dictionary = g.loot[0]
-	eq(first["min"], 3.0, "rarity 3 up from Tribulation 6")
+	eq(_loot_count(g, "gear") + _loot_count(g, "merit"), 0, "no gear from the master (its merit is counted at the bank)")
 	var k: Fight = _empty(33, 0, 2)
 	Loot.boss_loot(k)
-	eq(_loot_count(k, "gear"), 2, "two below Tribulation 3")
 	eq(k.stones, 30, "20 + 5 per Tribulation")
 
 
@@ -450,7 +443,7 @@ func test_drop_odds() -> void:
 	var f: Fight = _empty(34)
 	var n: int = 100000
 	var g: Dictionary = _roll_many(f, "guard", n)
-	var base: Dictionary = {"gear": 0.001, "shard": 0.002, "page": 0.0003, "jade": 0.01, "stone": 0.014, "bun": 0.002,
+	var base: Dictionary = {"merit": 0.001, "shard": 0.002, "page": 0.0003, "jade": 0.01, "stone": 0.014, "bun": 0.002,
 		"vortex": 0.001, "talisman": 0.0012}
 	for t: String in base:
 		var p: float = base[t]
@@ -463,18 +456,18 @@ func test_drop_odds() -> void:
 	_near(el, "jade", 20000, 0.6, "elite")
 	_near(el, "stone", 20000, 0.5, "elite")
 	_near(el, "shard", 20000, 0.15, "elite")
-	_near(el, "gear", 20000, 0.04, "elite")
+	_near(el, "merit", 20000, 0.04, "elite")
 	var rv: Dictionary = _roll_many(f, "rival", 5000)
 	eq(rv.get("jade", 0), 10000, "rival: two pouches every time")
-	_near(rv, "gear", 5000, 0.3, "rival")
-	# Luck 1 doubles the odds; a loot tune of 0.5 halves gear, chests, shards and pages but not Jade.
+	_near(rv, "merit", 5000, 0.3, "rival")
+	# Luck 1 doubles the odds; a loot tune of 0.5 halves merit seals, chests, shards and pages but not Jade.
 	var l: Fight = _empty(34, 0, 1, [["luck", "=", 1.0]], [["loot", "*", 0.5]])
 	var le: Dictionary = _roll_many(l, "elite", 20000)
 	_near(le, "chest", 20000, 0.5, "loot 0.5")
 	eq(le.get("jade", 0), 20000, "jade 0.6 x 2 is certain")
 	eq(le.get("stone", 0), 20000, "stone 0.5 x 2 is certain")
 	_near(le, "shard", 20000, 0.15, "luck 1, loot 0.5")
-	_near(le, "gear", 20000, 0.04, "luck 1, loot 0.5")
+	_near(le, "merit", 20000, 0.04, "luck 1, loot 0.5")
 	# The Blood Moon triples the odds (the events slice will set it).
 	var m: Fight = _empty(34)
 	m.moon = true
@@ -490,6 +483,7 @@ func test_drop_odds() -> void:
 
 func _play(seed32: int, secs: float) -> Dictionary:
 	var f: Fight = Fight.new(seed32, 0, 0, [["max", "=", 1000000000.0]])
+	f.use_js_pace()
 	var h: FightHero = f.heroes[0]
 	var most: int = 0
 	var levels: int = 0

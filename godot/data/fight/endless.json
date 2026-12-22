@@ -1,0 +1,6 @@
+{
+ "about": "The endless stages (FightData.stage_rules, the owner, 21 December 2026). Stage n (1, 2, 3, ...) has the look, terrain, foe roster, storm, master and pace of the original stage ((n - 1) mod 6) + 1 (stages.json, by position). Stages 1 to 6 are stages.json's rows exactly. From stage 7 on each stage is a little harder than the stage before it at Tribulation 1 (the owner, 21 December 2026): foe health and damage are the previous stage's times Tribulation's own step (rules.json peril_hp 1.4, peril_dmg 1.22) times over, so health(n) = stage 6's x (1.4 x over)^(n - 6) and damage(n) = stage 6's x (1.22 x over)^(n - 6), computed a stage at a time; the Armor depth goes on from stage 6's by armor a stage (Tribulation 1 adds 0.1). The master's health and damage follow foe health and damage, as on every stage. names: stage n past the sixth is named by name with {look} its look's name and {cycle} the round in Roman numerals (II from stage 7, III from stage 13, ...).",
+ "past": {"over": 1.05, "armor": 0.25},
+ "name": "{look} {cycle}",
+ "info": "{look}'s waves · ×{hp} health, ×{dmg} damage · +{jade}% Jade"
+}
