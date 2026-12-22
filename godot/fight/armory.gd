@@ -124,29 +124,28 @@ func banish(id: String) -> void:
 
 
 ## How many upgrades this hero can still take (Loot.goal_for, the endless modes' last upgrades): the levels the arts
-## held are short of their last, plus picks[kind] for every open slot (data/fight/loot.json level_curve left_picks);
-## 0 when no card but a boon can be dealt any more. Unions are not counted.
+## held and still offerable (not banished, not locked) are short of their last, plus picks[kind] for every open slot of
+## a kind that still has a new art to offer (data/fight/loot.json level_curve left_picks), plus 1 when a union can be
+## forged; 0 when no card but a boon can be dealt any more.
 func upgrades_left(picks: Dictionary) -> int:
-	var any: bool = false
-	for id: String in data.art_order:
-		if offerable(id):
-			any = true
-			break
-	if not any:
-		for u: Dictionary in data.unions:
-			if forgeable(u) and unlocked(u) and not banned.has(str(u["id"])):
-				any = true
-				break
-	if not any:
-		return 0
 	var n: int = 0
-	for kind: String in ["weapon", "passive", "inscription"]:
-		n += maxi(0, slot_cap(kind) - slots_used(kind)) * int(FightData.num(picks, kind))
-	for bag: Dictionary in [weapons, passives, inscriptions]:
-		for id: Variant in bag:
-			var lv: int = bag[id]
-			var def: Dictionary = data.arts[str(id)]
+	var fresh: Dictionary = {}
+	for id: String in data.art_order:
+		if not offerable(id):
+			continue
+		var def: Dictionary = data.arts[id]
+		var lv: int = level(id)
+		if lv > 0:
 			n += maxi(0, _int(def, "max") - lv)
+		else:
+			fresh[str(def["kind"])] = true
+	for kind: String in ["weapon", "passive", "inscription"]:
+		if fresh.has(kind):
+			n += maxi(0, slot_cap(kind) - slots_used(kind)) * int(FightData.num(picks, kind))
+	for u: Dictionary in data.unions:
+		if forgeable(u) and unlocked(u) and not banned.has(str(u["id"])) and not _ward_barred(str(u["id"])):
+			n += 1
+			break
 	return n
 
 

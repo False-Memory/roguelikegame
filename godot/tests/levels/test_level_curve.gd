@@ -167,6 +167,18 @@ func test_the_last_upgrades_in_the_endless_modes() -> void:
 		var lv: int = h.armory.weapons[id]
 		want += int(FightData.num(def, "max")) - lv
 	eq(float(h.armory.upgrades_left(picks)), float(want), "a fresh hero's upgrades left")
+	# A banished art is not counted: a held weapon banished takes its missing levels off.
+	var b: Fight = Fight.new(5, 6, 0, slots)
+	var bh: FightHero = b.heroes[0]
+	var wid: String = str(bh.armory.weapons.keys()[0])
+	var wdef: Dictionary = b.data.arts[wid]
+	var wlv: int = bh.armory.weapons[wid]
+	var before: int = bh.armory.upgrades_left(picks)
+	bh.armory.banish(wid)
+	eq(float(bh.armory.upgrades_left(picks)), float(before - (int(FightData.num(wdef, "max")) - wlv)), "a banished weapon's levels are not counted")
+	# Unions count as one upgrade while one can be forged; the walk below takes none, so they are banished.
+	for u: Dictionary in f.data.unions:
+		h.armory.banned[str(u["id"])] = true
 	var seen: Dictionary = {}
 	var guard: int = 0
 	while guard < 200:
@@ -187,7 +199,7 @@ func test_the_last_upgrades_in_the_endless_modes() -> void:
 			h.hand = []
 		if left == 0:
 			break
-		# Take an upgrade (never a union: unions are not counted) and a level, as a level-up would.
+		# Take an upgrade (never a union: they are banished) and a level, as a level-up would.
 		Loot.level_up(f, h)
 		h.choices.clear()
 		var hand: Array[Dictionary] = h.armory.choices(f.rng, 3)
@@ -198,10 +210,7 @@ func test_the_last_upgrades_in_the_endless_modes() -> void:
 				ok(f.pick(0, i), "an upgrade taken")
 				took = true
 				break
-		if not took:
-			h.armory.banned.clear()
-			for u: Dictionary in f.data.unions:
-				h.armory.banned[str(u["id"])] = true
+		eq(took or left == 0, true, "%d left: an upgrade was offered" % left)
 		eq(float(h.armory.upgrades_left(picks)) <= float(left), true, "upgrades left never grow without a union")
 	for k: int in range(0, last + 1):
 		ok(seen.has(k), "%d upgrades left was reached" % k)

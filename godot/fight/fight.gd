@@ -481,9 +481,12 @@ func pick(hero_i: int, i: int) -> bool:
 		return asc != null and asc.act(self, str(card["act"]))
 	if str(card["kind"]) == "gift":
 		_emit("picked", null, h, 0.0, str(card["id"]))
-		return asc != null and asc.pick_gift(self, h, card)
+		var gifted: bool = asc != null and asc.pick_gift(self, h, card)
+		Loot.refresh_goal(self, h)
+		return gifted
 	if str(card["kind"]) == "blessing":
 		var blessed: bool = StageEvents.bless(self, h, str(card["boon"]))
+		Loot.refresh_goal(self, h)
 		_emit("picked", null, h, 0.0, str(card["id"]))
 		return blessed
 	var ok: bool = h.armory.take(card)
