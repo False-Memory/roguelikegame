@@ -12,6 +12,7 @@ const RADIUS: Array[float] = [72.0, 72.0, 94.0, 78.0, 70.0, 80.0]
 func _fight(stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [["max", "=", 1000000000.0]], world_mods: Array = [],
 		hero_i: int = 0) -> Fight:
 	var f: Fight = Fight.new(7, stage_i, peril_n, hero_mods, world_mods, hero_i)
+	f.use_js_pace()
 	for e: Foe in f.foes:
 		f.vanish(e)
 	f.foes.clear()

@@ -89,12 +89,8 @@ static func court(l: Lobby, col: Container, tags_col: Container = null) -> void:
 		var p: float = Vows.sum(on)
 		l.button(r, "誓 Vows · %d pts · %s" % [roundi(p), pct(AccountNum.f(Vows.bonus(p, true)[0]))],
 				open_vows.bind(l), false)
-	var best: float = _asc_best(acc, l.stage)
-	if Ranks.ascent_open(acc, l.stage):
-		l.button(r, "登 Ascent · " + ("best floor %d" % roundi(best) if best > 0.0 else "no climb yet"),
-				open_ascent.bind(l), false)
-	else:
-		l.button(r, "登 Ascent: reach " + rank_name(Ranks.ascent_rank(l.stage) + 1), open_ascent.bind(l), false)
+	# The Ascent is its own mode (LobbyAscent): its chip opens the climb's dialog.
+	l.button(r, LobbyAscent.chip_text(acc), LobbyAscent.open.bind(l), false)
 	for c: Node in r.get_children():
 		(c as Button).theme_type_variation = "ChipButton"
 	# w8.css vow-chip: lit in the vow colour while points are sworn, dimmed while Vows are locked.
@@ -134,12 +130,6 @@ static func court(l: Lobby, col: Container, tags_col: Container = null) -> void:
 				l.label(tags, "Vows sleep until this master has fallen once", 12, Lobby.DIM)
 
 
-static func _asc_best(acc: Dictionary, stage: int) -> float:
-	var rec: Dictionary = acc.get("ascent", {})
-	return AccountNum.or0(AccountNum.item(rec.get("best", []) as Array, stage))
-
-
-## vowDialog.
 static func open_vows(l: Lobby) -> void:
 	var acc: Dictionary = l.account
 	var cap: float = Vows.perk(acc, "vowCap")
@@ -154,6 +144,7 @@ static func open_vows(l: Lobby) -> void:
 		var of: String = ("%s · no limit" % points_text(p)) if Vows.no_limit(acc) else "%d of %d points" % [roundi(p), roundi(cap)]
 		head = "%s · %s\nIf the master does not fall: only the loot bonus (%s)." % [of,
 				bonus_text(p, true), pct(AccountNum.f(Vows.bonus(p, false)[3]))]
+		head += "\nVows are sworn for the stages; the Ascent climbs without them."
 		if Vows.sleeps(acc, l.stage):
 			head += "\nVows sleep in %s until its master has fallen once." % TestAccount.stage_name(l.stage)
 	else:
@@ -245,26 +236,3 @@ static func step_vow(l: Lobby, id: String, delta: float) -> void:
 static func clear_vows(l: Lobby) -> void:
 	l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return Vows.vow_clear(a, c))
 	open_vows(l)
-
-
-## One line per trial: open, or the rank that opens its Ascent (a trial must be open itself to be climbed).
-static func ascent_maps(acc: Dictionary) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	for s: int in TestAccount.stages().size():
-		out.append("%s  %s" % [TestAccount.stage_name(s), "open" if Ranks.ascent_open(acc, s)
-				else "opens at " + rank_line(Ranks.ascent_rank(s))])
-	return out
-
-
-## hallActs.ascInfo.
-static func open_ascent(l: Lobby) -> void:
-	var acc: Dictionary = l.account
-	var open: bool = Ranks.ascent_open(acc, l.stage)
-	var best: float = _asc_best(acc, l.stage)
-	var text: String = ("When a trial’s master falls you may bank the trial, or ascend." if open
-			else "Reach %s to open it in %s." % [ascent_rank(l.stage), TestAccount.stage_name(l.stage)])
-	text += "\n\nEach floor is a 50 s wave and a guardian: Gate Wardens, a Duel of Echoes, or the echo of a master. Foes grow stronger every floor."
-	text += "\n\nEvery floor cleared adds a share of the trial’s reward to a purse. Descend at a rest and keep it all; fall, and you keep the trial and half the purse. Items, shards and stones found are always kept."
-	text += "\n\nBest for %s: %s" % [TestAccount.stage_name(l.stage), ("floor %d" % roundi(best)) if best > 0.0 else "none yet"]
-	text += "\n\nThe Ascent opens one trial at a time:\n" + "\n".join(ascent_maps(acc))
-	l.open_dialog("Endless mode", "The Ascent", text, [["Close", null, "primary"]])

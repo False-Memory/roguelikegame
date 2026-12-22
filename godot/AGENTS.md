@@ -155,6 +155,17 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   `assets/`. A figure whose model has not come is drawn plain (capsule, cylinder) and must keep working that way.
 - The repository keeps LF line endings (`.gitattributes`: no conversion). Python's text mode on Windows writes CRLF:
   write files in binary mode or with `newline="\n"`.
+- Endless stages (`data/fight/endless.json`): stage index i plays the look `FightData.look_of(i)` (i mod 6) and
+  `FightData.stage_rules(i)`; stages 0 to 5 are stages.json's own objects, so their fights are unchanged (proved by
+  `tests/endless/test_stage_parity.gd`, digests taken before the change). Code that draws, plays music or picks a
+  look's master uses `fight.look`, never `stage_index`. The per-stage list `peril` grows past 6 only by clearing
+  (`SaveClean`, `AccountProgress.stage_unlocked`); per-look lists (`ascent.best`, Vows bests, rank gifts) stay six
+  long. The Ascent is its own mode (`AscentMode`, `Fight.ascent_mode(from)`): floors only, checkpoints every
+  `ascent.checkpoint_every` floors from `ascent.best[look]`, each look opened by its Renown rank.
+- A stage lasts 5 minutes (`data/fight/rules.json` `pace`): the master at `Fight.run_length()`, the director's
+  schedule, the event timeline and Burning Incense stretched by `Fight.pace_stretch()`, foe health growing until then
+  and fixed at spawn, hits growing at the moment they land (`Fight.hurt_time`). A test that compares a fight with the
+  JavaScript game (3:00, digests, timings ported from it) calls `f.use_js_pace()` right after `Fight.new`.
 
 ## Godot 4.8 facts found the hard way
 - Godot exits with code 0 after a script error, parse error or failed load. Only the output tells. The runner scans it.

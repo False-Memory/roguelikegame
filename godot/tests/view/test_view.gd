@@ -202,7 +202,8 @@ func test_menu_keys_start_a_fight() -> void:
 	eq(m.state, GameMain.State.MENU, "starts in the menu")
 	ok(m.menu.visible, "menu shown")
 	eq(m.menu.hero_buttons.size(), 7, "seven heroes on the menu")
-	eq(m.menu.stage_buttons.size(), 6, "six stages on the menu")
+	eq(m.menu.stage_open.size(), AccountProgress.stage_count(m.account), "the stages named on the menu: every cleared one and the next")
+	eq(m.menu.stage_buttons.size(), 1, "shown one at a time between two arrows")
 	ok(m.menu.peril_view != null and m.menu.peril_prev != null and m.menu.peril_next != null,
 			"the Tribulation selector on the menu")
 	_key(m, KEY_RIGHT)
@@ -426,58 +427,28 @@ func _missing_in(dir: String) -> String:
 ## A master that fell with the Ascent open: the summit's cards, a climb on the HUD, and the climb banked as a win when
 ## the run is left or the program closed.
 func test_a_climb_from_the_game() -> void:
+	# The Ascent is its own mode (the owner, 21 December 2026): begun from the lobby on a look, floors only.
 	var acc: Dictionary = SaveClean.new().fresh()
 	AccountArsenal.keep(acc, false)
 	acc["fame"] = 2000000.0
-	(acc["peril"] as Array)[0] = 1.0
-	(acc["vows"] as Dictionary)["on"] = {"iron": 1.0}
 	var m: GameMain = _main(acc)
 	m.extra_mods = [["max", "=", 1000000000.0]]
-	m.start_fight(0, 0, 0, 71)
-	ok(m.fight.vows != null and m.hud.chips_label.text.begins_with("誓 "), "the vows sworn are in the fight and on the HUD")
-	while m.state == GameMain.State.CHOOSING:
-		m.choose(0)
-	_key(m, KEY_ESCAPE)
-	var vp: String = FightHud.panel_text(m.hud.pause_panel)
-	ok(vp.contains("Vows · ") and vp.contains("If the master falls: Jade +"), "the pause lists the vows sworn and their bonus: " + vp)
-	_key(m, KEY_ESCAPE)
-	m.fight.set_master_at(1.0)
-	var guard: int = 0
-	while m.fight.master == null and guard < 600:
-		m.frame(FRAME_US)
-		if m.state == GameMain.State.CHOOSING:
-			m.choose(0)
-		guard += 1
-	m.fight.strike(m.fight.master, m.fight.master.hp, "test")
-	guard = 0
-	while (m.state != GameMain.State.CHOOSING or m.choice.get("kind", "") != "summit") and guard < 600:
-		m.frame(FRAME_US)
-		if m.state == GameMain.State.CHOOSING and m.choice.get("kind", "") != "summit":
-			m.choose(0)
-		guard += 1
-	eq(m.choice.get("kind", ""), "summit", "the summit is offered")
+	m.start_fight(0, 0, 0, 71, 0)
+	ok(m.fight.asc != null and m.fight.asc.mode, "the climb began")
+	ok(m.fight.master == null and m.fight.peril == 0, "no trial master, no Tribulation")
 	m.hud.update(m.fight, 0.0)
-	var gate: Dictionary = RunBank.sealed_now(m.account, _ctx(), RunBank.summary(m.fight, 0, m.run_start))
-	eq(m.hud.jade_label.text, "◆ %d" % int(AccountNum.f(gate["trial_jade"])), "with the master down the HUD's Jade is the trial's as the bank pays it (the win's +40 in)")
-	eq(m.hud.card_names[0].text, "Bank the trial", "card 1 banks")
-	eq(m.hud.card_names[1].text, "Ascend", "card 2 climbs")
-	ok(m.hud.reroll_button.disabled, "no reroll")
-	_key(m, KEY_2)
-	ok(m.fight.asc.on, "the climb began")
-	for i: int in 60:
+	eq(m.hud.wave_label.text, "FLOOR 1 · ASCENT", "the HUD names the first floor during the opening breath")
+	for i: int in 300:
 		if m.state == GameMain.State.CHOOSING:
 			m.choose(0)
 		m.frame(FRAME_US)
 	eq(m.state, GameMain.State.RUNNING, "the climb runs")
+	ok(m.fight.asc.on and m.fight.asc.n == 1, "on its first floor")
 	eq(m.hud.wave_label.text, "FLOOR 1 · ASCENT", "the HUD's clock shows the floor")
-	var wave: float = FightData.num(m.fight.data.ascent, "wave")
+	var wave: float = m.fight.asc.wave_secs()
+	eq(wave, 60.0, "the mode's floor lasts a minute")
 	eq(m.hud.time_label.text, FightHud.clock_text(wave - m.fight.asc.t), "and the floor's time left")
 	ok(m.hud.chips_label.text.contains("◆ 0 · ★ 0"), "the purse chip, empty before a floor is cleared: " + m.hud.chips_label.text)
-	var shown: String = m.hud.jade_label.text
-	m.fight.jade += 500.0
-	m.frame(FRAME_US)
-	eq(m.hud.jade_label.text, shown, "Jade picked up on the climb does not raise the trial's Jade")
-	m.fight.jade -= 500.0
 	# A floor cleared (as the fight records it): the chip counts the purse as the bank would pay it.
 	m.fight.asc.pay.append([1.0, 0.0, 0.0])
 	m.frame(FRAME_US)
@@ -490,27 +461,21 @@ func test_a_climb_from_the_game() -> void:
 	m.frame(FRAME_US)
 	_key(m, KEY_ESCAPE)
 	var ap: String = FightHud.panel_text(m.hud.pause_panel)
-	ok(ap.contains("Ascent · floor 1") and ap.contains("Ending the run here counts as a fall"), "the pause warns of a fall")
+	ok(ap.contains("The Ascent · ") and ap.contains("Ending the climb here counts as a fall"), "the pause names the Ascent and warns of a fall: " + ap)
 	_key(m, KEY_ESCAPE)
 	ok(m.climbing(), "a climb is live")
 	eq(m.fight.result, "", "the run is still going")
-	var items_before: int = (m.account["bag"] as Array).size()
 	m._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	ok(not m.run_open, "closing the program banks the climb")
-	eq(m.banked["won"], true, "as a win")
-	var kept_j: float = AccountNum.f(((m.banked["ascent"] as Dictionary)["kept"] as Dictionary)["jade"])
-	eq("◆ %d" % int(AccountNum.f(m.banked["jade"]) - kept_j), shown, "the HUD showed the trial Jade the bank paid")
-	eq(m.fight.result, "won", "the run ended as a win")
-	ok((m.banked["items"] as Array).size() >= 2, "the master's loot is banked: at least its 2 gear pieces (got %d)" % (m.banked["items"] as Array).size())
-	ok((m.account["bag"] as Array).size() > items_before, "and they reach the account")
+	eq(m.banked["won"], false, "as a fall: the mode has no win")
+	ok(m.banked.get("ascent", null) is Dictionary, "the bank paid the climb's purse")
 	var rec: Dictionary = m.account["ascent"]
 	eq(AccountNum.f(rec["climbs"]), 1.0, "one climb on the account")
+	eq(AccountNum.f(m.account["wins"]), 0.0, "no stage win")
 	m.hud.show_result(m.fight, m.banked, m.account)
 	var rt: String = FightHud.panel_text(m.hud.result_panel)
 	ok(rt.contains("Fell on floor 1 · 0 cleared"), "the results show the climb: " + rt)
 	ok(rt.contains("Purse kept (fall): ◆ 0 · ★ 0 · 0 XP"), "and the purse kept")
-	ok(rt.contains("Vows kept: ") and rt.contains("Bonus applied: Jade +"), "and the vows kept with their bonus")
-	ok(rt.contains("New record for " + TestAccount.stage_name(0)), "and the vows' record for the trial")
 	_done(m)
 
 
