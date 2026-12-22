@@ -387,6 +387,19 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 					run_jade += _b("page_jade")
 					if li < loot_n:
 						sealed_page_jade += _b("page_jade")
+	# Shards drop at a fifth now, and Bone-Tempering Pills where they dropped: one for each shard the old rules gave,
+	# times the hero's pills found and the run's tune (the owner, 22 December 2026; account_ref.cjs portLevels).
+	# What a fifth leaves over is kept on the hero's record (AccountActions.shard_give), so nothing is lost to rounding.
+	var shard_n: float = 0.0
+	for i: int in shards.size():
+		var got: float = AccountNum.f(shards[i])
+		shard_n += got
+		var rec: Variant = AccountNum.item(acc["heroes"] as Array, i)
+		if got > 0.0 and rec is Dictionary:
+			shards[i] = AccountActions.shard_give(rec as Dictionary, got)
+		else:
+			shards[i] = AccountActions.shard_cut(got)
+	var pills: float = JsNum.math_floor(shard_n * _n(run, "hero_xp_mul") * _n(tune, "heroXp"))
 	# The run's gear, rolled once from its merit (the owner, 21 December 2026), at the tier of the stage played (the
 	# Ascent: of the highest stage open), before anything else changes the account.
 	var m: Dictionary = merit(acc, run)
@@ -448,6 +461,8 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 		if AccountNum.truthy(hv):
 			var hd: Dictionary = hv
 			hd["shards"] = AccountNum.f(hd["shards"]) + AccountNum.f(shards[i])
+	acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + pills
+	r["pills"] = pills
 	var acc_pages: Dictionary = acc["pages"]
 	var learned: Array = []
 	for id: Variant in pages:

@@ -241,7 +241,17 @@ func test_g_fight_takes_enemy_hp_and_start_with() -> void:
 	built = HeroBuild.build(high, 0)
 	eq((built["startWith"] as PackedStringArray).has("bell"), true, "Bell of the Monastery starts with the bell")
 	eq(built["weaponSlots"], 4.0, "in a slot of its own")
-	eq(built["sigStart"], 2.0, "Signature Drills: the signature art one level higher")
+	eq(built["sigStart"], 1.0, "Signature Drills no longer raises the starting rank")
+	eq(built["sigDmg"], 8.0, "Signature Drills: 8% more damage with the starting weapon")
+	eq(built["sigHaste"], 5.0, "and 5% more attack speed")
+	# The starting rank comes from the stars (account.json rules.start): one more at 2 and at 4, at most 3.
+	var hs: Array = high["heroes"]
+	var h0: Dictionary = hs[0]
+	for pair: Array in [[2.0, 2.0], [3.0, 2.0], [4.0, 3.0], [5.0, 3.0]]:
+		var st_n: float = pair[0]
+		var rank_n: float = pair[1]
+		h0["stars"] = st_n
+		eq(HeroBuild.build(high, 0)["sigStart"], rank_n, "at %d stars the starting weapon starts at rank %d" % [int(st_n), int(rank_n)])
 
 
 ## The test build's account (TestAccount.load_account): a save named on the command line is read and cleaned, the
@@ -291,3 +301,21 @@ func test_h_what_each_rank_opens() -> void:
 	var b: Array = Vows.bonus(Vows.full_total(), true)
 	for x: Variant in b:
 		ok(is_finite(AccountNum.f(x)) and AccountNum.f(x) >= 1.0 and AccountNum.f(x) < 5.0, "the reward factors at 78 points are finite and below 5")
+
+
+## Shards drop at a fifth, and what a fifth leaves over is kept on the hero (shardPart) for the next drop: five drops of
+## one shard give one whole shard, and a bad saved remainder counts as none.
+func test_i_shard_cut_keeps_the_remainder() -> void:
+	var h: Dictionary = {"shards": 0.0}
+	var got: float = 0.0
+	for k: int in 5:
+		got += AccountActions.shard_give(h, 1.0)
+	eq(got, 1.0, "five single shards give one")
+	eq(AccountNum.f(h["shardPart"]), 0.0, "and leave nothing over")
+	eq(AccountActions.shard_give(h, 13.0), 2.0, "thirteen give two")
+	eq(AccountNum.f(h["shardPart"]), 3.0, "and keep three")
+	eq(AccountActions.shard_give(h, 2.0), 1.0, "two more make the next one")
+	var bad: Dictionary = {"shardPart": 99.0}
+	eq(AccountActions.shard_give(bad, 1.0), 1.0, "a remainder above four counts as four")
+	var text: Dictionary = {"shardPart": "x"}
+	eq(AccountActions.shard_give(text, 4.0), 0.0, "and one that is not a number as none")

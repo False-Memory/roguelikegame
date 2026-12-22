@@ -8,6 +8,8 @@ func _armory(hero_i: int, stars: int, sig: float) -> Armory:
 	var s: StatSheet = StatSheet.new(d.hero)
 	s.apply([["sig_start", "=", sig]], "test")
 	var a: Armory = Armory.new(d, s, hero_i, stars)
+	# These hands are the JavaScript game's, which has no wider arsenal (rules.json wide_arsenal is on for play).
+	a.wide = false
 	a.start()
 	return a
 
@@ -201,3 +203,54 @@ func test_fight_hand_commands() -> void:
 	gh.hand = [{"id": "dew", "kind": "passive", "level": 1}]
 	g.pick(0, 0)
 	eq(gh.hp, lost + 45.0, "Dew heals 45")
+
+
+## A starting weapon the player chose is dealt again in the run (to level up and awaken) even when its old unlock
+## rule asks for a hero level the hero has not bought yet; and the endless count of upgrades left sees the wider
+## arsenal's arts and unions.
+func test_a_chosen_start_weapon_keeps_levelling_and_the_wider_arsenal_counts() -> void:
+	var d: FightData = FightData.shared()
+	var pick: String = ""
+	var hero: int = -1
+	for id: String in d.art_order:
+		var a: Dictionary = d.arts[id]
+		if str(a.get("kind", "")) == "weapon" and a.has("hero") and a.get("signature", false) != true and a.has("unlock"):
+			var u: Dictionary = a["unlock"]
+			var need: float = u.get("level", 1.0)
+			if need > 1.0:
+				pick = id
+				var hf: float = a["hero"]
+				hero = int(hf)
+				break
+	ok(pick != "", "a hero weapon with a level rule exists")
+	if pick == "":
+		return
+	var s: StatSheet = StatSheet.new(d.hero)
+	var ar: Armory = Armory.new(d, s, hero, 5)
+	ar.wide = true
+	ar.all_unlocked = false
+	ar.hero_level = 1
+	ar.start(PackedStringArray(), pick)
+	eq(ar.start_id, pick, "the chosen weapon starts")
+	ok(ar.offerable(pick), "the chosen weapon is still dealt at hero level 1")
+	var wide_n: int = 0
+	for id: String in d.wide_order:
+		if ar.offerable(id):
+			wide_n += 1
+	ok(wide_n > 0, "the wider arsenal deals arts")
+	var picks: Dictionary = {"weapon": 0.0, "passive": 0.0, "inscription": 0.0}
+	var with_wide: int = ar.upgrades_left(picks)
+	var pdef: Dictionary = d.arts[pick]
+	var top: float = pdef.get("max", 0.0)
+	var own: int = int(top) - ar.level(pick)
+	ok(with_wide >= own, "the chosen weapon's levels are counted: %d >= %d" % [with_wide, own])
+	var gained: int = -1
+	for id: String in d.wide_order:
+		var wdef: Dictionary = d.arts[id]
+		if ar.offerable(id) and str(wdef.get("kind", "")) == "weapon":
+			ar.grant(id)
+			var wmax: float = wdef.get("max", 0.0)
+			gained = int(wmax) - ar.level(id)
+			break
+	ok(gained > 0, "a wider-arsenal weapon taken")
+	eq(ar.upgrades_left(picks), with_wide + gained, "a wider-arsenal weapon held adds its levels to the count")

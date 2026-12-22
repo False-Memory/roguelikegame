@@ -16,6 +16,17 @@
   "open": "Open the Meridian Chart",
   "close": "Close"
  },
+ "hero_change": {
+  "eyebrow": "The heroes",
+  "title": "Heroes grow in a new way",
+  "intro": "Heroes no longer gain experience in a run. You raise a hero's level on the hero page with Jade and Bone-Tempering Pills (淬骨丹), which drop where star shards used to. A hero can reach 10 levels for each star.",
+  "reset": "Every hero has gone back to level 1 and their starting stars. Recruited heroes stay recruited.",
+  "refund": "You were paid back for what your heroes had grown: ◆ %s Jade and ◇ %s Bone-Tempering Pills, and ◇ %s star shards went back to the heroes they were for.",
+  "none": "None of your heroes had grown yet, so nothing needed paying back.",
+  "start": "Each hero now picks a starting weapon before a stage: the signature weapon always, the second at 3 stars and the third at 5. At 2 and 4 stars it starts one rank higher.",
+  "open": "Open the heroes",
+  "close": "Close"
+ },
  "gear_change": {
   "eyebrow": "The Armory",
   "title": "Gear has new rules",

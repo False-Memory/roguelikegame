@@ -28,7 +28,10 @@
     "dragon": {"kind": "d", "col": "#bfeaff", "glow": "#7fd4ff"},
     "wave": {"kind": "w", "col": "#40c6ff"},
     "inkdot": {"kind": "i", "col": "#14181c", "glow": "#ff782a"},
-    "crescent": {"kind": "c", "col": "#e9ffc0", "glow": "#bfff4f"}
+    "crescent": {"kind": "c", "col": "#e9ffc0", "glow": "#bfff4f"},
+    "cymbal": {"kind": "c", "col": "#f2c94c", "glow": "#ffe08a"},
+    "plum": {"kind": "b", "len": 14, "w": 2, "col": "#f4fbff", "tr": "#bfe6ff", "trl": 26, "trw": 3, "glow": "#bfe6ff", "gs": 16, "hilt": "#7aa7c7"},
+    "ghost": {"kind": "b", "len": 16, "w": 4, "col": "#d8fbff", "tr": "#9fe8ff", "trl": 34, "trw": 7, "glow": "#9fe8ff", "gs": 26}
   },
   "silk_sources": ["fan", "parasol", "waltz"],
   "lob": {"arc": 85, "gourd": ["#c77a3a", "#d98d47", "#a3282a", "#6b3b1a"], "shadow": "#07191c"},

@@ -201,6 +201,17 @@ Object.assign(ODD, {
   'reset-v4-prestige-only': { v: 4, chartRefund: 0, tree: [], prestige: { blade: { done: 1 } } },
   'reset-v4-text': { v: 4, chartRefund: 0, tree: 'all', prestige: 'all' },
   'reset-js-prestige': { v: 1, jade: 3, tree: ['blade_t1', 'blade_t2'], prestige: { blade: { done: 2, cur: [] } } },
+  // The heroes' reset (save step 5->6, account_ref.cjs PORT_STEPS[5], SaveClean.reset_heroes): a port save with a
+  // level 50 five-star hero, one at level 27 and three stars, one at level 1 and one star, and odd records (text,
+  // levels past the cap, a list, null; a record's text counts as nothing); a save of the JavaScript game (version 1) with levelled heroes; a save already
+  // at version 6 with levels (bought after the reset: kept, nothing paid twice); and one whose heroes never grew.
+  'hero-v5-max': { v: 5, chartRefund: 0, jade: 100, pills: 4, heroes: [
+    { level: 50, xp: 3, stars: 5, shards: 7, recruited: true }, { level: 27, xp: 10, stars: 3, shards: 0, recruited: true },
+    { level: 1, stars: 1, shards: 3 }, { level: '12', stars: '2', shards: '5' }, { level: 99, stars: 1 }, [3], null] },
+  'hero-js-v1': { v: 1, jade: 9, heroes: [{ level: 14, xp: 507, stars: 2, shards: 60 }, { level: 30, stars: 4, shards: 1 }] },
+  'hero-v6-kept': { v: 6, chartRefund: 0, jade: 5, pills: 2, heroes: [{ level: 20, stars: 3, shards: 4, start: 'spirit' },
+    { level: 7, stars: 1, start: 'needle' }, { level: 3, stars: 2, start: 7 }] },
+  'hero-v5-none': { v: 5, chartRefund: 0, jade: 1, heroes: [{ level: 1, stars: 1, shards: 9 }] },
 })
 
 function fixtureNames() {
@@ -289,6 +300,24 @@ exports.expect = () => {
     chart_minor: kind('minor'), chart_major: kind('major'), chart_keystones: kind('keystone'),
     old_chart_points: String(old.length), old_chart_cost: String(old.reduce((s, n) => s + n.cost, 0)) })
   if (out.old_chart_cost !== '99390' || out.old_chart_points !== '79') throw new Error('account: chart_v1.json was changed; it is frozen')
+  // The heroes' reset pays back 30% of the new cost of each hero's levels and 30% of the stars' Jade; of the stars'
+  // shards a fifth comes back as shards and the rest as pills (hand sums: level 50 is 74,725 Jade and 735 pills).
+  game.ctx.__text = JSON.stringify(ODD['hero-v5-max'])
+  const hr = JSON.parse(game.run('JSON.stringify(account=metaRestore(JSON.parse(__text)))'))
+  const lv = (n, f) => { let s = 0; for (let L = 1; L < n; L++) s += f(L); return s }
+  const lj = n => lv(n, L => 57 * L + 100), lp = n => lv(n, L => 7 + Math.floor(L / 3))
+  if (lj(50) !== 74725 || lp(50) !== 735) throw new Error('account: the level costs to 50 are ' + lj(50) + ' Jade and ' + lp(50) + ' pills')
+  const wantJade = Math.floor(lj(50) * 0.3) + 1710 + Math.floor(lj(27) * 0.3) + 60 + Math.floor(lj(10) * 0.3)
+  const wantPills = Math.floor(lp(50) * 0.3) + 120 + Math.floor(lp(27) * 0.3) + 24 + Math.floor(lp(10) * 0.3)
+  if (hr.heroRefund.jade !== wantJade || hr.heroRefund.pills !== wantPills || hr.heroRefund.shards !== 30 + 6
+      || hr.jade !== 100 + wantJade || hr.pills !== 4 + wantPills || hr.heroes[0].level !== 1 || hr.heroes[0].stars !== 1
+      || hr.heroes[0].shards !== 37 || hr.heroes[0].recruited !== true || hr.heroNotice !== 1)
+    throw new Error('account: the heroes\' reset paid ' + JSON.stringify(hr.heroRefund) + ' jade ' + hr.jade + ' pills ' + hr.pills)
+  // A reload of the reset account pays nothing again.
+  game.ctx.__text = JSON.stringify(hr)
+  const again = JSON.parse(game.run('JSON.stringify(metaRestore(JSON.parse(__text)))'))
+  if (again.jade !== hr.jade || again.pills !== hr.pills || again.heroes[0].shards !== 37)
+    throw new Error('account: a reload of the reset account paid again')
   const want = {}
   game.ctx.__text = fs.readFileSync(path.join(FIX, 'empty.json'), 'utf8')
   game.run('account=metaRestore(JSON.parse(__text))')
@@ -305,10 +334,13 @@ exports.expect = () => {
   // The gear rules of 21 December 2026 convert now.json's items, never to less (gear.json old.about): the inventory
   // measured 2.4694723536938086 damage, 283 health and item 0's dmg 22.043865883128113 before; its substats stay. The main stat
   // grows with rarity (gear.json rarity_main, the owner, 21 December 2026): item 0 is Epic (x1.15).
-  want.now_dmg_mul = [now.dmgMul, 2.6253378791924935]; want.now_max = [now.max, 344]
+  // The port's save step 5->6 (the owner, 22 December 2026) set every hero back to level 1 and one star, paying
+  // back Jade and pills, so hero 0 (level 27, three stars in now.json) is weaker than with its old levels; before it
+  // the build gave 2.6253378791924935 damage and 344 health. The gear check below is on the item alone.
+  want.now_dmg_mul = [now.dmgMul, 1.4889620458215143]; want.now_max = [now.max, 244]
   const st = JSON.parse(game.run('JSON.stringify(itemStats(account.bag[0]))'))
   const k = { dmg: 30.8837890625, pickup: 39.70300644332129, crit: 6.132603488686241, dash: 12.60909128514928 }
-  if (!(now.dmgMul >= 2.4694723536938086 && now.max >= 283 && st.dmg >= 22.043865883128113)) throw new Error('account: converted gear gives less than before')
+  if (!(st.dmg >= 22.043865883128113)) throw new Error('account: converted gear gives less than before')
   if (Object.keys(st).join() !== Object.keys(k).join()) throw new Error('itemStats(now bag[0]) keys are ' + Object.keys(st))
   for (const key of Object.keys(k)) want['now_item0_' + key] = [st[key], k[key]]
   for (const [name, [js, measured]] of Object.entries(want)) {

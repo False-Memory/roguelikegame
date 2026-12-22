@@ -87,6 +87,15 @@ var flow: float = 0.0
 var flow_haste: float = 0.0
 ## Regeneration not yet paid out (whole points are healed; the JavaScript game's p.regenAcc).
 var regen_acc: float = 0.0
+## The wider arsenal (ArmsWide): a union's parts' damage factor by weapon id (empty: none, as before), Wolf Hunger's
+## stacks, seconds left and the haste they add now, Pine Root's seconds standing still, Tortoise Breath's healing
+## not yet paid out.
+var part_mul: Dictionary = {}
+var wolf_n: int = 0
+var wolf_t: float = 0.0
+var wolf_haste: float = 0.0
+var root_t: float = 0.0
+var breath_acc: float = 0.0
 ## The most attack speed counts for in a run (data/fight/rules.json haste_cap, set by Fight; 0: no limit, as in the
 ## JavaScript game and with Fight.use_js_pace). The haste stat itself keeps every change, so a bonus that fades
 ## (Dancer's Rhythm) is taken off what it added; only what the weapons read (haste()) stops at the cap.

@@ -19,10 +19,10 @@ extends RefCounted
 ## hit moves or adds no other foe; the caps on shots, zones and delayed strikes are per fight.
 
 enum Steer { NONE, RETURN, HOME, WAVE_GROW, WAVE_ECHO, MYRIAD, SHUTTLE, REBOUND }
-enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER, THORN, BRIAR }
+enum OnHit { NONE, PETAL, WAVE_PUSH, INK, RICOCHET, FEATHER, THORN, BRIAR, FROST_NEEDLE }
 enum OnTick { NONE, INK_BURST, WILD_LEAP, PARASOL_PULL, INK_SEA }
 enum Later { STAFF_WHEEL, QIN_RING, RIBBON_LASH, QUAKE_STOMP, SPEAR_THRUST, SHADE_VOLLEY, HALBERD_SWING, HALBERD_SPLIT,
-	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP, CHORD_BLAST, CHORD_PULL, LOOP_AGAIN }
+	PILLAR_FALL, ECLIPSE_CUT, NEEDLE_TOSS, PARASOL_OPEN, PARASOL_SNAP, CHORD_BLAST, CHORD_PULL, LOOP_AGAIN, WIDE_RAIN }
 
 ## Pierces every foe.
 const ALL: int = 1 << 30
@@ -37,6 +37,8 @@ static func step(f: Fight) -> void:
 		if not h.alive():
 			continue
 		_rhythm(f, h)
+		if h.armory.wide:
+			ArmsWide.tick(f, h)
 		# The hero-only weapons' step hooks (the JavaScript game's artX.tick), before the weapons fire.
 		ArmsHero2.tick(f, h)
 		ArmsHero4.tick(f, h)
@@ -50,6 +52,8 @@ static func step(f: Fight) -> void:
 			var awake: bool = h.armory.awake.has(id)
 			if not _kit(f, h, id, w, lv, awake):
 				continue
+			if w.t > t0 and id == h.armory.start_id:
+				w.t /= _start_fast(h)
 			if w.t > t0 or w.fire:
 				w.fire = false
 				f.emit_fire(h, id)
@@ -61,7 +65,7 @@ static func step(f: Fight) -> void:
 			var t0: float = w.t
 			if not ArmsUnion.kit(f, h, id, w) and not ArmsHero0.union(f, h, id, w) and not ArmsHero1.union(f, h, id, w) \
 					and not ArmsHero2.union(f, h, id, w) and not ArmsHero3.union(f, h, id, w) \
-					and not ArmsHero4.union(f, h, id, w):
+					and not ArmsHero4.union(f, h, id, w) and not ArmsWide.union(f, h, id, w):
 				continue
 			if w.t > t0 or w.fire:
 				w.fire = false
@@ -98,7 +102,8 @@ static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, aw
 		_:
 			return ArmsCommon.kit(f, h, id, w, lv, awake) or ArmsHero0.kit(f, h, id, w, lv, awake) \
 				or ArmsHero1.kit(f, h, id, w, lv, awake) or ArmsHero2.kit(f, h, id, w, lv, awake) \
-				or ArmsHero3.kit(f, h, id, w, lv, awake) or ArmsHero4.kit(f, h, id, w, lv, awake)
+				or ArmsHero3.kit(f, h, id, w, lv, awake) or ArmsHero4.kit(f, h, id, w, lv, awake) \
+				or ArmsWide.kit(f, h, id, w, lv, awake)
 	return true
 
 
@@ -119,6 +124,8 @@ static func on_dash(f: Fight, h: FightHero) -> void:
 	ArmsHero2.on_dash(f, h)
 	ArmsHero3.on_dash(f, h)
 	ArmsHero4.on_dash(f, h)
+	if h.armory.wide:
+		ArmsWide.on_dash(f, h)
 
 
 # ---------- passives that act ----------
@@ -177,6 +184,21 @@ static func _haste(f: Fight, h: FightHero, lv: int) -> float:
 	return h.haste() * (_sh(f, "fast") if lv >= 5 else 1.0)
 
 
+## Signature Drills' faster starting weapon (start_haste, in %), which still obeys the haste cap: the factor by which
+## its cooldown shrinks. 1 without Drills.
+static func _start_fast(h: FightHero) -> float:
+	var sh: float = h.stats.get_stat("start_haste")
+	if sh <= 0.0:
+		return 1.0
+	var v: float = h.haste()
+	if v <= 0.0:
+		return 1.0
+	var fast: float = v * (1.0 + sh / 100.0)
+	if h.haste_cap > 0.0 and fast > h.haste_cap:
+		fast = maxf(v, h.haste_cap)
+	return fast / v
+
+
 static func _flag(h: FightHero, name: String) -> bool:
 	return h.flags.has(name)
 
@@ -185,7 +207,17 @@ static func _flag(h: FightHero, name: String) -> bool:
 static func base(f: Fight, h: FightHero, id: String) -> float:
 	var a: Dictionary = f.data.arts.get(id, {})
 	var sig: bool = a.get("signature", false) == true and h.armory.awake.has(id) and h.stars >= 5
-	return h.stats.get_stat("damage") * (_sh(f, "star_damage") if sig else 1.0)
+	var b: float = h.stats.get_stat("damage") * (_sh(f, "star_damage") if sig else 1.0)
+	# Signature Drills: the starting weapon hits harder (start_dmg, in %).
+	if id == h.armory.start_id:
+		var sd: float = h.stats.get_stat("start_dmg")
+		if sd > 0.0:
+			b *= 1.0 + sd / 100.0
+	# A wider-arsenal union's parts (ArmsWide.union): empty, and nothing changes, until one is forged.
+	if not h.part_mul.is_empty():
+		var pm: float = h.part_mul.get(id, 1.0)
+		b *= pm
+	return b
 
 
 ## Every weapon hit goes through here: Assassin's Mark on elites, masters and foes still near full health, then
@@ -201,6 +233,8 @@ static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: 
 		m = 1.0 + _sh(f, "mark") * mark
 	# The hero-only weapons' damage hooks (the JavaScript game's artX.mul): Never-Dry Inkstone.
 	m *= ArmsHero3.mul(f, h, e)
+	if h.armory.wide:
+		m *= ArmsWide.hit_mul(f, h)
 	if (proc or crit != 0) and e.statuses.has("exposed"):
 		crit = 1
 	# The Mark is held while the hit runs, so Afflict.on_hit can take it back out of the damage.
@@ -517,6 +551,8 @@ static func _on_hit(f: Fight, h: FightHero, s: Attack, e: Foe) -> void:
 			ArmsUnion.feather_hit(f, h, s, e)
 		OnHit.BRIAR:
 			ArmsHero1.briar_stack(f, h, e)
+		OnHit.FROST_NEEDLE:
+			ArmsWide.needle_hit(f, h, s, e)
 		OnHit.RICOCHET:
 			if s.bounce <= 0:
 				return
@@ -596,6 +632,8 @@ static func _step_later(f: Fight) -> void:
 				ArmsHero2.run_later(f, h, kind, rec)
 			Later.LOOP_AGAIN:
 				ArmsHero3.run_later(f, h, kind, rec)
+			Later.WIDE_RAIN:
+				ArmsWide.run_later(f, h, kind, rec)
 			_:
 				ArmsCommon.run_later(f, h, kind, rec)
 

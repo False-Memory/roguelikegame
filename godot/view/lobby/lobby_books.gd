@@ -34,7 +34,7 @@ static func library(l: Lobby, body: VBoxContainer) -> void:
 		return
 	var acc: Dictionary = l.account
 	var arts: Dictionary = FightData.shared().arts
-	var unions: Array[Dictionary] = FightData.shared().unions
+	var unions: Array[Dictionary] = codex_unions()
 	var known: int = 0
 	for id: Variant in arts:
 		if _seen(acc, str(id)):
@@ -63,12 +63,26 @@ static func library(l: Lobby, body: VBoxContainer) -> void:
 					_card(l, col, a)
 
 
+## The unions a run can forge (Armory.union_list): with the wider arsenal on, the ones any hero may forge and the wider
+## arsenal's, not the retired hero unions.
+static func codex_unions() -> Array[Dictionary]:
+	var d: FightData = FightData.shared()
+	if AccountNum.f(d.rules.get("wide_arsenal", 0.0)) == 0.0:
+		return d.unions
+	var out: Array[Dictionary] = []
+	for u: Dictionary in d.unions:
+		if not u.has("hero"):
+			out.append(u)
+	out.append_array(d.wide_unions)
+	return out
+
+
 static func _count(acc: Dictionary, tab: String) -> String:
 	var n: int = 0
 	var of: int = 0
 	match tab:
 		"union":
-			for u: Dictionary in FightData.shared().unions:
+			for u: Dictionary in codex_unions():
 				of += 1
 				if _seen(acc, "fus:" + str(u.get("id", ""))):
 					n += 1

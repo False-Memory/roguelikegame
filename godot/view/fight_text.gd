@@ -120,7 +120,7 @@ static func glyph(f: Fight, id: String) -> String:
 	var a: Dictionary = f.data.arts.get(id, {})
 	if a.has("glyph"):
 		return str(a["glyph"])
-	for u: Dictionary in f.data.unions:
+	for u: Dictionary in f.data.all_unions():
 		if str(u.get("id")) == id:
 			return str(u.get("glyph", "?"))
 	return "?"
@@ -192,7 +192,7 @@ static func recipes(f: Fight) -> Array:
 		var lv: int = ar.weapons[id]
 		out.append(["%s %d/%d + %s%s → %s" % [str(a.get("name", sid)), mini(lv, at), at, FightHud.art_name(f, need),
 				" ✓" if ar.passives.has(need) else "", str(aw.get("name", sid))], ar.awake.has(sid)])
-	for u: Dictionary in f.data.unions:
+	for u: Dictionary in f.data.all_unions():
 		if not ar.for_hero(u):
 			continue
 		var needs: Array = u.get("needs", [])
@@ -304,9 +304,9 @@ static func ascent_pause(f: Fight, purse: Dictionary) -> Array:
 	var k: Dictionary = purse.get("kept", {})
 	var head: String = "Ending the climb here counts as a fall: you keep what you found and" if f.asc.mode \
 			else "Ending the run here counts as a fall: you keep the trial and"
-	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("%s ◆ %s · ✦ %s · %s experience of the purse. Descend at a rest to keep all of it." % [
-			head, asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null))),
-			asc_num(AccountNum.or0(k.get("xp", null)))])]
+	# Runs give no hero experience any more (the owner, 22 December 2026): the purse's xp is not shown.
+	return ["Ascent · floor %d" % f.asc.n, GameFont.shown("%s ◆ %s · ✦ %s of the purse. Descend at a rest to keep all of it." % [
+			head, asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null)))])]
 
 
 ## The pause's sections, in hud.js hudPauseParts's order.
@@ -386,19 +386,13 @@ static func rewards(r: Dictionary, acc: Dictionary) -> String:
 	return GameFont.shown("   ".join(out))
 
 
-## hud.js hudHeroXp.
+## hud.js hudHeroXp, now the hero's line of the results: runs give no hero experience (the owner, 22 December 2026);
+## they give Bone-Tempering Pills, which buy levels on the hero page (RunBank: r.pills).
 static func hero_xp(r: Dictionary) -> String:
 	var hero: int = int(AccountNum.or0(r.get("hero", null)))
-	var before: float = AccountNum.or0(r.get("levelBefore", null))
 	var after: float = AccountNum.or0(r.get("levelAfter", null))
-	var ups: int = int(after - before)
-	var t: String = "%s  ·  %s" % [TestAccount.hero_name(hero),
-			("Level %d → %d" % [int(before), int(after)]) if ups > 0 else "Level %d" % int(after)]
-	if ups > 0:
-		t += "  ·  Level up" + (" ×%d" % ups if ups > 1 else "")
-	t += "  ·  +%s XP" % LobbyText.num(AccountNum.or0(r.get("xp", null)))
-	if r.get("capped", false) == true:
-		t += "\nLevel cap reached · ascend in Wanderers to keep growing"
+	var t: String = "%s  ·  Level %d" % [TestAccount.hero_name(hero), int(after)]
+	t += "  ·  +%s Bone-Tempering Pills" % LobbyText.num(AccountNum.or0(r.get("pills", null)))
 	return t
 
 
@@ -466,8 +460,7 @@ static func ascent_result(r: Dictionary) -> Array:
 
 
 static func _purse(x: Dictionary) -> String:
-	return "◆ %s · ✦ %s · %s XP" % [asc_num(AccountNum.or0(x.get("jade", null))), asc_num(AccountNum.or0(x.get("fame", null))),
-		asc_num(AccountNum.or0(x.get("xp", null)))]
+	return "◆ %s · ✦ %s" % [asc_num(AccountNum.or0(x.get("jade", null))), asc_num(AccountNum.or0(x.get("fame", null)))]
 
 
 ## The results' sections on the left (hud.js hudResultParts's gains), in its order: the rewards, the hero's

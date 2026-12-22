@@ -844,14 +844,46 @@ func refund_notice() -> void:
 ## slot_notice_ack. The words are data/view/notices.json "gear_change".
 func gear_notice() -> void:
 	if not AccountNum.truthy(account.get("slotNotice", null)):
+		hero_notice()
 		return
 	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.slot_notice_ack(a, c))
 	if not r.ok:
+		hero_notice()
 		return
 	var parts: Array = gear_notice_text(account, r.value as Dictionary)
 	var w: Dictionary = notices()["gear_change"]
 	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]),
-			[[str(w["open"]), func() -> void: open_page("armory"), "primary"], [str(w["close"]), null, "ghost"]])
+			[[str(w["open"]), func() -> void: open_page("armory"), "primary"], [str(w["close"]), func() -> void: hero_notice(), "ghost"]])
+
+
+## Once, when the heroes were reset to level 1 and their starting stars (heroNotice, written by save step 5->6):
+## the new way heroes grow, what was paid back (heroRefund) and the starting weapon. Marked told through
+## hero_notice_ack. The words are data/view/notices.json "hero_change".
+func hero_notice() -> void:
+	if not AccountNum.truthy(account.get("heroNotice", null)):
+		return
+	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.hero_notice_ack(a, c))
+	if not r.ok:
+		return
+	var parts: Array = hero_notice_text(r.value as Dictionary)
+	var w: Dictionary = notices()["hero_change"]
+	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]),
+			[[str(w["open"]), func() -> void: open_page("heroes"), "primary"], [str(w["close"]), null, "ghost"]])
+
+
+## The hero notice's title and text for paid (heroRefund: {jade, pills, shards}).
+static func hero_notice_text(paid: Dictionary) -> Array:
+	var w: Dictionary = notices()["hero_change"]
+	var jade: float = AccountNum.or0(paid.get("jade", null))
+	var pills: float = AccountNum.or0(paid.get("pills", null))
+	var shards: float = AccountNum.or0(paid.get("shards", null))
+	var out: PackedStringArray = PackedStringArray([str(w["intro"]), str(w["reset"])])
+	if jade > 0.0 or pills > 0.0 or shards > 0.0:
+		out.append(str(w["refund"]) % [LobbyText.num(jade), LobbyText.num(pills), LobbyText.num(shards)])
+	else:
+		out.append(str(w["none"]))
+	out.append(str(w["start"]))
+	return [str(w["title"]), "\n\n".join(out)]
 
 
 ## The gear notice's title and text for account acc (its slot levels) and paid ({stones, jade}, what was refunded).
@@ -890,8 +922,9 @@ static func notices() -> Dictionary:
 ## file lacks, or whose %s count is wrong, falls back to NOTICE_FALLBACK's plain one.
 static func notice_texts(file: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
-	for id: String in ["chart_change", "gear_change"]:
-		var texts: Dictionary = (NOTICE_FALLBACK if id == "chart_change" else GEAR_FALLBACK).duplicate()
+	var fallback: Dictionary = {"chart_change": NOTICE_FALLBACK, "gear_change": GEAR_FALLBACK, "hero_change": HERO_FALLBACK}
+	for id: String in fallback:
+		var texts: Dictionary = (fallback[id] as Dictionary).duplicate()
 		var got: Variant = file.get(id, null)
 		if got is Dictionary:
 			for k: Variant in texts:
@@ -918,6 +951,10 @@ const GEAR_FALLBACK: Dictionary = {"eyebrow": "The Armory", "title": "Gear has n
 	"refund": "Paid back: %s Spirit Stones and %s Jade.", "none": "Nothing needed paying back.",
 	"rules": "Upgrades raise the main stat only; items now come from merit at the end of a run.",
 	"open": "Open the Armory", "close": "Close"}
+const HERO_FALLBACK: Dictionary = {"eyebrow": "The heroes", "title": "Heroes grow in a new way",
+	"intro": "Hero levels are now bought with Jade and Bone-Tempering Pills.", "reset": "Every hero is back at level 1 and one star.",
+	"refund": "Paid back: %s Jade, %s pills and %s star shards.", "none": "Nothing needed paying back.",
+	"start": "Each hero now picks a starting weapon before a stage.", "open": "Open the heroes", "close": "Close"}
 
 
 ## The notice's title and text for account acc as it was before the notice (refund, chartRefund, rankNotice,

@@ -72,22 +72,118 @@ static func _is_equipped(acc: Dictionary, it: Dictionary) -> bool:
 
 # ---- Heroes ----
 
-## meta.js gainHeroXp(i, xp): adds the XP (rounded, never below 0) and the levels it pays for up to the level cap;
-## at the cap the XP waits, at most one level's worth. Returns the levels gained.
-static func gain_hero_xp(acc: Dictionary, i: int, xp: float) -> int:
+## meta.js gainHeroXp(i, xp) once added the XP and the levels it paid for. Runs give no hero experience now (the
+## owner, 22 December 2026: levels are bought, level_buy; account_ref.cjs portLevels), so it does nothing. Returns 0.
+static func gain_hero_xp(_acc: Dictionary, _i: int, _xp: float) -> int:
+	return 0
+
+
+## What level L to L + 1 costs: {jade, pills} (account.json rules.levels; account_ref.cjs __lvJade, __lvPills).
+static func level_cost(level: float) -> Dictionary:
+	var lv: Dictionary = _c().levels
+	return {"jade": AccountContent.num(lv, "jade_per") * level + AccountContent.num(lv, "jade_base"),
+		"pills": AccountContent.num(lv, "pills_base") + JsNum.math_floor(level / AccountContent.num(lv, "pills_div"))}
+
+
+## Whether hero i can buy its next level: below its level cap (10 a star), with the Jade and the pills.
+static func can_level(acc: Dictionary, i: int) -> bool:
 	var h: Dictionary = _hero(acc, i)
-	var ups: int = 0
-	var r: float = JsNum.math_round(xp)
-	var add: float = r if AccountNum.truthy(r) else 0.0
-	h["xp"] = AccountNum.f(h["xp"]) + JsNum.math_max(0.0, add)
-	while AccountNum.f(h["level"]) < AccountProgress.level_cap(h) \
-			and AccountNum.f(h["xp"]) >= AccountProgress.xp_need(AccountNum.f(h["level"])):
-		h["xp"] = AccountNum.f(h["xp"]) - AccountProgress.xp_need(AccountNum.f(h["level"]))
-		h["level"] = AccountNum.f(h["level"]) + 1.0
-		ups += 1
-	if AccountNum.f(h["level"]) >= AccountProgress.level_cap(h):
-		h["xp"] = JsNum.math_min(AccountNum.f(h["xp"]), AccountProgress.xp_need(AccountNum.f(h["level"])))
-	return ups
+	if h.is_empty() or AccountNum.f(h.get("level", null)) >= AccountProgress.level_cap(h):
+		return false
+	var cost: Dictionary = level_cost(AccountNum.f(h["level"]))
+	return AccountNum.f(acc.get("jade", null)) >= AccountNum.f(cost["jade"]) \
+			and AccountNum.f(acc.get("pills", null)) >= AccountNum.f(cost["pills"])
+
+
+## The hero page's level buy (account_ref.cjs __levelBuy): one level for its Jade and Bone-Tempering Pills.
+static func level_buy(acc_in: Dictionary, ctx: AccountCtx, i: int) -> Result:
+	if not can_level(acc_in, i):
+		return _no(acc_in, "cannot")
+	var acc: Dictionary = acc_in.duplicate(true)
+	var h: Dictionary = _hero(acc, i)
+	var before: Dictionary = {"level": h["level"], "stars": h["stars"]}
+	var cost: Dictionary = level_cost(AccountNum.f(h["level"]))
+	acc["jade"] = AccountNum.f(acc["jade"]) - AccountNum.f(cost["jade"])
+	acc["pills"] = AccountNum.f(acc["pills"]) - AccountNum.f(cost["pills"])
+	h["level"] = AccountNum.f(h["level"]) + 1.0
+	# The arts the new level opens are marked New on the hero page, as a star's are (ascend).
+	var got: PackedStringArray = AccountArsenal.unlocks_between(acc, i, before, h, ctx.stored)
+	if not got.is_empty():
+		AccountArsenal.add_fresh(acc, got)
+	return _done(acc)
+
+
+## The hero's starting weapons (rules.start heroes[i]): [{id, stars}], the stars each opens at.
+static func start_row(i: int) -> Array:
+	var hs: Array = _c().start.get("heroes", [])
+	var row: Variant = AccountNum.item(hs, i)
+	if row is Array:
+		var r: Array = row
+		return r
+	return []
+
+
+## The weapon hero i starts a run with: the one chosen on the hero page while its stars still open it, else the
+## first of the row (the signature). stars_in >= 0: the stars the run counts (a vow's peak may leave them out).
+static func start_weapon(acc: Dictionary, i: int, stars_in: float = -1.0) -> String:
+	var row: Array = start_row(i)
+	if row.is_empty():
+		return ""
+	var h: Dictionary = _hero(acc, i)
+	var pick: Variant = h.get("start", null)
+	var stars: float = AccountNum.f(h.get("stars", 1.0)) if stars_in < 0.0 else stars_in
+	for w: Variant in row:
+		var d: Dictionary = w
+		if pick is String and str(d["id"]) == str(pick) and stars >= AccountNum.f(d["stars"]):
+			return str(pick)
+	var first: Dictionary = row[0]
+	return str(first["id"])
+
+
+## The starting weapon is chosen on the hero page: one of the hero's three, open at its stars (account_ref.cjs
+## __startPick). Kept in the hero's start field.
+static func start_pick(acc_in: Dictionary, _ctx: AccountCtx, i: int, id: String) -> Result:
+	var h0: Dictionary = _hero(acc_in, i)
+	if h0.is_empty():
+		return _no(acc_in, "no hero")
+	var ok: bool = false
+	for w: Variant in start_row(i):
+		var d: Dictionary = w
+		if str(d["id"]) == id and AccountNum.f(h0.get("stars", 1.0)) >= AccountNum.f(d["stars"]):
+			ok = true
+	var cur: Variant = h0.get("start", null)
+	if not ok or (cur is String and str(cur) == id):
+		return _no(acc_in, "cannot")
+	var acc: Dictionary = acc_in.duplicate(true)
+	_hero(acc, i)["start"] = id
+	return _done(acc)
+
+
+## A dropped shard count after the cut (rules.levels shard_div: a fifth, rounded down), for a hero with no record.
+static func shard_cut(n: float) -> float:
+	return JsNum.math_floor(n / AccountContent.num(_c().levels, "shard_div"))
+
+
+## The whole shards hero record h gets for n dropped ones after the cut to a fifth: the old shards left over are kept
+## in h.shardPart (0 to shard_div - 1) and count towards the next, so nothing is lost to rounding (account_ref.cjs
+## __shardGive is its twin).
+static func shard_give(h: Dictionary, n: float) -> float:
+	var d: float = AccountContent.num(_c().levels, "shard_div")
+	var t: float = AccountNum.meta_int(h.get("shardPart", null), 0.0, 0.0, d - 1.0) + n
+	var g: float = JsNum.math_floor(t / d)
+	h["shardPart"] = t - g * d
+	return g
+
+
+## The one-time notice of the heroes' reset (save step 5->6) is marked told. value: heroRefund {jade, pills, shards}.
+static func hero_notice_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
+	if not AccountNum.truthy(acc_in.get("heroNotice", null)):
+		return _no(acc_in, "nothing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["heroNotice"] = 0.0
+	var paid: Dictionary = AccountNum.meta_obj(acc.get("heroRefund", null))
+	return _done(acc, {"jade": AccountNum.meta_int(paid.get("jade", null)), "pills": AccountNum.meta_int(paid.get("pills", null)),
+		"shards": AccountNum.meta_int(paid.get("shards", null))})
 
 
 ## meta.js canAscend(i).
@@ -340,7 +436,9 @@ static func claim_bounty(acc_in: Dictionary, ctx: AccountCtx, k: int) -> Result:
 	acc["jade"] = AccountNum.f(acc["jade"]) + AccountContent.num(pay, "jade")
 	acc["stones"] = AccountNum.f(acc["stones"]) + AccountContent.num(pay, "stones")
 	var h: Dictionary = _hero(acc, hero)
-	h["shards"] = AccountNum.f(h["shards"]) + AccountContent.num(pay, "shards")
+	# The shards cut to a fifth, and the pills paid where the shards were (account_ref.cjs portLevels).
+	h["shards"] = AccountNum.f(h["shards"]) + shard_give(h, AccountContent.num(pay, "shards"))
+	acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + AccountContent.num(pay, "shards")
 	return _done(acc, hero)
 
 
@@ -361,7 +459,8 @@ static func claim_bonus(acc_in: Dictionary, ctx: AccountCtx) -> Result:
 	var hero: int = AccountRolls.random_shard_hero(acc, ctx.rng)
 	var kept: bool = AccountRolls.store_item(acc, it)
 	var h: Dictionary = _hero(acc, hero)
-	h["shards"] = AccountNum.f(h["shards"]) + _a("bonus_shards")
+	h["shards"] = AccountNum.f(h["shards"]) + shard_give(h, _a("bonus_shards"))
+	acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + _a("bonus_shards")
 	return _done(acc, {"item": it.duplicate(true), "hero": hero, "stored": kept})
 
 

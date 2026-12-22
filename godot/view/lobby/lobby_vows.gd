@@ -23,7 +23,7 @@ static func pct(x: float) -> String:
 ## vowBonusText(P, won).
 static func bonus_text(points: float, won: bool) -> String:
 	var b: Array = Vows.bonus(points, won)
-	var names: Array[String] = ["Jade", "Renown", "Hero experience", "Loot"]
+	var names: Array[String] = ["Jade", "Renown", "Bone-Tempering Pills", "Loot"]
 	var out: PackedStringArray = PackedStringArray()
 	for i: int in 4:
 		var x: float = AccountNum.f(b[i])

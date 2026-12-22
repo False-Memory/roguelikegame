@@ -4,10 +4,11 @@ extends RefCounted
 ## hallTrial's line, meta.js fmtStat, data.js bountyTypes' texts and starPerks). Reads the account and the content,
 ## changes nothing. Display only: numbers are shown with Godot's own formatting (the save never sees them).
 
-## data.js starPerks for ★2, ★4 and ★5 (★3 is the hero's own signature technique).
+## data.js starPerks for ★2, ★4 and ★5 (★3 is the hero's own signature technique), without what the stars do for the
+## starting weapon: the hero page adds that from account.json rules.start (its ranks and the weapons each star opens).
 const STAR_PERKS: Dictionary = {
-	2: ["Battle-tested", "The signature weapon starts every run one level higher · unlocks the third exclusive weapon"],
-	4: ["Second Wind", "Revive once per run with 50% health · unlocks the second union"],
+	2: ["Battle-tested", ""],
+	4: ["Second Wind", "Revive once per run with 50% health"],
 	5: ["Awakened", "The signature weapon awakens one level early · its awakened form deals 25% more damage"],
 }
 
@@ -87,9 +88,11 @@ static func level(acc: Dictionary, i: int) -> Dictionary:
 	var lv: float = AccountNum.f(h.get("level", 1.0))
 	var cap: float = AccountProgress.level_cap(h)
 	var capped: bool = lv >= cap
-	var need: float = AccountProgress.xp_need(lv)
-	return {"text": "Level %s / %s" % [num(lv), num(cap)], "frac": 1.0 if capped else AccountNum.f(h.get("xp", 0.0)) / need,
-		"xp": "Level cap reached · ascend to raise it" if capped else "%s / %s XP" % [num(AccountNum.f(h.get("xp", 0.0))), num(need)]}
+	# Levels are bought with Jade and Bone-Tempering Pills (AccountActions.level_cost); "xp" is the next one's price.
+	var cost: Dictionary = AccountActions.level_cost(lv)
+	return {"text": "Level %s / %s" % [num(lv), num(cap)], "frac": lv / cap if cap > 0.0 else 1.0,
+		"xp": "Level cap reached · ascend to raise it" if capped else "Next level ◆ %s · %s pills" % [num(AccountNum.f(cost["jade"])),
+			num(AccountNum.f(cost["pills"]))]}
 
 
 ## The Courtyard's card of the chosen hero.
@@ -216,7 +219,7 @@ static func art(id: String) -> Dictionary:
 	if d.arts.has(id):
 		var a: Dictionary = d.arts[id]
 		return a
-	for u: Dictionary in d.unions:
+	for u: Dictionary in d.all_unions():
 		if str(u.get("id", "")) == id:
 			return u
 	return {}

@@ -177,9 +177,11 @@ var _enemy_hp: float = 1.0
 
 ## world_mods change the fight's own rules (see world) before anything reads them, as a vow or the Ascent would.
 ## hero_i and stars: which hero, and the account's stars for them (the signature weapon and the hero-only arts).
+## start_weapon: the hero's own weapon the player chose to start with (empty: the signature).
 ## start_with: arts the account gives at the start (buildHero's startWith: the Jade Bell of the chart's Bell of the Monastery).
 func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [], world_mods: Array = [],
-		hero_i: int = 0, stars: int = 1, start_with: PackedStringArray = PackedStringArray()) -> void:
+		hero_i: int = 0, stars: int = 1, start_with: PackedStringArray = PackedStringArray(),
+		start_weapon: String = "") -> void:
 	data = FightData.shared()
 	rng = RngStream.new(seed32)
 	stage_index = stage_i
@@ -227,7 +229,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.haste_cap = data.rule("haste_cap")
 	heroes.append(h)
 	h.armory = Armory.new(data, h.stats, hero_i, stars)
-	h.armory.start(start_with)
+	h.armory.start(start_with, start_weapon)
 	_armory_events(h)
 	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
 	ArmsHero2.init(h)
@@ -256,6 +258,13 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 		var a: float = v
 		spawn("bandit", false, a, true)
 		spawn("bandit", false, PI + a, true)
+
+
+## The wider arsenal on or off for every hero's cards (rules.json wide_arsenal sets it at the start; a test or a
+## mode may change it before the first step).
+func use_wide_arsenal(on: bool) -> void:
+	for h: FightHero in heroes:
+		h.armory.wide = on
 
 
 ## ranks.js 'start': from the 15th rank on, every hero starts the run with a ward up, even one with no recharge
@@ -319,6 +328,8 @@ func set_master_at(t: float) -> void:
 ## growth of the hits, no limit on attack speed (FightHero.haste_cap), the linear level curve. Called before the
 ## first step and before set_vows (it sets the master's time back).
 func use_js_pace() -> void:
+	for h: FightHero in heroes:
+		h.armory.wide = false
 	paced = false
 	_run_len = data.rule("run_length")
 	_stretch = 1.0
@@ -723,7 +734,8 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 		# Zhaoxue's riposte and counter-roar.
 		ArmsHero4.ward(self, h)
 		return
-	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
+	var armor: float = clampf(h.stats.get_stat("armor") + (ArmsWide.armor_add(self, h) if h.armory.wide else 0.0), 0.0,
+		data.rule("armor_cap"))
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
 	if hurt_time != 1.0 and timed:
 		raw *= hurt_time

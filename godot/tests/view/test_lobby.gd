@@ -477,6 +477,12 @@ func test_library_records_and_ranks() -> void:
 	_press(card, "open the card")
 	eq(l.lib_open, "sword", "the card opens to its levels")
 	ok(l.page_text().contains("\n  1. "), "the levels are listed")
+	# The codex lists the unions a run can forge: with the wider arsenal on, not the retired hero unions.
+	var cu: Array[Dictionary] = LobbyBooks.codex_unions()
+	var data: FightData = FightData.shared()
+	eq(cu.size(), data.unions.filter(func(u: Dictionary) -> bool: return not u.has("hero")).size() + data.wide_unions.size(),
+			"the codex has the unions any hero forges and the wider arsenal's")
+	ok(l.find_button("Unions  0 / %d" % cu.size()) != null, "and its Unions tab counts them")
 	_press(l.find_button("Manuals"), "manuals tab")
 	ok(l.page_text().contains("pages"), "the manuals count their pages")
 	eq(JsJson.write(m.account), before, "reading changes nothing")
@@ -697,6 +703,53 @@ func test_gear_notice() -> void:
 	_done(m, dir)
 
 
+## A save from before heroes were levelled with Jade and pills (version 5): the lobby opens with the hero notice
+## once, naming what was paid back, and leads to the hero page, whose every hero shows the level price and the
+## starting-weapon row; a pick there is kept.
+func test_hero_notice_and_page() -> void:
+	var dir: String = GEN + "heronotice"
+	var old: Dictionary = _fresh()
+	old["v"] = 5.0
+	var hs: Array = old["heroes"]
+	var h0: Dictionary = hs[0]
+	h0["level"] = 20.0
+	h0["stars"] = 5.0
+	var acc: Dictionary = SaveClean.new().read(JsJson.write(old)).account
+	eq(AccountNum.f(acc["heroNotice"]), 1.0, "the reset marks the notice")
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	ok(l.dialog_open(), "the lobby opens with the hero notice")
+	eq(l.dialog_title.text, "Heroes grow in a new way", "it is the hero notice")
+	ok(l.dialog_body.text.contains("Jade") and l.dialog_body.text.contains("Bone-Tempering Pills"), "it names what was paid back: " + l.dialog_body.text)
+	_press(l.dialog_button("Open the heroes"), "open the heroes")
+	eq(l.page, "heroes", "the notice leads to the hero page")
+	eq(AccountNum.f(m.account["heroNotice"]), 0.0, "it is marked told")
+	for j: int in TestAccount.heroes().size():
+		l.hero = j
+		l.open_page("heroes")
+		eq(l.page, "heroes", "hero %d's page is built" % j)
+	l.hero = 0
+	l.open_page("heroes")
+	var picks: int = 0
+	for n: Node in l.find_children("*", "Button", true, false):
+		if (n as Button).text.contains("Opens at"):
+			picks += 1
+	eq(picks, 2, "hero 0 at its starting stars has the second and third weapons locked")
+	var words: PackedStringArray = PackedStringArray()
+	for n: Node in l.find_children("*", "", true, false):
+		if n is Label:
+			words.append((n as Label).text)
+		elif n is RichTextLabel:
+			words.append((n as RichTextLabel).get_parsed_text())
+	var page: String = "\n".join(words)
+	ok(page.contains("can be the starting weapon") and page.contains("one rank higher"), "the star track tells the starting weapon's stars")
+	ok(not page.contains("hero level 3") and not page.contains("one level higher") and not page.contains("Unknown union"),
+			"and nothing of the old weapon unlocks, signature levels or hero unions")
+	m.show_menu()
+	ok(not l.dialog_open(), "the notice shows once")
+	_done(m, dir)
+
+
 ## The notice names what was refunded (the old paths, the old chart, or both), the rank bonuses the player had and
 ## what the old ranks had opened that stays; its words are data (notices.json).
 func test_refund_text() -> void:
@@ -803,6 +856,9 @@ func test_notice_texts_fall_back() -> void:
 	eq(part["close"], "Close", "and one it lacks falls back")
 	var file: Dictionary = Lobby.notices()["chart_change"]
 	eq(file["title"], "The Meridian Chart has changed", "the file's own texts are read")
+	var hero_w: Dictionary = Lobby.notices()["hero_change"]
+	for k: Variant in Lobby.HERO_FALLBACK:
+		ok(str(hero_w.get(k, "")) != "", "the hero notice's text %s is there" % k)
 
 func test_bulk_salvage_keeps_locked() -> void:
 	var dir: String = GEN + "bulk_lock"
