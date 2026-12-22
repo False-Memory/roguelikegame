@@ -1,0 +1,7 @@
+{
+ "about": "Cloud sign-in in the web build (view/cloud/). The sign-in scripts are fetched from the issuer named by /api/config, as src/account/cloud.js does; their paths are here so that pinning exact versions (review finding C11) is a change of data. Times in milliseconds.",
+ "ui_script": "/npm/@clerk/ui@1/dist/ui.browser.js",
+ "clerk_script": "/npm/@clerk/clerk-js@6/dist/clerk.browser.js",
+ "request_ms": 15000,
+ "bridge_ms": 2500
+}

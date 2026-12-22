@@ -33,6 +33,8 @@ var extra_mods: Array = []
 ## and writes nothing; tests (which call setup() without _ready) get a fresh account in memory and no store.
 var account: Dictionary = {}
 var store: SaveStore = null
+## Sign-in and cloud saves (web build only, when the server names a sign-in key); null elsewhere.
+var cloud: CloudSync = null
 ## True when the account came from --account=<path>: the lobby may change it in memory, nothing is written.
 var read_only: bool = false
 ## The account's random draws (gear, shard heroes, pages, a save's id): one stream, seeded from the clock.
@@ -84,6 +86,11 @@ func _ready() -> void:
 	setup()
 	set_touch(TouchInput.coarse_pointer())
 	sound.start_warm()
+	# The web build's cloud sign-in starts after the save is read, so guest play never waits for the network.
+	if OS.has_feature("web") and store is WebSaveStore:
+		cloud = CloudSync.new(self, CloudLink.new())
+		_watch_store()
+		cloud.start()
 	WebProbe.attach(self)
 	# A check that the built game runs a fight with nobody at the keys: Godot ... -- --smoke starts one, walks in
 	# a circle and takes the first card of every hand (the test build's own check; a player never passes it).
@@ -180,7 +187,7 @@ func account_action(f: Callable) -> AccountActions.Result:
 		return r
 	account = r.account
 	if store != null and r.writes > 0 and not store.write(account, ctx, r.writes):
-		_save_failed()
+		save_failed()
 	return r
 
 
@@ -224,6 +231,32 @@ func _reopen() -> void:
 	account = store.load_account(account_ctx())
 	for n: String in store.notes:
 		print("SAVE " + n)
+	_watch_store()
+	if cloud != null:
+		cloud.store_replaced()
+
+
+## Each write of the store is told to the cloud sync (CloudSync.saved), which sends it while sync is on.
+func _watch_store() -> void:
+	if store != null and cloud != null:
+		store.on_write = cloud.saved
+
+
+## For the cloud sync: the account written as it is now (stamped), so that it has a save text of its own to send.
+func cloud_write() -> bool:
+	return store != null and store.write(account, account_ctx())
+
+
+## For the cloud sync's sign-out in cloud-only mode, once the cloud holds this browser's progress: a fresh account
+## (as the browser game's sign-out gives) is loaded over this build's own save as any load is (load_save: the Undo
+## record is kept, and the save it replaces is kept beside it). Returns "" when done, else why not (nothing changed).
+func cloud_fresh() -> String:
+	var fresh: Dictionary = SaveClean.new().fresh()
+	var err: String = load_save(fresh, JsJson.write(fresh))
+	if menu != null:
+		menu.set_account(account)
+		menu.set_notice(store.notice() if store != null else "")
+	return err
 
 
 func _undo_put_back(was: String) -> void:
@@ -501,6 +534,8 @@ func _process(_delta: float) -> void:
 	if is_inside_tree():
 		var shape: Vector2 = get_viewport().get_visible_rect().size
 		set_portrait(touch.used and shape.y > shape.x)
+	if cloud != null:
+		cloud.poll()
 	frame(mini(us, MAX_FRAME_US))
 
 
@@ -1069,17 +1104,24 @@ func _bank() -> void:
 	account = r.account
 	banked = r.value
 	if store != null and not store.write(account, ctx, r.writes):
-		_save_failed()
+		save_failed()
 
 
 ## A write the store refused or that failed (a full browser storage, a full disk): the player is told, unless the
 ## store is held on purpose and already says so on the menu.
-func _save_failed() -> void:
+func save_failed() -> void:
 	var last: String = store.notes[store.notes.size() - 1] if not store.notes.is_empty() else ""
 	print("SAVE " + last)
 	if store.writable:
 		menu.flash("Progress could not be saved: " + last)
 		menu.set_notice("The last change could not be saved (%s). It is kept while the game stays open and is saved again with the next change." % last)
+	elif store.held == "other-tab" or store.held == "storage":
+		# Held by this write (another tab wrote the save, or the storage could not be read): the player is told now,
+		# and the cloud sync stops.
+		menu.flash("Progress could not be saved: " + last)
+		menu.set_notice(store.notice())
+		if cloud != null:
+			cloud.store_held()
 
 
 func _kept_arts() -> PackedStringArray:
