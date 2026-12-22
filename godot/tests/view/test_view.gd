@@ -469,6 +469,7 @@ func test_a_climb_from_the_game() -> void:
 	ok(not m.run_open, "closing the program banks the climb")
 	eq(m.banked["won"], false, "as a fall: the mode has no win")
 	ok(m.banked.get("ascent", null) is Dictionary, "the bank paid the climb's purse")
+	ok(m.banked.get("items", null) is Array, "the bank rolled the climb's merit (no items below the merit floor)")
 	var rec: Dictionary = m.account["ascent"]
 	eq(AccountNum.f(rec["climbs"]), 1.0, "one climb on the account")
 	eq(AccountNum.f(m.account["wins"]), 0.0, "no stage win")

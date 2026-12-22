@@ -110,7 +110,7 @@ func _call(args: Array) -> void:
 				if not (v is Dictionary):
 					continue
 				var it: Dictionary = v
-				var asks: bool = AccountNum.f(it.get("rarity", 0.0)) >= 3.0 or AccountNum.truthy(it.get("plus", null))
+				var asks: bool = AccountNum.f(it.get("rarity", 0.0)) >= 3.0
 				if asks and not worn.has(it) and not AccountNum.truthy(it.get("locked", null)):
 					var id: float = AccountNum.f(it.get("id", 0.0))
 					l.open_page("armory")

@@ -111,6 +111,45 @@ const ODD = {
   'vows-full': { v: 2, fame: 2000000, chartRefund: 0, vows: { on: { iron: 3, silk: 3, thunder: 2, swift: 2, beggar: 2,
     twin: 2, bowl: 2, rain: 2, pond: 2, wrath: 2, incense: 2, blade: 2, hunted: 2, breath: 1, stars: 1, heart: 1,
     robe: 1, sealed: 1 }, best: [78, 79, 30] } },
+  // Gear upgrades moved from the items to the slots (SaveClean.old_gear, account_ref.cjs __oldGear): the owner's
+  // example (charms at +3, +7 and +10, the +3 one worn: the slot takes +10, the other two are refunded); a tie for
+  // the highest plus won by the worn item, and one won by the first in the bag; an item of every rarity and tiers past
+  // the cap; a save holding slotPlus (cleaned, never moved again: odd levels, an unknown slot, a missing one); and
+  // slotPlus that is not an object (text, a list, null: moved as if missing; a save of version 3 or more has had its
+  // refund, so it only gets its levels made again from its items).
+  'gear-move': { v: 1, stones: 5, jade: 7, bag: [
+    { id: 1, slot: 'charm', rarity: 2, tier: 3, plus: 3, affixes: [['crit', 1]] },
+    { id: 2, slot: 'charm', rarity: 2, tier: 3, plus: 7, affixes: [] },
+    { id: 3, slot: 'charm', rarity: 2, tier: 3, plus: 10, affixes: [['atk', 1.2]] },
+    { id: 4, slot: 'robe', rarity: 1, tier: 2, plus: 0 }], equip: { charm: 1, robe: 4 } },
+  'gear-tie': { v: 2, chartRefund: 0, bag: [
+    { id: 1, slot: 'boots', rarity: 4, tier: 9, plus: 5, unique: 'swallow' }, { id: 2, slot: 'boots', rarity: 0, tier: 1, plus: 5 },
+    { id: 3, slot: 'pendant', rarity: 3, tier: 4, plus: 2 }, { id: 4, slot: 'pendant', rarity: 1, tier: 6, plus: 2 },
+    { id: 5, slot: 'robe', rarity: 4, tier: 120, plus: 14, spent: 999 }, { id: 6, slot: 'robe', rarity: 9, tier: -3, plus: 3.7 }],
+    equip: { boots: 2, pendant: 1, robe: 5 } },
+  'gear-saved': { v: 3, chartRefund: 0, slotPlus: { robe: 12, charm: 2.5, boots: -1, ring: 4, pendant: '3' },
+    bag: [{ id: 1, slot: 'charm', rarity: 3, tier: 5, plus: 9 }, { id: 2, slot: 'robe', rarity: 1, tier: 2, plus: 1 }], equip: { charm: 1, robe: 2 } },
+  'gear-saved-empty': { v: 3, chartRefund: 0, slotPlus: {}, slotRefund: 'x', slotNotice: 1,
+    bag: [{ id: 1, slot: 'charm', rarity: 3, tier: 5, plus: 9 }], equip: { charm: 1 } },
+  'gear-text': { v: 3, chartRefund: 0, slotPlus: 'all', bag: [{ id: 1, slot: 'robe', rarity: 2, tier: 4, plus: 4 }, { id: 2, slot: 'robe', rarity: 2, tier: 4, plus: 1 }] },
+  'gear-list': { v: 2, chartRefund: 0, slotPlus: [3, 3], slotRefund: { stones: 1 }, bag: [{ id: 1, slot: 'charm', plus: 2 }] },
+  'gear-null': { v: 2, chartRefund: 0, slotPlus: null, bag: [] },
+  // The gear rules of 21 December 2026 (godot/data/account/gear.json): old items converted at their slot's level (a
+  // Legendary pendant, a deep-tier charm, an old item with a hostile tier), new items kept, cleaned against hostile
+  // values (rarity and tier past the lists, substats that are unknown, on the wrong slot, not numbers, negative,
+  // huge, too many, not lists), and a save mixing both.
+  'gear-old': { v: 3, chartRefund: 0, slotPlus: { charm: 4, pendant: 10 }, bag: [
+    { id: 1, slot: 'pendant', rarity: 4, tier: 21, plus: 0, affixes: [['critDmg', 1.3], ['dmg', 0.7], ['hp', 1]], unique: 'moon' },
+    { id: 2, slot: 'charm', rarity: 1, tier: 99, plus: 0, affixes: [['armorPen', 2]] },
+    { id: 3, slot: 'robe', rarity: 0, tier: 1 }, { id: 4, slot: 'boots', rarity: 3, tier: 'x', affixes: [['speed', 1], ['luck', 0.05]] }],
+    equip: { pendant: 1, charm: 2 } },
+  'gear-new': { v: 4, chartRefund: 0, slotPlus: { charm: 2 }, bag: [
+    { id: 1, slot: 'charm', rarity: 6, tier: 12, plus: 0, spent: 0, affixes: [], subs: [['dmg', 8], ['armorPen', 25], ['crit', 15]], name: 'A' },
+    { id: 2, slot: 'robe', rarity: 99, tier: 5000, subs: [['armorPen', 9], ['nope', 3], ['hp', 'many'], ['speed', -4], ['regen', 1e300], 'x', ['luck']] },
+    { id: 3, slot: 'boots', rarity: -2, tier: 0.5, subs: [['dmg', 1], ['hp', 2], ['speed', 3], ['crit', 4], ['critDmg', 5], ['haste', 6], ['armor', 7], ['regen', 8], ['pickup', 9]] },
+    { id: 4, slot: 'pendant', rarity: 2, tier: 3, subs: 'none', affixes: [['crit', 1]] },
+    { id: 5, slot: 'charm', rarity: 3, tier: 2, subs: [], affixes: [['crit', 1]] }],
+    equip: { charm: 1, robe: 2 } },
 }
 
 // The chart's prestige layers (godot/account/chart_prestige.gd): saves whose base branches are owned whole, with
@@ -240,9 +279,13 @@ exports.expect = () => {
   const now = JSON.parse(game.run('JSON.stringify(buildHero(0))'))
   // The inventory measured 2.6105283536938093 with now.json's chart points; the port's save step 1->2 refunds them,
   // so the damage is the hero's and the gear's alone (its max health never had a chart bonus).
-  want.now_dmg_mul = [now.dmgMul, 2.4694723536938086]; want.now_max = [now.max, 283]
+  // The gear rules of 21 December 2026 convert now.json's items, never to less (gear.json old.about): the inventory
+  // measured 2.4694723536938086 damage, 283 health and item 0's dmg 22.043865883128113 before; its substats stay. The main stat
+  // grows with rarity (gear.json rarity_main, the owner, 21 December 2026): item 0 is Epic (x1.15).
+  want.now_dmg_mul = [now.dmgMul, 2.6253378791924935]; want.now_max = [now.max, 344]
   const st = JSON.parse(game.run('JSON.stringify(itemStats(account.bag[0]))'))
-  const k = { dmg: 22.043865883128113, pickup: 39.70300644332129, crit: 6.132603488686241, dash: 12.60909128514928 }
+  const k = { dmg: 30.8837890625, pickup: 39.70300644332129, crit: 6.132603488686241, dash: 12.60909128514928 }
+  if (!(now.dmgMul >= 2.4694723536938086 && now.max >= 283 && st.dmg >= 22.043865883128113)) throw new Error('account: converted gear gives less than before')
   if (Object.keys(st).join() !== Object.keys(k).join()) throw new Error('itemStats(now bag[0]) keys are ' + Object.keys(st))
   for (const key of Object.keys(k)) want['now_item0_' + key] = [st[key], k[key]]
   for (const [name, [js, measured]] of Object.entries(want)) {

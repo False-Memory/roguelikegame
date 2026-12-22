@@ -1,5 +1,5 @@
 {
- "about": "The lobby's one-time notices (Lobby.refund_notice, Lobby.chart_notice_text). Each %s is filled in by the code, in order.",
+ "about": "The lobby's one-time notices (Lobby.refund_notice, Lobby.chart_notice_text, Lobby.gear_notice_text). Each %s is filled in by the code, in order.",
  "chart_change": {
   "eyebrow": "The Meridian Chart",
   "title": "The Meridian Chart has changed",
@@ -14,6 +14,18 @@
   "item": "◇ %s",
   "total": "◆ %s Jade refunded",
   "open": "Open the Meridian Chart",
+  "close": "Close"
+ },
+ "gear_change": {
+  "eyebrow": "The Armory",
+  "title": "Gear has new rules",
+  "intro": "Enhancing now upgrades an equipment slot instead of an item. Whatever you wear in a slot gets the slot's level, so a better item swaps in with every upgrade.",
+  "levels": "Each slot took the highest upgrade among your items for it:",
+  "slot": "◇ %s +%s",
+  "refund": "The upgrades on your other items were paid back in full: ◇ %s Spirit Stones and ◆ %s Jade.",
+  "none": "No other item had upgrades, so nothing needed paying back.",
+  "rules": "Gear also has new rules. An upgrade raises only the main stat; substats are rolled once and never grow. Pendants now give crit damage, and crit chance can roll as a substat on any item. Rarity now means more substats, up to Mythic and Prismatic, and tiers rise every five stages. Gear is no longer dropped during a run: at the end of every run you earn merit, and it decides how rare your 3 or 4 new items are. Your old items kept every stat: their tier was renumbered to match what they gave, and pendants turned their crit chance into crit damage.",
+  "open": "Open the Armory",
   "close": "Close"
  }
 }

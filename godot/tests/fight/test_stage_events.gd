@@ -364,7 +364,7 @@ func test_thief_caught_drops_his_hoard() -> void:
 	eq(_why(log), "done", "caught")
 	var jade: int = 0
 	var stones: int = 0
-	var gear: int = 0
+	var seals: int = 0
 	for o: Drop in f.drops:
 		if o.type == "jade":
 			jade += 1
@@ -372,11 +372,11 @@ func test_thief_caught_drops_his_hoard() -> void:
 		elif o.type == "stone":
 			stones += 1
 	for o: Drop in f.drops:
-		if o.type == "gear":
-			gear += 1
+		if o.type == "merit":
+			seals += 1
 	eq(jade, 4, "four Jade pouches")
 	eq(stones, 3, "three spirit stones")
-	eq(gear, 1, "a piece of gear")
+	eq(seals, 1, "a merit seal")
 
 
 func test_shrine_gives_a_blessing() -> void:

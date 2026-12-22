@@ -4,12 +4,16 @@ extends RefCounted
 ## tests/godot/ref/account_data.cjs (--check tells when they drift apart). Read through JsJson, so every number is
 ## exactly the one written there; numbers in the account rules come from here, never from .gd text. The Meridian
 ## Chart is the port's own (data/account/chart.json, written by tools/chart/make_chart.cjs), and the prices of the
-## old chart come from its frozen copy (data/account/chart_v1.json) for the save step that refunds it.
+## old chart come from its frozen copy (data/account/chart_v1.json) for the save step that refunds it. The gear rules
+## are the port's own too (data/account/gear.json, the owner, 21 December 2026): its rarities, bag size and slot main
+## stats replace the JavaScript game's; account.json's tier_mul, stats' roll sizes and rules.gear stay, for reading
+## items from before (SaveClean.restore, AccountGear.convert_old).
 ## Read once and shared: nothing in here changes.
 
 const FILE: String = "res://data/account/account.json"
 const CHART_FILE: String = "res://data/account/chart.json"
 const OLD_CHART_FILE: String = "res://data/account/chart_v1.json"
+const GEAR_FILE: String = "res://data/account/gear.json"
 
 var meta_v: float = 0.0
 var heroes: Array = []
@@ -72,6 +76,14 @@ var rolls: Dictionary = {}
 var actions: Dictionary = {}
 var daily: Dictionary = {}
 var bank: Dictionary = {}
+## data/account/gear.json: the gear rules (rarities, main stats, tiers, substats, merit).
+var gear2: Dictionary = {}
+## The fight's run lengths merit's caps are made from (gear.json merit about): a stage's seconds before its master
+## (data/fight/rules.json run_length) and an Ascent floor's before its guardian (data/fight/ascent.json wave).
+var stage_secs: float = 0.0
+var floor_secs: float = 0.0
+## tier_up[t - 1]: tier t's main stat factor, tier_growth^(t - 1), made by repeated multiplication (no pow).
+var tier_up: PackedFloat64Array = PackedFloat64Array()
 ## Reasons the file could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 
@@ -83,6 +95,7 @@ static func shared() -> AccountContent:
 		_shared = AccountContent.new()
 		_shared._load(FILE)
 		_shared._load_chart(CHART_FILE, OLD_CHART_FILE)
+		_shared._load_gear(GEAR_FILE)
 	return _shared
 
 
@@ -154,6 +167,61 @@ func _load(path: String) -> void:
 			or manual_ids.is_empty() or arsenal.is_empty() or rolls.is_empty() or bank.is_empty() \
 			or vow_rules.is_empty() or ascent_rules.is_empty():
 		errors.append(path + ": a table is missing")
+
+
+## The port's gear rules: the rarities and the bag size replace the JavaScript game's, each slot's main stat is the
+## one gear.json names, and the tiers' factors are made.
+func _load_gear(path: String) -> void:
+	var parsed: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(path))
+	if not parsed.ok or not (parsed.value is Dictionary):
+		errors.append("%s: %s" % [path, parsed.error])
+		return
+	gear2 = parsed.value
+	rarities = gear2.get("rarities", [])
+	bag_cap = num(gear2, "bag_cap")
+	var mains: Dictionary = gear2.get("main", {})
+	for s: Dictionary in slots:
+		var m: Array = mains.get(s["id"], [])
+		if m.size() != 2:
+			errors.append(path + ": no main stat for slot " + str(s["id"]))
+			continue
+		s["main"] = m[0]
+	var x: float = 1.0
+	for i: int in int(num(gear2, "tier_max")):
+		tier_up.append(x)
+		x *= num(gear2, "tier_growth")
+	if rarities.is_empty() or tier_up.is_empty() or not (gear2.get("merit", null) is Dictionary):
+		errors.append(path + ": a gear table is missing")
+	# The highest stage's tier (one every stages_per_tier stages, up to clean.stage_max) must have a main stat factor,
+	# or an item rolled there would be clamped to a lower tier when the save is read again.
+	var per: float = num(gear2, "stages_per_tier")
+	if not (per >= 1.0) or 1.0 + floorf((num(clean, "stage_max") - 1.0) / per) > float(tier_up.size()):
+		errors.append(path + ": the highest stage's tier is past tier_max")
+	# The stage's length (rules.json pace.run_length when the pace is on, else run_length) and the Ascent mode's
+	# floor (ascent.json mode.wave), up to the master and the guardian.
+	var pace: Dictionary = _fight_obj("res://data/fight/rules.json", "pace")
+	stage_secs = num(pace, "run_length") if AccountNum.truthy(pace.get("on", null)) \
+			else _fight_num("res://data/fight/rules.json", "run_length")
+	floor_secs = num(_fight_obj("res://data/fight/ascent.json", "mode"), "wave")
+	if not (stage_secs > 0.0 and floor_secs > 0.0):
+		errors.append("the fight's run lengths are missing (rules.json pace, ascent.json mode.wave)")
+
+
+## One number of a fight table, read for the account's rules (an error when it is missing).
+func _fight_obj(path: String, key: String) -> Dictionary:
+	var parsed: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(path))
+	if not parsed.ok or not (parsed.value is Dictionary) or not ((parsed.value as Dictionary).get(key, null) is Dictionary):
+		errors.append("%s: no %s" % [path, key])
+		return {}
+	return (parsed.value as Dictionary)[key]
+
+
+func _fight_num(path: String, key: String) -> float:
+	var parsed: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(path))
+	if not parsed.ok or not (parsed.value is Dictionary) or not AccountNum.is_num((parsed.value as Dictionary).get(key, null)):
+		errors.append("%s: no %s" % [path, key])
+		return 0.0
+	return AccountNum.f((parsed.value as Dictionary)[key])
 
 
 ## The chart and the old chart's prices.

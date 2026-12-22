@@ -822,18 +822,52 @@ func set_account(acc: Dictionary) -> void:
 ## part in chartRefund) or with the Renown ranks' stat bonuses moved into the chart (rankNotice, written by save step
 ## 1->2 for a rank that had them). It is marked told through refund_ack (saved, as the JavaScript game saves) and
 ## shown: what was refunded, the bonuses this rank gave, what the old table had opened that stays (legacyRank), a
-## button to the chart and Close. The words are data/view/notices.json "chart_change".
+## button to the chart and Close. The words are data/view/notices.json "chart_change". The gear notice (gear_notice)
+## follows when the chart's is closed, or shows alone.
 func refund_notice() -> void:
 	if not (AccountNum.f(account.get("refund", null)) > 0.0) and not AccountNum.truthy(account.get("rankNotice", null)):
+		gear_notice()
 		return
 	var before: Dictionary = account
 	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.refund_ack(a, c))
 	if not r.ok:
+		gear_notice()
 		return
 	var parts: Array = chart_notice_text(before, AccountNum.f(r.value))
 	var w: Dictionary = notices()["chart_change"]
 	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]),
-			[[str(w["open"]), func() -> void: open_page("tree"), "primary"], [str(w["close"]), null, "ghost"]])
+			[[str(w["open"]), func() -> void: open_page("tree"), "primary"], [str(w["close"]), func() -> void: gear_notice(), "ghost"]])
+
+
+## Once, when the account's gear upgrades were moved to the slots (slotNotice, written by SaveClean.old_gear): what
+## changed, each slot's level and what was paid back, a button to the Armory and Close. Marked told through
+## slot_notice_ack. The words are data/view/notices.json "gear_change".
+func gear_notice() -> void:
+	if not AccountNum.truthy(account.get("slotNotice", null)):
+		return
+	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.slot_notice_ack(a, c))
+	if not r.ok:
+		return
+	var parts: Array = gear_notice_text(account, r.value as Dictionary)
+	var w: Dictionary = notices()["gear_change"]
+	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]),
+			[[str(w["open"]), func() -> void: open_page("armory"), "primary"], [str(w["close"]), null, "ghost"]])
+
+
+## The gear notice's title and text for account acc (its slot levels) and paid ({stones, jade}, what was refunded).
+static func gear_notice_text(acc: Dictionary, paid: Dictionary) -> Array:
+	var w: Dictionary = notices()["gear_change"]
+	var out: PackedStringArray = PackedStringArray([str(w["intro"])])
+	var lines: PackedStringArray = PackedStringArray([str(w["levels"])])
+	for sv: Variant in AccountContent.shared().slots:
+		var s: Dictionary = sv
+		lines.append(str(w["slot"]) % [str(s["name"]), LobbyText.num(AccountGear.slot_level(acc, str(s["id"])))])
+	out.append("\n".join(lines))
+	var stones: float = AccountNum.or0(paid.get("stones", null))
+	var jade: float = AccountNum.or0(paid.get("jade", null))
+	out.append(str(w["refund"]) % [LobbyText.num(stones), LobbyText.num(jade)] if stones > 0.0 or jade > 0.0 else str(w["none"]))
+	out.append(str(w["rules"]))
+	return [str(w["title"]), "\n\n".join(out)]
 
 
 static var _notices: Dictionary = {}
@@ -855,14 +889,17 @@ static func notices() -> Dictionary:
 ## The notices' texts from file (notices.json as read, or {}): every text the notice reads is there, and one the
 ## file lacks, or whose %s count is wrong, falls back to NOTICE_FALLBACK's plain one.
 static func notice_texts(file: Dictionary) -> Dictionary:
-	var chart: Dictionary = NOTICE_FALLBACK.duplicate()
-	var got: Variant = file.get("chart_change", null)
-	if got is Dictionary:
-		for k: Variant in chart:
-			var t: Variant = (got as Dictionary).get(k, null)
-			if t is String and (t as String).count("%s") == (chart[k] as String).count("%s"):
-				chart[k] = t
-	return {"chart_change": chart}
+	var out: Dictionary = {}
+	for id: String in ["chart_change", "gear_change"]:
+		var texts: Dictionary = (NOTICE_FALLBACK if id == "chart_change" else GEAR_FALLBACK).duplicate()
+		var got: Variant = file.get(id, null)
+		if got is Dictionary:
+			for k: Variant in texts:
+				var t: Variant = (got as Dictionary).get(k, null)
+				if t is String and (t as String).count("%s") == (texts[k] as String).count("%s"):
+					texts[k] = t
+		out[id] = texts
+	return out
 
 
 ## The notice's texts when data/view/notices.json cannot give them (see notices()).
@@ -873,6 +910,14 @@ const NOTICE_FALLBACK: Dictionary = {"eyebrow": "The Meridian Chart", "title": "
 	"keeps": "You keep:", "keep_maps": "The Ascent on every trial", "keep_vows": "The vows %s",
 	"keep_cap": "A vow limit of %s points", "item": "- %s", "total": "%s Jade refunded",
 	"open": "Open the Meridian Chart", "close": "Close"}
+
+
+## The gear notice's texts when data/view/notices.json cannot give them.
+const GEAR_FALLBACK: Dictionary = {"eyebrow": "The Armory", "title": "Gear has new rules",
+	"intro": "Enhancing now upgrades an equipment slot, not an item.", "levels": "Your slots:", "slot": "- %s +%s",
+	"refund": "Paid back: %s Spirit Stones and %s Jade.", "none": "Nothing needed paying back.",
+	"rules": "Upgrades raise the main stat only; items now come from merit at the end of a run.",
+	"open": "Open the Armory", "close": "Close"}
 
 
 ## The notice's title and text for account acc as it was before the notice (refund, chartRefund, rankNotice,

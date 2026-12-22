@@ -44,6 +44,10 @@ func read(text: String) -> Read:
 
 
 ## meta.js metaVer: a whole number >= 0, else 0.
+## The save version made by the step that moved gear upgrades to the slots (2->3; old_gear's refund).
+const GEAR_STEP_V: float = 3.0
+
+
 static func version_of(o: Variant) -> float:
 	var v: Variant = AccountNum.at(o, "v")
 	if v is float:
@@ -70,8 +74,9 @@ func fresh() -> Dictionary:
 		"heroes": hs, "bag": [], "equip": equip, "pages": {}, "nextId": one, "peril": peril, "daily": null,
 		"totals": _fresh_totals(), "tree": [], "seen": {}, "refund": zero, "arsenal": {"v": one, "keep": [], "fresh": []}}
 	_clean_exts(a)
-	# Its chart is the new one from the start (old_chart).
+	# Its chart is the new one from the start (old_chart), and its upgrades are the slots' (old_gear).
 	a["chartRefund"] = zero
+	a[AccountGear.SLOTS_KEY] = AccountGear.slot_clean({})
 	return a
 
 
@@ -108,6 +113,16 @@ func _step(n: int, o: Dictionary) -> void:
 			# Meridian Chart and the Renown ranks were redrawn. Nothing is done here: old_chart, after the steps, refunds
 			# the old chart and records the old rank for a save of any version, since the version alone cannot tell
 			# whether a save comes from the JavaScript game.
+			pass
+		2:
+			# 2->3 (the port's own step; account_ref.cjs PORT_STEPS): gear upgrades moved from the items to the
+			# slots. Nothing is done here: old_gear, at the end of restore, makes the slot levels and the refund for
+			# a save without slotPlus. The new number keeps an older build of the port from writing over such a save.
+			pass
+		3:
+			# 3->4 (the port's own step; account_ref.cjs PORT_STEPS): the gear rules of 21 December 2026 (tiers,
+			# substats, rarities, merit). Nothing is done here: restore converts every item without a subs list
+			# (AccountGear.convert_old), whatever the version.
 			pass
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
@@ -260,7 +275,91 @@ func restore(old_in: Dictionary) -> Dictionary:
 			a.erase(ChartPrestige.KEY)
 		else:
 			a[ChartPrestige.KEY] = pr
+	# The slots' upgrade levels: cleaned when the save has them, made once from the items when it has not.
+	if a.get(AccountGear.SLOTS_KEY, null) is Dictionary:
+		a[AccountGear.SLOTS_KEY] = AccountGear.slot_clean(a[AccountGear.SLOTS_KEY])
+	else:
+		old_gear(a, version_of(old_in) < GEAR_STEP_V)
+	# Items from before the gear rules of 21 December 2026 are made new once, at their slot's level (convert_old).
+	var converted: bool = false
+	for v: Variant in bag:
+		var it: Dictionary = v
+		if not AccountGear.is_new(it):
+			AccountGear.convert_old(it, AccountGear.slot_level(a, str(it["slot"])))
+			converted = true
+	if converted:
+		a["slotNotice"] = 1.0
 	return a
+
+
+## Gear upgrades moved from the items to the equipment slots (the owner, 21 December 2026; AccountGear). Run once, by
+## restore, on a clean account a without the slotPlus field (every save made before the move: the JavaScript game's
+## and the port's up to version 2); slotPlus is the record that it ran, and restore only cleans it afterwards, so it
+## never runs twice on one account. Nobody loses their best upgrade, and nothing spent is lost:
+##   - each slot's level is the highest plus among the bag's items of that slot (0 when none);
+##   - the item that gave it counts as moved to the slot: the worn item when it has that plus, else the first such
+##     item in the bag;
+##   - every other item's enhancing is paid back at the old per-item prices (AccountGear.item_spent: meta.js
+##     enhanceCost summed over its levels), Spirit Stones to stones and Jade to jade.
+## Written: slotPlus, slotRefund {stones, jade} (what was paid back), and slotNotice 1 when any item had a plus (the
+## lobby tells of the change once: AccountActions.slot_notice_ack). Items keep their plus and spent, which nothing
+## else reads. The refund belongs to the save step 2->3 (refund: the save was read at a version below 3): a save of
+## version 3 or more has been through it, so one whose slotPlus was lost or damaged gets its slot levels made again
+## from its items and is paid nothing twice. account_ref.cjs __oldGear is its JavaScript twin.
+static func old_gear(a: Dictionary, refund: bool = true) -> void:
+	var c: AccountContent = AccountContent.shared()
+	var levels: Dictionary = {}
+	for s: String in c.slot_ids:
+		levels[s] = 0.0
+	var kept: Dictionary = {}
+	var stones: float = 0.0
+	var jade: float = 0.0
+	var any: bool = false
+	var equip: Dictionary = AccountNum.meta_obj(a.get("equip", null))
+	for v: Variant in a.get("bag", []):
+		var it: Dictionary = v
+		var plus: float = AccountNum.f(it.get("plus", null))
+		if not (plus > 0.0):
+			continue
+		any = true
+		var spent: Dictionary = AccountGear.item_spent(it)
+		stones += AccountNum.f(spent["stones"])
+		jade += AccountNum.f(spent["jade"])
+		var slot: String = str(it["slot"])
+		var worn: bool = AccountNum.same(equip.get(slot, null), it["id"])
+		var k: Dictionary = kept.get(slot, {})
+		if k.is_empty() or plus > AccountNum.f(k["plus"]) or (plus == AccountNum.f(k["plus"]) and worn and not k["worn"]):
+			kept[slot] = {"plus": plus, "spent": spent, "worn": worn}
+	for s: String in c.slot_ids:
+		if kept.has(s):
+			var k: Dictionary = kept[s]
+			levels[s] = k["plus"]
+			stones -= AccountNum.f((k["spent"] as Dictionary)["stones"])
+			jade -= AccountNum.f((k["spent"] as Dictionary)["jade"])
+	if not refund:
+		stones = 0.0
+		jade = 0.0
+		any = false
+	a["stones"] = AccountNum.f(a.get("stones", null)) + stones
+	a["jade"] = AccountNum.f(a.get("jade", null)) + jade
+	a[AccountGear.SLOTS_KEY] = levels
+	a["slotRefund"] = {"stones": stones, "jade": jade}
+	if any:
+		a["slotNotice"] = 1.0
+
+
+## Whether restore runs old_gear on old (a parsed save, before its upgrade) or converts one of its items (an item
+## with a slot and no subs list: convert_old), so the store writes the result at once.
+static func moves_gear(old: Dictionary) -> bool:
+	if not (old.get(AccountGear.SLOTS_KEY, null) is Dictionary):
+		return true
+	var bag: Variant = old.get("bag", null)
+	if bag is Array:
+		for e: Variant in bag:
+			if e is Dictionary and (e as Dictionary).get("slot", null) is String \
+					and not ((e as Dictionary).get("subs", null) is Array):
+				return true
+	return false
 
 
 ## meta.js metaHero
@@ -307,9 +406,19 @@ func item(raw: Variant) -> Variant:
 					JsNum.math_max(AccountContent.num(cl, "factor_min"), AccountNum.f(fac)))])
 	var it: Dictionary = o.duplicate()
 	it["id"] = AccountNum.meta_int(o.get("id", null))
-	it["rarity"] = AccountNum.meta_int(o.get("rarity", null), 0.0, 0.0, AccountContent.num(cl, "rarity_max"))
-	it["tier"] = AccountNum.meta_int(o.get("tier", null), AccountContent.num(cl, "tier_min"),
-			AccountContent.num(cl, "tier_min"), AccountContent.num(cl, "tier_max"))
+	if o.get("subs", null) is Array:
+		# An item of the gear rules of 21 December 2026 (data/account/gear.json): its rarity and tier from those
+		# lists, its substats each a known gear stat that may be on this slot, with a number from 0 to sub_max, at
+		# most subs_most of them. An item from before keeps the old limits here and is converted by restore.
+		var g: Dictionary = c.gear2
+		it["rarity"] = AccountNum.meta_int(o.get("rarity", null), 0.0, 0.0, float(c.rarities.size() - 1))
+		it["tier"] = AccountNum.meta_int(o.get("tier", null), 1.0, 1.0, AccountContent.num(g, "tier_max"))
+		it["subs"] = _subs(o["subs"] as Array, str(slot_v))
+		affixes = []
+	else:
+		it["rarity"] = AccountNum.meta_int(o.get("rarity", null), 0.0, 0.0, AccountContent.num(cl, "rarity_max"))
+		it["tier"] = AccountNum.meta_int(o.get("tier", null), AccountContent.num(cl, "tier_min"),
+				AccountContent.num(cl, "tier_min"), AccountContent.num(cl, "tier_max"))
 	it["plus"] = AccountNum.meta_int(o.get("plus", null), 0.0, 0.0, AccountContent.num(cl, "plus_max"))
 	it["spent"] = AccountNum.meta_int(o.get("spent", null))
 	it["affixes"] = affixes
@@ -326,6 +435,28 @@ func item(raw: Variant) -> Variant:
 	if not known:
 		it.erase("unique")
 	return it
+
+
+## The clean substats of a saved list (item): [stat key, value] pairs whose key is one of gear.json subs that may be
+## on slot slot_id and whose value is a finite number (clamped to 0..sub_max), at most subs_most of them.
+func _subs(raw: Array, slot_id: String) -> Array:
+	var g: Dictionary = c.gear2
+	var ranges: Dictionary = g["subs"]
+	var out: Array = []
+	for e: Variant in raw:
+		if float(out.size()) >= AccountContent.num(g, "subs_most"):
+			break
+		if not (e is Array):
+			continue
+		var a: Array = e
+		var key: Variant = AccountNum.item(a, 0)
+		if not (key is String) or not ranges.has(key) or not AccountGear.rolls_on(c.stats[key] as Dictionary, slot_id):
+			continue
+		var v: Variant = AccountNum.item(a, 1)
+		if not AccountNum.is_num(v) or not is_finite(AccountNum.f(v)):
+			continue
+		out.append([key, JsNum.math_min(AccountContent.num(g, "sub_max"), JsNum.math_max(0.0, AccountNum.f(v)))])
+	return out
 
 
 ## meta.js metaBag: fills bag with the clean items (unreadable ones dropped, missing or repeated ids renumbered) and

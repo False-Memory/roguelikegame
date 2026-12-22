@@ -245,25 +245,28 @@ static func recipes(f: Fight) -> Array:
 	return out
 
 
-## hud.js hudLoot: what the run has found so far.
+## hud.js hudLoot: what the run has found so far. Gear is rolled from the run's merit when it ends (the owner, 21
+## December 2026): the merit seals picked up are counted here.
 static func loot_so_far(f: Fight, jade: float) -> String:
 	var shards: int = 0
 	var pages: int = 0
-	var items: int = 0
+	var seals: int = 0
 	for e: Dictionary in f.loot:
 		match str(e.get("type", "")):
 			"shard":
 				shards += int(FightData.num(e, "n"))
 			"page":
 				pages += 1
-			"gear":
-				items += 1
+			"merit":
+				seals += int(FightData.num(e, "n"))
 	var out: PackedStringArray = PackedStringArray(["◆ %d Jade" % int(jade), "◈ %d Spirit Stones" % f.stones])
 	if shards > 0:
 		out.append("%d hero shard%s" % [shards, "s" if shards > 1 else ""])
 	if pages > 0:
 		out.append("%d manual page%s" % [pages, "s" if pages > 1 else ""])
-	out.append("%d equipment" % items)
+	if seals > 0:
+		out.append("%d merit seal%s" % [seals, "s" if seals > 1 else ""])
+	out.append("gear at the end")
 	return GameFont.shown(" · ".join(out))
 
 
@@ -514,6 +517,11 @@ static func result_gains(r: Dictionary, acc: Dictionary) -> Array:
 		var d: Dictionary = it
 		if not lost_ids.has(AccountNum.or0(d.get("id", null))):
 			kept.append(LobbyText.item_line(d))
+	var m: Dictionary = AccountNum.meta_obj(r.get("merit", null))
+	if not m.is_empty():
+		kept.insert(0, "Merit %s · level %s%s" % [LobbyText.num(JsNum.math_floor(AccountNum.or0(m.get("points", null)))),
+				LobbyText.num(AccountNum.or0(m.get("level", null))), " · tier %s" % LobbyText.num(AccountNum.or0(m.get("tier", null)))
+				if AccountNum.or0(m.get("items", null)) > 0.0 else " · too little for gear"])
 	if not kept.is_empty():
 		out.append(["Equipment found", "\n".join(kept)])
 	if not lost.is_empty():

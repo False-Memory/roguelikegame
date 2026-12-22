@@ -92,13 +92,15 @@ const data = {
       // Armor (the chart's prestige layers, the port's own): the fight's armor_flat_k and armor_flat_cap
       // (data/fight/rules.json) and the hit the rating counts it against.
       armor_flat_k: 10, armor_flat_cap: 0.5, armor_flat_hit: 20 },
-    // meta.js rollRarity, makeItem, randomShardHero, enhanceCost, enhance, salvageValue, claimBonus; daily's deal;
-    // artArsFresh's cap. The rarity thresholds' natural logarithms are V8's (Math.log): rollRarity compares the
+    // meta.js rollRarity, makeItem, randomShardHero, enhanceCost (an item's old prices, which the move of the
+    // upgrades to the slots refunds), salvageValue (without the half of `spent`: account_ref.cjs portSlots), claimBonus;
+    // the slots' upgrade prices (slot_stones, slot_jade: account_ref.cjs PORT_SLOT); daily's deal; artArsFresh's cap. The rarity thresholds' natural logarithms are V8's (Math.log): rollRarity compares the
     // draw with threshold^(1 + luck) = exp((1 + luck) ln threshold), with no pow (godot/status/H1.md, P13).
     rolls: { thresholds: [0.985, 0.92, 0.76, 0.46], rarity_of: [4, 3, 2, 1], ln_thresholds: [0.985, 0.92, 0.76, 0.46].map(Math.log),
       rarity_max: 4, luck_per_tier: 0.08, affix_counts: [0, 1, 2, 3, 3], factor_base: 0.7, factor_span: 0.6,
       legend: 4, shard_locked_from: 3, shard_locked_odds: 0.5 },
-    actions: { enhance_stones: 4, enhance_jade: 5, plus_max: 10, salvage: [2, 5, 12, 30, 80], salvage_spent: 0.5,
+    actions: { enhance_stones: 4, enhance_jade: 5, plus_max: 10, salvage: [2, 5, 12, 30, 80],
+      slot_stones: require('./account_ref.cjs').PORT_SLOT.stones, slot_jade: require('./account_ref.cjs').PORT_SLOT.jade,
       bonus_tier: 3, bonus_luck: 0, bonus_min: 3, bonus_shards: 5, fresh_cap: 64 },
     daily: { seed_start: 7, seed_mul: 31, seed_mod: 2147483646, lcg_mul: 16807, lcg_mod: 2147483647, count: 3 },
     // game.js runBank, jadeReward (without Sect Elder's +10%: a chart point now), the page found when every manual is
