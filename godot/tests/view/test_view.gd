@@ -271,10 +271,26 @@ func test_runs_pick_cards_and_pause() -> void:
 						what + ": the pause shows the build with its slots")
 				ok(pt.contains("Loot so far") and pt.contains("Stats") and pt.contains("Attack speed"), what + ": the loot and the stats")
 				ok(m.hud.pause_kicker.text.begins_with(TestAccount.stage_name(stage)), what + ": the trial")
-				var bar: String = m.hud.build_label.text
-				ok(bar.begins_with("武  ") and bar.contains("心  ") and bar.contains("符  "), what + ": the HUD's build bar has its three groups: " + bar)
-				for id: Variant in m.fight.heroes[0].armory.weapons:
-					ok(bar.contains(FightText.glyph(m.fight, str(id)) + str(m.fight.heroes[0].armory.weapons[id])), what + ": each weapon's glyph and level")
+				var ar: Armory = m.fight.heroes[0].armory
+				var shown: Dictionary = {}
+				var empty: Dictionary = {}
+				for sl: Dictionary in m.hud.build_bar.slots:
+					if str(sl["id"]) == "":
+						var had: int = empty.get(sl["kind"], 0)
+						empty[sl["kind"]] = had + 1
+					else:
+						shown[sl["id"]] = sl
+				for kind: String in ["weapon", "passive", "inscription"]:
+					var none: int = empty.get(kind, 0)
+					eq(none, maxi(0, ar.slot_cap(kind) - ar.slots_used(kind)), what + ": the build bar's empty %s slots" % kind)
+				for id: Variant in ar.weapons:
+					var sl: Dictionary = shown.get(str(id), {})
+					var lv: int = ar.weapons[id]
+					var slv: int = sl.get("level", -1)
+					ok(slv == lv and str(sl["glyph"]) == FightText.glyph(m.fight, str(id)),
+							what + ": each weapon's glyph and level on the build bar")
+				for id: Variant in ar.fused:
+					ok(shown.has(str(id)) and str(shown[str(id)]["look"]) == "fused", what + ": a union on the build bar")
 				var at: int = m.fight.steps
 				m.frame(FRAME_US)
 				m.frame(FRAME_US)
