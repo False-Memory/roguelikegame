@@ -179,6 +179,12 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	terrain = Terrain.new(data.terrain)
 	terrain.reset(look, terrain.seed_part_of(seed32))
 	mercy_t = FightData.num(data.loot, "mercy_first")
+	# The pace first: the level curve reads it (Loot.goal_at), also for the levels a hero starts with.
+	var pace: Dictionary = data.rules.get("pace", {})
+	paced = FightData.num(pace, "on") > 0.0
+	_run_len = FightData.num(pace, "run_length") if paced else data.rule("run_length")
+	_stretch = _run_len / data.rule("run_length") if paced else 1.0
+	_pace_dmg = FightData.num(pace, "dmg_per_min") if paced else 0.0
 	var h: FightHero = FightHero.new()
 	h.stats = StatSheet.new(data.hero)
 	h.stats.apply(hero_mods, "start")
@@ -195,7 +201,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.banishes = int(h.stats.get_stat("banishes"))
 	h.ward_t = h.stats.get_stat("ward_cd")
 	h.ward = h.ward_t > 0.0
-	h.goal = FightData.num(data.loot, "goal")
+	h.goal = Loot.goal_at(self, 1)
 	heroes.append(h)
 	h.armory = Armory.new(data, h.stats, hero_i, stars)
 	h.armory.start(start_with)
@@ -206,11 +212,6 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	# Levels a hero starts with (start_level, from outside the fight), each queuing its choice.
 	for i: int in int(h.stats.get_stat("start_level")):
 		Loot.level_up(self, h)
-	var pace: Dictionary = data.rules.get("pace", {})
-	paced = FightData.num(pace, "on") > 0.0
-	_run_len = FightData.num(pace, "run_length") if paced else data.rule("run_length")
-	_stretch = _run_len / data.rule("run_length") if paced else 1.0
-	_pace_dmg = FightData.num(pace, "dmg_per_min") if paced else 0.0
 	_next_elite = data.rule("elite_first") * _stretch / world.get_stat("elite_rate")
 	_master_at = _run_len
 	_diff_dmg = stage.dmg * _power(data.rule("peril_dmg"), peril)
@@ -292,7 +293,7 @@ func set_master_at(t: float) -> void:
 
 
 ## The JavaScript game's pace for the tests that compare with it: the master at 3:00, the schedule unstretched, no
-## growth of the hits. Called before the first step and before set_vows (it sets the master's time back).
+## growth of the hits, the linear level curve. Called before the first step and before set_vows (it sets the master's time back).
 func use_js_pace() -> void:
 	paced = false
 	_run_len = data.rule("run_length")
@@ -303,6 +304,9 @@ func use_js_pace() -> void:
 	_master_at = _run_len
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	StageEvents.start(self)
+	# The JavaScript game's level curve (Loot.goal_at): 5 more qi for every level.
+	for h: FightHero in heroes:
+		h.goal = Loot.goal_at(self, h.level)
 
 
 ## The Ascent mode's schedule (FightAscent.start_mode): the director as it stands after the JavaScript game's 3:00,

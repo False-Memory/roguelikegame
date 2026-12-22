@@ -193,13 +193,29 @@ static func chest_loot(f: Fight, _h: FightHero) -> void:
 		f.loot.append({"type": "page"})
 
 
-## A level gained: goal up by goal_step, a small heal, and a choice queued.
+## A level gained: the next goal (goal_at), a small heal, and a choice queued.
 static func level_up(f: Fight, h: FightHero) -> void:
 	h.level += 1
-	h.goal += _n(f, "goal_step")
+	h.goal = goal_at(f, h.level)
 	f.heal(h, _n(f, "level_heal"))
 	queue_choice(f, h, "level")
 	f._emit("levelup", null, h, float(h.level))
+
+
+## The qi a hero at this level needs for the next one. The JavaScript game's line (use_js_pace, or the curve off):
+## goal + goal_step x (level - 1), 5 more for every level. A paced stage (data/fight/loot.json level_curve):
+## floor((base + step x (level - 1)) x growth^(level - 1)), the power taken by repeated products so that every
+## build gets the same bits.
+static func goal_at(f: Fight, level: int) -> float:
+	var lv: float = float(maxi(1, level) - 1)
+	var c: Dictionary = f.data.loot.get("level_curve", {})
+	if not f.paced or FightData.num(c, "on") <= 0.0:
+		return _n(f, "goal") + _n(f, "goal_step") * lv
+	var g: float = FightData.num(c, "growth")
+	var m: float = 1.0
+	for i: int in maxi(1, level) - 1:
+		m *= g
+	return floorf((FightData.num(c, "base") + FightData.num(c, "step") * lv) * m)
 
 
 ## Queues a choice of cards for hero h: kind "level" or "chest", with its title and kicker (what the HUD shows).
