@@ -1,9 +1,9 @@
 extends RefCounted
 ## A stand-in player for measuring the level-up pace (tests/levels and tools/xp_probe.gd). It walks toward the
-## nearest qi and away from foes close by, and at every hand takes the card that brings an awakening nearest:
-## a union first, then levels for a weapon it holds (the highest first), the passive a held weapon is waiting on,
-## a new weapon (one whose passive is held first), then passives, inscriptions and last boons. A shrine's, the
-## climb's or a gift's hand: its first card. Reads the fight and calls only its input and choice API.
+## nearest qi or chest and away from foes close by, and at every hand takes the card that brings an awakening
+## nearest: a union first, then levels for a weapon it holds (the highest first), the passive a held weapon is
+## waiting on, a new weapon (one whose passive is held first), then passives, inscriptions and last boons. A
+## shrine's, the climb's or a gift's hand: its first card. Reads the fight and calls only its input and choice API.
 
 
 ## The direction the hero walks this step (set_move).
@@ -13,11 +13,12 @@ static func steer(f: Fight) -> void:
 	var my: float = 0.0
 	var best: float = 600.0 * 600.0
 	for o: Drop in f.drops:
-		if o.type != "qi":
+		if o.type != "qi" and o.type != "chest":
 			continue
 		var dx: float = o.x - h.x
 		var dy: float = o.y - h.y
-		var d2: float = dx * dx + dy * dy
+		# A chest counts as twice as near as qi: a player goes for it.
+		var d2: float = (dx * dx + dy * dy) * (0.25 if o.type == "chest" else 1.0)
 		if d2 < best:
 			best = d2
 			mx = dx
@@ -48,14 +49,17 @@ static func steer(f: Fight) -> void:
 		f.set_move(0, 0.0, 0.0)
 
 
-## Every choice waiting is dealt and answered with pick_index.
-static func answer(f: Fight) -> void:
+## Every choice waiting is dealt and answered with pick_index. tally (if given) counts the choices by kind.
+static func answer(f: Fight, tally: Dictionary = {}) -> void:
 	var h: FightHero = f.heroes[0]
 	for k: int in 60:
 		if h.hand.is_empty():
 			if h.choices.is_empty():
 				return
-			f.next_choice(0)
+			var c: Dictionary = f.next_choice(0)
+			var kind: String = str(c.get("kind", ""))
+			var had: int = tally.get(kind, 0)
+			tally[kind] = had + 1
 		if h.hand.is_empty() or not f.pick(0, pick_index(f)):
 			h.hand = []
 
@@ -118,8 +122,9 @@ static func all_full(a: Armory) -> bool:
 
 
 ## One run of the bot: the hero kept alive (its health topped up every step), up to secs seconds or the master's
-## fall. Returns the level at 1, 3 and 5 minutes, when the master fell (-1: not), when every slot was full and every
-## slot maxed (-1: never), the awakenings at 5:00 and at the end, the level at the end, and the times it would have fallen.
+## fall. Returns the level at 1, 3 and 5 minutes, when the master fell (-1: not), when every slot was full and
+## every slot maxed (-1: never), the awakenings at 5:00 and at the end, the level at the end, the times it would
+## have fallen, the level and time of each awakening, and the choices by kind (chests at 5:00 and in all).
 static func run(seed32: int, stage_i: int, hero_i: int, secs: float, js_pace: bool = false) -> Dictionary:
 	var f: Fight = Fight.new(seed32, stage_i, 0, [], [], hero_i)
 	if js_pace:
@@ -136,12 +141,14 @@ static func run(seed32: int, stage_i: int, hero_i: int, secs: float, js_pace: bo
 	var maxed_lv: int = 0
 	var falls: int = 0
 	var awk_at: PackedStringArray = PackedStringArray()
+	var tally: Dictionary = {}
+	var chests300: int = 0
 	var h: FightHero = f.heroes[0]
 	var n: int = int(secs * 60.0)
 	for i: int in n:
 		steer(f)
 		f.step()
-		answer(f)
+		answer(f, tally)
 		if h.hp <= 0.0:
 			falls += 1
 		h.hp = h.stats.get_stat("max")
@@ -153,6 +160,7 @@ static func run(seed32: int, stage_i: int, hero_i: int, secs: float, js_pace: bo
 		elif t == 18000:
 			l300 = h.level
 			awk300 = h.armory.awake.size()
+			chests300 = tally.get("chest", 0)
 		if h.armory.awake.size() > awk_at.size():
 			awk_at.append("L%d@%d" % [h.level, int(f.time())])
 		if full < 0.0 and all_full(h.armory):
@@ -165,12 +173,15 @@ static func run(seed32: int, stage_i: int, hero_i: int, secs: float, js_pace: bo
 			fell = f.time()
 		if f.result != "":
 			break
+	var chests: int = tally.get("chest", 0)
 	if f.steps < 18000:
+		chests300 = chests
 		l300 = h.level
 		awk300 = h.armory.awake.size()
 	return {"l60": l60, "l180": l180, "l300": l300, "fell": fell, "full": full, "maxed": maxed, "awk300": awk300,
 		"awk": h.armory.awake.size(), "level": h.level, "falls": falls, "steps": f.steps,
-		"awk_at": ",".join(awk_at), "full_lv": full_lv, "maxed_lv": maxed_lv}
+		"awk_at": ",".join(awk_at), "full_lv": full_lv, "maxed_lv": maxed_lv,
+		"chests300": chests300, "chests": chests, "tally": str(tally).replace(" ", "")}
 
 
 ## The Ascent mode from a checkpoint (from floors behind it) with the bot, kept alive, for secs seconds: the level

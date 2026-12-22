@@ -8,7 +8,7 @@
  "bun_heal": 30,
  "goal": 5, "goal_step": 5, "level_heal": 5,
  "level_curve": {"about": "The qi each level needs on a paced stage (Loot.goal_at; the owner, 22 December 2026: a steeper curve, so that a 5-minute stage gives at least two awakened weapons but does not fill and max every slot): floor((base + step x (level - 1)) x growth^(level - 1)). Off (on 0) or with Fight.use_js_pace it is the JavaScript game's line above: goal + goal_step x (level - 1).",
-  "on": 1, "base": 5, "step": 5, "growth": 1.035},
+  "on": 1, "base": 5, "step": 6, "growth": 1.05},
  "talisman": 40, "talisman_damage": 2,
  "spread": 22, "thief_spread": 60, "shard_own": 0.6,
  "moon_qi": 2, "moon_odds": 3,
