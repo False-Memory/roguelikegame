@@ -115,7 +115,7 @@ func _hit(f: Fight, e: Foe) -> float:
 
 
 ## The stage master takes no hit growth from the clock; it rages instead: one rage for every rage_every seconds it
-## lives, each adding rage_step to its damage. With the JavaScript game's pace there is none.
+## lives; its damage is (1 + rage_step) ^ rages (rage_mode compound). With the JavaScript game's pace there is none.
 func test_the_master_rages_instead_of_growing_with_the_clock() -> void:
 	var js: Fight = Fight.new(5, 0, 0, [["max", "=", 1000000000.0]])
 	js.use_js_pace()
@@ -139,12 +139,17 @@ func test_the_master_rages_instead_of_growing_with_the_clock() -> void:
 		var rage: int = floori(secs / every)
 		eq(f.master_rage, rage, "%d s alive: %d rage" % [secs, rage])
 		var hit: float = _master_touch(f)
-		ok(absf(hit - JsNum.math_round(js_hit * (1.0 + step * rage))) <= 1.0, "%d s: the touch x%.1f (%s)" % [secs, 1.0 + step * rage, hit])
+		var mul: float = Fight._power(1.0 + step, rage)
+		ok(absf(hit - JsNum.math_round(js_hit * mul)) <= 1.0, "%d s: the touch x%.4f (%s)" % [secs, mul, hit])
 		if secs != 29:
-			lines.append("%d s %s" % [secs, hit])
+			lines.append("%d s %s (x%.4f)" % [secs, hit, mul])
 	print("RAGE master touch on the hero: ", ", ".join(lines))
 	# Its moves too: what a cast carries is multiplied by the rage and never by the clock.
-	eq(f.rage_mul(true), 1.0 + step * f.master_rage, "the cast multiplier")
+	eq(FightData.num(_pace(), "rage_step"), 0.25, "a quarter more each rage")
+	eq(str(_pace()["rage_mode"]), "compound", "compounding")
+	eq(f.rage_mul(true), Fight._power(1.0 + step, f.master_rage), "the cast multiplier")
+	ok(absf(Fight._power(1.25, 2) - 1.5625) < 1e-12 and absf(Fight._power(1.25, 10) - 9.313225746154785) < 1e-9,
+		"x1.5625 after 60 s, about x9.31 after 300 s")
 	ok(not f.timed_hit(true) and f.timed_hit(false), "the master's hits are not timed, the others are")
 	js.steps = 480 * 60 - 1
 	js.step()

@@ -46,8 +46,10 @@ static func start(f: Fight) -> void:
 	f.ev_rolled = false
 	f.swarm_at = INF
 	f.swarm_came = false
+	f.ev_pool = pr["pool"] if f.ev_paced else f.data.events["order"]
+	f.rivals_on = f.ev_paced
 	f.rival_next = FightData.num(pr["rivals"] as Dictionary, "first") if f.ev_paced else INF
-	f.rival_last = 0.0
+	f.rival_wait = 0.0
 	f.rivals_up = []
 	f.rivals_came = 0
 	var rows: Array = pr.get("timeline", []) if f.ev_paced else f.data.events.get("timeline", [])
@@ -63,7 +65,7 @@ static func start(f: Fight) -> void:
 
 ## The paced stage's rules (events.json paced).
 static func paced_rules(f: Fight) -> Dictionary:
-	return f.data.events.get("paced", {"on": 0.0, "rivals": {}})
+	return f.data.events.get("paced", {"on": 0.0, "rivals": {}, "pool": []})
 
 
 # At the first step of a paced stage: each slot moved by up to jitter seconds either way, and the Swarm's moment.
@@ -93,9 +95,9 @@ static func focus(f: Fight) -> FightHero:
 
 ## Each step after the director (evTick).
 static func tick(f: Fight, t: float) -> void:
-	if f.ev_paced:
-		if not f.ev_rolled:
-			_roll(f)
+	if f.ev_paced and not f.ev_rolled:
+		_roll(f)
+	if f.rivals_on:
 		_rivals(f, t)
 	var s: StageEvent = f.ev
 	if s == null:
@@ -130,13 +132,12 @@ static func wind_up(f: Fight) -> void:
 	f.ev_slots.clear()
 	f.ev_paced = false
 	f.swarm_at = INF
-	f.rival_next = INF
 
 
 # One of the events not seen this run, at random (evPick).
 static func _pick(f: Fight) -> String:
 	var open: Array[String] = []
-	var order: Array = paced_rules(f)["pool"] if f.ev_paced else f.data.events["order"]
+	var order: Array = f.ev_pool
 	for v: Variant in order:
 		var id: String = v
 		if not f.ev_seen.has(id):
@@ -453,7 +454,8 @@ static func _swarm_wave(f: Fight, s: StageEvent, n: int) -> void:
 		s.wave += 1
 
 
-# The rival duelists of a paced stage (paced.rivals): the fallen are let go, then a check every few seconds.
+# The rival duelists by their own rule (paced.rivals): the fallen are let go; while the window is open and fewer
+# than alive_max rivals stand the chance rises; a check every few seconds.
 static func _rivals(f: Fight, t: float) -> void:
 	if not f.rivals_up.is_empty():
 		var up: Array[Foe] = []
@@ -464,26 +466,38 @@ static func _rivals(f: Fight, t: float) -> void:
 				var defs: Dictionary = f.data.events["defs"]
 				announce(f, str((defs["rival"] as Dictionary)["beaten_text"]).replace("{name}", e.name))
 		f.rivals_up = up
+	var g: Dictionary = paced_rules(f)["rivals"]
+	var open: bool = rival_window(f) and f.rivals_alive < int(FightData.num(g, "alive_max"))
+	# Paused (not rising) while two stand or the window is shut, so a third never comes the moment one falls.
+	if open:
+		f.rival_wait += f.dt
 	if t < f.rival_next:
 		return
-	var g: Dictionary = paced_rules(f)["rivals"]
 	f.rival_next += FightData.num(g, "every")
-	if f.master != null or warning(f) or (f.ev != null and f.ev.id == "swarm"):
+	if not open or warning(f) or (f.ev != null and f.ev.id == "swarm"):
 		return
-	if f.rivals_up.size() >= int(FightData.num(g, "alive_max")):
-		return
-	if f.rng.next() < rival_chance(f, t):
+	if f.rng.next() < rival_chance(f):
 		rival_comes(f, t)
 
 
-## The chance that a rival comes at a check at time t: rising with the seconds since the last one came.
-static func rival_chance(f: Fight, t: float) -> float:
+## Whether a rival may come now: on a stage before its master, in the Ascent mode in a floor's wave before its
+## guardian or boss (never at a rest or an interlude), never in the Ascent after a stage's master.
+static func rival_window(f: Fight) -> bool:
+	if not f.rivals_on:
+		return false
+	if f.asc != null and f.asc.phase != "":
+		return f.asc.mode and f.asc.phase == "wave"
+	return f.master == null
+
+
+## The chance that a rival comes at a check: base + per_sec x the seconds it has been rising (rival_wait), at most most.
+static func rival_chance(f: Fight) -> float:
 	var g: Dictionary = paced_rules(f)["rivals"]
-	return minf(FightData.num(g, "most"), FightData.num(g, "base") + FightData.num(g, "per_sec") * (t - f.rival_last))
+	return minf(FightData.num(g, "most"), FightData.num(g, "base") + FightData.num(g, "per_sec") * f.rival_wait)
 
 
-## A rival duelist comes by the paced stage's rule (not the hero's own, away from the hero, off the solids); his
-## chasing speed grows with every second he lives. Null when the fight is full.
+## A rival duelist comes by the rule, alone (not the hero's own, away from the hero, off the solids); his chasing
+## speed grows with every second he lives, and the chance starts again from 0. Null when the fight is full.
 static func rival_comes(f: Fight, t: float) -> Foe:
 	var g: Dictionary = paced_rules(f)["rivals"]
 	var h: FightHero = focus(f)
@@ -512,7 +526,7 @@ static func rival_comes(f: Fight, t: float) -> Foe:
 		f.vows.on_rival(e)
 	f.rivals_up.append(e)
 	f.rivals_came += 1
-	f.rival_last = t
+	f.rival_wait = 0.0
 	var defs: Dictionary = f.data.events["defs"]
 	announce(f, str((defs["rival"] as Dictionary)["challenge_text"]).replace("{name}", e.name))
 	return e

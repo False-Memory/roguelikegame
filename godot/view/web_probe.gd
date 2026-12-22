@@ -72,8 +72,9 @@ func _ready() -> void:
 ## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now,
 ## "rival:<hero>" sends a rival copying hero <hero>, "masters" prints a WEBMASTER line (the masters' and rivals'
 ## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took),
-## "volley" fires a shot of every look and puts a status on four foes. Each prints a WEBCALL line. Those that are
-## not a player's (look, crowd, master, rival, volley, lookset) work only in a build made for the checks (the
+## "volley" fires a shot of every look and puts a status on four foes; for the swarm check (tests/godot/swarm-check.cjs)
+## "swarm" begins the Swarm event and "mend" puts the heroes' health back to full. Each prints a WEBCALL line. Those that are
+## not a player's (look, crowd, master, rival, volley, lookset, swarm, mend) work only in a build made for the checks (the
 ## "Web checks" export preset, feature look_probe) or a debug build: in the players' build they do nothing.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
@@ -129,6 +130,15 @@ func _call(args: Array) -> void:
 			# For the look check (tests/godot/look-check.cjs): the stage's master arrives at the next step.
 			if main.fight != null:
 				main.fight.set_master_at(main.fight.time())
+		"swarm":
+			# For the swarm check (tests/godot/swarm-check.cjs): the Swarm event begins now (its warning first).
+			if main.fight != null and main.fight.ev == null:
+				StageEvents.begin(main.fight, "swarm")
+		"mend":
+			# For the swarm check: the hero's health back to full, so the crowd stays up for the measurement.
+			if main.fight != null:
+				for h: FightHero in main.fight.heroes:
+					h.hp = h.stats.get_stat("max")
 		"masters":
 			var mv: MasterView = main.world.masters
 			var clip: String = "-"
@@ -241,7 +251,7 @@ static func checks_allowed() -> bool:
 
 ## Whether cmd is one of the look check's commands, which no player could do.
 static func _for_checks(cmd: String) -> bool:
-	if cmd == "master" or cmd == "volley":
+	if cmd == "master" or cmd == "volley" or cmd == "swarm" or cmd == "mend":
 		return true
 	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
 		if cmd.begins_with(p):

@@ -57,13 +57,14 @@ static func _t(d: Dictionary, key: String) -> bool:
 
 
 ## What merit (RunBank.merit) reads of a run result, in one place: {mode, stage_n, tribulation, seals, master,
-## stage, floors, guardians, skipped}. mode: the separate Ascent mode (run.mode "ascent"); stage_n: the stage by
+## stage, floors, guardians, floor_bosses, skipped}. mode: the separate Ascent mode (run.mode "ascent"); stage_n: the stage by
 ## number; stage: the kills on the stage ({grunts, elites, rivals, secs}; empty in the Ascent mode); floors: one such
 ## Dictionary per Ascent floor played; guardians: the floor guardians felled; skipped: the floors below the checkpoint
 ## a climb started from, credited once a floor is cleared this run; seals: the merit seals picked up.
 ## The fields read (summary()): stage_number, tribulation, kills_grunts (rival duelists included: f.rivals are taken
 ## out), kills_elites, rivals, run_seconds, master_fell and, in the Ascent mode, ascent_from, ascent_floors_cleared
-## and ascent_floors [{floor, guardian_down, seconds}]. The result gives no kills per floor, so a climb's kills are
+## and ascent_floors [{floor, guardian_down, seconds, boss}] (floor_bosses: the bosses of checkpoint floors felled, boss
+## true; guardians: the other floors cleared). The result gives no kills per floor, so a climb's kills are
 ## shared over its floors by their seconds. A result without those fields (older summaries; a climb on from a
 ## stage's trial, which reads its stage from sealed and shares the rest evenly over its floors) falls back on stage,
 ## peril, kills, elites and time.
@@ -82,26 +83,31 @@ static func merit_input(run: Dictionary) -> Dictionary:
 		"stage_n": JsNum.math_max(1.0, JsNum.math_floor(_n(run, "stage_number"))) if run.has("stage_number") else float(_i(run, "stage")) + 1.0,
 		"tribulation": JsNum.math_max(0.0, _n(run, "tribulation")) if run.has("tribulation") else float(_i(run, "peril")),
 		"seals": seals, "master": _t(run, "master_fell") if run.has("master_fell") else _t(run, "won"),
-		"stage": {}, "floors": [], "guardians": 0.0, "skipped": 0.0}
+		"stage": {}, "floors": [], "guardians": 0.0, "floor_bosses": 0.0, "skipped": 0.0}
 	var whole: Dictionary = {"grunts": grunts, "elites": elites, "rivals": rivals, "secs": secs}
 	if mode:
 		out["master"] = false
 		var played: Array = []
 		var total: float = 0.0
 		var guardians: float = 0.0
+		var bosses: float = 0.0
 		for v: Variant in run.get("ascent_floors", []):
 			if v is Dictionary:
 				var t: float = JsNum.math_max(0.0, _n(v as Dictionary, "seconds"))
 				played.append(t)
 				total += t
 				if _t(v as Dictionary, "guardian_down"):
-					guardians += 1.0
+					if _t(v as Dictionary, "boss"):
+						bosses += 1.0
+					else:
+						guardians += 1.0
 		var floors: Array = []
 		for t: Variant in played:
 			var share: float = AccountNum.f(t) / total if total > 0.0 else 1.0 / float(played.size())
 			floors.append({"grunts": grunts * share, "elites": elites * share, "rivals": rivals * share, "secs": AccountNum.f(t)})
 		out["floors"] = floors
 		out["guardians"] = guardians
+		out["floor_bosses"] = bosses
 		if _n(run, "ascent_floors_cleared") > 0.0:
 			out["skipped"] = JsNum.math_max(0.0, JsNum.math_floor(_n(run, "ascent_from")))
 		return out
@@ -132,11 +138,21 @@ static func merit_input(run: Dictionary) -> Dictionary:
 
 ## Kill points worth over secs seconds on one stage or floor ({grunts, elites, rivals, secs}: merit_input): grunts x
 ## grunt + elites x elite + rivals x rival (a rival duelist is neither a grunt nor an elite), times the time factor
-## 1 + time_growth x minutes / 2 (each kill worth 1 + time_growth x the minute it fell, on average).
+## the average of each kill's 1 + time_growth x the minute it fell, at most time_cap: 1 + time_growth x minutes / 2 up
+## to the minute the cap is reached, then time_cap - (time_cap - 1)^2 / (2 x time_growth x minutes).
 static func _kill_worth(md: Dictionary, k: Dictionary) -> float:
 	var raw: float = AccountNum.f(k["grunts"]) * AccountContent.num(md, "grunt") + AccountNum.f(k["elites"]) * AccountContent.num(md, "elite") \
 			+ AccountNum.f(k["rivals"]) * AccountContent.num(md, "rival")
-	return raw * (1.0 + AccountContent.num(md, "time_growth") * (AccountNum.f(k["secs"]) / 60.0) / 2.0)
+	return raw * time_factor(md, AccountNum.f(k["secs"]) / 60.0)
+
+
+## The average time factor of the kills over m minutes (merit time_growth, time_cap; _kill_worth).
+static func time_factor(md: Dictionary, m: float) -> float:
+	var g: float = AccountContent.num(md, "time_growth")
+	var top: float = AccountContent.num(md, "time_cap")
+	if not (g > 0.0) or m * g <= top - 1.0:
+		return 1.0 + g * m / 2.0
+	return top - (top - 1.0) * (top - 1.0) / (2.0 * g * m)
 
 
 ## Kill points raw filling a cap of cap: in full up to knee x cap, then at slow, never past cap.
@@ -175,15 +191,17 @@ static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
 		kills += _fill(md, _kill_worth(md, fl as Dictionary), floor_cap)
 	var boss: bool = inp["master"]
 	var guardians: float = AccountNum.f(inp["guardians"])
+	var floor_bosses: float = AccountNum.f(inp["floor_bosses"])
 	var points: float = kills + AccountNum.f(inp["seals"]) * AccountContent.num(md, "seal")
 	points += AccountNum.f(inp["skipped"]) * AccountContent.num(md, "skip_credit") * AccountContent.num(md, "floor_boss") * floor_cap
 	points += AccountNum.f(inp["tribulation"]) * AccountContent.num(md, "peril")
 	var vows: Dictionary = AccountNum.meta_obj(run.get("vows", null))
 	points += JsNum.math_max(0.0, _n(vows, "pts")) * AccountContent.num(md, "vow")
 	var before: float = _merit_level(md, points)
-	points += (AccountContent.num(md, "boss") * cap if boss else 0.0) + guardians * AccountContent.num(md, "floor_boss") * floor_cap
+	points += (AccountContent.num(md, "boss") * cap if boss else 0.0) + guardians * AccountContent.num(md, "floor_boss") * floor_cap \
+			+ floor_bosses * AccountContent.num(md, "floor_master") * floor_cap
 	var level: float = _merit_level(md, points)
-	var any_boss: bool = boss or guardians > 0.0
+	var any_boss: bool = boss or guardians > 0.0 or floor_bosses > 0.0
 	if any_boss and level <= before:
 		level = JsNum.math_min(float((md["levels"] as Array).size()), before + 1.0)
 	var n: float = 0.0
@@ -267,8 +285,10 @@ static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
 	run["run_seconds"] = f.time()
 	run["stage_number"] = float(f.stage_index + 1)
 	run["tribulation"] = float(f.peril)
-	run["kills_grunts"] = float(f.kills - f.elites - f.boss_kills)
-	run["kills_elites"] = float(f.elites)
+	# The rival duelists are elites in the fight's count; here they are among the grunts' kills (merit_input takes
+	# them out by rivals), never among the elites.
+	run["kills_grunts"] = float(f.kills - f.elites - f.boss_kills + f.rival_elites)
+	run["kills_elites"] = float(f.elites - f.rival_elites)
 	run["kills_bosses"] = float(f.boss_kills)
 	if mode:
 		run["mode"] = "ascent"

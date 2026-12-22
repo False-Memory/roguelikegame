@@ -38,6 +38,18 @@ func _steps(f: Fight, n: int) -> Array[Dictionary]:
 	return log
 
 
+# Takes the first card of every hand (level-ups and the Ascent's gifts).
+static func _answer(f: Fight) -> void:
+	var h: FightHero = f.heroes[0]
+	for k: int in 40:
+		if h.hand.is_empty():
+			if h.choices.is_empty():
+				return
+			f.next_choice(0)
+		if h.hand.is_empty() or not f.pick(0, 0):
+			h.hand = []
+
+
 # Starts the Swarm and runs its warning, so it is active.
 func _swarm(f: Fight) -> StageEvent:
 	StageEvents.begin(f, "swarm")
@@ -76,7 +88,7 @@ func test_the_paced_stage_has_its_own_timeline_and_js_pace_keeps_the_old() -> vo
 	var asc: Fight = Fight.new(5, 0, 0)
 	asc.ascent_mode(0)
 	ok(not asc.ev_paced, "the Ascent keeps its own events")
-	ok(is_inf(asc.rival_next), "and its own rivals")
+	ok(asc.rivals_on, "but the rival rule runs in its floor waves")
 
 
 func test_the_swarm_comes_once_per_stage_and_events_about_once_a_minute() -> void:
@@ -113,7 +125,7 @@ func test_the_swarm_comes_once_per_stage_and_events_about_once_a_minute() -> voi
 			most, biggest])
 	for line: String in sums:
 		print("PACED " + line)
-	print("PACED three 5-minute stages: %d ms" % ((Time.get_ticks_usec() - t0) / 1000))
+	print("PACED three 5-minute stages: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 
 
 func test_the_swarm_ring_is_outside_the_no_spawn_circle() -> void:
@@ -130,13 +142,19 @@ func test_the_swarm_ring_is_outside_the_no_spawn_circle() -> void:
 	var spread: float = FightData.num(d, "spread")
 	var quarters: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
 	ok(ring >= safe, "the ring lies outside the no-spawn circle")
+	# The foes have taken their first step (and the field's rocks push some aside), so the ring is checked loosely:
+	# none nearer than the no-spawn circle, none past the ring's far edge, nearly all within a step of the ring.
+	var on_ring: int = 0
 	for e: Foe in s.band:
 		var dx: float = e.x - h.x
 		var dy: float = e.y - h.y
 		var dist: float = sqrt(dx * dx + dy * dy)
 		ok(dist >= safe - 1e-9, "outside the no-spawn circle (%s)" % dist)
-		ok(dist >= ring - 1e-9 and dist <= ring + spread + 1e-9, "on the ring (%s)" % dist)
+		ok(dist <= ring + spread + 1e-9, "not past the ring (%s)" % dist)
+		if dist >= ring - 10.0:
+			on_ring += 1
 		quarters[(0 if dx >= 0.0 else 1) + (0 if dy >= 0.0 else 2)] += 1
+	ok(on_ring * 10 >= s.band.size() * 9, "on the ring: %d of %d" % [on_ring, s.band.size()])
 	for q: int in 4:
 		ok(quarters[q] > 0, "foes on every side (quarter %d: %d)" % [q, quarters[q]])
 	# The circle is kept from every living hero: a second hero inside the ring pushes the spots out of his circle.
@@ -146,9 +164,14 @@ func test_the_swarm_ring_is_outside_the_no_spawn_circle() -> void:
 	two.hp = 100.0
 	two.x = ring
 	two.y = 0.0
-	g.heroes.append(two)
 	var gs: StageEvent = _swarm(g)
-	for e: Foe in gs.band:
+	# The spots are drawn with the second hero standing (no step is taken with him: he has no weapons).
+	g.heroes.append(two)
+	var before: int = gs.band.size()
+	StageEvents._swarm_wave(g, gs, 120)
+	ok(gs.band.size() > before, "more came (%d)" % (gs.band.size() - before))
+	for i: int in range(before, gs.band.size()):
+		var e: Foe = gs.band[i]
 		var dx: float = e.x - two.x
 		var dy: float = e.y - two.y
 		ok(sqrt(dx * dx + dy * dy) >= safe - 1e-6, "outside the second hero's circle too")
@@ -296,16 +319,16 @@ func test_never_more_than_two_rivals_and_no_limit_per_stage() -> void:
 	var most: int = int(FightData.num(g, "alive_max"))
 	eq(most, 2, "two at most")
 	var every: int = int(FightData.num(g, "every") * 60.0)
-	# Make every check certain: the last rival came long ago.
-	f.rival_last = -1000000.0
+	# Make every check certain: the wait is long.
+	f.rival_wait = 1000000.0
 	_steps(f, int(FightData.num(g, "first") * 60.0) + 1)
 	eq(f.rivals_up.size(), 1, "the first check brings one")
 	_steps(f, every)
-	f.rival_last = -1000000.0
+	f.rival_wait = 1000000.0
 	_steps(f, every)
 	eq(f.rivals_up.size(), 2, "then a second")
 	for i: int in 4:
-		f.rival_last = -1000000.0
+		f.rival_wait = 1000000.0
 		_steps(f, every)
 		ok(f.rivals_up.size() <= most, "never a third (%d)" % f.rivals_up.size())
 	eq(f.rivals_came, 2, "no third came")
@@ -313,7 +336,7 @@ func test_never_more_than_two_rivals_and_no_limit_per_stage() -> void:
 	for k: int in 3:
 		var e: Foe = f.rivals_up[0]
 		f.deal(e, e.hp * 10.0, "test")
-		f.rival_last = -1000000.0
+		f.rival_wait = 1000000.0
 		_steps(f, every)
 		eq(f.rivals_up.size(), 2, "one falls, another comes (%d)" % k)
 	eq(f.rivals_came, came + 3, "no limit per stage")
@@ -322,7 +345,7 @@ func test_never_more_than_two_rivals_and_no_limit_per_stage() -> void:
 	_steps(f, 2)
 	ok(f.master != null, "the master came")
 	var now: int = f.rivals_came
-	f.rival_last = -1000000.0
+	f.rival_wait = 1000000.0
 	f.deal(f.rivals_up[0], 1000000000.0, "test")
 	_steps(f, every * 2)
 	eq(f.rivals_came, now, "no rival once the master is here")
@@ -335,15 +358,16 @@ func test_the_rival_chance_rises_until_one_comes() -> void:
 	var per: float = FightData.num(g, "per_sec")
 	var last: float = -1.0
 	for t: float in [30.0, 60.0, 120.0, 240.0]:
-		var c: float = StageEvents.rival_chance(f, t)
-		ok(absf(c - minf(FightData.num(g, "most"), base + per * t)) < 1e-12, "at %s s: %s" % [t, c])
+		f.rival_wait = t
+		var c: float = StageEvents.rival_chance(f)
+		ok(absf(c - minf(FightData.num(g, "most"), base + per * t)) < 1e-12, "after %s s: %s" % [t, c])
 		ok(c > last, "rising")
 		last = c
-	ok(StageEvents.rival_chance(f, 1.0e9) <= FightData.num(g, "most"), "at most most")
-	StageEvents.rival_comes(f, 100.0)
-	eq(f.rival_last, 100.0, "a rival came at 100 s")
-	ok(StageEvents.rival_chance(f, 110.0) < StageEvents.rival_chance(f, 90.0 + 100.0), "the chance starts again from him")
-	ok(absf(StageEvents.rival_chance(f, 110.0) - (base + per * 10.0)) < 1e-12, "10 s after him")
+	f.rival_wait = 1.0e9
+	ok(StageEvents.rival_chance(f) <= FightData.num(g, "most"), "at most most")
+	StageEvents.rival_comes(f, f.time())
+	eq_bits(f.rival_wait, 0.0, "a rival came: the wait starts again from 0")
+	eq_bits(StageEvents.rival_chance(f), minf(FightData.num(g, "most"), base), "and the chance with it")
 
 
 func test_seeded_repeatability() -> void:
@@ -378,3 +402,117 @@ func _trace(seed32: int) -> Array[String]:
 			came = f.rivals_came
 			out.append("rival%d@%d" % [came, f.steps])
 	return out
+
+
+func test_ascent_bosses_on_checkpoint_floors_only() -> void:
+	var f: Fight = Fight.new(9, 2, 0, [["max", "=", 1000000000.0]])
+	f.ascent_mode(0)
+	var m: Dictionary = f.data.ascent["mode"]
+	eq(int(FightData.num(m, "boss_every")), AscentMode.every(), "bosses on the checkpoint floors (every %d)" % AscentMode.every())
+	var kinds: PackedStringArray = PackedStringArray()
+	for k: int in range(1, 21):
+		var g: int = f.asc.guardian_kind(k)
+		kinds.append(str(g))
+		eq(g == 2, k % 5 == 0, "floor %d: %s" % [k, "a boss" if g == 2 else "a guardian"])
+	eq(",".join(kinds), "0,1,0,1,2,0,1,0,1,2,0,1,0,1,2,0,1,0,1,2", "wardens and echoes in turn between the bosses")
+	# The old climb after a stage's master keeps its three in turn.
+	var old: Fight = Fight.new(9, 2, 0)
+	old.ascent_rules(true, 3.0, 0.0, false, false)
+	eq(old.asc.guardian_kind(3), 2, "the old climb: a master's echo on floor 3")
+	# A climb from the checkpoint after floor 4... floor 5: its boss is the look's own stage master.
+	var b: Fight = Fight.new(9, 2, 0, [["max", "=", 1000000000.0]])
+	b.ascent_mode(4)
+	var n: int = 0
+	while b.asc.phase != "wave" and n < 4000:
+		b.step()
+		_answer(b)
+		n += 1
+	eq(b.asc.n, 5, "floor 5")
+	b.asc.t = b.asc.wave_secs()
+	b.step()
+	eq(b.asc.phase, "guardian", "its guardian phase")
+	ok(b.asc.echo != null and b.asc.echo.boss, "a master-type boss")
+	eq(b.asc.echo.look, b.look, "the look's own master")
+	eq(b.asc.echo.name, str(b.data.masters[b.look]["name"]), "named as the stage master")
+	eq(b.master, b.asc.echo, "the fight's master while it stands")
+	ok(b.timed_hit(true), "its hits grow with the floor's time (boss_hits time)")
+	b.deal(b.asc.echo, 1.0e12, "test")
+	_steps(b, 2)
+	eq(b.asc.cleared, 5, "floor 5 cleared")
+	var fl: Array = b.asc.floors_summary(b)
+	var last: Dictionary = fl.back()
+	eq(last["floor"], 5.0, "recorded")
+	eq(last["boss"], true, "as a boss floor")
+	eq(last["guardian_down"], true, "its boss fell")
+	# Floor 6: a floor guardian again.
+	n = 0
+	while b.asc.phase != "wave" and n < 4000:
+		b.step()
+		_answer(b)
+		n += 1
+	eq(b.asc.n, 6, "floor 6")
+	b.asc.t = b.asc.wave_secs()
+	b.step()
+	ok(b.asc.echo == null and not b.asc.guards.is_empty(), "Gate Wardens, no boss")
+	var fs: Array = b.asc.floors_summary(b)
+	eq((fs.back() as Dictionary)["boss"], false, "a guardian floor, not felled yet")
+	eq((fs.back() as Dictionary)["guardian_down"], false, "")
+
+
+func test_a_boss_floor_is_worth_twice_a_guardian_floor() -> void:
+	var md: Dictionary = AccountContent.shared().gear2["merit"]
+	eq(AccountContent.num(md, "floor_master"), 2.0, "a boss: twice the floor's cap")
+	eq(AccountContent.num(md, "floor_boss"), 1.0, "a guardian: once")
+	var acc: Dictionary = SaveClean.new().fresh()
+	var base: Dictionary = {"mode": "ascent", "kills": 0.0, "elites": 0.0, "rivals": 0.0, "time": 300.0, "run_seconds": 300.0,
+		"stage_number": 1.0, "tribulation": 0.0, "kills_grunts": 0.0, "kills_elites": 0.0, "ascent_from": 0.0,
+		"ascent_floors_cleared": 1.0}
+	var guard: Dictionary = base.duplicate(true)
+	guard["ascent_floors"] = [{"floor": 4.0, "guardian_down": true, "seconds": 60.0, "boss": false}]
+	var boss: Dictionary = base.duplicate(true)
+	boss["ascent_floors"] = [{"floor": 5.0, "guardian_down": true, "seconds": 60.0, "boss": true}]
+	var old: Dictionary = base.duplicate(true)
+	old["ascent_floors"] = [{"floor": 5.0, "guardian_down": true, "seconds": 60.0}]
+	var fell: Dictionary = base.duplicate(true)
+	fell["ascent_floors"] = [{"floor": 5.0, "guardian_down": false, "seconds": 60.0, "boss": true}]
+	var cap: float = AccountContent.num(md, "floor_cap_per_s") * AccountContent.shared().floor_secs
+	var pg: float = AccountNum.f(RunBank.merit(acc, guard)["points"])
+	var pb: float = AccountNum.f(RunBank.merit(acc, boss)["points"])
+	ok(absf(pg - cap) < 1e-6, "a guardian felled: the floor's cap (%s)" % pg)
+	ok(absf(pb - 2.0 * cap) < 1e-6, "a boss felled: twice (%s)" % pb)
+	eq(AccountNum.f(RunBank.merit(acc, old)["points"]), pg, "an older result without boss: a guardian")
+	eq(AccountNum.f(RunBank.merit(acc, fell)["points"]), 0.0, "a boss not felled: nothing")
+	eq(RunBank.merit(acc, boss)["boss"], true, "a boss felled rolls the boss's items")
+	print("MERIT floor cap %s: guardian %s, boss %s" % [cap, pg, pb])
+
+
+func test_ascent_foes_grow_with_the_whole_run() -> void:
+	var tm: Dictionary = (FightData.shared().ascent["mode"] as Dictionary)["time"]
+	var hp_secs: float = FightData.num(tm, "hp_secs")
+	var lines: PackedStringArray = PackedStringArray()
+	var last: float = 0.0
+	for mins: float in [0.0, 1.0, 5.0, 10.0, 20.0, 30.0, 60.0]:
+		var f: Fight = Fight.new(9, 0, 0, [["max", "=", 1000000000.0]])
+		f.ascent_mode(0)
+		var e: Foe = null
+		f.steps = int(mins * 3600.0)
+		e = f.spawn("bandit", false, 0.0)
+		var tune: float = f.world.get_stat("foe_hp")
+		var want: float = 1.0 + (180.0 + f.time()) / hp_secs
+		ok(absf(e.hp - JsNum.math_ceil(13.0 * want * tune)) <= 1.0, "minute %s: health x%.2f (%s)" % [mins, want, e.hp])
+		ok(e.hp > last, "more than before")
+		last = e.hp
+		# On a fresh floor (floor time 0): the hits by the run's minutes.
+		f.asc.floor_at = f.time()
+		f.asc.on = true
+		var hit: float = f.asc.time_hurt(f)
+		ok(absf(hit - (1.0 + FightData.num(tm, "run_k") * mins)) < 1e-9, "minute %s: hits x%.2f" % [mins, hit])
+		lines.append("%s min: health x%.2f (bandit %s), hits x%.2f" % [mins, want, e.hp, hit])
+	print("ASCENT foe growth by run time, floor 1's tune: " + "; ".join(lines))
+	# A stage's health still stops at its length.
+	var s: Fight = Fight.new(9, 0, 0)
+	s.steps = 600 * 60
+	var late: Foe = s.spawn("bandit", false, 0.0)
+	s.steps = 300 * 60
+	var at_end: Foe = s.spawn("bandit", false, 0.0)
+	eq(late.hp, at_end.hp, "a stage's foes stop growing at its length")

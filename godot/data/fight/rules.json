@@ -29,6 +29,6 @@
  "peril_hp": 1.4, "peril_dmg": 1.22, "peril_master_hp": 1.5,
  "pace": {"about": "The stage's own length (Fight.paced): with on, the master comes at run_length seconds instead of the JavaScript game's run_length above, and the director's clock (elites, spawn speed, double spawns, which foes come, the touch ramp, foe speed growth, the event timeline and Burning Incense) is stretched by run_length / that one, so the run plays the same schedule over the longer time. Foe health keeps growing at growth_hp_secs until run_length (fixed when a foe spawns); getting hit grows by dmg_per_min for each minute of the run, at the moment of the hit (Fight.hurt_time). Tests that compare a fight with the JavaScript game call Fight.use_js_pace() before the first step.",
   "on": 1, "run_length": 300, "dmg_per_min": 0.15,
-  "rage_about": "The stage master takes no dmg_per_min; for every rage_every seconds it lives it gains a rage, each adding rage_step to its damage (additive: x1.1 after 30 s, x1.2 after 60 s). Not in the Ascent mode, not with use_js_pace.",
-  "rage_every": 30, "rage_step": 0.1}
+  "rage_about": "The stage master takes no dmg_per_min; for every rage_every seconds it lives it gains a rage. rage_mode compound (the owner, 21 December 2026): its damage is (1 + rage_step) to the power of its rages (x1.25 after 30 s, x1.5625 after 60 s, about x2.44 after 120 s, about x9.31 after 300 s); add: 1 + rage_step x rages. Not in the Ascent mode, not with use_js_pace.",
+  "rage_every": 30, "rage_step": 0.25, "rage_mode": "compound"}
 }
