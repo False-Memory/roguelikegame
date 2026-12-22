@@ -124,8 +124,20 @@ func tick(f: Fight, t: float) -> void:
 				beaten += 1
 			hunter[i] = null
 			hunt_next[i] = t + _n("hunt_after")
-		if t >= hunt_next[i] and f.master == null:
+		if t >= hunt_next[i] and f.master == null and _hunt_room(f):
 			_hunt(f, i, t)
+
+
+# Whether a hunter may come now: never in the Ascent mode, and where the paced stage's rival rule runs, only while
+# fewer than its alive_max rival duelists stand (he waits for a place; the owner: never more than two chasing). Under
+# the JavaScript pace (no rival rule) as before.
+static func _hunt_room(f: Fight) -> bool:
+	if f.asc != null and f.asc.mode:
+		return false
+	if not f.rivals_on:
+		return true
+	var g: Dictionary = StageEvents.paced_rules(f)["rivals"]
+	return f.rivals_alive < int(FightData.num(g, "alive_max"))
 
 
 # vowHunt: a rival duelist (not the hero's own) near the hero, stronger for each hunter beaten.

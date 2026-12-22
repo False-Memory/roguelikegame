@@ -65,8 +65,12 @@ var loot: Array[Dictionary] = []
 var _got: Array[Drop] = []
 var _got_by: Array[FightHero] = []
 var elites: int = 0
-## Rival duelists felled (not elites; the run's merit counts them apart).
+## Rival duelists felled, whenever they fall (the run's merit counts them apart from grunts and elites), and how many
+## of them were elites (all rivals but a test's are: they are in elites too, as the JavaScript game counts them).
 var rivals: int = 0
+var rival_elites: int = 0
+## Rival duelists standing now (any: the paced rule's, an event's, a Vow's hunter, the Ascent's echoes).
+var rivals_alive: int = 0
 ## Masters killed (foes with boss: the trial's master, the Ascent's master guardians); counted only, read by the run's
 ## summary (kills = grunts + elites + boss_kills).
 var boss_kills: int = 0
@@ -80,6 +84,24 @@ var ev_slots: PackedFloat64Array = PackedFloat64Array()
 var ev_seen: Dictionary = {}
 var ev_calm: float = 0.0
 var events_run: int = 0
+## The paced stage's own event rules (events.json paced; StageEvents.start): on, whether its slots' jitter and the
+## Swarm's moment are drawn yet (at the first step), when the Swarm comes (INF: not this stage) and whether it came;
+## the events a slot picks from. The rival duelists' rule (paced.rivals): on, the next check, the seconds the chance
+## has been rising (only while the window is open and fewer than alive_max rivals stand; 0 when one comes), the
+## rule's rivals standing and how many came.
+var ev_paced: bool = false
+var ev_rolled: bool = false
+var swarm_at: float = INF
+var swarm_came: bool = false
+var ev_pool: Array = []
+var rivals_on: bool = false
+var rival_next: float = INF
+var rival_wait: float = 0.0
+var rivals_up: Array[Foe] = []
+var rivals_came: int = 0
+## The Ascent mode: foe health at spawn keeps growing with the run's clock, with no cap, at one more base health
+## every _hp_secs seconds (ascent_growth; 0: the stage's rule, capped at the stage's length).
+var _hp_secs: float = 0.0
 ## Storms: when the next falls; stage 6's desert wind: whether it blows, its direction, seconds left, the next one.
 var storm_next: float = 0.0
 var gust_on: bool = false
@@ -312,6 +334,12 @@ func schedule_full() -> void:
 	_stretch = 1.0
 	_ahead = data.rule("run_length")
 	_next_elite = minf(_next_elite, time() + data.rule("elite_first") / world.get_stat("elite_rate"))
+
+
+## The Ascent mode's foe health (FightAscent.start_mode): at spawn 1 + (the schedule's clock) / hp_secs times the
+## base, growing with the whole run's time and never capped (a stage's stops at its length).
+func ascent_growth(hp_secs: float) -> void:
+	_hp_secs = hp_secs
 
 
 ## The stage's length in seconds (when the master is due unless a vow or the Ascent moves it).
@@ -645,17 +673,23 @@ func knock(e: Foe, from_x: float, from_y: float, force: float) -> void:
 ## Damage to a hero: armour takes up to armor_cap percent off, then a moment of not being hurt. An extra life
 ## brings a fallen hero back at half health and strikes the foes around. pen and ignore: the attacker's penetration
 ## of the hero's Armor and whether it skips that Armor (damage reduction counts either way).
-## What a master's (or guardian's) hit is multiplied by for its rage: 1 + rage_step x master_rage on a paced stage,
-## 1 otherwise.
+## What a master's (or guardian's) hit is multiplied by for its rage on a paced stage: (1 + rage_step) ^ master_rage
+## (rage_mode "compound"), or 1 + rage_step x master_rage ("add"); 1 otherwise.
 func rage_mul(boss: bool) -> float:
 	if not boss or master_rage == 0:
 		return 1.0
-	return 1.0 + FightData.num(data.rules["pace"] as Dictionary, "rage_step") * master_rage
+	var pace: Dictionary = data.rules["pace"]
+	var step: float = FightData.num(pace, "rage_step")
+	if str(pace.get("rage_mode", "add")) == "compound":
+		return _power(1.0 + step, master_rage)
+	return 1.0 + step * master_rage
 
 
 ## Whether a hit takes hurt_time: not a paced stage's master's (it rages instead).
 func timed_hit(boss: bool) -> bool:
-	return not (boss and paced and (asc == null or not asc.mode))
+	if asc != null and asc.mode:
+		return not (boss and asc.boss_rage())
+	return not (boss and paced)
 
 
 ## timed false: the hit does not take hurt_time (a paced stage's master: timed_hit).
@@ -756,10 +790,14 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 	e.dead = true
 	e.hp = minf(0.0, e.hp)
 	_alive -= 1
+	if e.kind.ai_id == FightData.Ai.RIVAL and not e.echo:
+		rivals_alive -= 1
 	kills += 1
 	if e.boss:
 		master_fell = true
 		boss_kills += 1
+		# His rage goes with him: a later master or guardian starts calm.
+		master_rage = 0
 	Loot.on_kill(self, e, by)
 	if by != null:
 		Afflict.on_kill(self, by, e, crit)
@@ -795,13 +833,13 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 		x = heroes[0].x + ux * d
 		y = heroes[0].y + uy * d
 	# Health grows until the stage's length and is fixed now; speed follows the stretched schedule to the same top.
-	var g: float = minf(t + _ahead, _run_len)
+	var g: float = t + _ahead if _hp_secs > 0.0 else minf(t + _ahead, _run_len)
 	var gs: float = minf((t + _ahead) / _stretch, data.rule("run_length"))
 	var hp: float
 	if k.boss:
 		hp = _master_hp(k)
 	else:
-		hp = (k.hp * (1.0 if k.fixed else 1.0 + g / data.rule("growth_hp_secs")) * stage.hp
+		hp = (k.hp * (1.0 if k.fixed else 1.0 + g / (_hp_secs if _hp_secs > 0.0 else data.rule("growth_hp_secs"))) * stage.hp
 			* _power(data.rule("peril_hp"), peril) * (data.rule("elite_hp") if elite else 1.0) * _enemy_hp * world.get_stat("foe_hp"))
 	var e: Foe = Foe.new()
 	e.kind = k
@@ -824,6 +862,8 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	FoeAi.on_spawn(self, e)
 	spawned += 1
 	_alive += 1
+	if k.ai_id == FightData.Ai.RIVAL:
+		rivals_alive += 1
 	e.id = spawned
 	foes.append(e)
 	_emit("spawn", e)
@@ -927,6 +967,8 @@ func vanish(e: Foe) -> void:
 	e.dead = true
 	e.hp = 0.0
 	_alive -= 1
+	if e.kind.ai_id == FightData.Ai.RIVAL and not e.echo:
+		rivals_alive -= 1
 	_emit("vanish", e)
 
 
