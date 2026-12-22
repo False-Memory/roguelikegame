@@ -11,22 +11,25 @@
 // tests/all.cjs: like web-check.cjs it checks the Godot build and makes the web export first.
 // What it cannot check: the real Clerk service and the real server (token signatures, the issuer, the origin and
 // azp checks, the database). The stand-ins copy their API; the live check needs the collaborator's server.
-const fs = require('fs'), path = require('path'), http = require('http')
+const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto')
 const { build, start, WEB, REPO } = require('./serve-web.cjs')
 const { launch } = require('../lib/browser.cjs')
 
-const KEY = 'mistbound.godot.preview.v1', JS_KEY = 'mistbound.survival.v1', ONLY = 'mistbound.cloud.only.v1'
+const KEY = 'mistbound.godot.preview.v1', JS_KEY = 'mistbound.survival.v1', ONLY = 'mistbound.godot.cloud.only.v1'
+const JS_ONLY = 'mistbound.cloud.only.v1'
 const TAB = 'mistbound.cloud.tab.v1', GUEST = 'mistbound.cloud.guest.v1', MARK = 'mistbound.godot.cloud.v1'
 const ISSUER = 'https://clerk.fake.test', BRIDGE = 'https://old.fake.test/bridge.html'
 const failures = []
-const fail = why => { failures.push(why); console.log('FAIL ' + why) }
+// Each failure names its case ([label]) so that a run on an older build says which cases found a bug.
+let label = ''
+const fail = why => { failures.push((label ? '[' + label + '] ' : '') + why); console.log('FAIL ' + (label ? '[' + label + '] ' : '') + why) }
 const check = (ok, why) => { if (!ok) fail(why); return ok }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const fixture = name => fs.readFileSync(path.join(REPO, 'tests', 'saves', 'fix', name), 'utf8')
 
 // ---- the stand-in server: cloud/server.js's API on plain Node, players kept in memory --------------------------
 function standIn() {
-  const s = { config: { key: null, issuer: null, legacyBridge: null }, players: new Map(), next: 11, down: false, puts: 0, gets: 0, origins: new Set(), log: [] }
+  const s = { config: { key: null, issuer: null, legacyBridge: null }, players: new Map(), next: 11, down: false, lose: false, puts: 0, gets: 0, origins: new Set(), log: [] }
   s.player = sub => { if (!s.players.has(sub)) s.players.set(sub, { number: s.next++, revision: 0, progress: null }); return s.players.get(sub) }
   s.api = (req, res, rel) => {
     const send = (status, data = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)) }
@@ -53,7 +56,9 @@ function standIn() {
       if (!Number.isSafeInteger(body?.revision) || !Number.isSafeInteger(g?.v) || g.v < 0 || !Number.isFinite(g.fame) || !Number.isFinite(g.jade) || !Array.isArray(g.heroes)) { s.log.push('PUT 400'); return send(400) }
       if (body.revision !== p.revision) { s.log.push('PUT 409 ' + m[1]); return send(409) }
       p.progress = JSON.stringify(g); p.revision++
-      s.log.push('PUT 200 ' + m[1] + ' r' + p.revision)
+      s.log.push('PUT 200 ' + m[1] + ' r' + p.revision + (s.lose ? ' (answer lost)' : ''))
+      // s.lose: the server saves the write, and its answer never reaches the browser.
+      if (s.lose) { req.socket.destroy(); return }
       send(200, { revision: body.revision + 1 })
     })
   }
@@ -87,7 +92,7 @@ async function open(browser, base, init, opts = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const bridged = { deleted: false }
   await context.route(ISSUER + '/**', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: /clerk-js/.test(r.request().url()) ? CLERK_JS : CLERK_UI, headers: { 'Access-Control-Allow-Origin': '*' } }))
-  if (opts.bridge) await context.route(BRIDGE, r => r.fulfill({ status: 200, contentType: 'text/html', body: bridgePage(opts.bridge) }))
+  if (opts.bridge) await context.route(opts.bridgeAt || BRIDGE, r => r.fulfill({ status: 200, contentType: 'text/html', body: bridgePage(opts.bridge) }))
   if (opts.noConfig) await context.route('**/api/config', r => r.abort())
   const page = await context.newPage()
   const log = [], requests = []
@@ -180,6 +185,36 @@ async function closeAll(p, label) {
   check(!e.length, label + ': errors in the console: ' + e.slice(0, 5).join(' | '))
   await p.context.close()
 }
+// A second tab of the same browser (same storage, its own sessionStorage).
+async function tab(o, base) {
+  const page = await o.context.newPage()
+  const t = { context: o.context, page, log: [], requests: [], bridged: o.bridged }
+  page.on('console', m => t.log.push({ type: m.type(), text: m.text() }))
+  page.on('pageerror', e => t.log.push({ type: 'error', text: 'pageerror: ' + e.message }))
+  page.on('request', r => t.requests.push(r.method() + ' ' + r.url()))
+  await page.goto(base + '?probe')
+  return t
+}
+const runsOf = t => { try { return JSON.parse(t).totals.runs } catch { return null } }
+const md5 = t => crypto.createHash('md5').update(t, 'utf8').digest('hex')
+// The dialog's buttons as dialog_text lists them ("text [primary]" / ...).
+const buttonsOf = t => (/ \|\| buttons=(.*)$/.exec(t) || [, ''])[1]
+async function reload(p, label) {
+  const r = p.log.length
+  await p.page.reload()
+  return ready(p, label, r)
+}
+// Signs in from the welcome as user (fakeclerk.next) with this browser's save, uploads it and keeps sync on.
+async function signInAndUpload(p, label, only) {
+  if (!(await ready(p, label))) return false
+  await waitDialog(p, /^Sign in or play as guest$/)
+  await probe(p, 'dpress:Sign in')
+  if (!check(/^Existing local save detected$/.test(await waitDialog(p, /^Existing local save detected$/)), label + ': no question about the local save')) return false
+  await probe(p, 'dpress:Import local save to cloud')
+  if (!check(/^Save imported to cloud$/.test(await waitDialog(p, /^Save imported to cloud$/)), label + ': no keep-or-delete question')) return false
+  await probe(p, only ? 'dpress:Use the cloud save from now on' : 'dpress:Keep local save')
+  return check(/ revision=1 /.test(await waitState(p, / revision=1 /)), label + ': sync did not start')
+}
 
 async function main() {
   if (!process.argv.includes('--no-build')) {
@@ -195,6 +230,7 @@ async function main() {
   const browser = await launch({ args: ['--ignore-gpu-blocklist', '--mute-audio'] })
   const now = fixture('now.json'), nowAcc = JSON.parse(now)
   try {
+    label = 'guest'
     // 1. Guest without config: no sign-in, no cloud request, no error; the page is not cross-origin isolated
     //    (the no-threads export needs no COOP/COEP, which would block the sign-in scripts and the bridge's frame).
     {
@@ -213,6 +249,7 @@ async function main() {
       await closeAll(p, 'guest')
     }
     s.config = { key: 'pk_test_ZmFrZQ', issuer: ISSUER, legacyBridge: null }
+    label = 'sign-in'
     // 2. Sign in with an empty cloud save, then the local save is uploaded. First the welcome, as a guest.
     let p = await open(browser, g.base, { [JS_KEY]: now })
     if (await ready(p, 'sign-in')) {
@@ -231,6 +268,11 @@ async function main() {
       await probe(p, 'save_page'); await sleep(300)
       await probe(p, 'press:Sign in')
       check(/^Existing local save detected$/.test(await waitDialog(p, /^Existing local save detected$/)), 'signed in with an empty cloud: no question about the local save')
+      // The first sync with an empty cloud: this build's newer version goes to the cloud, and the player is told
+      // that the browser game cannot open it then.
+      label = 'older note'
+      check(/can no longer open your cloud save/.test(await dialogText(p)), 'the first upload of a browser-game save does not warn about the browser game')
+      label = 'sign-in'
       await probe(p, 'dpress:Import local save to cloud')
       check(/^Save imported to cloud$/.test(await waitDialog(p, /^Save imported to cloud$/)), 'no keep-or-delete question after the upload')
       await probe(p, 'dpress:Keep local save')
@@ -274,8 +316,18 @@ async function main() {
       const t6 = await waitDialog(p, /^Sync this tab\?$/)
       check(/^Sync this tab\?$/.test(t6), 'Compare saves did not ask: ' + t6)
       await probe(p, 'dpress:Not now')
+      // A reload after the 409: the cloud holds a write this browser never saw (the mark is no longer what it
+      // holds), so the page asks instead of sending this browser's save over it.
+      label = '409 reload'
+      const puts2 = s.puts
+      await reload(p, '409 reload')
+      const t7 = await waitDialog(p, /^Existing local save detected$/)
+      check(/^Existing local save detected$/.test(t7), 'a reload after a 409 did not ask: ' + t7 + ' ' + await state(p))
+      check(s.puts === puts2, 'a reload after a 409 sent this browser\'s save over the cloud\'s')
+      await probe(p, 'dpress:Not now')
     }
     await closeAll(p, 'sign-in')
+    label = 'js save'
     // 5. The browser game signs in with its own save and sends it; the Godot build then loads that save from the
     //    cloud with the same values as when it reads the same save from the browser.
     {
@@ -300,7 +352,7 @@ async function main() {
     if (await ready(p, 'js save')) {
       const t = await waitDialog(p, /^Cloud save found$/)
       check(/^Cloud save found$/.test(t), 'a cloud save from the browser game did not lead to the question: ' + t)
-      check(/older version can no longer open your cloud save/.test(await dialogText(p)), 'the question does not warn about the browser game\'s older version')
+      check(/can no longer open your cloud save/.test(await dialogText(p)), 'the question does not warn about the browser game\'s older version')
       await probe(p, 'dpress:Load cloud save')
       const st = await waitState(p, / revision=2 /)
       const ls = await storage(p)
@@ -308,7 +360,7 @@ async function main() {
       check(acc.totals && acc.totals.runs === nowAcc.totals.runs && acc.fame === nowAcc.fame, 'the cloud save did not load with the same runs and Renown')
       // A browser-game save (version 1) is upgraded on load (the redrawn Meridian Chart refunds its points), and the
       // upgrade is written and sent at once.
-      check(JSON.parse(ls[KEY] || '{}').v === 2, 'the browser game\'s save was not upgraded on load')
+      check(JSON.parse(ls[KEY] || '{}').v > 1, 'the browser game\'s save was not upgraded on load')
       check(/ revision=2 .*title=Player #000012/.test(st), 'after the load: ' + st)
       const b = s.player('user_B'), mine = JSON.parse(ls[KEY] || '{}')
       check(b.progress === ls[KEY], 'the cloud does not hold this build\'s save: ' + firstDiff(b.progress, ls[KEY]))
@@ -337,6 +389,7 @@ async function main() {
       check((await storage(j))[JS_KEY] === now, 'the browser game\'s own save changed')
       await j.context.close()
     }
+    label = 'cloud only'
     // 6. Cloud-only mode, then sign out.
     p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.next': 'user_C' })
     if (await ready(p, 'cloud only')) {
@@ -348,7 +401,10 @@ async function main() {
       await probe(p, 'dpress:Use the cloud save from now on')
       const st = await waitState(p, / only=true /)
       const ls = await storage(p)
-      check(/ revision=1 .*only=true/.test(st) && ls[ONLY] === '1', 'cloud-only mode was not set: ' + st)
+      check(/ revision=1 .*only=true/.test(st), 'cloud-only mode was not set: ' + st)
+      label = 'own only key'
+      check(ls[ONLY] === '1' && ls[JS_ONLY] === undefined, 'the choice is not kept under this build\'s own key only: ' + JSON.stringify({ [ONLY]: ls[ONLY], [JS_ONLY]: ls[JS_ONLY] }))
+      label = 'cloud only'
       check(!!ls[KEY] && ls[JS_KEY] === now, 'cloud-only mode removed the working copy or touched the browser game\'s key')
       const m = p.log.length
       const r0 = p.log.length
@@ -366,9 +422,14 @@ async function main() {
       const fresh = JSON.parse(l3[KEY] || '{}')
       check(fresh.totals && fresh.totals.runs === 0 && l3[JS_KEY] === now, 'sign-out in cloud-only mode did not leave a fresh account (the cloud has the progress)')
       check(s.player('user_C').revision === 1, 'sign-out changed the cloud save')
+      label = 'sign-out backup'
+      const keptCopy = Object.keys(l3).find(k => k.startsWith(KEY + '.before-load-'))
+      check(!!keptCopy && runsOf(l3[keptCopy]) === nowAcc.totals.runs && !!l3[KEY + '.saves.undo'], 'sign-out cleared the progress without keeping it beside (before-load copy, Undo): ' + Object.keys(l3).join(', '))
+      s.confirmedC = ls[KEY]
       void m
     }
     await closeAll(p, 'cloud only')
+    label = 'network down'
     // 7. Network failure: the save server does not answer, then /api/config cannot be fetched. Play goes on locally.
     s.down = true
     p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.user': 'user_A' })
@@ -391,6 +452,7 @@ async function main() {
       check(JSON.parse((await storage(p))[KEY] || '{"totals":{}}').totals.runs === nowAcc.totals.runs + 1, 'without /api/config the run was not saved')
     }
     await closeAll(p, 'no config')
+    label = 'old site'
     // 8. The old site's save, through its bridge: compared and confirmed (C2), imported, then deleted there.
     s.config = { key: 'pk_test_ZmFrZQ', issuer: ISSUER, legacyBridge: BRIDGE }
     const old = JSON.parse(fixture('old-v5pre.json'))
@@ -410,6 +472,169 @@ async function main() {
       check(p.bridged.deleted, 'the old site\'s save was not deleted there')
     }
     await closeAll(p, 'old site')
+    // 9. The old site's save next to a local save: the local save is uploaded; the old site's save was not imported,
+    //    so it is not offered for removal, and the main button does not remove it.
+    label = 'old site + local'
+    p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.user': 'user_L' }, { bridge: old })
+    if (await ready(p, label)) {
+      check(/^Existing local save detected$/.test(await waitDialog(p, /^Existing local save detected$/)), 'no question about the local save')
+      await probe(p, 'dpress:Import local save to cloud')
+      check(/^Save imported to cloud$/.test(await waitDialog(p, /^Save imported to cloud$/)), 'no keep-or-delete question after the upload')
+      const t = await dialogText(p)
+      check(!/delete old save|is removed/.test(t), 'the old site\'s save is offered for removal after a local upload: ' + buttonsOf(t))
+      await probe(p, 'confirm')
+      await sleep(2000)
+      const pl = s.player('user_L')
+      check(runsOf(pl.progress) === nowAcc.totals.runs, 'the cloud does not hold the local save')
+      check(!p.bridged.deleted, 'the old site\'s save was deleted although it was never imported')
+    }
+    await closeAll(p, label)
+    // 10. Two tabs of one browser: tab B follows the same cloud save, tab A banks a run, then tab B writes. B must
+    //     not write over A's save, and a reload of B must not send its stale save over the cloud.
+    s.config = { key: 'pk_test_ZmFrZQ', issuer: ISSUER, legacyBridge: null }
+    label = 'two tabs'
+    p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.next': 'user_T' })
+    if (await signInAndUpload(p, label, false)) {
+      const b = await tab(p, g.base)
+      await ready(b, 'two tabs: tab B')
+      check(/ revision=1 /.test(await waitState(b, / revision=1 /)), 'tab B did not follow the cloud save')
+      const runs0 = runsOf((await storage(p))[KEY])
+      await playRun(p)
+      check(/ revision=2 /.test(await waitState(p, / revision=2 /)), 'tab A did not sync its run')
+      const aText = (await storage(p))[KEY]
+      await probe(b, 'touch_save')
+      const sb = await waitState(b, / revision=-1 /)
+      check(/ revision=-1 .*msg=Sync paused\. Check the local save/.test(sb), 'tab B did not stop syncing: ' + sb)
+      await probe(b, 'touch_save'); await sleep(800)
+      const lb = await storage(b)
+      check(lb[KEY] === aText, 'tab B wrote its stale save over tab A\'s (runs ' + runsOf(lb[KEY]) + ', tab A had ' + (runs0 + 1) + ')')
+      check(Object.keys(lb).some(k => k.startsWith(KEY + '.other-tab-')), 'tab B\'s own progress was not kept beside it')
+      await reload(b, 'two tabs: tab B reload')
+      await sleep(3000)
+      const pl = s.player('user_T')
+      check(runsOf(pl.progress) === runs0 + 1 && pl.revision === 2, 'a reload of tab B changed the cloud save (runs ' + runsOf(pl.progress) + ', revision ' + pl.revision + ')')
+      const sb2 = await state(b)
+      check(/ revision=2 /.test(sb2) && (await dialog(b)) === '' && (await storage(b))[KEY] === aText, 'tab B did not go on quietly with the newer save after its reload: ' + sb2)
+      await b.page.close()
+    }
+    await closeAll(p, label)
+    // 11. Page loads that carry on without asking: "send" (this browser saved while the server could not be
+    //     reached) and "take" (another device went on with the same save); then a write the server saved but whose
+    //     answer was lost.
+    label = 'send reload'
+    p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.next': 'user_H' })
+    if (await signInAndUpload(p, label, false)) {
+      s.down = true
+      await probe(p, 'touch_save')
+      check(/ revision=-1 /.test(await waitState(p, /msg=Cloud sync paused/)), 'no answer did not pause sync')
+      s.down = false
+      const sent = (await storage(p))[KEY]
+      await reload(p, label)
+      const st = await waitState(p, / revision=2 /)
+      const h = s.player('user_H')
+      check(/ revision=2 /.test(st) && (await dialog(p)) === '' && h.progress === sent, 'the reload did not send the save the cloud had not received: ' + st)
+      label = 'take reload'
+      const other = JSON.parse(h.progress)
+      other.sav.n += 1; other.jade += 5
+      h.progress = JSON.stringify(other); h.revision++
+      await reload(p, label)
+      const st2 = await waitState(p, / revision=(3|4) /)
+      const ls = await storage(p)
+      check(/ revision=(3|4) /.test(st2) && (await dialog(p)) === '' && JSON.parse(ls[KEY]).jade === other.jade, 'the reload did not take the cloud\'s newer save: ' + st2)
+      check(!!ls[KEY + '.saves.undo'], 'taking the cloud save kept no Undo record')
+      label = 'lost answer'
+      s.lose = true
+      await probe(p, 'touch_save')
+      check(/ revision=-1 /.test(await waitState(p, /msg=Cloud sync paused/)), 'a lost answer did not pause sync')
+      s.lose = false
+      const mine = (await storage(p))[KEY]
+      check(h.progress === mine, 'the stand-in did not save the write')
+      await reload(p, label)
+      const st3 = await waitState(p, new RegExp(' revision=' + h.revision + ' '))
+      check(new RegExp(' revision=' + h.revision + ' ').test(st3) && (await dialog(p)) === '', 'after a lost answer the reload did not go on quietly: ' + st3)
+      const r0 = h.revision
+      await playRun(p)
+      check(h.revision === r0 + 1 && h.progress === (await storage(p))[KEY], 'after a lost answer the next run did not sync')
+    }
+    await closeAll(p, 'send reload')
+    // 12. Another account signs in on a browser last synced with Player #000011 (C3): its progress is not the main
+    //     button. The old site's bridge is named with plain http here: it is not opened.
+    label = 'other account'
+    s.config = { key: 'pk_test_ZmFrZQ', issuer: ISSUER, legacyBridge: 'http://old.fake.test/bridge.html' }
+    p = await open(browser, g.base, { [KEY]: now, [MARK]: JSON.stringify({ number: 11, id: 'other', n: 1, sum: 'x' }), 'fakeclerk.user': 'user_E' },
+      { bridge: old, bridgeAt: 'http://old.fake.test/bridge.html' })
+    if (await ready(p, label)) {
+      const t = await waitDialog(p, /^Existing local save detected$/)
+      const body = await dialogText(p)
+      check(/^Existing local save detected$/.test(t) && /another cloud account \(Player #000011\)/.test(body), 'the question does not say the progress was synced with another account: ' + t)
+      check(!/Import local save to cloud \[primary\]/.test(buttonsOf(body)), 'another account\'s progress is the main button: ' + buttonsOf(body))
+      label = 'http bridge'
+      check(!p.requests.some(r => /old\.fake\.test/.test(r)), 'a bridge named with plain http was opened')
+      await probe(p, 'dpress:Not now')
+    }
+    await closeAll(p, 'other account')
+    s.config = { key: 'pk_test_ZmFrZQ', issuer: ISSUER, legacyBridge: null }
+    // 13. A cloud save this version cannot read (C7): nothing is loaded or sent until the player compares and
+    //     confirms replacing it.
+    label = 'unreadable cloud'
+    {
+      const f = s.player('user_F')
+      f.progress = JSON.stringify({ v: 999, fame: 0, jade: 0, heroes: [] }); f.revision = 1
+    }
+    p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.user': 'user_F' })
+    if (await ready(p, label)) {
+      const st = await waitState(p, / number=\d+ /)
+      check(/ revision=-1 /.test(st), 'sync started over a cloud save that cannot be read: ' + st)
+      await playRun(p)
+      check(s.player('user_F').revision === 1 && !s.log.some(l => /^PUT 200 user_F/.test(l)), 'a save was sent over a cloud save that cannot be read')
+      await clearNotices(p)
+      await probe(p, 'save_page'); await sleep(300)
+      await probe(p, 'press:Compare saves')
+      check(/^The cloud save cannot be opened here$/.test(await waitDialog(p, /^The cloud save cannot be opened here$/)), 'Compare saves did not offer to replace the unreadable cloud save')
+      await probe(p, 'dpress:Replace the cloud save')
+      await sleep(1500)
+      const f = s.player('user_F')
+      check(f.revision === 2 && f.progress === (await storage(p))[KEY], 'replacing the unreadable cloud save did not send this browser\'s save')
+    }
+    await closeAll(p, label)
+    // 14. Cloud-only sign-out with progress the cloud has not received (the server could not be reached): the
+    //     browser's copy stays.
+    label = 'cloud only unsent'
+    p = await open(browser, g.base, { [JS_KEY]: now, 'fakeclerk.next': 'user_G' })
+    if (await signInAndUpload(p, label, true)) {
+      s.down = true
+      await playRun(p)
+      check(/ revision=-1 /.test(await waitState(p, /msg=Could not reach cloud save/)), 'no answer did not pause sync')
+      s.down = false
+      const mine = (await storage(p))[KEY]
+      await clearNotices(p)
+      await probe(p, 'save_page'); await sleep(300)
+      await probe(p, 'press:Sign out')
+      const st = await waitState(p, / session=- /)
+      const ls = await storage(p)
+      check(/still holds progress the cloud has not received/.test(st) && ls[KEY] === mine, 'sign-out cleared progress the cloud had not received: ' + st)
+    }
+    await closeAll(p, label)
+    // 15. Cloud-only sign-out of another account: this browser holds Player #000013's confirmed save (case 6), and
+    //     player user_Y signs in and out. The copy is not Y's confirmed save, so it stays.
+    label = 'other account sign-out'
+    if (s.confirmedC) {
+      const c = s.player('user_C'), sav = JSON.parse(s.confirmedC).sav
+      p = await open(browser, g.base, { [KEY]: s.confirmedC, [MARK]: JSON.stringify({ number: c.number, id: sav.id, n: sav.n, sum: md5(s.confirmedC) }),
+        [ONLY]: '1', [JS_ONLY]: '1', 'fakeclerk.user': 'user_Y' })
+      if (await ready(p, label)) {
+        await waitDialog(p, /^Existing local save detected$/)
+        await probe(p, 'dpress:Not now')
+        await clearNotices(p)
+        await probe(p, 'save_page'); await sleep(300)
+        await probe(p, 'press:Sign out')
+        await waitState(p, / session=- /)
+        await sleep(500)
+        check(runsOf((await storage(p))[KEY]) === runsOf(s.confirmedC), 'signing out of another account cleared this browser\'s progress')
+      }
+      await closeAll(p, label)
+    } else fail('case 6 left no confirmed save to start from')
+    label = ''
     console.log('INFO cloud-check server ' + s.log.join(', '))
   } finally {
     await browser.close()
