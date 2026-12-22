@@ -88,7 +88,7 @@ function load(rootIn) {
   return { run, ctx, root }
 }
 // The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
-const PORT_V = 5
+const PORT_V = 6
 // The JavaScript game's own save version: the port's steps follow it.
 const JS_V = 1
 const PORT_STEPS = `({
@@ -148,6 +148,31 @@ const PORT_STEPS = `({
   if(Array.isArray(o.tree)&&o.tree.length)o.tree=[]
   delete o.prestige
   if(jade>0){o.jade=metaInt(o.jade)+jade;o.refund=metaInt(o.refund)+jade;o.chartRefund=metaInt(o.chartRefund)+jade}
+ },
+ // 5->6: hero levels are bought with Jade and Bone-Tempering Pills, and stars reset (the owner, 22 December 2026).
+ // Every hero goes back to level 1 and one star, keeping recruited and any other field. Paid back: 30% of what the
+ // new prices ask for the levels it had (Jade 57 L + 100 and pills 7 + floor(L / 3) for level L to L + 1, each
+ // share rounded down), the Jade its stars cost in full, and of the shards its stars cost a fifth (rounded down) as
+ // shards and the rest as pills. The numbers are frozen here (SaveClean._step 5 is its twin). heroRefund {jade,
+ // pills, shards} and heroNotice 1 tell the lobby, once, when anything was paid back.
+ 5:o=>{
+  if(!Array.isArray(o.heroes))return
+  const SH=[10,20,40,80],JD=[50,150,1500,4000]
+  let jade=0,pills=0,shards=0,any=false
+  o.heroes=o.heroes.map(raw=>{
+   if(!raw||typeof raw!=='object'||Array.isArray(raw))return raw
+   const stars=metaInt(raw.stars,1,1,5),level=metaInt(raw.level,1,1,stars*10)
+   let lj=0,lp=0,ss=0
+   for(let L=1;L<level;L++){lj+=57*L+100;lp+=7+Math.floor(L/3)}
+   for(let k=1;k<stars;k++){ss+=SH[k-1];jade+=JD[k-1]}
+   const back=Math.floor(ss/5)
+   jade+=Math.floor(lj*0.3);pills+=Math.floor(lp*0.3)+ss-back;shards+=back
+   if(level>1||stars>1)any=true
+   return Object.assign({},raw,{level:1,xp:0,stars:1,shards:metaInt(raw.shards)+back})
+  })
+  if(!any)return
+  o.jade=metaInt(o.jade)+jade;o.pills=metaInt(o.pills)+pills
+  o.heroRefund={jade,pills,shards};o.heroNotice=1
  }
 })`
 // The prices of a slot's upgrades (the owner, 21 December 2026: the slot holds the level, so its price cannot
@@ -195,6 +220,63 @@ function port(ctx, run) {
   portSlots(ctx, run)
   portGear(ctx, run)
   portEndless(ctx, run)
+  portLevels(ctx, run)
+}
+
+// Hero levels bought with Jade and Bone-Tempering Pills (the owner, 22 December 2026; account_actions.gd level_buy,
+// run_bank.gd bank, save_clean.gd). Keep it equal to the GDScript, step for step.
+//   pills: one pool for the account (metaFresh writes 0, metaRestore cleans it, last).
+//   Runs give no hero experience (gainHeroXp does nothing); level L to L + 1 costs jade_per L + jade_base Jade and
+//   pills_base + floor(L / pills_div) pills (__levelBuy), up to the level cap (10 a star).
+//   Shards drop at a fifth (floor(n / shard_div) of what a run's loot, a bounty or the daily bonus gave; rank gifts
+//   and Echoes are unchanged), and pills drop where shards did, one for each shard the old rules gave, times the
+//   hero's pills found (heroXpMul, the chart's old hero-experience points) and the run's tune heroXp (the vows): the
+//   run's pills are floor(shards x heroXpMul x heroXp); a bounty's and the bonus's are their old shards.
+const PORT_LEVELS = { jade_per: 57, jade_base: 100, pills_base: 7, pills_div: 3, shard_div: 5 }
+// The starting weapon (the owner, 22 December 2026): each hero picks one of its three weapons before a stage, the
+// signature always open, the second at 3 stars, the third at 5; it starts one rank higher at 2 stars and again at 4
+// (rank_cap at most). Signature Drills (the chart's rank_sig) gives the starting weapon sig_dmg % damage and
+// sig_haste % attack speed. Read by the port only (HeroBuild, the lobby, the fight); the JavaScript game has none.
+const PORT_START = { rank_cap: 3, rank_at: [2, 4], sig_dmg: 8, sig_haste: 5,
+  heroes: [[['sword', 1], ['spirit', 3], ['needle', 5]], [['fan', 1], ['ribbon', 3], ['parasol', 5]],
+    [['staff', 1], ['quake', 3], ['lantern', 5]], [['daggers', 1], ['shade', 3], ['thorn', 5]],
+    [['guqin', 1], ['chord', 3], ['hush', 5]], [['brush', 1], ['loop', 3], ['writ', 5]],
+    [['ringdao', 1], ['ram', 3], ['parry', 5]]].map(ws => ws.map(([id, stars]) => ({ id, stars }))) }
+function portLevels(ctx, run) {
+  ctx.__lv = PORT_LEVELS
+  ctx.__start = PORT_START
+  run(`STATS.heroXp.name='Pills found'
+   var __lvJade=L=>__lv.jade_per*L+__lv.jade_base,__lvPills=L=>__lv.pills_base+Math.floor(L/__lv.pills_div)
+   var __fresh6=metaFresh;metaFresh=function(){return Object.assign(__fresh6(),{pills:0})}
+   var __restore6=metaRestore;metaRestore=function(raw){const a=__restore6(raw);a.pills=metaInt(a.pills);return a}
+   gainHeroXp=function(){return 0}
+   var __levelBuy=function(i){
+    const h=account.heroes[i]
+    if(!h||h.level>=levelCap(h))return false
+    const j=__lvJade(h.level),q=__lvPills(h.level)
+    if(account.jade<j||account.pills<q)return false
+    account.jade-=j;account.pills-=q;h.level++;save();return true}
+   // The starting weapon chosen on the hero page (AccountActions.start_pick): one of the hero's three, open at its
+   // stars, kept in the hero's start field (metaHero keeps fields it does not know).
+   var __startPick=function(i,id){
+    const h=account.heroes[i],row=__start.heroes[i]
+    if(!h||!row)return false
+    const w=row.find(x=>x.id===id)
+    if(!w||h.stars<w.stars||h.start===id)return false
+    h.start=id;save();return true}
+   var __cb6=claimBounty;claimBounty=function(b){const hero=__cb6(b)
+    if(hero!=null){const n=bountyReward.shards;account.heroes[hero].shards+=Math.floor(n/__lv.shard_div)-n;account.pills+=n}
+    return hero}
+   var __cbo6=claimBonus;claimBonus=function(){const r=__cbo6()
+    if(r){account.heroes[r.hero].shards+=Math.floor(5/__lv.shard_div)-5;account.pills+=5}
+    return r}
+   // game.js runBank, for the bank suite (call after runBank is loaded): the loot's shards cut, the pills paid.
+   var __portRunBank=function(){const __rb=runBank;runBank=function(won,r){
+    const l=run.loot;let n=0
+    for(let i=0;i<l.shards.length;i++){n+=l.shards[i];l.shards[i]=Math.floor(l.shards[i]/__lv.shard_div)}
+    __rb(won,r)
+    const got=Math.floor(n*(p.heroXpMul||1)*runTune.heroXp)
+    account.pills+=got;r.pills=got}}`)
 }
 
 // The gear rules of 21 December 2026 (godot/data/account/gear.json; account_gear.gd, account_rolls.gd, the item
@@ -619,7 +701,7 @@ const PORT_STATS = {
   sigStart: { name: 'Signature art level at the start', plural: 'Signature art levels at the start' },
   bell: { name: 'Jade Bell at the start' }, wardStart: { name: 'Qi ward at the start' },
   runJade: { name: 'Jade from every run', pct: true }, runFame: { name: 'Renown from every run', pct: true },
-  runHeroXp: { name: 'Hero experience from every run', pct: true }, runLoot: { name: 'Loot chance', pct: true },
+  runHeroXp: { name: 'Bone-Tempering Pills from every run', pct: true }, runLoot: { name: 'Loot chance', pct: true },
   restHeal: { name: 'Ascent rest healing', pct: true }, fallKeep: { name: 'Purse kept after an Ascent fall', pct: true },
   ascLife: { name: 'Revive at the first Ascent rest' },
   armorFlat: { name: 'Armor' },
@@ -680,7 +762,11 @@ function portRanks(ctx, run) {
     let p
     try{
      p=__portBuild(i)
-     p.sigStart+=__portWhole(__portChart.sig)
+     // The starting weapon's rank (PORT_START: one more at 2 and at 4 stars, rank_cap at most); Signature Drills
+     // (the chart's sig points) give it damage and attack speed instead, only when owned (HeroBuild.build).
+     p.sigStart=Math.min(__start.rank_cap,1+__start.rank_at.filter(s=>account.heroes[i].stars>=s).length)
+     const dr=__portWhole(__portChart.sig)
+     if(dr>0){p.sigDmg=__start.sig_dmg*dr;p.sigHaste=__start.sig_haste*dr}
      if(__portWhole(__portChart.bell)>0)p.startWith=['bell']
      // Armor (the chart's prestige layers), last and only when there is some (HeroBuild.build).
      const af=(gearTotals().t.armorFlat||0)+(treeTotals().armorFlat||0)
@@ -805,4 +891,4 @@ function portRanks(ctx, run) {
   } else if (e.file === 'src/fight/vows.js' && e.name === 'prestart') e.fn = ctx.__portVowsPrestart(e.fn)
 }
 
-module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER, PORT_SLOT, PORT_ENDLESS }
+module.exports = { load, PORT_V, PORT_LEVELS, PORT_START, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER, PORT_SLOT, PORT_ENDLESS }

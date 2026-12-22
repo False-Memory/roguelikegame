@@ -177,9 +177,11 @@ var _enemy_hp: float = 1.0
 
 ## world_mods change the fight's own rules (see world) before anything reads them, as a vow or the Ascent would.
 ## hero_i and stars: which hero, and the account's stars for them (the signature weapon and the hero-only arts).
+## start_weapon: the hero's own weapon the player chose to start with (empty: the signature).
 ## start_with: arts the account gives at the start (buildHero's startWith: the Jade Bell of the chart's Bell of the Monastery).
 func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [], world_mods: Array = [],
-		hero_i: int = 0, stars: int = 1, start_with: PackedStringArray = PackedStringArray()) -> void:
+		hero_i: int = 0, stars: int = 1, start_with: PackedStringArray = PackedStringArray(),
+		start_weapon: String = "") -> void:
 	data = FightData.shared()
 	rng = RngStream.new(seed32)
 	stage_index = stage_i
@@ -221,7 +223,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.haste_cap = data.rule("haste_cap")
 	heroes.append(h)
 	h.armory = Armory.new(data, h.stats, hero_i, stars)
-	h.armory.start(start_with)
+	h.armory.start(start_with, start_weapon)
 	_armory_events(h)
 	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
 	ArmsHero2.init(h)

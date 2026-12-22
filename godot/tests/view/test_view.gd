@@ -154,7 +154,7 @@ func test_bank_after_a_run() -> void:
 	var res: String = FightHud.panel_text(m.hud.result_panel)
 	ok(res.contains("+%s Jade" % LobbyText.num(AccountNum.f(m.banked["jade"]))), "the result shows the Jade banked")
 	ok(res.contains("+%s Renown" % LobbyText.num(AccountNum.f(m.banked["fame"]))), "and the Renown")
-	ok(res.contains("+%s XP" % LobbyText.num(AccountNum.f(m.banked["xp"]))), "and the hero's experience")
+	ok(res.contains("+%s Bone-Tempering Pills" % LobbyText.num(AccountNum.f(m.banked["pills"]))), "and the pills found")
 	ok(m.hud.result_info.text.contains("Defeated %d" % m.fight.kills), "the tally shows the foes defeated")
 	ok(res.contains("Damage dealt") and res.contains("Final build"), "the damage and the final build")
 	eq(AccountNum.f((m.account["sav"] as Dictionary)["n"]), 0.0, "no store: the save is never stamped")

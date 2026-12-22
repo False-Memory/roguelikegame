@@ -40,12 +40,15 @@ func _hits(f: Fight, steps: int, source: String) -> int:
 	return c
 
 
-func test_off_by_default_changes_nothing() -> void:
+func test_off_changes_nothing() -> void:
 	var data: FightData = FightData.shared()
-	eq(data.rules.get("wide_arsenal", -1.0), 0.0, "the switch is off in rules.json")
+	eq(data.rules.get("wide_arsenal", -1.0), 1.0, "the switch is on in rules.json (the owner, 22 December 2026)")
 	var f: Fight = Fight.new(5, 0, 0, [], [], 0, 1)
+	ok(f.heroes[0].armory.wide, "a new fight's armory is wide")
+	# Switched off (as the JavaScript game's pace does): the cards are the first arts only.
+	f.use_js_pace()
 	var a: Armory = f.heroes[0].armory
-	ok(not a.wide, "a new fight's armory is not wide")
+	ok(not a.wide, "the JavaScript pace switches it off")
 	for id: String in data.wide_order:
 		ok(not a.can_gain(id), "%s cannot be gained with the switch off" % id)
 		ok(not data.art_order.has(id), "%s is not in the first arts list" % id)
@@ -202,3 +205,32 @@ func test_inscriptions_act() -> void:
 	gh.armory.inscriptions["shadow"] = 3
 	_ring(g, 8, 30.0)
 	ok(_hits(g, 600, "shadow") > 0, "a marked foe's death bursts")
+
+
+## The starting weapon chosen before the stage (Fight start_weapon; AccountActions.start_weapon): one of the hero's
+## own three, at sig_start; another hero's or an unknown one falls back to the signature.
+func test_the_chosen_starting_weapon() -> void:
+	var f: Fight = Fight.new(5, 0, 0, [["sig_start", "=", 2.0]], [], 0, 3, PackedStringArray(), "spirit")
+	var a: Armory = f.heroes[0].armory
+	eq(a.start_id, "spirit", "hero 0 starts with the spirit blade it chose")
+	eq(a.level("spirit"), 2, "at the starting rank")
+	ok(not a.weapons.has("sword"), "and not with the signature")
+	var g: Fight = Fight.new(5, 0, 0, [], [], 0, 1, PackedStringArray(), "fan")
+	eq(g.heroes[0].armory.start_id, "sword", "another hero's weapon: the signature")
+	ok(not g.heroes[0].armory.can_gain("fan"), "and that hero's weapon is not dealt")
+
+
+## Signature Drills (start_dmg, start_haste): the starting weapon alone hits 8% harder and fires 5% sooner, and the
+## haste cap still holds.
+func test_signature_drills() -> void:
+	var f: Fight = Fight.new(5, 0, 0, [["start_dmg", "=", 8.0], ["start_haste", "=", 5.0]], [], 0, 1)
+	var h: FightHero = f.heroes[0]
+	var plain: Fight = Fight.new(5, 0, 0, [], [], 0, 1)
+	var b0: float = Arms.base(plain, plain.heroes[0], "sword")
+	eq(Arms.base(f, h, "sword"), b0 * (1.0 + 8.0 / 100.0), "8% more damage with the starting weapon")
+	eq(Arms.base(f, h, "spirit"), b0, "none with another weapon")
+	ok(absf(Arms._start_fast(h) - 1.05) < 1e-9, "5% faster")
+	h.haste_cap = h.haste() * 1.02
+	ok(absf(Arms._start_fast(h) - 1.02) < 1e-9, "but never past the haste cap")
+	h.haste_cap = h.haste() * 0.5
+	eq(Arms._start_fast(h), 1.0, "and nothing once the cap is already reached")

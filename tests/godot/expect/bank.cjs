@@ -163,6 +163,11 @@ function __act(a){
   case 'refund_ack':if(!(account.refund>0)&&!account.rankNotice)return false;account.refund=0;if('rankNotice' in account)account.rankNotice=0;save();return true
   // The notice that gear upgrades moved to the slots (Lobby.gear_notice, AccountActions.slot_notice_ack).
   case 'slot_ack':if(!account.slotNotice)return false;account.slotNotice=0;save();return true
+  // The level buy on the hero page (account_ref.cjs __levelBuy, AccountActions.level_buy) and the notice of the
+  // heroes' reset (save step 5->6; AccountActions.hero_notice_ack).
+  case 'level_buy':return __levelBuy(a[1])
+  case 'start_pick':return __startPick(a[1],a[2])
+  case 'hero_ack':if(!account.heroNotice)return false;account.heroNotice=0;save();return true
   case 'arsenal_seen':__arsSeen(a[1]);return true
   case 'rank_settle':{const n=rankSettle(a[1]);if(n.length)save();return true}
   case 'mark_seen':markSeen(a[1]);return true
@@ -235,6 +240,7 @@ function loadGame() {
     if (!m) throw new Error('bank: ' + name + ' not found in game.js')
     game.run(m[0])
   }
+  game.run('__portRunBank()')
   game.run(HARNESS)
   return game
 }
@@ -251,7 +257,8 @@ const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', '
   'open_item', 'seen_all', 'bulk_salvage', 'tree_buy', 'tree_buy', 'tree_respec', 'daily', 'claim_bounty', 'claim_bounty',
   'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'slot_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
-  'vow_step', 'vow_step', 'vow_step', 'vow_clear']
+  'vow_step', 'vow_step', 'vow_step', 'vow_clear', 'level_buy', 'level_buy', 'level_buy', 'hero_ack',
+  'start_pick']
 // The prestige cases' steps (the chart's prestige layers): mostly buying, now and then the base chart; the chart
 // reset (refunding the layers) only where a case asks for it (respecAt: the step).
 const PRESTIGE_KINDS = ['prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy',
@@ -304,7 +311,7 @@ function makeSteps(game, g, types, artIds, kinds) {
   const id = () => st.bag.length && g() < 0.9 ? g.of(st.bag) : g.int(60)
   const kind = g.of(kinds || KINDS)
   switch (kind) {
-    case 'ascend': case 'recruit': case 'arsenal_seen': case 'rank_settle': return [kind, g.int(8)]
+    case 'ascend': case 'recruit': case 'arsenal_seen': case 'rank_settle': case 'level_buy': return [kind, g.int(8)]
     // enhance upgrades a slot (account_ref.cjs __slotEnhance), now and then one that does not exist.
     case 'enhance': return [kind, g() < 0.95 ? g.of(['charm', 'robe', 'boots', 'pendant']) : 'nowhere']
     case 'salvage': case 'equip': case 'lock': case 'open_item': return [kind, id()]
@@ -312,6 +319,7 @@ function makeSteps(game, g, types, artIds, kinds) {
     case 'prestige_buy': return st.popen.length && g() < 0.85 ? [kind, ...g.of(st.popen)]
       : [kind, g.of(['blade', 'wind', 'sect', 'body', 'nope']), g.of(['blade_p1', 'blade_p5', 'body_p14', 'x'])]
     case 'claim_bounty': return [kind, g.int(4)]
+    case 'start_pick': return [kind, g.int(8), g.of(['sword', 'spirit', 'needle', 'fan', 'parasol', 'lantern', 'writ', 'bell'])]
     case 'bulk_salvage': return [kind, g.int(3)]
     case 'mark_seen': return [kind, g.of(['', 'fus:', 'awk:']) + g.of(artIds)]
     case 'track': {

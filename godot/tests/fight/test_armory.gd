@@ -8,6 +8,8 @@ func _armory(hero_i: int, stars: int, sig: float) -> Armory:
 	var s: StatSheet = StatSheet.new(d.hero)
 	s.apply([["sig_start", "=", sig]], "test")
 	var a: Armory = Armory.new(d, s, hero_i, stars)
+	# These hands are the JavaScript game's, which has no wider arsenal (rules.json wide_arsenal is on for play).
+	a.wide = false
 	a.start()
 	return a
 

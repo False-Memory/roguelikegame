@@ -34,11 +34,10 @@ var passive_fx: Dictionary = {}
 var ward_arts: PackedStringArray = PackedStringArray()
 var deal: Dictionary = {}
 ## arts_wide.json, the wider arsenal (used only by an Armory with wide on): its arts are in arts above too (so every
-## lookup by id finds them), in their own card order here; its unions; the starting weapons' data (phase 2b).
+## lookup by id finds them), in their own card order here; its unions.
 var wide_order: PackedStringArray = PackedStringArray()
 var wide_unions: Array[Dictionary] = []
 var wide_union_by_id: Dictionary = {}
-var wide_start: Dictionary = {}
 ## weapons.json: each weapon's numbers (id -> name -> number), and "shared" for the numbers every weapon uses.
 var weapons: Dictionary = {}
 ## loot.json: drops, pick-ups and level-ups (Loot); drop_tables: loot table name -> Array of LootRoll, the base
@@ -380,7 +379,6 @@ func _load_wide() -> void:
 	for id: String in fx:
 		passive_fx[id] = fx[id]
 	_wide_weapons = wd.get("weapons", {})
-	wide_start = wd.get("start", {})
 
 
 ## Every union, the wider arsenal's after the first eighteen (for the view's lookups by id).

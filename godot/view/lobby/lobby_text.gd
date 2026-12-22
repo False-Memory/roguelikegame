@@ -87,9 +87,11 @@ static func level(acc: Dictionary, i: int) -> Dictionary:
 	var lv: float = AccountNum.f(h.get("level", 1.0))
 	var cap: float = AccountProgress.level_cap(h)
 	var capped: bool = lv >= cap
-	var need: float = AccountProgress.xp_need(lv)
-	return {"text": "Level %s / %s" % [num(lv), num(cap)], "frac": 1.0 if capped else AccountNum.f(h.get("xp", 0.0)) / need,
-		"xp": "Level cap reached · ascend to raise it" if capped else "%s / %s XP" % [num(AccountNum.f(h.get("xp", 0.0))), num(need)]}
+	# Levels are bought with Jade and Bone-Tempering Pills (AccountActions.level_cost); "xp" is the next one's price.
+	var cost: Dictionary = AccountActions.level_cost(lv)
+	return {"text": "Level %s / %s" % [num(lv), num(cap)], "frac": lv / cap if cap > 0.0 else 1.0,
+		"xp": "Level cap reached · ascend to raise it" if capped else "Next level ◆ %s · %s pills" % [num(AccountNum.f(cost["jade"])),
+			num(AccountNum.f(cost["pills"]))]}
 
 
 ## The Courtyard's card of the chosen hero.

@@ -38,6 +38,10 @@ var _wide_list: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 
 
+## The weapon the run started with (start): the one Signature Drills (start_dmg, start_haste) make stronger.
+var start_id: String = ""
+
+
 func _init(fight_data: FightData, hero_stats: StatSheet, hero_i: int, hero_stars: int) -> void:
 	data = fight_data
 	stats = hero_stats
@@ -47,15 +51,26 @@ func _init(fight_data: FightData, hero_stats: StatSheet, hero_i: int, hero_stars
 	wide = w != 0.0
 
 
-## The run's start: the hero's signature weapon at sig_start, then the arts the account starts with.
-func start(start_with: PackedStringArray = PackedStringArray()) -> void:
-	for id: String in data.art_order:
-		var a: Dictionary = data.arts[id]
-		if a.get("signature", false) == true and _hero_of(a) == hero_index:
-			var top: int = _int(a, "max")
-			weapons[id] = mini(top, maxi(1, int(stats.get_stat("sig_start"))))
-			events.append({"type": "seen", "id": id})
-			break
+## The run's start: the starting weapon at sig_start, then the arts the account starts with. pick is the weapon the
+## player chose before the stage (one of this hero's own weapons; the account checks the stars it needs); empty,
+## unknown or another hero's: the signature weapon.
+func start(start_with: PackedStringArray = PackedStringArray(), pick: String = "") -> void:
+	var chosen: String = ""
+	var p: Dictionary = data.arts.get(pick, {})
+	if not p.is_empty() and str(p.get("kind", "")) == "weapon" and _hero_of(p) == hero_index:
+		chosen = pick
+	else:
+		for id: String in data.art_order:
+			var a: Dictionary = data.arts[id]
+			if a.get("signature", false) == true and _hero_of(a) == hero_index:
+				chosen = id
+				break
+	if chosen != "":
+		var ca: Dictionary = data.arts[chosen]
+		var top: int = _int(ca, "max")
+		weapons[chosen] = mini(top, maxi(1, int(stats.get_stat("sig_start"))))
+		events.append({"type": "seen", "id": chosen})
+		start_id = chosen
 	for id: String in start_with:
 		grant(id)
 	check_awaken()

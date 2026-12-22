@@ -473,7 +473,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 	var built: Dictionary = run_start["p"]
 	var start_with: PackedStringArray = built["startWith"]
 	fight = Fight.new(fight_seed, stage, peril_n, HeroBuild.fight_mods(built) + extra_mods,
-			RunBank.world_mods(run_start["tune"] as Dictionary), hero, int(AccountNum.f(built["stars"])), start_with)
+			RunBank.world_mods(run_start["tune"] as Dictionary), hero, int(AccountNum.f(built["stars"])), start_with,
+			AccountActions.start_weapon(account, hero, AccountNum.f(built["stars"])))
 	var vows: Dictionary = run_start["vows"]
 	if not vows.is_empty():
 		fight.set_vows(vows["deg"] as Dictionary, AccountNum.f(vows["pts"]))

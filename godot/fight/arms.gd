@@ -52,6 +52,8 @@ static func step(f: Fight) -> void:
 			var awake: bool = h.armory.awake.has(id)
 			if not _kit(f, h, id, w, lv, awake):
 				continue
+			if w.t > t0 and id == h.armory.start_id:
+				w.t /= _start_fast(h)
 			if w.t > t0 or w.fire:
 				w.fire = false
 				f.emit_fire(h, id)
@@ -182,6 +184,21 @@ static func _haste(f: Fight, h: FightHero, lv: int) -> float:
 	return h.haste() * (_sh(f, "fast") if lv >= 5 else 1.0)
 
 
+## Signature Drills' faster starting weapon (start_haste, in %), which still obeys the haste cap: the factor by which
+## its cooldown shrinks. 1 without Drills.
+static func _start_fast(h: FightHero) -> float:
+	var sh: float = h.stats.get_stat("start_haste")
+	if sh <= 0.0:
+		return 1.0
+	var v: float = h.haste()
+	if v <= 0.0:
+		return 1.0
+	var fast: float = v * (1.0 + sh / 100.0)
+	if h.haste_cap > 0.0 and fast > h.haste_cap:
+		fast = maxf(v, h.haste_cap)
+	return fast / v
+
+
 static func _flag(h: FightHero, name: String) -> bool:
 	return h.flags.has(name)
 
@@ -191,6 +208,11 @@ static func base(f: Fight, h: FightHero, id: String) -> float:
 	var a: Dictionary = f.data.arts.get(id, {})
 	var sig: bool = a.get("signature", false) == true and h.armory.awake.has(id) and h.stars >= 5
 	var b: float = h.stats.get_stat("damage") * (_sh(f, "star_damage") if sig else 1.0)
+	# Signature Drills: the starting weapon hits harder (start_dmg, in %).
+	if id == h.armory.start_id:
+		var sd: float = h.stats.get_stat("start_dmg")
+		if sd > 0.0:
+			b *= 1.0 + sd / 100.0
 	# A wider-arsenal union's parts (ArmsWide.union): empty, and nothing changes, until one is forged.
 	if not h.part_mul.is_empty():
 		var pm: float = h.part_mul.get(id, 1.0)

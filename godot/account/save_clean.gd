@@ -79,6 +79,7 @@ func fresh() -> Dictionary:
 	# Its chart is the new one from the start (old_chart), and its upgrades are the slots' (old_gear).
 	a["chartRefund"] = zero
 	a[AccountGear.SLOTS_KEY] = AccountGear.slot_clean({})
+	a["pills"] = zero
 	return a
 
 
@@ -130,6 +131,10 @@ func _step(n: int, o: Dictionary) -> void:
 			# 4->5 (the port's own step; account_ref.cjs PORT_STEPS): the Meridian Chart was redrawn again (the
 			# owner, 21 December 2026), with every point of the chart and every prestige layer paid back once.
 			reset_v2_chart(o)
+		5:
+			# 5->6 (the port's own step; account_ref.cjs PORT_STEPS[5]): hero levels are bought with Jade and pills,
+			# and every hero's level and stars are reset once, with the refund (reset_heroes).
+			reset_heroes(o)
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
 
@@ -319,6 +324,61 @@ static func rank_of(fame: float) -> float:
 	return k
 
 
+## Save step 5->6 (the owner, 22 December 2026): every hero back to level 1 and one star, keeping recruited and
+## every other field. Paid back: 30% of what the new prices ask for the levels it had (Jade 57 L + 100 and pills
+## 7 + floor(L / 3) for level L to L + 1, each share rounded down), the Jade its stars cost in full, and of the shards
+## its stars cost a fifth (rounded down) as shards and the rest as pills. The numbers are frozen here, not read from
+## the rules. heroRefund {jade, pills, shards} and heroNotice 1 tell the lobby once, when anything was paid back.
+## account_ref.cjs PORT_STEPS[5] is its twin.
+static func reset_heroes(o: Dictionary) -> void:
+	if not o.get("heroes", null) is Array:
+		return
+	var star_shards: Array[float] = [10.0, 20.0, 40.0, 80.0]
+	var star_jade: Array[float] = [50.0, 150.0, 1500.0, 4000.0]
+	var jade: float = 0.0
+	var pills: float = 0.0
+	var shards: float = 0.0
+	var any: bool = false
+	var out: Array = []
+	for raw: Variant in o["heroes"] as Array:
+		if not raw is Dictionary:
+			out.append(raw)
+			continue
+		var r: Dictionary = raw
+		var stars: float = AccountNum.meta_int(r.get("stars", null), 1.0, 1.0, 5.0)
+		var level: float = AccountNum.meta_int(r.get("level", null), 1.0, 1.0, stars * 10.0)
+		var lj: float = 0.0
+		var lp: float = 0.0
+		var ss: float = 0.0
+		var lv: float = 1.0
+		while lv < level:
+			lj += 57.0 * lv + 100.0
+			lp += 7.0 + floorf(lv / 3.0)
+			lv += 1.0
+		for k: int in int(stars) - 1:
+			ss += star_shards[k]
+			jade += star_jade[k]
+		var back: float = floorf(ss / 5.0)
+		jade += floorf(lj * 0.3)
+		pills += floorf(lp * 0.3) + ss - back
+		shards += back
+		if level > 1.0 or stars > 1.0:
+			any = true
+		var h: Dictionary = r.duplicate()
+		h["level"] = 1.0
+		h["xp"] = 0.0
+		h["stars"] = 1.0
+		h["shards"] = AccountNum.meta_int(r.get("shards", null)) + back
+		out.append(h)
+	o["heroes"] = out
+	if not any:
+		return
+	o["jade"] = AccountNum.meta_int(o.get("jade", null)) + jade
+	o["pills"] = AccountNum.meta_int(o.get("pills", null)) + pills
+	o["heroRefund"] = {"jade": jade, "pills": pills, "shards": shards}
+	o["heroNotice"] = 1.0
+
+
 ## Whether old_chart refunds points in old (a parsed save, before its upgrade), or the step 4->5 resets its chart or
 ## its prestige layers (reset_v2_chart), so the store writes it back at once.
 static func refunds_chart(old: Dictionary) -> bool:
@@ -434,6 +494,8 @@ func restore(old_in: Dictionary) -> Dictionary:
 			converted = true
 	if converted:
 		a["slotNotice"] = 1.0
+	# Bone-Tempering Pills, the account's one pool (account_ref.cjs portLevels: cleaned last).
+	a["pills"] = AccountNum.meta_int(a.get("pills", null))
 	return a
 
 

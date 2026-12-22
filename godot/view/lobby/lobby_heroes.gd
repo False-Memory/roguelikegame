@@ -46,6 +46,8 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 			l.tint(b, TestAccount.hero_color(j))
 			pic.border = TestAccount.hero_color(j)
 	_top(l, body, i)
+	if AccountProgress.is_unlocked(acc, i):
+		_start_row(l, l.panel(body, "Starting weapon"), i)
 	var cols: HBoxContainer = l.row(body, 10)
 	_stats(l, l.panel(cols, "Attributes"), i)
 	_levels(l, l.panel(cols, "Level track"), i)
@@ -132,9 +134,14 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 		var lv: Dictionary = LobbyText.level(acc, i)
 		l.label(col, "%s   ·   %s" % [lv["text"], lv["xp"]], 15)
 		l.bar(col, AccountNum.f(lv["frac"]))
-	l.label(col, "%s %s shards" % [LobbyText.num(AccountNum.f(rec.get("shards", 0.0))), TestAccount.hero_name(i)], 15)
+	l.label(col, "%s %s shards   ·   %s Bone-Tempering Pills (淬骨丹)" % [LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
+			TestAccount.hero_name(i), LobbyText.num(AccountNum.f(acc.get("pills", 0.0)))], 15)
 	var act: Dictionary = LobbyText.hero_action(acc, i)
 	var r: HBoxContainer = l.row(col, 8)
+	if open and AccountNum.f(rec.get("level", 1.0)) < AccountProgress.level_cap(rec):
+		var cost: Dictionary = AccountActions.level_cost(AccountNum.f(rec.get("level", 1.0)))
+		l.role(l.button(r, "Raise level  (◆ %s · %s pills)" % [LobbyText.num(AccountNum.f(cost["jade"])), LobbyText.num(AccountNum.f(cost["pills"]))],
+				func() -> void: level_up(l, i), true, not AccountActions.can_level(acc, i)), "primary")
 	var ready: bool = act["ready"] == true
 	match str(act["kind"]):
 		"recruit":
@@ -151,6 +158,65 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 			l.button(r, "锁 " + str(act["label"]), func() -> void: pass, true, true)
 	if open:
 		l.role(l.button(r, "Train in the courtyard →", func() -> void: l.open_page("court")), "ghost")
+
+
+## The hero page's level buy: one level for its Jade and Bone-Tempering Pills.
+static func level_up(l: Lobby, i: int) -> void:
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.level_buy(a, c, i))
+	l.say("star" if r.ok else "error")
+	if not r.ok:
+		l.flash("Not enough Jade or Bone-Tempering Pills")
+		return
+	l.flash("%s reached level %s" % [TestAccount.hero_name(i), LobbyText.num(AccountNum.f(LobbyText._hero_rec(l.account, i).get("level", 1.0)))])
+	l.select_hero(i)
+
+
+## The hero page's "Starting weapon" row: the hero's three weapons, the one the next run starts with marked, the
+## locked ones saying the stars that open them, and pips for the rank it starts at (account.json rules.start).
+static func _start_row(l: Lobby, col: VBoxContainer, i: int) -> void:
+	var acc: Dictionary = l.account
+	var rec: Dictionary = LobbyText._hero_rec(acc, i)
+	var st: Dictionary = _c().start
+	var stars: float = AccountNum.f(rec.get("stars", 1.0))
+	var rank: int = 1
+	for at: Variant in st["rank_at"]:
+		if stars >= AccountNum.f(at):
+			rank += 1
+	rank = mini(rank, int(AccountContent.num(st, "rank_cap")))
+	var cap: int = int(AccountContent.num(st, "rank_cap"))
+	var pips: String = "●".repeat(rank) + "○".repeat(maxi(0, cap - rank))
+	l.para(col, "The weapon the next run starts with, at rank %s %s. It starts a rank higher at %s." % [rank, pips,
+			" and ".join(PackedStringArray((st["rank_at"] as Array).map(func(x: Variant) -> String: return LobbyText.num(AccountNum.f(x)) + "★")))],
+			13, Lobby.DIM)
+	var chosen: String = AccountActions.start_weapon(acc, i)
+	var flow: HFlowContainer = l.flow(col, 8)
+	for w: Variant in AccountActions.start_row(i):
+		var d: Dictionary = w
+		var id: String = str(d["id"])
+		var need: float = AccountNum.f(d["stars"])
+		var open: bool = stars >= need
+		var txt: String = LobbyText.art_name(id)
+		if not open:
+			txt = "锁 %s\nOpens at %s" % [txt, LobbyText.stars(int(need))]
+		elif id == chosen:
+			txt = "%s\nStarting · %s" % [txt, pips]
+		else:
+			txt = "%s\nChoose" % txt
+		var b: Button = l.button(flow, txt, func() -> void: pick_start(l, i, id), true, not open)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(open and id == chosen)
+		b.theme_type_variation = "TileButton"
+
+
+## The starting weapon is chosen (AccountActions.start_pick).
+static func pick_start(l: Lobby, i: int, id: String) -> void:
+	var r: AccountActions.Result = l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.start_pick(a, c, i, id))
+	if r.ok:
+		l.say("star")
+		l.flash("%s will start with %s" % [TestAccount.hero_name(i), LobbyText.art_name(id)])
+	l.select_hero(i)
 
 
 ## hall.js hallAscend: the next star; the arts it unlocks are named in the flash.
@@ -228,7 +294,7 @@ static func _levels(l: Lobby, col: VBoxContainer, i: int) -> void:
 	var top: float = AccountProgress.level_cap({"stars": _c().clean.get("stars_max", 5.0)})
 	l.label(col, "Level %s · cap %s of %s" % [LobbyText.num(lv), LobbyText.num(cap), LobbyText.num(top)], 15)
 	l.bar(col, (JsNum.math_max(1.0, lv) - 1.0) / (top - 1.0))
-	l.para(col, "Each level: +2 health and +2% damage. Wanderers earn experience on every run; each star raises the cap by 10.", 13, Lobby.DIM)
+	l.para(col, "Each level: +2 health and +2% damage. Levels are bought here with Jade and Bone-Tempering Pills; each star raises the cap by 10.", 13, Lobby.DIM)
 	var talents: Array = (_c().heroes[i] as Dictionary).get("talents", [])
 	for t: Variant in talents:
 		var td: Dictionary = t

@@ -408,19 +408,13 @@ static func rewards(r: Dictionary, acc: Dictionary) -> String:
 	return GameFont.shown("   ".join(out))
 
 
-## hud.js hudHeroXp.
+## hud.js hudHeroXp, now the hero's line of the results: runs give no hero experience (the owner, 22 December 2026);
+## they give Bone-Tempering Pills, which buy levels on the hero page (RunBank: r.pills).
 static func hero_xp(r: Dictionary) -> String:
 	var hero: int = int(AccountNum.or0(r.get("hero", null)))
-	var before: float = AccountNum.or0(r.get("levelBefore", null))
 	var after: float = AccountNum.or0(r.get("levelAfter", null))
-	var ups: int = int(after - before)
-	var t: String = "%s  ·  %s" % [TestAccount.hero_name(hero),
-			("Level %d → %d" % [int(before), int(after)]) if ups > 0 else "Level %d" % int(after)]
-	if ups > 0:
-		t += "  ·  Level up" + (" ×%d" % ups if ups > 1 else "")
-	t += "  ·  +%s XP" % LobbyText.num(AccountNum.or0(r.get("xp", null)))
-	if r.get("capped", false) == true:
-		t += "\nLevel cap reached · ascend in Wanderers to keep growing"
+	var t: String = "%s  ·  Level %d" % [TestAccount.hero_name(hero), int(after)]
+	t += "  ·  +%s Bone-Tempering Pills" % LobbyText.num(AccountNum.or0(r.get("pills", null)))
 	return t
 
 

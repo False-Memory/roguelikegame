@@ -1,5 +1,5 @@
 // Writes godot/data/fight/arts_wide.json, the wider arsenal (ten universal weapons, seven passives, five
-// inscriptions, their unions and the starting-weapon table), from the lists below. The JSON is what the game reads;
+// inscriptions and their unions), from the lists below. The JSON is what the game reads;
 // this script is how it was made, so change the lists here and run it again rather than editing the JSON by hand.
 //
 //   node tools/arts/make_wide.cjs           writes the file
@@ -158,24 +158,11 @@ H.filter(([h, mine]) => !FIVE.has(mine) && !seen.has(mine) && seen.add(mine)).fo
   const desc = artName(mine) + ' and ' + artName(partner) + ' fight as one, 15% harder; ' + text.replace('%s', artName(mine)) + '.';
   unions.push(U(id, name, glyphs[i % glyphs.length], color, [mine, partner], desc, JSON.parse(JSON.stringify(bond)), hero));
 });
-// Each hero weapon's start: the stars that open it as a starting weapon. Read in phase 2b, not yet.
-const start = {
-  about: 'Starting weapons (phase 2b reads this; nothing does yet). Per hero, its three existing weapons in order, chosen before the stage, each open at that many stars. Each milestone star adds one starting rank (rank_cap at most): the weapon begins at that level with its usual level-up gains; no other boost.',
-  rank_cap: 3,
-  milestones: [2, 4],
-  heroes: [
-    [{id: 'sword', stars: 1}, {id: 'spirit', stars: 3}, {id: 'needle', stars: 5}],
-    [{id: 'fan', stars: 1}, {id: 'ribbon', stars: 3}, {id: 'parasol', stars: 5}],
-    [{id: 'staff', stars: 1}, {id: 'quake', stars: 3}, {id: 'lantern', stars: 5}],
-    [{id: 'daggers', stars: 1}, {id: 'shade', stars: 3}, {id: 'thorn', stars: 5}],
-    [{id: 'guqin', stars: 1}, {id: 'chord', stars: 3}, {id: 'hush', stars: 5}],
-    [{id: 'brush', stars: 1}, {id: 'loop', stars: 3}, {id: 'writ', stars: 5}],
-    [{id: 'ringdao', stars: 1}, {id: 'ram', stars: 3}, {id: 'parry', stars: 5}],
-  ],
-};
+// The starting weapons themselves (which of a hero's three opens at which stars, and the ranks) are the account's:
+// data/account/account.json rules.start, from tests/godot/ref/account_ref.cjs PORT_START.
 const doc = {
   about: 'The wider arsenal (the owner, 22 December 2026): ten universal weapons, seven passives, five inscriptions, six universal unions and the starting-weapon unions (each hero weapon with universal partners). Used only when rules.json wide_arsenal is not 0 (Armory.wide); off, every fight is as before. A union here keeps both its weapons firing, awake, at part_mul, and every bond.every fires of its first weapon a bond strike lands (ArmsWide).',
-  arts, unions, passives, weapons, start,
+  arts, unions, passives, weapons,
 };
 const text = JSON.stringify(doc, null, 1) + '\n';
 if (check) {

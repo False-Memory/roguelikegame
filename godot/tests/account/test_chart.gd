@@ -337,7 +337,7 @@ func test_h_the_second_chart_and_its_prestige_are_paid_back_once() -> void:
 	ok(SaveClean.refunds_chart(save), "the store sees the reset and writes it back at once")
 	var r: SaveClean.Read = _read(JsJson.write(save))
 	var paid: float = 62566.0 + 514000.0 + 927000.0 + 49000.0 + 88000.0
-	eq(r.account["v"], 5.0, "the save is now of version 5")
+	eq(r.account["v"], 6.0, "the save is now of version 6 (the heroes' reset came after)")
 	eq(r.account["jade"], 100.0 + paid, "the points and the prestige layers are paid back: %s Jade" % JsNum.num_text(paid))
 	eq(r.account["refund"], 5.0 + paid, "and told in the lobby's notice")
 	eq(r.account["tree"], [], "the chart is empty")

@@ -85,6 +85,10 @@ var rolls: Dictionary = {}
 var actions: Dictionary = {}
 var daily: Dictionary = {}
 var bank: Dictionary = {}
+## Hero levels bought with Jade and pills, the shards' cut (account_ref.cjs PORT_LEVELS) and the starting weapon
+## (PORT_START: per hero [{id, stars}], rank_cap, rank_at, sig_dmg, sig_haste).
+var levels: Dictionary = {}
+var start: Dictionary = {}
 ## data/account/gear.json: the gear rules (rarities, main stats, tiers, substats, merit).
 var gear2: Dictionary = {}
 ## The fight's run lengths merit's caps are made from (gear.json merit about): a stage's seconds before its master
@@ -161,6 +165,8 @@ func _load(path: String) -> void:
 	actions = rules.get("actions", {})
 	daily = rules.get("daily", {})
 	bank = rules.get("bank", {})
+	levels = rules.get("levels", {})
+	start = rules.get("start", {})
 	vow_rules = rules.get("vows", {})
 	ascent_rules = rules.get("ascent", {})
 	for m: Variant in d.get("manual_ids", []):

@@ -61,6 +61,12 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 			return AccountActions.refund_ack(acc, ctx)
 		"slot_ack":
 			return AccountActions.slot_notice_ack(acc, ctx)
+		"level_buy":
+			return AccountActions.level_buy(acc, ctx, _num(arg))
+		"start_pick":
+			return AccountActions.start_pick(acc, ctx, _num(arg), str(s[2]))
+		"hero_ack":
+			return AccountActions.hero_notice_ack(acc, ctx)
 		"arsenal_seen":
 			return AccountActions.arsenal_seen(acc, ctx, _num(arg))
 		"rank_settle":

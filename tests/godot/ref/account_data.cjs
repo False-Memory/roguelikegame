@@ -125,6 +125,10 @@ const data = {
       hero: { pond: [[['dashCharges', '+', -1], ['dashCharges', 'max', 1], ['dashCd', '*', 1.5]], [['dashCharges', '=', 0]]],
         blade: [[['weaponSlots', '+', -1], ['weaponSlots', 'max', 1]], [['weaponSlots', '=', 1], ['startWith', '=', []]]],
         breath: [[['lives', '=', 0], ['wardCd', '=', 0], ['ward', '=', false]]] } },
+    // The port's own: hero levels bought with Jade and pills, shards cut, pills where shards dropped
+    // (account_ref.cjs PORT_LEVELS), and the starting weapon (PORT_START).
+    levels: require('./account_ref.cjs').PORT_LEVELS,
+    start: require('./account_ref.cjs').PORT_START,
     // ascent.js: ascShare (min(share_max, share_base + share_step * floor)), ascKeep's least, the purse's floors.
     ascent: { share_base: 0.5, share_step: 0.05, share_max: 1.25, keep_least: 0.5, keep_fallback: 0.5,
       // The Ascent as its own mode (the port's own, the owner, 21 December 2026): a checkpoint every checkpoint_every

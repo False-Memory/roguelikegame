@@ -16,7 +16,7 @@ const FIGHT_STATS: Dictionary = {"max": "max", "speed": "speed", "armor": "armor
 	"dashCharges": "dash_charges", "haste": "haste", "area": "area", "count": "count", "pierce": "pierce",
 	"pickup": "pickup", "xpMul": "xp_mul", "luck": "luck", "wardCd": "ward_cd", "weaponSlots": "weapon_slots",
 	"passiveSlots": "passive_slots", "inscriptionSlots": "inscription_slots", "rerolls": "rerolls",
-	"banishes": "banishes", "sigStart": "sig_start", "startLevel": "start_level", "enemyHp": "enemy_hp",
+	"banishes": "banishes", "sigStart": "sig_start", "sigDmg": "start_dmg", "sigHaste": "start_haste", "startLevel": "start_level", "enemyHp": "enemy_hp",
 	"jadeFind": "jade_find", "heroXpMul": "hero_xp_mul", "armorFlat": "armor_flat", "armorPen": "armor_pen"}
 
 
@@ -141,7 +141,18 @@ static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedString
 	p["haste"] = JsNum.math_min(AccountContent.num(c.gear2, "haste_start_cap"), AccountNum.f(p["haste"]))
 	p["max"] = JsNum.math_round(AccountNum.f(p["max"]) * (1.0 + _b("per_star") * (stars - 1.0)))
 	p["hp"] = p["max"]
-	p["sigStart"] = AccountNum.f(p["sigStart"]) + chart_whole(tree, str(chart["sig"]))
+	# The starting weapon's rank (account.json rules.start: one more at 2 and at 4 stars, rank_cap at most); Signature
+	# Drills (the chart's sig points) give it damage and attack speed instead, only when owned (account_ref.cjs).
+	var st: Dictionary = c.start
+	var rank: float = 1.0
+	for at: Variant in st["rank_at"]:
+		if stars >= AccountNum.f(at):
+			rank += 1.0
+	p["sigStart"] = JsNum.math_min(AccountContent.num(st, "rank_cap"), rank)
+	var drills: float = chart_whole(tree, str(chart["sig"]))
+	if drills > 0.0:
+		p["sigDmg"] = AccountContent.num(st, "sig_dmg") * drills
+		p["sigHaste"] = AccountContent.num(st, "sig_haste") * drills
 	if chart_whole(tree, str(chart["bell"])) > 0.0:
 		var sw: Array = c.build["start_with"]
 		for id: Variant in sw:

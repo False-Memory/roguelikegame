@@ -1,6 +1,6 @@
 {
  "about": "Written by tests/godot/ref/account_data.cjs from the JavaScript game. Do not edit by hand: run it again.",
- "meta_v": 5,
+ "meta_v": 6,
  "heroes": [
   {
    "name": "Lin Yue",
@@ -626,7 +626,7 @@
    "pct": true
   },
   "heroXp": {
-   "name": "Hero experience",
+   "name": "Pills found",
    "pct": true
   },
   "count": {
@@ -694,7 +694,7 @@
    "pct": true
   },
   "runHeroXp": {
-   "name": "Hero experience from every run",
+   "name": "Bone-Tempering Pills from every run",
    "pct": true
   },
   "runLoot": {
@@ -3616,6 +3616,122 @@
      ]
     ]
    }
+  },
+  "levels": {
+   "jade_per": 57,
+   "jade_base": 100,
+   "pills_base": 7,
+   "pills_div": 3,
+   "shard_div": 5
+  },
+  "start": {
+   "rank_cap": 3,
+   "rank_at": [
+    2,
+    4
+   ],
+   "sig_dmg": 8,
+   "sig_haste": 5,
+   "heroes": [
+    [
+     {
+      "id": "sword",
+      "stars": 1
+     },
+     {
+      "id": "spirit",
+      "stars": 3
+     },
+     {
+      "id": "needle",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "fan",
+      "stars": 1
+     },
+     {
+      "id": "ribbon",
+      "stars": 3
+     },
+     {
+      "id": "parasol",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "staff",
+      "stars": 1
+     },
+     {
+      "id": "quake",
+      "stars": 3
+     },
+     {
+      "id": "lantern",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "daggers",
+      "stars": 1
+     },
+     {
+      "id": "shade",
+      "stars": 3
+     },
+     {
+      "id": "thorn",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "guqin",
+      "stars": 1
+     },
+     {
+      "id": "chord",
+      "stars": 3
+     },
+     {
+      "id": "hush",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "brush",
+      "stars": 1
+     },
+     {
+      "id": "loop",
+      "stars": 3
+     },
+     {
+      "id": "writ",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "ringdao",
+      "stars": 1
+     },
+     {
+      "id": "ram",
+      "stars": 3
+     },
+     {
+      "id": "parry",
+      "stars": 5
+     }
+    ]
+   ]
   },
   "ascent": {
    "share_base": 0.5,

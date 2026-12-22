@@ -90,7 +90,7 @@ const PHRASE = {
   dmg: v => `${v < 0 ? '' : '+'}${v}% damage`, atk: v => `+${v} base damage`, crit: v => `+${v}% crit chance`,
   critDmg: v => `+${v}% crit damage`, haste: v => `+${v}% attack speed`, speed: v => `+${v} move speed`,
   dash: v => `Wind Step recharges ${v}% faster`, pickup: v => `+${v} pickup range`, jade: v => `+${v}% Jade`,
-  luck: v => `+${v}% Fortune`, heroXp: v => `+${v}% hero experience`, xp: v => `+${v}% qi gained`,
+  luck: v => `+${v}% Fortune`, heroXp: v => `+${v}% Bone-Tempering Pills found`, xp: v => `+${v}% qi gained`,
   hp: v => `+${v} max health`, armor: v => `+${v}% damage reduction`,
   regen: v => `Regenerate ${v} health every 5 seconds`, area: v => `+${v}% area for every weapon`,
   count: () => 'Projectile weapons fire 1 more projectile', pierce: () => 'Projectiles pierce 1 more foe',
@@ -98,10 +98,10 @@ const PHRASE = {
   banishes: () => '+1 banish each run: strike an art from your choices for good',
   startLevel: () => 'Begin every run with 1 more free level-up',
   weaponSlots: () => '+1 weapon slot', bell: () => 'every run begins with the Jade Bell',
-  sigStart: () => 'your signature art starts one level higher',
+  sigStart: () => 'your starting weapon deals 8% more damage and attacks 5% faster',
   wardStart: () => 'every run starts under a qi ward, even without a ward of your own',
   runJade: v => `+${v}% Jade from every run`, runFame: v => `+${v}% Renown from every run`,
-  runHeroXp: v => `+${v}% hero experience from every run`, runLoot: v => `+${v}% loot chance`,
+  runHeroXp: v => `+${v}% Bone-Tempering Pills from every run`, runLoot: v => `+${v}% loot chance`,
   // From what the Ascent gives without them (ascent.js ascPerk's defaults, account.json ranks.defaults: a rest heals
   // 25% of max health, a fall keeps 50% of the purse; test_chart.gd checks the numbers against those).
   restHeal: v => `Ascent rests heal +${v}% of max health (${ASC_REST}% → ${ASC_REST + v}%)`,

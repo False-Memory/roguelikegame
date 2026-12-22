@@ -1772,7 +1772,7 @@
    "branch": 2,
    "kind": "minor",
    "name": "Patron’s Stipend I",
-   "desc": "+3% Jade from every run and +6% hero experience.",
+   "desc": "+3% Jade from every run and +6% Bone-Tempering Pills found.",
    "cost": 510,
    "stats": {
     "runJade": 3,
@@ -1792,7 +1792,7 @@
    "branch": 2,
    "kind": "minor",
    "name": "Patron’s Stipend II",
-   "desc": "+3% Jade from every run and +6% hero experience.",
+   "desc": "+3% Jade from every run and +6% Bone-Tempering Pills found.",
    "cost": 510,
    "stats": {
     "runJade": 3,
@@ -1812,7 +1812,7 @@
    "branch": 2,
    "kind": "minor",
    "name": "Patron’s Stipend III",
-   "desc": "+3% Jade from every run and +6% hero experience.",
+   "desc": "+3% Jade from every run and +6% Bone-Tempering Pills found.",
    "cost": 510,
    "stats": {
     "runJade": 3,
@@ -2109,7 +2109,7 @@
    "branch": 2,
    "kind": "major",
    "name": "Paragon’s Due",
-   "desc": "+10% Jade from every run, +10% Renown from every run and +10% hero experience from every run.",
+   "desc": "+10% Jade from every run, +10% Renown from every run and +10% Bone-Tempering Pills from every run.",
    "cost": 6000,
    "stats": {
     "runJade": 10,
@@ -2196,7 +2196,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Morning Drills I",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 27,
    "stats": {
     "heroXp": 6
@@ -2213,7 +2213,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Morning Drills II",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 49,
    "stats": {
     "heroXp": 6
@@ -2231,7 +2231,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Morning Drills III",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 49,
    "stats": {
     "heroXp": 6
@@ -2352,7 +2352,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Sect Chronicles I",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 160,
    "stats": {
     "heroXp": 6
@@ -2370,7 +2370,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Sect Chronicles II",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 280,
    "stats": {
     "heroXp": 6
@@ -2388,7 +2388,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Sect Chronicles III",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 280,
    "stats": {
     "heroXp": 6
@@ -2457,7 +2457,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Shared Meals I",
-   "desc": "+3 max health and +6% hero experience.",
+   "desc": "+3 max health and +6% Bone-Tempering Pills found.",
    "cost": 510,
    "stats": {
     "hp": 3,
@@ -2476,7 +2476,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Shared Meals II",
-   "desc": "+5 max health and +6% hero experience.",
+   "desc": "+5 max health and +6% Bone-Tempering Pills found.",
    "cost": 510,
    "stats": {
     "hp": 5,
@@ -2495,7 +2495,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Shared Meals III",
-   "desc": "+5 max health and +6% hero experience.",
+   "desc": "+5 max health and +6% Bone-Tempering Pills found.",
    "cost": 510,
    "stats": {
     "hp": 5,
@@ -2529,7 +2529,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Elder’s Lessons I",
-   "desc": "+6% hero experience and +3% qi gained.",
+   "desc": "+6% Bone-Tempering Pills found and +3% qi gained.",
    "cost": 510,
    "stats": {
     "heroXp": 6,
@@ -2547,7 +2547,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Elder’s Lessons II",
-   "desc": "+6% hero experience and +3% qi gained.",
+   "desc": "+6% Bone-Tempering Pills found and +3% qi gained.",
    "cost": 510,
    "stats": {
     "heroXp": 6,
@@ -2565,7 +2565,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Elder’s Lessons III",
-   "desc": "+6% hero experience and +3% qi gained.",
+   "desc": "+6% Bone-Tempering Pills found and +3% qi gained.",
    "cost": 920,
    "stats": {
     "heroXp": 6,
@@ -2584,7 +2584,7 @@
    "branch": 3,
    "kind": "major",
    "name": "Signature Drills",
-   "desc": "Your signature art starts one level higher.",
+   "desc": "Your starting weapon deals 8% more damage and attacks 5% faster.",
    "cost": 1840,
    "stats": {
     "sigStart": 1
@@ -2616,7 +2616,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Forbidden Shelf I",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 920,
    "stats": {
     "heroXp": 6
@@ -2634,7 +2634,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Forbidden Shelf II",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 920,
    "stats": {
     "heroXp": 6
@@ -2653,7 +2653,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Forbidden Shelf III",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 920,
    "stats": {
     "heroXp": 6
@@ -2669,7 +2669,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Forbidden Shelf IV",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 920,
    "stats": {
     "heroXp": 6
@@ -2774,7 +2774,7 @@
    "branch": 3,
    "kind": "major",
    "name": "Sect Tutelage",
-   "desc": "+10% hero experience from every run.",
+   "desc": "+10% Bone-Tempering Pills from every run.",
    "cost": 3400,
    "stats": {
     "runHeroXp": 10
@@ -2823,7 +2823,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Inner Disciple I",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 3000,
    "stats": {
     "heroXp": 6
@@ -2839,7 +2839,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Inner Disciple II",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 3000,
    "stats": {
     "heroXp": 6
@@ -2856,7 +2856,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Inner Disciple III",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 3000,
    "stats": {
     "heroXp": 6
@@ -2872,7 +2872,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Inner Disciple IV",
-   "desc": "+6% hero experience.",
+   "desc": "+6% Bone-Tempering Pills found.",
    "cost": 3000,
    "stats": {
     "heroXp": 6
@@ -5351,7 +5351,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Hall Lesson I",
-   "desc": "+2% hero experience.",
+   "desc": "+2% Bone-Tempering Pills found.",
    "cost": 49,
    "stats": {
     "heroXp": 2
@@ -5386,7 +5386,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Hall Lesson II",
-   "desc": "+2% hero experience.",
+   "desc": "+2% Bone-Tempering Pills found.",
    "cost": 160,
    "stats": {
     "heroXp": 2
@@ -5422,7 +5422,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Hall Lesson III",
-   "desc": "+2% hero experience.",
+   "desc": "+2% Bone-Tempering Pills found.",
    "cost": 280,
    "stats": {
     "heroXp": 2
@@ -5457,7 +5457,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Hall Lesson IV",
-   "desc": "+2% hero experience.",
+   "desc": "+2% Bone-Tempering Pills found.",
    "cost": 920,
    "stats": {
     "heroXp": 2
@@ -5493,7 +5493,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Hall Lesson V",
-   "desc": "+2% hero experience.",
+   "desc": "+2% Bone-Tempering Pills found.",
    "cost": 1700,
    "stats": {
     "heroXp": 2
@@ -5528,7 +5528,7 @@
    "branch": 3,
    "kind": "minor",
    "name": "Hall Lesson VI",
-   "desc": "+2% hero experience.",
+   "desc": "+2% Bone-Tempering Pills found.",
    "cost": 3000,
    "stats": {
     "heroXp": 2
@@ -6204,7 +6204,7 @@
    "glyph": "合",
    "kind": "major",
    "name": "Patron’s Favour",
-   "desc": "+3% Jade from every run and +4% hero experience.",
+   "desc": "+3% Jade from every run and +4% Bone-Tempering Pills found.",
    "cost": 560,
    "stats": {
     "runJade": 3,
@@ -6227,7 +6227,7 @@
    "glyph": "合",
    "kind": "major",
    "name": "Disciple’s Vigour",
-   "desc": "+4% hero experience and +8 max health.",
+   "desc": "+4% Bone-Tempering Pills found and +8 max health.",
    "cost": 1840,
    "stats": {
     "heroXp": 4,
@@ -6837,7 +6837,7 @@
       "kind": "minor",
       "tier": 0,
       "name": "Hall Gate",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6852,7 +6852,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson I",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6869,7 +6869,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson II",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6886,7 +6886,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson III",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6902,7 +6902,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson IV",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6919,7 +6919,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson V",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6935,7 +6935,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson VI",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6952,7 +6952,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson VII",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6968,7 +6968,7 @@
       "kind": "minor",
       "tier": 1,
       "name": "Sect Lesson VIII",
-      "desc": "+6% hero experience.",
+      "desc": "+6% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 6
       },
@@ -6985,7 +6985,7 @@
       "kind": "major",
       "tier": 2,
       "name": "Elder Teaching I",
-      "desc": "+12% hero experience.",
+      "desc": "+12% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 12
       },
@@ -7001,7 +7001,7 @@
       "kind": "major",
       "tier": 2,
       "name": "Elder Teaching II",
-      "desc": "+12% hero experience.",
+      "desc": "+12% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 12
       },
@@ -7017,7 +7017,7 @@
       "kind": "major",
       "tier": 2,
       "name": "Elder Teaching III",
-      "desc": "+12% hero experience.",
+      "desc": "+12% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 12
       },
@@ -7033,7 +7033,7 @@
       "kind": "major",
       "tier": 2,
       "name": "Elder Teaching IV",
-      "desc": "+12% hero experience.",
+      "desc": "+12% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 12
       },
@@ -7049,7 +7049,7 @@
       "kind": "keystone",
       "tier": 3,
       "name": "Heart of the Sect",
-      "desc": "+18% hero experience.",
+      "desc": "+18% Bone-Tempering Pills found.",
       "stats": {
        "heroXp": 18
       },

@@ -265,7 +265,8 @@ func test_g2_peak_vows() -> void:
 	eq(se["vows"]["pts"], 8.0, "Sealed Meridians is worth 8 points")
 	ok((se["p"]["startWith"] as PackedStringArray).is_empty(), "Sealed Meridians: no Jade Bell")
 	ok(not AccountNum.truthy(se["ward"]), "no standing ward")
-	eq(se["p"]["sigStart"], AccountNum.f(fp["sigStart"]) - 1.0, "no signature head start")
+	var sp: Dictionary = se["p"]
+	eq(AccountNum.f(sp.get("sigDmg", 0.0)), 0.0, "no Signature Drills")
 	ok(AccountNum.f(se["p"]["dmgMul"]) < AccountNum.f(fp["dmgMul"]), "no chart damage")
 	ok((se["p"]["uniques"] as PackedStringArray).has("turtle"), "the robe still counts")
 	# All four: the bare hero the account suite compares with the JavaScript game, and 26 points.

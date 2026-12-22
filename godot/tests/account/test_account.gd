@@ -241,7 +241,17 @@ func test_g_fight_takes_enemy_hp_and_start_with() -> void:
 	built = HeroBuild.build(high, 0)
 	eq((built["startWith"] as PackedStringArray).has("bell"), true, "Bell of the Monastery starts with the bell")
 	eq(built["weaponSlots"], 4.0, "in a slot of its own")
-	eq(built["sigStart"], 2.0, "Signature Drills: the signature art one level higher")
+	eq(built["sigStart"], 1.0, "Signature Drills no longer raises the starting rank")
+	eq(built["sigDmg"], 8.0, "Signature Drills: 8% more damage with the starting weapon")
+	eq(built["sigHaste"], 5.0, "and 5% more attack speed")
+	# The starting rank comes from the stars (account.json rules.start): one more at 2 and at 4, at most 3.
+	var hs: Array = high["heroes"]
+	var h0: Dictionary = hs[0]
+	for pair: Array in [[2.0, 2.0], [3.0, 2.0], [4.0, 3.0], [5.0, 3.0]]:
+		var st_n: float = pair[0]
+		var rank_n: float = pair[1]
+		h0["stars"] = st_n
+		eq(HeroBuild.build(high, 0)["sigStart"], rank_n, "at %d stars the starting weapon starts at rank %d" % [int(st_n), int(rank_n)])
 
 
 ## The test build's account (TestAccount.load_account): a save named on the command line is read and cleaned, the
