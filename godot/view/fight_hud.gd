@@ -998,7 +998,7 @@ func update(f: Fight, real_dt: float) -> void:
 	var m: Foe = f.master
 	master_box.visible = m != null and not m.dead and not m.gone
 	if master_box.visible:
-		master_label.text = master_name(f)
+		master_label.text = master_name(f) + ("  ·  enraged ×%d" % f.master_rage if f.master_rage > 0 else "")
 		master_fill.size = Vector2(_bar_w * clampf(m.hp / maxf(m.max_hp, 1.0), 0.0, 1.0), 14.0)
 	# The stage event.
 	var s: StageEvent = f.ev

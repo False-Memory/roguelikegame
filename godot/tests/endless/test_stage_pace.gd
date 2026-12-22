@@ -108,3 +108,56 @@ func _hit(f: Fight, e: Foe) -> float:
 	var before: float = h.hp
 	f.hurt(h, e.dmg * f.world.get_stat("foe_dmg"), "test")
 	return before - h.hp
+
+
+## The stage master takes no hit growth from the clock; it rages instead: one rage for every rage_every seconds it
+## lives, each adding rage_step to its damage. With the JavaScript game's pace there is none.
+func test_the_master_rages_instead_of_growing_with_the_clock() -> void:
+	var js: Fight = Fight.new(5, 0, 0, [["max", "=", 1000000000.0]])
+	js.use_js_pace()
+	js.steps = 180 * 60 - 1
+	js.step()
+	ok(js.master != null, "the 3:00 master came")
+	var js_hit: float = _master_touch(js)
+	var f: Fight = Fight.new(5, 0, 0, [["max", "=", 1000000000.0]])
+	f.steps = 300 * 60 - 1
+	f.step()
+	ok(f.master != null, "the 5:00 master came")
+	ok(f.hurt_time > 1.7, "the clock's growth is up (x%s)" % f.hurt_time)
+	var base: float = _master_touch(f)
+	eq(base, js_hit, "but the master's touch is the 3:00 master's")
+	var every: float = FightData.num(_pace(), "rage_every")
+	var step: float = FightData.num(_pace(), "rage_step")
+	var lines: PackedStringArray = PackedStringArray(["0 s %s" % base])
+	for secs: int in [29, 30, 60, 120, 300]:
+		f.steps = (300 + secs) * 60 - 1
+		f.step()
+		var rage: int = floori(secs / every)
+		eq(f.master_rage, rage, "%d s alive: %d rage" % [secs, rage])
+		var hit: float = _master_touch(f)
+		ok(absf(hit - JsNum.math_round(js_hit * (1.0 + step * rage))) <= 1.0, "%d s: the touch x%.1f (%s)" % [secs, 1.0 + step * rage, hit])
+		if secs != 29:
+			lines.append("%d s %s" % [secs, hit])
+	print("RAGE master touch on the hero: ", ", ".join(lines))
+	# Its moves too: what a cast carries is multiplied by the rage and never by the clock.
+	eq(f.rage_mul(true), 1.0 + step * f.master_rage, "the cast multiplier")
+	ok(not f.timed_hit(true) and f.timed_hit(false), "the master's hits are not timed, the others are")
+	js.steps = 480 * 60 - 1
+	js.step()
+	eq(js.master_rage, 0, "the JavaScript game's master never rages")
+
+
+## What the master's touch takes from the hero now (the step's touch, with only the master on the field).
+func _master_touch(f: Fight) -> float:
+	var h: FightHero = f.heroes[0]
+	for e: Foe in f.foes:
+		if e != f.master and not e.dead:
+			f.vanish(e)
+	f.master.x = h.x
+	f.master.y = h.y
+	h.inv = 0.0
+	h.ward = false
+	h.hp = h.stats.get_stat("max")
+	var before: float = h.hp
+	f._touch()
+	return before - h.hp

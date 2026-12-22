@@ -199,7 +199,7 @@ static func _wind_up(f: Fight, e: Foe, h: FightHero) -> void:
 
 static func _fire(f: Fight, e: Foe, h: FightHero) -> void:
 	var m: Dictionary = _move_of(f, e)
-	var mul: float = f.world.get_stat("master_dmg")
+	var mul: float = f.world.get_stat("master_dmg") * f.rage_mul(e.boss)
 	var dmg: float = FightData.num(m, "dmg") * mul if m.has("dmg") else 0.0
 	var name: String = str(e.spec.get("attack"))
 	var made: int = f.attacks.size()
@@ -281,4 +281,5 @@ static func _fire(f: Fight, e: Foe, h: FightHero) -> void:
 	# What the move made gets the master's way through a hero's Armor (and the move's own ignoreArmor).
 	for i: int in range(made, f.attacks.size()):
 		f.arm_attack(f.attacks[i], e, m)
+		f.attacks[i].boss = e.boss
 	f._emit("fire", e, null, 0.0, name)

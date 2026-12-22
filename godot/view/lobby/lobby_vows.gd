@@ -144,6 +144,7 @@ static func open_vows(l: Lobby) -> void:
 		var of: String = ("%s · no limit" % points_text(p)) if Vows.no_limit(acc) else "%d of %d points" % [roundi(p), roundi(cap)]
 		head = "%s · %s\nIf the master does not fall: only the loot bonus (%s)." % [of,
 				bonus_text(p, true), pct(AccountNum.f(Vows.bonus(p, false)[3]))]
+		head += "\nVows are sworn for the stages; the Ascent climbs without them."
 		if Vows.sleeps(acc, l.stage):
 			head += "\nVows sleep in %s until its master has fallen once." % TestAccount.stage_name(l.stage)
 	else:

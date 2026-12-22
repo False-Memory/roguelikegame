@@ -105,6 +105,11 @@ var master_fell: bool = false
 ## the run's minutes (step), in the Ascent mode FightAscent.time_hurt (the longer a run and a floor last, the more a
 ## hit hurts); 1 with use_js_pace. A foe's health is fixed when it spawns and never grows.
 var hurt_time: float = 1.0
+## The stage master's rage on a paced stage (data/fight/rules.json pace rage_every, rage_step): one more for every
+## rage_every seconds it has lived, each adding rage_step to its damage; its hits never take hurt_time. 0 with
+## use_js_pace and in the Ascent mode (its guardians keep the floor's growth). The HUD reads it.
+var master_rage: int = 0
+var _master_t: float = 0.0
 ## Whether foes' Armor cuts the heroes' hits (data/fight/rules.json foe_armor_on). The JavaScript game has no foe
 ## Armor, so the tests that compare a fight with it switch this off before the first step; deal() reads it at every
 ## hit, so the opening bandits made in _init follow it too.
@@ -123,6 +128,8 @@ var _master_at: float = 0.0
 # run_length; exactly 1 when not paced, so the JavaScript game's numbers are untouched) and the hits' growth a minute.
 var _run_len: float = 0.0
 var _stretch: float = 1.0
+# Seconds the director's schedule runs ahead of the clock (0; the Ascent mode: schedule_full).
+var _ahead: float = 0.0
 var _pace_dmg: float = 0.0
 var _diff_dmg: float = 1.0
 # The Blood Moon's spawn rate and foe pace (data/fight/events.json).
@@ -290,9 +297,19 @@ func use_js_pace() -> void:
 	_stretch = 1.0
 	_pace_dmg = 0.0
 	hurt_time = 1.0
+	master_rage = 0
 	_master_at = _run_len
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
 	StageEvents.start(self)
+
+
+## The Ascent mode's schedule (FightAscent.start_mode): the director as it stands after the JavaScript game's 3:00,
+## unstretched, as the old Ascent began after its master fell: spawns at full speed, every kind of foe, full touch
+## damage, foe health and speed fully grown. Only the climb's own hit growth (FightAscent.time_hurt) starts at 0.
+func schedule_full() -> void:
+	_stretch = 1.0
+	_ahead = data.rule("run_length")
+	_next_elite = minf(_next_elite, time() + data.rule("elite_first") / world.get_stat("elite_rate"))
 
 
 ## The stage's length in seconds (when the master is due unless a vow or the Ascent moves it).
@@ -512,6 +529,8 @@ func step() -> void:
 	# Getting hit grows more lethal with the minutes of a paced stage (the Ascent mode sets its own in asc.tick).
 	if paced and (asc == null or not asc.mode):
 		hurt_time = 1.0 + _pace_dmg * t / 60.0
+		if master != null and not master.dead:
+			master_rage = floori((t - _master_t) / FightData.num(data.rules["pace"] as Dictionary, "rage_every"))
 	_sample_dps(t)
 	_direct(t)
 	StageEvents.tick(self, t)
@@ -624,7 +643,21 @@ func knock(e: Foe, from_x: float, from_y: float, force: float) -> void:
 ## Damage to a hero: armour takes up to armor_cap percent off, then a moment of not being hurt. An extra life
 ## brings a fallen hero back at half health and strikes the foes around. pen and ignore: the attacker's penetration
 ## of the hero's Armor and whether it skips that Armor (damage reduction counts either way).
-func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore: bool = false) -> void:
+## What a master's (or guardian's) hit is multiplied by for its rage: 1 + rage_step x master_rage on a paced stage,
+## 1 otherwise.
+func rage_mul(boss: bool) -> float:
+	if not boss or master_rage == 0:
+		return 1.0
+	return 1.0 + FightData.num(data.rules["pace"] as Dictionary, "rage_step") * master_rage
+
+
+## Whether a hit takes hurt_time: not a paced stage's master's (it rages instead).
+func timed_hit(boss: bool) -> bool:
+	return not (boss and paced and (asc == null or not asc.mode))
+
+
+## timed false: the hit does not take hurt_time (a paced stage's master: timed_hit).
+func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore: bool = false, timed: bool = true) -> void:
 	if h.inv > 0.0 or not (n > 0.0) or not h.alive():
 		return
 	if h.ward:
@@ -638,7 +671,7 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 		return
 	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
-	if hurt_time != 1.0:
+	if hurt_time != 1.0 and timed:
 		raw *= hurt_time
 	# Armor (armor_flat, from the chart's prestige layers) after damage reduction; 0 for every hero by default.
 	var flat: float = h.stats.get_stat("armor_flat")
@@ -742,7 +775,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 		return null
 	var t: float = time()
 	if kind_name == "":
-		kind_name = _pick_kind(t)
+		kind_name = _pick_kind(t + _ahead)
 	var k: FightData.FoeKind = data.kind(kind_name)
 	if k == null:
 		return null
@@ -760,8 +793,8 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 		x = heroes[0].x + ux * d
 		y = heroes[0].y + uy * d
 	# Health grows until the stage's length and is fixed now; speed follows the stretched schedule to the same top.
-	var g: float = minf(t, _run_len)
-	var gs: float = minf(t / _stretch, data.rule("run_length"))
+	var g: float = minf(t + _ahead, _run_len)
+	var gs: float = minf((t + _ahead) / _stretch, data.rule("run_length"))
 	var hp: float
 	if k.boss:
 		hp = _master_hp(k)
@@ -781,7 +814,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 	e.speed = ((k.speed + gs * k.growth) * (data.rule("elite_speed") if elite else 1.0) * stage.speed
 		* (1.0 if k.boss else world.get_stat("foe_speed")))
 	# foe_dmg and master_dmg are applied at the touch, so a change mid-fight reaches every foe.
-	e.dmg = k.dmg if k.boss else k.dmg * (data.rule("elite_dmg") if elite else 1.0) * _ramp(t)
+	e.dmg = k.dmg if k.boss else k.dmg * (data.rule("elite_dmg") if elite else 1.0) * _ramp(t + _ahead)
 	e.statuses = StatusList.new(data.status_on_master if k.boss else {}, data.status_own_clock)
 	e.armor = foe_armor_at(k, elite)
 	e.pen = k.pen
@@ -840,26 +873,29 @@ func _direct(t: float) -> void:
 		StageEvents.wind_up(self)
 		master = spawn("master", false, 0.0)
 		if master != null:
+			_master_t = t
 			Storms.on_master(self, t)
 			if vows != null:
 				vows.on_master(master)
 			_emit("master", master)
+	# The schedule's clock (ahead of t in the Ascent mode).
+	var s: float = t + _ahead
 	# An elite never arrives while an event is announced, so the two announcements do not collide.
 	if master == null and t >= _next_elite and not StageEvents.warning(self):
 		_next_elite += (maxf(data.rule("elite_every_min"), data.rule("elite_every") - peril * data.rule("elite_every_peril"))
 			* _stretch / world.get_stat("elite_rate"))
-		spawn("guard" if t > data.rule("elite_guard_after") * _stretch else "bandit", true)
+		spawn("guard" if s > data.rule("elite_guard_after") * _stretch else "bandit", true)
 	Storms.direct(self, t)
 	_spawn_in -= dt
 	if _spawn_in <= 0.0:
-		_spawn_in = (maxf(data.rule("spawn_every_min"), data.rule("spawn_every") - t / _stretch * data.rule("spawn_every_drop"))
+		_spawn_in = (maxf(data.rule("spawn_every_min"), data.rule("spawn_every") - s / _stretch * data.rule("spawn_every_drop"))
 			/ (1.0 + peril * data.rule("spawn_peril")) / (_moon_spawn if moon else 1.0)
 			/ world.get_stat("spawn_rate"))
 		if _alive < int(data.rule("spawn_cap")):
 			spawn()
 			var from: float = data.rule("double_from") * _stretch
 			var full: float = data.rule("double_full") * _stretch
-			if master == null and t > from and (t >= full or rng.next() < (t - from) / (full - from)):
+			if master == null and s > from and (s >= full or rng.next() < (s - from) / (full - from)):
 				spawn()
 
 
@@ -1069,7 +1105,8 @@ func _touch() -> void:
 		var reach: float = e.r + _hero_r
 		for h: FightHero in heroes:
 			if h.alive() and _d2(h.x, h.y, e.x, e.y) < reach * reach:
-				hurt(h, n * (master_mul if e.boss else foe_mul), e.kind.name, foe_pen(e), e.ignore_armor)
+				hurt(h, n * (master_mul * rage_mul(true) if e.boss else foe_mul), e.kind.name, foe_pen(e), e.ignore_armor,
+						timed_hit(e.boss))
 
 
 # ---------- attacks ----------
@@ -1113,7 +1150,7 @@ func _step_attacks() -> void:
 				if a.side == Attack.Side.FOE:
 					for h: FightHero in heroes:
 						if h.alive() and _d2(h.x, h.y, a.x, a.y) < a.r * a.r:
-							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
+							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor, timed_hit(a.boss))
 							a.ended = true
 							break
 				else:
@@ -1138,7 +1175,7 @@ func _step_attacks() -> void:
 						if h.alive() and not a.hit.has(-(hi + 1)) and h.inv <= 0.0 \
 								and absf(sqrt(_d2(h.x, h.y, a.x, a.y)) - a.r) < a.band:
 							a.hit[-(hi + 1)] = true
-							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
+							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor, timed_hit(a.boss))
 				else:
 					for e: Foe in foes:
 						if not e.dead and not a.hit.has(e.id) and absf(sqrt(_d2(e.x, e.y, a.x, a.y)) - a.r) < a.band + e.r:
@@ -1161,7 +1198,7 @@ func _step_attacks() -> void:
 						var h: FightHero = heroes[hi]
 						if h.alive() and not a.hit.has(-(hi + 1)) and h.inv <= 0.0 and _on_spokes(a, h.x, h.y, FightData.num(data.shot, "spoke_reach")):
 							a.hit[-(hi + 1)] = true
-							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
+							hurt(h, a.dmg, a.source, a.pen, a.ignore_armor, timed_hit(a.boss))
 				else:
 					for e: Foe in foes:
 						if not e.dead and not a.hit.has(e.id) and _on_spokes(a, e.x, e.y, e.r):
@@ -1189,7 +1226,7 @@ func _area_on_heroes(a: Attack) -> void:
 		if d < core:
 			a.tick -= dt
 			if a.tick <= 0.0:
-				hurt(h, a.dmg, a.source, a.pen, a.ignore_armor)
+				hurt(h, a.dmg, a.source, a.pen, a.ignore_armor, timed_hit(a.boss))
 				a.tick = a.every
 
 

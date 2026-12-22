@@ -171,11 +171,26 @@ func start_mode(f: Fight, from_floors: int) -> void:
 		f.world.apply([[stat, "*", tn[stat]]], "ascent")
 		_tune[stat] = tn[stat]
 	_begin(f)
+	f.schedule_full()
 	sealed = {}
 	var h: FightHero = f.heroes[0]
+	# Two levels for each floor behind the start; at most by_hand of them wait for the player, the rest are taken at
+	# once, each a card of the hand the game deals drawn from the fight's seeded stream.
 	var levels: int = int(FightData.num(m, "levels") * from)
+	var auto: int = maxi(0, levels - int(FightData.num(m, "by_hand")))
+	# The choices already waiting (start levels, gifts) are set aside while the automatic ones are taken.
+	var waiting: Array[Dictionary] = h.choices.duplicate()
+	h.choices.clear()
 	for i: int in levels:
 		Loot.level_up(f, h)
+		if i < auto:
+			while not h.choices.is_empty() or not h.hand.is_empty():
+				if h.hand.is_empty():
+					f.next_choice(0)
+				if h.hand.is_empty() or not f.pick(0, floori(f.rng.next() * h.hand.size())):
+					h.hand = []
+	waiting.append_array(h.choices)
+	h.choices = waiting
 
 
 func _begin(f: Fight) -> void:

@@ -50,6 +50,8 @@ var status_power: float = 0.0
 var knock: float = 0.0
 ## What made it, for the damage record and the view ("arrow", "volley", "quake", a weapon's id...).
 var source: String = ""
+## Made by a master or guardian (FoeAi._fire): a paced stage's master's hits do not take Fight.hurt_time.
+var boss: bool = false
 ## The hero whose attack it is (HERO side).
 var hero: int = 0
 var tick: float = 0.0
