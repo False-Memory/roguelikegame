@@ -689,10 +689,10 @@ func court(l: Lobby, col: Container) -> void:
 	var text: String = ""
 	var act: Callable
 	if session != "" and revision < 0.0:
-		text = "云 Sync / import save"
+		text = "Cloud: sync / import save"
 		act = func() -> void: read(true)
 	elif session == "" and ready:
-		text = "云 Sign in"
+		text = "Cloud: sign in"
 		act = func() -> void: sign_in()
 	else:
 		return
