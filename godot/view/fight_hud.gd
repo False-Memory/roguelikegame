@@ -48,8 +48,8 @@ var next_label: Label
 var jade_label: Label
 var dash_label: Label
 var extra_label: Label
-## The arts held (FightText.build_bar), under health.
-var build_label: Label
+## The arts held, as slots with their levels, along the bottom (BuildBar; hud.js hudBuild).
+var build_bar: BuildBar
 var master_box: VBoxContainer
 var master_label: Label
 var master_fill: Control
@@ -175,7 +175,6 @@ func _init() -> void:
 	hp_label = _label(hp_back, "", 14)
 	hp_label.position = Vector2(8.0, -1.0)
 	extra_label = _label(tl, "", 15)
-	build_label = _label(tl, "", 16)
 	# Top centre: time, kills, the master's clock; the stage event's banner under it.
 	var tc: VBoxContainer = VBoxContainer.new()
 	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -232,13 +231,19 @@ func _init() -> void:
 	auto_chip.add_theme_font_size_override("font_size", 15)
 	auto_chip.pressed.connect(func() -> void: auto_off_clicked.emit())
 	auto_chip.visible = false
-	# Bottom centre: the master's health.
+	# Bottom centre: the build bar, the master's health above it.
+	build_bar = BuildBar.new()
+	build_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	build_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	build_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	build_bar.offset_bottom = -12.0
+	root.add_child(build_bar)
 	master_box = VBoxContainer.new()
 	master_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	master_box.offset_left = -_bar_w / 2.0
 	master_box.offset_right = _bar_w / 2.0
-	master_box.offset_top = -64.0
-	master_box.offset_bottom = -20.0
+	master_box.offset_top = -150.0
+	master_box.offset_bottom = -106.0
 	root.add_child(master_box)
 	master_label = _label(master_box, "", 18)
 	master_label.theme_type_variation = "HeadingLabel"
@@ -252,9 +257,9 @@ func _init() -> void:
 	notes_box = VBoxContainer.new()
 	notes_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	notes_box.offset_left = 16.0
-	notes_box.offset_top = -220.0
+	notes_box.offset_top = -310.0
 	notes_box.offset_right = 600.0
-	notes_box.offset_bottom = -16.0
+	notes_box.offset_bottom = -106.0
 	notes_box.alignment = BoxContainer.ALIGNMENT_END
 	root.add_child(notes_box)
 	pad = TouchPad.new()
@@ -984,7 +989,7 @@ func update(f: Fight, real_dt: float) -> void:
 		var tip: String = "Auto-selecting %s on maxed level-ups · %s to turn off" % [am[1], "tap" if touch_on else "click"]
 		if auto_chip.tooltip_text != tip:
 			auto_chip.tooltip_text = tip
-	build_label.text = FightText.build_bar(f)
+	build_bar.refresh(f)
 	var full: int = int(h.stats.get_stat("dash_charges"))
 	var marks: String = ""
 	for i: int in full:

@@ -450,3 +450,50 @@ func test_desert_wind_on_stage_6() -> void:
 	while g.time() < 21.0:
 		g.step()
 	ok(not g.gust_on, "no wind on other stages")
+
+
+## A paced stage (and so an endless stage and the Ascent) splits a burst (the owner, 22 December 2026: "n% max hp +
+## x (scaling number), so we avoid the one shot problem"): split_share + share_peril x Tribulation of max health that
+## nothing grows, plus flat, which grows with the stage's and Tribulation's damage, the world's foe damage and the
+## run's time; standing in the last burst's spot doubles both; armor cuts both.
+func test_a_paced_burst_is_a_fixed_share_plus_a_growing_part() -> void:
+	var g: Dictionary = FightData.shared().storms["hit"]
+	var share: float = FightData.num(g, "split_share")
+	var flat: float = FightData.num(g, "flat")
+	ok(FightData.num(g, "split") > 0.0, "the split is on")
+	for c: Array in [[0, 0, 1.0, 1.0], [2, 3, 1.0, 1.0], [5, 10, 4.0, 1.0], [0, 0, 25.0, 40.0], [3, 6, 80.0, 400.0]]:
+		var st: int = c[0]
+		var pr: int = c[1]
+		var fd: float = c[2]
+		var tm: float = c[3]
+		var f: Fight = Fight.new(7, st, pr, [["max", "=", 1.0e8]], [["foe_dmg", "*", fd]])
+		ok(f.paced, "a paced stage")
+		for e: Foe in f.foes:
+			f.vanish(e)
+		f.foes.clear()
+		f.hurt_time = tm
+		var h: FightHero = f.heroes[0]
+		var fixed: float = (share + FightData.num(g, "share_peril") * float(pr)) * 1.0e8
+		var grow: float = flat * f.world.get_stat("hurt") * f.world.get_stat("foe_dmg") * tm
+		Storms.hit(f, h, _shell(f, h.x, h.y, 1.0))
+		eq(1.0e8 - h.hp, maxf(1.0, JsNum.math_round(grow + fixed)), "stage %d, Tribulation %d, foe damage x%s, time x%s: %d%% of max health plus %s" % [st + 1, pr, str(fd), str(tm), int(fixed / 1.0e6), str(grow)])
+	# The fixed part does not grow: with no growing part left a burst takes the share, however late the run.
+	var z: Fight = Fight.new(7, 0, 0, [["max", "=", 1000.0]], [["foe_dmg", "*", 0.0]])
+	z.hurt_time = 1000.0
+	Storms.hit(z, z.heroes[0], _shell(z, z.heroes[0].x, z.heroes[0].y, 1.0))
+	eq(1000.0 - z.heroes[0].hp, share * 1000.0, "the share alone, %d%%, at x1000 time" % int(share * 100.0))
+	# Armor cuts both parts; rooted doubles both.
+	var a: Fight = Fight.new(7, 0, 0, [["max", "=", 1000.0], ["armor", "=", 50.0]])
+	var ha: FightHero = a.heroes[0]
+	var both: float = flat * a.world.get_stat("hurt") + share * 1000.0
+	Storms.hit(a, ha, _shell(a, ha.x, ha.y, 1.0))
+	eq(1000.0 - ha.hp, JsNum.math_round(both * 0.5), "armor 50 halves both")
+	ha.hp = 1000.0
+	ha.inv = 0.0
+	ha.hit_inv = -INF
+	Storms.hit(a, ha, _shell(a, ha.x, ha.y, 1.0))
+	eq(1000.0 - ha.hp, JsNum.math_round(both * 0.5 * FightData.num(g, "rooted_mul")), "standing in the same spot doubles both")
+	# With use_js_pace the JavaScript game's burst stays (test_hurt_share_floor_armour_and_tribulation).
+	var j: Fight = _fight(0, 0, [["max", "=", 1000.0]])
+	Storms.hit(j, j.heroes[0], _shell(j, 0.0, 0.0, 1.0))
+	eq(j.heroes[0].hp, 880.0, "use_js_pace: 12% of max health")
