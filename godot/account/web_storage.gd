@@ -10,6 +10,8 @@ var items: Dictionary = {}
 ## In memory: when true, every write fails as a full browser storage would.
 var fail_writes: bool = false
 var _browser: bool = false
+## Which of the page's storages: "localStorage" (kept) or "sessionStorage" (this tab only; the cloud's tab keys).
+var _area: String = "localStorage"
 
 
 ## The page's localStorage (only in a web build; elsewhere every read finds nothing and every write fails).
@@ -19,9 +21,10 @@ var read_failed: bool = false
 var fail_reads: bool = false
 
 
-static func browser() -> WebStorage:
+static func browser(area: String = "localStorage") -> WebStorage:
 	var s: WebStorage = WebStorage.new()
 	s._browser = true
+	s._area = "sessionStorage" if area == "sessionStorage" else "localStorage"
 	return s
 
 
@@ -34,8 +37,8 @@ func get_item(key: String) -> Variant:
 		return items.get(key, null)
 	if not OS.has_feature("web"):
 		return null
-	var code: String = "(function(){try{var v=localStorage.getItem(%s);return v===null?'n':'v'+v}catch(e){return 'e'+e}})()" \
-			% JsJson.write(key)
+	var code: String = "(function(){try{var v=%s.getItem(%s);return v===null?'n':'v'+v}catch(e){return 'e'+e}})()" \
+			% [_area, JsJson.write(key)]
 	var got: Variant = JavaScriptBridge.eval(code, true)
 	if not (got is String) or (got as String).begins_with("e"):
 		read_failed = true
@@ -58,12 +61,40 @@ func set_item(key: String, text: String) -> String:
 	var t: String = JsJson.write(text)
 	if k == "" or t == "":
 		return "the text cannot be stored"
-	var code: String = "(function(){try{localStorage.setItem(%s,%s);return localStorage.getItem(%s)===%s?'ok':'it did not read back as written'}catch(e){return ''+e}})()" \
-			% [k, t, k, t]
+	var code: String = "(function(){try{%s.setItem(%s,%s);return %s.getItem(%s)===%s?'ok':'it did not read back as written'}catch(e){return ''+e}})()" \
+			% [_area, k, t, _area, k, t]
 	var got: Variant = JavaScriptBridge.eval(code, true)
 	if got is String and (got as String) == "ok":
 		return ""
 	return str(got) if got is String else "the browser storage did not answer"
+
+
+## The keys that begin with prefix, in no set order (none when the storage cannot be read; read_failed is then set).
+func keys(prefix: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	if not _browser:
+		if fail_reads:
+			read_failed = true
+			return out
+		for k: Variant in items.keys():
+			if str(k).begins_with(prefix):
+				out.append(str(k))
+		return out
+	if not OS.has_feature("web"):
+		return out
+	var p: String = JsJson.write(prefix)
+	var code: String = "(function(){try{var o=[];for(var i=0;i<%s.length;i++){var k=%s.key(i);if(k!==null&&k.indexOf(%s)===0)o.push(k)}return 'v'+JSON.stringify(o)}catch(e){return 'e'+e}})()" \
+			% [_area, _area, p]
+	var got: Variant = JavaScriptBridge.eval(code, true)
+	if not (got is String) or not (got as String).begins_with("v"):
+		read_failed = true
+		return out
+	var parsed: JsJson.Parsed = JsJson.parse((got as String).substr(1))
+	if parsed.ok and parsed.value is Array:
+		for k: Variant in parsed.value as Array:
+			if k is String:
+				out.append(k as String)
+	return out
 
 
 ## Removes key (nothing when there is none or the storage cannot be reached).
@@ -75,4 +106,4 @@ func remove_item(key: String) -> void:
 		return
 	var k: String = JsJson.write(key)
 	if k != "":
-		JavaScriptBridge.eval("(function(){try{localStorage.removeItem(%s)}catch(e){}})()" % k, true)
+		JavaScriptBridge.eval("(function(){try{%s.removeItem(%s)}catch(e){}})()" % [_area, k], true)

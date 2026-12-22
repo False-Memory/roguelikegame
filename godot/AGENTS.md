@@ -127,7 +127,10 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   browser (needs `tests/node_modules`, see `tests/README.md`; last line `WEB CHECK PASSED`). Run it after changing the
   view, the lobby or the save store. On the web the save is `WebSaveStore` (localStorage through JavaScriptBridge):
   it only reads `mistbound.survival.v1` and writes `mistbound.godot.preview.v1` (blueprint, convention 22); never
-  let it write the browser game's keys. Code that needs the page goes behind `OS.has_feature("web")`; files the
+  let it write the browser game's keys. Cloud sign-in and cloud saves (web only) are `CloudSync`
+  (`godot/view/cloud/`, page glue in `godot/data/web/cloud_page.js`) over the rules in `CloudRules`; they are
+  described in `docs/godot/cloud.md` and checked by `node tests/godot/cloud-check.cjs` (last line
+  `CLOUD CHECK PASSED`). Code that needs the page goes behind `OS.has_feature("web")`; files the
   player picks go through `WebFiles` (download, file picker), never a typed path. The default font lacks ■ □ ◆ and
   Chinese characters on the web.
 - The look is one theme: `data/view/theme.json` (palette, fonts, boxes, and which boxes and colours each control type
