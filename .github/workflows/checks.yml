@@ -1,4 +1,4 @@
-# Checks a pull request before it is merged. It publishes nothing, and it does not hold up the deploy: that is
+# Checks a pull request before it is merged (the JavaScript reference and the Godot game). It publishes nothing, and it does not hold up the deploy: that is
 # deploy.yml, which runs on a push to main and does not wait for this workflow.
 name: Checks
 
@@ -54,3 +54,9 @@ jobs:
               exit 1
             fi
           done
+
+  # The Godot test suites and the players' web export, as deploy.yml makes them before publishing (godot-web.yml).
+  # It sends nothing anywhere; the built site is kept as the run's artifact "godot-web".
+  godot-web:
+    name: Godot tests and web export
+    uses: ./.github/workflows/godot-web.yml

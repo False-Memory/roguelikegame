@@ -1,0 +1,115 @@
+# Builds the Godot web game for players and checks it first. It is called by checks.yml (a pull request: build and
+# check only) and by deploy.yml (a push to main: the built site is then sent to the server). It publishes nothing.
+#
+# Nothing is installed on anyone's computer: the official Godot 4.8 editor for Linux and the export templates are
+# fetched from godotengine's GitHub release on GitHub's machine, checked against the SHA-512 sums below (the
+# release's SHA512-SUMS.txt), and thrown away with the machine.
+#
+# Order: Godot test suites (tests/godot/run.cjs all) -> web export with the players' "Web" preset -> the files the
+# page needs are there -> one archive, godot-web.tar.gz, uploaded as the workflow artifact "godot-web".
+# The archive holds only the export (index.html, index.js, index.wasm, index.pck, the worklets and icons). The
+# folders music/, heroes/ and bosses/ are not in it: the server copies them from the repository's assets/
+# (docs/godot/web-host.md, docs/godot/launch.md).
+name: Godot web build
+
+on:
+  workflow_call:
+    outputs:
+      sha256:
+        description: SHA-256 of godot-web.tar.gz
+        value: ${{ jobs.build.outputs.sha256 }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Godot tests and web export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    env:
+      GODOT_TAG: 4.8-stable
+      GODOT_ZIP: Godot_v4.8-stable_linux.x86_64.zip
+      GODOT_ZIP_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+      TEMPLATES: Godot_v4.8-stable_export_templates.tpz
+      TEMPLATES_SHA512: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The editor and the one template the "Web" preset uses (no threads, no extensions: export_presets.cfg).
+      - name: Fetch Godot 4.8 and its web template
+        run: |
+          set -euo pipefail
+          dl="$RUNNER_TEMP/godot-dl"; mkdir -p "$dl"; cd "$dl"
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_TAG"
+          curl -fsSL --retry 3 -o "$GODOT_ZIP" "$base/$GODOT_ZIP"
+          curl -fsSL --retry 3 -o "$TEMPLATES" "$base/$TEMPLATES"
+          echo "$GODOT_ZIP_SHA512  $GODOT_ZIP" | sha512sum -c -
+          echo "$TEMPLATES_SHA512  $TEMPLATES" | sha512sum -c -
+          unzip -q "$GODOT_ZIP" -d "$RUNNER_TEMP/godot"
+          godot="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
+          chmod +x "$godot"
+          tpl="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$tpl"
+          unzip -q -j "$TEMPLATES" templates/version.txt templates/web_nothreads_release.zip -d "$tpl"
+          [ "$(cat "$tpl/version.txt")" = "4.8.stable" ] || { echo "the templates are not 4.8.stable"; exit 1; }
+          rm -rf "$dl"
+          "$godot" --headless --version
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+
+      # tests/godot/run.cjs finds Godot through the environment variable GODOT. Godot's exit code is not used by the
+      # runner (it is 0 after a script error too); the runner reads the output and ends with its own verdict.
+      - name: Godot test suites
+        run: |
+          set -o pipefail
+          node tests/godot/run.cjs all | tee "$RUNNER_TEMP/godot-tests.txt"
+          tail -n 1 "$RUNNER_TEMP/godot-tests.txt" | grep -qx 'GODOT SUITES PASSED'
+
+      - name: Upload the test logs when the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-test-logs
+          path: tests/out/godot/
+          retention-days: 7
+
+      # The players' preset "Web", never "Web checks" (that one switches on the look check's test commands).
+      - name: Export the web build
+        run: |
+          set -euo pipefail
+          rm -rf godot/build/web && mkdir -p godot/build/web
+          "$GODOT" --headless --path godot --import > "$RUNNER_TEMP/import.log" 2>&1 || { cat "$RUNNER_TEMP/import.log"; exit 1; }
+          "$GODOT" --headless --path godot --export-release "Web" build/web/index.html 2>&1 | tee "$RUNNER_TEMP/export.log"
+          if grep -E 'ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot' "$RUNNER_TEMP/export.log"; then
+            echo "the export printed errors"; exit 1
+          fi
+          for f in index.html index.js index.wasm index.pck; do
+            [ -s "godot/build/web/$f" ] || { echo "the export did not write $f"; exit 1; }
+          done
+          ls -la godot/build/web
+
+      - name: Pack the site
+        id: pack
+        run: |
+          set -euo pipefail
+          tar -czf "$RUNNER_TEMP/godot-web.tar.gz" -C godot/build/web .
+          sum=$(sha256sum "$RUNNER_TEMP/godot-web.tar.gz" | cut -d' ' -f1)
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+          echo "godot-web.tar.gz $(stat -c %s "$RUNNER_TEMP/godot-web.tar.gz") bytes, sha256 $sum"
+
+      - name: Upload the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-web
+          path: ${{ runner.temp }}/godot-web.tar.gz
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
