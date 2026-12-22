@@ -13,6 +13,8 @@
 // the repository's assets/music/. The heroes' animated models (the lobby's turning figure, about 32 MB) are the same:
 // fetched from heroes/<name>.glb beside the page when first shown, answered here from assets/heroes/; and the
 // masters' models (about 67 MB) from bosses/models/<name>.glb, answered from assets/bosses/.
+// /api/config answers as the cloud server does when no sign-in key is set ({"key":null,...}: guest play only), so
+// the build's cloud sign-in stays off here; tests/godot/cloud-check.cjs hands start() a stand-in for /api/*.
 const http = require('http'), fs = require('fs'), path = require('path'), { spawnSync } = require('child_process')
 
 const REPO = path.resolve(__dirname, '..', '..')
@@ -45,13 +47,20 @@ function build() {
 // Serves root on 127.0.0.1:port, /music/ from music (the recordings; '' for none), /heroes/ from heroes (the
 // models; '' for none) and /bosses/ from bosses (the masters' models; '' for none). Resolves to { server, base }. served counts the answers by first folder ('heroes', ...) and
 // status, for the checks.
-function start(root, port, music = MUSIC, heroes = HEROES, bosses = BOSSES) {
+// api: (req, res, path) for every /api/ address (cloud-check's stand-in server), else /api/config says "no key".
+function start(root, port, music = MUSIC, heroes = HEROES, bosses = BOSSES, api = null) {
   root = path.resolve(root)
   const server = http.createServer((req, res) => {
     let rel
     try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { rel = null }
     let base = root
     const top = rel ? rel.split('/')[1] || '' : ''
+    if (rel && rel.startsWith('/api/')) {
+      if (api) return api(req, res, rel)
+      res.writeHead(rel === '/api/config' ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      res.end(rel === '/api/config' ? JSON.stringify({ key: null, issuer: null, legacyBridge: null }) : '{}')
+      return
+    }
     const count = (code, n) => { const k = top + ' ' + code; served[k] = served[k] || { n: 0, bytes: 0 }; served[k].n++; served[k].bytes += n }
     if (rel && music && rel.startsWith('/music/')) { base = path.resolve(music); rel = rel.slice('/music'.length) }
     else if (rel && heroes && rel.startsWith('/heroes/')) { base = path.resolve(heroes); rel = rel.slice('/heroes'.length) }

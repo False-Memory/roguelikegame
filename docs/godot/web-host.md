@@ -25,3 +25,15 @@ checks see what a host that copies them would serve.
 
 On the desktop the same files are read from folders `music`, `heroes` and `bosses` beside the program, else from
 the repository's `assets/` when run from the project.
+
+## Sign-in and cloud saves
+
+The web build signs in and syncs through the same server as the browser game (`cloud/server.js`), on the same
+address. Served at `/`, it needs from the host exactly what the browser game needs: `/api/*` sent to the cloud
+server (`/api/config` and `/api/save`), and that server's `ALLOWED_ORIGINS` naming the site. Nothing else changes.
+
+No cross-origin isolation headers. The Godot build has no threads (`variant/thread_support=false`, and the
+preset's `ensure_cross_origin_isolation_headers` is off), so it needs neither COOP nor COEP. Do not add
+`Cross-Origin-Embedder-Policy: require-corp`: it would block the sign-in scripts from the Clerk issuer and the old
+site's bridge frame unless those answered with CORP or CORS headers, which the page cannot control. Details:
+`docs/godot/cloud.md`.

@@ -280,6 +280,46 @@ func test_f2_the_floor_cap_takes_long_active_fighting() -> void:
 	ok(_floor_share(15.0, 1.0, 0.2) < 0.5, "a hero who kills little stays far under it after 15 minutes")
 	print("INFO floor kill cap filled, active hero (10 kills/s, 1.5 elites/min): " + ", ".join(active))
 	print("INFO floor kill cap filled, passive hero (1 kill/s, 0.2 elites/min): " + ", ".join(passive))
+	# When the active hero first fills the floor's cap (to the quarter minute), and a stage's cap by the same minutes.
+	var full: float = -1.0
+	for q: int in 121:
+		if _floor_share(float(q) / 4.0, 10.0, 1.5) >= 1.0:
+			full = float(q) / 4.0
+			break
+	print("INFO floor kill cap reached by the active hero at %s min" % JsNum.num_text(full))
+	var acc: Dictionary = SaveClean.new().fresh()
+	for who: Array in [["active", 10.0, 1.5], ["passive", 1.0, 0.2]]:
+		var st: PackedStringArray = PackedStringArray()
+		for t: float in [1.0, 3.0, 5.0, 10.0, 15.0]:
+			var kps: float = who[1]
+			var epm: float = who[2]
+			var m: Dictionary = RunBank.merit(acc, {"stage": 0, "kills": kps * 60.0 * t, "elites": floorf(epm * t),
+				"time": t * 60.0, "won": false, "peril": 0})
+			st.append("%s min %s%%" % [JsNum.num_text(t), JsNum.to_fixed(100.0 * AccountNum.f(m["kills"]) / _cap(), 0)])
+		print("INFO stage kill cap filled, %s hero: %s" % [str(who[0]), ", ".join(st)])
+
+
+func test_f25_the_time_factor_stops_at_twice() -> void:
+	var md: Dictionary = _merit()
+	eq(AccountContent.num(md, "time_cap"), 2.0, "a kill is never worth more than twice its base")
+	var g: float = AccountContent.num(md, "time_growth")
+	# The average over m minutes of 1 + g x minute, each kill at most time_cap.
+	for m: float in [0.0, 1.0, 5.0, 10.0, 15.0, 30.0, 120.0]:
+		var want: float = 0.0
+		var n: int = 6000
+		for i: int in n:
+			want += minf(2.0, 1.0 + g * (m * (float(i) + 0.5) / n))
+		want /= n
+		ok(absf(RunBank.time_factor(md, m) - want) < 1e-6, "%s min: x%s (want %s)" % [m, RunBank.time_factor(md, m), want])
+		ok(RunBank.time_factor(md, m) <= 2.0, "never past x2")
+	eq(RunBank.time_factor(md, 10.0), 1.5, "10 minutes: the last kill x2, the average x1.5")
+	ok(absf(RunBank.time_factor(md, 15.0) - (2.0 - 5.0 / 15.0)) < 1e-12, "15 minutes: x1.67, not x1.75")
+	# Grunts, elites and rivals alike.
+	for key: String in ["grunts", "elites", "rivals"]:
+		var k: Dictionary = {"grunts": 0.0, "elites": 0.0, "rivals": 0.0, "secs": 3600.0}
+		k[key] = 1.0
+		var one: float = AccountContent.num(md, key.substr(0, key.length() - 1))
+		ok(RunBank._kill_worth(md, k) < 2.0 * one, "%s: under twice the base after an hour" % key)
 
 
 func test_f3_the_floor_the_hero_fell_on_counts() -> void:

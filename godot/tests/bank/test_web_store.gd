@@ -1,6 +1,6 @@
 extends PortTest
 ## The web build's save store (WebSaveStore) on an in-memory storage (WebStorage.new()): the browser game's key is
-## read and never written, progress goes to the preview key, the cloud-only flag holds every write, and the desktop
+## read and never written, progress goes to the preview key (a working copy too in cloud-only mode), and the desktop
 ## store's holds (newer, unreadable, old version, a failed write) behave the same way. The real browser storage is
 ## checked by tests/godot/web-check.cjs in a headless browser.
 
@@ -63,17 +63,33 @@ func test_b_cloud_only_and_holds() -> void:
 	var ctx: AccountCtx = _ctx()
 	var fresh: Dictionary = SaveClean.new().fresh()
 	var text: String = JsJson.write(fresh)
-	# Cloud only: read, played, never written, and the menu is told.
+	# Cloud only: the progress is kept in the cloud and this browser keeps a working copy (review C1, C5 and C6
+	# cured): read, played and written to the preview key, never to the browser game's key.
 	var mem: WebStorage = WebStorage.new()
 	mem.items[WebSaveStore.CLOUD_ONLY_KEY] = "1"
 	mem.items[JS] = text
 	var s: WebSaveStore = WebSaveStore.new(mem)
 	var acc: Dictionary = s.load_account(ctx)
-	eq(s.held, "cloud", "the cloud-only flag holds the store")
-	ok(s.notice().begins_with("Your progress is in the cloud: export a save file from the main game"), "the cloud notice")
-	ok(not s.write(acc, ctx), "a write is refused")
-	ok(not s.replace_with(text, ctx), "a load is refused")
-	eq(mem.items.size(), 2, "nothing was written")
+	eq(s.held, "", "the cloud-only flag holds nothing")
+	ok(s.notes.size() > 0 and s.notes[0].begins_with("the progress is kept in the cloud"), "the log says so")
+	ok(s.write(acc, ctx), "a write goes to the working copy")
+	eq(str(mem.items[JS]), text, "the browser game's key is left as it was")
+	ok(mem.items.has(K) and s.last_text == str(mem.items[K]), "the working copy is the text last written")
+	ok(not s.other_tab_wrote(), "no other tab wrote")
+	eq(WebSaveStore.CLOUD_ONLY_KEY, "mistbound.godot.cloud.only.v1", "this build's own cloud-only key, not the browser game's")
+	var theirs: String = str(mem.items[K]) + " "
+	mem.items[K] = theirs
+	ok(s.other_tab_wrote(), "another tab's write is seen")
+	# Writing now would lose the other tab's progress (C8): nothing is written over it, this tab's progress is set
+	# aside, and the store is held with a notice.
+	acc["jade"] = 77.0
+	ok(not s.write(acc, ctx), "a write over another tab's save is refused")
+	eq(str(mem.items[K]), theirs, "the other tab's save stays")
+	eq(s.held, "other-tab", "the store is held")
+	ok(s.tab_copy.begins_with(K + ".other-tab-") and JsJson.parse(str(mem.items[s.tab_copy])).ok
+			and AccountNum.f((JsJson.parse(str(mem.items[s.tab_copy])).value as Dictionary)["jade"]) == 77.0, "this tab's progress is set aside")
+	ok(s.notice().begins_with("Another tab changed the save"), "the menu is told")
+	ok(not s.write(acc, ctx), "and nothing is written later")
 	# A newer save in the preview key: played, never written.
 	var newer: String = text.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
 	ok(newer != text, "a newer save made")
@@ -131,9 +147,9 @@ func test_b_cloud_only_and_holds() -> void:
 	ok(b.set_item(K, "x") != "", "and no write")
 
 
-## Review: the cloud-only flag writes nothing at all (no copy set aside either) and its notice is the one shown,
-## whatever else the load finds; a storage that throws on reading holds the store instead of reading as empty.
-func test_c_cloud_only_wins_and_failed_reads() -> void:
+## The cloud-only flag changes nothing in how the working copy is read: an unreadable, newer or old copy is held,
+## set aside or upgraded as without it; a storage that throws on reading holds the store instead of reading as empty.
+func test_c_cloud_only_and_failed_reads() -> void:
 	var ctx: AccountCtx = _ctx()
 	var text: String = JsJson.write(SaveClean.new().fresh())
 	var newer: String = text.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
@@ -144,10 +160,13 @@ func test_c_cloud_only_wins_and_failed_reads() -> void:
 		mem.items[K] = preview
 		var s: WebSaveStore = WebSaveStore.new(mem)
 		s.load_account(ctx)
-		eq(s.held, "cloud", "cloud only stays the hold (%s)" % preview.left(12))
-		ok(s.notice().begins_with("Your progress is in the cloud"), "the cloud notice (%s)" % preview.left(12))
-		eq(mem.items.size(), 2, "nothing set aside or written (%s)" % preview.left(12))
-		eq(str(mem.items[K]), preview, "the preview save left as it was (%s)" % preview.left(12))
+		var plain: WebStorage = WebStorage.new()
+		plain.items[K] = preview
+		var p: WebSaveStore = WebSaveStore.new(plain)
+		p.load_account(ctx)
+		eq(s.held, p.held, "the same hold as without the flag (%s)" % preview.left(12))
+		eq(s.status, p.status, "the same status as without the flag (%s)" % preview.left(12))
+		eq(mem.items.size(), plain.items.size() + 1, "the same keys written as without the flag (%s)" % preview.left(12))
 	var mem2: WebStorage = WebStorage.new()
 	mem2.items[K] = text
 	mem2.fail_reads = true
@@ -157,3 +176,64 @@ func test_c_cloud_only_wins_and_failed_reads() -> void:
 	ok(not s2.write(acc2, ctx), "and nothing is written over the preview save")
 	eq(str(mem2.items[K]), text, "which stays as it was")
 	ok(s2.notice().contains("could not be read"), "the menu is told")
+
+
+## Copies beside the save are bounded (the newest COPIES_KEPT of each kind stay, never another key is pruned), a
+## full storage prunes to make room for a copy, a read that fails mid-session holds the store as a storage problem
+## (not another tab's write), and the copies are listed newest first for the Save page.
+func test_d_bounded_copies_and_mid_session_reads() -> void:
+	var text: String = JsJson.write(SaveClean.new().fresh())
+	var mem: WebStorage = WebStorage.new()
+	mem.items[K] = text
+	mem.items[JS] = "js"
+	mem.items[K + ".v0"] = "old"
+	mem.items[K + ".unreadable"] = "{bad"
+	mem.items[K + ".saves.undo"] = "{}"
+	mem.items["mistbound.survival.v1.before-load-1"] = "js copy"
+	var s: WebSaveStore = WebSaveStore.new(mem)
+	var acc: Dictionary = s.load_account(_ctx())
+	for i: int in range(8):
+		var c: AccountCtx = AccountCtx.new(RngStream.new(91), "2026-12-20", 1766200000000.0 + float(i) * 1000.0)
+		ok(s.replace_with(text.replace("\"jade\":", "\"jade\":" + " ".repeat(i + 1)), c), "load %d" % i)
+	var kept: Array[Dictionary] = s.copies("before-load")
+	eq(kept.size(), WebSaveStore.COPIES_KEPT, "only the newest copies stay after many loads")
+	eq(str(kept[0]["key"]), K + ".before-load-1766200007000", "newest first")
+	eq(str(kept[kept.size() - 1]["key"]), K + ".before-load-1766200005000", "the oldest kept")
+	for k: String in [JS, K + ".v0", K + ".unreadable", K + ".saves.undo", "mistbound.survival.v1.before-load-1"]:
+		ok(mem.items.has(k), "never pruned: " + k)
+	# Other-tab copies: each refused write in a new session adds one; the newest stay.
+	for i: int in range(5):
+		var t: WebSaveStore = WebSaveStore.new(mem)
+		var a: Dictionary = t.load_account(_ctx())
+		mem.items[K] = str(mem.items[K]) + " "
+		var c: AccountCtx = AccountCtx.new(RngStream.new(91), "2026-12-20", 1766300000000.0 + float(i) * 1000.0)
+		a["jade"] = float(i)
+		ok(not t.write(a, c), "refused over another tab %d" % i)
+		eq(t.tab_copy, K + ".other-tab-%s" % JsNum.num_text(c.now_ms), "its copy is kept %d" % i)
+		var w: WebSaveStore = WebSaveStore.new(mem)
+		ok(w.write(w.load_account(_ctx()), _ctx()), "a write prunes %d" % i)
+	var tabs: Array[Dictionary] = s.copies("other-tab")
+	eq(tabs.size(), WebSaveStore.COPIES_KEPT, "only the newest other-tab copies stay")
+	eq(AccountNum.f((JsJson.parse(s.kept_text(str(tabs[0]["key"]))).value as Dictionary)["jade"]), 4.0, "the newest is the last tab's progress")
+	eq(s.kept_text(K + ".v0"), "", "kept_text reads only the timed copies")
+	# A full storage: older copies are pruned to make room for the new one.
+	var full: WebStorage = WebStorage.new()
+	full.items[K] = text
+	for i: int in range(3):
+		full.items[K + ".before-load-%d" % (i + 1)] = "copy"
+	var f: WebSaveStore = WebSaveStore.new(full)
+	f.load_account(_ctx())
+	full.fail_writes = true
+	ok(not f.replace_with(text + " ", _ctx()), "a full storage that stays full loads nothing")
+	ok(not full.items.has(K + ".before-load-1") and full.items.has(K + ".before-load-3"), "the oldest copy was pruned to make room")
+	# A read that fails mid-session: a storage problem, not another tab.
+	var mid: WebStorage = WebStorage.new()
+	mid.items[K] = text
+	var m: WebSaveStore = WebSaveStore.new(mid)
+	var ma: Dictionary = m.load_account(_ctx())
+	mid.fail_reads = true
+	ok(not m.write(ma, _ctx()), "a write after a failed read is refused")
+	eq(m.held, "storage", "held as a storage problem")
+	eq(m.tab_copy, "", "no other-tab copy is made")
+	ok(m.notice().contains("could not be read"), "the menu is told the storage could not be read")
+	eq(str(mid.items[K]), text, "the save stays as it was")

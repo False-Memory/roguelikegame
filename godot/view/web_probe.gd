@@ -72,8 +72,9 @@ func _ready() -> void:
 ## player's: "look:<stage>" starts a fight there, "crowd:<n>" adds n foes, "master" calls the stage's master now,
 ## "rival:<hero>" sends a rival copying hero <hero>, "masters" prints a WEBMASTER line (the masters' and rivals'
 ## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took),
-## "volley" fires a shot of every look and puts a status on four foes. Each prints a WEBCALL line. Those that are
-## not a player's (look, crowd, master, rival, volley, lookset) work only in a build made for the checks (the
+## "volley" fires a shot of every look and puts a status on four foes; for the swarm check (tests/godot/swarm-check.cjs)
+## "swarm" begins the Swarm event and "mend" puts the heroes' health back to full. Each prints a WEBCALL line. Those that are
+## not a player's (look, crowd, master, rival, volley, lookset, swarm, mend) work only in a build made for the checks (the
 ## "Web checks" export preset, feature look_probe) or a debug build: in the players' build they do nothing.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
@@ -91,6 +92,25 @@ func _call(args: Array) -> void:
 		"confirm":
 			if l.dialog_open() and not l.dialog_buttons.is_empty():
 				l.dialog_buttons[0].pressed.emit()
+		"cloud":
+			# The cloud sync's state, for tests/godot/cloud-check.cjs.
+			var c: CloudSync = main.cloud
+			if c == null:
+				print("WEBCLOUD none")
+			else:
+				print("WEBCLOUD on=%s ready=%s session=%s number=%s revision=%s syncing=%s only=%s title=%s msg=%s" % [c.on, c.ready,
+						c.session if c.session != "" else "-", JsNum.num_text(c.number), JsNum.num_text(c.revision), c.syncing,
+						c.cloud_only, CloudRules.title(c.number), c.message])
+		"dialog_text":
+			var names: PackedStringArray = PackedStringArray()
+			for b: Button in l.dialog_buttons:
+				names.append(b.text + (" [primary]" if b.theme_type_variation == &"PrimaryButton" else ""))
+			print("WEBDIALOG " + l.dialog_body.text.replace("\n", " | ") + " || buttons=" + " / ".join(names))
+		"touch_save":
+			# For the cloud check: the account written as it is (only its save stamp changes), as any account
+			# action writes it (a refused write is told as one is).
+			if not main.cloud_write():
+				main.save_failed()
 		"bench":
 			_bench()
 		"help":
@@ -129,6 +149,15 @@ func _call(args: Array) -> void:
 			# For the look check (tests/godot/look-check.cjs): the stage's master arrives at the next step.
 			if main.fight != null:
 				main.fight.set_master_at(main.fight.time())
+		"swarm":
+			# For the swarm check (tests/godot/swarm-check.cjs): the Swarm event begins now (its warning first).
+			if main.fight != null and main.fight.ev == null:
+				StageEvents.begin(main.fight, "swarm")
+		"mend":
+			# For the swarm check: the hero's health back to full, so the crowd stays up for the measurement.
+			if main.fight != null:
+				for h: FightHero in main.fight.heroes:
+					h.hp = h.stats.get_stat("max")
 		"masters":
 			var mv: MasterView = main.world.masters
 			var clip: String = "-"
@@ -226,6 +255,11 @@ func _call(args: Array) -> void:
 					var kinds: PackedStringArray = PackedStringArray(["bandit", "scout", "guard", "archer", "rider", "warden"])
 					for i: int in clampi(int(cmd.substr(6)), 0, 400):
 						main.fight.spawn(kinds[i % kinds.size()], i % 10 == 9)
+			elif cmd.begins_with("dpress:"):
+				# The open dialog's button whose text begins so.
+				var db: Button = l.dialog_button(cmd.substr(7)) if l.dialog_open() else null
+				if db != null and not db.disabled:
+					db.pressed.emit()
 			elif cmd.begins_with("press:"):
 				var b: Button = l.find_button(cmd.substr(6))
 				# As a click: a disabled button does nothing.
@@ -241,7 +275,7 @@ static func checks_allowed() -> bool:
 
 ## Whether cmd is one of the look check's commands, which no player could do.
 static func _for_checks(cmd: String) -> bool:
-	if cmd == "master" or cmd == "volley":
+	if cmd == "master" or cmd == "volley" or cmd == "touch_save" or cmd == "swarm" or cmd == "mend":
 		return true
 	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
 		if cmd.begins_with(p):
