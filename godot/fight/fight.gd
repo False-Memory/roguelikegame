@@ -460,6 +460,10 @@ func next_choice(hero_i: int) -> Dictionary:
 			var card: Dictionary = v
 			h.hand.append(card)
 		_emit("offer", null, h)
+	elif str(c.get("kind", "")) == "chest" and Loot.chest_filler(self, h):
+		# The endless modes' last upgrades come from levels alone: a chest offers boons.
+		h.hand = h.armory.boon_hand(int(FightData.num(data.deal, "hand")))
+		_emit("offer", null, h)
 	else:
 		offer(hero_i)
 	return c
@@ -477,13 +481,17 @@ func pick(hero_i: int, i: int) -> bool:
 		return asc != null and asc.act(self, str(card["act"]))
 	if str(card["kind"]) == "gift":
 		_emit("picked", null, h, 0.0, str(card["id"]))
-		return asc != null and asc.pick_gift(self, h, card)
+		var gifted: bool = asc != null and asc.pick_gift(self, h, card)
+		Loot.refresh_goal(self, h)
+		return gifted
 	if str(card["kind"]) == "blessing":
 		var blessed: bool = StageEvents.bless(self, h, str(card["boon"]))
+		Loot.refresh_goal(self, h)
 		_emit("picked", null, h, 0.0, str(card["id"]))
 		return blessed
 	var ok: bool = h.armory.take(card)
 	_armory_events(h)
+	Loot.refresh_goal(self, h)
 	_emit("picked", null, h, 0.0, str(card["id"]))
 	return ok
 
@@ -491,7 +499,7 @@ func pick(hero_i: int, i: int) -> bool:
 ## A whole new hand, for one reroll.
 func reroll(hero_i: int) -> bool:
 	var h: FightHero = heroes[hero_i]
-	if h.hand.is_empty() or h.rerolls <= 0 or ["blessing", "ascent", "gift"].has(str(h.hand[0]["kind"])):
+	if h.hand.is_empty() or h.rerolls <= 0 or ["blessing", "ascent", "gift", "boon"].has(str(h.hand[0]["kind"])):
 		return false
 	h.rerolls -= 1
 	offer(hero_i)
@@ -702,8 +710,9 @@ func timed_hit(boss: bool) -> bool:
 
 
 ## timed false: the hit does not take hurt_time (a paced stage's master: timed_hit).
-func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore: bool = false, timed: bool = true) -> void:
-	if h.inv > 0.0 or not (n > 0.0) or not h.alive():
+func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore: bool = false, timed: bool = true,
+		fixed: float = 0.0) -> void:
+	if h.inv > 0.0 or not (n > 0.0 or fixed > 0.0) or not h.alive():
 		return
 	if h.ward:
 		h.ward = false
@@ -718,6 +727,9 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
 	if hurt_time != 1.0 and timed:
 		raw *= hurt_time
+	# fixed: damage no growth scales (a storm burst's share of max health), cut by the same armor.
+	if fixed > 0.0:
+		raw += fixed * (1.0 - armor / 100.0)
 	# Armor (armor_flat, from the chart's prestige layers) after damage reduction; 0 for every hero by default.
 	var flat: float = h.stats.get_stat("armor_flat")
 	if flat > 0.0 and not ignore:

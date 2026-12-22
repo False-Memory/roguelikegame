@@ -123,6 +123,40 @@ func banish(id: String) -> void:
 	banned[id] = true
 
 
+## How many upgrades this hero can still take (Loot.goal_for, the endless modes' last upgrades): the levels the arts
+## held and still offerable (not banished, not locked) are short of their last, plus picks[kind] for every open slot of
+## a kind that still has a new art to offer (data/fight/loot.json level_curve left_picks), plus 1 when a union can be
+## forged; 0 when no card but a boon can be dealt any more.
+func upgrades_left(picks: Dictionary) -> int:
+	var n: int = 0
+	var fresh: Dictionary = {}
+	for id: String in data.art_order:
+		if not offerable(id):
+			continue
+		var def: Dictionary = data.arts[id]
+		var lv: int = level(id)
+		if lv > 0:
+			n += maxi(0, _int(def, "max") - lv)
+		else:
+			fresh[str(def["kind"])] = true
+	for kind: String in ["weapon", "passive", "inscription"]:
+		if fresh.has(kind):
+			n += maxi(0, slot_cap(kind) - slots_used(kind)) * int(FightData.num(picks, kind))
+	for u: Dictionary in data.unions:
+		if forgeable(u) and unlocked(u) and not banned.has(str(u["id"])) and not _ward_barred(str(u["id"])):
+			n += 1
+			break
+	return n
+
+
+## A hand of boons only (the endless modes' chests once few upgrades are left): the first n boons.
+func boon_hand(n: int = 3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for b: int in mini(maxi(1, n), data.boons.size()):
+		out.append({"id": str(data.boons[b]["id"]), "kind": "boon", "level": 0})
+	return out
+
+
 ## A hand of n cards (artChoices): the unions ready first, then arts drawn by weight without repeats, then boons.
 ## A card is {id, kind, level}; kind is weapon, passive, inscription, union or boon.
 func choices(rng: RngStream, n: int = 3) -> Array[Dictionary]:
