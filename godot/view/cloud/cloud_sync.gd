@@ -138,6 +138,10 @@ func _session(id: String) -> void:
 	var was_number: float = number
 	session = id
 	number = -1.0 if was != id else number
+	# The developers' test copy: a switch from one account straight to another closes the gate again first, so the
+	# new account is checked too (a sign-out closes it in _signed_out).
+	if main.dev_only and id != "" and was != "" and was != id:
+		main.dev_lock()
 	if id != "":
 		welcome_pending = false
 		tab.remove_item(GUEST_KEY)
@@ -180,13 +184,13 @@ func _signed_out(was_number: float) -> void:
 			kept = true
 	number = -1.0
 	dirty = false
+	if main.dev_only:
+		main.dev_lock()
 	if why != "":
 		_status("Signed out. The progress in this browser could not be cleared (%s): it stays here for guest play." % why)
 		return
-	_status(MSG_SIGNED_OUT if not kept else "Signed out. This browser still holds progress the cloud has not received: it stays here for guest play.")
-	if main.dev_only:
-		main.dev_lock()
-		_status(MSG_DEV_SIGN_IN)
+	_status(MSG_DEV_SIGN_IN if main.dev_only else MSG_SIGNED_OUT if not kept
+			else "Signed out. This browser still holds progress the cloud has not received: it stays here for guest play.")
 
 
 # ---------------------------------------------------------------- requests
@@ -849,6 +853,9 @@ func _consume_just_loaded() -> void:
 
 func _mark_guest() -> void:
 	welcome_pending = false
+	# Behind the developers' gate nothing is written, not even in the tab's own storage.
+	if main.dev_locked:
+		return
 	tab.set_item(GUEST_KEY, "1")
 
 
@@ -863,6 +870,9 @@ func _enable_only() -> void:
 
 func _disable_only() -> void:
 	cloud_only = false
+	# Behind the developers' gate nothing is written or removed (the choice is a developer's, kept for them).
+	if main.dev_locked:
+		return
 	local.remove_item(ONLY_KEY)
 
 

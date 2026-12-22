@@ -48,13 +48,14 @@ var last_error: String = ""
 
 
 ## The store for this build: the browser's storage on the web, the user folder on the desktop.
-static func for_build() -> GameSettings:
+## carry false (the developers' gate): the browser game's settings are read in place, not copied over yet.
+static func for_build(carry: bool = true) -> GameSettings:
 	var s: GameSettings = GameSettings.new()
 	if OS.has_feature("web"):
 		s.web = WebStorage.browser()
 	else:
 		s.folder = "user://"
-	s.load_all()
+	s.load_all(carry)
 	return s
 
 
@@ -98,11 +99,12 @@ func remove(key: String) -> void:
 		DirAccess.remove_absolute(_path(key))
 
 
-func load_all() -> void:
-	_carry(OLD_AUDIO_KEY, AUDIO_KEY)
-	_carry(OLD_PREFS_KEY, PREFS_KEY)
-	read_audio(read(AUDIO_KEY))
-	read_prefs(read(PREFS_KEY))
+func load_all(carry: bool = true) -> void:
+	if carry:
+		_carry(OLD_AUDIO_KEY, AUDIO_KEY)
+		_carry(OLD_PREFS_KEY, PREFS_KEY)
+	read_audio(read(AUDIO_KEY) if read(AUDIO_KEY) != "" or carry else read(OLD_AUDIO_KEY))
+	read_prefs(read(PREFS_KEY) if read(PREFS_KEY) != "" or carry else read(OLD_PREFS_KEY))
 	read_gfx(read(GFX_KEY))
 
 

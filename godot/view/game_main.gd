@@ -125,7 +125,7 @@ func setup() -> void:
 	# Settings are kept where the account is (a file in the user folder, or the browser's storage); with no store
 	# (tests, --smoke, --account) in memory only.
 	if settings == null:
-		settings = GameSettings.for_build() if store != null else GameSettings.new()
+		settings = GameSettings.for_build(not dev_locked) if store != null else GameSettings.new()
 	sound = SoundMixer.new()
 	sound.settings = settings
 	add_child(sound)
@@ -219,6 +219,8 @@ func dev_unlock() -> void:
 	if not dev_locked:
 		return
 	dev_locked = false
+	if settings != null:
+		settings.load_all()
 	store = WebSaveStore.new()
 	account = store.load_account(account_ctx())
 	_watch_store()

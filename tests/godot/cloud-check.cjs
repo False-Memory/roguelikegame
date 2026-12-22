@@ -825,6 +825,12 @@ async function main() {
       const st = await waitState(p, / number=3 /)
       check(/ number=3 /.test(st), 'the developer is not player 3: ' + st)
       check(/^Existing local save detected$/.test(await waitDialog(p, /^Existing local save detected$/)), 'the usual question about the local save did not follow')
+      // A switch from the developer straight to another account (no sign-out between) closes the gate again.
+      await p.page.evaluate(() => { localStorage.setItem('fakeclerk.next', 'user_out'); window.Clerk.openSignIn() })
+      t = await gate(/locked=true .*open to the developers' accounts only/)
+      check(/locked=true shown=true lobby=false .*open to the developers' accounts only/.test(t), 'a switch to player 600 was not refused: ' + t)
+      await sleep(1000)
+      check(!s.log.some(l => /PUT .*user_out/.test(l)), 'something was sent for player 600 after the switch: ' + s.log.join(', '))
     }
     await closeAll(p, label)
     label = ''
