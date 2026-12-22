@@ -922,8 +922,9 @@ static func notices() -> Dictionary:
 ## file lacks, or whose %s count is wrong, falls back to NOTICE_FALLBACK's plain one.
 static func notice_texts(file: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
-	for id: String in ["chart_change", "gear_change"]:
-		var texts: Dictionary = (NOTICE_FALLBACK if id == "chart_change" else GEAR_FALLBACK).duplicate()
+	var fallback: Dictionary = {"chart_change": NOTICE_FALLBACK, "gear_change": GEAR_FALLBACK, "hero_change": HERO_FALLBACK}
+	for id: String in fallback:
+		var texts: Dictionary = (fallback[id] as Dictionary).duplicate()
 		var got: Variant = file.get(id, null)
 		if got is Dictionary:
 			for k: Variant in texts:
@@ -950,6 +951,10 @@ const GEAR_FALLBACK: Dictionary = {"eyebrow": "The Armory", "title": "Gear has n
 	"refund": "Paid back: %s Spirit Stones and %s Jade.", "none": "Nothing needed paying back.",
 	"rules": "Upgrades raise the main stat only; items now come from merit at the end of a run.",
 	"open": "Open the Armory", "close": "Close"}
+const HERO_FALLBACK: Dictionary = {"eyebrow": "The heroes", "title": "Heroes grow in a new way",
+	"intro": "Hero levels are now bought with Jade and Bone-Tempering Pills.", "reset": "Every hero is back at level 1 and one star.",
+	"refund": "Paid back: %s Jade, %s pills and %s star shards.", "none": "Nothing needed paying back.",
+	"start": "Each hero now picks a starting weapon before a stage.", "open": "Open the heroes", "close": "Close"}
 
 
 ## The notice's title and text for account acc as it was before the notice (refund, chartRefund, rankNotice,
