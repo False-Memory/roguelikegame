@@ -101,11 +101,15 @@ func _call(args: Array) -> void:
 						c.session if c.session != "" else "-", JsNum.num_text(c.number), JsNum.num_text(c.revision), c.syncing,
 						c.cloud_only, CloudRules.title(c.number), c.message])
 		"dialog_text":
-			print("WEBDIALOG " + l.dialog_body.text.replace("\n", " | "))
+			var names: PackedStringArray = PackedStringArray()
+			for b: Button in l.dialog_buttons:
+				names.append(b.text + (" [primary]" if b.theme_type_variation == &"PrimaryButton" else ""))
+			print("WEBDIALOG " + l.dialog_body.text.replace("\n", " | ") + " || buttons=" + " / ".join(names))
 		"touch_save":
 			# For the cloud check: the account written as it is (only its save stamp changes), as any account
-			# action writes it.
-			main.cloud_write()
+			# action writes it (a refused write is told as one is).
+			if not main.cloud_write():
+				main.save_failed()
 		"bench":
 			_bench()
 		"help":

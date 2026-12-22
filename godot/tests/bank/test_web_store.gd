@@ -76,8 +76,20 @@ func test_b_cloud_only_and_holds() -> void:
 	eq(str(mem.items[JS]), text, "the browser game's key is left as it was")
 	ok(mem.items.has(K) and s.last_text == str(mem.items[K]), "the working copy is the text last written")
 	ok(not s.other_tab_wrote(), "no other tab wrote")
-	mem.items[K] = str(mem.items[K]) + " "
+	eq(WebSaveStore.CLOUD_ONLY_KEY, "mistbound.godot.cloud.only.v1", "this build's own cloud-only key, not the browser game's")
+	var theirs: String = str(mem.items[K]) + " "
+	mem.items[K] = theirs
 	ok(s.other_tab_wrote(), "another tab's write is seen")
+	# Writing now would lose the other tab's progress (C8): nothing is written over it, this tab's progress is set
+	# aside, and the store is held with a notice.
+	acc["jade"] = 77.0
+	ok(not s.write(acc, ctx), "a write over another tab's save is refused")
+	eq(str(mem.items[K]), theirs, "the other tab's save stays")
+	eq(s.held, "other-tab", "the store is held")
+	ok(s.tab_copy.begins_with(K + ".other-tab-") and JsJson.parse(str(mem.items[s.tab_copy])).ok
+			and AccountNum.f((JsJson.parse(str(mem.items[s.tab_copy])).value as Dictionary)["jade"]) == 77.0, "this tab's progress is set aside")
+	ok(s.notice().begins_with("Another tab changed the save"), "the menu is told")
+	ok(not s.write(acc, ctx), "and nothing is written later")
 	# A newer save in the preview key: played, never written.
 	var newer: String = text.replace("\"v\":%s," % JsNum.num_text(AccountContent.shared().meta_v), "\"v\":999,")
 	ok(newer != text, "a newer save made")

@@ -5,9 +5,13 @@ extends SaveStore
 ##   - The browser game's account key, mistbound.survival.v1, is only ever READ, never written. On a start with no
 ##     save of this build yet, the browser game's save is read (and cleaned by SaveClean) and played; from the first
 ##     write on, this build keeps its own progress under KEY (mistbound.godot.preview.v1), a key of its own.
-##   - If mistbound.cloud.only.v1 is "1" (the player chose to keep the progress in the cloud), this build still
-##     keeps its working copy under KEY: the cloud sync (CloudSync) loads and sends it. Keeping no copy in the
-##     browser is what lost progress in the browser game (review finding C1), so it is not copied.
+##   - If mistbound.godot.cloud.only.v1 is "1" (the player chose to keep the progress in the cloud, in this build),
+##     this build still keeps its working copy under KEY: the cloud sync (CloudSync) loads and sends it. Keeping no
+##     copy in the browser is what lost progress in the browser game (review finding C1), so it is not copied. The
+##     browser game's own choice (mistbound.cloud.only.v1) is that game's: this build never reads or writes it.
+##   - Two tabs share KEY. A write first checks that KEY still holds what this tab last read or wrote; when another
+##     tab wrote it since, nothing is written over it: this tab's progress is set aside under
+##     KEY.other-tab-<time>, and the store is held for the session (the player reloads to go on with the newer save).
 ##   - Like the desktop store: a save read as "newer" is played and never written; an unreadable save of this
 ##     build is set aside under KEY.unreadable (never overwritten with other text, else nothing is written); an
 ##     older-version save of this build is kept once under KEY.v<n> before it is written; a load keeps the save it
@@ -17,11 +21,14 @@ extends SaveStore
 
 const KEY: String = "mistbound.godot.preview.v1"
 const BROWSER_KEY: String = "mistbound.survival.v1"
-const CLOUD_ONLY_KEY: String = "mistbound.cloud.only.v1"
+## The cloud-only choice of this build (CloudSync.ONLY_KEY), read only for a note here.
+const CLOUD_ONLY_KEY: String = "mistbound.godot.cloud.only.v1"
 
 var storage: WebStorage
 ## Which key the save was read from: KEY, BROWSER_KEY, or "" (none: a fresh account).
 var source: String = ""
+## Where this tab's progress was set aside when another tab had written the save ("" when it was not).
+var tab_copy: String = ""
 
 
 func _init(store_in: WebStorage = null, read_only: bool = false) -> void:
@@ -101,7 +108,25 @@ func load_account(ctx: AccountCtx) -> Dictionary:
 	return acc
 
 
+## SaveStore.write, after the check against another tab's write (C8): when KEY no longer holds what this tab last
+## read or wrote, this tab's account is set aside under KEY.other-tab-<time> (unstamped, as it is), the store is held
+## and nothing else is written. Returns whether the save was written.
+func write(acc: Dictionary, ctx: AccountCtx, times: int = 1) -> bool:
+	if writable and times > 0 and other_tab_wrote():
+		var keep: String = "%s.other-tab-%s" % [KEY, JsNum.num_text(ctx.now_ms)]
+		var text: String = JsJson.write(acc)
+		tab_copy = keep if text != "" and _set_aside_text(text, keep) else ""
+		_hold("other-tab")
+		notes.append("another tab changed the save in this browser: nothing was written over it"
+				+ (" (this tab's progress was kept as %s)" % keep if tab_copy != "" else ""))
+		return false
+	return super(acc, ctx, times)
+
+
 func notice() -> String:
+	if held == "other-tab":
+		return "Another tab changed the save in this browser, so this tab stopped saving over it: progress in this session is not saved. Reload the page to go on with the newer save" \
+				+ (" (this tab's progress is kept beside it as %s)." % tab_copy if tab_copy != "" else ".")
 	if held == "unreadable":
 		return "The save could not be read and could not be set aside (%s already holds another one): progress in this session is not saved." % aside_path
 	return super()
@@ -118,7 +143,10 @@ func replace_with(text: String, ctx: AccountCtx) -> bool:
 			notes.append("the save could not be kept as %s: nothing was loaded" % keep)
 			return false
 		backup_path = keep
-	return _write_text(text)
+	if not _write_text(text):
+		return false
+	last_text = text
+	return true
 
 
 ## Only this build's own key is kept: a browser-game save read in its place is never copied (nor touched).

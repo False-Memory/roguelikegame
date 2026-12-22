@@ -184,7 +184,7 @@ func account_action(f: Callable) -> AccountActions.Result:
 		return r
 	account = r.account
 	if store != null and r.writes > 0 and not store.write(account, ctx, r.writes):
-		_save_failed()
+		save_failed()
 	return r
 
 
@@ -245,14 +245,15 @@ func cloud_write() -> bool:
 
 
 ## For the cloud sync's sign-out in cloud-only mode, once the cloud holds this browser's progress: a fresh account
-## (as the browser game's sign-out gives), written over this build's own save.
-func cloud_fresh() -> void:
-	account = SaveClean.new().fresh()
-	AccountArsenal.keep(account, false)
-	if store != null:
-		store.write(account, account_ctx())
+## (as the browser game's sign-out gives) is loaded over this build's own save as any load is (load_save: the Undo
+## record is kept, and the save it replaces is kept beside it). Returns "" when done, else why not (nothing changed).
+func cloud_fresh() -> String:
+	var fresh: Dictionary = SaveClean.new().fresh()
+	var err: String = load_save(fresh, JsJson.write(fresh))
 	if menu != null:
 		menu.set_account(account)
+		menu.set_notice(store.notice() if store != null else "")
+	return err
 
 
 func _undo_put_back(was: String) -> void:
@@ -1096,17 +1097,23 @@ func _bank() -> void:
 	account = r.account
 	banked = r.value
 	if store != null and not store.write(account, ctx, r.writes):
-		_save_failed()
+		save_failed()
 
 
 ## A write the store refused or that failed (a full browser storage, a full disk): the player is told, unless the
 ## store is held on purpose and already says so on the menu.
-func _save_failed() -> void:
+func save_failed() -> void:
 	var last: String = store.notes[store.notes.size() - 1] if not store.notes.is_empty() else ""
 	print("SAVE " + last)
 	if store.writable:
 		menu.flash("Progress could not be saved: " + last)
 		menu.set_notice("The last change could not be saved (%s). It is kept while the game stays open and is saved again with the next change." % last)
+	elif store.held == "other-tab":
+		# Held by this write (another tab wrote the save): the player is told now, and the cloud sync stops.
+		menu.flash("Progress could not be saved: " + last)
+		menu.set_notice(store.notice())
+		if cloud != null:
+			cloud.store_held()
 
 
 func _kept_arts() -> PackedStringArray:
