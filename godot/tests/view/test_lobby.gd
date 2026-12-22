@@ -729,6 +729,16 @@ func test_hero_notice_and_page() -> void:
 		if (n as Button).text.contains("Opens at"):
 			picks += 1
 	eq(picks, 2, "hero 0 at its starting stars has the second and third weapons locked")
+	var words: PackedStringArray = PackedStringArray()
+	for n: Node in l.find_children("*", "", true, false):
+		if n is Label:
+			words.append((n as Label).text)
+		elif n is RichTextLabel:
+			words.append((n as RichTextLabel).get_parsed_text())
+	var page: String = "\n".join(words)
+	ok(page.contains("can be the starting weapon") and page.contains("one rank higher"), "the star track tells the starting weapon's stars")
+	ok(not page.contains("hero level 3") and not page.contains("one level higher") and not page.contains("Unknown union"),
+			"and nothing of the old weapon unlocks, signature levels or hero unions")
 	m.show_menu()
 	ok(not l.dialog_open(), "the notice shows once")
 	_done(m, dir)

@@ -264,16 +264,21 @@ function portLevels(ctx, run) {
     const w=row.find(x=>x.id===id)
     if(!w||h.stars<w.stars||h.start===id)return false
     h.start=id;save();return true}
+   // The whole shards hero record h gets for n dropped ones (AccountActions.shard_give): the old shards a fifth
+   // leaves over are kept in h.shardPart and count towards the next, so nothing is lost to rounding.
+   var __shardGive=function(h,n){const d=__lv.shard_div,t=metaInt(h.shardPart,0,0,d-1)+n,g=Math.floor(t/d)
+    h.shardPart=t-g*d;return g}
    var __cb6=claimBounty;claimBounty=function(b){const hero=__cb6(b)
-    if(hero!=null){const n=bountyReward.shards;account.heroes[hero].shards+=Math.floor(n/__lv.shard_div)-n;account.pills+=n}
+    if(hero!=null){const n=bountyReward.shards,h=account.heroes[hero];h.shards+=__shardGive(h,n)-n;account.pills+=n}
     return hero}
    var __cbo6=claimBonus;claimBonus=function(){const r=__cbo6()
-    if(r){account.heroes[r.hero].shards+=Math.floor(5/__lv.shard_div)-5;account.pills+=5}
+    if(r){const h=account.heroes[r.hero];h.shards+=__shardGive(h,5)-5;account.pills+=5}
     return r}
    // game.js runBank, for the bank suite (call after runBank is loaded): the loot's shards cut, the pills paid.
    var __portRunBank=function(){const __rb=runBank;runBank=function(won,r){
     const l=run.loot;let n=0
-    for(let i=0;i<l.shards.length;i++){n+=l.shards[i];l.shards[i]=Math.floor(l.shards[i]/__lv.shard_div)}
+    for(let i=0;i<l.shards.length;i++){const g=l.shards[i],h=account.heroes[i];n+=g
+     l.shards[i]=g>0&&h&&typeof h==='object'&&!Array.isArray(h)?__shardGive(h,g):Math.floor(g/__lv.shard_div)}
     __rb(won,r)
     const got=Math.floor(n*(p.heroXpMul||1)*runTune.heroXp)
     account.pills+=got;r.pills=got}}`)
@@ -698,7 +703,7 @@ const PORT_CHART = { perks: ['restHeal', 'fallKeep', 'ascLife'],
 // changes). armorPen (armor penetration, the owner, 21 December 2026) is a gear roll itself, but only on the slots it
 // lists (the charm, the one attack-stat slot) and at most cap percent an item (__portGear below).
 const PORT_STATS = {
-  sigStart: { name: 'Signature art level at the start', plural: 'Signature art levels at the start' },
+  sigStart: { name: 'Starting weapon rank', plural: 'Starting weapon ranks' },
   bell: { name: 'Jade Bell at the start' }, wardStart: { name: 'Qi ward at the start' },
   runJade: { name: 'Jade from every run', pct: true }, runFame: { name: 'Renown from every run', pct: true },
   runHeroXp: { name: 'Bone-Tempering Pills from every run', pct: true }, runLoot: { name: 'Loot chance', pct: true },

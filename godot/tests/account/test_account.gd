@@ -301,3 +301,21 @@ func test_h_what_each_rank_opens() -> void:
 	var b: Array = Vows.bonus(Vows.full_total(), true)
 	for x: Variant in b:
 		ok(is_finite(AccountNum.f(x)) and AccountNum.f(x) >= 1.0 and AccountNum.f(x) < 5.0, "the reward factors at 78 points are finite and below 5")
+
+
+## Shards drop at a fifth, and what a fifth leaves over is kept on the hero (shardPart) for the next drop: five drops of
+## one shard give one whole shard, and a bad saved remainder counts as none.
+func test_i_shard_cut_keeps_the_remainder() -> void:
+	var h: Dictionary = {"shards": 0.0}
+	var got: float = 0.0
+	for k: int in 5:
+		got += AccountActions.shard_give(h, 1.0)
+	eq(got, 1.0, "five single shards give one")
+	eq(AccountNum.f(h["shardPart"]), 0.0, "and leave nothing over")
+	eq(AccountActions.shard_give(h, 13.0), 2.0, "thirteen give two")
+	eq(AccountNum.f(h["shardPart"]), 3.0, "and keep three")
+	eq(AccountActions.shard_give(h, 2.0), 1.0, "two more make the next one")
+	var bad: Dictionary = {"shardPart": 99.0}
+	eq(AccountActions.shard_give(bad, 1.0), 1.0, "a remainder above four counts as four")
+	var text: Dictionary = {"shardPart": "x"}
+	eq(AccountActions.shard_give(text, 4.0), 0.0, "and one that is not a number as none")

@@ -676,8 +676,8 @@
    "name": "Qi ward"
   },
   "sigStart": {
-   "name": "Signature art level at the start",
-   "plural": "Signature art levels at the start"
+   "name": "Starting weapon rank",
+   "plural": "Starting weapon ranks"
   },
   "bell": {
    "name": "Jade Bell at the start"

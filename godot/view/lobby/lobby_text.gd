@@ -4,10 +4,11 @@ extends RefCounted
 ## hallTrial's line, meta.js fmtStat, data.js bountyTypes' texts and starPerks). Reads the account and the content,
 ## changes nothing. Display only: numbers are shown with Godot's own formatting (the save never sees them).
 
-## data.js starPerks for ★2, ★4 and ★5 (★3 is the hero's own signature technique).
+## data.js starPerks for ★2, ★4 and ★5 (★3 is the hero's own signature technique), without what the stars do for the
+## starting weapon: the hero page adds that from account.json rules.start (its ranks and the weapons each star opens).
 const STAR_PERKS: Dictionary = {
-	2: ["Battle-tested", "The signature weapon starts every run one level higher · unlocks the third exclusive weapon"],
-	4: ["Second Wind", "Revive once per run with 50% health · unlocks the second union"],
+	2: ["Battle-tested", ""],
+	4: ["Second Wind", "Revive once per run with 50% health"],
 	5: ["Awakened", "The signature weapon awakens one level early · its awakened form deals 25% more damage"],
 }
 

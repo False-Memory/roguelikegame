@@ -312,7 +312,7 @@ static func _stars(l: Lobby, col: VBoxContainer, i: int) -> void:
 	var sig: Array = (_c().heroes[i] as Dictionary).get("signature", ["", ""])
 	for s: int in range(1, 6):
 		var name: String = "Wanderer"
-		var desc: String = "Level cap 10 · the signature weapon and trait · a second weapon at level 3, a passive at level 6, a union at level 10"
+		var desc: String = "Level cap 10 · the trait · the signature weapon to start with"
 		if s == 3:
 			name = str(sig[0])
 			desc = str(sig[1])
@@ -320,6 +320,9 @@ static func _stars(l: Lobby, col: VBoxContainer, i: int) -> void:
 			var p: Array = LobbyText.STAR_PERKS[s]
 			name = str(p[0])
 			desc = str(p[1])
+		var parts: PackedStringArray = PackedStringArray([desc] if desc != "" else [])
+		parts.append_array(_star_start_text(i, s))
+		desc = " · ".join(parts)
 		var line: String = "★%d  %s · %s" % [s, name, desc]
 		if s > 1 and st < float(s):
 			var cost: Dictionary = AccountProgress.star_cost(float(s - 1))
@@ -328,20 +331,50 @@ static func _stars(l: Lobby, col: VBoxContainer, i: int) -> void:
 		l.para(col, line, 14, color)
 
 
+## What star s does for hero i's starting weapon (account.json rules.start): a weapon it opens to start with, and one
+## rank more at the stars of rank_at.
+static func _star_start_text(i: int, s: int) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for w: Variant in AccountActions.start_row(i):
+		var d: Dictionary = w
+		if s > 1 and int(AccountNum.f(d["stars"])) == s:
+			out.append("%s can be the starting weapon" % LobbyText.art_name(str(d["id"])))
+	var st: Dictionary = _c().start
+	for at: Variant in st["rank_at"]:
+		if int(AccountNum.f(at)) == s:
+			out.append("the starting weapon starts every run one rank higher")
+	return out
+
+
 ## hall.js hallHeroArts: hero i's arts and unions in unlock order; a union stays unnamed until it was forged once.
 static func _arts(l: Lobby, col: VBoxContainer, i: int) -> void:
 	var acc: Dictionary = l.account
 	var rec: Dictionary = LobbyText._hero_rec(acc, i)
 	var seen: Dictionary = AccountNum.meta_obj(acc.get("seen", null))
-	l.para(col, "%s’s own arts: new ones unlock with hero levels and stars." % TestAccount.hero_name(i), 13, Lobby.DIM)
+	l.para(col, "%s’s own arts: one weapon to start each run with (more open with stars, chosen above) and a passive that opens with hero levels. Other heroes’ weapons are never dealt." % TestAccount.hero_name(i), 13, Lobby.DIM)
+	# The hero's weapons are only ever the starting weapon (account.json rules.start), and the hero unions are no
+	# longer forged with the wider arsenal on (Armory.union_list): the rows say so.
+	var starts: Dictionary = {}
+	for w: Variant in AccountActions.start_row(i):
+		starts[str((w as Dictionary)["id"])] = AccountNum.f((w as Dictionary)["stars"])
+	var wide: bool = AccountNum.f(FightData.shared().rules.get("wide_arsenal", 0.0)) != 0.0
+	var chosen: String = AccountActions.start_weapon(acc, i)
 	for rv: Variant in AccountArsenal.rows(i):
 		var r: Dictionary = rv
 		var id: String = str(r["id"])
+		if wide and r.get("union", false) == true:
+			continue
 		var d: Dictionary = LobbyText.art(id)
 		var open: bool = AccountArsenal.unlocked(acc, r, l.stored())
 		var u: Dictionary = r["unlock"] if r.get("unlock", null) is Dictionary else {}
 		var kick: String = LobbyText.slot_name(r)
-		if not open:
+		if starts.has(id):
+			var need: float = AccountNum.f(starts[id])
+			open = AccountNum.f(rec.get("stars", 1.0)) >= need
+			kick += " · starting weapon" + (" (chosen)" if id == chosen else "")
+			if not open:
+				kick += " · opens at ★%s  (★%s / ★%s)" % [LobbyText.num(need), LobbyText.num(AccountNum.f(rec.get("stars", 1.0))), LobbyText.num(need)]
+		elif not open:
 			kick += " · unlocks at " + ("★%s" % LobbyText.num(AccountNum.f(u["stars"])) if AccountNum.truthy(u.get("stars", null))
 					else "hero level " + LobbyText.num(AccountNum.f(u.get("level", 1.0))))
 			kick += "  (%s)" % ("★%s / ★%s" % [LobbyText.num(AccountNum.f(rec.get("stars", 1.0))), LobbyText.num(AccountNum.f(u["stars"]))]

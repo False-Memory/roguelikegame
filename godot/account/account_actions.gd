@@ -154,9 +154,20 @@ static func start_pick(acc_in: Dictionary, _ctx: AccountCtx, i: int, id: String)
 	return _done(acc)
 
 
-## A dropped shard count after the cut (rules.levels shard_div: a fifth, rounded down).
+## A dropped shard count after the cut (rules.levels shard_div: a fifth, rounded down), for a hero with no record.
 static func shard_cut(n: float) -> float:
 	return JsNum.math_floor(n / AccountContent.num(_c().levels, "shard_div"))
+
+
+## The whole shards hero record h gets for n dropped ones after the cut to a fifth: the old shards left over are kept
+## in h.shardPart (0 to shard_div - 1) and count towards the next, so nothing is lost to rounding (account_ref.cjs
+## __shardGive is its twin).
+static func shard_give(h: Dictionary, n: float) -> float:
+	var d: float = AccountContent.num(_c().levels, "shard_div")
+	var t: float = AccountNum.meta_int(h.get("shardPart", null), 0.0, 0.0, d - 1.0) + n
+	var g: float = JsNum.math_floor(t / d)
+	h["shardPart"] = t - g * d
+	return g
 
 
 ## The one-time notice of the heroes' reset (save step 5->6) is marked told. value: heroRefund {jade, pills, shards}.
@@ -421,7 +432,7 @@ static func claim_bounty(acc_in: Dictionary, ctx: AccountCtx, k: int) -> Result:
 	acc["stones"] = AccountNum.f(acc["stones"]) + AccountContent.num(pay, "stones")
 	var h: Dictionary = _hero(acc, hero)
 	# The shards cut to a fifth, and the pills paid where the shards were (account_ref.cjs portLevels).
-	h["shards"] = AccountNum.f(h["shards"]) + shard_cut(AccountContent.num(pay, "shards"))
+	h["shards"] = AccountNum.f(h["shards"]) + shard_give(h, AccountContent.num(pay, "shards"))
 	acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + AccountContent.num(pay, "shards")
 	return _done(acc, hero)
 
@@ -443,7 +454,7 @@ static func claim_bonus(acc_in: Dictionary, ctx: AccountCtx) -> Result:
 	var hero: int = AccountRolls.random_shard_hero(acc, ctx.rng)
 	var kept: bool = AccountRolls.store_item(acc, it)
 	var h: Dictionary = _hero(acc, hero)
-	h["shards"] = AccountNum.f(h["shards"]) + shard_cut(_a("bonus_shards"))
+	h["shards"] = AccountNum.f(h["shards"]) + shard_give(h, _a("bonus_shards"))
 	acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + _a("bonus_shards")
 	return _done(acc, {"item": it.duplicate(true), "hero": hero, "stored": kept})
 
