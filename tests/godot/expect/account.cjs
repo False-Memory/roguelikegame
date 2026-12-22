@@ -300,14 +300,14 @@ exports.expect = () => {
     chart_minor: kind('minor'), chart_major: kind('major'), chart_keystones: kind('keystone'),
     old_chart_points: String(old.length), old_chart_cost: String(old.reduce((s, n) => s + n.cost, 0)) })
   if (out.old_chart_cost !== '99390' || out.old_chart_points !== '79') throw new Error('account: chart_v1.json was changed; it is frozen')
-  // The heroes' reset pays back 30% of the new cost of each hero's levels and the stars' Jade in full; of the stars'
+  // The heroes' reset pays back 30% of the new cost of each hero's levels and 30% of the stars' Jade; of the stars'
   // shards a fifth comes back as shards and the rest as pills (hand sums: level 50 is 74,725 Jade and 735 pills).
   game.ctx.__text = JSON.stringify(ODD['hero-v5-max'])
   const hr = JSON.parse(game.run('JSON.stringify(account=metaRestore(JSON.parse(__text)))'))
   const lv = (n, f) => { let s = 0; for (let L = 1; L < n; L++) s += f(L); return s }
   const lj = n => lv(n, L => 57 * L + 100), lp = n => lv(n, L => 7 + Math.floor(L / 3))
   if (lj(50) !== 74725 || lp(50) !== 735) throw new Error('account: the level costs to 50 are ' + lj(50) + ' Jade and ' + lp(50) + ' pills')
-  const wantJade = Math.floor(lj(50) * 0.3) + 5700 + Math.floor(lj(27) * 0.3) + 200 + Math.floor(lj(10) * 0.3)
+  const wantJade = Math.floor(lj(50) * 0.3) + 1710 + Math.floor(lj(27) * 0.3) + 60 + Math.floor(lj(10) * 0.3)
   const wantPills = Math.floor(lp(50) * 0.3) + 120 + Math.floor(lp(27) * 0.3) + 24 + Math.floor(lp(10) * 0.3)
   if (hr.heroRefund.jade !== wantJade || hr.heroRefund.pills !== wantPills || hr.heroRefund.shards !== 30 + 6
       || hr.jade !== 100 + wantJade || hr.pills !== 4 + wantPills || hr.heroes[0].level !== 1 || hr.heroes[0].stars !== 1

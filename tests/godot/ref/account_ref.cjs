@@ -150,11 +150,11 @@ const PORT_STEPS = `({
   if(jade>0){o.jade=metaInt(o.jade)+jade;o.refund=metaInt(o.refund)+jade;o.chartRefund=metaInt(o.chartRefund)+jade}
  },
  // 5->6: hero levels are bought with Jade and Bone-Tempering Pills, and stars reset (the owner, 22 December 2026).
- // Every hero goes back to level 1 and one star, keeping recruited and any other field. Paid back: 30% of what the
- // new prices ask for the levels it had (Jade 57 L + 100 and pills 7 + floor(L / 3) for level L to L + 1, each
- // share rounded down), the Jade its stars cost in full, and of the shards its stars cost a fifth (rounded down) as
- // shards and the rest as pills. The numbers are frozen here (SaveClean._step 5 is its twin). heroRefund {jade,
- // pills, shards} and heroNotice 1 tell the lobby, once, when anything was paid back.
+ // Every hero goes back to level 1 and one star, keeping recruited and any other field. Paid back: 30% of what the new
+ // prices ask for the levels it had (Jade 57 L + 100 and pills 7 + floor(L / 3) for level L to L + 1, each share
+ // rounded down), 30% of the Jade its stars cost (rounded down), and of the shards its stars cost a fifth (rounded
+ // down) as shards and the rest as pills. The numbers are frozen here (SaveClean._step 5 is its twin). heroRefund
+ // {jade, pills, shards} and heroNotice 1 tell the lobby, once, when anything was paid back.
  5:o=>{
   if(!Array.isArray(o.heroes))return
   const SH=[10,20,40,80],JD=[50,150,1500,4000]
@@ -162,11 +162,11 @@ const PORT_STEPS = `({
   o.heroes=o.heroes.map(raw=>{
    if(!raw||typeof raw!=='object'||Array.isArray(raw))return raw
    const stars=metaInt(raw.stars,1,1,5),level=metaInt(raw.level,1,1,stars*10)
-   let lj=0,lp=0,ss=0
+   let lj=0,lp=0,ss=0,sj=0
    for(let L=1;L<level;L++){lj+=57*L+100;lp+=7+Math.floor(L/3)}
-   for(let k=1;k<stars;k++){ss+=SH[k-1];jade+=JD[k-1]}
+   for(let k=1;k<stars;k++){ss+=SH[k-1];sj+=JD[k-1]}
    const back=Math.floor(ss/5)
-   jade+=Math.floor(lj*0.3);pills+=Math.floor(lp*0.3)+ss-back;shards+=back
+   jade+=Math.floor(lj*0.3)+Math.floor(sj*0.3);pills+=Math.floor(lp*0.3)+ss-back;shards+=back
    if(level>1||stars>1)any=true
    return Object.assign({},raw,{level:1,xp:0,stars:1,shards:metaInt(raw.shards)+back})
   })

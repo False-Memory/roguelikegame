@@ -152,7 +152,7 @@ func banish(id: String) -> void:
 func upgrades_left(picks: Dictionary) -> int:
 	var n: int = 0
 	var fresh: Dictionary = {}
-	for id: String in data.art_order:
+	for id: String in (data.art_order + data.wide_order if wide else data.art_order):
 		if not offerable(id):
 			continue
 		var def: Dictionary = data.arts[id]
@@ -164,7 +164,7 @@ func upgrades_left(picks: Dictionary) -> int:
 	for kind: String in ["weapon", "passive", "inscription"]:
 		if fresh.has(kind):
 			n += maxi(0, slot_cap(kind) - slots_used(kind)) * int(FightData.num(picks, kind))
-	for u: Dictionary in data.unions:
+	for u: Dictionary in union_list():
 		if forgeable(u) and unlocked(u) and not banned.has(str(u["id"])) and not _ward_barred(str(u["id"])):
 			n += 1
 			break
@@ -254,12 +254,13 @@ func offerable(id: String) -> bool:
 
 
 ## artUnlocked: an art for this hero with an unlock rule needs the hero's level and stars (or to be kept unlocked);
-## a union also needs the passives that awaken its parts unlocked.
+## a union also needs the passives that awaken its parts unlocked. The starting weapon the player chose is open
+## whatever its old rule says (the account checked the stars it needs), so it can still level up and awaken.
 func unlocked(def: Dictionary) -> bool:
 	if not def.has("unlock") or all_unlocked or not def.has("hero"):
 		return true
 	var id: String = def["id"]
-	if keep.has(id):
+	if keep.has(id) or (id != "" and id == start_id):
 		return true
 	var u: Dictionary = def["unlock"]
 	var need_level: float = u.get("level", 1.0)

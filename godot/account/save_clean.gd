@@ -324,11 +324,11 @@ static func rank_of(fame: float) -> float:
 	return k
 
 
-## Save step 5->6 (the owner, 22 December 2026): every hero back to level 1 and one star, keeping recruited and
-## every other field. Paid back: 30% of what the new prices ask for the levels it had (Jade 57 L + 100 and pills
-## 7 + floor(L / 3) for level L to L + 1, each share rounded down), the Jade its stars cost in full, and of the shards
-## its stars cost a fifth (rounded down) as shards and the rest as pills. The numbers are frozen here, not read from
-## the rules. heroRefund {jade, pills, shards} and heroNotice 1 tell the lobby once, when anything was paid back.
+## Save step 5->6 (the owner, 22 December 2026): every hero back to level 1 and one star, keeping recruited and every
+## other field. Paid back: 30% of what the new prices ask for the levels it had (Jade 57 L + 100 and pills 7 + floor(L /
+## 3) for level L to L + 1, each share rounded down), 30% of the Jade its stars cost (rounded down), and of the shards
+## its stars cost a fifth (rounded down) as shards and the rest as pills. The numbers are frozen here, not read from the
+## rules. heroRefund {jade, pills, shards} and heroNotice 1 tell the lobby once, when anything was paid back.
 ## account_ref.cjs PORT_STEPS[5] is its twin.
 static func reset_heroes(o: Dictionary) -> void:
 	if not o.get("heroes", null) is Array:
@@ -350,6 +350,7 @@ static func reset_heroes(o: Dictionary) -> void:
 		var lj: float = 0.0
 		var lp: float = 0.0
 		var ss: float = 0.0
+		var sj: float = 0.0
 		var lv: float = 1.0
 		while lv < level:
 			lj += 57.0 * lv + 100.0
@@ -357,9 +358,9 @@ static func reset_heroes(o: Dictionary) -> void:
 			lv += 1.0
 		for k: int in int(stars) - 1:
 			ss += star_shards[k]
-			jade += star_jade[k]
+			sj += star_jade[k]
 		var back: float = floorf(ss / 5.0)
-		jade += floorf(lj * 0.3)
+		jade += floorf(lj * 0.3) + floorf(sj * 0.3)
 		pills += floorf(lp * 0.3) + ss - back
 		shards += back
 		if level > 1.0 or stars > 1.0:
