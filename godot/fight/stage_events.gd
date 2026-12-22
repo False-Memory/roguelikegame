@@ -68,16 +68,20 @@ static func paced_rules(f: Fight) -> Dictionary:
 	return f.data.events.get("paced", {"on": 0.0, "rivals": {}, "pool": []})
 
 
-# At the first step of a paced stage: each slot moved by up to jitter seconds either way, and the Swarm's moment.
-# Drawn here, not in start, so that use_js_pace (right after Fight.new) finds the stream untouched.
-static func _roll(f: Fight) -> void:
-	f.ev_rolled = true
+# A paced stage's draws, each made as late as it can be, so that a fight's first seconds draw nothing new (and
+# use_js_pace, right after Fight.new, finds the stream untouched): the next slot is moved by up to jitter seconds
+# either way once the clock reaches the earliest it could come (ev_rolled: the next slot is moved), and the Swarm's
+# moment is drawn in [swarm_from, swarm_to] once the clock reaches swarm_from.
+static func _roll(f: Fight, t: float) -> void:
 	var pr: Dictionary = paced_rules(f)
-	var jit: float = FightData.num(pr, "jitter")
-	for i: int in f.ev_slots.size():
-		f.ev_slots[i] = f.ev_slots[i] + (f.rng.next() * 2.0 - 1.0) * jit
+	if not f.ev_rolled and f.ev_slots.size() > 0:
+		var jit: float = FightData.num(pr, "jitter")
+		if t >= f.ev_slots[0] - jit:
+			f.ev_rolled = true
+			f.ev_slots[0] = f.ev_slots[0] + (f.rng.next() * 2.0 - 1.0) * jit
 	var lo: float = FightData.num(pr, "swarm_from")
-	f.swarm_at = lo + f.rng.next() * (FightData.num(pr, "swarm_to") - lo)
+	if is_inf(f.swarm_at) and not f.swarm_came and t >= lo:
+		f.swarm_at = lo + f.rng.next() * (FightData.num(pr, "swarm_to") - lo)
 
 
 ## An event is being announced (no elite and no desert wind then).
@@ -95,8 +99,8 @@ static func focus(f: Fight) -> FightHero:
 
 ## Each step after the director (evTick).
 static func tick(f: Fight, t: float) -> void:
-	if f.ev_paced and not f.ev_rolled:
-		_roll(f)
+	if f.ev_paced:
+		_roll(f, t)
 	if f.rivals_on:
 		_rivals(f, t)
 	var s: StageEvent = f.ev
@@ -108,6 +112,7 @@ static func tick(f: Fight, t: float) -> void:
 			return
 		if f.ev_slots.size() > 0 and t >= f.ev_slots[0] and t >= f.ev_calm and f.master == null:
 			f.ev_slots.remove_at(0)
+			f.ev_rolled = false
 			if t < f.master_at() - _n(f, "pick_before"):
 				var id: String = _pick(f)
 				if id != "":

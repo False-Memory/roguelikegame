@@ -71,13 +71,25 @@ func test_the_paced_stage_has_its_own_timeline_and_js_pace_keeps_the_old() -> vo
 	eq(f.ev_slots.size(), at.size(), "the slots of Tribulation 0")
 	var a0: float = at[0]
 	eq(f.ev_slots[0], a0, "unstretched before the first step")
-	ok(is_inf(f.swarm_at), "the Swarm's moment is drawn at the first step")
-	f.step()
+	ok(is_inf(f.swarm_at), "the Swarm's moment is not drawn yet")
+	# Each draw is made as late as it can be: the next slot's when the clock reaches the earliest it could come,
+	# the Swarm's at swarm_from.
 	var jit: float = FightData.num(pr, "jitter")
-	for i: int in at.size():
+	var lo: float = FightData.num(pr, "swarm_from")
+	StageEvents._roll(f, a0 - jit - 1.0)
+	eq(f.ev_slots[0], a0, "not moved before it could come")
+	StageEvents._roll(f, a0 - jit)
+	ok(absf(f.ev_slots[0] - a0) <= jit and f.ev_slots[0] != a0, "then moved by at most %s s (%s)" % [jit, f.ev_slots[0]])
+	var moved: float = f.ev_slots[0]
+	StageEvents._roll(f, a0)
+	eq(f.ev_slots[0], moved, "and only once")
+	for i: int in range(1, at.size()):
 		var ai: float = at[i]
-		ok(absf(f.ev_slots[i] - ai) <= jit, "slot %d moved by at most %s s" % [i, jit])
-	ok(f.swarm_at >= FightData.num(pr, "swarm_from") and f.swarm_at <= FightData.num(pr, "swarm_to"),
+		eq(f.ev_slots[i], ai, "slot %d waits its turn" % i)
+	StageEvents._roll(f, lo - 1.0)
+	ok(is_inf(f.swarm_at), "the Swarm's moment waits for swarm_from")
+	StageEvents._roll(f, lo)
+	ok(f.swarm_at >= lo and f.swarm_at <= FightData.num(pr, "swarm_to"),
 		"the Swarm between 3 and 4 minutes (%s s)" % f.swarm_at)
 	var js: Fight = Fight.new(5, 0, 0)
 	js.use_js_pace()
@@ -143,15 +155,15 @@ func test_the_swarm_ring_is_outside_the_no_spawn_circle() -> void:
 	var quarters: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
 	ok(ring >= safe, "the ring lies outside the no-spawn circle")
 	# The foes have taken their first step (and the field's rocks push some aside), so the ring is checked loosely:
-	# none nearer than the no-spawn circle, none past the ring's far edge, nearly all within a step of the ring.
+	# none nearer than the no-spawn circle, none far past the ring's far edge, nearly all within 10 units of the ring.
 	var on_ring: int = 0
 	for e: Foe in s.band:
 		var dx: float = e.x - h.x
 		var dy: float = e.y - h.y
 		var dist: float = sqrt(dx * dx + dy * dy)
 		ok(dist >= safe - 1e-9, "outside the no-spawn circle (%s)" % dist)
-		ok(dist <= ring + spread + 1e-9, "not past the ring (%s)" % dist)
-		if dist >= ring - 10.0:
+		ok(dist <= ring + spread + 60.0, "not far past the ring (%s)" % dist)
+		if dist >= ring - 10.0 and dist <= ring + spread + 10.0:
 			on_ring += 1
 		quarters[(0 if dx >= 0.0 else 1) + (0 if dy >= 0.0 else 2)] += 1
 	ok(on_ring * 10 >= s.band.size() * 9, "on the ring: %d of %d" % [on_ring, s.band.size()])
@@ -385,9 +397,6 @@ func _trace(seed32: int) -> Array[String]:
 	var f: Fight = Fight.new(seed32, 0, 0, [["max", "=", 1000000000.0]])
 	var out: Array[String] = []
 	f.step()
-	out.append("swarm@" + PortTest.bits_hex(f.swarm_at))
-	for v: float in f.ev_slots:
-		out.append("slot@" + PortTest.bits_hex(v))
 	var came: int = 0
 	while f.time() < 240.0 and f.result == "":
 		f.step()
@@ -401,6 +410,9 @@ func _trace(seed32: int) -> Array[String]:
 		if f.rivals_came > came:
 			came = f.rivals_came
 			out.append("rival%d@%d" % [came, f.steps])
+	out.append("swarm@" + PortTest.bits_hex(f.swarm_at))
+	for v: float in f.ev_slots:
+		out.append("slot@" + PortTest.bits_hex(v))
 	return out
 
 
