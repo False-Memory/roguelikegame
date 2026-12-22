@@ -53,8 +53,9 @@ var pay: Array = []
 ## Per floor climbed this run, in order: {floor, guardian_down} (a floor is cleared when its guardians are down; the
 ## floor the run ended on, if it was begun and not cleared, is last with guardian_down false). Read by the summary.
 var floors_run: Array = []
-## When the current floor began (fight seconds); floor_seconds() is the time on it.
+## When the current floor began (fight seconds); floor_seconds() is the time on it. When the floor's boss came.
 var floor_at: float = 0.0
+var boss_at: float = 0.0
 ## The hero's Jade find and hero experience factor at the summit (the trial's reward is fixed there).
 var jade_find: float = 0.0
 var hero_xp_mul: float = 1.0
@@ -101,12 +102,12 @@ func record() -> Dictionary:
 	return r
 
 
-## The climb's floors for the run's summary, {floor, guardian_down, seconds}: those cleared, then the floor the run
-## ended on if it was not cleared.
+## The climb's floors for the run's summary, {floor, guardian_down, seconds, boss}: those cleared, then the floor the
+## run ended on if it was not cleared. boss: the floor ends with a master (a checkpoint floor), not a floor guardian.
 func floors_summary(f: Fight) -> Array:
 	var out: Array = floors_run.duplicate(true)
 	if on and n > cleared:
-		out.append({"floor": float(n), "guardian_down": false, "seconds": floor_seconds(f)})
+		out.append({"floor": float(n), "guardian_down": false, "seconds": floor_seconds(f), "boss": boss_floor(n)})
 	return out
 
 
@@ -123,6 +124,11 @@ func time_hurt(f: Fight) -> float:
 	var r: float = f.time() / 60.0
 	var m: float = floor_seconds(f) / 60.0
 	return (1.0 + FightData.num(tm, "run_k") * r) * (1.0 + FightData.num(tm, "floor_a") * m + FightData.num(tm, "floor_b") * m * m)
+
+
+## Whether the Ascent mode's boss rages (boss_hits rage) instead of taking the floor's time growth.
+func boss_rage() -> bool:
+	return mode and str((_g.get("mode", {}) as Dictionary).get("boss_hits", "time")) == "rage"
 
 
 ## How often a gift was taken this climb.
@@ -173,6 +179,13 @@ func start_mode(f: Fight, from_floors: int) -> void:
 		_tune[stat] = tn[stat]
 	_begin(f)
 	f.schedule_full()
+	f.ascent_growth(FightData.num(m.get("time", {}) as Dictionary, "hp_secs"))
+	f.ev_pool = m.get("events", f.data.events["order"])
+	var rules: Dictionary = StageEvents.paced_rules(f)["rivals"]
+	f.rivals_on = FightData.num(rules, "ascent") > 0.0
+	# The checks' clock, also when the paced stage's events are off (pace.on 0 left it at INF).
+	if f.rivals_on and is_inf(f.rival_next):
+		f.rival_next = f.time() + FightData.num(rules, "first")
 	sealed = {}
 	var h: FightHero = f.heroes[0]
 	# Two levels for each floor behind the start; at most by_hand of them wait for the player, the rest are taken at
@@ -199,6 +212,7 @@ func _begin(f: Fight) -> void:
 	t = _n("interlude")
 	began = true
 	f.set_master_at(INF)
+	f.master_rage = 0
 	sealed = {"kills": float(f.kills), "elites": float(f.elites), "rivals": float(f.rivals), "jade": f.jade + FightData.num(f.data.loot, "win_jade"),
 		"time": f.time(), "loot_n": float(f.loot.size())}
 	StageEvents.wind_up(f)
@@ -221,6 +235,9 @@ static func _free(f: Fight) -> bool:
 func tick(f: Fight, _now: float) -> void:
 	if mode:
 		f.hurt_time = time_hurt(f)
+		# A boss that rages instead (boss_hits rage) gains one for every rage_every seconds it lives.
+		if boss_rage() and echo != null and not echo.dead:
+			f.master_rage = floori((f.time() - boss_at) / FightData.num(f.data.rules["pace"] as Dictionary, "rage_every"))
 	match phase:
 		"interlude":
 			t -= f.dt
@@ -285,18 +302,43 @@ func _next_floor(f: Fight) -> void:
 	echo = null
 	f.ev_slots = PackedFloat64Array([f.time() + _n("event_after")])
 	var all_seen: bool = true
-	for id: Variant in f.data.events["defs"]:
+	for id: Variant in f.ev_pool:
 		if not f.ev_seen.has(id):
 			all_seen = false
 	if all_seen:
 		f.ev_seen = {}
 	var texts: Array = _g["floor_texts"]
+	var g: int = guardian_kind(n)
+	if g == 2 and mode:
+		StageEvents.announce(f, str((_g["mode"] as Dictionary)["boss_text"]).replace("{n}", str(n))
+			.replace("{name}", str(f.data.masters[f.look % f.data.masters.size()]["name"])))
+	else:
+		StageEvents.announce(f, str(texts[g]).replace("{n}", str(n)))
+
+
+## Which guardian floor k ends with: 0 Gate Wardens, 1 echoes of rival duelists, 2 a master. In the Ascent mode a
+## master (the look's own) on every boss_every-th floor (the checkpoints) and the between guardians in turn on the
+## others; the old climb after a stage's master took the three in turn.
+func guardian_kind(k: int) -> int:
+	if not mode:
+		return (k - 1) % 3
+	var m: Dictionary = _g["mode"]
+	var every: int = maxi(1, int(FightData.num(m, "boss_every")))
+	if k % every == 0:
+		return 2
+	var between: Array = m["between"]
 	@warning_ignore("integer_division")
-	StageEvents.announce(f, str(texts[(n - 1) % 3]).replace("{n}", str(n)))
+	var i: int = (k - 1 - (k - 1) / every) % between.size()
+	return 0 if str(between[i]) == "wardens" else 1
+
+
+## Whether floor k ends with a boss (a master), not a floor guardian.
+func boss_floor(k: int) -> bool:
+	return guardian_kind(k) == 2
 
 
 func _guardian(f: Fight) -> void:
-	var g: int = (n - 1) % 3
+	var g: int = guardian_kind(n)
 	StageEvents.wind_up(f)
 	phase = "guardian"
 	guards = []
@@ -337,6 +379,9 @@ func _guardian(f: Fight) -> void:
 			if e != null:
 				e.ev = true
 				e.elite = true
+				# The floor's guardian: not one of the chasing rivals (their cap of two), an elite for merit.
+				e.echo = true
+				f.rivals_alive -= 1
 				e.name = _text("echo_name").replace("{name}", str(who["name"]))
 				e.look = int(FightData.num(who, "hero"))
 				e.phase = Foe.Duel.CHASE
@@ -351,13 +396,13 @@ func _guardian(f: Fight) -> void:
 	else:
 		var masters: Array[Dictionary] = f.data.masters
 		@warning_ignore("integer_division")
-		var which: int = (f.look + n / 3) % masters.size()
+		var which: int = f.look % masters.size() if mode else (f.look + n / 3) % masters.size()
 		var spec: Dictionary = masters[which]
 		f.make_room(3)
 		var e: Foe = f.spawn("master", false, f.rng.next() * TAU)
 		if e != null:
 			e.spec = spec.duplicate()
-			e.name = _text("echo_name").replace("{name}", str(spec["name"]))
+			e.name = str(spec["name"]) if mode else _text("echo_name").replace("{name}", str(spec["name"]))
 			e.look = which
 			e.charge = _n("master_charge")
 			e.cast = FightData.num(spec, "every") * _n("master_cast")
@@ -373,7 +418,9 @@ func _guardian(f: Fight) -> void:
 					if g2 != null:
 						g2.ev = true
 						g2.loot = "guard"
-			StageEvents.announce(f, _text("echo_text").replace("{name}", str(spec["name"])))
+			StageEvents.announce(f, (str((_g["mode"] as Dictionary)["boss_come"]) if mode else _text("echo_text"))
+				.replace("{name}", str(spec["name"])))
+			boss_at = f.time()
 			if f.vows != null:
 				f.vows.on_master(e)
 	# A guardian the foe cap could not place comes back on the next step.
@@ -401,7 +448,7 @@ func _floor_clear(f: Fight) -> void:
 	if n % int(_n("page_every")) == 0:
 		f.loot.append({"type": "page"})
 	pay.append([float(n), bonus_j, bonus_f])
-	floors_run.append({"floor": float(n), "guardian_down": true, "seconds": f.time() - floor_at})
+	floors_run.append({"floor": float(n), "guardian_down": true, "seconds": f.time() - floor_at, "boss": boss_floor(n)})
 	StageEvents.announce(f, _text("cleared_text").replace("{n}", str(n)))
 
 

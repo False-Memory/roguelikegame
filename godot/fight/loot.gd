@@ -35,8 +35,11 @@ static func on_kill(f: Fight, e: Foe, by: FightHero) -> void:
 	if e.elite:
 		f.elites += 1
 		f.jade += _n(f, "elite_jade")
-	elif e.kind.ai_id == FightData.Ai.RIVAL:
+	# A rival duelist counts as one whenever he falls (also after the master or a guardian came), elite or not.
+	if e.kind.ai_id == FightData.Ai.RIVAL and not e.echo:
 		f.rivals += 1
+		if e.elite:
+			f.rival_elites += 1
 	# Mercy bun (Tribulation 0): a hero under 40% health makes a kill drop a bun, at most once every 20 s.
 	if f.peril == 0:
 		var t: float = f.time()
