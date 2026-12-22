@@ -185,7 +185,7 @@ func reset(f: Fight) -> void:
 	_charge_for = FightData.num(g, "charge_for")
 	var list: Array[Dictionary] = f.data.masters
 	if not list.is_empty():
-		var spec: Dictionary = list[f.stage_index] if f.stage_index >= 0 and f.stage_index < list.size() else list[0]
+		var spec: Dictionary = list[f.look] if f.look >= 0 and f.look < list.size() else list[0]
 		var probe: Foe = Foe.new()
 		probe.spec = spec
 		_want(key_of(probe))

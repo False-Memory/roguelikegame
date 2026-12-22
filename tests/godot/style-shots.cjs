@@ -87,6 +87,9 @@ async function main() {
     await page.keyboard.press('Escape'); await sleep(300)
     await call('page:court'); await call('press:誓 Vows'); await shot('dialog-vows')
     await page.keyboard.press('Escape'); await sleep(300)
+    // The Ascent's own mode: its looks and the checkpoint to start from.
+    await call('page:court'); await call('press:登 Ascent'); await shot('dialog-ascent')
+    await page.keyboard.press('Escape'); await sleep(300)
     await call('page:court')
     const from = log.length
     await page.keyboard.press('Enter')

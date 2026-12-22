@@ -243,6 +243,7 @@ func test_armor_and_second_life() -> void:
 
 func test_elites_master_and_win() -> void:
 	var f: Fight = Fight.new(11, 0, 0, _sturdy())
+	f.use_js_pace()
 	_unarmed(f)
 	var t0: int = Time.get_ticks_usec()
 	var most: int = 0
@@ -281,6 +282,7 @@ func test_opening_bandits() -> void:
 
 func test_stage_peril_and_world_rules() -> void:
 	var f: Fight = Fight.new(1, 5, 2, _sturdy(), [["elite_rate", "*", 2.0], ["foe_dmg", "*", 2.0]])
+	f.use_js_pace()
 	_unarmed(f)
 	var e: Foe = f.spawn("bandit", false, NAN, false, 300.0, 0.0)
 	eq(e.hp, 46.0, "stage 6 and tribulation 2: 13 x 1.8 x 1.4 x 1.4, rounded up")

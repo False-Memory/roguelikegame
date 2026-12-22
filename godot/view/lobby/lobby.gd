@@ -12,6 +12,8 @@ extends CanvasLayer
 ## presses one (Godot's own focus). The mouse works everywhere.
 
 signal start_pressed
+## The Ascent dialog's "Begin the climb" (LobbyAscent): the Ascent mode in look asc_look from checkpoint asc_from.
+signal ascent_pressed
 ## A sound for what the player just did in the lobby (hall.js gameEmit('ui', kind)): click, open, close, page, buy,
 ## equip, upgrade, error, star, claim. One per press: the plain click, or the first kind the action named (say).
 signal ui(kind: String)
@@ -21,6 +23,9 @@ const MAX_PERIL: int = 10
 const PERIL_ARROW: float = 44.0
 ## The Tribulation selector's width (its arrows and the widest title, "Tribulation 10 · LOCKED").
 const PERIL_W: float = 290.0
+## The stage selector's width: the Courtyard's trial column as wide as the three-tile stage grid it replaced made it
+## (the seven heroes in one row, the page in a 1280x720 window without scrolling).
+const STAGE_ROW_W: float = 724.0
 const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves"]
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
@@ -66,8 +71,15 @@ var page: String = "court"
 var hero: int = 0
 var stage: int = 0
 var peril: int = 0
+## The Ascent mode's choice (LobbyAscent): the look (0 to 5) and the checkpoint (the floors behind the start).
+var asc_look: int = 0
+var asc_from: int = 0
 var hero_buttons: Array[Button] = []
+## The chosen stage's tile (one: the endless stages are stepped through), and the selector's arrows and jump.
 var stage_buttons: Array[Button] = []
+var stage_prev: Button
+var stage_next: Button
+var stage_top: Button
 ## The Tribulation selector: the level shown (peril, which may be above the stage's highest open one) between its
 ## two arrows.
 var peril_prev: Button
@@ -790,12 +802,14 @@ func set_account(acc: Dictionary) -> void:
 	var perils: Array = acc.get("peril", [])
 	for i: int in n_heroes:
 		hero_open.append(acc.is_empty() or AccountProgress.is_unlocked(acc, i))
-	for i: int in TestAccount.stages().size():
+	# The endless stages: the six, or every stage up to the one after the last cleared (AccountProgress.stage_count).
+	var n_stages: int = TestAccount.stages().size() if acc.is_empty() else AccountProgress.stage_count(acc)
+	for i: int in n_stages:
 		stage_open.append(acc.is_empty() or AccountProgress.stage_unlocked(acc, i))
 		var top: int = MAX_PERIL if acc.is_empty() else clampi(int(AccountNum.f(AccountNum.item(perils, i))), 0, MAX_PERIL)
 		peril_max.append(top)
 	hero = clampi(hero, 0, n_heroes - 1)
-	if not stage_open[stage]:
+	if stage >= stage_open.size() or not stage_open[stage]:
 		stage = 0
 	peril = mini(peril, peril_max[stage])
 	if item_id != 0.0 and AccountGear.item_by_id(account, item_id).is_empty():
@@ -968,7 +982,7 @@ func help() -> void:
 	for t: Variant in HELP_TOPICS:
 		var a: Array = t
 		parts.append("%s  %s\n%s" % [a[0], a[2], a[3]])
-	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().rule("run_length")), "How to play",
+	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().stage_seconds()), "How to play",
 			"\n\n".join(parts), [["Close", null, "primary"]])
 
 
@@ -1368,24 +1382,38 @@ func _court() -> void:
 		standing.size_flags_vertical = Control.SIZE_FILL
 		rest.resize(rest.size() - 1)
 	hero_info = para(left, "\n".join(rest), 16)
-	var sr: GridContainer = GridContainer.new()
-	sr.columns = 3
-	sr.add_theme_constant_override("h_separation", 6)
-	sr.add_theme_constant_override("v_separation", 6)
-	right.add_child(sr)
-	for i: int in stage_open.size():
-		var sub: String = LobbyText.stage_line(account, i) if not account.is_empty() else ""
-		var b: Button = button(sr, "%d  %s%s" % [i + 1, TestAccount.stage_name(i), "\n" + sub if sub != "" else ""],
-				_set_stage.bind(i), false, not stage_open[i])
-		b.theme_type_variation = "TileButton"
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		# hall.js court-stage: the stage's glyph in its colour (icons.json "stages"), the lock while closed.
-		with_art(b, GlyphIcon.make(stage_look(i), STAGE_ICON, "" if stage_open[i] else "locked"), false)
-		b.toggle_mode = true
-		b.set_pressed_no_signal(i == stage)
-		b.tooltip_text = LobbyText.stage_lock(account, i, true) if not stage_open[i] else TestAccount.stage_info(i)
-		stage_buttons.append(b)
+	# The stage selector (the endless stages; the owner, 21 December 2026: "the same navigation as the Tribulation
+	# selector"): the chosen stage's tile between two arrows that step through the open stages (each cleared stage
+	# opens the next), and a jump to the highest open one.
+	var st_row: HBoxContainer = row(right, 6)
+	st_row.custom_minimum_size = Vector2(STAGE_ROW_W, 0.0)
+	var prev_open: int = _open_stage(stage, -1)
+	var next_open: int = _open_stage(stage, 1)
+	var top_open: int = _open_stage(stage_open.size(), -1)
+	stage_prev = button(st_row, "◀", _set_stage.bind(prev_open), false, prev_open < 0)
+	var sub: String = LobbyText.stage_line(account, stage) if not account.is_empty() else ""
+	var st_tile: Button = button(st_row, "%d  %s%s" % [stage + 1, TestAccount.stage_name(stage), "\n" + sub if sub != "" else ""],
+			_noop, false, false)
+	st_tile.theme_type_variation = "TileButton"
+	st_tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	st_tile.clip_text = true
+	st_tile.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	# hall.js court-stage: the stage's glyph in its colour (icons.json "stages", by look).
+	with_art(st_tile, GlyphIcon.make(stage_look(stage), STAGE_ICON, ""), false)
+	st_tile.toggle_mode = true
+	st_tile.set_pressed_no_signal(true)
+	st_tile.tooltip_text = TestAccount.stage_info(stage)
+	stage_buttons.append(st_tile)
+	stage_next = button(st_row, "▶", _set_stage.bind(next_open), false, next_open < 0)
+	if next_open < 0 and not account.is_empty():
+		stage_next.tooltip_text = LobbyText.stage_lock(account, stage + 1, true)
+	for a: Button in [stage_prev, stage_next]:
+		a.theme_type_variation = "TileButton"
+		a.custom_minimum_size = Vector2(PERIL_ARROW, PERIL_ARROW)
+	stage_top = button(st_row, "Highest", _set_stage.bind(top_open), false, top_open <= stage)
+	role(stage_top, "ghost")
+	stage_top.tooltip_text = "Stage %d · %s" % [top_open + 1, TestAccount.stage_name(top_open)]
 	# The stage's line at the left, the Tribulation selector at the right: one level at a time between two arrows; a
 	# level above the stage's highest open one can be looked at, shown locked, with what opens it.
 	# Under the stage's line, the sworn vows' tags (and "Not saving").
@@ -1417,7 +1445,7 @@ func _court() -> void:
 	LobbySaves.court(self, trial_left)
 	var act_info: Dictionary = LobbyText.hero_action(account, hero) if not account.is_empty() else {}
 	var go_text: String = "Enter the courtyard  (Enter)"
-	var note: String = "Survive 3:00, then defeat the master."
+	var note: String = "Survive %s, then defeat the master." % FightHud.clock_text(FightData.shared().stage_seconds())
 	var off: bool = false
 	if not is_hero_open(hero):
 		go_text = str(act_info.get("label", "Locked"))
@@ -1531,7 +1559,9 @@ func recruit(i: int) -> void:
 func stage_look(i: int) -> Dictionary:
 	var ic: Dictionary = GlyphIcon.icons()
 	var all: Array = ic.get("stages", [])
-	var d: Dictionary = (all[i] as Dictionary).duplicate() if i >= 0 and i < all.size() and all[i] is Dictionary \
+	# The endless stages wear their look's glyph (stage 7: stage 1's).
+	var k: int = posmod(i, all.size()) if i >= 0 and not all.is_empty() else i
+	var d: Dictionary = (all[k] as Dictionary).duplicate() if k >= 0 and k < all.size() and all[k] is Dictionary \
 			else (ic.get("stage_default", {}) as Dictionary).duplicate()
 	if i >= 0 and i < stage_open.size() and not stage_open[i]:
 		d["glyph"] = str(ic.get("lock", "锁"))
@@ -1539,12 +1569,25 @@ func stage_look(i: int) -> Dictionary:
 
 
 func _set_stage(i: int) -> void:
-	var to: int = posmod(i, maxi(1, stage_open.size()))
-	if not stage_open[to]:
+	if i < 0 or i >= stage_open.size() or not stage_open[i] or i == stage:
 		return
-	stage = to
+	stage = i
 	peril = mini(peril, peril_max[stage])
 	refresh()
+
+
+## The nearest open stage from `from` in direction dir (-1, 1), not counting from itself; -1 when none.
+func _open_stage(from: int, dir: int) -> int:
+	var i: int = from + dir
+	while i >= 0 and i < stage_open.size():
+		if stage_open[i]:
+			return i
+		i += dir
+	return -1
+
+
+func _noop() -> void:
+	pass
 
 
 ## Shows Tribulation i (0 to MAX_PERIL): a level the stage has not opened can be looked at, not entered.
@@ -1602,9 +1645,9 @@ func key(code: Key) -> bool:
 		KEY_RIGHT, KEY_D:
 			select_hero(hero + 1)
 		KEY_UP, KEY_W:
-			_set_stage(stage - 1)
+			_set_stage(_open_stage(stage, -1))
 		KEY_DOWN, KEY_S:
-			_set_stage(stage + 1)
+			_set_stage(_open_stage(stage, 1))
 		KEY_MINUS, KEY_KP_SUBTRACT, KEY_BRACKETLEFT:
 			_set_peril(peril - 1)
 		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_BRACKETRIGHT:

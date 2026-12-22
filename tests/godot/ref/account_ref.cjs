@@ -142,6 +142,7 @@ function port(ctx, run) {
   portPrestige(ctx, run)
   portSlots(ctx, run)
   portGear(ctx, run)
+  portEndless(ctx, run)
 }
 
 // The gear rules of 21 December 2026 (godot/data/account/gear.json; account_gear.gd, account_rolls.gd, the item
@@ -190,7 +191,8 @@ function portGear(ctx, run) {
    // The main stat from the slot, the tier and the level; the substats as they are; a stat's cap.
    function __gearStats(it,L){
     const out={},m=__gear.main[it.slot]
-    out[m[0]]=m[1]*__tierF(it.tier)*(1+__gear.slot_step*L)
+    const rm=__gear.rarity_main
+    out[m[0]]=m[1]*__tierF(it.tier)*(1+__gear.slot_step*L)*rm[Math.min(rm.length-1,Math.max(0,Math.trunc(it.rarity)))]
     if(Array.isArray(it.subs))for(const [k,v] of it.subs)out[k]=(out[k]||0)+v
     for(const k of Object.keys(out))if(Object.hasOwn(STATS,k)&&typeof STATS[k].cap==='number')out[k]=Math.min(STATS[k].cap,out[k])
     return out
@@ -201,6 +203,13 @@ function portGear(ctx, run) {
    function __convertOld(it,plus){
     const muls=__gear.old.rarity_mul,m=muls[Math.min(muls.length-1,Math.max(0,Math.trunc(it.rarity)))]*tierMul(it.tier)
     const subs=it.affixes.map(([k,f])=>[String(k),STATS[k].roll*m*f*metaPlusAffix(plus)])
+    const mk=(__gear.old.main_moved||{})[it.slot]
+    if(mk!==undefined){
+     const mv=STATS[mk].roll*2*m*metaPlusMain(plus)
+     let merged=false
+     for(const a of subs)if(a[0]===mk){a[1]=a[1]+mv;merged=true}
+     if(!merged)subs.unshift([mk,mv])
+    }
     let t=1
     while(__tierF(t)<m&&t<__tierUp.length)t++
     it.oldTier=it.tier;it.tier=t;it.affixes=[];it.subs=subs
@@ -280,6 +289,7 @@ function portSlots(ctx, run) {
      if(!k||it.plus>k.it.plus||(it.plus===k.it.plus&&worn&&!k.worn))kept[it.slot]={it,c,worn}
     }
     for(const s of slotIds)if(kept[s]){lv[s]=kept[s].it.plus;stones-=kept[s].c.stones;jade-=kept[s].c.jade}
+    for(const it of a.bag){it.plus=0;it.spent=0}
     a.stones+=stones;a.jade+=jade
     a.slotPlus=lv;a.slotRefund={stones,jade}
     if(any)a.slotNotice=1
@@ -314,6 +324,26 @@ function portSlots(ctx, run) {
     if(account.bag.length>=bagCap){account.stones+=__salvageValue(it);return false}
     it.fresh=true;account.bag.push(it);return true
    }`)
+}
+
+// The endless stages (godot/account/account_progress.gd stage_unlocked, save_clean.gd; the owner, 21 December
+// 2026: "players must clear the previous stage before continuing on"), which the JavaScript game does not have:
+// every stage after the first needs the one before it cleared (or its own master beaten once), the first
+// PORT_ENDLESS.ranked stages a rank above it as well; the stages past the sixth keep their Tribulations in the save
+// while each is cleared, up to PORT_ENDLESS.stage_max stages.
+const PORT_ENDLESS = { ranked: 6, stage_max: 1000 }
+function portEndless(ctx, run) {
+  ctx.__portEndless = PORT_ENDLESS
+  run(`stageUnlocked=function(i){if(!i)return true;if(i<0||i>=__portEndless.stage_max)return false
+    if(i<__portEndless.ranked&&!(rankIndex()>i))return false
+    const p=account.peril;return (p[i-1]||0)>=1||(p[i]||0)>=1}
+   var __enRestore=metaRestore;metaRestore=function(raw){const a=__enRestore(raw)
+    const old=raw&&typeof raw==='object'?raw.peril:null
+    if(Array.isArray(old))for(let i=a.peril.length;i<Math.min(old.length,__portEndless.stage_max);i++){
+     const v=metaInt(old[i],0,0,10);if(!(v>=1))break;a.peril.push(v)}
+    return a}
+   __bestTier=function(){const n=Math.min(Math.max(stages.length,account.peril.length+1),__portEndless.stage_max)
+    let t=0;for(let i=0;i<n;i++)if(stageUnlocked(i))t=i;return __stageTier(t+1)}`)
 }
 
 // The Meridian Chart's prestige layers (godot/account/chart_prestige.gd, the owner, 21 December 2026), which the
@@ -718,4 +748,4 @@ function portRanks(ctx, run) {
   } else if (e.file === 'src/fight/vows.js' && e.name === 'prestart') e.fn = ctx.__portVowsPrestart(e.fn)
 }
 
-module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER, PORT_SLOT }
+module.exports = { load, PORT_V, PORT_CHART, PORT_PILLAR, PORT_VOW_ORDER, PORT_SLOT, PORT_ENDLESS }

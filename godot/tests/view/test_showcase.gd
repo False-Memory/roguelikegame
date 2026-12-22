@@ -352,7 +352,7 @@ func test_the_figure_never_takes_the_menus_clicks() -> void:
 			"its models' loader stays on the lobby: moving the figure between pages cuts no download")
 	ok(l.court_slot != null and l.court_slot.find_children("*", "BaseButton", true, false).is_empty(), "the figure's column holds no button")
 	var buttons: Array[Node] = l.body.find_children("*", "BaseButton", true, false)
-	ok(buttons.size() > 15, "the Courtyard's buttons are there")
+	ok(buttons.size() > 10, "the Courtyard's buttons are there (got %d)" % buttons.size())
 	var inside: int = 0
 	for b: Node in buttons:
 		if l.court_slot.is_ancestor_of(b) or sc.grip.is_ancestor_of(b):

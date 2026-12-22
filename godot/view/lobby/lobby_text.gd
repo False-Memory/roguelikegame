@@ -113,15 +113,17 @@ static func master_name(i: int) -> String:
 
 
 ## hall.js hallStageLock(i): why stage i is shut, short (the card) or full (the tooltip and records). "" when open.
+## The endless stages (AccountProgress.stage_unlocked): every stage needs the one before it cleared, the first six a
+## rank above them as well.
 static func stage_lock(acc: Dictionary, i: int, full: bool) -> String:
 	if AccountProgress.stage_unlocked(acc, i):
 		return ""
-	var rank: bool = AccountProgress.rank_index(acc) > i
+	var rank: bool = float(i) >= AccountContent.num(_c().progress, "ranked") or AccountProgress.rank_index(acc) > i
 	var perils: Array = acc.get("peril", [])
-	var beat: bool = i >= 3 and not (AccountNum.or0(AccountNum.item(perils, i - 1)) >= 1.0)
+	var beat: bool = not (AccountNum.or0(AccountNum.item(perils, i - 1)) >= 1.0)
 	var realms: Array = _c().realms
 	var reach: String = "Reach " + (str((realms[i + 1] as Dictionary)["name"]) if i + 1 < realms.size() else "a higher rank")
-	var who: String = master_name(i - 1)
+	var who: String = master_name(FightData.shared().look_of(i - 1))
 	var foe: String = "%s in %s" % [who, TestAccount.stage_name(i - 1)]
 	if not full:
 		var words: PackedStringArray = who.split(" ")

@@ -32,7 +32,7 @@ func _init(f: Fight, deg_in: Dictionary, pts_in: float) -> void:
 	rain_t = _n("rain_first")
 	var inc: int = degree("incense")
 	if inc > 0:
-		f.set_master_at(minf(f.master_at(), _at("incense_at", inc)))
+		f.set_master_at(minf(f.master_at(), _at("incense_at", inc) * f.pace_stretch()))
 	for i: int in degree("hunted"):
 		hunter.append(null)
 		hunt_next.append(_n("hunt_first"))

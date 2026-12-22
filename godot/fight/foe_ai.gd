@@ -19,7 +19,7 @@ static func on_spawn(f: Fight, e: Foe) -> void:
 			e.phase_t = FightData.num(f.data.rival, "first_chase")
 		FightData.Ai.MASTER:
 			var list: Array[Dictionary] = f.data.masters
-			e.spec = list[f.stage_index] if f.stage_index < list.size() else list[0]
+			e.spec = list[f.look] if f.look < list.size() else list[0]
 			e.charge = FightData.num(f.data.master, "charge_every")
 			e.cast = FightData.num(e.spec, "every") * FightData.num(f.data.master, "first_cast")
 

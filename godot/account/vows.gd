@@ -228,7 +228,8 @@ static func end_listener(acc: Dictionary, vows: Dictionary, won: bool, stage: in
 	if won:
 		var a: Dictionary = acc["vows"]
 		var best: Array = a["best"]
-		if points > AccountNum.or0(AccountNum.item(best, stage)):
+		# The six trials keep a record (clean.vow_best); the endless stages past them do not.
+		if points > AccountNum.or0(AccountNum.item(best, stage)) and float(stage) < AccountContent.num(_c().clean, "vow_best"):
 			while best.size() <= stage:
 				best.append(null)
 			best[stage] = points

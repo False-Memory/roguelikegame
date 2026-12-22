@@ -68,6 +68,15 @@ const ODD = {
   'chart-mark-text': { v: 2, jade: 5, chartRefund: '0', tree: ['blade_t1'] },
   'chart-v0-ranks': { ranks: [2, 1, 0, 3], tree: ['body_t1', 'body_t2', 'body_k'] },
   'chart-v1-jade-text': { v: 1, jade: '12', tree: ['spirit_t1'] },
+  // The endless stages (account_ref.cjs portEndless): Tribulations past the sixth stage kept while each is cleared
+  // (a 0, a hole, a text or a negative ends them; past 10 is capped), up to a thousand stages; a peril that is not a
+  // list keeps six; stages 2 and 3 opened by rank alone before stay open only where their own master fell.
+  'endless-stages': { v: 2, fame: 1.3e6, peril: [3, 2, 1, 1, 1, 4, 2, 11, 1, 0, 5, 5] },
+  'endless-holes': { v: 2, fame: 1.3e6, peril: [1, 1, 1, 1, 1, 1, 1, null, 3] },
+  'endless-text': { v: 2, fame: 1.3e6, peril: [1, 1, 1, 1, 1, 1, '2', 1.5, -4] },
+  'endless-long': { v: 2, fame: 1.3e6, peril: Array.from({ length: 1205 }, (_, i) => 1 + (i % 3)) },
+  'endless-rank-only': { v: 2, fame: 2000, peril: [0, 2, 0, 0, 0, 0, 3] },
+  'endless-object': { v: 2, fame: 1.3e6, peril: { 0: 1, 1: 1, 6: 3, 7: 2 } },
   'odd-sav': { v: 0, sav: { id: 'ABC', n: -1 }, arsenal: { keep: null, fresh: ['a', 'a', 3] } },
   'odd-gear': { v: 1, fame: 260000, tree: ['blade_t1', 'blade_t2', 'blade_a1', 'blade_b1', 'blade_t3', 'blade_x',
     'body_t1', 'body_t2', 'body_t3', 'body_t4', 'body_t5', 'body_k', 'wind_t1', 'spirit_t1', 'spirit_b1',
@@ -181,7 +190,7 @@ function units(game) {
     const g=gearTotals()
     return JSON.stringify({
       rank:rankIndex(),
-      stages:stages.map((s,i)=>stageUnlocked(i)),
+      stages:[...Array(stages.length+6).keys()].map(stageUnlocked),
       unlocked:heroes.map((h,i)=>isUnlocked(i)),
       levelCap:account.heroes.map(levelCap),
       xpNeed:account.heroes.map(h=>xpNeed(h.level)),

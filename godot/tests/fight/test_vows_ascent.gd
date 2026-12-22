@@ -8,7 +8,10 @@ const STURDY: Array = [["max", "=", 1000000000.0]]
 
 
 func _fight(seed32: int = 11, stage_i: int = 0) -> Fight:
-	return Fight.new(seed32, stage_i, 0, STURDY)
+	var f: Fight = Fight.new(seed32, stage_i, 0, STURDY)
+	# The JavaScript game's 3:00 pace (data/fight/rules.json pace is the 5-minute stage).
+	f.use_js_pace()
+	return f
 
 
 # Steps secs seconds, circling; level-ups and chests are taken (first card) as they come. Stops early when an

@@ -426,9 +426,11 @@ func _fx_show(what: String) -> void:
 ## The fight suites' two heaviest crowd scenes, stepped in the browser with no drawing, so the web build's fight
 ## speed can be set beside the desktop's INFO lines: stage 1 to the master at 3:00 with an unarmed hero that cannot
 ## fall (test_fight's crowd test, up to about 160 foes), and stage 6 at Tribulation 5 with storms and events for
-## 180 s (test_stage_events' speed test). Prints WEBBENCH lines.
+## 180 s (test_stage_events' speed test), both at the JavaScript game's 3:00 pace so the numbers compare with the
+## earlier ones. Prints WEBBENCH lines.
 func _bench() -> void:
 	var f: Fight = Fight.new(11, 0, 0, [["max", "=", float(1000000000)]])
+	f.use_js_pace()
 	for h: FightHero in f.heroes:
 		h.armory.weapons.clear()
 	var most: int = 0
@@ -445,6 +447,7 @@ func _bench() -> void:
 	print("WEBBENCH crowd: %d steps of stage 1, %.3f ms a step, worst %.2f ms, up to %d foes" % [f.steps,
 			us / float(1000) / f.steps, worst / float(1000), most])
 	var g: Fight = Fight.new(2026, 5, 5)
+	g.use_js_pace()
 	most = 0
 	worst = 0
 	t0 = Time.get_ticks_usec()

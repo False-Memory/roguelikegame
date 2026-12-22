@@ -26,5 +26,7 @@
  "vanish_view": 0.8, "vanish_extra": 160,
  "slow_pace": 0.65, "separate_push": 0.3, "separate_margin": 12,
  "opening_angles": [-0.48, 0, 0.48],
- "peril_hp": 1.4, "peril_dmg": 1.22, "peril_master_hp": 1.5
+ "peril_hp": 1.4, "peril_dmg": 1.22, "peril_master_hp": 1.5,
+ "pace": {"about": "The stage's own length (Fight.paced): with on, the master comes at run_length seconds instead of the JavaScript game's run_length above, and the director's clock (elites, spawn speed, double spawns, which foes come, the touch ramp, foe speed growth, the event timeline and Burning Incense) is stretched by run_length / that one, so the run plays the same schedule over the longer time. Foe health keeps growing at growth_hp_secs until run_length (fixed when a foe spawns); getting hit grows by dmg_per_min for each minute of the run, at the moment of the hit (Fight.hurt_time). Tests that compare a fight with the JavaScript game call Fight.use_js_pace() before the first step.",
+  "on": 1, "run_length": 300, "dmg_per_min": 0.15}
 }
