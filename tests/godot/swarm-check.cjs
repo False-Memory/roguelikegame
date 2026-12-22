@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // The Swarm event's frame time in the Godot web build, in a headless browser (no window appears): stage 1 is played
-// for BASE_S seconds, then the Swarm begins (the probe's "swarm" command, its warning first) and is played for SWARM_S
+// for BASE_S seconds, then 180 ordinary foes are added (the probe's "crowd:180") and played for CROWD_S seconds, for
+// comparison, then the Swarm begins (the probe's "swarm" command, its warning first) and is played for SWARM_S
 // seconds, the hero's health put back to full every few seconds ("mend") so the crowd stays up. Frame times are
 // measured in the page (rAF) for both parts and printed as INFO lines with the most foes standing (the probe's
 // WEBSTAT lines); SWARM CHECK PASSED, or FAILED on a script error in the page. The numbers depend on this computer
 // and are reported, not judged.
 //   node tests/godot/swarm-check.cjs              build the web export first (the "Web checks" preset)
 //   node tests/godot/swarm-check.cjs --no-build   use the build made last
-//   SWARM_S=50 BASE_S=15 ...                      the two parts' lengths (defaults 50 and 15)
+//   SWARM_S=50 BASE_S=15 CROWD_S=20 ...           the parts' lengths (defaults 50, 15 and 20; CROWD_S=0 skips it)
 // Needs tests/node_modules (playwright-core, tests/README.md). Not part of tests/all.cjs.
 const { build, start, WEB } = require('./serve-web.cjs')
 const { launch } = require('../lib/browser.cjs')
 
-const SWARM_S = Number(process.env.SWARM_S || 50), BASE_S = Number(process.env.BASE_S || 15)
+const SWARM_S = Number(process.env.SWARM_S || 50), BASE_S = Number(process.env.BASE_S || 15), CROWD_S = Number(process.env.CROWD_S || 20)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const quant = (ft, f) => ft.length ? ft[Math.min(ft.length - 1, Math.floor(f * ft.length))].toFixed(1) : 'NaN'
 const line = ft => `raf_frames=${ft.length} frame_avg_ms=${ft.length ? (ft.reduce((a, b) => a + b, 0) / ft.length).toFixed(2) : 'NaN'} frame_p50_ms=${quant(ft, 0.5)} frame_p95_ms=${quant(ft, 0.95)} frame_p99_ms=${quant(ft, 0.99)} frame_max_ms=${quant(ft, 1)} over_20ms=${ft.filter(t => t > 20).length}`
@@ -61,6 +62,14 @@ async function main() {
     await sleep(2000)
     const b = await play(BASE_S)
     console.log(`INFO swarm-check before ${line(b.ft)} foes_max=${b.foes}`)
+    // The same number of ordinary foes first (every kind, some elites), for comparison, and so that the swarm's
+    // kinds have been drawn once before it comes.
+    if (CROWD_S > 0) {
+      await call('crowd:180')
+      const c = await play(CROWD_S)
+      for (const l of c.stats) console.log('INFO swarm-check ' + l)
+      console.log(`INFO swarm-check crowd ${line(c.ft)} foes_max=${c.foes}`)
+    }
     await call('swarm')
     const s = await play(SWARM_S)
     for (const l of s.stats) console.log('INFO swarm-check ' + l)
