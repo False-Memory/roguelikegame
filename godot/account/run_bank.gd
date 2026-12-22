@@ -206,8 +206,15 @@ static func start(acc: Dictionary, hero: int, stage: int, ascent_from: int = -1)
 	# The Vows in force are picked once, on the hero built whole (what the Courtyard shows for this hero), and the
 	# hero is built again without the pillars their peak vows leave out. Under Sealed Meridians the chart gives
 	# nothing for the run: no stats, no run tunes, no Standing Ward and no Ascent perks.
+	# A climb begins only from a checkpoint the account has reached (AscentMode.can_start): a later one asked for is
+	# brought down to the highest reached at or below it, and a look not yet open to floor 0.
+	if ascent_from > 0 and not AscentMode.can_start(acc, stage, ascent_from):
+		@warning_ignore("integer_division")
+		var asked: int = ascent_from / AscentMode.every() * AscentMode.every()
+		ascent_from = mini(asked, AscentMode.top_checkpoint(acc, stage)) if AscentMode.look_open(acc, stage) else 0
 	var q: Dictionary = HeroBuild.build(acc, hero)
-	var deg: Dictionary = Vows.pick(acc, q, stage)
+	# Vows belong to stages, as the Tribulation does: the Ascent mode swears none (no handicap, no bonus).
+	var deg: Dictionary = {} if ascent_from >= 0 else Vows.pick(acc, q, stage)
 	var off: PackedStringArray = Vows.pillars_of(deg)
 	var chart: bool = not off.has("chart")
 	var p: Dictionary = q if off.is_empty() else HeroBuild.build(acc, hero, off)

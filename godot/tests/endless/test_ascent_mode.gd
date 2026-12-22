@@ -75,8 +75,60 @@ func test_the_run_starts_the_mode_only_from_a_start_the_account_has() -> void:
 	var st: Dictionary = RunBank.start(acc, 0, 3, 10)
 	var a: Dictionary = st["ascent"]
 	ok(AccountNum.truthy(a["open"]) and AccountNum.truthy(a["mode"]) and AccountNum.f(a["from"]) == 10.0, "from floor 10 in stage 4's look")
-	ok(not AccountNum.truthy((RunBank.start(acc, 0, 3, 15)["ascent"] as Dictionary)["open"]), "not from floor 15")
+	var past: Dictionary = RunBank.start(acc, 0, 3, 15)["ascent"]
+	eq(AccountNum.f(past["from"]), 10.0, "floor 15 not reached: brought down to the checkpoint at 10")
 	ok(not AccountNum.truthy((RunBank.start(acc, 0, 3)["ascent"] as Dictionary)["open"]), "a stage run has none")
+	# A fresh account asking for floor 25 starts at floor 0, its look not open.
+	var fresh: Dictionary = RunBank.start(_fresh(), 0, 0, 25)["ascent"]
+	ok(AccountNum.f(fresh["from"]) == 0.0 and not AccountNum.truthy(fresh["open"]), "a fresh account cannot start on floor 25")
+
+
+## Vows belong to stages, as the Tribulation does: a climb swears none (no handicap and no bonus it could not be
+## paid), and keeps the chart's Ascent perks a vow such as Sealed Meridians would take.
+func test_vows_stay_with_the_stages() -> void:
+	var acc: Dictionary = _climber(0, 0.0)
+	acc["tree"] = ["rank_elder", "rank_loot", "rank_ward", "rank_rest", "rank_fall", "rank_revive"]
+	(acc["peril"] as Array)[0] = 1.0
+	(acc["vows"] as Dictionary)["on"] = {"sealed": 1.0}
+	var stage_run: Dictionary = RunBank.start(acc, 0, 0)
+	ok(not (stage_run["vows"] as Dictionary).is_empty(), "a stage run swears the vows")
+	ok(not AccountNum.truthy(stage_run["ascent"]["life"]), "(Sealed Meridians takes the chart's perks there)")
+	var climb: Dictionary = RunBank.start(acc, 0, 0, 0)
+	ok((climb["vows"] as Dictionary).is_empty(), "the climb swears none")
+	ok(AccountNum.f(climb["ascent"]["rest_heal"]) > 0.25 and AccountNum.truthy(climb["ascent"]["life"]), "and keeps the chart's rest heal and revive")
+	ok(AccountNum.truthy(climb["ward"]), "and its ward")
+
+
+## From a high checkpoint the levels behind it are mostly taken at once (the seeded stream picks among the cards
+## dealt); by_hand of them wait for the player.
+func test_a_high_checkpoint_leaves_few_picks_by_hand() -> void:
+	var runs: Array[String] = []
+	for k: int in 2:
+		var f: Fight = Fight.new(9, 0, 0, [["max", "=", 1000000000.0]])
+		f.ascent_rules(true, 3.0, 0.0, false, false)
+		f.ascent_mode(100)
+		var h: FightHero = f.heroes[0]
+		eq(h.level, 201, "two levels for each of 100 floors")
+		var by_hand: int = 0
+		for c: Dictionary in h.choices:
+			if str(c.get("kind", "")) == "level":
+				by_hand += 1
+		eq(by_hand, 10, "ten wait to be picked")
+		runs.append(str(h.armory.weapons) + str(h.armory.passives))
+	eq(runs[0], runs[1], "the same seed takes the same cards")
+
+
+## The mode's schedule starts where the old Ascent began, after a master: full touch damage and grown foes at once.
+func test_the_climb_starts_at_full_ramp() -> void:
+	var f: Fight = Fight.new(9, 0, 0, [["max", "=", 1000000000.0]])
+	f.ascent_rules(true, 3.0, 0.0, false, false)
+	f.ascent_mode(0)
+	var e: Foe = f.spawn("bandit")
+	eq(e.dmg, 10.0, "a bandit's full touch at 0:00")
+	var s: Fight = Fight.new(9, 0, 0)
+	eq(s.spawn("bandit").dmg, 5.0, "a stage's opening bandit has half")
+	ok(e.speed > s.spawn("bandit").speed, "and the climb's is faster")
+	eq(f.hurt_time, 1.0, "the climb's own hit growth still starts at 1")
 
 
 func test_the_climb_begins_at_once_with_no_master_and_no_summit() -> void:
