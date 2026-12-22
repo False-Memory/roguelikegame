@@ -120,7 +120,7 @@ static func glyph(f: Fight, id: String) -> String:
 	var a: Dictionary = f.data.arts.get(id, {})
 	if a.has("glyph"):
 		return str(a["glyph"])
-	for u: Dictionary in f.data.unions:
+	for u: Dictionary in f.data.all_unions():
 		if str(u.get("id")) == id:
 			return str(u.get("glyph", "?"))
 	return "?"
@@ -214,7 +214,7 @@ static func recipes(f: Fight) -> Array:
 		var lv: int = ar.weapons[id]
 		out.append(["%s %d/%d + %s%s → %s" % [str(a.get("name", sid)), mini(lv, at), at, FightHud.art_name(f, need),
 				" ✓" if ar.passives.has(need) else "", str(aw.get("name", sid))], ar.awake.has(sid)])
-	for u: Dictionary in f.data.unions:
+	for u: Dictionary in f.data.all_unions():
 		if not ar.for_hero(u):
 			continue
 		var needs: Array = u.get("needs", [])

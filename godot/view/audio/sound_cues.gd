@@ -49,7 +49,7 @@ func weapon_sound(f: Fight, id: String) -> String:
 		var c: String = ""
 		var def: Variant = f.data.arts.get(id, null) if f != null else null
 		if def == null and f != null:
-			for u: Dictionary in f.data.unions:
+			for u: Dictionary in f.data.all_unions():
 				if str(u.get("id", "")) == id:
 					def = u
 					break

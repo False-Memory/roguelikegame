@@ -109,7 +109,7 @@ func test_every_art_shows_its_effects() -> void:
 		var a: Dictionary = data.arts[id]
 		if str(a.get("kind", "")) == "weapon":
 			all.append([id, false, _hero_of(a)])
-	for u: Dictionary in data.unions:
+	for u: Dictionary in data.all_unions():
 		all.append([str(u["id"]), true, _hero_of(u)])
 	ok(all.size() >= 40, "weapons and unions to try (%d)" % all.size())
 	for w: Array in all:
@@ -144,8 +144,8 @@ func test_every_art_shows_its_effects() -> void:
 		unknown.append(k)
 	eq(", ".join(unknown), "", "looks shown that the table lacks")
 	# Silent as in the JavaScript game: arts whose damage here comes as quiet ticks (the dome, the lantern, the
-	# rain) or that struck nothing in these few seconds.
-	ok(silent.size() <= 7, "nearly every art's hits show numbers (silent: %s)" % ", ".join(silent))
+	# rain, the censer smoke) or that struck nothing in these few seconds.
+	ok(silent.size() <= 8, "nearly every art's hits show numbers (silent: %s)" % ", ".join(silent))
 
 
 func test_numbers_crits_and_quiet_hits() -> void:

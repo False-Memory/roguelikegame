@@ -152,6 +152,92 @@
 		}
 	},
 	"looks": {
+		"whiplash": {
+			"draw": "cleave",
+			"type": "arc",
+			"color": "#e0b070",
+			"life": 0.22,
+			"follow": true,
+			"sweep": true
+		},
+		"hooksweep": {
+			"draw": "cleave",
+			"type": "arc",
+			"color": "#9fd3e6",
+			"life": 0.2,
+			"follow": true,
+			"sweep": true
+		},
+		"drumboom": {
+			"draw": "cleave",
+			"type": "arc",
+			"color": "#d9544f",
+			"life": 0.3,
+			"follow": true
+		},
+		"ropeline": {
+			"draw": "thrust",
+			"type": "line",
+			"color": "#d08a5a",
+			"life": 0.22,
+			"follow": true,
+			"w": 6
+		},
+		"featherfall": {
+			"draw": "boom",
+			"type": "ring",
+			"color": "#f4f0e6",
+			"life": 0.3,
+			"grow": 0.2,
+			"fill": 0.25
+		},
+		"smokepuff": {
+			"draw": "after",
+			"type": "ring",
+			"color": "#b9a7d8",
+			"life": 0.5,
+			"grow": 0.3
+		},
+		"sealshadow": {
+			"draw": "after",
+			"type": "ring",
+			"color": "#6b4a30",
+			"life": 0.6,
+			"grow": 0.0,
+			"fill": 0.2
+		},
+		"sealfall": {
+			"draw": "stomp",
+			"type": "ring",
+			"color": "#c98d5b",
+			"life": 0.6,
+			"grow": 0.2,
+			"fill": 0.3
+		},
+		"drumbeat": {
+			"draw": "bell",
+			"type": "ring",
+			"color": "#d9544f",
+			"life": 0.4,
+			"follow": true,
+			"grow": 0.5
+		},
+		"moonbeam": {
+			"draw": "boom",
+			"type": "ring",
+			"color": "#dfe6ff",
+			"life": 0.35,
+			"grow": 0.3,
+			"fill": 0.3
+		},
+		"shadowburst": {
+			"draw": "splash",
+			"type": "ring",
+			"color": "#8a7ab8",
+			"life": 0.4,
+			"grow": 0.3,
+			"fill": 0.3
+		},
 		"cleave": {
 			"draw": "cleave",
 			"type": "arc",

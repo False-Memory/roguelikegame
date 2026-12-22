@@ -234,6 +234,13 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 		spawn("bandit", false, PI + a, true)
 
 
+## The wider arsenal on or off for every hero's cards (rules.json wide_arsenal sets it at the start; a test or a
+## mode may change it before the first step).
+func use_wide_arsenal(on: bool) -> void:
+	for h: FightHero in heroes:
+		h.armory.wide = on
+
+
 ## ranks.js 'start': from the 15th rank on, every hero starts the run with a ward up, even one with no recharge
 ## for it. Called once, right after the fight is made and before its first step.
 func start_ward() -> void:
@@ -294,6 +301,8 @@ func set_master_at(t: float) -> void:
 ## The JavaScript game's pace for the tests that compare with it: the master at 3:00, the schedule unstretched, no
 ## growth of the hits. Called before the first step and before set_vows (it sets the master's time back).
 func use_js_pace() -> void:
+	for h: FightHero in heroes:
+		h.armory.wide = false
 	paced = false
 	_run_len = data.rule("run_length")
 	_stretch = 1.0
@@ -671,7 +680,8 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 		# Zhaoxue's riposte and counter-roar.
 		ArmsHero4.ward(self, h)
 		return
-	var armor: float = clampf(h.stats.get_stat("armor"), 0.0, data.rule("armor_cap"))
+	var armor: float = clampf(h.stats.get_stat("armor") + (ArmsWide.armor_add(self, h) if h.armory.wide else 0.0), 0.0,
+		data.rule("armor_cap"))
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
 	if hurt_time != 1.0 and timed:
 		raw *= hurt_time

@@ -29,6 +29,11 @@ var hero_level: int = 1
 var keep: PackedStringArray = PackedStringArray()
 var learned: PackedStringArray = PackedStringArray()
 var no_wards: bool = false
+## The wider arsenal (rules.json wide_arsenal; FightData.wide_order, wide_unions): when on, the cards also deal its
+## arts and unions, and the hero-only weapons not held and the eighteen first unions' hero ones are no longer dealt
+## (the owner, 22 December 2026). Off (the default and every JavaScript comparison): exactly as before.
+var wide: bool = false
+var _wide_list: Array[Dictionary] = []
 ## {type, id, ...}: seen, awaken, union, union_ready, heal (amount), ward_clamp, boon (id)
 var events: Array[Dictionary] = []
 
@@ -38,6 +43,8 @@ func _init(fight_data: FightData, hero_stats: StatSheet, hero_i: int, hero_stars
 	stats = hero_stats
 	hero_index = hero_i
 	stars = hero_stars
+	var w: float = fight_data.rules.get("wide_arsenal", 0.0)
+	wide = w != 0.0
 
 
 ## The run's start: the hero's signature weapon at sig_start, then the arts the account starts with.
@@ -112,7 +119,7 @@ func check_awaken() -> void:
 		awake[id] = true
 		events.append({"type": "seen", "id": "awk:" + id})
 		events.append({"type": "awaken", "id": id})
-	for u: Dictionary in data.unions:
+	for u: Dictionary in union_list():
 		var id: String = u["id"]
 		if not told.has(id) and forgeable(u) and unlocked(u):
 			told[id] = true
@@ -128,7 +135,7 @@ func banish(id: String) -> void:
 func choices(rng: RngStream, n: int = 3) -> Array[Dictionary]:
 	n = maxi(1, n)
 	var out: Array[Dictionary] = []
-	for u: Dictionary in data.unions:
+	for u: Dictionary in union_list():
 		if out.size() >= n:
 			break
 		var id: String = u["id"]
@@ -136,7 +143,7 @@ func choices(rng: RngStream, n: int = 3) -> Array[Dictionary]:
 			out.append({"id": id, "kind": "union", "level": 1})
 	var ids: Array[String] = []
 	var ws: Array[float] = []
-	for id: String in data.art_order:
+	for id: String in (data.art_order + data.wide_order if wide else data.art_order):
 		if offerable(id):
 			ids.append(id)
 			ws.append(weight(id))
@@ -178,6 +185,10 @@ func take(card: Dictionary) -> bool:
 func can_gain(id: String) -> bool:
 	var a: Dictionary = data.arts.get(id, {})
 	if a.is_empty() or not for_hero(a) or consumed.has(id):
+		return false
+	if not wide and a.get("wide", false) == true:
+		return false
+	if wide and a.has("hero") and str(a["kind"]) == "weapon" and level(id) == 0:
 		return false
 	var lv: int = level(id)
 	var kind: String = a["kind"]
@@ -273,10 +284,23 @@ func waiting_on(passive_id: String) -> Array[String]:
 
 
 func union_def(id: String) -> Dictionary:
-	for u: Dictionary in data.unions:
+	for u: Dictionary in union_list():
 		if u["id"] == id:
 			return u
 	return {}
+
+
+## The unions this armory may forge: the eighteen first; with wide on, the four any hero may forge and the wider
+## arsenal's instead of the hero ones.
+func union_list() -> Array[Dictionary]:
+	if not wide:
+		return data.unions
+	if _wide_list.is_empty():
+		for u: Dictionary in data.unions:
+			if not u.has("hero"):
+				_wide_list.append(u)
+		_wide_list.append_array(data.wide_unions)
+	return _wide_list
 
 
 func for_hero(def: Dictionary) -> bool:
@@ -322,7 +346,7 @@ func _passive_gain(id: String, lv: int) -> void:
 
 
 func _union_partner_held(id: String) -> bool:
-	for u: Dictionary in data.unions:
+	for u: Dictionary in union_list():
 		if not for_hero(u) or not unlocked(u):
 			continue
 		var needs: Array = u["needs"]

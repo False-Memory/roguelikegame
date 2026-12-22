@@ -547,7 +547,7 @@ func source_color(f: Fight, source: String) -> Color:
 	if art.has("color"):
 		out = Color.html(str(art["color"]))
 	else:
-		for u: Dictionary in f.data.unions:
+		for u: Dictionary in f.data.all_unions():
 			if str(u.get("id")) == source and u.has("color"):
 				out = Color.html(str(u["color"]))
 	_colors[source] = out

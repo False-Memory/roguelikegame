@@ -2,6 +2,8 @@
  "steps_per_second": 60,
  "view_w": 1280, "view_h": 720,
  "foe_cap": 220, "spawn_cap": 160, "run_length": 180,
+ "wide_arsenal_about": "The wider arsenal (arts_wide.json; Armory.wide): 0 off, as before; 1 deals its arts and unions and no longer the hero-only weapons not held or the hero unions.",
+ "wide_arsenal": 0,
  "hero": {"max": 100, "speed": 195, "armor": 0, "regen": 0, "lives": 0, "r": 14, "damage": 13, "dmg_mul": 1,
   "crit": 0.05, "crit_dmg": 1.5, "dash_cd": 2.2, "dash_charges": 1,
   "haste": 1, "area": 1, "count": 0, "pierce": 0, "pickup": 100, "xp_mul": 1, "luck": 0, "ward_cd": 0,

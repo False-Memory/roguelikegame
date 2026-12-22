@@ -33,6 +33,12 @@ var boon_gain: Dictionary = {}
 var passive_fx: Dictionary = {}
 var ward_arts: PackedStringArray = PackedStringArray()
 var deal: Dictionary = {}
+## arts_wide.json, the wider arsenal (used only by an Armory with wide on): its arts are in arts above too (so every
+## lookup by id finds them), in their own card order here; its unions; the starting weapons' data (phase 2b).
+var wide_order: PackedStringArray = PackedStringArray()
+var wide_unions: Array[Dictionary] = []
+var wide_union_by_id: Dictionary = {}
+var wide_start: Dictionary = {}
 ## weapons.json: each weapon's numbers (id -> name -> number), and "shared" for the numbers every weapon uses.
 var weapons: Dictionary = {}
 ## loot.json: drops, pick-ups and level-ups (Loot); drop_tables: loot table name -> Array of LootRoll, the base
@@ -55,6 +61,8 @@ var endless: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
+var _wide_weapons: Dictionary = {}
+var _all_unions: Array[Dictionary] = []
 
 static var _shared: FightData = null
 
@@ -314,6 +322,7 @@ func _load(dir: String) -> void:
 		for v: Variant in ad.get("ward_arts", []):
 			ward_arts.append(str(v))
 		deal = ad.get("deal", {})
+	_load_wide()
 	var lt: Variant = _read("loot.json")
 	if lt is Dictionary:
 		loot = lt
@@ -336,11 +345,50 @@ func _load(dir: String) -> void:
 	var wp: Variant = _read("weapons.json")
 	if wp is Dictionary:
 		weapons = wp
+	for id: String in _wide_weapons:
+		if weapons.has(id):
+			errors.append("arts_wide.json: weapons." + id + " is already in weapons.json")
+		else:
+			weapons[id] = _wide_weapons[id]
 	var en: Variant = _read("endless.json")
 	if en is Dictionary:
 		endless = en
 		for key: String in ["over", "armor"]:
 			_num(endless.get("past", {}) as Dictionary, key, "endless.json past")
+
+
+## The wider arsenal (arts_wide.json): its arts join arts by id (wide_order keeps their card order), its passives
+## join passive_fx, its weapons' numbers join weapons (read after weapons.json is), its unions go to wide_unions.
+func _load_wide() -> void:
+	var v: Variant = _read("arts_wide.json")
+	if not (v is Dictionary):
+		return
+	var wd: Dictionary = v
+	for one_v: Variant in wd.get("arts", []):
+		var one: Dictionary = one_v
+		var id: String = str(one.get("id"))
+		if arts.has(id):
+			errors.append("arts_wide.json: " + id + " is already an art")
+			continue
+		arts[id] = one
+		wide_order.append(id)
+	for one_v: Variant in wd.get("unions", []):
+		var one: Dictionary = one_v
+		wide_unions.append(one)
+		wide_union_by_id[str(one.get("id"))] = one
+	var fx: Dictionary = wd.get("passives", {})
+	for id: String in fx:
+		passive_fx[id] = fx[id]
+	_wide_weapons = wd.get("weapons", {})
+	wide_start = wd.get("start", {})
+
+
+## Every union, the wider arsenal's after the first eighteen (for the view's lookups by id).
+func all_unions() -> Array[Dictionary]:
+	if _all_unions.size() != unions.size() + wide_unions.size():
+		_all_unions = unions.duplicate()
+		_all_unions.append_array(wide_unions)
+	return _all_unions
 
 
 func _load_loot() -> void:

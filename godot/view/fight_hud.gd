@@ -652,7 +652,7 @@ static func art_name(f: Fight, id: String) -> String:
 	var a: Dictionary = f.data.arts.get(id, {})
 	if a.has("name"):
 		return str(a["name"])
-	for u: Dictionary in f.data.unions:
+	for u: Dictionary in f.data.all_unions():
 		if str(u.get("id")) == id:
 			return str(u.get("name", id))
 	return id
@@ -683,7 +683,7 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 				out["color"] = Color.html(str(a["color"]))
 			_glyph(out, a)
 		"union":
-			for u: Dictionary in f.data.unions:
+			for u: Dictionary in f.data.all_unions():
 				if str(u.get("id")) == id:
 					out["name"] = str(u.get("name", id))
 					out["desc"] = str(u.get("desc", ""))

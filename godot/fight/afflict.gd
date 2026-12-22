@@ -96,6 +96,8 @@ static func on_hit(f: Fight, h: FightHero, e: Foe, base: float, crit: bool) -> v
 	if lv > 0 and f.volts > 0 and f.rng.next() < _at(f, "volt", lv):
 		f.volts -= 1
 		chain(f, h, e, lv + 1, base * (_n(f, "volt_mul3") if lv >= 3 else _n(f, "volt_mul")), "volt")
+	if h.armory.wide:
+		ArmsWide.on_hit(f, h, e, base, crit)
 	# Gu Feng's Viper Venom (three stars): a critical hit poisons for more over two seconds.
 	if crit and h.index == 3 and h.stars >= 3 and e.hp > 0.0 and track(f, e):
 		e.statuses.put("daggers", _n(f, "viper_secs"), base * _n(f, "viper_mul"))
@@ -129,6 +131,8 @@ static func on_kill(f: Fight, h: FightHero, e: Foe, crit: bool) -> void:
 		spread_fire(f, h, e, e.spread)
 	# The hero-only weapons' kill hooks (the JavaScript game's artX.kill), in the order their files load.
 	ArmsHero1.on_kill(f, h, e)
+	if h.armory.wide:
+		ArmsWide.on_kill(f, h, e)
 
 
 static func spread_fire(f: Fight, h: FightHero, e: Foe, kind: String) -> void:
