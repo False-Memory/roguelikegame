@@ -46,6 +46,8 @@ func read(text: String) -> Read:
 ## meta.js metaVer: a whole number >= 0, else 0.
 ## The save version made by the step that moved gear upgrades to the slots (2->3; old_gear's refund).
 const GEAR_STEP_V: float = 3.0
+## The save version made by the step that reset the Meridian Chart a second time (4->5; reset_v2_chart).
+const CHART_RESET_V: float = 5.0
 
 
 static func version_of(o: Variant) -> float:
@@ -124,6 +126,10 @@ func _step(n: int, o: Dictionary) -> void:
 			# substats, rarities, merit). Nothing is done here: restore converts every item without a subs list
 			# (AccountGear.convert_old), whatever the version.
 			pass
+		4:
+			# 4->5 (the port's own step; account_ref.cjs PORT_STEPS): the Meridian Chart was redrawn again (the
+			# owner, 21 December 2026), with every point of the chart and every prestige layer paid back once.
+			reset_v2_chart(o)
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
 
@@ -168,6 +174,141 @@ static func old_chart(o: Dictionary) -> void:
 	o["chartRefund"] = jade
 
 
+## The save step 4->5: the Meridian Chart was redrawn a second time (the hexagon of 21 December 2026; the chart
+## before it is frozen in data/account/chart_v2.json). The owner: "we can simply reset the tree again and refund the
+## players affected ... we'll do it like we did before the last time we overhauled the skill tree". Only a save of the
+## port (one with chartRefund: its points are the second chart's) is reset here; a save of the JavaScript game has
+## its points refunded at the first chart's prices by old_chart, after the steps, so no point is paid twice. Paid
+## back, at the second chart's prices: each of its points in the save's list once, and the prestige layers as they
+## stood (ChartPrestige.clean with the second chart: a branch's layers count only when its base points were all
+## owned; every completed layer whole, and the points of the layer under way that are reachable from its gate). The
+## list is emptied (when it holds anything), the prestige field removed, and the Jade goes to jade, to refund (the
+## lobby's notice, as in old_chart) and to chartRefund (the notice's share that came from the chart). The step runs
+## once, because the version it makes is 5. account_ref.cjs PORT_STEPS[4] is its twin.
+static func reset_v2_chart(o: Dictionary) -> void:
+	if not AccountNum.is_num(o.get("chartRefund", null)):
+		return
+	var c: AccountContent = AccountContent.shared()
+	var nodes: Dictionary = c.v2_chart_nodes
+	var own: Dictionary = {}
+	var jade: float = 0.0
+	var tree_v: Variant = o.get("tree", null)
+	if tree_v is Array:
+		for id: Variant in tree_v as Array:
+			if id is String and not own.has(id) and nodes.has(id):
+				own[id] = true
+				jade += AccountContent.num(nodes[id] as Dictionary, "cost")
+	jade += _v2_prestige_paid(o.get(ChartPrestige.KEY, null), own)
+	if tree_v is Array and not (tree_v as Array).is_empty():
+		o["tree"] = []
+	o.erase(ChartPrestige.KEY)
+	if jade > 0.0:
+		o["jade"] = AccountNum.meta_int(o.get("jade", null)) + jade
+		o["refund"] = AccountNum.meta_int(o.get("refund", null)) + jade
+		o["chartRefund"] = AccountNum.meta_int(o.get("chartRefund", null)) + jade
+
+
+## What the prestige field v had cost at the second chart's prices (reset_v2_chart), own the second chart's points
+## owned. The second chart's prestige rules, from its frozen file: ChartPrestige's, step for step.
+static func _v2_prestige_paid(v: Variant, own: Dictionary) -> float:
+	if not v is Dictionary:
+		return 0.0
+	var c: AccountContent = AccountContent.shared()
+	var data: Dictionary = AccountNum.meta_obj(c.v2_chart.get("prestige", null))
+	var rule: Dictionary = AccountNum.meta_obj(data.get("cost", null))
+	var branches: Array = c.v2_chart.get("branches", [])
+	var pbs: Array = data.get("branches", [])
+	var base: float = 0.0
+	for id: Variant in c.v2_chart_nodes:
+		base += AccountContent.num(c.v2_chart_nodes[id] as Dictionary, "cost")
+	var limit: float = (float(AccountNum.SAFE_MAX_INT) - base) / float(pbs.size())
+	var jade: float = 0.0
+	for pbv: Variant in pbs:
+		var pb: Dictionary = pbv
+		var bid: String = str(pb["id"])
+		var e: Dictionary = AccountNum.meta_obj((v as Dictionary).get(bid, null))
+		if e.is_empty():
+			continue
+		var b: int = -1
+		for i: int in branches.size():
+			if str((branches[i] as Dictionary).get("id", "")) == bid:
+				b = i
+		var dear: float = 0.0
+		var whole: bool = b >= 0
+		for id: Variant in c.v2_chart_nodes:
+			var n: Dictionary = c.v2_chart_nodes[id]
+			if int(AccountContent.num(n, "branch")) == b:
+				dear = maxf(dear, AccountContent.num(n, "cost"))
+				whole = whole and own.has(id)
+		if not whole:
+			continue
+		var pts: Array = pb.get("points", [])
+		# The first point's price of each layer, and each layer's price, up to the most layers counted.
+		var firsts: Array = [ChartPrestige.nice(AccountContent.num(rule, "start") * dear)]
+		var layers: Array = []
+		var sum: float = 0.0
+		while layers.size() < ChartPrestige.LAYER_GUARD:
+			if firsts.size() <= layers.size():
+				firsts.append(ChartPrestige.nice(AccountContent.num(rule, "step") * AccountNum.f(firsts[firsts.size() - 1])))
+			var lc: float = 0.0
+			for p: Variant in pts:
+				lc += _v2_cost(AccountNum.f(firsts[layers.size()]), AccountContent.num(p as Dictionary, "tier"), rule)
+			sum += lc
+			if not (sum <= limit):
+				break
+			layers.append(lc)
+		var top: float = float(layers.size())
+		var done: float = AccountNum.meta_int(e.get("done", null), 0.0, 0.0, top)
+		var cur: Array = _v2_reachable(pts, e.get("cur", null)) if done < top else []
+		if cur.size() == pts.size():
+			done += 1.0
+			cur = []
+		for l: int in int(done):
+			jade += AccountNum.f(layers[l])
+		for pid: Variant in cur:
+			for p: Variant in pts:
+				if str((p as Dictionary)["id"]) == str(pid):
+					jade += _v2_cost(AccountNum.f(firsts[int(done)]), AccountContent.num(p as Dictionary, "tier"), rule)
+	return jade
+
+
+## ChartPrestige.cost_of with the second chart's growth.
+static func _v2_cost(first_cost: float, tier: float, rule: Dictionary) -> float:
+	var x: float = first_cost
+	for i: int in int(tier):
+		x *= AccountContent.num(rule, "growth")
+	return ChartPrestige.nice(x)
+
+
+## ChartPrestige._reachable over the second chart's points pts.
+static func _v2_reachable(pts: Array, v: Variant) -> Array:
+	var by: Dictionary = {}
+	for p: Variant in pts:
+		by[str((p as Dictionary)["id"])] = p
+	var known: Array = []
+	if v is Array:
+		for id: Variant in (v as Array):
+			if id is String and not known.has(id) and by.has(id):
+				known.append(id)
+	var reach: Dictionary = {}
+	var todo: Array = []
+	for id: Variant in known:
+		if AccountContent.num(by[id] as Dictionary, "tier") == 0.0:
+			reach[id] = true
+			todo.append(id)
+	while not todo.is_empty():
+		var id: Variant = todo.pop_back()
+		for o: Variant in (by[id] as Dictionary).get("links", []):
+			if known.has(o) and not reach.has(o):
+				reach[o] = true
+				todo.append(o)
+	var out: Array = []
+	for id: Variant in known:
+		if reach.has(id):
+			out.append(id)
+	return out
+
+
 ## The rank index Renown fame gives (the last realm whose need it reaches), -1 below the first.
 static func rank_of(fame: float) -> float:
 	var k: float = -1.0
@@ -178,10 +319,14 @@ static func rank_of(fame: float) -> float:
 	return k
 
 
-## Whether old_chart refunds points in old (a parsed save, before its upgrade), so the store writes it back at once.
+## Whether old_chart refunds points in old (a parsed save, before its upgrade), or the step 4->5 resets its chart or
+## its prestige layers (reset_v2_chart), so the store writes it back at once.
 static func refunds_chart(old: Dictionary) -> bool:
 	var t: Variant = old.get("tree", null)
-	return not AccountNum.is_num(old.get("chartRefund", null)) and t is Array and not (t as Array).is_empty()
+	var has_points: bool = t is Array and not (t as Array).is_empty()
+	if not AccountNum.is_num(old.get("chartRefund", null)):
+		return has_points
+	return version_of(old) < CHART_RESET_V and (has_points or old.has(ChartPrestige.KEY))
 
 
 ## meta.js metaRestore: any parsed save -> a clean account. old is not changed; fields this code does not know are

@@ -713,6 +713,21 @@ func test_refund_text() -> void:
 	ok(not str(chart[1]).contains("Renown ranks") and not str(chart[1]).contains("You keep"), "no rank part without the mark")
 
 
+## A save of the port with points of the second chart (version 4): the step 4->5 pays them back, and the notice
+## says the chart was cleared, not that the old paths were.
+func test_chart_notice_for_the_second_chart() -> void:
+	var acc: Dictionary = _fresh()
+	acc["v"] = 4.0
+	acc["tree"] = ["blade_t1", "blade_t2_1"]
+	var r: SaveClean.Read = SaveClean.new().read(JsJson.write(acc))
+	var a: Dictionary = r.account
+	var paid: float = AccountNum.f(a["refund"])
+	ok(paid > 0.0, "the points are paid back")
+	eq(a["chartRefund"], paid, "all of it from the chart")
+	var body: String = Lobby.chart_notice_text(a, paid)[1]
+	ok(body.contains("old chart was cleared") and not body.contains("cultivation paths"), "chart only: " + body)
+
+
 ## A save from the JavaScript game at rank 10 with old chart points: the step marks it (legacyRank 9, rankNotice 1),
 ## refunds the chart, and the notice names the bonuses ranks 5 to 10 gave and what the old table had opened.
 func test_chart_notice_for_an_old_rank() -> void:

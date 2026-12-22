@@ -4,7 +4,8 @@ extends RefCounted
 ## tests/godot/ref/account_data.cjs (--check tells when they drift apart). Read through JsJson, so every number is
 ## exactly the one written there; numbers in the account rules come from here, never from .gd text. The Meridian
 ## Chart is the port's own (data/account/chart.json, written by tools/chart/make_chart.cjs), and the prices of the
-## old chart come from its frozen copy (data/account/chart_v1.json) for the save step that refunds it. The gear rules
+## old chart come from its frozen copy (data/account/chart_v1.json) for the save step that refunds it; the chart that
+## followed it is frozen too (data/account/chart_v2.json), for the save step 4->5 that refunds it. The gear rules
 ## are the port's own too (data/account/gear.json, the owner, 21 December 2026): its rarities, bag size and slot main
 ## stats replace the JavaScript game's; account.json's tier_mul, stats' roll sizes and rules.gear stay, for reading
 ## items from before (SaveClean.restore, AccountGear.convert_old).
@@ -13,6 +14,7 @@ extends RefCounted
 const FILE: String = "res://data/account/account.json"
 const CHART_FILE: String = "res://data/account/chart.json"
 const OLD_CHART_FILE: String = "res://data/account/chart_v1.json"
+const V2_CHART_FILE: String = "res://data/account/chart_v2.json"
 const GEAR_FILE: String = "res://data/account/gear.json"
 
 var meta_v: float = 0.0
@@ -39,8 +41,15 @@ var chart_nodes: Dictionary = {}
 var chart_branches: Array = []
 ## The prestige layers (chart.json "prestige": cost, fade, words, branches; ChartPrestige reads them).
 var chart_prestige: Dictionary = {}
+## The hexagon the base chart is drawn in ({x, y, r, corner}: its centre, the distance to a corner, the first
+## corner's angle in degrees), for the chart's view.
+var chart_frame: Dictionary = {}
 ## The old chart's prices (chart_v1.json, frozen): node id -> Jade, for the save step 1->2.
 var old_chart_cost: Dictionary = {}
+## The second chart (chart_v2.json, frozen), for the save step 4->5: its "nodes" by id and its "branches" and
+## "prestige" as saved.
+var v2_chart_nodes: Dictionary = {}
+var v2_chart: Dictionary = {}
 ## old v1/v2 `ranks`: Array of {top, prices}
 var old_ranks: Array = []
 var keep_arts: Array = []
@@ -235,11 +244,21 @@ func _load_chart(path: String, old_path: String) -> void:
 	for n: Dictionary in chart.get("nodes", []):
 		chart_nodes[n["id"]] = n
 	chart_prestige = AccountNum.meta_obj(chart.get("prestige", null))
+	chart_frame = AccountNum.meta_obj(chart.get("frame", null))
 	var old: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(old_path))
 	if not old.ok or not (old.value is Dictionary):
 		errors.append("%s: %s" % [old_path, old.error])
 		return
 	for n: Dictionary in (old.value as Dictionary).get("nodes", []):
 		old_chart_cost[n["id"]] = num(n, "cost")
+	var v2: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string(V2_CHART_FILE))
+	if not v2.ok or not (v2.value is Dictionary):
+		errors.append("%s: %s" % [V2_CHART_FILE, v2.error])
+		return
+	v2_chart = v2.value
+	for n: Dictionary in v2_chart.get("nodes", []):
+		v2_chart_nodes[n["id"]] = n
+	if v2_chart_nodes.is_empty():
+		errors.append(V2_CHART_FILE + ": the chart is missing")
 	if chart_nodes.is_empty() or chart_branches.is_empty() or old_chart_cost.is_empty():
 		errors.append(path + ": the chart is missing")

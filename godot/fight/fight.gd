@@ -224,6 +224,7 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	h.ward_t = h.stats.get_stat("ward_cd")
 	h.ward = h.ward_t > 0.0
 	h.goal = Loot.goal_at(self, 1)
+	h.haste_cap = data.rule("haste_cap")
 	heroes.append(h)
 	h.armory = Armory.new(data, h.stats, hero_i, stars)
 	h.armory.start(start_with)
@@ -315,7 +316,8 @@ func set_master_at(t: float) -> void:
 
 
 ## The JavaScript game's pace for the tests that compare with it: the master at 3:00, the schedule unstretched, no
-## growth of the hits, the linear level curve. Called before the first step and before set_vows (it sets the master's time back).
+## growth of the hits, no limit on attack speed (FightHero.haste_cap), the linear level curve. Called before the
+## first step and before set_vows (it sets the master's time back).
 func use_js_pace() -> void:
 	paced = false
 	_run_len = data.rule("run_length")
@@ -325,6 +327,9 @@ func use_js_pace() -> void:
 	master_rage = 0
 	_master_at = _run_len
 	_next_elite = data.rule("elite_first") / world.get_stat("elite_rate")
+	# The JavaScript game has no limit on attack speed.
+	for h: FightHero in heroes:
+		h.haste_cap = 0.0
 	StageEvents.start(self)
 	# The JavaScript game's level curve (Loot.goal_at): 5 more qi for every level.
 	for h: FightHero in heroes:

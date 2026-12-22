@@ -208,7 +208,7 @@ static func spirit_swords(f: Fight, h: FightHero, w: WeaponState, n: int, dmg: f
 	var target: Foe = Arms.nearest(f, idle.x, idle.y, range_d)
 	if target == null:
 		return
-	w.t = cd / (h.stats.get_stat("haste") * (1.0 + _n(f, "spirit", "per_blade") * (n - 1)))
+	w.t = cd / (h.haste() * (1.0 + _n(f, "spirit", "per_blade") * (n - 1)))
 	var a: float = Arms.angle_to(idle.x, idle.y, target.x, target.y)
 	idle.mode = 1
 	idle.hits.clear()
@@ -226,7 +226,7 @@ static func _ribbon(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 	var back: bool = lv >= 4 and not awake
 	if not _arc_has(f, h, ang, reach, half) and not (back and _arc_has(f, h, ang + PI, reach, half)):
 		return
-	w.t = _n(f, "ribbon", "cd") / (h.stats.get_stat("haste") * (_n(f, "ribbon", "fast5") if lv >= 5 else 1.0))
+	w.t = _n(f, "ribbon", "cd") / (h.haste() * (_n(f, "ribbon", "fast5") if lv >= 5 else 1.0))
 	var dmg: float = Arms.base(f, h, "ribbon") * _n(f, "ribbon", "mul") * Arms._step_mul(f, lv, "ribbon") \
 		* (_n(f, "ribbon", "awake_mul") if awake else 1.0)
 	_lash(f, h, ang, reach, half, dmg)
@@ -272,7 +272,7 @@ static func _quake(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 	var big: float = _n(f, "quake", "reach") * _area(h) * (_n(f, "quake", "reach3") if lv >= 3 else 1.0)
 	if not Arms.any(f, h.x, h.y, big):
 		return
-	w.t = _n(f, "quake", "cd") * (_n(f, "quake", "cd4") if lv >= 4 else 1.0) / h.stats.get_stat("haste")
+	w.t = _n(f, "quake", "cd") * (_n(f, "quake", "cd4") if lv >= 4 else 1.0) / h.haste()
 	var dmg: float = Arms.base(f, h, "quake") * _n(f, "quake", "mul") * Arms._step_mul(f, lv, "quake")
 	var stun: float = _n(f, "quake", "stun4") if lv >= 4 else _n(f, "quake", "stun")
 	var x: float = h.x
@@ -314,7 +314,7 @@ static func _stomp(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: fl
 static func _shade(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) -> void:
 	shade_follow(f, h, w, 2 if awake else 1)
 	if not h.armory.weapons.has("daggers") and Arms._due(f, w) and Arms.any(f, h.x, h.y, _n(f, "shade", "alone_range")):
-		w.t = _n(f, "shade", "alone_cd") / h.stats.get_stat("haste")
+		w.t = _n(f, "shade", "alone_cd") / h.haste()
 		shade_volley(f, h, w, lv, awake)
 
 
@@ -359,7 +359,7 @@ static func shade_volley(f: Fight, h: FightHero, w: WeaponState, lv: int, awake:
 static func _bell(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) -> void:
 	if not Arms._due(f, w):
 		return
-	w.t = (_n(f, "bell", "cd5") if lv >= 5 else _n(f, "bell", "cd")) / h.stats.get_stat("haste")
+	w.t = (_n(f, "bell", "cd5") if lv >= 5 else _n(f, "bell", "cd")) / h.haste()
 	var r: float = _n(f, "bell", "r") * _area(h) * (_n(f, "bell", "r3") if lv >= 3 else 1.0) * (_n(f, "bell", "awake_r") if awake else 1.0)
 	Arms.blast(f, h, h.x, h.y, r, Arms.base(f, h, "bell") * _n(f, "bell", "mul") * Arms._step_mul(f, lv, "bell")
 		* (_n(f, "bell", "awake_mul") if awake else 1.0), "bell")
@@ -381,7 +381,7 @@ static func _knives(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 	var targets: Array[Foe] = random_foes(f, h.x, h.y, _n(f, "knives", "range"), n)
 	if targets.is_empty():
 		return
-	w.t = _n(f, "knives", "cd") / h.stats.get_stat("haste")
+	w.t = _n(f, "knives", "cd") / h.haste()
 	var dmg: float = Arms.base(f, h, "knives") * _n(f, "knives", "mul") * (_n(f, "knives", "dmg3") if lv >= 3 else 1.0)
 	var pierce: int = (1 if lv >= 5 else 0) + int(h.stats.get_stat("pierce"))
 	for i: int in n:
@@ -410,7 +410,7 @@ static func _palm(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 	var targets: Array[Foe] = random_foes(f, h.x, h.y, _n(f, "palm", "range"), n)
 	if targets.is_empty():
 		return
-	w.t = (_n(f, "palm", "cd5") if lv >= 5 else _n(f, "palm", "cd")) * (_n(f, "palm", "awake_cd") if awake else 1.0) / h.stats.get_stat("haste")
+	w.t = (_n(f, "palm", "cd5") if lv >= 5 else _n(f, "palm", "cd")) * (_n(f, "palm", "awake_cd") if awake else 1.0) / h.haste()
 	var dmg: float = Arms.base(f, h, "palm") * _n(f, "palm", "mul") * Arms._step_mul(f, lv, "palm") * (_n(f, "palm", "awake_mul") if awake else 1.0)
 	for e: Foe in targets:
 		f.vfx("heavens" if awake else "bolt", h, e.x, e.y)
@@ -425,7 +425,7 @@ static func _gourd(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 	var targets: Array[Foe] = random_foes(f, h.x, h.y, _n(f, "gourd", "range"), n)
 	if targets.is_empty():
 		return
-	w.t = _n(f, "gourd", "cd") / h.stats.get_stat("haste")
+	w.t = _n(f, "gourd", "cd") / h.haste()
 	var b: float = Arms.base(f, h, "gourd") * Arms._step_mul(f, lv, "gourd")
 	var pool_r: float = _n(f, "gourd", "pool_r") * _area(h) * (_n(f, "gourd", "pool_r4") if lv >= 4 else 1.0) * (_n(f, "gourd", "awake_r") if awake else 1.0)
 	for i: int in n:
@@ -452,7 +452,7 @@ static func _spear(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 	if aim.is_empty():
 		return
 	var ang: float = aim[0]
-	w.t = _n(f, "spear", "cd") / h.stats.get_stat("haste")
+	w.t = _n(f, "spear", "cd") / h.haste()
 	var dmg: float = Arms.base(f, h, "spear") * _n(f, "spear", "mul") * Arms._step_mul(f, lv, "spear")
 	_thrust(f, h, ang, length, dmg, awake)
 	if lv >= 4:
@@ -510,7 +510,7 @@ static func _talisman(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bo
 	var targets: Array[Foe] = random_foes(f, h.x, h.y, _n(f, "talisman", "range"), n)
 	if targets.is_empty():
 		return
-	w.t = _n(f, "talisman", "cd") / h.stats.get_stat("haste")
+	w.t = _n(f, "talisman", "cd") / h.haste()
 	var dmg: float = Arms.base(f, h, "talisman") * _n(f, "talisman", "mul") * Arms._step_mul(f, lv, "talisman")
 	var blast: float = _n(f, "talisman", "blast") * _area(h) * (_n(f, "talisman", "blast4") if lv >= 4 else 1.0)
 	for i: int in n:
@@ -548,7 +548,7 @@ static func _hammer(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool
 		any_near = any_near or Arms.any(f, hd.x, hd.y, star_r)
 	if not any_near:
 		return
-	w.t = _n(f, "hammer", "star_cd") / h.stats.get_stat("haste")
+	w.t = _n(f, "hammer", "star_cd") / h.haste()
 	for hd: WeaponState.Orb in w.orbs:
 		f.vfx("meteor", h, hd.x, hd.y, star_r)
 		Arms.ground(f, hd.x, hd.y, star_r, dmg * _n(f, "hammer", "star_mul"))
@@ -608,7 +608,7 @@ static func hammers(f: Fight, h: FightHero, w: WeaponState, n: int, orbit: float
 				break
 		var target: Foe = Arms.nearest(f, h.x, h.y, _n(f, "hammer", "reach") * _area(h)) if idle != null else null
 		if target != null and sqrt((target.x - h.x) * (target.x - h.x) + (target.y - h.y) * (target.y - h.y)) > orbit * _n(f, "hammer", "near"):
-			w.fling = fling / h.stats.get_stat("haste")
+			w.fling = fling / h.haste()
 			w.fire = true
 			var ta: float = Arms.angle_to(h.x, h.y, target.x, target.y)
 			idle.mode = 1

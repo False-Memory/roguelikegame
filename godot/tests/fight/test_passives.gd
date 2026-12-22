@@ -80,6 +80,32 @@ func test_rhythm_builds_while_moving_and_fades_standing() -> void:
 	eq(h.flow, 1.0, "Wind Step fills the flow at once")
 
 
+
+## In a run attack speed counts for at most data/fight/rules.json haste_cap (x2.5 the base: the owner, 22 December
+## 2026, no "machine gun"); the stat keeps every change, so Dancer's Rhythm fading over the cap takes off exactly what
+## it added. Fight.use_js_pace (the tests that compare with the JavaScript game) has no limit.
+func test_haste_stops_at_the_cap_in_a_run() -> void:
+	var cap: float = FightData.shared().rule("haste_cap")
+	eq(cap, 2.5, "x2.5")
+	var f: Fight = Fight.new(5, 0, 0, [["max", "=", 1000000.0], ["haste", "=", 2.45]], [], 0, 1)
+	var h: FightHero = f.heroes[0]
+	h.armory.passives["rhythm"] = 5
+	eq(h.haste(), 2.45, "under the cap it counts whole")
+	f.set_move(0, 1.0, 0.0)
+	for i: int in 120:
+		f.step()
+	ok(absf(h.stats.get_stat("haste") - 2.75) < 0.000001, "the stat holds the full flow (+30%)")
+	eq(h.haste(), cap, "what the weapons use stops at x2.5")
+	f.set_move(0, 0.0, 0.0)
+	for i: int in 90:
+		f.step()
+	ok(absf(h.haste() - 2.45) < 0.000001, "the flow faded: back to x2.45")
+	var js: Fight = Fight.new(5, 0, 0, [["haste", "=", 4.0]], [], 0, 1)
+	js.use_js_pace()
+	eq(js.heroes[0].haste(), 4.0, "with the JavaScript game's pace there is no limit")
+	var game: Fight = Fight.new(5, 0, 0, [["haste", "=", 4.0]], [], 0, 1)
+	eq(game.heroes[0].haste(), cap, "in the game's own pace there is")
+
 func test_rhythm_does_nothing_without_the_passive() -> void:
 	var f: Fight = _fight("eye", 1)
 	var h: FightHero = f.heroes[0]

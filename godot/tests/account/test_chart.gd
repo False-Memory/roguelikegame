@@ -1,8 +1,10 @@
 extends PortTest
-## The port's Meridian Chart (data/account/chart.json, written by tools/chart/make_chart.cjs) and the save step 1->2
-## that refunds the old one (SaveClean step 1, at the frozen prices of data/account/chart_v1.json).
+## The port's Meridian Chart (data/account/chart.json, written by tools/chart/make_chart.cjs), the save step 1->2
+## that refunds the first one (SaveClean.old_chart, at the frozen prices of data/account/chart_v1.json) and the save
+## step 4->5 that refunds the second one and its prestige layers (SaveClean.reset_v2_chart, data/account/chart_v2.json).
 ## The data: every point is reachable from the root, the links go both ways, no id is used twice, no two points
-## stand on each other, the whole chart gives the totals of the balance of 21 December 2026 (NOW), crit chance only
+## stand on each other, the whole chart gives the totals of the hexagon of 21 December 2026 (NOW, at most a quarter
+## above the chart before it, BEFORE), crit chance only
 ## on a few Blade majors, each rank bonus whole on one rare point. The step: an old save with points gets their Jade back and an empty chart, a save
 ## without points changes only its version, and loading the result again refunds nothing more.
 
@@ -19,10 +21,19 @@ const RANK_POINTS: Dictionary = {"rank_sig": {"sigStart": 1.0}, "rank_bell": {"w
 	"rank_loot": {"runLoot": 8.0}, "rank_fall": {"fallKeep": 10.0}, "rank_vessel": {"hp": 22.0, "dmg": 10.0},
 	"rank_dash": {"dash": 8.0}, "rank_revive": {"ascLife": 1.0},
 	"rank_crown": {"runJade": 10.0, "runFame": 10.0, "runHeroXp": 10.0}}
-## The whole chart's totals after the balance of 21 December 2026 (tools/chart/make_chart.cjs MINOR_RULES and
-## MAJOR_STATS: minor points give +5% damage, +15% crit damage, no crit chance; the main stats of the other branches
-## two to three times what they were; move speed, attack speed, damage reduction and regeneration as they were).
-const NOW: Dictionary = {"dmg": 85.0, "critDmg": 195.0, "haste": 30.0, "atk": 10.0, "crit": 9.0, "weaponSlots": 2.0,
+## The whole chart's totals in the hexagon of 21 December 2026 (tools/chart/make_chart.cjs: the balanced points of
+## the chart before, the smaller new points that fill each branch's shape (FILL) and the points two branches share
+## (SHARED)).
+const NOW: Dictionary = {"dmg": 101.0, "critDmg": 237.0, "haste": 35.1, "atk": 10.0, "crit": 9.0, "armorPen": 22.0,
+	"weaponSlots": 2.0, "bell": 1.0, "count": 1.0, "pierce": 1.0, "speed": 65.0, "dash": 45.0, "pickup": 200.0,
+	"dashCharges": 1.0, "runJade": 102.0, "luck": 105.0, "heroXp": 158.0, "rerolls": 4.0, "banishes": 4.0,
+	"runLoot": 8.0, "runFame": 15.0, "runHeroXp": 20.0, "enemyHp": 25.0, "jade": 20.0, "xp": 131.0, "hp": 265.5,
+	"sigStart": 1.0, "startLevel": 3.0, "armor": 13.8, "passiveSlots": 1.0, "regen": 4.0, "wardStart": 1.0,
+	"ward": 20.0, "lives": 1.0, "area": 69.5, "restHeal": 15.0, "fallKeep": 10.0, "ascLife": 1.0, "inscriptionSlots": 1.0}
+## The totals of the chart before (chart_v2.json, the balance of 21 December 2026: minor points give +5% damage,
+## +15% crit damage, no crit chance). The owner's limit: a whole chart at most 20-25% stronger, so no stat may rise
+## by more than a quarter.
+const BEFORE: Dictionary = {"dmg": 85.0, "critDmg": 195.0, "haste": 30.0, "atk": 10.0, "crit": 9.0, "weaponSlots": 2.0,
 	"bell": 1.0, "count": 1.0, "pierce": 1.0, "speed": 55.0, "dash": 41.0, "pickup": 180.0, "dashCharges": 1.0,
 	"runJade": 92.0, "luck": 90.0, "heroXp": 138.0, "rerolls": 4.0, "banishes": 4.0, "runLoot": 8.0, "runFame": 15.0,
 	"runHeroXp": 20.0, "enemyHp": 25.0, "jade": 20.0, "xp": 117.0, "hp": 217.0, "sigStart": 1.0, "startLevel": 3.0,
@@ -74,7 +85,13 @@ func test_a_every_point_is_reachable_and_linked_both_ways() -> void:
 		if str(n.get("kind", "")) not in ["root", "minor", "major", "keystone"]:
 			bad.append("%s is of no known kind" % id)
 		var b: int = int(AccountContent.num(n, "branch"))
-		if id != MeridianChart.ROOT and (b < 0 or b >= _c().chart_branches.size()):
+		var two: Variant = n.get("between", null)
+		if two is Array:
+			# A point two branches share: on neither (-1), between two neighbouring branches.
+			var p: int = int(AccountNum.f((two as Array)[0])) if (two as Array).size() == 2 else -1
+			if b != -1 or p < 0 or p >= _c().chart_branches.size() or int(AccountNum.f((two as Array)[1])) != (p + 1) % _c().chart_branches.size():
+				bad.append("%s is shared but not between two neighbouring branches" % id)
+		elif id != MeridianChart.ROOT and (b < 0 or b >= _c().chart_branches.size()):
 			bad.append("%s is in no branch" % id)
 	var reached: Dictionary = {MeridianChart.ROOT: true}
 	var todo: Array = [MeridianChart.ROOT]
@@ -121,6 +138,10 @@ func test_c_the_whole_chart_gives_the_balanced_totals() -> void:
 		if not NOW.has(k):
 			bad.append("%s is new" % k)
 	eq(", ".join(bad), "", "each stat of the whole chart")
+	for k: Variant in BEFORE:
+		if AccountNum.or0(now.get(k, null)) > AccountNum.f(BEFORE[k]) * 1.25:
+			bad.append("%s: %s, above %s x 1.25" % [k, now.get(k, null), BEFORE[k]])
+	eq(", ".join(bad), "", "no stat more than a quarter above the chart before")
 	# Crit chance is scarce: on Blade's major points only.
 	for n: Dictionary in _c().chart_nodes.values():
 		if (n["stats"] as Dictionary).has("crit") and (str(n["kind"]) != "major" or int(AccountContent.num(n, "branch")) != 0):
@@ -162,7 +183,7 @@ func test_c_the_whole_chart_gives_the_balanced_totals() -> void:
 	print("INFO chart: %d points (%d minor, %d major, %d keystones, %d rank bonuses, the root); the points of the old chart cost %s Jade (the old one %s for %d points), the rank bonuses %s more" % [
 		_c().chart_nodes.size(), int(AccountNum.or0(kinds.get("minor", null))), int(AccountNum.or0(kinds.get("major", null))), int(AccountNum.or0(kinds.get("keystone", null))),
 		RANK_POINTS.size(), JsNum.num_text(cost), JsNum.num_text(old_cost), (old.get("nodes", []) as Array).size(), JsNum.num_text(rank_cost)])
-	ok(cost >= old_cost * 3.0 and cost <= old_cost * 4.0, "the old chart's points cost three to four times the old chart")
+	ok(cost >= old_cost * 4.0 and cost <= old_cost * 5.5, "the whole chart costs four to five and a half times the first chart")
 	check("chart_rank_cost", JsNum.num_text(rank_cost))
 	check("chart_points", str(_c().chart_nodes.size()))
 	check("chart_cost", JsNum.num_text(cost))
@@ -257,9 +278,9 @@ func test_f_a_save_without_points_changes_only_its_version() -> void:
 		var same: SaveClean.Read = _read(text.replace("\"v\":1", "\"v\":2"))
 		eq(JsJson.write(r.account), JsJson.write(same.account), "as version 2: " + text)
 		eq(r.account["v"], AccountContent.shared().meta_v, "upgraded: " + text)
-	# A save marked with chartRefund keeps its points of the new chart.
-	var now: SaveClean.Read = _read("{\"v\":2,\"jade\":5,\"chartRefund\":0,\"tree\":[\"blade_t2_1\",\"blade_t1\"]}")
-	eq(now.account["tree"], ["blade_t2_1", "blade_t1"], "a version 2 save keeps its points")
+	# A save of version 5 marked with chartRefund keeps its points of the new chart.
+	var now: SaveClean.Read = _read("{\"v\":5,\"jade\":5,\"chartRefund\":0,\"tree\":[\"blade_t2_1\",\"blade_t1\"]}")
+	eq(now.account["tree"], ["blade_t2_1", "blade_t1"], "a version 5 save keeps its points")
 	eq(now.account["jade"], 5.0, "and its Jade")
 	eq(MeridianChart.owned(now.account), PackedStringArray(["root", "blade_t2_1", "blade_t1"]), "which the new chart knows")
 	# A save numbered 2 or more without the mark (a later JavaScript save step) holds the old chart's points: refunded.
@@ -299,3 +320,48 @@ func test_g_the_store_banks_the_refund_at_once() -> void:
 	var again: Dictionary = SaveStore.new(dir).load_account(AccountCtx.new(RngStream.new(3), "2026-12-21", 1797529479998.0))
 	eq(again["jade"], 65.0, "loaded again: no second refund")
 	_wipe(dir)
+
+
+## The save step 4->5 (SaveClean.reset_v2_chart): a port save holding the whole Blade branch of the second chart
+## (62,566 Jade at its prices) and two finished Blade prestige layers (514,000 and 927,000) and two points of the
+## third (49,000 and 88,000; an unreachable point and an unknown one pay nothing), and Fortune layers without
+## Fortune's base points (nothing: ChartPrestige.clean would have dropped them).
+func test_h_the_second_chart_and_its_prestige_are_paid_back_once() -> void:
+	var tree: Array = []
+	for id: Variant in _c().v2_chart_nodes:
+		if int(AccountContent.num(_c().v2_chart_nodes[id] as Dictionary, "branch")) == 0:
+			tree.append(id)
+	tree.append_array(["blade_t1", "root", "nowhere", "shared_blade_wind"])
+	var save: Dictionary = {"v": 4.0, "jade": 100.0, "refund": 5.0, "chartRefund": 0.0, "tree": tree,
+		"prestige": {"blade": {"done": 2.0, "cur": ["blade_p1", "blade_p2", "blade_p10", "nowhere"]}, "fortune": {"done": 1.0, "cur": []}}}
+	ok(SaveClean.refunds_chart(save), "the store sees the reset and writes it back at once")
+	var r: SaveClean.Read = _read(JsJson.write(save))
+	var paid: float = 62566.0 + 514000.0 + 927000.0 + 49000.0 + 88000.0
+	eq(r.account["v"], 5.0, "the save is now of version 5")
+	eq(r.account["jade"], 100.0 + paid, "the points and the prestige layers are paid back: %s Jade" % JsNum.num_text(paid))
+	eq(r.account["refund"], 5.0 + paid, "and told in the lobby's notice")
+	eq(r.account["tree"], [], "the chart is empty")
+	ok(not r.account.has(ChartPrestige.KEY), "the prestige layers are gone")
+	eq(r.account["chartRefund"], paid, "the notice's chart share holds it (the first chart's refund is not run again)")
+	# The same prices from the rules of today (the third chart keeps the prestige data and each branch's dearest point).
+	eq(ChartPrestige.layer_cost("blade", 1) + ChartPrestige.layer_cost("blade", 2) + ChartPrestige.cost("blade", 3, "blade_p1")
+			+ ChartPrestige.cost("blade", 3, "blade_p2"), 514000.0 + 927000.0 + 49000.0 + 88000.0, "the layers' prices agree with ChartPrestige")
+	# Loaded again, nothing more is paid; the notice, once told, is gone.
+	ok(not SaveClean.refunds_chart(r.account), "the store sees nothing more to do")
+	var again: SaveClean.Read = _read(JsJson.write(r.account))
+	eq(again.account["jade"], 100.0 + paid, "a second load pays nothing more")
+	eq(again.account["refund"], 5.0 + paid, "and the notice is the same")
+	var told: AccountActions.Result = AccountActions.refund_ack(again.account, AccountCtx.new())
+	var after: SaveClean.Read = _read(JsJson.write(told.account))
+	eq(after.account["jade"], 100.0 + paid, "after the notice: the Jade stays")
+	eq(after.account["refund"], 0.0, "and nothing is told again")
+	# A JavaScript save (no chartRefund) is refunded once, by the first chart's step, at its prices; its prestige
+	# field (which the JavaScript game never writes) is dropped by the cleaner, as before.
+	var js: SaveClean.Read = _read("{\"v\":1,\"jade\":3,\"tree\":[\"blade_t1\",\"blade_t2\"],\"prestige\":{\"blade\":{\"done\":2}}}")
+	eq(js.account["jade"], 3.0 + 15.0 + 40.0, "a JavaScript save: the first chart's prices, once")
+	eq(js.account["chartRefund"], 55.0, "marked by the first chart's step")
+	ok(not js.account.has(ChartPrestige.KEY), "and no prestige")
+	# A save of version 5 is not touched.
+	var v5: SaveClean.Read = _read("{\"v\":5,\"jade\":1,\"chartRefund\":0,\"tree\":[\"blade_t1\"]}")
+	eq(v5.account["tree"], ["blade_t1"], "a version 5 save keeps its points")
+	eq(v5.account["jade"], 1.0, "and its Jade")
