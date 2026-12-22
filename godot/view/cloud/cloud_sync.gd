@@ -35,6 +35,7 @@ const MSG_CONFLICT: String = "Another device updated your cloud save. Compare sa
 const MSG_PAUSED: String = "Cloud sync paused. Your local progress stays here. Compare saves to try again."
 const MSG_PAUSED_ONLY: String = "Could not reach cloud save. Your progress is still saved in this browser. Compare saves to try again."
 const MSG_TAB: String = "Sync paused. Check the local save before continuing."
+const MSG_STORAGE: String = "Sync paused: this browser's storage could not be read. Reload the page to go on."
 const MSG_SIGNED_OUT: String = "Signed out. Local saves are active for guest play."
 const MSG_UNAVAILABLE: String = "Sign-in unavailable. You can still play locally. Reload to retry."
 const MSG_LOADED: String = "Sync paused: a save was loaded on this device. Compare saves to choose which progress to keep."
@@ -98,6 +99,8 @@ func poll() -> void:
 	if _stale and not _lobby_dialog():
 		_stale = false
 		_refresh()
+	if _queued >= 0:
+		_run_queued()
 	_prompt()
 
 
@@ -219,6 +222,8 @@ func _reply(req: int, status: int, body: String) -> void:
 				_remember(rev, str(w["text"]))
 				_status(_synced())
 				if AccountNum.truthy(w.get("ask", null)):
+					# Its question (keep the local save, or use the cloud's) settles what a Compare asked meanwhile.
+					_queued = -1
 					_keep_or_delete(null)
 			else:
 				dirty = false
@@ -227,6 +232,7 @@ func _reply(req: int, status: int, body: String) -> void:
 					_refuse(MSG_CONFLICT if status == 409 else "Could not upload your local save to the cloud. Nothing was changed.")
 		"import":
 			if rev >= 0.0:
+				_queued = -1
 				_imported(rev, w)
 			else:
 				dirty = false
@@ -239,9 +245,10 @@ func _reply(req: int, status: int, body: String) -> void:
 		flush()
 
 
-## A read asked for while an upload was on its way, made now (true when one was).
+## A read asked for while an upload was on its way, made now (true when one was made). It waits while another
+## upload is on its way or a dialog is open (an answer's own question, a refusal), and is then made from poll.
 func _run_queued() -> bool:
-	if _queued < 0:
+	if _queued < 0 or syncing or _lobby_dialog():
 		return false
 	var compare: bool = _queued == 1
 	_queued = -1
@@ -279,6 +286,7 @@ func read(compare: bool) -> void:
 	_read["req"] = req
 	if legacy_on:
 		_req += 1
+		_read["legacy_req"] = _req
 		_waits[_req] = {"kind": "legacy_read", "session": session}
 		link.legacy(_req, "sworn-save-read")
 
@@ -306,7 +314,7 @@ func _legacy(req: int, e: Dictionary) -> void:
 		if AccountNum.truthy(e.get("ok", null)) and main.menu != null:
 			main.menu.flash("The old browser save was removed")
 		return
-	if _read.is_empty() or str(w["session"]) != session:
+	if _read.is_empty() or _read.get("legacy_req", -1) != req or str(w["session"]) != session:
 		return
 	_read["legacy"] = _legacy_save(str(e.get("data", "")), str(e.get("host", "")))
 	_read["legacy_done"] = true
@@ -386,10 +394,11 @@ func _read_done() -> void:
 					_load_cloud(ctx, true)
 					return
 	_status(MSG_OFF)
-	if compare:
-		if not _lobby_dialog():
-			_ask(ctx, true)
+	if compare and not _lobby_dialog():
+		_ask(ctx, true)
 		return
+	# Asked once no other dialog is up (a question is never dropped).
+	ctx["compare"] = compare
 	pending = ctx
 	_prompt()
 
@@ -402,7 +411,7 @@ func _prompt() -> void:
 		var ctx: Dictionary = pending
 		pending = {}
 		if str(ctx["session"]) == session and not _held():
-			_ask(ctx, false)
+			_ask(ctx, AccountNum.truthy(ctx.get("compare", false)))
 		return
 	if welcome_pending and ready and session == "" and not _held():
 		welcome_pending = false
@@ -554,7 +563,7 @@ func _keep_local() -> void:
 		return
 	_disable_only()
 	_status(_synced())
-	main.menu.flash("Cloud sync is on · local save kept")
+	main.menu.flash("Cloud sync is on · local save kept" if revision >= 0.0 else "Local save kept")
 
 
 ## C2 cured: the old site's save goes through the same comparison as a save file, against this device's progress
@@ -687,7 +696,7 @@ func store_held() -> void:
 	if session == "":
 		return
 	_pause()
-	_status(MSG_TAB)
+	_status(MSG_STORAGE if main.store != null and main.store.held == "storage" else MSG_TAB)
 
 
 ## cloud.js cloudSaved: the store wrote the account; when this tab follows the cloud, it is sent.
@@ -773,7 +782,11 @@ func sign_out() -> void:
 
 # ---------------------------------------------------------------- state
 
+## The message for sync on; MSG_OFF when this tab does not follow the cloud (revision < 0), so it never says on when
+## it is off.
 func _synced() -> String:
+	if revision < 0.0:
+		return MSG_OFF
 	return "Cloud sync is on. The cloud save is used from now on; this browser keeps a working copy." if cloud_only \
 			else "Cloud sync is on for this tab. Signing out keeps local progress."
 

@@ -63,14 +63,25 @@ keeps an Undo copy.
 6. **Two tabs** (C8). Before this build writes the save, it checks that the browser still holds what this tab last
    read or wrote. When another tab wrote it since, nothing is written over it: this tab's progress is kept beside it
    (`mistbound.godot.preview.v1.other-tab-<time>`), the tab stops saving and syncing, and the menu says to reload
-   (the reload goes on with the newer save). The same check runs before every upload.
+   (the reload goes on with the newer save). The same check runs before every upload. The Save page lists the
+   copies kept this way ("Copies kept in this browser"), each with a "Load this copy" button that goes through the
+   usual load (compared, asked, and undoable). Only the newest three `other-tab` copies and the newest three
+   `before-load` copies are kept: older ones are removed after a successful write, or first when the storage is too
+   full for a new copy. Nothing else is ever removed (not `.v<n>`, `.unreadable`, the Undo record, or any key of the
+   browser game). A storage read that fails mid-session is not taken for another tab: the store holds with "The
+   browser's storage could not be read", and sync pauses.
 7. **The browser game's localStorage keys are never written or deleted.** Godot's own save key is the preview key
    (blueprint convention 22), and its cloud-only choice and mark are keys of its own. cloud.js deletes
    `mistbound.survival.v1` and its backups in cloud-only mode; this build does not.
 8. **Loading a save file or code** is done on the Save page, then Compare saves; the cloud dialog has no file
    buttons. After a player loads a save, sync pauses until they compare ("Sync paused: a save was loaded on this
    device…").
-9. **The save version.** This build writes a newer save version than the browser game (which reads only up to
+9. **Compare saves during an upload** (cloud.js drops it) is made once the upload's answer is in and no dialog is
+   open. When the upload's own question follows ("Save imported to cloud"), that question settles it; after a
+   refused upload (409) the compare is asked once the refusal is closed. A question is never dropped: it waits for
+   the lobby to have no other dialog. The "Cloud sync is on" messages are shown only while this tab follows the
+   cloud.
+10. **The save version.** This build writes a newer save version than the browser game (which reads only up to
    version 1). A save from the browser game loads here as it is (the cloud keeps version 1 until this build next
    saves), but once this build has saved and synced, the browser game refuses the cloud save ("made by a newer
    version"). Its own save in that browser is not changed, but a browser-game player who chose "Use the cloud save
