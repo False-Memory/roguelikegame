@@ -153,6 +153,7 @@ async function main() {
     pre.prestige = { blade: { done: 1, cur: ['blade_p1', 'blade_p2', 'blade_p3'] } }
     pre.jade = 2000000
     pre.chartRefund = 0  // the points are the port's chart's: no refund of an old chart
+    pre.v = 5  // and of today's chart (version 5): the step 4->5 would pay back and clear an older port save's
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 720 } })
     const p3 = await c3.newPage()
     const log3 = []

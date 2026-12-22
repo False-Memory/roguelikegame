@@ -44,6 +44,12 @@
    "blurb": "Qi itself: insight, reach and deeper scriptures."
   }
  ],
+ "frame": {
+  "x": 600,
+  "y": 600,
+  "r": 684,
+  "corner": -90
+ },
  "nodes": [
   {
    "id": "root",
@@ -75,10 +81,10 @@
     "dmg": 5
    },
    "x": 600,
-   "y": 546,
+   "y": 550,
    "links": [
-    "root",
-    "blade_t2_2"
+    "blade_t2_2",
+    "root"
    ]
   },
   {
@@ -92,10 +98,12 @@
     "dmg": 5
    },
    "x": 600,
-   "y": 492,
+   "y": 500,
    "links": [
     "blade_t2_1",
-    "blade_t2_3"
+    "blade_f2",
+    "blade_t2_3",
+    "blade_f1"
    ]
   },
   {
@@ -108,11 +116,10 @@
    "stats": {
     "dmg": 5
    },
-   "x": 600,
-   "y": 438,
+   "x": 643,
+   "y": 475,
    "links": [
-    "blade_t2_2",
-    "blade_b1_1"
+    "blade_t2_2"
    ]
   },
   {
@@ -125,11 +132,11 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 600,
-   "y": 384,
+   "x": 557,
+   "y": 425,
    "links": [
-    "blade_t2_3",
-    "blade_b1_2"
+    "blade_f2",
+    "blade_t1"
    ]
   },
   {
@@ -142,12 +149,11 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 656,
-   "y": 328,
+   "x": 600,
+   "y": 400,
    "links": [
-    "blade_b1_1",
-    "blade_b1_3",
-    "wind_t2_2"
+    "blade_f2",
+    "blade_f4"
    ]
   },
   {
@@ -160,13 +166,12 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 600,
-   "y": 272,
+   "x": 513,
+   "y": 350,
    "links": [
-    "blade_b1_2",
-    "blade_a2_1",
-    "blade_b2_1",
-    "blade_t3_1"
+    "blade_a2_2",
+    "blade_a2_3",
+    "blade_t1"
    ]
   },
   {
@@ -179,11 +184,12 @@
    "stats": {
     "dmg": 5
    },
-   "x": 553,
-   "y": 246,
+   "x": 687,
+   "y": 350,
    "links": [
-    "blade_b1_3",
-    "blade_a2_2"
+    "blade_f7",
+    "blade_f6",
+    "blade_a1"
    ]
   },
   {
@@ -196,12 +202,11 @@
    "stats": {
     "dmg": 5
    },
-   "x": 456,
-   "y": 248,
+   "x": 557,
+   "y": 325,
    "links": [
-    "blade_a2_1",
-    "blade_a2_3",
-    "spirit_b1_1"
+    "blade_b2_1",
+    "blade_b1_3"
    ]
   },
   {
@@ -214,10 +219,14 @@
    "stats": {
     "dmg": 5
    },
-   "x": 502,
-   "y": 163,
+   "x": 470,
+   "y": 325,
    "links": [
-    "blade_a2_2"
+    "blade_b1_3",
+    "blade_b2_3",
+    "blade_t3_w",
+    "shared_spirit_blade",
+    "spirit_f3"
    ]
   },
   {
@@ -230,11 +239,12 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 647,
-   "y": 246,
+   "x": 557,
+   "y": 275,
    "links": [
-    "blade_b1_3",
-    "blade_b2_2"
+    "blade_t3_1",
+    "blade_a2_2",
+    "blade_f5"
    ]
   },
   {
@@ -247,11 +257,11 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 744,
-   "y": 248,
+   "x": 643,
+   "y": 275,
    "links": [
-    "blade_b2_1",
-    "blade_b2_3"
+    "blade_f6",
+    "blade_t3_2"
    ]
   },
   {
@@ -264,10 +274,12 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 698,
-   "y": 163,
+   "x": 470,
+   "y": 275,
    "links": [
-    "blade_b2_2"
+    "blade_a2_3",
+    "blade_t3_1",
+    "blade_f11"
    ]
   },
   {
@@ -280,11 +292,11 @@
    "stats": {
     "dmg": 5
    },
-   "x": 600,
-   "y": 218,
+   "x": 513,
+   "y": 250,
    "links": [
-    "blade_b1_3",
-    "blade_t3_2"
+    "blade_b2_1",
+    "blade_b2_3"
    ]
   },
   {
@@ -297,11 +309,11 @@
    "stats": {
     "dmg": 5
    },
-   "x": 552,
-   "y": 190,
+   "x": 687,
+   "y": 250,
    "links": [
-    "blade_t3_1",
-    "blade_t3_3"
+    "blade_f9",
+    "blade_b2_2"
    ]
   },
   {
@@ -314,11 +326,11 @@
    "stats": {
     "dmg": 5
    },
-   "x": 552,
-   "y": 134,
+   "x": 773,
+   "y": 250,
    "links": [
-    "blade_t3_2",
-    "blade_t3_4"
+    "blade_f9",
+    "blade_x_1"
    ]
   },
   {
@@ -331,13 +343,10 @@
    "stats": {
     "dmg": 5
    },
-   "x": 600,
-   "y": 106,
+   "x": 427,
+   "y": 200,
    "links": [
-    "blade_t3_3",
-    "blade_x_1",
-    "blade_a1",
-    "blade_t4_1"
+    "blade_f11"
    ]
   },
   {
@@ -350,11 +359,10 @@
    "stats": {
     "haste": 1
    },
-   "x": 647,
-   "y": 80,
+   "x": 773,
+   "y": 200,
    "links": [
-    "blade_t3_4",
-    "blade_x_2"
+    "blade_t3_3"
    ]
   },
   {
@@ -367,11 +375,12 @@
    "stats": {
     "haste": 1
    },
-   "x": 744,
-   "y": 82,
+   "x": 643,
+   "y": 125,
    "links": [
-    "blade_x_1",
-    "blade_x_3"
+    "blade_f12",
+    "blade_x_3",
+    "blade_f16"
    ]
   },
   {
@@ -384,11 +393,12 @@
    "stats": {
     "haste": 1
    },
-   "x": 698,
-   "y": -3,
+   "x": 687,
+   "y": 150,
    "links": [
-    "blade_x_2",
-    "blade_t1"
+    "blade_t4_3",
+    "blade_b3_1",
+    "blade_x_2"
    ]
   },
   {
@@ -402,10 +412,11 @@
     "atk": 2,
     "crit": 1
    },
-   "x": 697,
-   "y": 53,
+   "x": 513,
+   "y": 400,
    "links": [
-    "blade_x_3"
+    "blade_b1_1",
+    "blade_b1_3"
    ]
   },
   {
@@ -420,10 +431,11 @@
     "crit": 2,
     "armorPen": 5
    },
-   "x": 546,
-   "y": 76,
+   "x": 687,
+   "y": 400,
    "links": [
-    "blade_t3_4"
+    "blade_f3",
+    "blade_a2_1"
    ]
   },
   {
@@ -436,11 +448,10 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 600,
-   "y": 52,
+   "x": 557,
+   "y": 75,
    "links": [
-    "blade_t3_4",
-    "blade_t4_2"
+    "blade_f13"
    ]
   },
   {
@@ -454,10 +465,10 @@
     "critDmg": 15
    },
    "x": 600,
-   "y": -2,
+   "y": 50,
    "links": [
-    "blade_t4_1",
-    "blade_t4_3"
+    "blade_f14",
+    "blade_b3_2"
    ]
   },
   {
@@ -470,12 +481,11 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 600,
-   "y": -56,
+   "x": 730,
+   "y": 175,
    "links": [
-    "blade_t4_2",
-    "blade_t3_w",
-    "blade_b3_1"
+    "blade_b3_3",
+    "blade_x_3"
    ]
   },
   {
@@ -490,10 +500,10 @@
     "crit": 2,
     "armorPen": 7
    },
-   "x": 546,
-   "y": -86,
+   "x": 513,
+   "y": 300,
    "links": [
-    "blade_t4_3"
+    "blade_a2_3"
    ]
   },
   {
@@ -506,11 +516,11 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 600,
-   "y": -110,
+   "x": 687,
+   "y": 100,
    "links": [
-    "blade_t4_3",
-    "blade_b3_2"
+    "blade_x_3",
+    "blade_b3_4"
    ]
   },
   {
@@ -523,11 +533,13 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 648,
-   "y": -138,
+   "x": 600,
+   "y": 0,
    "links": [
-    "blade_b3_1",
-    "blade_b3_3"
+    "blade_t4_2",
+    "blade_k",
+    "blade_f21",
+    "blade_t5_1"
    ]
   },
   {
@@ -540,11 +552,11 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 648,
-   "y": -194,
+   "x": 773,
+   "y": 150,
    "links": [
-    "blade_b3_2",
-    "blade_b3_4"
+    "blade_f22",
+    "blade_t4_3"
    ]
   },
   {
@@ -557,14 +569,11 @@
    "stats": {
     "critDmg": 15
    },
-   "x": 600,
-   "y": -222,
+   "x": 730,
+   "y": 75,
    "links": [
-    "blade_b3_3",
-    "rank_bell",
-    "blade_t5_1",
-    "blade_t5_w",
-    "blade_k"
+    "blade_f22",
+    "blade_b3_1"
    ]
   },
   {
@@ -578,10 +587,10 @@
     "weaponSlots": 1,
     "bell": 1
    },
-   "x": 600,
-   "y": -166,
+   "x": 687,
+   "y": 300,
    "links": [
-    "blade_b3_4"
+    "blade_f7"
    ]
   },
   {
@@ -594,11 +603,10 @@
    "stats": {
     "dmg": 5
    },
-   "x": 553,
-   "y": -248,
+   "x": 557,
+   "y": -25,
    "links": [
-    "blade_b3_4",
-    "blade_t5_2"
+    "blade_b3_2"
    ]
   },
   {
@@ -611,11 +619,11 @@
    "stats": {
     "dmg": 5
    },
-   "x": 486,
-   "y": -222,
+   "x": 427,
+   "y": 150,
    "links": [
-    "blade_t5_1",
-    "blade_t5_3"
+    "blade_f19",
+    "blade_f20"
    ]
   },
   {
@@ -628,11 +636,11 @@
    "stats": {
     "dmg": 5
    },
-   "x": 448,
-   "y": -283,
+   "x": 383,
+   "y": 75,
    "links": [
-    "blade_t5_2",
-    "blade_t5_4"
+    "blade_f20",
+    "blade_f23"
    ]
   },
   {
@@ -645,11 +653,11 @@
    "stats": {
     "dmg": 5
    },
-   "x": 502,
-   "y": -331,
+   "x": 817,
+   "y": 75,
    "links": [
-    "blade_t5_3",
-    "blade_a3"
+    "blade_f22",
+    "blade_f24"
    ]
   },
   {
@@ -664,10 +672,10 @@
     "dmg": -10,
     "crit": 2
    },
-   "x": 503,
-   "y": -275,
+   "x": 470,
+   "y": 125,
    "links": [
-    "blade_t5_4"
+    "blade_f20"
    ]
   },
   {
@@ -683,10 +691,10 @@
     "crit": 2,
     "armorPen": 10
    },
-   "x": 654,
-   "y": -252,
+   "x": 730,
+   "y": 125,
    "links": [
-    "blade_b3_4"
+    "blade_f22"
    ]
   },
   {
@@ -700,9 +708,9 @@
     "weaponSlots": 1
    },
    "x": 600,
-   "y": -292,
+   "y": -50,
    "links": [
-    "blade_b3_4"
+    "blade_b3_2"
    ]
   },
   {
@@ -715,11 +723,11 @@
    "stats": {
     "speed": 2
    },
-   "x": 647,
-   "y": 573,
+   "x": 643,
+   "y": 575,
    "links": [
-    "root",
-    "wind_t1_2"
+    "wind_t1_2",
+    "root"
    ]
   },
   {
@@ -732,8 +740,8 @@
    "stats": {
     "speed": 2
    },
-   "x": 694,
-   "y": 547,
+   "x": 687,
+   "y": 550,
    "links": [
     "wind_t1_1",
     "wind_t1_3"
@@ -749,11 +757,12 @@
    "stats": {
     "speed": 2
    },
-   "x": 742,
-   "y": 523,
+   "x": 730,
+   "y": 525,
    "links": [
     "wind_t1_2",
-    "wind_t2_1"
+    "wind_t2_1",
+    "wind_f1"
    ]
   },
   {
@@ -766,12 +775,12 @@
    "stats": {
     "haste": 1
    },
-   "x": 791,
+   "x": 773,
    "y": 500,
    "links": [
     "wind_t1_3",
-    "wind_t2_2",
-    "fortune_t2_1"
+    "wind_t2_3",
+    "wind_f2"
    ]
   },
   {
@@ -784,12 +793,12 @@
    "stats": {
     "haste": 1
    },
-   "x": 818,
-   "y": 425,
+   "x": 773,
+   "y": 450,
    "links": [
-    "wind_t2_1",
-    "wind_t2_3",
-    "blade_b1_2"
+    "wind_f1",
+    "wind_a1_2",
+    "wind_a1_1"
    ]
   },
   {
@@ -802,12 +811,11 @@
    "stats": {
     "haste": 1
    },
-   "x": 892,
-   "y": 452,
+   "x": 817,
+   "y": 525,
    "links": [
-    "wind_t2_2",
-    "wind_a1_1",
-    "wind_b1_1"
+    "wind_t2_1",
+    "wind_a1_3"
    ]
   },
   {
@@ -820,11 +828,11 @@
    "stats": {
     "haste": 1
    },
-   "x": 900,
-   "y": 399,
+   "x": 773,
+   "y": 400,
    "links": [
-    "wind_t2_3",
-    "wind_a1_2"
+    "wind_t2_2",
+    "wind_b1_1"
    ]
   },
   {
@@ -837,11 +845,11 @@
    "stats": {
     "haste": 1
    },
-   "x": 863,
-   "y": 309,
+   "x": 817,
+   "y": 425,
    "links": [
-    "wind_a1_1",
-    "wind_a1_3"
+    "wind_t2_2",
+    "wind_b1_3"
    ]
   },
   {
@@ -854,10 +862,11 @@
    "stats": {
     "haste": 1
    },
-   "x": 959,
-   "y": 322,
+   "x": 860,
+   "y": 500,
    "links": [
-    "wind_a1_2"
+    "wind_t2_3",
+    "wind_b1_2"
    ]
   },
   {
@@ -870,11 +879,11 @@
    "stats": {
     "speed": 2
    },
-   "x": 943,
-   "y": 433,
+   "x": 817,
+   "y": 375,
    "links": [
-    "wind_t2_3",
-    "wind_b1_2"
+    "wind_a1_1",
+    "wind_a2_1"
    ]
   },
   {
@@ -887,11 +896,12 @@
    "stats": {
     "speed": 2
    },
-   "x": 1015,
-   "y": 466,
+   "x": 903,
+   "y": 525,
    "links": [
-    "wind_b1_1",
-    "wind_b1_3"
+    "wind_a1_3",
+    "wind_a2_3",
+    "wind_a2_2"
    ]
   },
   {
@@ -904,13 +914,11 @@
    "stats": {
     "speed": 3
    },
-   "x": 1047,
-   "y": 394,
+   "x": 860,
+   "y": 400,
    "links": [
-    "wind_b1_2",
-    "wind_a2_1",
-    "wind_b2_1",
-    "wind_t3_1"
+    "wind_a1_2",
+    "wind_f5"
    ]
   },
   {
@@ -923,11 +931,12 @@
    "stats": {
     "haste": 1.3
    },
-   "x": 1059,
-   "y": 341,
+   "x": 773,
+   "y": 350,
    "links": [
-    "wind_b1_3",
-    "wind_a2_2"
+    "wind_b1_1",
+    "shared_blade_wind",
+    "blade_f7"
    ]
   },
   {
@@ -940,11 +949,12 @@
    "stats": {
     "haste": 1.3
    },
-   "x": 1030,
-   "y": 249,
+   "x": 903,
+   "y": 575,
    "links": [
-    "wind_a2_1",
-    "wind_a2_3"
+    "wind_b1_2",
+    "shared_wind_fortune",
+    "fortune_a2_3"
    ]
   },
   {
@@ -957,10 +967,11 @@
    "stats": {
     "haste": 1.4
    },
-   "x": 1125,
-   "y": 270,
+   "x": 946,
+   "y": 500,
    "links": [
-    "wind_a2_2"
+    "wind_b1_2",
+    "wind_b2_3"
    ]
   },
   {
@@ -973,11 +984,11 @@
    "stats": {
     "dash": 3
    },
-   "x": 1085,
-   "y": 433,
+   "x": 946,
+   "y": 450,
    "links": [
-    "wind_b1_3",
-    "wind_b2_2"
+    "wind_f4",
+    "wind_t3_2"
    ]
   },
   {
@@ -990,11 +1001,11 @@
    "stats": {
     "dash": 3
    },
-   "x": 1109,
-   "y": 526,
+   "x": 946,
+   "y": 400,
    "links": [
-    "wind_b2_1",
-    "wind_b2_3"
+    "wind_f4",
+    "wind_f7"
    ]
   },
   {
@@ -1007,10 +1018,11 @@
    "stats": {
     "dash": 3
    },
-   "x": 1178,
-   "y": 458,
+   "x": 990,
+   "y": 525,
    "links": [
-    "wind_b2_2"
+    "wind_a2_3",
+    "wind_x_1"
    ]
   },
   {
@@ -1024,11 +1036,11 @@
     "speed": 3,
     "dash": 3
    },
-   "x": 1099,
-   "y": 379,
+   "x": 946,
+   "y": 350,
    "links": [
-    "wind_b1_3",
-    "wind_t3_2"
+    "wind_f5",
+    "wind_x_2"
    ]
   },
   {
@@ -1042,11 +1054,11 @@
     "speed": 3,
     "dash": 3
    },
-   "x": 1139,
-   "y": 418,
+   "x": 990,
+   "y": 425,
    "links": [
-    "wind_t3_1",
-    "wind_t3_3"
+    "wind_b2_1",
+    "wind_f8"
    ]
   },
   {
@@ -1060,11 +1072,11 @@
     "speed": 3,
     "dash": 3
    },
-   "x": 1193,
-   "y": 403,
+   "x": 860,
+   "y": 350,
    "links": [
-    "wind_t3_2",
-    "wind_t3_4"
+    "wind_f6",
+    "wind_f9"
    ]
   },
   {
@@ -1078,12 +1090,11 @@
     "speed": 3,
     "dash": 3
    },
-   "x": 1207,
-   "y": 349,
+   "x": 903,
+   "y": 275,
    "links": [
-    "wind_t3_3",
-    "wind_x_1",
-    "wind_t4_1"
+    "wind_f6",
+    "wind_t4_2"
    ]
   },
   {
@@ -1097,11 +1108,11 @@
     "speed": 1,
     "pickup": 10
    },
-   "x": 1223,
-   "y": 298,
+   "x": 1033,
+   "y": 500,
    "links": [
-    "wind_t3_4",
-    "wind_x_2"
+    "wind_b2_3",
+    "wind_t4_3"
    ]
   },
   {
@@ -1115,11 +1126,11 @@
     "speed": 2,
     "pickup": 10
    },
-   "x": 1202,
-   "y": 203,
+   "x": 990,
+   "y": 325,
    "links": [
-    "wind_x_1",
-    "wind_x_3"
+    "wind_t3_1",
+    "wind_f10"
    ]
   },
   {
@@ -1133,10 +1144,11 @@
     "speed": 2,
     "pickup": 10
    },
-   "x": 1295,
-   "y": 232,
+   "x": 1033,
+   "y": 400,
    "links": [
-    "wind_x_2"
+    "wind_f7",
+    "wind_a3_2"
    ]
   },
   {
@@ -1150,11 +1162,10 @@
     "haste": 1.3,
     "speed": 1
    },
-   "x": 1260,
-   "y": 339,
+   "x": 1033,
+   "y": 350,
    "links": [
-    "wind_t3_4",
-    "wind_t4_2"
+    "wind_f7"
    ]
   },
   {
@@ -1168,11 +1179,11 @@
     "haste": 1.3,
     "speed": 2
    },
-   "x": 1313,
-   "y": 330,
+   "x": 860,
+   "y": 250,
    "links": [
-    "wind_t4_1",
-    "wind_t4_3"
+    "wind_a3_3",
+    "wind_t3_4"
    ]
   },
   {
@@ -1186,13 +1197,12 @@
     "haste": 1.4,
     "speed": 2
    },
-   "x": 1367,
-   "y": 322,
+   "x": 1076,
+   "y": 525,
    "links": [
-    "wind_t4_2",
-    "wind_a3_1",
-    "wind_b3_1",
-    "wind_t5_1"
+    "wind_x_1",
+    "wind_k",
+    "wind_a3_4"
    ]
   },
   {
@@ -1200,16 +1210,16 @@
    "branch": 1,
    "kind": "minor",
    "name": "Storm Tempo I",
-   "desc": "+2% attack speed.",
+   "desc": "+1.5% attack speed.",
    "cost": 1700,
    "stats": {
-    "haste": 2
+    "haste": 1.5
    },
-   "x": 1398,
-   "y": 366,
+   "x": 1076,
+   "y": 425,
    "links": [
-    "wind_t4_3",
-    "wind_a3_2"
+    "wind_f8",
+    "wind_f11"
    ]
   },
   {
@@ -1217,16 +1227,15 @@
    "branch": 1,
    "kind": "minor",
    "name": "Storm Tempo II",
-   "desc": "+2% attack speed.",
+   "desc": "+1.5% attack speed.",
    "cost": 1700,
    "stats": {
-    "haste": 2
+    "haste": 1.5
    },
-   "x": 1380,
-   "y": 436,
+   "x": 1076,
+   "y": 375,
    "links": [
-    "wind_a3_1",
-    "wind_a3_3"
+    "wind_x_3"
    ]
   },
   {
@@ -1234,16 +1243,17 @@
    "branch": 1,
    "kind": "minor",
    "name": "Storm Tempo III",
-   "desc": "+2% attack speed.",
+   "desc": "+1.5% attack speed.",
    "cost": 1700,
    "stats": {
-    "haste": 2
+    "haste": 1.5
    },
-   "x": 1445,
-   "y": 466,
+   "x": 817,
+   "y": 275,
    "links": [
-    "wind_a3_2",
-    "wind_a3_4"
+    "wind_f9",
+    "wind_t4_2",
+    "rank_dash"
    ]
   },
   {
@@ -1251,15 +1261,15 @@
    "branch": 1,
    "kind": "minor",
    "name": "Storm Tempo IV",
-   "desc": "+2% attack speed.",
+   "desc": "+1.5% attack speed.",
    "cost": 1700,
    "stats": {
-    "haste": 2
+    "haste": 1.5
    },
-   "x": 1486,
-   "y": 407,
+   "x": 1120,
+   "y": 550,
    "links": [
-    "wind_a3_3"
+    "wind_t4_3"
    ]
   },
   {
@@ -1273,11 +1283,11 @@
     "dash": 3,
     "speed": 2
    },
-   "x": 1387,
-   "y": 272,
+   "x": 1076,
+   "y": 325,
    "links": [
-    "wind_t4_3",
-    "wind_b3_2"
+    "wind_f10",
+    "wind_t5_1"
    ]
   },
   {
@@ -1291,11 +1301,12 @@
     "dash": 3,
     "speed": 2
    },
-   "x": 1354,
-   "y": 208,
+   "x": 1033,
+   "y": 250,
    "links": [
-    "wind_b3_1",
-    "wind_b3_3"
+    "wind_f12",
+    "wind_b3_3",
+    "wind_f10"
    ]
   },
   {
@@ -1309,11 +1320,11 @@
     "dash": 3,
     "speed": 2
    },
-   "x": 1411,
-   "y": 164,
+   "x": 990,
+   "y": 275,
    "links": [
     "wind_b3_2",
-    "wind_b3_4"
+    "wind_t5_2"
    ]
   },
   {
@@ -1327,11 +1338,10 @@
     "dash": 3,
     "speed": 2
    },
-   "x": 1464,
-   "y": 213,
+   "x": 1163,
+   "y": 425,
    "links": [
-    "wind_b3_3",
-    "rank_dash"
+    "wind_f11"
    ]
   },
   {
@@ -1344,10 +1354,10 @@
    "stats": {
     "dash": 8
    },
-   "x": 1409,
-   "y": 220,
+   "x": 860,
+   "y": 300,
    "links": [
-    "wind_b3_4"
+    "wind_a3_3"
    ]
   },
   {
@@ -1361,11 +1371,11 @@
     "speed": 3,
     "haste": 1.2
    },
-   "x": 1420,
-   "y": 316,
+   "x": 1120,
+   "y": 300,
    "links": [
-    "wind_t4_3",
-    "wind_t5_2"
+    "wind_b3_1",
+    "wind_t5_3"
    ]
   },
   {
@@ -1379,11 +1389,11 @@
     "speed": 3,
     "haste": 1.2
    },
-   "x": 1474,
-   "y": 311,
+   "x": 946,
+   "y": 250,
    "links": [
-    "wind_t5_1",
-    "wind_t5_3"
+    "wind_b3_3",
+    "wind_t5_4"
    ]
   },
   {
@@ -1397,11 +1407,10 @@
     "speed": 3,
     "haste": 1.3
    },
-   "x": 1528,
-   "y": 307,
+   "x": 1163,
+   "y": 275,
    "links": [
-    "wind_t5_2",
-    "wind_t5_4"
+    "wind_t5_1"
    ]
   },
   {
@@ -1415,11 +1424,13 @@
     "speed": 3,
     "haste": 1.3
    },
-   "x": 1582,
-   "y": 304,
+   "x": 946,
+   "y": 200,
    "links": [
-    "wind_t5_3",
-    "wind_k"
+    "wind_t5_2",
+    "wind_f13",
+    "wind_fm1",
+    "wind_f14"
    ]
   },
   {
@@ -1432,10 +1443,10 @@
    "stats": {
     "dashCharges": 1
    },
-   "x": 1652,
-   "y": 298,
+   "x": 1120,
+   "y": 500,
    "links": [
-    "wind_t5_4"
+    "wind_t4_3"
    ]
   },
   {
@@ -1448,11 +1459,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 647,
-   "y": 627,
+   "x": 643,
+   "y": 625,
    "links": [
-    "root",
-    "fortune_t1_2"
+    "fortune_t1_2",
+    "root"
    ]
   },
   {
@@ -1465,11 +1476,13 @@
    "stats": {
     "runJade": 3
    },
-   "x": 691,
-   "y": 657,
+   "x": 687,
+   "y": 650,
    "links": [
-    "fortune_t1_1",
-    "fortune_t1_3"
+    "fortune_f1",
+    "fortune_t1_3",
+    "rank_reroll",
+    "fortune_t1_1"
    ]
   },
   {
@@ -1482,8 +1495,8 @@
    "stats": {
     "runJade": 3
    },
-   "x": 734,
-   "y": 690,
+   "x": 730,
+   "y": 625,
    "links": [
     "fortune_t1_2",
     "fortune_t2_1"
@@ -1499,12 +1512,11 @@
    "stats": {
     "luck": 5
    },
-   "x": 775,
-   "y": 726,
+   "x": 773,
+   "y": 650,
    "links": [
     "fortune_t1_3",
-    "fortune_t2_2",
-    "wind_t2_1"
+    "fortune_f2"
    ]
   },
   {
@@ -1517,12 +1529,11 @@
    "stats": {
     "luck": 5
    },
-   "x": 781,
-   "y": 805,
+   "x": 730,
+   "y": 725,
    "links": [
-    "fortune_t2_1",
-    "fortune_t2_3",
-    "sect_a1_1"
+    "fortune_f2",
+    "fortune_f1"
    ]
   },
   {
@@ -1535,13 +1546,14 @@
    "stats": {
     "luck": 5
    },
-   "x": 860,
-   "y": 799,
+   "x": 773,
+   "y": 750,
    "links": [
-    "fortune_t2_2",
-    "fortune_a1_1",
-    "fortune_b1_1",
-    "fortune_a2_1"
+    "fortune_a1_2",
+    "fortune_f3",
+    "fortune_t3",
+    "fortune_f2",
+    "fortune_a1_1"
    ]
   },
   {
@@ -1554,11 +1566,10 @@
    "stats": {
     "pickup": 10
    },
-   "x": 911,
-   "y": 780,
+   "x": 730,
+   "y": 775,
    "links": [
-    "fortune_t2_3",
-    "fortune_a1_2"
+    "fortune_t2_3"
    ]
   },
   {
@@ -1571,11 +1582,11 @@
    "stats": {
     "pickup": 10
    },
-   "x": 973,
-   "y": 706,
+   "x": 773,
+   "y": 800,
    "links": [
-    "fortune_a1_1",
-    "fortune_a1_3"
+    "fortune_b1_1",
+    "fortune_t2_3"
    ]
   },
   {
@@ -1588,10 +1599,12 @@
    "stats": {
     "pickup": 10
    },
-   "x": 1006,
-   "y": 797,
+   "x": 860,
+   "y": 700,
    "links": [
-    "fortune_a1_2"
+    "fortune_b1_3",
+    "fortune_f5",
+    "fortune_f3"
    ]
   },
   {
@@ -1604,11 +1617,12 @@
    "stats": {
     "runJade": 3
    },
-   "x": 848,
-   "y": 852,
+   "x": 817,
+   "y": 825,
    "links": [
-    "fortune_t2_3",
-    "fortune_b1_2"
+    "fortune_b1_2",
+    "fortune_a1_2",
+    "fortune_a2_1"
    ]
   },
   {
@@ -1621,11 +1635,13 @@
    "stats": {
     "runJade": 3
    },
-   "x": 783,
-   "y": 923,
+   "x": 860,
+   "y": 800,
    "links": [
     "fortune_b1_1",
-    "fortune_b1_3"
+    "fortune_f4",
+    "fortune_t3",
+    "fortune_f6"
    ]
   },
   {
@@ -1638,10 +1654,12 @@
    "stats": {
     "runJade": 3
    },
-   "x": 877,
-   "y": 944,
+   "x": 903,
+   "y": 725,
    "links": [
-    "fortune_b1_2"
+    "fortune_b2_1",
+    "fortune_a1_3",
+    "rank_jade"
    ]
   },
   {
@@ -1654,11 +1672,12 @@
    "stats": {
     "luck": 5
    },
-   "x": 931,
-   "y": 861,
+   "x": 817,
+   "y": 875,
    "links": [
-    "fortune_t2_3",
-    "fortune_a2_2"
+    "fortune_b1_1",
+    "rank_banish",
+    "shared_fortune_sect"
    ]
   },
   {
@@ -1671,11 +1690,10 @@
    "stats": {
     "luck": 5
    },
-   "x": 1010,
-   "y": 856,
+   "x": 817,
+   "y": 675,
    "links": [
-    "fortune_a2_1",
-    "fortune_a2_3"
+    "fortune_f5"
    ]
   },
   {
@@ -1688,13 +1706,13 @@
    "stats": {
     "luck": 5
    },
-   "x": 1015,
-   "y": 935,
+   "x": 903,
+   "y": 625,
    "links": [
-    "fortune_a2_2",
-    "fortune_b2_1",
-    "fortune_x_1",
-    "fortune_t4_1"
+    "fortune_f5",
+    "fortune_b2_3",
+    "shared_wind_fortune",
+    "wind_a2_2"
    ]
   },
   {
@@ -1707,11 +1725,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 1016,
-   "y": 989,
+   "x": 946,
+   "y": 700,
    "links": [
-    "fortune_a2_3",
-    "fortune_b2_2"
+    "fortune_b1_3",
+    "fortune_b2_3"
    ]
   },
   {
@@ -1724,11 +1742,12 @@
    "stats": {
     "runJade": 3
    },
-   "x": 969,
-   "y": 1074,
+   "x": 946,
+   "y": 850,
    "links": [
-    "fortune_b2_1",
-    "fortune_b2_3"
+    "fortune_x_1",
+    "fortune_f6",
+    "fortune_x_2"
    ]
   },
   {
@@ -1741,10 +1760,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 1066,
-   "y": 1072,
+   "x": 946,
+   "y": 650,
    "links": [
-    "fortune_b2_2"
+    "fortune_a2_3",
+    "fortune_b2_1"
    ]
   },
   {
@@ -1758,11 +1778,13 @@
     "runJade": 3,
     "heroXp": 6
    },
-   "x": 1060,
-   "y": 905,
+   "x": 990,
+   "y": 825,
    "links": [
-    "fortune_a2_3",
-    "fortune_x_2"
+    "fortune_b2_2",
+    "fortune_f9",
+    "rank_loot",
+    "fortune_t4_1"
    ]
   },
   {
@@ -1776,11 +1798,13 @@
     "runJade": 3,
     "heroXp": 6
    },
-   "x": 1103,
-   "y": 818,
+   "x": 946,
+   "y": 900,
    "links": [
-    "fortune_x_1",
-    "fortune_x_3"
+    "fortune_x_3",
+    "fortune_f10",
+    "rank_crown",
+    "fortune_b2_2"
    ]
   },
   {
@@ -1794,9 +1818,10 @@
     "runJade": 3,
     "heroXp": 6
    },
-   "x": 1157,
-   "y": 899,
+   "x": 903,
+   "y": 925,
    "links": [
+    "fortune_t4_3",
     "fortune_x_2"
    ]
   },
@@ -1811,11 +1836,13 @@
     "luck": 5,
     "runJade": 3
    },
-   "x": 1098,
-   "y": 978,
+   "x": 1033,
+   "y": 850,
    "links": [
-    "fortune_a2_3",
-    "fortune_t4_2"
+    "fortune_a3_2",
+    "fortune_f11",
+    "fortune_a3_w",
+    "fortune_x_1"
    ]
   },
   {
@@ -1829,11 +1856,13 @@
     "luck": 5,
     "runJade": 3
    },
-   "x": 1122,
-   "y": 1054,
+   "x": 1033,
+   "y": 750,
    "links": [
-    "fortune_t4_1",
-    "fortune_t4_3"
+    "fortune_a3_3",
+    "fortune_f12",
+    "fortune_b3_w",
+    "fortune_f9"
    ]
   },
   {
@@ -1847,14 +1876,11 @@
     "luck": 5,
     "runJade": 3
    },
-   "x": 1198,
-   "y": 1030,
+   "x": 903,
+   "y": 975,
    "links": [
-    "fortune_t4_2",
-    "rank_reroll",
-    "fortune_t3",
-    "fortune_a3_1",
-    "fortune_b3_1"
+    "fortune_f13",
+    "fortune_x_3"
    ]
   },
   {
@@ -1867,10 +1893,11 @@
    "stats": {
     "rerolls": 1
    },
-   "x": 1148,
-   "y": 1004,
+   "x": 730,
+   "y": 675,
    "links": [
-    "fortune_t4_3"
+    "fortune_t1_2",
+    "fortune_f2"
    ]
   },
   {
@@ -1883,10 +1910,11 @@
    "stats": {
     "rerolls": 1
    },
-   "x": 1243,
-   "y": 987,
+   "x": 817,
+   "y": 775,
    "links": [
-    "fortune_t4_3"
+    "fortune_t2_3",
+    "fortune_b1_2"
    ]
   },
   {
@@ -1899,11 +1927,11 @@
    "stats": {
     "luck": 5
    },
-   "x": 1208,
-   "y": 1083,
+   "x": 990,
+   "y": 975,
    "links": [
-    "fortune_t4_3",
-    "fortune_a3_2"
+    "fortune_f13",
+    "fortune_f10"
    ]
   },
   {
@@ -1916,11 +1944,11 @@
    "stats": {
     "luck": 5
    },
-   "x": 1163,
-   "y": 1139,
+   "x": 1076,
+   "y": 875,
    "links": [
-    "fortune_a3_1",
-    "fortune_a3_3"
+    "fortune_b3_1",
+    "fortune_t4_1"
    ]
   },
   {
@@ -1933,11 +1961,11 @@
    "stats": {
     "luck": 5
    },
-   "x": 1211,
-   "y": 1193,
+   "x": 1076,
+   "y": 725,
    "links": [
-    "fortune_a3_2",
-    "fortune_a3_4"
+    "fortune_t4_2",
+    "fortune_f14"
    ]
   },
   {
@@ -1950,10 +1978,11 @@
    "stats": {
     "luck": 5
    },
-   "x": 1272,
-   "y": 1156,
+   "x": 1076,
+   "y": 775,
    "links": [
-    "fortune_a3_3"
+    "fortune_f11",
+    "fortune_b3_3"
    ]
   },
   {
@@ -1966,11 +1995,13 @@
    "stats": {
     "runJade": 3
    },
-   "x": 1250,
-   "y": 1046,
+   "x": 1120,
+   "y": 850,
    "links": [
-    "fortune_t4_3",
-    "fortune_b3_2"
+    "fortune_a3_2",
+    "fortune_b3_3",
+    "fortune_a3_w",
+    "fortune_b3_4"
    ]
   },
   {
@@ -1983,11 +2014,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 1301,
-   "y": 1063,
+   "x": 990,
+   "y": 675,
    "links": [
-    "fortune_b3_1",
-    "fortune_b3_3"
+    "fortune_f12",
+    "fortune_f15"
    ]
   },
   {
@@ -2000,11 +2031,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 1352,
-   "y": 1081,
+   "x": 1120,
+   "y": 800,
    "links": [
-    "fortune_b3_2",
-    "fortune_b3_4"
+    "fortune_a3_4",
+    "fortune_b3_1"
    ]
   },
   {
@@ -2017,13 +2048,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 1402,
-   "y": 1101,
+   "x": 1120,
+   "y": 900,
    "links": [
-    "fortune_b3_3",
-    "rank_jade",
-    "rank_banish",
-    "rank_loot"
+    "fortune_b3_1",
+    "fortune_k"
    ]
   },
   {
@@ -2036,10 +2065,10 @@
    "stats": {
     "runJade": 6
    },
-   "x": 1405,
-   "y": 1163,
+   "x": 903,
+   "y": 675,
    "links": [
-    "fortune_b3_4"
+    "fortune_b1_3"
    ]
   },
   {
@@ -2052,10 +2081,10 @@
    "stats": {
     "banishes": 1
    },
-   "x": 1453,
-   "y": 1065,
+   "x": 817,
+   "y": 925,
    "links": [
-    "fortune_b3_4"
+    "fortune_a2_1"
    ]
   },
   {
@@ -2068,13 +2097,11 @@
    "stats": {
     "runLoot": 8
    },
-   "x": 1457,
-   "y": 1129,
+   "x": 946,
+   "y": 800,
    "links": [
-    "fortune_b3_4",
-    "rank_crown",
-    "fortune_a3_w",
-    "fortune_b3_w"
+    "fortune_f6",
+    "fortune_x_1"
    ]
   },
   {
@@ -2089,10 +2116,10 @@
     "runFame": 10,
     "runHeroXp": 10
    },
-   "x": 1511,
-   "y": 1098,
+   "x": 946,
+   "y": 950,
    "links": [
-    "rank_loot"
+    "fortune_x_2"
    ]
   },
   {
@@ -2105,10 +2132,11 @@
    "stats": {
     "banishes": 1
    },
-   "x": 1454,
-   "y": 1191,
+   "x": 1076,
+   "y": 825,
    "links": [
-    "rank_loot"
+    "fortune_t4_1",
+    "fortune_b3_1"
    ]
   },
   {
@@ -2121,12 +2149,10 @@
    "stats": {
     "rerolls": 1
    },
-   "x": 1511,
-   "y": 1161,
+   "x": 1033,
+   "y": 700,
    "links": [
-    "rank_loot",
-    "fortune_t5",
-    "fortune_k"
+    "fortune_t4_2"
    ]
   },
   {
@@ -2140,10 +2166,10 @@
     "rerolls": 1,
     "banishes": 1
    },
-   "x": 1503,
-   "y": 1223,
+   "x": 1076,
+   "y": 625,
    "links": [
-    "fortune_b3_w"
+    "fortune_f14"
    ]
   },
   {
@@ -2159,10 +2185,10 @@
     "luck": 25,
     "xp": 15
    },
-   "x": 1568,
-   "y": 1202,
+   "x": 1163,
+   "y": 925,
    "links": [
-    "fortune_b3_w"
+    "fortune_b3_4"
    ]
   },
   {
@@ -2176,10 +2202,10 @@
     "heroXp": 6
    },
    "x": 600,
-   "y": 654,
+   "y": 650,
    "links": [
-    "root",
-    "sect_t1_2"
+    "sect_t1_2",
+    "root"
    ]
   },
   {
@@ -2192,10 +2218,11 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 601,
-   "y": 708,
+   "x": 600,
+   "y": 700,
    "links": [
     "sect_t1_1",
+    "sect_f1",
     "sect_t1_3"
    ]
   },
@@ -2209,11 +2236,10 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 604,
-   "y": 762,
+   "x": 557,
+   "y": 725,
    "links": [
-    "sect_t1_2",
-    "sect_a1_1"
+    "sect_t1_2"
    ]
   },
   {
@@ -2226,12 +2252,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 608,
-   "y": 816,
+   "x": 643,
+   "y": 775,
    "links": [
-    "sect_t1_3",
-    "sect_a1_2",
-    "fortune_t2_2"
+    "sect_f1",
+    "sect_b1_1"
    ]
   },
   {
@@ -2244,11 +2269,13 @@
    "stats": {
     "runJade": 3
    },
-   "x": 556,
-   "y": 876,
+   "x": 557,
+   "y": 775,
    "links": [
-    "sect_a1_1",
-    "sect_a1_3"
+    "sect_f2",
+    "sect_a1_3",
+    "sect_t2",
+    "sect_f1"
    ]
   },
   {
@@ -2261,12 +2288,11 @@
    "stats": {
     "runJade": 3
    },
-   "x": 616,
-   "y": 927,
+   "x": 600,
+   "y": 800,
    "links": [
     "sect_a1_2",
-    "sect_b1_1",
-    "sect_a2_1"
+    "sect_b1_2"
    ]
   },
   {
@@ -2279,12 +2305,12 @@
    "stats": {
     "hp": 3
    },
-   "x": 573,
-   "y": 959,
+   "x": 643,
+   "y": 825,
    "links": [
-    "sect_a1_3",
-    "sect_b1_2",
-    "body_a1_3"
+    "sect_a1_1",
+    "sect_f3",
+    "rank_sig"
    ]
   },
   {
@@ -2297,11 +2323,11 @@
    "stats": {
     "hp": 5
    },
-   "x": 477,
-   "y": 971,
+   "x": 600,
+   "y": 850,
    "links": [
-    "sect_b1_1",
-    "sect_b1_3"
+    "sect_a1_3",
+    "sect_a2_1"
    ]
   },
   {
@@ -2314,10 +2340,11 @@
    "stats": {
     "hp": 5
    },
-   "x": 535,
-   "y": 1049,
+   "x": 513,
+   "y": 850,
    "links": [
-    "sect_b1_2"
+    "sect_a2_1",
+    "sect_f2"
    ]
   },
   {
@@ -2330,11 +2357,12 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 624,
-   "y": 980,
+   "x": 557,
+   "y": 875,
    "links": [
-    "sect_a1_3",
-    "sect_a2_2"
+    "sect_b1_3",
+    "sect_b1_2",
+    "sect_f4"
    ]
   },
   {
@@ -2347,10 +2375,11 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 633,
-   "y": 1034,
+   "x": 687,
+   "y": 900,
    "links": [
-    "sect_a2_1",
+    "sect_f3",
+    "sect_b2_1",
     "sect_a2_3"
    ]
   },
@@ -2364,11 +2393,11 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 643,
-   "y": 1087,
+   "x": 730,
+   "y": 875,
    "links": [
     "sect_a2_2",
-    "sect_b2_1"
+    "shared_fortune_sect"
    ]
   },
   {
@@ -2381,10 +2410,11 @@
    "stats": {
     "hp": 5
    },
-   "x": 655,
-   "y": 1139,
+   "x": 687,
+   "y": 950,
    "links": [
-    "sect_a2_3",
+    "sect_a2_2",
+    "sect_x_1",
     "sect_b2_2"
    ]
   },
@@ -2398,11 +2428,11 @@
    "stats": {
     "hp": 5
    },
-   "x": 612,
-   "y": 1206,
+   "x": 730,
+   "y": 925,
    "links": [
     "sect_b2_1",
-    "sect_b2_3"
+    "rank_elder"
    ]
   },
   {
@@ -2415,12 +2445,11 @@
    "stats": {
     "hp": 6
    },
-   "x": 679,
-   "y": 1249,
+   "x": 600,
+   "y": 950,
    "links": [
-    "sect_b2_2",
-    "sect_x_1",
-    "sect_t4_1"
+    "sect_f4",
+    "sect_x_3"
    ]
   },
   {
@@ -2434,11 +2463,12 @@
     "hp": 3,
     "heroXp": 6
    },
-   "x": 641,
-   "y": 1287,
+   "x": 687,
+   "y": 1000,
    "links": [
-    "sect_b2_3",
-    "sect_x_2"
+    "sect_b2_1",
+    "sect_t4_2",
+    "sect_t4_1"
    ]
   },
   {
@@ -2452,11 +2482,12 @@
     "hp": 5,
     "heroXp": 6
    },
-   "x": 548,
-   "y": 1313,
+   "x": 470,
+   "y": 925,
    "links": [
-    "sect_x_1",
-    "sect_x_3"
+    "sect_f5",
+    "rank_tutor",
+    "shared_sect_body"
    ]
   },
   {
@@ -2470,11 +2501,11 @@
     "hp": 5,
     "heroXp": 6
    },
-   "x": 617,
-   "y": 1381,
+   "x": 600,
+   "y": 1000,
    "links": [
-    "sect_x_2",
-    "sect_t2"
+    "sect_b2_3",
+    "sect_t4_3"
    ]
   },
   {
@@ -2487,10 +2518,10 @@
    "stats": {
     "atk": 2
    },
-   "x": 602,
-   "y": 1327,
+   "x": 557,
+   "y": 825,
    "links": [
-    "sect_x_3"
+    "sect_a1_2"
    ]
   },
   {
@@ -2504,11 +2535,11 @@
     "heroXp": 6,
     "xp": 3
    },
-   "x": 695,
-   "y": 1301,
+   "x": 643,
+   "y": 1025,
    "links": [
-    "sect_b2_3",
-    "sect_t4_2"
+    "sect_x_1",
+    "sect_f7"
    ]
   },
   {
@@ -2522,11 +2553,11 @@
     "heroXp": 6,
     "xp": 3
    },
-   "x": 764,
-   "y": 1338,
+   "x": 730,
+   "y": 1025,
    "links": [
-    "sect_t4_1",
-    "sect_t4_3"
+    "sect_x_1",
+    "sect_a3_1"
    ]
   },
   {
@@ -2540,14 +2571,12 @@
     "heroXp": 6,
     "xp": 3
    },
-   "x": 727,
-   "y": 1408,
+   "x": 557,
+   "y": 1025,
    "links": [
-    "sect_t4_2",
-    "rank_sig",
-    "sect_t3",
-    "sect_a3_1",
-    "sect_b3_1"
+    "sect_f6",
+    "sect_x_3",
+    "sect_a3_2"
    ]
   },
   {
@@ -2560,10 +2589,10 @@
    "stats": {
     "sigStart": 1
    },
-   "x": 711,
-   "y": 1354,
+   "x": 687,
+   "y": 800,
    "links": [
-    "sect_t4_3"
+    "sect_b1_1"
    ]
   },
   {
@@ -2576,10 +2605,10 @@
    "stats": {
     "startLevel": 1
    },
-   "x": 687,
-   "y": 1455,
+   "x": 557,
+   "y": 975,
    "links": [
-    "sect_t4_3"
+    "sect_f4"
    ]
   },
   {
@@ -2592,11 +2621,12 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 781,
-   "y": 1415,
+   "x": 730,
+   "y": 1075,
    "links": [
-    "sect_t4_3",
-    "sect_a3_2"
+    "sect_t4_2",
+    "sect_f8",
+    "rank_start"
    ]
   },
   {
@@ -2609,11 +2639,13 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 834,
-   "y": 1367,
+   "x": 513,
+   "y": 1050,
    "links": [
-    "sect_a3_1",
-    "sect_a3_3"
+    "sect_b3_2",
+    "sect_b3_1",
+    "rank_banner",
+    "sect_t4_3"
    ]
   },
   {
@@ -2626,11 +2658,10 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 891,
-   "y": 1411,
+   "x": 643,
+   "y": 1125,
    "links": [
-    "sect_a3_2",
-    "sect_a3_4"
+    "sect_f7"
    ]
   },
   {
@@ -2643,10 +2674,10 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 857,
-   "y": 1475,
+   "x": 817,
+   "y": 1025,
    "links": [
-    "sect_a3_3"
+    "rank_start"
    ]
   },
   {
@@ -2660,11 +2691,11 @@
     "armor": 0.7,
     "hp": 5
    },
-   "x": 746,
-   "y": 1458,
+   "x": 557,
+   "y": 1075,
    "links": [
-    "sect_t4_3",
-    "sect_b3_2"
+    "sect_a3_2",
+    "sect_f10"
    ]
   },
   {
@@ -2678,11 +2709,12 @@
     "armor": 0.7,
     "hp": 5
    },
-   "x": 767,
-   "y": 1508,
+   "x": 470,
+   "y": 1075,
    "links": [
-    "sect_b3_1",
-    "sect_b3_3"
+    "sect_t5_2",
+    "sect_a3_2",
+    "sect_b3_4"
    ]
   },
   {
@@ -2696,11 +2728,11 @@
     "armor": 0.8,
     "hp": 5
    },
-   "x": 788,
-   "y": 1558,
+   "x": 687,
+   "y": 1150,
    "links": [
-    "sect_b3_2",
-    "sect_b3_4"
+    "sect_f8",
+    "sect_t5_3"
    ]
   },
   {
@@ -2714,13 +2746,11 @@
     "armor": 0.8,
     "hp": 5
    },
-   "x": 809,
-   "y": 1608,
+   "x": 427,
+   "y": 1050,
    "links": [
-    "sect_b3_3",
-    "rank_elder",
-    "rank_tutor",
-    "rank_start"
+    "sect_b3_2",
+    "sect_a3_w"
    ]
   },
   {
@@ -2733,10 +2763,10 @@
    "stats": {
     "runJade": 10
    },
-   "x": 770,
-   "y": 1657,
+   "x": 773,
+   "y": 950,
    "links": [
-    "sect_b3_4"
+    "sect_b2_2"
    ]
   },
   {
@@ -2749,10 +2779,10 @@
    "stats": {
     "runHeroXp": 10
    },
-   "x": 871,
-   "y": 1614,
+   "x": 427,
+   "y": 950,
    "links": [
-    "sect_b3_4"
+    "sect_x_2"
    ]
   },
   {
@@ -2765,13 +2795,11 @@
    "stats": {
     "startLevel": 1
    },
-   "x": 833,
-   "y": 1665,
+   "x": 773,
+   "y": 1050,
    "links": [
-    "sect_b3_4",
-    "rank_banner",
-    "sect_t5_1",
-    "sect_t5_w"
+    "sect_a3_1",
+    "sect_a3_4"
    ]
   },
   {
@@ -2784,10 +2812,10 @@
    "stats": {
     "runFame": 5
    },
-   "x": 794,
-   "y": 1714,
+   "x": 513,
+   "y": 1100,
    "links": [
-    "rank_start"
+    "sect_a3_2"
    ]
   },
   {
@@ -2800,11 +2828,10 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 887,
-   "y": 1670,
+   "x": 817,
+   "y": 1075,
    "links": [
-    "rank_start",
-    "sect_t5_2"
+    "sect_f9"
    ]
   },
   {
@@ -2817,11 +2844,11 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 938,
-   "y": 1620,
+   "x": 470,
+   "y": 1125,
    "links": [
-    "sect_t5_1",
-    "sect_t5_3"
+    "sect_f11",
+    "sect_b3_2"
    ]
   },
   {
@@ -2834,11 +2861,10 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 997,
-   "y": 1662,
+   "x": 687,
+   "y": 1200,
    "links": [
-    "sect_t5_2",
-    "sect_t5_4"
+    "sect_b3_3"
    ]
   },
   {
@@ -2851,11 +2877,11 @@
    "stats": {
     "heroXp": 6
    },
-   "x": 965,
-   "y": 1727,
+   "x": 600,
+   "y": 1150,
    "links": [
-    "sect_t5_3",
-    "sect_a3_w"
+    "sect_f10",
+    "sect_t5_w"
    ]
   },
   {
@@ -2868,10 +2894,10 @@
    "stats": {
     "banishes": 1
    },
-   "x": 942,
-   "y": 1676,
+   "x": 383,
+   "y": 1075,
    "links": [
-    "sect_t5_4"
+    "sect_b3_4"
    ]
   },
   {
@@ -2884,11 +2910,10 @@
    "stats": {
     "startLevel": 1
    },
-   "x": 857,
-   "y": 1722,
+   "x": 600,
+   "y": 1200,
    "links": [
-    "rank_start",
-    "sect_k"
+    "sect_t5_4"
    ]
   },
   {
@@ -2901,10 +2926,10 @@
    "stats": {
     "passiveSlots": 1
    },
-   "x": 885,
-   "y": 1787,
+   "x": 773,
+   "y": 1150,
    "links": [
-    "sect_t5_w"
+    "sect_f8"
    ]
   },
   {
@@ -2917,11 +2942,11 @@
    "stats": {
     "hp": 5
    },
-   "x": 553,
-   "y": 627,
+   "x": 557,
+   "y": 625,
    "links": [
-    "root",
-    "body_t1_2"
+    "body_t1_2",
+    "root"
    ]
   },
   {
@@ -2934,11 +2959,13 @@
    "stats": {
     "hp": 5
    },
-   "x": 533,
-   "y": 703,
+   "x": 513,
+   "y": 650,
    "links": [
     "body_t1_1",
-    "body_t1_3"
+    "body_t2_1",
+    "body_t1_3",
+    "body_f1"
    ]
   },
   {
@@ -2951,13 +2978,11 @@
    "stats": {
     "hp": 6
    },
-   "x": 456,
-   "y": 683,
+   "x": 470,
+   "y": 625,
    "links": [
     "body_t1_2",
-    "body_t2_1",
-    "body_a1_1",
-    "body_b1_1"
+    "body_t2_2"
    ]
   },
   {
@@ -2970,11 +2995,11 @@
    "stats": {
     "armor": 0.6
    },
-   "x": 410,
-   "y": 655,
+   "x": 470,
+   "y": 675,
    "links": [
-    "body_t1_3",
-    "body_t2_2"
+    "body_t1_2",
+    "body_t2_3"
    ]
   },
   {
@@ -2987,12 +3012,11 @@
    "stats": {
     "armor": 0.7
    },
-   "x": 363,
-   "y": 570,
+   "x": 427,
+   "y": 650,
    "links": [
-    "body_t2_1",
-    "body_t2_3",
-    "spirit_t2_1"
+    "body_t1_3",
+    "body_a1_1"
    ]
   },
   {
@@ -3005,10 +3029,11 @@
    "stats": {
     "armor": 0.7
    },
-   "x": 313,
-   "y": 653,
+   "x": 427,
+   "y": 700,
    "links": [
-    "body_t2_2"
+    "body_t2_1",
+    "body_a1_2"
    ]
   },
   {
@@ -3021,11 +3046,12 @@
    "stats": {
     "hp": 5
    },
-   "x": 457,
-   "y": 737,
+   "x": 383,
+   "y": 675,
    "links": [
-    "body_t1_3",
-    "body_a1_2"
+    "body_t2_2",
+    "body_a1_2",
+    "body_a1_3"
    ]
   },
   {
@@ -3038,11 +3064,13 @@
    "stats": {
     "hp": 5
    },
-   "x": 508,
-   "y": 820,
+   "x": 383,
+   "y": 725,
    "links": [
+    "body_t2_3",
+    "body_f5",
     "body_a1_1",
-    "body_a1_3"
+    "body_f3"
    ]
   },
   {
@@ -3055,11 +3083,11 @@
    "stats": {
     "hp": 6
    },
-   "x": 411,
-   "y": 822,
+   "x": 340,
+   "y": 700,
    "links": [
-    "body_a1_2",
-    "sect_b1_1"
+    "body_a1_1",
+    "body_b1_2"
    ]
   },
   {
@@ -3072,11 +3100,12 @@
    "stats": {
     "regen": 0.1
    },
-   "x": 375,
-   "y": 730,
+   "x": 340,
+   "y": 800,
    "links": [
-    "body_t1_3",
-    "body_b1_2"
+    "body_f4",
+    "body_f6",
+    "body_b1_3"
    ]
   },
   {
@@ -3089,11 +3118,12 @@
    "stats": {
     "regen": 0.2
    },
-   "x": 298,
-   "y": 710,
+   "x": 297,
+   "y": 725,
    "links": [
-    "body_b1_1",
-    "body_b1_3"
+    "body_a1_3",
+    "body_f6",
+    "body_a2_1"
    ]
   },
   {
@@ -3106,13 +3136,12 @@
    "stats": {
     "regen": 0.2
    },
-   "x": 278,
-   "y": 786,
+   "x": 297,
+   "y": 825,
    "links": [
-    "body_b1_2",
-    "body_a2_1",
-    "body_b2_1",
-    "body_t3_1"
+    "body_b1_1",
+    "body_f8",
+    "body_a2_3"
    ]
   },
   {
@@ -3125,10 +3154,11 @@
    "stats": {
     "hp": 6
    },
-   "x": 279,
-   "y": 840,
+   "x": 254,
+   "y": 750,
    "links": [
-    "body_b1_3",
+    "body_b1_2",
+    "body_b2_1",
     "body_a2_2"
    ]
   },
@@ -3142,11 +3172,12 @@
    "stats": {
     "hp": 6
    },
-   "x": 330,
-   "y": 923,
+   "x": 254,
+   "y": 700,
    "links": [
-    "body_a2_1",
-    "body_a2_3"
+    "body_f9",
+    "body_f10",
+    "body_a2_1"
    ]
   },
   {
@@ -3159,10 +3190,12 @@
    "stats": {
     "hp": 6
    },
-   "x": 233,
-   "y": 925,
+   "x": 297,
+   "y": 875,
    "links": [
-    "body_a2_2"
+    "body_t3_1",
+    "body_b2_3",
+    "body_b1_3"
    ]
   },
   {
@@ -3175,11 +3208,12 @@
    "stats": {
     "regen": 0.2
    },
-   "x": 232,
-   "y": 758,
+   "x": 210,
+   "y": 775,
    "links": [
-    "body_b1_3",
-    "body_b2_2"
+    "body_a2_1",
+    "body_b2_2",
+    "body_f11"
    ]
   },
   {
@@ -3192,11 +3226,13 @@
    "stats": {
     "regen": 0.3
    },
-   "x": 185,
-   "y": 673,
+   "x": 210,
+   "y": 825,
    "links": [
+    "body_f7",
+    "body_t3_3",
     "body_b2_1",
-    "body_b2_3"
+    "body_f8"
    ]
   },
   {
@@ -3209,10 +3245,11 @@
    "stats": {
     "regen": 0.3
    },
-   "x": 135,
-   "y": 756,
+   "x": 340,
+   "y": 850,
    "links": [
-    "body_b2_2"
+    "body_a2_3",
+    "body_t3_4"
    ]
   },
   {
@@ -3226,11 +3263,11 @@
     "armor": 1,
     "hp": 3
    },
-   "x": 231,
-   "y": 813,
+   "x": 297,
+   "y": 925,
    "links": [
-    "body_b1_3",
-    "body_t3_2"
+    "body_a2_3",
+    "body_x_1"
    ]
   },
   {
@@ -3244,11 +3281,11 @@
     "armor": 1,
     "hp": 3
    },
-   "x": 231,
-   "y": 869,
+   "x": 210,
+   "y": 875,
    "links": [
-    "body_t3_1",
-    "body_t3_3"
+    "body_f8",
+    "body_f13"
    ]
   },
   {
@@ -3262,11 +3299,11 @@
     "armor": 1,
     "hp": 5
    },
-   "x": 183,
-   "y": 897,
+   "x": 167,
+   "y": 850,
    "links": [
-    "body_t3_2",
-    "body_t3_4"
+    "body_b2_2",
+    "body_t4_1"
    ]
   },
   {
@@ -3280,13 +3317,12 @@
     "armor": 1,
     "hp": 5
    },
-   "x": 134,
-   "y": 869,
+   "x": 383,
+   "y": 875,
    "links": [
-    "body_t3_3",
-    "body_x_1",
-    "body_t4_1",
-    "body_a3_1"
+    "body_b2_3",
+    "body_f14",
+    "shared_sect_body"
    ]
   },
   {
@@ -3300,11 +3336,11 @@
     "regen": 0.2,
     "xp": 3
    },
-   "x": 88,
-   "y": 841,
+   "x": 340,
+   "y": 950,
    "links": [
-    "body_t3_4",
-    "body_x_2"
+    "body_f14",
+    "body_t3_1"
    ]
   },
   {
@@ -3318,11 +3354,11 @@
     "regen": 0.2,
     "xp": 3
    },
-   "x": 41,
-   "y": 756,
+   "x": 167,
+   "y": 700,
    "links": [
-    "body_x_1",
-    "body_x_3"
+    "body_t4_2",
+    "body_f10"
    ]
   },
   {
@@ -3336,10 +3372,13 @@
     "regen": 0.2,
     "xp": 3
    },
-   "x": -9,
-   "y": 839,
+   "x": 124,
+   "y": 825,
    "links": [
-    "body_x_2"
+    "body_f11",
+    "body_t4_1",
+    "body_f16",
+    "body_f15"
    ]
   },
   {
@@ -3353,11 +3392,13 @@
     "armor": 1,
     "hp": 3
    },
-   "x": 135,
-   "y": 923,
+   "x": 124,
+   "y": 875,
    "links": [
-    "body_t3_4",
-    "body_t4_2"
+    "body_t3_3",
+    "body_a3_2",
+    "body_x_3",
+    "body_f13"
    ]
   },
   {
@@ -3371,11 +3412,11 @@
     "armor": 1,
     "hp": 5
    },
-   "x": 186,
-   "y": 1006,
+   "x": 167,
+   "y": 650,
    "links": [
-    "body_t4_1",
-    "body_t4_3"
+    "body_x_2",
+    "body_f12"
    ]
   },
   {
@@ -3389,10 +3430,12 @@
     "armor": 1,
     "hp": 5
    },
-   "x": 89,
-   "y": 1008,
+   "x": 167,
+   "y": 950,
    "links": [
-    "body_t4_2"
+    "body_b3_1",
+    "body_f17",
+    "body_f13"
    ]
   },
   {
@@ -3405,11 +3448,10 @@
    "stats": {
     "hp": 9
    },
-   "x": 87,
-   "y": 896,
+   "x": 124,
+   "y": 925,
    "links": [
-    "body_t3_4",
-    "body_a3_2"
+    "body_f13"
    ]
   },
   {
@@ -3422,11 +3464,11 @@
    "stats": {
     "hp": 9
    },
-   "x": 40,
-   "y": 923,
+   "x": 80,
+   "y": 900,
    "links": [
-    "body_a3_1",
-    "body_a3_3"
+    "body_t4_1",
+    "body_k"
    ]
   },
   {
@@ -3439,11 +3481,11 @@
    "stats": {
     "hp": 9
    },
-   "x": -6,
-   "y": 950,
+   "x": 124,
+   "y": 725,
    "links": [
-    "body_a3_2",
-    "body_a3_4"
+    "body_b3_2",
+    "body_f15"
    ]
   },
   {
@@ -3456,13 +3498,11 @@
    "stats": {
     "hp": 11
    },
-   "x": -53,
-   "y": 977,
+   "x": 80,
+   "y": 800,
    "links": [
-    "body_a3_3",
-    "body_b3_1",
-    "rank_vessel",
-    "body_t5"
+    "body_f15",
+    "body_f19"
    ]
   },
   {
@@ -3476,11 +3516,11 @@
     "regen": 0.3,
     "hp": 3
    },
-   "x": -52,
-   "y": 1031,
+   "x": 167,
+   "y": 1000,
    "links": [
-    "body_a3_4",
-    "body_b3_2"
+    "body_t4_3",
+    "body_b3_3"
    ]
   },
   {
@@ -3494,11 +3534,12 @@
     "regen": 0.4,
     "hp": 3
    },
-   "x": 5,
-   "y": 1076,
+   "x": 80,
+   "y": 700,
    "links": [
-    "body_b3_1",
-    "body_b3_3"
+    "body_f20",
+    "body_a3_3",
+    "body_t5"
    ]
   },
   {
@@ -3512,11 +3553,11 @@
     "regen": 0.4,
     "hp": 5
    },
-   "x": -30,
-   "y": 1139,
+   "x": 210,
+   "y": 1025,
    "links": [
-    "body_b3_2",
-    "body_b3_4"
+    "body_b3_4",
+    "body_b3_1"
    ]
   },
   {
@@ -3530,11 +3571,12 @@
     "regen": 0.4,
     "hp": 5
    },
-   "x": -98,
-   "y": 1116,
+   "x": 254,
+   "y": 1000,
    "links": [
+    "body_f18",
     "body_b3_3",
-    "rank_ward"
+    "body_fm1"
    ]
   },
   {
@@ -3547,10 +3589,10 @@
    "stats": {
     "wardStart": 1
    },
-   "x": -50,
-   "y": 1087,
+   "x": 210,
+   "y": 675,
    "links": [
-    "body_b3_4"
+    "body_f12"
    ]
   },
   {
@@ -3564,10 +3606,10 @@
     "hp": 22,
     "dmg": 10
    },
-   "x": -106,
-   "y": 945,
+   "x": 340,
+   "y": 900,
    "links": [
-    "body_a3_4"
+    "body_f14"
    ]
   },
   {
@@ -3580,11 +3622,10 @@
    "stats": {
     "ward": 20
    },
-   "x": -107,
-   "y": 1008,
+   "x": 80,
+   "y": 750,
    "links": [
-    "body_a3_4",
-    "body_k"
+    "body_b3_2"
    ]
   },
   {
@@ -3597,10 +3638,10 @@
    "stats": {
     "lives": 1
    },
-   "x": -168,
-   "y": 1043,
+   "x": 37,
+   "y": 925,
    "links": [
-    "body_t5"
+    "body_a3_2"
    ]
   },
   {
@@ -3613,11 +3654,11 @@
    "stats": {
     "pickup": 10
    },
-   "x": 553,
-   "y": 573,
+   "x": 557,
+   "y": 575,
    "links": [
-    "root",
-    "spirit_t1_2"
+    "spirit_t1_2",
+    "root"
    ]
   },
   {
@@ -3630,8 +3671,8 @@
    "stats": {
     "pickup": 10
    },
-   "x": 507,
-   "y": 545,
+   "x": 513,
+   "y": 550,
    "links": [
     "spirit_t1_1",
     "spirit_t1_3"
@@ -3647,11 +3688,11 @@
    "stats": {
     "pickup": 10
    },
-   "x": 461,
-   "y": 517,
+   "x": 470,
+   "y": 525,
    "links": [
     "spirit_t1_2",
-    "spirit_t2_1"
+    "spirit_f1"
    ]
   },
   {
@@ -3664,12 +3705,11 @@
    "stats": {
     "xp": 4
    },
-   "x": 414,
-   "y": 490,
+   "x": 383,
+   "y": 525,
    "links": [
-    "spirit_t1_3",
-    "spirit_t2_2",
-    "body_t2_2"
+    "spirit_f1",
+    "spirit_f2"
    ]
   },
   {
@@ -3682,11 +3722,11 @@
    "stats": {
     "xp": 4
    },
-   "x": 395,
-   "y": 413,
+   "x": 427,
+   "y": 450,
    "links": [
-    "spirit_t2_1",
-    "spirit_t2_3"
+    "spirit_f1",
+    "spirit_a1_1"
    ]
   },
   {
@@ -3699,13 +3739,11 @@
    "stats": {
     "xp": 4
    },
-   "x": 318,
-   "y": 433,
+   "x": 383,
+   "y": 475,
    "links": [
-    "spirit_t2_2",
-    "spirit_a1_1",
-    "spirit_b1_1",
-    "spirit_a2_1"
+    "spirit_f1",
+    "spirit_a1_2"
    ]
   },
   {
@@ -3718,11 +3756,12 @@
    "stats": {
     "xp": 4
    },
-   "x": 275,
-   "y": 465,
+   "x": 427,
+   "y": 400,
    "links": [
-    "spirit_t2_3",
-    "spirit_a1_2"
+    "spirit_t2_2",
+    "spirit_f3",
+    "spirit_b1_2"
    ]
   },
   {
@@ -3735,11 +3774,12 @@
    "stats": {
     "xp": 4
    },
-   "x": 236,
-   "y": 554,
+   "x": 340,
+   "y": 450,
    "links": [
-    "spirit_a1_1",
-    "spirit_a1_3"
+    "spirit_t2_3",
+    "spirit_b1_3",
+    "spirit_f4"
    ]
   },
   {
@@ -3752,10 +3792,12 @@
    "stats": {
     "xp": 4
    },
-   "x": 178,
-   "y": 476,
+   "x": 297,
+   "y": 575,
    "links": [
-    "spirit_a1_2"
+    "spirit_f2",
+    "spirit_a2_1",
+    "shared_body_spirit"
    ]
   },
   {
@@ -3768,12 +3810,11 @@
    "stats": {
     "area": 3
    },
-   "x": 314,
-   "y": 379,
+   "x": 297,
+   "y": 525,
    "links": [
-    "spirit_t2_3",
-    "spirit_b1_2",
-    "blade_a2_2"
+    "spirit_f2",
+    "spirit_a2_3"
    ]
   },
   {
@@ -3786,11 +3827,11 @@
    "stats": {
     "area": 3
    },
-   "x": 357,
-   "y": 292,
+   "x": 383,
+   "y": 375,
    "links": [
-    "spirit_b1_1",
-    "spirit_b1_3"
+    "spirit_a1_1",
+    "spirit_f5"
    ]
   },
   {
@@ -3803,10 +3844,11 @@
    "stats": {
     "area": 3
    },
-   "x": 260,
-   "y": 299,
+   "x": 297,
+   "y": 475,
    "links": [
-    "spirit_b1_2"
+    "spirit_a1_2",
+    "spirit_b2_1"
    ]
   },
   {
@@ -3819,11 +3861,11 @@
    "stats": {
     "xp": 4
    },
-   "x": 233,
-   "y": 394,
+   "x": 254,
+   "y": 550,
    "links": [
-    "spirit_t2_3",
-    "spirit_a2_2"
+    "spirit_a1_3",
+    "spirit_b2_3"
    ]
   },
   {
@@ -3836,11 +3878,11 @@
    "stats": {
     "xp": 4
    },
-   "x": 205,
-   "y": 319,
+   "x": 383,
+   "y": 325,
    "links": [
-    "spirit_a2_1",
-    "spirit_a2_3"
+    "spirit_f3",
+    "spirit_f6"
    ]
   },
   {
@@ -3853,11 +3895,10 @@
    "stats": {
     "xp": 4
    },
-   "x": 131,
-   "y": 347,
+   "x": 254,
+   "y": 500,
    "links": [
-    "spirit_a2_2",
-    "spirit_b2_1",
+    "spirit_b1_1",
     "spirit_t3_1"
    ]
   },
@@ -3871,11 +3912,11 @@
    "stats": {
     "area": 3
    },
-   "x": 116,
-   "y": 295,
+   "x": 254,
+   "y": 450,
    "links": [
-    "spirit_a2_3",
-    "spirit_b2_2"
+    "spirit_b1_3",
+    "spirit_f7"
    ]
   },
   {
@@ -3888,11 +3929,10 @@
    "stats": {
     "area": 3
    },
-   "x": 138,
-   "y": 201,
+   "x": 297,
+   "y": 375,
    "links": [
-    "spirit_b2_1",
-    "spirit_b2_3"
+    "spirit_f4"
    ]
   },
   {
@@ -3905,10 +3945,11 @@
    "stats": {
     "area": 3
    },
-   "x": 45,
-   "y": 229,
+   "x": 210,
+   "y": 575,
    "links": [
-    "spirit_b2_2"
+    "spirit_a2_1",
+    "spirit_t3_3"
    ]
   },
   {
@@ -3922,11 +3963,11 @@
     "pickup": 14,
     "xp": 4
    },
-   "x": 78,
-   "y": 336,
+   "x": 210,
+   "y": 525,
    "links": [
     "spirit_a2_3",
-    "spirit_t3_2"
+    "spirit_f8"
    ]
   },
   {
@@ -3940,11 +3981,11 @@
     "pickup": 14,
     "xp": 4
    },
-   "x": 41,
-   "y": 377,
+   "x": 340,
+   "y": 300,
    "links": [
-    "spirit_t3_1",
-    "spirit_t3_3"
+    "spirit_f5",
+    "spirit_x_2"
    ]
   },
   {
@@ -3958,11 +3999,11 @@
     "pickup": 16,
     "xp": 4
    },
-   "x": -14,
-   "y": 366,
+   "x": 167,
+   "y": 550,
    "links": [
-    "spirit_t3_2",
-    "spirit_t3_4"
+    "spirit_b2_3",
+    "spirit_x_3"
    ]
   },
   {
@@ -3976,11 +4017,10 @@
     "pickup": 16,
     "xp": 4
    },
-   "x": -31,
-   "y": 312,
+   "x": 340,
+   "y": 250,
    "links": [
-    "spirit_t3_3",
-    "spirit_x_1",
+    "spirit_f6",
     "spirit_t4_1"
    ]
   },
@@ -3995,11 +4035,11 @@
     "area": 3,
     "dmg": 5
    },
-   "x": -55,
-   "y": 264,
+   "x": 254,
+   "y": 350,
    "links": [
-    "spirit_t3_4",
-    "spirit_x_2"
+    "spirit_f7",
+    "spirit_f9"
    ]
   },
   {
@@ -4013,11 +4053,10 @@
     "area": 3,
     "dmg": 5
    },
-   "x": -49,
-   "y": 167,
+   "x": 297,
+   "y": 275,
    "links": [
-    "spirit_x_1",
-    "spirit_x_3"
+    "spirit_t3_2"
    ]
   },
   {
@@ -4031,10 +4070,11 @@
     "area": 3,
     "dmg": 5
    },
-   "x": -136,
-   "y": 210,
+   "x": 124,
+   "y": 575,
    "links": [
-    "spirit_x_2"
+    "spirit_t3_3",
+    "spirit_t4_2"
    ]
   },
   {
@@ -4048,11 +4088,11 @@
     "area": 3,
     "pickup": 10
    },
-   "x": -85,
-   "y": 310,
+   "x": 340,
+   "y": 200,
    "links": [
     "spirit_t3_4",
-    "spirit_t4_2"
+    "spirit_t4_3"
    ]
   },
   {
@@ -4066,11 +4106,12 @@
     "area": 3,
     "pickup": 10
    },
-   "x": -139,
-   "y": 310,
+   "x": 80,
+   "y": 550,
    "links": [
-    "spirit_t4_1",
-    "spirit_t4_3"
+    "spirit_x_3",
+    "spirit_a3_2",
+    "spirit_f11"
    ]
   },
   {
@@ -4084,13 +4125,12 @@
     "area": 3,
     "pickup": 10
    },
-   "x": -193,
-   "y": 312,
+   "x": 297,
+   "y": 175,
    "links": [
-    "spirit_t4_2",
-    "spirit_a3_1",
-    "spirit_b3_1",
-    "rank_fall"
+    "spirit_t4_1",
+    "spirit_a3_3",
+    "spirit_b3_1"
    ]
   },
   {
@@ -4103,11 +4143,11 @@
    "stats": {
     "xp": 4
    },
-   "x": -221,
-   "y": 266,
+   "x": 167,
+   "y": 350,
    "links": [
-    "spirit_t4_3",
-    "spirit_a3_2"
+    "spirit_f9",
+    "spirit_a3_4"
    ]
   },
   {
@@ -4120,11 +4160,11 @@
    "stats": {
     "xp": 4
    },
-   "x": -198,
-   "y": 198,
+   "x": 80,
+   "y": 500,
    "links": [
-    "spirit_a3_1",
-    "spirit_a3_3"
+    "spirit_t4_2",
+    "rank_fall"
    ]
   },
   {
@@ -4137,11 +4177,11 @@
    "stats": {
     "xp": 4
    },
-   "x": -262,
-   "y": 163,
+   "x": 254,
+   "y": 200,
    "links": [
-    "spirit_a3_2",
-    "spirit_a3_4"
+    "spirit_t4_3",
+    "rank_revive"
    ]
   },
   {
@@ -4154,10 +4194,11 @@
    "stats": {
     "xp": 4
    },
-   "x": -307,
-   "y": 220,
+   "x": 124,
+   "y": 375,
    "links": [
-    "spirit_a3_3"
+    "spirit_a3_1",
+    "spirit_b3_4"
    ]
   },
   {
@@ -4170,11 +4211,11 @@
    "stats": {
     "area": 3
    },
-   "x": -216,
-   "y": 361,
+   "x": 254,
+   "y": 150,
    "links": [
     "spirit_t4_3",
-    "spirit_b3_2"
+    "spirit_f12"
    ]
   },
   {
@@ -4187,11 +4228,10 @@
    "stats": {
     "area": 3
    },
-   "x": -187,
-   "y": 426,
+   "x": 124,
+   "y": 275,
    "links": [
-    "spirit_b3_1",
-    "spirit_b3_3"
+    "spirit_f10"
    ]
   },
   {
@@ -4204,11 +4244,10 @@
    "stats": {
     "area": 3
    },
-   "x": -246,
-   "y": 467,
+   "x": 37,
+   "y": 575,
    "links": [
-    "spirit_b3_2",
-    "spirit_b3_4"
+    "spirit_f11"
    ]
   },
   {
@@ -4221,11 +4260,12 @@
    "stats": {
     "area": 3
    },
-   "x": -297,
-   "y": 415,
+   "x": 80,
+   "y": 350,
    "links": [
-    "spirit_b3_3",
-    "rank_rest"
+    "spirit_a3_4",
+    "spirit_f13",
+    "spirit_t5_3"
    ]
   },
   {
@@ -4238,10 +4278,10 @@
    "stats": {
     "restHeal": 15
    },
-   "x": -241,
-   "y": 411,
+   "x": 210,
+   "y": 375,
    "links": [
-    "spirit_b3_4"
+    "spirit_f7"
    ]
   },
   {
@@ -4254,10 +4294,10 @@
    "stats": {
     "fallKeep": 10
    },
-   "x": -255,
-   "y": 315,
+   "x": 124,
+   "y": 475,
    "links": [
-    "spirit_t4_3",
+    "spirit_a3_2",
     "spirit_t5_1"
    ]
   },
@@ -4272,11 +4312,11 @@
     "area": 3,
     "xp": 4
    },
-   "x": -309,
-   "y": 318,
+   "x": 167,
+   "y": 450,
    "links": [
     "rank_fall",
-    "spirit_t5_2"
+    "spirit_t5_4"
    ]
   },
   {
@@ -4290,11 +4330,11 @@
     "area": 3,
     "xp": 4
    },
-   "x": -363,
-   "y": 320,
+   "x": 254,
+   "y": 300,
    "links": [
-    "spirit_t5_1",
-    "spirit_t5_3"
+    "rank_revive",
+    "spirit_f14"
    ]
   },
   {
@@ -4308,11 +4348,10 @@
     "area": 3,
     "xp": 4
    },
-   "x": -417,
-   "y": 322,
+   "x": 37,
+   "y": 325,
    "links": [
-    "spirit_t5_2",
-    "spirit_t5_4"
+    "spirit_b3_4"
    ]
   },
   {
@@ -4326,12 +4365,10 @@
     "area": 3,
     "xp": 4
    },
-   "x": -471,
-   "y": 321,
+   "x": 210,
+   "y": 475,
    "links": [
-    "spirit_t5_3",
-    "rank_revive",
-    "spirit_k"
+    "spirit_t5_1"
    ]
   },
   {
@@ -4344,10 +4381,11 @@
    "stats": {
     "ascLife": 1
    },
-   "x": -498,
-   "y": 265,
+   "x": 254,
+   "y": 250,
    "links": [
-    "spirit_t5_4"
+    "spirit_a3_3",
+    "spirit_t5_2"
    ]
   },
   {
@@ -4360,10 +4398,1892 @@
    "stats": {
     "inscriptionSlots": 1
    },
-   "x": -541,
-   "y": 318,
+   "x": 37,
+   "y": 275,
    "links": [
-    "spirit_t5_4"
+    "spirit_f13"
+   ]
+  },
+  {
+   "id": "blade_f1",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge I",
+   "desc": "+1% damage.",
+   "cost": 49,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 557,
+   "y": 475,
+   "links": [
+    "blade_t2_2"
+   ]
+  },
+  {
+   "id": "blade_f2",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike I",
+   "desc": "+3.5% crit damage.",
+   "cost": 49,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 600,
+   "y": 450,
+   "links": [
+    "blade_t2_2",
+    "blade_b1_2",
+    "blade_f3",
+    "blade_b1_1"
+   ]
+  },
+  {
+   "id": "blade_f3",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge II",
+   "desc": "+1% damage.",
+   "cost": 87,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 643,
+   "y": 425,
+   "links": [
+    "blade_f2",
+    "blade_a1"
+   ]
+  },
+  {
+   "id": "blade_f4",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike II",
+   "desc": "+3.5% crit damage.",
+   "cost": 87,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 600,
+   "y": 350,
+   "links": [
+    "blade_b1_2",
+    "blade_f5"
+   ]
+  },
+  {
+   "id": "blade_f5",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge III",
+   "desc": "+1% damage.",
+   "cost": 160,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 600,
+   "y": 300,
+   "links": [
+    "blade_f4",
+    "blade_f8",
+    "blade_f6",
+    "blade_b2_1"
+   ]
+  },
+  {
+   "id": "blade_f6",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike III",
+   "desc": "+3.5% crit damage.",
+   "cost": 160,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 643,
+   "y": 325,
+   "links": [
+    "blade_a2_1",
+    "blade_b2_2",
+    "blade_f5"
+   ]
+  },
+  {
+   "id": "blade_f7",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge IV",
+   "desc": "+1% damage.",
+   "cost": 160,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 730,
+   "y": 325,
+   "links": [
+    "blade_f9",
+    "blade_a2_1",
+    "rank_bell",
+    "shared_blade_wind",
+    "wind_a2_1"
+   ]
+  },
+  {
+   "id": "blade_f8",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike IV",
+   "desc": "+3.5% crit damage.",
+   "cost": 160,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 600,
+   "y": 250,
+   "links": [
+    "blade_f5",
+    "blade_f10"
+   ]
+  },
+  {
+   "id": "blade_f9",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge V",
+   "desc": "+1% damage.",
+   "cost": 280,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 730,
+   "y": 275,
+   "links": [
+    "blade_t3_2",
+    "blade_f7",
+    "blade_t3_3"
+   ]
+  },
+  {
+   "id": "blade_f10",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike V",
+   "desc": "+3.5% crit damage.",
+   "cost": 280,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 600,
+   "y": 200,
+   "links": [
+    "blade_f8",
+    "blade_f12"
+   ]
+  },
+  {
+   "id": "blade_f11",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge VI",
+   "desc": "+1% damage.",
+   "cost": 280,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 427,
+   "y": 250,
+   "links": [
+    "blade_b2_3",
+    "blade_t3_4"
+   ]
+  },
+  {
+   "id": "blade_f12",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike VI",
+   "desc": "+3.5% crit damage.",
+   "cost": 280,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 600,
+   "y": 150,
+   "links": [
+    "blade_f10",
+    "blade_f14",
+    "blade_x_2",
+    "blade_f13"
+   ]
+  },
+  {
+   "id": "blade_f13",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge VII",
+   "desc": "+1% damage.",
+   "cost": 510,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 557,
+   "y": 125,
+   "links": [
+    "blade_f12",
+    "blade_f15",
+    "blade_t4_1"
+   ]
+  },
+  {
+   "id": "blade_f14",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike VII",
+   "desc": "+3.5% crit damage.",
+   "cost": 510,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 600,
+   "y": 100,
+   "links": [
+    "blade_f12",
+    "blade_t4_2"
+   ]
+  },
+  {
+   "id": "blade_f15",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge VIII",
+   "desc": "+1% damage.",
+   "cost": 510,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 513,
+   "y": 100,
+   "links": [
+    "blade_f18",
+    "blade_f17",
+    "blade_f13"
+   ]
+  },
+  {
+   "id": "blade_f16",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike VIII",
+   "desc": "+3.5% crit damage.",
+   "cost": 920,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 643,
+   "y": 75,
+   "links": [
+    "blade_x_2"
+   ]
+  },
+  {
+   "id": "blade_f17",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge IX",
+   "desc": "+1% damage.",
+   "cost": 920,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 513,
+   "y": 150,
+   "links": [
+    "blade_f15",
+    "blade_f19"
+   ]
+  },
+  {
+   "id": "blade_f18",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike IX",
+   "desc": "+3.5% crit damage.",
+   "cost": 920,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 470,
+   "y": 75,
+   "links": [
+    "blade_f15",
+    "blade_f20"
+   ]
+  },
+  {
+   "id": "blade_f19",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge X",
+   "desc": "+1% damage.",
+   "cost": 920,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 470,
+   "y": 175,
+   "links": [
+    "blade_f17",
+    "blade_t5_2"
+   ]
+  },
+  {
+   "id": "blade_f20",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike X",
+   "desc": "+3.5% crit damage.",
+   "cost": 920,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 427,
+   "y": 100,
+   "links": [
+    "blade_t5_2",
+    "blade_f18",
+    "blade_a3",
+    "blade_t5_3"
+   ]
+  },
+  {
+   "id": "blade_f21",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge XI",
+   "desc": "+1% damage.",
+   "cost": 1700,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 643,
+   "y": -25,
+   "links": [
+    "blade_b3_2"
+   ]
+  },
+  {
+   "id": "blade_f22",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike XI",
+   "desc": "+3.5% crit damage.",
+   "cost": 1700,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 773,
+   "y": 100,
+   "links": [
+    "blade_b3_4",
+    "blade_b3_3",
+    "blade_t5_w",
+    "blade_t5_4"
+   ]
+  },
+  {
+   "id": "blade_f23",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Keen Edge XII",
+   "desc": "+1% damage.",
+   "cost": 1700,
+   "stats": {
+    "dmg": 1
+   },
+   "x": 340,
+   "y": 100,
+   "links": [
+    "blade_t5_3"
+   ]
+  },
+  {
+   "id": "blade_f24",
+   "branch": 0,
+   "kind": "minor",
+   "name": "Vital Strike XII",
+   "desc": "+3.5% crit damage.",
+   "cost": 1700,
+   "stats": {
+    "critDmg": 3.5
+   },
+   "x": 860,
+   "y": 100,
+   "links": [
+    "blade_t5_4"
+   ]
+  },
+  {
+   "id": "wind_f1",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Foot I",
+   "desc": "+1 move speed.",
+   "cost": 49,
+   "stats": {
+    "speed": 1
+   },
+   "x": 730,
+   "y": 475,
+   "links": [
+    "wind_t1_3",
+    "wind_t2_2"
+   ]
+  },
+  {
+   "id": "wind_f2",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Wrist I",
+   "desc": "+0.8% attack speed.",
+   "cost": 87,
+   "stats": {
+    "haste": 0.8
+   },
+   "x": 817,
+   "y": 475,
+   "links": [
+    "wind_t2_1",
+    "wind_f3"
+   ]
+  },
+  {
+   "id": "wind_f3",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gust Step I",
+   "desc": "Wind Step recharges 1% faster.",
+   "cost": 160,
+   "stats": {
+    "dash": 1
+   },
+   "x": 860,
+   "y": 450,
+   "links": [
+    "wind_f2",
+    "wind_f4"
+   ]
+  },
+  {
+   "id": "wind_f4",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Foot II",
+   "desc": "+1 move speed.",
+   "cost": 280,
+   "stats": {
+    "speed": 1
+   },
+   "x": 903,
+   "y": 425,
+   "links": [
+    "wind_f3",
+    "wind_b2_1",
+    "wind_b2_2"
+   ]
+  },
+  {
+   "id": "wind_f5",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Wrist II",
+   "desc": "+0.8% attack speed.",
+   "cost": 280,
+   "stats": {
+    "haste": 0.8
+   },
+   "x": 903,
+   "y": 375,
+   "links": [
+    "wind_b1_3",
+    "wind_t3_1",
+    "wind_f6"
+   ]
+  },
+  {
+   "id": "wind_f6",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gust Step II",
+   "desc": "Wind Step recharges 1% faster.",
+   "cost": 510,
+   "stats": {
+    "dash": 1
+   },
+   "x": 903,
+   "y": 325,
+   "links": [
+    "wind_t3_4",
+    "wind_t3_3",
+    "wind_f5"
+   ]
+  },
+  {
+   "id": "wind_f7",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Foot III",
+   "desc": "+1 move speed.",
+   "cost": 510,
+   "stats": {
+    "speed": 1
+   },
+   "x": 990,
+   "y": 375,
+   "links": [
+    "wind_b2_2",
+    "wind_t4_1",
+    "wind_x_3"
+   ]
+  },
+  {
+   "id": "wind_f8",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Wrist III",
+   "desc": "+0.8% attack speed.",
+   "cost": 920,
+   "stats": {
+    "haste": 0.8
+   },
+   "x": 1033,
+   "y": 450,
+   "links": [
+    "wind_t3_2",
+    "wind_a3_1"
+   ]
+  },
+  {
+   "id": "wind_f9",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gust Step III",
+   "desc": "Wind Step recharges 1% faster.",
+   "cost": 920,
+   "stats": {
+    "dash": 1
+   },
+   "x": 817,
+   "y": 325,
+   "links": [
+    "wind_t3_3",
+    "wind_a3_3"
+   ]
+  },
+  {
+   "id": "wind_f10",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Foot IV",
+   "desc": "+1 move speed.",
+   "cost": 1700,
+   "stats": {
+    "speed": 1
+   },
+   "x": 1033,
+   "y": 300,
+   "links": [
+    "wind_x_2",
+    "wind_b3_1",
+    "wind_b3_2"
+   ]
+  },
+  {
+   "id": "wind_f11",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Wrist IV",
+   "desc": "+0.8% attack speed.",
+   "cost": 1700,
+   "stats": {
+    "haste": 0.8
+   },
+   "x": 1120,
+   "y": 450,
+   "links": [
+    "wind_a3_1",
+    "wind_b3_4"
+   ]
+  },
+  {
+   "id": "wind_f12",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Gust Step IV",
+   "desc": "Wind Step recharges 1% faster.",
+   "cost": 1700,
+   "stats": {
+    "dash": 1
+   },
+   "x": 1033,
+   "y": 200,
+   "links": [
+    "wind_b3_2",
+    "wind_f13"
+   ]
+  },
+  {
+   "id": "wind_f13",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Light Foot V",
+   "desc": "+1 move speed.",
+   "cost": 3000,
+   "stats": {
+    "speed": 1
+   },
+   "x": 990,
+   "y": 175,
+   "links": [
+    "wind_t5_4",
+    "wind_f12"
+   ]
+  },
+  {
+   "id": "wind_f14",
+   "branch": 1,
+   "kind": "minor",
+   "name": "Quick Wrist V",
+   "desc": "+0.8% attack speed.",
+   "cost": 3000,
+   "stats": {
+    "haste": 0.8
+   },
+   "x": 903,
+   "y": 175,
+   "links": [
+    "wind_t5_4"
+   ]
+  },
+  {
+   "id": "wind_fm1",
+   "branch": 1,
+   "kind": "major",
+   "name": "Eye of the Gale",
+   "desc": "+2 move speed and +1.6% attack speed.",
+   "cost": 6000,
+   "stats": {
+    "speed": 2,
+    "haste": 1.6
+   },
+   "x": 990,
+   "y": 225,
+   "links": [
+    "wind_t5_4"
+   ]
+  },
+  {
+   "id": "fortune_f1",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin I",
+   "desc": "+1.5% Fortune.",
+   "cost": 49,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 687,
+   "y": 700,
+   "links": [
+    "fortune_t2_2",
+    "fortune_t1_2"
+   ]
+  },
+  {
+   "id": "fortune_f2",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Jade Thread I",
+   "desc": "+1% Jade from every run.",
+   "cost": 87,
+   "stats": {
+    "runJade": 1
+   },
+   "x": 773,
+   "y": 700,
+   "links": [
+    "fortune_t2_2",
+    "fortune_t2_1",
+    "rank_reroll",
+    "fortune_t2_3"
+   ]
+  },
+  {
+   "id": "fortune_f3",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin II",
+   "desc": "+1.5% Fortune.",
+   "cost": 160,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 817,
+   "y": 725,
+   "links": [
+    "fortune_t2_3",
+    "fortune_f4",
+    "fortune_a1_3"
+   ]
+  },
+  {
+   "id": "fortune_f4",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Jade Thread II",
+   "desc": "+1% Jade from every run.",
+   "cost": 160,
+   "stats": {
+    "runJade": 1
+   },
+   "x": 860,
+   "y": 750,
+   "links": [
+    "fortune_f3",
+    "fortune_b1_2"
+   ]
+  },
+  {
+   "id": "fortune_f5",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin III",
+   "desc": "+1.5% Fortune.",
+   "cost": 280,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 860,
+   "y": 650,
+   "links": [
+    "fortune_a1_3",
+    "fortune_a2_3",
+    "fortune_a2_2"
+   ]
+  },
+  {
+   "id": "fortune_f6",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Jade Thread III",
+   "desc": "+1% Jade from every run.",
+   "cost": 280,
+   "stats": {
+    "runJade": 1
+   },
+   "x": 903,
+   "y": 825,
+   "links": [
+    "fortune_b2_2",
+    "fortune_f7",
+    "rank_loot",
+    "fortune_b1_2"
+   ]
+  },
+  {
+   "id": "fortune_f7",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin IV",
+   "desc": "+1.5% Fortune.",
+   "cost": 280,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 903,
+   "y": 775,
+   "links": [
+    "fortune_f6",
+    "fortune_f8"
+   ]
+  },
+  {
+   "id": "fortune_f8",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Jade Thread IV",
+   "desc": "+1% Jade from every run.",
+   "cost": 510,
+   "stats": {
+    "runJade": 1
+   },
+   "x": 946,
+   "y": 750,
+   "links": [
+    "fortune_f7",
+    "fortune_f9"
+   ]
+  },
+  {
+   "id": "fortune_f9",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin V",
+   "desc": "+1.5% Fortune.",
+   "cost": 510,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 990,
+   "y": 775,
+   "links": [
+    "fortune_f8",
+    "fortune_x_1",
+    "fortune_t4_2"
+   ]
+  },
+  {
+   "id": "fortune_f10",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Jade Thread V",
+   "desc": "+1% Jade from every run.",
+   "cost": 920,
+   "stats": {
+    "runJade": 1
+   },
+   "x": 990,
+   "y": 925,
+   "links": [
+    "fortune_x_2",
+    "fortune_a3_1"
+   ]
+  },
+  {
+   "id": "fortune_f11",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin VI",
+   "desc": "+1.5% Fortune.",
+   "cost": 920,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 1033,
+   "y": 800,
+   "links": [
+    "fortune_t4_1",
+    "fortune_a3_4"
+   ]
+  },
+  {
+   "id": "fortune_f12",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Jade Thread VI",
+   "desc": "+1% Jade from every run.",
+   "cost": 920,
+   "stats": {
+    "runJade": 1
+   },
+   "x": 990,
+   "y": 725,
+   "links": [
+    "fortune_t4_2",
+    "fortune_b3_2"
+   ]
+  },
+  {
+   "id": "fortune_f13",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin VII",
+   "desc": "+1.5% Fortune.",
+   "cost": 1700,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 946,
+   "y": 1000,
+   "links": [
+    "fortune_a3_1",
+    "fortune_t4_3"
+   ]
+  },
+  {
+   "id": "fortune_f14",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Jade Thread VII",
+   "desc": "+1% Jade from every run.",
+   "cost": 1700,
+   "stats": {
+    "runJade": 1
+   },
+   "x": 1076,
+   "y": 675,
+   "links": [
+    "fortune_f15",
+    "fortune_a3_3",
+    "fortune_t5"
+   ]
+  },
+  {
+   "id": "fortune_f15",
+   "branch": 2,
+   "kind": "minor",
+   "name": "Lucky Coin VIII",
+   "desc": "+1.5% Fortune.",
+   "cost": 1700,
+   "stats": {
+    "luck": 1.5
+   },
+   "x": 1033,
+   "y": 650,
+   "links": [
+    "fortune_b3_2",
+    "fortune_f14"
+   ]
+  },
+  {
+   "id": "sect_f1",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Hall Lesson I",
+   "desc": "+2% hero experience.",
+   "cost": 49,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 600,
+   "y": 750,
+   "links": [
+    "sect_t1_2",
+    "sect_a1_1",
+    "sect_a1_2"
+   ]
+  },
+  {
+   "id": "sect_f2",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Courtyard Drill I",
+   "desc": "+2 max health.",
+   "cost": 87,
+   "stats": {
+    "hp": 2
+   },
+   "x": 513,
+   "y": 800,
+   "links": [
+    "sect_b1_3",
+    "sect_a1_2"
+   ]
+  },
+  {
+   "id": "sect_f3",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Hall Lesson II",
+   "desc": "+2% hero experience.",
+   "cost": 160,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 643,
+   "y": 875,
+   "links": [
+    "sect_b1_1",
+    "sect_a2_2"
+   ]
+  },
+  {
+   "id": "sect_f4",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Courtyard Drill II",
+   "desc": "+2 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 2
+   },
+   "x": 557,
+   "y": 925,
+   "links": [
+    "sect_f5",
+    "sect_b2_3",
+    "sect_t3",
+    "sect_a2_1"
+   ]
+  },
+  {
+   "id": "sect_f5",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Hall Lesson III",
+   "desc": "+2% hero experience.",
+   "cost": 280,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 513,
+   "y": 950,
+   "links": [
+    "sect_f6",
+    "sect_f4",
+    "sect_x_2"
+   ]
+  },
+  {
+   "id": "sect_f6",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Courtyard Drill III",
+   "desc": "+2 max health.",
+   "cost": 510,
+   "stats": {
+    "hp": 2
+   },
+   "x": 513,
+   "y": 1000,
+   "links": [
+    "sect_t4_3",
+    "sect_f5"
+   ]
+  },
+  {
+   "id": "sect_f7",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Hall Lesson IV",
+   "desc": "+2% hero experience.",
+   "cost": 920,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 643,
+   "y": 1075,
+   "links": [
+    "sect_t4_1",
+    "sect_a3_3"
+   ]
+  },
+  {
+   "id": "sect_f8",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Courtyard Drill IV",
+   "desc": "+2 max health.",
+   "cost": 920,
+   "stats": {
+    "hp": 2
+   },
+   "x": 730,
+   "y": 1125,
+   "links": [
+    "sect_a3_1",
+    "sect_k",
+    "sect_f9",
+    "sect_b3_3"
+   ]
+  },
+  {
+   "id": "sect_f9",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Hall Lesson V",
+   "desc": "+2% hero experience.",
+   "cost": 1700,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 773,
+   "y": 1100,
+   "links": [
+    "sect_f8",
+    "sect_t5_1"
+   ]
+  },
+  {
+   "id": "sect_f10",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Courtyard Drill V",
+   "desc": "+2 max health.",
+   "cost": 3000,
+   "stats": {
+    "hp": 2
+   },
+   "x": 557,
+   "y": 1125,
+   "links": [
+    "sect_b3_1",
+    "sect_f11",
+    "sect_t5_4"
+   ]
+  },
+  {
+   "id": "sect_f11",
+   "branch": 3,
+   "kind": "minor",
+   "name": "Hall Lesson VI",
+   "desc": "+2% hero experience.",
+   "cost": 3000,
+   "stats": {
+    "heroXp": 2
+   },
+   "x": 513,
+   "y": 1150,
+   "links": [
+    "sect_t5_2",
+    "sect_f10"
+   ]
+  },
+  {
+   "id": "body_f1",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Flesh I",
+   "desc": "+2.5 max health.",
+   "cost": 49,
+   "stats": {
+    "hp": 2.5
+   },
+   "x": 513,
+   "y": 700,
+   "links": [
+    "body_t1_2",
+    "body_f2"
+   ]
+  },
+  {
+   "id": "body_f2",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Hide I",
+   "desc": "+0.2% damage reduction.",
+   "cost": 87,
+   "stats": {
+    "armor": 0.2
+   },
+   "x": 470,
+   "y": 725,
+   "links": [
+    "body_f1",
+    "body_f3"
+   ]
+  },
+  {
+   "id": "body_f3",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Pulse I",
+   "desc": "Regenerate 0.1 health every 5 seconds.",
+   "cost": 87,
+   "stats": {
+    "regen": 0.1
+   },
+   "x": 427,
+   "y": 750,
+   "links": [
+    "body_f2",
+    "body_a1_2",
+    "body_f4"
+   ]
+  },
+  {
+   "id": "body_f4",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Flesh II",
+   "desc": "+2.5 max health.",
+   "cost": 160,
+   "stats": {
+    "hp": 2.5
+   },
+   "x": 383,
+   "y": 775,
+   "links": [
+    "body_f3",
+    "body_b1_1"
+   ]
+  },
+  {
+   "id": "body_f5",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Hide II",
+   "desc": "+0.2% damage reduction.",
+   "cost": 160,
+   "stats": {
+    "armor": 0.2
+   },
+   "x": 340,
+   "y": 750,
+   "links": [
+    "body_a1_2",
+    "body_f6"
+   ]
+  },
+  {
+   "id": "body_f6",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Pulse II",
+   "desc": "Regenerate 0.1 health every 5 seconds.",
+   "cost": 280,
+   "stats": {
+    "regen": 0.1
+   },
+   "x": 297,
+   "y": 775,
+   "links": [
+    "body_f5",
+    "body_f7",
+    "body_b1_2",
+    "body_b1_1"
+   ]
+  },
+  {
+   "id": "body_f7",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Flesh III",
+   "desc": "+2.5 max health.",
+   "cost": 280,
+   "stats": {
+    "hp": 2.5
+   },
+   "x": 254,
+   "y": 800,
+   "links": [
+    "body_f6",
+    "body_b2_2"
+   ]
+  },
+  {
+   "id": "body_f8",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Hide III",
+   "desc": "+0.2% damage reduction.",
+   "cost": 280,
+   "stats": {
+    "armor": 0.2
+   },
+   "x": 254,
+   "y": 850,
+   "links": [
+    "body_b1_3",
+    "body_b2_2",
+    "body_t3_2"
+   ]
+  },
+  {
+   "id": "body_f9",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Pulse III",
+   "desc": "Regenerate 0.1 health every 5 seconds.",
+   "cost": 510,
+   "stats": {
+    "regen": 0.1
+   },
+   "x": 254,
+   "y": 650,
+   "links": [
+    "body_f12",
+    "body_a2_2",
+    "shared_body_spirit"
+   ]
+  },
+  {
+   "id": "body_f10",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Flesh IV",
+   "desc": "+2.5 max health.",
+   "cost": 510,
+   "stats": {
+    "hp": 2.5
+   },
+   "x": 210,
+   "y": 725,
+   "links": [
+    "body_a2_2",
+    "body_x_2"
+   ]
+  },
+  {
+   "id": "body_f11",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Hide IV",
+   "desc": "+0.2% damage reduction.",
+   "cost": 510,
+   "stats": {
+    "armor": 0.2
+   },
+   "x": 167,
+   "y": 800,
+   "links": [
+    "body_b2_1",
+    "body_x_3"
+   ]
+  },
+  {
+   "id": "body_f12",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Pulse IV",
+   "desc": "Regenerate 0.1 health every 5 seconds.",
+   "cost": 920,
+   "stats": {
+    "regen": 0.1
+   },
+   "x": 210,
+   "y": 625,
+   "links": [
+    "body_t4_2",
+    "body_f9",
+    "rank_ward"
+   ]
+  },
+  {
+   "id": "body_f13",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Flesh V",
+   "desc": "+2.5 max health.",
+   "cost": 920,
+   "stats": {
+    "hp": 2.5
+   },
+   "x": 167,
+   "y": 900,
+   "links": [
+    "body_t3_2",
+    "body_t4_1",
+    "body_a3_1",
+    "body_t4_3"
+   ]
+  },
+  {
+   "id": "body_f14",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Hide V",
+   "desc": "+0.2% damage reduction.",
+   "cost": 920,
+   "stats": {
+    "armor": 0.2
+   },
+   "x": 383,
+   "y": 925,
+   "links": [
+    "body_t3_4",
+    "body_x_1",
+    "rank_vessel"
+   ]
+  },
+  {
+   "id": "body_f15",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Pulse V",
+   "desc": "Regenerate 0.1 health every 5 seconds.",
+   "cost": 920,
+   "stats": {
+    "regen": 0.1
+   },
+   "x": 124,
+   "y": 775,
+   "links": [
+    "body_a3_3",
+    "body_a3_4",
+    "body_x_3"
+   ]
+  },
+  {
+   "id": "body_f16",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Flesh VI",
+   "desc": "+2.5 max health.",
+   "cost": 1700,
+   "stats": {
+    "hp": 2.5
+   },
+   "x": 80,
+   "y": 850,
+   "links": [
+    "body_x_3"
+   ]
+  },
+  {
+   "id": "body_f17",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Hide VI",
+   "desc": "+0.2% damage reduction.",
+   "cost": 1700,
+   "stats": {
+    "armor": 0.2
+   },
+   "x": 210,
+   "y": 925,
+   "links": [
+    "body_t4_3",
+    "body_f18"
+   ]
+  },
+  {
+   "id": "body_f18",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Steady Pulse VI",
+   "desc": "Regenerate 0.1 health every 5 seconds.",
+   "cost": 1700,
+   "stats": {
+    "regen": 0.1
+   },
+   "x": 254,
+   "y": 950,
+   "links": [
+    "body_f17",
+    "body_b3_4"
+   ]
+  },
+  {
+   "id": "body_f19",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Iron Flesh VII",
+   "desc": "+2.5 max health.",
+   "cost": 1700,
+   "stats": {
+    "hp": 2.5
+   },
+   "x": 37,
+   "y": 775,
+   "links": [
+    "body_f20",
+    "body_a3_4"
+   ]
+  },
+  {
+   "id": "body_f20",
+   "branch": 4,
+   "kind": "minor",
+   "name": "Bronze Hide VII",
+   "desc": "+0.2% damage reduction.",
+   "cost": 1700,
+   "stats": {
+    "armor": 0.2
+   },
+   "x": 37,
+   "y": 725,
+   "links": [
+    "body_f19",
+    "body_b3_2"
+   ]
+  },
+  {
+   "id": "body_fm1",
+   "branch": 4,
+   "kind": "major",
+   "name": "Bull’s Frame",
+   "desc": "+5 max health and +0.4% damage reduction.",
+   "cost": 3400,
+   "stats": {
+    "hp": 5,
+    "armor": 0.4
+   },
+   "x": 210,
+   "y": 975,
+   "links": [
+    "body_b3_4"
+   ]
+  },
+  {
+   "id": "spirit_f1",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Breath I",
+   "desc": "+2% qi gained.",
+   "cost": 49,
+   "stats": {
+    "xp": 2
+   },
+   "x": 427,
+   "y": 500,
+   "links": [
+    "spirit_t1_3",
+    "spirit_t2_3",
+    "spirit_t2_2",
+    "spirit_t2_1"
+   ]
+  },
+  {
+   "id": "spirit_f2",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Aura I",
+   "desc": "+1.5% area for every weapon.",
+   "cost": 87,
+   "stats": {
+    "area": 1.5
+   },
+   "x": 340,
+   "y": 550,
+   "links": [
+    "spirit_t2_1",
+    "spirit_a1_3",
+    "spirit_b1_1"
+   ]
+  },
+  {
+   "id": "spirit_f3",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Drawing Qi I",
+   "desc": "+5 pickup range.",
+   "cost": 160,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 427,
+   "y": 350,
+   "links": [
+    "spirit_a1_1",
+    "spirit_a2_2",
+    "shared_spirit_blade",
+    "blade_a2_3"
+   ]
+  },
+  {
+   "id": "spirit_f4",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Breath II",
+   "desc": "+2% qi gained.",
+   "cost": 280,
+   "stats": {
+    "xp": 2
+   },
+   "x": 340,
+   "y": 400,
+   "links": [
+    "spirit_a1_2",
+    "spirit_b2_2"
+   ]
+  },
+  {
+   "id": "spirit_f5",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Aura II",
+   "desc": "+1.5% area for every weapon.",
+   "cost": 280,
+   "stats": {
+    "area": 1.5
+   },
+   "x": 340,
+   "y": 350,
+   "links": [
+    "spirit_b1_2",
+    "spirit_t3_2"
+   ]
+  },
+  {
+   "id": "spirit_f6",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Drawing Qi II",
+   "desc": "+5 pickup range.",
+   "cost": 510,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 383,
+   "y": 275,
+   "links": [
+    "spirit_a2_2",
+    "spirit_t3_4"
+   ]
+  },
+  {
+   "id": "spirit_f7",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Breath III",
+   "desc": "+2% qi gained.",
+   "cost": 510,
+   "stats": {
+    "xp": 2
+   },
+   "x": 254,
+   "y": 400,
+   "links": [
+    "spirit_b2_1",
+    "spirit_x_1",
+    "rank_rest"
+   ]
+  },
+  {
+   "id": "spirit_f8",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Aura III",
+   "desc": "+1.5% area for every weapon.",
+   "cost": 920,
+   "stats": {
+    "area": 1.5
+   },
+   "x": 167,
+   "y": 500,
+   "links": [
+    "spirit_t3_1"
+   ]
+  },
+  {
+   "id": "spirit_f9",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Drawing Qi III",
+   "desc": "+5 pickup range.",
+   "cost": 920,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 210,
+   "y": 325,
+   "links": [
+    "spirit_x_1",
+    "spirit_a3_1",
+    "spirit_f10"
+   ]
+  },
+  {
+   "id": "spirit_f10",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Breath IV",
+   "desc": "+2% qi gained.",
+   "cost": 1700,
+   "stats": {
+    "xp": 2
+   },
+   "x": 167,
+   "y": 300,
+   "links": [
+    "spirit_f9",
+    "spirit_b3_2"
+   ]
+  },
+  {
+   "id": "spirit_f11",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Aura IV",
+   "desc": "+1.5% area for every weapon.",
+   "cost": 1700,
+   "stats": {
+    "area": 1.5
+   },
+   "x": 37,
+   "y": 525,
+   "links": [
+    "spirit_t4_2",
+    "spirit_b3_3"
+   ]
+  },
+  {
+   "id": "spirit_f12",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Drawing Qi IV",
+   "desc": "+5 pickup range.",
+   "cost": 1700,
+   "stats": {
+    "pickup": 5
+   },
+   "x": 297,
+   "y": 125,
+   "links": [
+    "spirit_b3_1"
+   ]
+  },
+  {
+   "id": "spirit_f13",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Clear Breath V",
+   "desc": "+2% qi gained.",
+   "cost": 3000,
+   "stats": {
+    "xp": 2
+   },
+   "x": 80,
+   "y": 300,
+   "links": [
+    "spirit_b3_4",
+    "spirit_k"
+   ]
+  },
+  {
+   "id": "spirit_f14",
+   "branch": 5,
+   "kind": "minor",
+   "name": "Wide Aura V",
+   "desc": "+1.5% area for every weapon.",
+   "cost": 3000,
+   "stats": {
+    "area": 1.5
+   },
+   "x": 297,
+   "y": 325,
+   "links": [
+    "spirit_t5_2"
+   ]
+  },
+  {
+   "id": "shared_blade_wind",
+   "branch": -1,
+   "between": [
+    0,
+    1
+   ],
+   "glyph": "合",
+   "kind": "major",
+   "name": "Wind-Cut Edge",
+   "desc": "+1.5% attack speed and +2% damage.",
+   "cost": 560,
+   "stats": {
+    "haste": 1.5,
+    "dmg": 2
+   },
+   "x": 773,
+   "y": 300,
+   "links": [
+    "blade_f7",
+    "wind_a2_1"
+   ]
+  },
+  {
+   "id": "shared_wind_fortune",
+   "branch": -1,
+   "between": [
+    1,
+    2
+   ],
+   "glyph": "合",
+   "kind": "major",
+   "name": "Fortune’s Breeze",
+   "desc": "+3 move speed and +3% Fortune.",
+   "cost": 560,
+   "stats": {
+    "speed": 3,
+    "luck": 3
+   },
+   "x": 946,
+   "y": 600,
+   "links": [
+    "wind_a2_2",
+    "fortune_a2_3"
+   ]
+  },
+  {
+   "id": "shared_fortune_sect",
+   "branch": -1,
+   "between": [
+    2,
+    3
+   ],
+   "glyph": "合",
+   "kind": "major",
+   "name": "Patron’s Favour",
+   "desc": "+3% Jade from every run and +4% hero experience.",
+   "cost": 560,
+   "stats": {
+    "runJade": 3,
+    "heroXp": 4
+   },
+   "x": 773,
+   "y": 900,
+   "links": [
+    "fortune_a2_1",
+    "sect_a2_3"
+   ]
+  },
+  {
+   "id": "shared_sect_body",
+   "branch": -1,
+   "between": [
+    3,
+    4
+   ],
+   "glyph": "合",
+   "kind": "major",
+   "name": "Disciple’s Vigour",
+   "desc": "+4% hero experience and +8 max health.",
+   "cost": 1840,
+   "stats": {
+    "heroXp": 4,
+    "hp": 8
+   },
+   "x": 427,
+   "y": 900,
+   "links": [
+    "sect_x_2",
+    "body_t3_4"
+   ]
+  },
+  {
+   "id": "shared_body_spirit",
+   "branch": -1,
+   "between": [
+    4,
+    5
+   ],
+   "glyph": "合",
+   "kind": "major",
+   "name": "Breath of Iron",
+   "desc": "+8 max health and +4% qi gained.",
+   "cost": 1020,
+   "stats": {
+    "hp": 8,
+    "xp": 4
+   },
+   "x": 254,
+   "y": 600,
+   "links": [
+    "body_f9",
+    "spirit_a1_3"
+   ]
+  },
+  {
+   "id": "shared_spirit_blade",
+   "branch": -1,
+   "between": [
+    5,
+    0
+   ],
+   "glyph": "合",
+   "kind": "major",
+   "name": "Qi-Edged Blade",
+   "desc": "+2% area for every weapon and +2% damage.",
+   "cost": 320,
+   "stats": {
+    "area": 2,
+    "dmg": 2
+   },
+   "x": 427,
+   "y": 300,
+   "links": [
+    "spirit_f3",
+    "blade_a2_3"
    ]
   }
  ],

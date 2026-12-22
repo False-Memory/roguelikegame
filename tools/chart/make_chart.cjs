@@ -17,7 +17,9 @@
 //   - The six keystones stay as they were, at the end of their branch.
 //   - Prices: each branch's points, from cheap to dear, fill the rings of a disc (ring i holds i + 1 points); a point's
 //     price rises with its ring, and a rare point costs twice its ring's price. The places and links are drawn
-//     afresh (the owner, 21 December 2026: spread out like the Path of Exile's passive tree): see "The layout" below.
+//     afresh inside one hexagon (the owner, 21 December 2026), each branch's shape filled with new smaller points,
+//     six points shared by two neighbouring branches and a few links across: see "The layout" below. The chart
+//     before it is frozen as chart_v2.json for the save step 4->5 that pays it back.
 //   - The balance of 21 December 2026 (MINOR_RULES, MAJOR_STATS below) and the prestige layers (PRESTIGE_RULES).
 //   - The Renown ranks' stat bonuses are rare points too (the owner, 20 December 2026: ranks give unlocks, their
 //     stat bonuses move into the chart, onto major points of the branches): RANK_POINTS below, one point per rank
@@ -120,11 +122,15 @@ function describe(stats) {
 // ---- The balance (the owner, 21 December 2026) ----
 // Minor points: each stat below is set to one value a point (or scaled); crit chance leaves the minor points (a point
 // that gave only crit chance gives crit damage instead), and the minor points' Jade find becomes Jade from every run
-// (the find is capped at 60% in all, build.jade_cap, which the whole chart reached already). Attack speed, move
-// speed, damage reduction and regeneration stay as they were.
+// (the find is capped at 60% in all, build.jade_cap, which the whole chart reached already). Attack speed comes in
+// small steps (the owner, 22 December 2026: capped before a run, "no character should attack like a machine gun"):
+// a minor point gives at most 1.5% (Storm Tempo's four points of 2% give 1.5%), and Wind's new points (FILL) carry
+// what that took, so the whole chart still gives about 35% of the 75% allowed before a run (gear.json
+// haste_start_cap). Move speed, damage reduction and regeneration stay as they were.
 const MINOR_RULES = {
   dmg: () => 5, critDmg: () => 15, dash: () => 3, pickup: v => v * 2, luck: () => 5, heroXp: () => 6,
   hp: v => Math.round(v * 1.5), xp: (v, b) => b === 5 ? 4 : 3, area: () => 3,
+  haste: v => Math.min(v, 1.5),
 }
 const MINOR_RENAME = { jade: ['runJade', 3] }
 const MINOR_DROP = new Set(['crit'])
@@ -155,139 +161,14 @@ function rebalance(n, b) {
   }
 }
 
-// ---- The layout (the owner, 21 December 2026: spread out, after the look of the Path of Exile's passive tree) ----
-// Each branch runs out from the origin as a chain of wheels along its own shape. An old point's run of three or four
-// minor points is, in turn by the branch's pattern, a wheel the way passes through (its points on a half circle,
-// in at the back and out at the front), a wheel hanging off the way to one side (a horseshoe), or a stretch of
-// straight path. A rare point sits in the middle of the wheel before it when that wheel has none yet, else just off
-// the way to one side; the keystone is at the tip. Neighbouring branches are joined by two cross links between
-// points of the same price and depth. Chart units are pixels at zoom 1.
-const LAY = { start: 70, step: 54, wheel: 56, gap: 54, side: 62, tilt: 0.5, span: 240 }
-// The branch's shape: bend(t) is the way's turn off the branch's axis (radians) at distance t from the origin;
-// runs: the role of each run in turn ('T' through, 'S' to the side, 'P' path), the last letter repeated; sides: the
-// side (1 or -1) each wheel and rare point takes in turn.
-const SHAPES = [
-  { what: 'a straight blade with a guard of paired wheels', bend: () => 0, runs: 'PTSSTSSTSST', sides: [1, -1] },
-  { what: 'a gust curling one way', bend: t => 0.45 * Math.min(1, t / 900), runs: 'PTSTSSTSS', sides: [-1, -1, 1] },
-  { what: 'a string of coins winding to and fro', bend: t => 0.22 * Math.sin(t / 160), runs: 'PTSSTSSTSS', sides: [1, -1] },
-  { what: 'a staff leaning the other way, its wheels to one side', bend: t => -0.4 * Math.min(1, t / 900), runs: 'PTSSTSTSS', sides: [1, 1, -1] },
-  { what: 'a sturdy trunk of broad wheels in pairs', bend: () => 0, runs: 'TSSTSSTSS', sides: [-1, 1] },
-  { what: 'a rising wisp', bend: t => 0.3 * Math.sin(t / 260 + 1.2) - 0.28, runs: 'PTSSTSTSS', sides: [1, -1, -1, 1] },
-]
-// The least distance between two points (test_chart.gd MIN_GAP).
-const MIN_GAP = 48
-
-function layout(nodes, byId, branchItems) {
-  const root = nodes[0]
-  const link = (p, q) => { if (!p.links.includes(q.id)) { p.links.push(q.id); q.links.push(p.id) } }
-  for (const n of nodes) n.links = []
-  const placed = [root]
-  branchItems.forEach((items, b) => {
-    const shape = SHAPES[b]
-    const axis = (b * 60 - 90) * Math.PI / 180
-    // The segments: runs of minor points of one old point, and single points.
-    const segs = []
-    for (const it of items) {
-      const last = segs[segs.length - 1]
-      if (it.node.kind === 'minor' && last && last.run && last.grp === it.grp) last.nodes.push(it.node)
-      else segs.push({ run: it.node.kind === 'minor', grp: it.grp, nodes: [it.node] })
-    }
-    // The way: a walker at (x, y) heading along the branch's shape; t is how far it has come.
-    let x = CX, y = CY, t = 0, anchor = root, runs = 0, sides = 0, open = null
-    const head = () => axis + shape.bend(t)
-    const nextSide = () => shape.sides[sides++ % shape.sides.length]
-    const place = (n, px, py) => { n.x = Math.round(px); n.y = Math.round(py); placed.push(n) }
-    // Whether points at these places would stand too close to a point already placed.
-    const clash = pts => pts.some(([px, py]) => placed.some(m => Math.hypot(m.x - px, m.y - py) < MIN_GAP + 4))
-    const step = d => { const a = head(); x += d * Math.cos(a); y += d * Math.sin(a); t += d }
-    for (const seg of segs) {
-      const first = seg.nodes[0]
-      if (!seg.run && first.kind === 'major' && open) {
-        place(first, open.cx, open.cy)
-        link(first, open.last)
-        open = null
-        continue
-      }
-      if (!seg.run && first.kind === 'major') {
-        // Just off the way, leaning forward.
-        const s0 = nextSide()
-        const spot = s => { const a = head() + s * (Math.PI / 2 - LAY.tilt); return [anchor.x + LAY.side * Math.cos(a), anchor.y + LAY.side * Math.sin(a)] }
-        let p = [spot(s0), spot(-s0)].find(q => !clash([q]))
-        if (!p) {
-          // No room beside the way: on the way.
-          step(LAY.step * 1.15)
-          p = [x, y]
-          place(first, p[0], p[1])
-          link(first, anchor)
-          anchor = first
-          continue
-        }
-        place(first, p[0], p[1])
-        link(first, anchor)
-        continue
-      }
-      const role = seg.run ? shape.runs[Math.min(runs++, shape.runs.length - 1)] : 'P'
-      if (role === 'P') {
-        for (const n of seg.nodes) {
-          step(n.kind === 'keystone' ? LAY.step * 1.3 : LAY.step)
-          place(n, x, y)
-          link(n, anchor)
-          anchor = n
-        }
-        open = null
-        continue
-      }
-      const s = nextSide(), k = seg.nodes.length
-      let prev = anchor
-      if (role === 'T') {
-        // Through: in at the back, round one side, out at the front (round the other side, or a step further on, if
-        // that side is taken).
-        const wheel = (side, extra) => {
-          const a = head(), cx = x + (LAY.gap + LAY.wheel + extra) * Math.cos(a), cy = y + (LAY.gap + LAY.wheel + extra) * Math.sin(a)
-          return { a, cx, cy, extra, pts: seg.nodes.map((n, i) => { const e = a + Math.PI - side * i * Math.PI / (k - 1); return [cx + LAY.wheel * Math.cos(e), cy + LAY.wheel * Math.sin(e)] }) }
-        }
-        let w = null
-        for (const extra of [0, 20, 40, 60]) {
-          w = [wheel(s, extra), wheel(-s, extra)].find(h => !clash(h.pts.concat([[h.cx, h.cy]])))
-          if (w) break
-        }
-        w = w || wheel(s, 0)
-        seg.nodes.forEach((n, i) => {
-          place(n, w.pts[i][0], w.pts[i][1])
-          link(n, prev)
-          prev = n
-        })
-        t += LAY.gap + 2 * LAY.wheel + w.extra
-        open = { cx: w.cx, cy: w.cy, last: prev }
-        anchor = prev
-        x = prev.x; y = prev.y
-        continue
-      }
-      // To the side: a horseshoe leaning forward, its open end towards the way (the other side if this one is taken).
-      const span = LAY.span * Math.PI / 180
-      const horseshoe = s => {
-        const dir = head() + s * (Math.PI / 2 - LAY.tilt)
-        const cx = anchor.x + (LAY.gap + LAY.wheel) * Math.cos(dir), cy = anchor.y + (LAY.gap + LAY.wheel) * Math.sin(dir)
-        return { cx, cy, pts: seg.nodes.map((n, i) => { const e = dir + Math.PI - s * i * span / (k - 1); return [cx + LAY.wheel * Math.cos(e), cy + LAY.wheel * Math.sin(e)] }) }
-      }
-      const w = [horseshoe(s), horseshoe(-s)].find(h => !clash(h.pts.concat([[h.cx, h.cy]])))
-      if (!w) {
-        // No room on either side: a stretch of path.
-        for (const n of seg.nodes) { step(LAY.step); place(n, x, y); link(n, anchor); anchor = n }
-        open = null
-        continue
-      }
-      seg.nodes.forEach((n, i) => {
-        place(n, w.pts[i][0], w.pts[i][1])
-        link(n, prev)
-        prev = n
-      })
-      open = { cx: w.cx, cy: w.cy, last: prev }
-    }
-  })
-  return link
-}
-
+// ---- The layout (the owner, 21 December 2026) ----
+// "keep the unique pathing of each branch similar but have it all fit within a certain large arbitrary hexagonal
+// region", filled "with out much gaps" like the Path of Exile's passive tree: tools/chart/shapes.cjs draws each
+// branch on a lattice inside one hexagon. Here its places get their points: the branch's points from the old chart
+// (above) in price order, nearest the origin first, and the places left over become new, smaller points (FILL).
+const SHAPES = require('./shapes.cjs')
+// The hexagon drawn faintly round the chart (the view's frame): its centre, its corner's distance, its first corner.
+const FRAME = { x: CX, y: CY, r: SHAPES.N * SHAPES.S + 34, corner: -90 }
 // Depth (fewest links from the root) of every point.
 function depths(nodes, byId) {
   const d = { root: 0 }, todo = ['root']
@@ -322,35 +203,151 @@ function leastGap(nodes) {
   }
   return { least, pair }
 }
-// Two cross links between each pair of neighbouring branches: the closest two minor points of the same price and
-// depth, one nearer the origin (within BAND[0]) and one farther out, kept only if prices still rise with depth.
-const BAND = [[200, 520], [560, 1100]], CROSS_MAX = 260
-function crossLinks(nodes, byId, link) {
-  const out = []
+// The least distance between two points (test_chart.gd MIN_GAP).
+const MIN_GAP = 48
+
+// ---- The new points (the owner, 21 December 2026: "you may increase the number of nodes ... with additional nodes
+// that can raise the player's stats", the whole chart no more than about a fifth stronger) ----
+// The places a branch's shape has beyond its old points become new points: minor points that give one `unit` of one
+// of the branch's stats (in turn), and major points (a wheel's centre without an old major point) that give two units
+// of two of them. They cost what the old minor point before them (nearer the origin) costs, a major point twice that,
+// so prices still rise on the way out. Names: the stat's, numbered; the majors' in turn.
+const FILL = [
+  { unit: { dmg: 1, critDmg: 3.5 }, names: { dmg: 'Keen Edge', critDmg: 'Vital Strike' },
+    majors: ['Twin Tassels', 'Crossed Guard', 'Singing Steel', 'Edge of Dawn'] },
+  { unit: { speed: 1, haste: 0.8, dash: 1 }, names: { speed: 'Light Foot', haste: 'Quick Wrist', dash: 'Gust Step' },
+    majors: ['Eye of the Gale', 'Rising Draft', 'Whirling Leaf', 'Swallow’s Turn', 'Kite on the Wind'] },
+  { unit: { luck: 1.5, runJade: 1 }, names: { luck: 'Lucky Coin', runJade: 'Jade Thread' },
+    majors: ['Coin of Plenty', 'Red Envelope', 'Golden Carp', 'Lantern of Luck'] },
+  { unit: { heroXp: 2, hp: 2 }, names: { heroXp: 'Hall Lesson', hp: 'Courtyard Drill' },
+    majors: ['Scripture Hall', 'Elder’s Word', 'Lineage Scroll', 'Gate Guardian'] },
+  { unit: { hp: 2.5, armor: 0.2, regen: 0.1 }, names: { hp: 'Iron Flesh', armor: 'Bronze Hide', regen: 'Steady Pulse' },
+    majors: ['Bull’s Frame', 'Stone Root', 'Mountain Back', 'Iron Lung'] },
+  { unit: { xp: 2, area: 1.5, pickup: 5 }, names: { xp: 'Clear Breath', area: 'Wide Aura', pickup: 'Drawing Qi' },
+    majors: ['Still Lake', 'Cloud Gate', 'Lotus Heart', 'Mist Vein'] },
+]
+// Points shared by two neighbouring branches (the owner, 21 December 2026: "major nodes that may fall under multiple
+// branch pathes"): each stands on the line between branch `b` and the next, `row` rows out, linked to a point of each,
+// so either branch reaches it. Its branch is -1 (it belongs to neither branch's prestige layers: owning a branch whole
+// never needs it) and `between` names the two. It costs twice the dearer of the two points it is linked to.
+const SHARED_GLYPH = '合'
+const SHARED = [
+  { b: 0, row: 4, id: 'shared_blade_wind', name: 'Wind-Cut Edge', stats: { haste: 1.5, dmg: 2 } },
+  { b: 1, row: 4, id: 'shared_wind_fortune', name: 'Fortune’s Breeze', stats: { speed: 3, luck: 3 } },
+  { b: 2, row: 4, id: 'shared_fortune_sect', name: 'Patron’s Favour', stats: { runJade: 3, heroXp: 4 } },
+  { b: 3, row: 4, id: 'shared_sect_body', name: 'Disciple’s Vigour', stats: { heroXp: 4, hp: 8 } },
+  { b: 4, row: 4, id: 'shared_body_spirit', name: 'Breath of Iron', stats: { hp: 8, xp: 4 } },
+  { b: 5, row: 4, id: 'shared_spirit_blade', name: 'Qi-Edged Blade', stats: { area: 2, dmg: 2 } },
+]
+// Cross links: where two branches' points face each other across the line between them, a few are linked (the rows
+// out, in lattice steps from the origin, where a link is looked for; the nearest pair of minor points there, if
+// prices still rise with depth).
+const CROSS_AT = [3, 7.5]
+
+const roman = n => { let s = ''; for (const [v, r] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { s += r; n -= v } return s }
+
+// Places every point on its branch's shape and makes the new ones. nodes: the root, then the old chart's points;
+// branchItems: each branch's points in price order (the keystone last). Returns the new points (also pushed to nodes).
+function place(nodes, byId, branchItems) {
+  const root = nodes[0]
+  for (const n of nodes) n.links = []
+  const link = (p, q) => { if (!p.links.includes(q.id)) { p.links.push(q.id); q.links.push(p.id) } }
+  const made = []
+  SHAPES.shapes(CX, CY).forEach((sh, b) => {
+    const at = Object.fromEntries(sh.cells.map(c => [c.id, c]))
+    const nb = {}
+    for (const [p, q] of sh.links) { (nb[p] = nb[p] || []).push(q); (nb[q] = nb[q] || []).push(p) }
+    // Depth from the origin through the shape; the places in order: nearest first, then out along the axis.
+    const depth = { [sh.entry]: 1 }, todo = [sh.entry]
+    while (todo.length) { const id = todo.shift(); for (const o of nb[id] || []) if (!(o in depth)) { depth[o] = depth[id] + 1; todo.push(o) } }
+    for (const c of sh.cells) if (!(c.id in depth)) throw new Error('branch ' + b + ': ' + c.id + ' is not joined to the rest')
+    const order = sh.cells.slice().sort((p, q) => depth[p.id] - depth[q.id] || p.x - q.x || Math.abs(p.l) - Math.abs(q.l) || p.l - q.l)
+    const items = branchItems[b].map(it => it.node)
+    const minors = items.filter(n => n.kind === 'minor'), majors = items.filter(n => n.kind === 'major'), key = items.find(n => n.kind === 'keystone')
+    const slots = k => order.filter(c => c.kind === k)
+    const so = slots('o'), sm = slots('M'), sk = slots('K')
+    if (sk.length !== 1) throw new Error('branch ' + b + ': ' + sk.length + ' keystone places')
+    if (so.length < minors.length || sm.length < majors.length) throw new Error('branch ' + b + ': ' + so.length + ' minor places for ' + minors.length + ' points, ' + sm.length + ' major places for ' + majors.length)
+    const spread = (n, k) => { const out = []; for (let i = 0; i < n; i++) out.push(Math.floor((i + 1) * k / n) > Math.floor(i * k / n)); return out }
+    const fill = FILL[b], stats = Object.keys(fill.unit), count = {}
+    let fm = 0, fo = 0, lastCost = minors[0].cost
+    const node = {}   // place id -> point
+    const newPoint = (c, kind) => {
+      const st = {}
+      if (kind === 'minor') {
+        const k = stats[fo % stats.length]
+        st[k] = fill.unit[k]
+        count[k] = (count[k] || 0) + 1
+        fo++
+        return { id: SHAPE_IDS[b] + '_f' + fo, branch: b, kind, name: fill.names[k] + ' ' + roman(count[k]), stats: st, cost: lastCost }
+      }
+      const k1 = stats[fm % stats.length], k2 = stats[(fm + 1) % stats.length]
+      st[k1] = +(fill.unit[k1] * 2).toFixed(1); st[k2] = +(fill.unit[k2] * 2).toFixed(1)
+      return { id: SHAPE_IDS[b] + '_fm' + (fm + 1), branch: b, kind, name: fill.majors[fm++], stats: st, cost: lastCost * 2 }
+    }
+    // Minor and major places in one walk, so a new point's price is the old minor point's before it.
+    const isNewO = spread(so.length, so.length - minors.length), isNewM = spread(sm.length, sm.length - majors.length)
+    let io = 0, im = 0, iO = 0, iM = 0
+    for (const c of order) {
+      let n
+      if (c.kind === 'K') n = key
+      else if (c.kind === 'o') { n = isNewO[io++] ? newPoint(c, 'minor') : minors[iO++]; if (n.kind === 'minor' && !n.id.includes('_f')) lastCost = n.cost }
+      else n = isNewM[im++] ? newPoint(c, 'major') : majors[iM++]
+      n.x = c.px; n.y = c.py; n.links = n.links || []
+      node[c.id] = n
+      if (!byId[n.id]) { n.desc = describe(n.stats); made.push(n); byId[n.id] = n }
+    }
+    for (const [p, q] of sh.links) link(node[p], node[q])
+    link(root, node[sh.entry])
+    sh.node = node
+  })
+  nodes.push(...made)
+  return { link, made }
+}
+const SHAPE_IDS = ['blade', 'wind', 'fortune', 'sect', 'body', 'spirit']
+
+// The shared points and the cross links between neighbouring branches.
+function joins(nodes, byId, link) {
+  const unlink = (p, q) => { p.links.splice(p.links.indexOf(q.id), 1); q.links.splice(q.links.indexOf(p.id), 1) }
+  const near = (p, x, y) => Math.abs(Math.hypot(p.x - x, p.y - y) - SHAPES.S) < 3
+  const d0 = depths(nodes, byId)
+  const shared = [], cross = []
+  for (const sp of SHARED) {
+    const c = (sp.b + 1) % 6, at = SHAPES.shared(CX, CY, sp.b, sp.row)
+    const n = { id: sp.id, branch: -1, between: [sp.b, c], glyph: SHARED_GLYPH, kind: 'major', name: sp.name,
+      stats: Object.assign({}, sp.stats), x: at.px, y: at.py, links: [] }
+    n.desc = describe(n.stats)
+    // The nearest-to-the-origin minor point of each branch beside it.
+    const pick = b => nodes.filter(p => p.branch === b && p.kind === 'minor' && near(p, n.x, n.y)).sort((p, q) => d0[p.id] - d0[q.id] || (p.id < q.id ? -1 : 1))[0]
+    const p = pick(sp.b), q = pick(c)
+    if (!p || !q) throw new Error(sp.id + ': no minor point of ' + (p ? 'branch ' + c : 'branch ' + sp.b) + ' beside it')
+    n.cost = 2 * Math.max(p.cost, q.cost)
+    nodes.push(n); byId[n.id] = n
+    link(n, p); link(n, q)
+    if (priceBreaks(nodes, byId).length) throw new Error(sp.id + ': prices no longer rise with depth')
+    shared.push(n)
+  }
   for (let b = 0; b < 6; b++) {
     const c = (b + 1) % 6
-    for (const [r0, r1] of BAND) {
-      const d = depths(nodes, byId)
-      const rad = n => Math.hypot(n.x - CX, n.y - CY)
+    for (const row of CROSS_AT) {
+      const r = row * Math.sqrt(3) * SHAPES.S
       const cand = []
       for (const p of nodes) {
-        if (p.branch !== b || p.kind !== 'minor' || rad(p) < r0 || rad(p) > r1) continue
-        for (const q of nodes) {
-          if (q.branch !== c || q.kind !== 'minor' || q.cost !== p.cost || Math.abs(d[p.id] - d[q.id]) > 1) continue
-          if (rad(q) < r0 || rad(q) > r1) continue
-          const dist = Math.hypot(p.x - q.x, p.y - q.y)
-          if (dist <= CROSS_MAX) cand.push([dist, p, q])
-        }
+        if (p.branch !== b || p.kind !== 'minor') continue
+        for (const q of nodes) if (q.branch === c && q.kind === 'minor' && near(p, q.x, q.y))
+          cand.push([Math.abs(Math.hypot((p.x + q.x) / 2 - CX, (p.y + q.y) / 2 - CY) - r), p, q])
       }
       cand.sort((u, v) => u[0] - v[0] || (u[1].id + u[2].id < v[1].id + v[2].id ? -1 : 1))
-      for (const [, p, q] of cand) {
+      for (const [dist, p, q] of cand) {
+        if (dist > SHAPES.S * 1.5) break
+        if (p.links.includes(q.id)) continue
         link(p, q)
-        if (!priceBreaks(nodes, byId).length) { out.push(p.id + '-' + q.id); break }
-        p.links.splice(p.links.indexOf(q.id), 1); q.links.splice(q.links.indexOf(p.id), 1)
+        if (!priceBreaks(nodes, byId).length) { cross.push(p.id + '-' + q.id); break }
+        unlink(p, q)
       }
     }
   }
-  return out
+  return { shared, cross }
 }
 
 // ---- Prestige (the owner, 21 December 2026) ----
@@ -506,13 +503,16 @@ function make() {
     rebalance(n, b)
     nodes.push(n); byId[n.id] = n
   })))
-  const link = layout(nodes, byId, branchItems)
-  const cross = crossLinks(nodes, byId, link)
-  const out = nodes.map(n => ({ id: n.id, branch: n.branch, kind: n.kind, name: n.name, desc: n.desc, cost: n.cost,
-    stats: n.stats, x: n.x, y: n.y, links: n.links }))
-  return { old, cross, gap: leastGap(nodes), breaks: priceBreaks(nodes, byId), chart: {
+  // The prestige layers come from the old chart's points of each branch (the new points leave them as they were).
+  const prest = prestige(nodes, old.branches)
+  const core = nodes.slice()
+  const { link, made } = place(nodes, byId, branchItems)
+  const { shared, cross } = joins(nodes, byId, link)
+  const out = nodes.map(n => Object.assign({ id: n.id, branch: n.branch }, n.between ? { between: n.between, glyph: n.glyph } : {},
+    { kind: n.kind, name: n.name, desc: n.desc, cost: n.cost, stats: n.stats, x: n.x, y: n.y, links: n.links }))
+  return { old, core, made, shared, cross, gap: leastGap(nodes), breaks: priceBreaks(nodes, byId), chart: {
     about: 'Written by tools/chart/make_chart.cjs from chart_v1.json. Do not edit by hand: change the script and run it again.',
-    branches: old.branches, nodes: out, prestige: prestige(nodes, old.branches) } }
+    branches: old.branches, frame: FRAME, nodes: out, prestige: prest } }
 }
 
 function totals(nodes) {
@@ -521,7 +521,7 @@ function totals(nodes) {
   return t
 }
 
-const { old, chart, cross, gap, breaks } = make()
+const { old, chart, made, shared, cross, gap, breaks } = make()
 if (breaks.length) { console.log('prices do not rise with depth in', breaks.join(' ')); process.exit(1) }
 if (gap.least < MIN_GAP) { console.log('points too close:', gap.pair, gap.least.toFixed(1)); if (!process.argv.includes('--force')) process.exit(1) }
 const text = JSON.stringify(chart, null, 1) + '\n'
@@ -538,6 +538,9 @@ if (check) {
   console.log('points', chart.nodes.length, JSON.stringify(kinds), '(old', old.nodes.length + ')')
   console.log('cost', cost(chart.nodes), '(old', cost(old.nodes) + ')')
   console.log('closest points', gap.pair, gap.least.toFixed(1), '; cross links', cross.join(' '))
-  const a = totals(old.nodes), b = totals(chart.nodes)
+  // Against the chart before this one (chart_v2.json, frozen for the refund of the save step 4 -> 5).
+  const before = JSON.parse(fs.readFileSync(path.join(path.dirname(OUT), 'chart_v2.json'), 'utf8'))
+  console.log('the chart before:', before.nodes.length, 'points, cost', cost(before.nodes), '; new filler points', made.length, ', shared', shared.length)
+  const a = totals(before.nodes), b = totals(chart.nodes)
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) console.log(' ', k.padEnd(18), String(a[k]).padStart(6), '->', String(b[k]).padStart(6), WHOLE.has(k) ? 'whole' : '')
 }

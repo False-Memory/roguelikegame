@@ -43,6 +43,8 @@ const SIDE_BIG: float = 40.0
 const SIDE_KEY: float = 44.0
 const RING_GAP: float = 6.0
 const LINE_W: float = 3.0
+## The base chart's hexagon: the origin's gold, faint.
+const FRAME_COLOR: Color = Color(0.871, 0.725, 0.471, 0.22)
 ## A prestige layer's points are drawn this much larger (the layer is small and has the window to itself).
 const LAYER_SIDE_K: float = 1.4
 ## The least size of a point on the screen, by kind, whatever the zoom; and of a line's width.
@@ -205,8 +207,12 @@ class Lines:
 	## Each outer ring's point (its index in the stage's lists) and gap outside it, and colour.
 	var rings: PackedVector2Array = PackedVector2Array()
 	var ring_colors: PackedColorArray = PackedColorArray()
+	## The hexagon the base chart lies in (its corners, the first again at the end), drawn faintly; empty on a layer.
+	var frame: PackedVector2Array = PackedVector2Array()
 
 	func _draw() -> void:
+		if not frame.is_empty():
+			draw_polyline(frame, LobbyChart.FRAME_COLOR, width, true)
 		for k: int in colors.size():
 			draw_line(segs[k * 2], segs[k * 2 + 1], colors[k], width, true)
 		for i: int in rings.size():
@@ -360,14 +366,42 @@ static func _state(l: Lobby, id: String, own: Dictionary) -> String:
 	return ChartPrestige.state(l.account, l.chart_layer, id)
 
 
+## A point's branch: its name, glyph and colour. A point shared by two branches (its "between") has both names, its
+## own glyph and the two colours mixed; the origin has the origin's.
 static func _branch(n: Dictionary) -> Dictionary:
 	var b: int = int(AccountContent.num(n, "branch"))
-	if b >= 0 and b < _c().chart_branches.size():
-		return _c().chart_branches[b]
+	var bs: Array = _c().chart_branches
+	if b >= 0 and b < bs.size():
+		return bs[b]
+	var two: Variant = n.get("between", null)
+	if two is Array and (two as Array).size() == 2:
+		var p: int = int(AccountNum.f((two as Array)[0]))
+		var q: int = int(AccountNum.f((two as Array)[1]))
+		if p >= 0 and p < bs.size() and q >= 0 and q < bs.size():
+			var bp: Dictionary = bs[p]
+			var bq: Dictionary = bs[q]
+			var c: Color = Color.html(str(bp.get("color", "#deb978"))).lerp(Color.html(str(bq.get("color", "#deb978"))), 0.5)
+			return {"name": "%s and %s" % [bp.get("name", ""), bq.get("name", "")], "glyph": str(n.get("glyph", "合")),
+				"color": "#" + c.to_html(false)}
 	return {"name": "Origin", "glyph": "元", "color": "#deb978"}
 
 
-## The chart's frame in tree units: the points' bounding box (the base chart's when l is null).
+## The base chart's hexagon in tree units (chart.json "frame"): its corners, the first again at the end; empty when
+## the chart has none.
+static func frame_corners() -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	var f: Dictionary = _c().chart_frame
+	if f.is_empty():
+		return out
+	var o: Vector2 = Vector2(AccountContent.num(f, "x"), AccountContent.num(f, "y"))
+	var r: float = AccountContent.num(f, "r")
+	for i: int in 7:
+		out.append(o + Vector2.from_angle(deg_to_rad(AccountContent.num(f, "corner") + 60.0 * float(i % 6))) * r)
+	return out
+
+
+## The chart's frame in tree units: the points' bounding box, and the hexagon's on the base chart (the base chart's
+## when l is null).
 static func _box(l: Lobby = null) -> Rect2:
 	var nodes: Dictionary = _nodes(l)
 	var lo: Vector2 = Vector2(INF, INF)
@@ -377,6 +411,10 @@ static func _box(l: Lobby = null) -> Rect2:
 		var p: Vector2 = Vector2(AccountContent.num(n, "x"), AccountContent.num(n, "y"))
 		lo = lo.min(p)
 		hi = hi.max(p)
+	if l == null or l.chart_layer == "":
+		for p: Vector2 in frame_corners():
+			lo = lo.min(p)
+			hi = hi.max(p)
 	return Rect2(lo, hi - lo)
 
 
@@ -653,6 +691,9 @@ static func _graph(l: Lobby, parent: Control) -> void:
 	stage.add_child(lines)
 	lines.stage = win
 	win.lines = lines
+	if l.chart_layer == "":
+		for p: Vector2 in frame_corners():
+			lines.frame.append(PAD * Vector2.ONE + (p - box.position) * _scale(box))
 	var pulse: Pulse = Pulse.new()
 	pulse.size = stage.size
 	pulse.mouse_filter = Control.MOUSE_FILTER_IGNORE
