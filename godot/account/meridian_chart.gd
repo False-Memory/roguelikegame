@@ -1,6 +1,6 @@
 class_name MeridianChart
 extends RefCounted
-## The Meridian Chart (tree.js): its points from data/account/chart.json (249 today, made by tools/chart/make_chart.cjs;
+## The Meridian Chart (tree.js): its points from data/account/chart.json (355 today, made by tools/chart/make_chart.cjs;
 ## their links in both directions), what an account owns, each node's state, the Jade spent and the stats the
 ## owned nodes add up to. Reads a clean account and changes nothing.
 

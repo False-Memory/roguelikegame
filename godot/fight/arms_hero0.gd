@@ -91,7 +91,7 @@ static func _pierce(h: FightHero) -> int:
 
 
 static func _haste(h: FightHero) -> float:
-	return h.stats.get_stat("haste")
+	return h.haste()
 
 
 # A thread from (x1, y1) to (x2, y2) cuts each foe on it, at most once every cd seconds per key.

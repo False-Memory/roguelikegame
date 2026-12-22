@@ -8,7 +8,7 @@
 // The port's own account rules are then put in, so that the JavaScript code answers for the port's account:
 //   - the Meridian Chart is the port's (godot/data/account/chart.json, written by tools/chart/make_chart.cjs): treeNodes
 //     and treeIndex are filled with its points, so treeState, treeBuy, treeTotals, buildHero and the rest use it;
-//   - the save version is PORT_V (4), above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
+//   - the save version is PORT_V (5), above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
 //     then PORT_STEPS, the port's own steps, then OLD_CHART: a save without the port's chartRefund field (any
 //     JavaScript save, whatever its version) has the Jade of every point of the old chart refunded at the frozen old
 //     prices (godot/data/account/chart_v1.json) and its chart emptied (SaveClean.old_chart is its GDScript twin);
@@ -35,7 +35,11 @@
 //     its slot, its tier and its slot's level only, its substats (subs) are rolled once and never grow, rarities
 //     are seven, the bag holds bag_cap, crit chance before a run stops at crit_start_cap, the daily bonus and the
 //     rank gifts roll at the tier of the best open stage, and every item without subs (any save before this) is
-//     made new once (__convertOld, after the other cleaners). Save step 3->4 does nothing itself.
+//     made new once (__convertOld, after the other cleaners). Save step 3->4 does nothing itself. Attack speed
+//     before a run stops at haste_start_cap (22 December 2026), as crit chance does.
+//   - the chart was redrawn again (the hexagon of 21 December 2026): save step 4->5 (PORT_STEPS[4]) empties a port
+//     save's chart and prestige layers and pays them back at the second chart's frozen prices
+//     (godot/data/account/chart_v2.json; SaveClean.reset_v2_chart is its GDScript twin).
 //
 //   const game = require('./account_ref.cjs').load(root)   // root: a JavaScript checkout (default: this repository)
 //   game.run('metaRestore(JSON.parse(text))')
@@ -84,7 +88,7 @@ function load(rootIn) {
   return { run, ctx, root }
 }
 // The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
-const PORT_V = 4
+const PORT_V = 5
 // The JavaScript game's own save version: the port's steps follow it.
 const JS_V = 1
 const PORT_STEPS = `({
@@ -97,7 +101,54 @@ const PORT_STEPS = `({
  2:o=>{},
  // 3->4: the gear rules of 21 December 2026 (tiers, substats, rarities, merit). Nothing is done here: after
  // metaRestore's cleaners, every item without a subs list is made new (__convertOld, AccountGear.convert_old).
- 3:o=>{}
+ 3:o=>{},
+ // 4->5: the chart was redrawn again. A port save (one with chartRefund) has its chart's points and its prestige
+ // layers paid back at the second chart's prices and emptied (SaveClean.reset_v2_chart); a JavaScript save is left
+ // to __oldChart.
+ 4:o=>{
+  if(typeof o.chartRefund!=='number'||!isFinite(o.chartRefund))return
+  const V=__v2,nodes=new Map(V.nodes.map(n=>[n.id,n])),own=new Set()
+  let jade=0
+  if(Array.isArray(o.tree))for(const id of o.tree)if(typeof id==='string'&&!own.has(id)&&nodes.has(id)){own.add(id);jade+=nodes.get(id).cost}
+  const pr=o.prestige
+  if(pr&&typeof pr==='object'&&!Array.isArray(pr)){
+   const P=V.prestige,rule=P.cost,nice=x=>{if(!Number.isFinite(x))return Infinity;let p=1;while(x/p>=100)p*=10;return Math.round(x/p)*p}
+   const costOf=(f,t)=>{let x=f;for(let i=0;i<t;i++)x*=rule.growth;return nice(x)}
+   let base=0;for(const n of V.nodes)base+=n.cost
+   const limit=(Number.MAX_SAFE_INTEGER-base)/P.branches.length
+   for(const pb of P.branches){
+    const e=metaObj(pr[pb.id]);if(!Object.keys(e).length)continue
+    const b=V.branches.findIndex(x=>x.id===pb.id)
+    let dear=0,whole=b>=0
+    for(const n of V.nodes)if(n.branch===b){dear=Math.max(dear,n.cost);whole=whole&&own.has(n.id)}
+    if(!whole)continue
+    const pts=pb.points,firsts=[nice(rule.start*dear)],layers=[]
+    let sum=0
+    while(layers.length<1000){
+     if(firsts.length<=layers.length)firsts.push(nice(rule.step*firsts[firsts.length-1]))
+     let lc=0;for(const p of pts)lc+=costOf(firsts[layers.length],p.tier)
+     sum+=lc;if(!(sum<=limit))break
+     layers.push(lc)
+    }
+    const top=layers.length
+    let done=metaInt(e.done,0,0,top),cur=[]
+    if(done<top){
+     const by=new Map(pts.map(p=>[p.id,p])),known=[]
+     if(Array.isArray(e.cur))for(const id of e.cur)if(typeof id==='string'&&!known.includes(id)&&by.has(id))known.push(id)
+     const reach=new Set(),todo=[]
+     for(const id of known)if(by.get(id).tier===0){reach.add(id);todo.push(id)}
+     while(todo.length){const id=todo.pop();for(const q of by.get(id).links)if(known.includes(q)&&!reach.has(q)){reach.add(q);todo.push(q)}}
+     cur=known.filter(id=>reach.has(id)).map(id=>by.get(id))
+    }
+    if(cur.length===pts.length){done+=1;cur=[]}
+    for(let l=0;l<done;l++)jade+=layers[l]
+    for(const p of cur)jade+=costOf(firsts[done],p.tier)
+   }
+  }
+  if(Array.isArray(o.tree)&&o.tree.length)o.tree=[]
+  delete o.prestige
+  if(jade>0){o.jade=metaInt(o.jade)+jade;o.refund=metaInt(o.refund)+jade;o.chartRefund=metaInt(o.chartRefund)+jade}
+ }
 })`
 // The prices of a slot's upgrades (the owner, 21 December 2026: the slot holds the level, so its price cannot
 // depend on the item worn there, or a cheap item would be worn to upgrade): level L to L + 1 costs
@@ -129,6 +180,7 @@ function port(ctx, run) {
   const old = JSON.parse(fs.readFileSync(path.join(data, 'chart_v1.json'), 'utf8'))
   ctx.__oldCost = Object.fromEntries(old.nodes.map(n => [n.id, n.cost]))
   ctx.__chart = JSON.parse(fs.readFileSync(path.join(data, 'chart.json'), 'utf8'))
+  ctx.__v2 = JSON.parse(fs.readFileSync(path.join(data, 'chart_v2.json'), 'utf8'))
   run('treeNodes.length=0;treeNodes.push(...__chart.nodes);treeIndex.clear();for(const n of treeNodes)treeIndex.set(n.id,n)')
   run(`var __portV=${PORT_V},__portSteps=${PORT_STEPS},__oldChart=${OLD_CHART},__fresh=metaFresh;metaFresh=function(){return Object.assign(__fresh(),{chartRefund:0})};var __rankOf=function(f){let k=-1;realms.forEach((r,i)=>{if(f>=r[0])k=i});return k};metaUp=function(old){const o=Object.assign({v:0},old)
    for(let n=metaVer(o);n<__portV;n++)(n<metaV?metaSteps[n]:__portSteps[n])(o)
@@ -251,7 +303,7 @@ function portGear(ctx, run) {
     if(account.bag.length>=__gear.bag_cap){account.stones+=__salvageValue(it);return false}
     it.fresh=true;account.bag.push(it);return true
    }
-   var __gBuild=buildHero;buildHero=function(i,off){const p=__gBuild(i,off);p.crit=Math.min(__gear.crit_start_cap,p.crit);return p}
+   var __gBuild=buildHero;buildHero=function(i,off){const p=__gBuild(i,off);p.crit=Math.min(__gear.crit_start_cap,p.crit);p.haste=Math.min(__gear.haste_start_cap,p.haste);return p}
    claimBonus=function(){
     const d=daily()
     if(d.bonus||!d.list.every(b=>b.claimed))return null

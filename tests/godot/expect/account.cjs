@@ -54,13 +54,14 @@ const ODD = {
     sav: { id: 'abc123', n: 4, at: 1797529479998, play: 61.9 }, guild: { name: 'x', 0: 1 } },
   // The old Meridian Chart refunded and emptied (SaveClean.old_chart, for a save without chartRefund): a part-bought
   // old chart with repeats, the root, an id the old chart never had and one that is not text; an empty list; no list;
-  // a list that is not a list; a version 2 save marked with chartRefund (its points are the new chart's: kept); a version 0 save with old ranks and old points (both
+  // a list that is not a list; a version 2 save marked with chartRefund (its points are the second chart's: paid back by the step 4->5), and one of version 5 (kept); a version 0 save with old ranks and old points (both
   // refunds); Jade that is not a number.
   'chart-v1-part': { v: 1, jade: 1000, refund: 0, tree: ['blade_t1', 'blade_t2', 'wind_t1', 'root', 'blade_t1', 'nowhere', 4, 'fortune_k'] },
   'chart-v1-empty': { v: 1, jade: 500, refund: 0, tree: [] },
   'chart-v1-none': { v: 1, jade: 500 },
   'chart-v1-odd': { v: 1, jade: 7, tree: 'blade_t1' },
   'chart-v2-new': { v: 2, jade: 5, refund: 0, chartRefund: 0, tree: ['blade_t2_1', 'blade_t1', 'wind_t1_1'] },
+  'chart-v5-new': { v: 5, jade: 5, refund: 0, chartRefund: 0, tree: ['blade_t2_1', 'blade_t1', 'wind_t1_1', 'shared_blade_wind'] },
   // A later JavaScript save numbered 2 (its own step) with old-chart points and no chartRefund: refunded all the
   // same; a save marked as refunded with a value that is not a number: refunded (taken as unmarked).
   'chart-v2-js-old': { v: 2, jade: 5, refund: 0, tree: ['blade_t1', 'wind_t1', 'fortune_k'] },
@@ -90,9 +91,9 @@ const ODD = {
     equip: { charm: 1, robe: 2, boots: 3, pendant: 4 }, peril: [3, 2, 1, 0, 0, 0] },
   // The ranks' bonuses as chart points (account_ref.cjs portRanks): a low rank holding them, and the highest rank
   // without them (its unlocks only).
-  'chart-rank-points': { v: 2, fame: 300, chartRefund: 0, tree: ['rank_bell', 'rank_sig', 'rank_ward', 'rank_elder', 'rank_rest',
+  'chart-rank-points': { v: 5, fame: 300, chartRefund: 0, tree: ['rank_bell', 'rank_sig', 'rank_ward', 'rank_elder', 'rank_rest',
     'rank_fall', 'rank_revive', 'rank_vessel', 'rank_dash', 'rank_crown'], heroes: [{ level: 12, stars: 2 }] },
-  'chart-rank-none': { v: 2, fame: 2000000, chartRefund: 0, tree: [] },
+  'chart-rank-none': { v: 5, fame: 2000000, chartRefund: 0, tree: [] },
   // The Renown ranks redrawn (account_ref.cjs PORT_PERKS): a JavaScript save at rank 10 keeps the Ascent on every
   // map and the first vow set (legacyRank, rankNotice); at rank 11 the second set (Empty Bowl, which the new table
   // opens at 12); at rank 17 the fourth set (Single Breath, which the new table opens at 18); one with a legacyRank
@@ -162,22 +163,44 @@ const pp = (b, ...k) => k.map(i => b + '_p' + i)
 const allP = b => pp(b, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
 const FULL = ['blade', 'fortune', 'body', 'spirit', 'wind'].flatMap(branchIds)
 Object.assign(ODD, {
-  'prestige-layers': { v: 2, fame: 300000, chartRefund: 0, jade: 50, tree: FULL,
+  'prestige-layers': { v: 5, fame: 300000, chartRefund: 0, jade: 50, tree: FULL,
     heroes: [{ level: 30, stars: 3 }, { level: 10, stars: 1 }],
     prestige: { blade: { done: 2, cur: pp('blade', 1, 2, 3, 10) }, body: { done: 3, cur: pp('body', 1) },
       fortune: { done: 6, cur: [] }, spirit: { done: 0, cur: pp('spirit', 1, 9, 2) }, sect: { done: 4, cur: pp('sect', 1) },
       wind: { done: 2 }, bogus: { done: 1 } } },
-  'prestige-odd': { v: 2, chartRefund: 0, tree: FULL,
+  'prestige-odd': { v: 5, chartRefund: 0, tree: FULL,
     prestige: { blade: { done: 2.7, cur: ['blade_p1', 'blade_p1', 7, 'nowhere', 'body_p1', 'blade_p2', 'blade_p12'] },
       body: { done: 1e12, cur: pp('body', 1) }, fortune: { done: -3, cur: allP('fortune') },
       spirit: { done: '4', cur: 'spirit_p1' }, wind: 5 } },
-  'prestige-deep': { v: 2, chartRefund: 0, tree: FULL, heroes: [{ level: 50, stars: 5 }],
+  'prestige-deep': { v: 5, chartRefund: 0, tree: FULL, heroes: [{ level: 50, stars: 5 }],
     prestige: { blade: { done: 10, cur: allP('blade').slice(0, 13) }, body: { done: 10, cur: [] },
       fortune: { done: 9, cur: pp('fortune', 1, 2, 3, 10, 11, 14) }, spirit: { done: 21, cur: [] } } },
-  'prestige-unowned': { v: 2, chartRefund: 0, tree: branchIds('blade').slice(1), prestige: { blade: { done: 3, cur: [] } } },
-  'prestige-empty': { v: 2, chartRefund: 0, tree: FULL, prestige: {} },
-  'prestige-text': { v: 2, chartRefund: 0, tree: FULL, prestige: 'all' },
-  'prestige-list': { v: 2, chartRefund: 0, tree: FULL, prestige: [{ done: 1 }] },
+  'prestige-unowned': { v: 5, chartRefund: 0, tree: branchIds('blade').slice(1), prestige: { blade: { done: 3, cur: [] } } },
+  'prestige-empty': { v: 5, chartRefund: 0, tree: FULL, prestige: {} },
+  'prestige-text': { v: 5, chartRefund: 0, tree: FULL, prestige: 'all' },
+  'prestige-list': { v: 5, chartRefund: 0, tree: FULL, prestige: [{ done: 1 }] },
+})
+
+// The save step 4->5 (SaveClean.reset_v2_chart): port saves of versions 2 to 4 holding the second chart's points
+// (godot/data/account/chart_v2.json) and prestige layers, paid back at its prices: whole branches with layers done
+// and under way, odd values, a branch not all owned, an id of the third chart (nothing), and a JavaScript save with a
+// prestige field (refunded once, by old_chart, at the first chart's prices).
+const V2 = JSON.parse(fs.readFileSync(path.join(ROOT, 'godot', 'data', 'account', 'chart_v2.json'), 'utf8'))
+const v2Ids = b => V2.nodes.filter(n => n.branch === V2.branches.findIndex(x => x.id === b)).map(n => n.id)
+const FULL_V2 = ['blade', 'fortune', 'body', 'spirit', 'wind'].flatMap(v2Ids)
+Object.assign(ODD, {
+  'reset-v4-layers': { v: 4, fame: 300000, chartRefund: 0, jade: 50, refund: 7, tree: [...FULL_V2, 'blade_t1', 'root', 'nowhere', 'shared_blade_wind'],
+    prestige: { blade: { done: 2, cur: pp('blade', 1, 2, 3, 10) }, body: { done: 3, cur: pp('body', 1) },
+      fortune: { done: 6, cur: [] }, spirit: { done: 0, cur: pp('spirit', 1, 9, 2) }, sect: { done: 4, cur: pp('sect', 1) },
+      wind: { done: 2 }, bogus: { done: 1 } } },
+  'reset-v4-odd': { v: 4, chartRefund: 0, jade: '9', tree: FULL_V2,
+    prestige: { blade: { done: 2.7, cur: ['blade_p1', 'blade_p1', 7, 'nowhere', 'body_p1', 'blade_p2', 'blade_p12'] },
+      body: { done: 1e12, cur: pp('body', 1) }, fortune: { done: -3, cur: allP('fortune') },
+      spirit: { done: '4', cur: 'spirit_p1' }, wind: 5 } },
+  'reset-v3-unowned': { v: 3, chartRefund: 0, jade: 1, tree: v2Ids('blade').slice(1), prestige: { blade: { done: 3, cur: [] } } },
+  'reset-v4-prestige-only': { v: 4, chartRefund: 0, tree: [], prestige: { blade: { done: 1 } } },
+  'reset-v4-text': { v: 4, chartRefund: 0, tree: 'all', prestige: 'all' },
+  'reset-js-prestige': { v: 1, jade: 3, tree: ['blade_t1', 'blade_t2'], prestige: { blade: { done: 2, cur: [] } } },
 })
 
 function fixtureNames() {
