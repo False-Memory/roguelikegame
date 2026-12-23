@@ -3,14 +3,17 @@
 # Sworn to the End (生死与共)
 
 > **Status, December 2026.** The game was called *Mistbound* until now; the code, the storage keys and parts of this
-> page still use that name. This repository holds the JavaScript game, which is frozen as the reference while the
-> game is ported to Godot. Working notes for contributors are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
+> page still use that name. The live game is the Godot build in [godot/](godot/), built and published by
+> GitHub on every push to `main` ([docs/godot/launch.md](docs/godot/launch.md)). The JavaScript game in this
+> repository is kept as the reference it was ported from. Working notes for contributors are in [CLAUDE.md](CLAUDE.md) and [docs/](docs/README.md).
 
 Sworn to the End is a wuxia-inspired survivors-like roguelike that runs in the browser. You pick a wandering martial artist and walk into one of six trials. Your weapons strike on their own while you move and dodge. You gather qi to learn new arts, survive three minutes of foes and hazards, then defeat the trial's master. Jade, Spirit Stones, shards, manual pages and gear are kept whether you win or lose. You spend them in the Sect Hall on permanent upgrades, equipment and new heroes.
 
 ## How to run
 
-The game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. Direct file opening uses the procedural hero models. To load the textured animated heroes and bosses, serve the folder with a static server such as `python3 -m http.server 8000` and open `http://localhost:8000/`.
+**The Godot build** (the live game): see [docs/godot/how-to-play-the-test-build.md](docs/godot/how-to-play-the-test-build.md).
+
+**The JavaScript reference build:** the game is plain HTML, CSS and JavaScript with no build step and no dependencies to install. Open `index.html` in a modern browser, either by double-clicking it or with File > Open. Direct file opening uses the procedural hero models. To load the textured animated heroes and bosses, serve the folder with a static server such as `python3 -m http.server 8000` and open `http://localhost:8000/`.
 
 The 3D view needs WebGL2. If the browser does not support it, the game uses the Classic 2D renderer.
 
