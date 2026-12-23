@@ -1383,6 +1383,9 @@ func place_showcase() -> void:
 		showcase.grip.position = hit.position - view.position
 		showcase.grip.size = hit.size
 	elif showcase.kind == "hero" and hero_slot != null and hero_slot.is_inside_tree():
+		var desired: Vector2 = LobbyHeroes.figure_size(root.size)
+		if hero_slot.custom_minimum_size != desired:
+			hero_slot.custom_minimum_size = desired
 		var box: Rect2 = hero_slot.get_global_rect()
 		var local: Rect2 = Rect2(box.position - view.position, box.size)
 		var hit: Rect2 = box.intersection(view)

@@ -27,3 +27,9 @@ func test_comparing_wanderers_keeps_the_section_and_the_figure() -> void:
 	ok(l.find_button("Train in") != null, "a playable hero can return to the courtyard")
 	eq(JsJson.write(l.account), before, "browsing the details changes no account data")
 	l.free()
+
+
+func test_figure_uses_desktop_space_without_crowding_short_windows() -> void:
+	eq(LobbyHeroes.figure_size(Vector2(1280, 720)), Vector2(300, 349), "reference layout")
+	eq(LobbyHeroes.figure_size(Vector2(1920, 720)), Vector2(300, 349), "short landscape keeps actions visible")
+	eq(LobbyHeroes.figure_size(Vector2(1920, 1080)), Vector2(440, 512), "extra room for the model")
