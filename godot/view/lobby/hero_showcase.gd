@@ -630,9 +630,9 @@ class Grip:
 
 # ---------------------------------------------------------------- the warm-up
 
-## A tiny copy of the figure's world drawn during the warm-up ("Preparing the world…"): a skinned triangle with the
+## A tiny copy of the figure's world drawn behind the lobby's first frames: a skinned triangle with the
 ## model's material, a glow of each kind and the locked look, so the first figure the lobby shows compiles no
-## shader (each one stops a web frame for a long moment). Free it when the warm-up is done.
+## shader (each one stops a web frame for a long moment). Free it when they are drawn.
 static func prewarm() -> Control:
 	var sd: Dictionary = LobbyScene.part("showcase")
 	var box: Control = Control.new()

@@ -43,35 +43,7 @@ void fragment() {
 }
 """
 
-const GHOST_SHADER: String = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
-uniform vec4 col = vec4(1.0);
-void fragment() {
-	ALBEDO = col.rgb;
-	ALPHA = col.a;
-}
-"""
-
-const WARD_SHADER: String = """shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, fog_disabled, cull_back;
-uniform vec3 col = vec3(0.62, 0.9, 1.0);
-uniform float a = 1.0;
-uniform float t = 0.0;
-varying float vy;
-void vertex() {
-	vy = VERTEX.y;
-}
-void fragment() {
-	float f = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float r = pow(f, 2.6);
-	float band = 0.5 + 0.5 * sin(vy * 0.28 - t * 3.0);
-	ALBEDO = col * (r * 0.95 + 0.05 + band * 0.05 * r) * (r * 0.75 + 0.06) * a;
-}
-"""
-
 static var _shader: Shader = null
-static var _ghost_shader: Shader = null
-static var _ward_shader: Shader = null
 
 var file: String = ""
 var model: Node3D = null
@@ -108,8 +80,7 @@ var _moon: bool = false
 
 func _init() -> void:
 	name = "HeroFigure"
-	ward_mat = ShaderMaterial.new()
-	ward_mat.shader = ward_shader()
+	ward_mat = FxShader.shell(FxShader.Shell.WARD)
 	ward = MeshInstance3D.new()
 	var sm: SphereMesh = SphereMesh.new()
 	sm.radius = 42.0
@@ -128,20 +99,6 @@ static func shader() -> Shader:
 		_shader = Shader.new()
 		_shader.code = SHADER % LookShader.CHUNK
 	return _shader
-
-
-static func ghost_shader() -> Shader:
-	if _ghost_shader == null:
-		_ghost_shader = Shader.new()
-		_ghost_shader.code = GHOST_SHADER
-	return _ghost_shader
-
-
-static func ward_shader() -> Shader:
-	if _ward_shader == null:
-		_ward_shader = Shader.new()
-		_ward_shader.code = WARD_SHADER
-	return _ward_shader
 
 
 func has_model() -> bool:
@@ -257,8 +214,7 @@ static func _material(src: BaseMaterial3D) -> ShaderMaterial:
 func _make_ghosts() -> void:
 	if skeleton == null or not afterimages:
 		return
-	var gm: ShaderMaterial = ShaderMaterial.new()
-	gm.shader = ghost_shader()
+	var gm: ShaderMaterial = FxShader.sprite(FxShader.Sprite.PLAIN, false)
 	for i: int in GHOSTS:
 		var g: Node3D = model.duplicate() as Node3D
 		var gp: AnimationPlayer = g.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -414,8 +370,8 @@ func _ward(h: FightHero, t: float, dt: float) -> void:
 		ward.visible = true
 		var k: float = 1.0 + (1.0 - pop / 0.32) * 0.7 if pop > 0.0 else 1.0 + sin(t * 3.1) * 0.025
 		ward.scale = Vector3(k, k, k)
-		ward_mat.set_shader_parameter("a", pop / 0.32 if pop > 0.0 else 0.85)
-		ward_mat.set_shader_parameter("t", t)
+		ward_mat.set_shader_parameter("alpha", pop / 0.32 if pop > 0.0 else 0.85)
+		ward_mat.set_shader_parameter("time", t)
 		ward.rotation = Vector3(0.0, t * 0.4, 0.0)
 	else:
 		ward.visible = false
@@ -455,8 +411,8 @@ func _afterimages(h: FightHero, dt: float) -> void:
 		ghost_mats[i].set_shader_parameter("col", Color(color, 0.42 * k))
 
 
-## The figure's materials on a skinned triangle, a sphere and an afterimage, for the world's warm-up (each shader
-## compiles when first drawn, seconds in a web build). Free it after.
+## The figure's materials on a skinned triangle and an afterimage, for the world's warm-up (each shader compiles when
+## first drawn; the ward is a part of its own). Free it after.
 static func warm_node() -> Node3D:
 	var box: Node3D = Node3D.new()
 	box.name = "HeroWarm"
@@ -472,8 +428,7 @@ static func warm_node() -> Node3D:
 	var sk: Skeleton3D = Skeleton3D.new()
 	sk.add_bone("root")
 	box.add_child(sk)
-	var gm: ShaderMaterial = ShaderMaterial.new()
-	gm.shader = ghost_shader()
+	var gm: ShaderMaterial = FxShader.sprite(FxShader.Sprite.PLAIN, false)
 	gm.set_shader_parameter("col", Color(1.0, 1.0, 1.0, 0.05))
 	var x: float = -40.0
 	for m: Material in [_material(null), gm]:
@@ -487,15 +442,4 @@ static func warm_node() -> Node3D:
 		x += 20.0
 		sk.add_child(mi)
 		mi.skeleton = NodePath("..")
-	var w: MeshInstance3D = MeshInstance3D.new()
-	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 5.0
-	sm.height = 10.0
-	w.mesh = sm
-	var wm: ShaderMaterial = ShaderMaterial.new()
-	wm.shader = ward_shader()
-	wm.set_shader_parameter("a", 0.05)
-	w.material_override = wm
-	w.position = Vector3(10.0, 5.0, 0.0)
-	box.add_child(w)
 	return box

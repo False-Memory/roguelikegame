@@ -41,6 +41,7 @@ async function main() {
       return false
     }
     if (!await wait(/^WEBREADY/, 90000)) throw new Error('the lobby did not take input')
+    if (!await wait(/^WEBWARM/, 90000)) throw new Error('the world was not ready')
     await page.focus('canvas')
     await page.keyboard.press('Escape'); await sleep(300)
     const call = async c => { await page.evaluate(x => window.swornProbe(x), c); await sleep(300) }
