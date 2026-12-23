@@ -9,10 +9,11 @@ The illustrations are 96 × 96 lossless WebP textures. The [contact sheet](item-
 | Inscriptions | 10 |
 | Unions | 38 |
 | Boons | 3 |
-| Gear slots | 4 |
+| Gear slot fallbacks | 4 |
+| Named base gear | 16 |
 | Named unique gear | 8 |
 
-Use `ItemIcons.catalog(id)` for an art, union, or boon ID from `FightData`. Use `ItemIcons.gear(item)` with the saved gear dictionary. Gear looks up the slot and optional unique ID, then falls back to the slot texture. Both methods return `Texture2D` or `null`, so the caller can retain its glyph for unknown entries. Tier and rarity can be drawn as UI overlays.
+Use `ItemIcons.catalog(id)` for an art, union, or boon ID from `FightData`. Use `ItemIcons.gear(item)` with the saved gear dictionary. Gear tries the slot’s unique ID first, then the saved base name within the slot, then the slot fallback texture. Both methods return `Texture2D` or `null`, so the caller can retain its glyph for unknown entries. Tier and rarity can be drawn as UI overlays.
 
 ```gdscript
 var card_art: Texture2D = ItemIcons.catalog("sword")
@@ -23,7 +24,7 @@ var equipped_art: Texture2D = ItemIcons.gear({"slot": "robe", "unique": "phoenix
 
 ## Artwork prompts
 
-The artwork was generated with built-in ImageGen as nine sheets, then cropped into individual textures. These are the prompts in source sheet order.
+The artwork was generated with built-in ImageGen as ten sheets, then cropped into individual textures. These are the prompts in source sheet order.
 
 ### Sheet 1
 
@@ -60,3 +61,7 @@ Use case: stylized-concept. ONE square sprite atlas, exact 4 by 4 regular grid, 
 ### Sheet 9
 
 Use case: stylized-concept. ONE sprite atlas of EXACT 4 columns by 2 rows, landscape canvas precisely 2:1, eight equal square cells at regular intervals, no gutters, borders or margins. Sworn to the End wuxia inventory gear. Ink-painted dark charcoal-indigo grounds, clearly readable painted silhouettes, brass, jade, cinnabar, ivory glints, subtle paper grain. No text, numbers, lettering, watermark or UI. Each motif centered inside its cell with at least 12% inset on every side. Exact order LEFT TO RIGHT: top row 1 jade dragon-whisker tassel with pale-green cords; 2 dark bronze heart-shaped charm radiating hot embers; 3 luxurious vermilion layered robe with a curved phoenix feather motif; 4 black and teal tortoiseshell vestment with brass trim. Bottom row 1 pair of indigo martial boots above white cloud swirls; 2 pair of plum boots with white feather wing shapes around the heels; 3 golden toad pendant with hole and red hanging cord; 4 ornate pale silver crescent locket with blue moonstone.
+
+### Sheet 10
+
+Use case: stylized-concept. A square 4 × 4 wuxia inventory atlas based on the painted charcoal-indigo ground and antique accents of the Phoenix Robe illustration. Keep every item within its cell and omit text and borders. Row 1 shows a red silk tassel, a patinated bronze charm, an orange tiger-face talisman and a pink lotus token. Row 2 shows a coarse oatmeal hemp robe, a gold-embroidered indigo silk robe, a bronze scale vest and a saffron monk’s habit. Row 3 shows woven straw sandals, blue-gray cloth boots, pale cyan wind boots and tawny deer-hide boots. Row 4 shows a carved emerald jade pendant, an ivory bone amulet, dark red wooden prayer beads and a hinged silver moon locket.

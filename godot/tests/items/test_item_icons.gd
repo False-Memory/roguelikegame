@@ -17,28 +17,47 @@ func test_covers_base_and_wide_catalogs() -> void:
 	_no_extra_files(ItemIcons.CATALOG_DIR, seen)
 
 
-func test_covers_gear_slots_and_uniques() -> void:
+func test_covers_gear_slots_bases_and_uniques() -> void:
 	var data: AccountContent = AccountContent.shared()
 	var seen: Dictionary = {}
 	var expected_count: int = data.slot_ids.size()
 	for slot: String in data.slot_ids:
 		var base: Texture2D = ItemIcons.gear({"slot": slot})
 		_record(base, slot, seen)
+		var slot_def: Dictionary = data.slot_by_id[slot]
+		var bases: Array = slot_def["bases"]
+		expected_count += bases.size()
+		for name: String in bases:
+			var named: Texture2D = ItemIcons.gear({"slot": slot, "name": name})
+			_record(named, name, seen)
+			ok(ItemIcons.gear({"slot": slot, "name": name, "unique": "unknown_item"}) == named,
+				"unknown unique uses the named base illustration")
 		var uniques: Array = data.uniques[slot]
 		expected_count += uniques.size()
 		for unique: Dictionary in uniques:
 			var id: String = str(unique["id"])
-			_record(ItemIcons.gear({"slot": slot, "unique": id}), id, seen)
+			var unique_art: Texture2D = ItemIcons.gear({"slot": slot, "unique": id})
+			_record(unique_art, id, seen)
+			ok(ItemIcons.gear({"slot": slot, "unique": id, "name": bases[0]}) == unique_art,
+				"known unique takes precedence over a known base")
 		ok(ItemIcons.gear({"slot": slot, "unique": null}) == base, "null unique uses the slot illustration")
 		ok(ItemIcons.gear({"slot": slot, "unique": "unknown_item"}) == base, "unknown unique uses the slot illustration")
-	eq(seen.size(), expected_count, "all slots and uniques resolve to distinct illustrated textures")
+		ok(ItemIcons.gear({"slot": slot, "name": "Unknown Name"}) == base, "unknown name uses the slot illustration")
+	eq(seen.size(), expected_count, "all slots, bases and uniques resolve to distinct illustrated textures")
 	_no_extra_files(ItemIcons.GEAR_DIR, seen)
+
+
+func test_manual_ids_have_catalog_art() -> void:
+	for id: String in AccountContent.shared().manual_ids:
+		ok(ItemIcons.catalog(id) != null, id + " has an illustration for its manual")
 
 
 func test_missing_items_can_fall_back_to_glyphs() -> void:
 	ok(ItemIcons.catalog("") == null, "empty catalog ID has no texture")
 	ok(ItemIcons.catalog("unknown_item") == null, "unknown catalog ID has no texture")
 	ok(ItemIcons.catalog("../gear/robe") == null, "catalog ID must be an identifier")
+	ok(ItemIcons.gear({"slot": "boots", "name": "Silk Robe"}) == ItemIcons.gear({"slot": "boots"}),
+		"base names match only within their own slot")
 	ok(ItemIcons.gear({}) == null, "missing gear slot has no texture")
 	ok(ItemIcons.gear({"slot": "robe__phoenix"}) == null, "a unique key is not a slot")
 	ok(ItemIcons.gear({"slot": "unknown_slot", "unique": "phoenix"}) == null, "unique gear depends on its slot")
