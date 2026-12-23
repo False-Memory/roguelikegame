@@ -121,6 +121,24 @@ async function main() {
     await tapAt('nav:tree', 'the Meridians tab')
     let s = await state(p)
     if (s.page !== 'tree') fail('a tap on the Meridians tab did not open it (page=' + s.page + ')')
+    // Deliver both presses before waiting for a redraw. A first click that rebuilds
+    // the chart can lose the second one even when the rule-level tap test passes.
+    for (const input of ['mouse', 'touch']) {
+      const point = await where(p, 'meridian')
+      if (!point) { fail('no affordable Meridian point in view'); break }
+      const before = +s.meridians
+      if (input === 'mouse') await page.mouse.dblclick(point.cx, point.cy)
+      else {
+        // Queue in order without waiting a full software-rendered frame for each acknowledgement.
+        const down = () => fingers('touchStart', [[point.cx, point.cy, 1]])
+        const up = () => fingers('touchEnd', [])
+        await Promise.all([down(), up(), down(), up()])
+      }
+      await sleep(500)
+      s = await state(p)
+      console.log(`INFO touch-check Meridian ${input} ${before} -> ${s.meridians}`)
+      if (+s.meridians !== before + 1) fail(`Meridian ${input} double press did not open exactly one point`)
+    }
     const z0 = +s.chart.split(',')[0] || 1
     await tapAt('button:+', 'the chart\'s +')
     s = await state(p)
@@ -162,7 +180,9 @@ async function main() {
     await drag(420, 300, 420, 240, 8)
     s = await state(p)
     // 60 CSS pixels up: the page follows the finger (in view units), or stops at its end.
-    const wantScroll = Math.min(+s.scroll_top, Math.round(60 * 720 / 390))
+    const ranks = await where(p, 'nav:ranks')
+    if (!ranks || Math.abs(ranks.k - 600 / 390) > 0.01) fail('the high-DPI landscape phone did not use the compact canvas')
+    const wantScroll = Math.min(+s.scroll_top, Math.round(60 * (ranks?.k ?? 0)))
     console.log(`INFO touch-check ranks_scroll ${sc0} -> ${s.scroll} (wanted ${wantScroll}, end ${s.scroll_top})`)
     if (Math.abs(+s.scroll - sc0 - wantScroll) > 4) fail(`dragging the Ranks page up 60 did not scroll it with the finger (${sc0} -> ${s.scroll})`)
     if (s.dialog === 'true') fail('the drag pressed a button')
@@ -240,6 +260,19 @@ async function main() {
         continue
       }
       if (STATES[+s.state] !== 'RUNNING') { fail('the run is ' + STATES[+s.state] + ' during play'); break }
+      if (!k) {
+        await tapAt('equipped', 'an equipped art')
+        const paused = await state(p)
+        if (STATES[+paused.state] !== 'PAUSED' || paused.readout !== 'true' || paused.stick !== 'false') {
+          fail('tapping an equipped art did not pause and open the build')
+          break
+        }
+        await shot('6-build')
+        await tapAt('button:Resume', 'resume from build')
+        s = await state(p)
+        if (s.readout !== 'false' || STATES[+s.state] === 'PAUSED') fail('build remained open after Resume')
+        if (STATES[+s.state] !== 'RUNNING') continue
+      }
       const d = dirs[k++ % dirs.length]
       const h0 = s.hero.split(',').map(Number)
       await fingers('touchStart', [[mid[0], mid[1], 1]])

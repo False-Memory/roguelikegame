@@ -48,7 +48,7 @@ func reset_clock() -> void:
 
 
 ## Steps the fight for usec microseconds of real time with the player's wish to move (mx, my). Returns the steps run.
-func advance(usec: int, mx: float, my: float) -> int:
+func advance(usec: int, mx: float, my: float, stop_at_encounter: bool = false) -> int:
 	frame_events.clear()
 	if fight.result != "" or waiting():
 		_acc = HALF_STEP
@@ -78,4 +78,9 @@ func advance(usec: int, mx: float, my: float) -> int:
 		if fight.result != "" or waiting():
 			_acc = HALF_STEP
 			break
+		# Give the view the spawn frame before any catch-up steps can move the foe.
+		if stop_at_encounter and _acc >= STEP_UNITS:
+			for event: Dictionary in fight.events:
+				if event["type"] == "spawn" and MasterView.draws(event["foe"] as Foe):
+					return n
 	return n

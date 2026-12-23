@@ -219,3 +219,45 @@ func _icons(n: Node, out: Array[GlyphIcon]) -> Array[GlyphIcon]:
 	for c: Node in n.get_children():
 		_icons(c, out)
 	return out
+
+
+func test_courtyard_choice_has_room_for_the_roster_and_stats() -> void:
+	var m: GameMain = _main(_fresh())
+	var l: Lobby = m.menu
+	var count: int = l.hero_buttons.size()
+	var roster: HFlowContainer = l.hero_buttons[0].get_parent() as HFlowContainer
+	var needed: float = float(roster.get_theme_constant("h_separation") * (count - 1))
+	var pad: float = GameTheme.box("portrait").get_minimum_size().x
+	for b: Button in l.hero_buttons:
+		needed += maxf(b.custom_minimum_size.x, float(b.icon.get_width()) + pad)
+	ok(needed <= Lobby.STAGE_ROW_W, "the seven portraits fit across the trial column")
+	for i: int in count:
+		l.select_hero(i)
+		var lines: PackedStringArray = LobbyText.hero_card(l.account, i).split("\n")
+		var col: VBoxContainer = l.hero_info.get_parent() as VBoxContainer
+		var heading: Label = col.get_child(-3) as Label
+		var standing: Label = col.get_child(-2) as Label
+		eq(heading.text, GameFont.shown(lines[0]), "the weapon shares the full title line with the name")
+		eq(standing.text, GameFont.shown(lines[2]), "the level and cost have a line of their own")
+		eq(l.hero_info.text, GameFont.shown(lines[1]), "the trait follows the stats")
+	m.free()
+
+
+func test_short_lobby_preserves_dialog_actions() -> void:
+	var l: Lobby = Lobby.new()
+	l.root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	l.root.size = Vector2(1280.0, 600.0)
+	l._fit_frame()
+	ok(l.compact and not l.court_heading.visible, "the heading gives way on short screens")
+	ok(l.hero_buttons[0].icon.get_height() < Lobby.PICK_H, "the short roster reserves less height")
+	l.open_dialog("Test", "Details", "Long text\n".repeat(100), [["Close", null]])
+	l.fit_dialog()
+	var short_h: float = l.dialog_scroll.custom_minimum_size.y
+	l.root.size = Vector2(1600.0, 900.0)
+	l._fit_frame()
+	ok(not l.compact and l.court_heading.visible, "the heading comes back on a taller screen")
+	eq(float(l.hero_buttons[0].icon.get_height()), Lobby.PICK_H, "portrait height is restored")
+	l.fit_dialog()
+	ok(short_h > 0.0 and short_h <= 330.0, "room for title and actions at 600 high")
+	ok(l.dialog_scroll.custom_minimum_size.y > short_h, "more text is visible on a tall display")
+	l.free()

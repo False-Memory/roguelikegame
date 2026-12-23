@@ -50,11 +50,7 @@ static func side(l: Lobby, col: VBoxContainer) -> void:
 	l.label(col, layer_name(acc, bid), 19, Lobby.GOLD)
 	l.label(col, "Jade available ◆ %s" % LobbyText.num(AccountNum.f(acc.get("jade", 0.0))), 16)
 	_layer_head(l, col, bid)
-	var n: Dictionary = LobbyChart._nodes(l).get(l.node_id, {}) if l.node_id != "" else {}
-	if n.is_empty():
-		l.para(col, "Select a point of the layer. Its gate opens first, then the points linked to an opened one. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it.", 13, Lobby.DIM)
-	else:
-		LobbyChart._detail(l, col, n)
+	LobbyChart.detail_slot(l, col)
 	_gives(l, col, bid)
 	l.para(col, "Wind has no prestige: its speed and Wind Step stay on the base chart. The chart's reset, on the Meridian Chart tab, refunds every layer too.", 13, Lobby.DIM)
 

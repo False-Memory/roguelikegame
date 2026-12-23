@@ -16,6 +16,11 @@ const INK: Color = Color(0.047058824, 0.105882354, 0.11764706)
 
 static var _icons: Dictionary = {}
 
+var picture: Texture2D:
+	set(v):
+		picture = v
+		queue_redraw()
+
 var glyph: String = "":
 	set(v):
 		glyph = v
@@ -63,6 +68,7 @@ static func make(def: Dictionary, px: float, look_name: String = "") -> GlyphIco
 	g.glyph = str(def.get("glyph", "")) if str(def.get("glyph", "")) != "" else str(fb.get("glyph", "★"))
 	g.color = parse_color(def.get("color", null), parse_color(fb.get("color", null), Color.WHITE))
 	g.look = look_name
+	g.picture = ItemIcons.catalog(str(def.get("id", "")))
 	g.custom_minimum_size = Vector2(px, px)
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return g
@@ -110,8 +116,18 @@ func _draw() -> void:
 			for k: int in 4:
 				var f: float = 1.0 - float(k) / 4.0
 				draw_circle(hi, rad * (0.35 + 0.55 * f), Color(color, 0.08))
+		if picture != null and not off:
+			# Crop the square painting to the existing ring, preserving its state and rarity marks.
+			var points: PackedVector2Array = PackedVector2Array()
+			var uv: PackedVector2Array = PackedVector2Array()
+			for i: int in _N:
+				var unit: Vector2 = Vector2.from_angle(TAU * i / _N)
+				points.append(c + unit * (rad - 0.5))
+				uv.append(Vector2.ONE * 0.5 + unit * 0.5)
+			draw_colored_polygon(points, Color.WHITE, uv, picture)
 		draw_arc(c, rad - 0.5, 0.0, TAU, _N, Color(1.0, 1.0, 1.0, 0.13) if off else Color(color, 0.65), 1.0, true)
-	_text(glyph, c, side * text_scale, ink, true)
+	if picture == null or off:
+		_text(glyph, c, side * text_scale, ink, true)
 
 
 func _tile(r: Rect2, c: Vector2, side: float) -> void:
@@ -126,6 +142,8 @@ func _tile(r: Rect2, c: Vector2, side: float) -> void:
 	for k: int in 4:
 		var f: float = 1.0 - float(k) / 4.0
 		draw_circle(hi, side * (0.18 + 0.24 * f), Color(color, 0.09))
+	if picture != null:
+		draw_texture_rect(picture, Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side).grow(-3.0), false)
 	var small: int = maxi(8, int(side * 0.18))
 	if tier != "":
 		_corner(tier, Vector2(r.position.x + 4.0, r.end.y - 3.0), small, Color(1.0, 1.0, 1.0, 0.82), false)

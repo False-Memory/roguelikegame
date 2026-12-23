@@ -398,8 +398,11 @@ func test_meridians_buy_and_respec() -> void:
 	eq(JsJson.write(m.account), JsJson.write(acc), "a refused purchase changes nothing")
 	ok(not FileAccess.file_exists(m.store.path()), "and writes nothing")
 	ok(l.flash_label.text.begins_with("Cannot open"), "the refusal shows")
-	# An open point.
+	# Replacing the selection must leave only the new description, without a second stat row.
+	LobbyChart.select(l, "wind_b1_2")
+	eq(l.page_text().to_lower().count("+2 move speed"), 1, "Tailwind II shows its speed bonus once")
 	LobbyChart.select(l, "blade_t2_1")
+	ok(not l.page_text().contains("Tailwind II"), "switching points removes the previous detail")
 	# What the point gives is said once: its words, not its words and then the stat list again.
 	var pt: Dictionary = AccountContent.shared().chart_nodes["blade_t2_1"]
 	eq(l.page_text().count(str(pt["desc"])), 1, "the point's words show once")
@@ -1119,8 +1122,13 @@ func test_meridians_double_click_buys() -> void:
 	eq(l.node_id, "blade_k", "but chosen")
 	# The point's own button, pressed twice at once (a double click; a double tap comes as the same presses).
 	var third: String = "wind_t1_1"
-	_chart_button(l, third).pressed.emit()
-	_chart_button(l, third).pressed.emit()
+	var target: Button = _chart_button(l, third)
+	var sealed: Button = _chart_button(l, "blade_k")
+	target.pressed.emit()
+	ok(target == _chart_button(l, third), "the second press lands on the same live button, even within one frame")
+	ok(target.button_pressed and not sealed.button_pressed, "only the new choice stays selected")
+	ok(l.find_button("Open for") != null, "the new point's details update immediately")
+	target.pressed.emit()
 	eq(MeridianChart.state(m.account, third), "owned", "a double click on a point's button buys it")
 	_done(m, dir)
 
@@ -1162,6 +1170,7 @@ func test_meridians_prestige_layers() -> void:
 	eq(LobbyChart.fit_k(l), 1.0, "and the layer fills its window at zoom 1")
 	var want: AccountActions.Result = AccountActions.prestige_buy(m.account, _ctx(), "blade", "blade_p1")
 	LobbyChart.tap(l, "blade_p1", 1000)
+	ok(st == l.chart_stage and _chart_button(l, "blade_p1").button_pressed, "prestige selection keeps the chart and marks the point")
 	LobbyChart.tap(l, "blade_p1", 1300)
 	eq(_text(m.account), _text(want.account), "a double click buys the point, as prestige_buy() does")
 	eq(_stored(m), JsJson.write(m.account), "the save was written")
@@ -1303,8 +1312,21 @@ func test_meridians_zoom_and_pan() -> void:
 	LobbyChart._pick(l, st, "blade_t2_1")
 	eq(l.node_id, "", "a drag picks no point")
 	st.handle(down, at)
+	move.relative = Vector2(3.0, 3.0)
+	st.handle(move, at)
+	move.relative = Vector2(-3.0, -3.0)
+	st.handle(move, at)
+	ok(st.moved < LobbyChart.DRAG, "a finger wobbling around the same point can still tap")
+	move.relative = Vector2(-30.0, 0.0)
 	LobbyChart._pick(l, st, "blade_t2_1")
 	eq(l.node_id, "blade_t2_1", "a plain press picks it")
+	ok(l.chart_tap_ms >= 0, "the next tap can confirm this point")
+	st.handle(down, at)
+	st.handle(move, at)
+	ok(l.chart_tap_ms < 0, "panning cancels the first tap even if the drag releases outside the point")
+	_press(l.find_button("Fit"), "reset the view")
+	LobbyChart.pan(l, Vector2(-30.0, 0.0))
+	l.refresh()
 	# The view stays when the page is built again; a branch chip centres on its branch.
 	st = l.chart_stage as LobbyChart.Stage
 	ok(st.view.position.is_equal_approx(home + Vector2(-30.0, 0.0)), "the view is kept across a refresh")

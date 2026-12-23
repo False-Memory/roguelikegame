@@ -61,6 +61,13 @@
     "badge_dot": {"bg": "jade", "radius": 99, "pad": [0, 0, 0, 0], "shadow": "#00000088", "shadow_size": 3},
     "chip": {"bg": "#0b1719cc", "border": "line", "width": 1, "radius": 99, "pad": [12, 4, 12, 4]},
     "chip_hover": {"like": "chip", "border": "gold"},
+    "court_short": {"like": "sheet", "pad": [16, 5, 16, 5]},
+    "hall_bar": {"bg": "#0b1719db", "border": "line", "radius": 6, "width": 1, "pad": [6, 4, 8, 4]},
+    "hall_rail": {"like": "hall_bar", "bg": "#0b1719ed", "pad": [3, 3, 3, 3]},
+    "hall_flash": {"like": "sheet", "bg": "#0d1c20fa", "border": "gold", "pad": [18, 9, 18, 9]},
+    "portrait": {"like": "btn", "bg": "#0d1a1de6", "border": "line", "pad": [2, 2, 2, 5]},
+    "portrait_hover": {"like": "portrait", "border": "gold", "bg": "#213635"},
+    "portrait_on": {"like": "portrait", "bg": "#1c3a37", "border": "gold2", "width": 2, "shadow": "#f4d48f44", "shadow_size": 8},
     "tile": {"bg": "#0f2023", "border": "#bda57240", "width": 1, "radius": 6, "pad": [12, 7, 12, 7]},
     "tile_hover": {"like": "tile", "bg": "#172d30", "border": "gold"},
     "tile_on": {"like": "tile", "bg": "#1c3a37", "border": "jade", "width": 2},
@@ -121,6 +128,12 @@
       "base": "Button",
       "styles": {"normal": "chip", "hover": "chip_hover", "pressed": "chip_hover", "hover_pressed": "chip_hover"},
       "colors": {"font_color": "gold2", "font_hover_color": "gold2", "font_pressed_color": "gold2", "font_focus_color": "gold2"}
+    },
+    "PortraitButton": {
+      "base": "Button",
+      "styles": {"normal": "portrait", "hover": "portrait_hover", "pressed": "portrait_on", "hover_pressed": "portrait_on"},
+      "colors": {"font_color": "gold", "font_hover_color": "gold2"},
+      "constants": {"h_separation": 3}
     },
     "TileButton": {
       "base": "Button",

@@ -1,0 +1,50 @@
+extends PortTest
+## Exercise the same pointer paths as the web build, with slots placed by hand outside the SceneTree.
+
+
+func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
+	var m: GameMain = (load("res://view/main.tscn") as PackedScene).instantiate() as GameMain
+	m.account = {}
+	m.setup()
+	m.scripted = true
+	m.start_fight(0, 0, 0, 51)
+	var ar: Armory = m.fight.heroes[0].armory
+	ar.weapons["sword"] = 5
+	ar.passives["seal"] = 1
+	ar.inscriptions["flame"] = 2
+	ar.awake["sword"] = true
+	ar.fused["tribulation"] = true
+	var bar: BuildBar = m.hud.build_bar
+	bar.refresh(m.fight)
+	var slot: Control = bar.equipped["flame"]
+	slot.position = Vector2(300.0, 300.0)
+	slot.size = Vector2(40.0, 51.0)
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = slot.get_global_rect().get_center()
+	ok(m.touch_event(click), "a real click on an inscription was consumed")
+	var panel: BuildReadout = m.hud.readout
+	ok(m.state == GameMain.State.PAUSED and panel.visible and not m.hud.pause_panel.visible, "only the build is open")
+	var before: float = m.fight.time()
+	m.frame(100000)
+	eq(m.fight.time(), before, "a frame while inspecting does not advance the fight")
+	var text: String = FightHud.panel_text(panel.list)
+	ok(text.begins_with("Flame Scripture") and text.contains("Inscription   ·   Level 2 / 3"), "the tapped art leads")
+	ok(text.contains("Hits burn for 30%") and text.contains("Burn 45%") and not text.contains("Burn 60%"), "only earned levels")
+	ok(text.contains("Passive") and text.contains("Jade Sword") and text.contains("Heavenfall") and text.contains("five golden blades"), "passives and awakened weapons")
+	ok(text.contains("Tribulation Bell") and text.contains("chaining lightning"), "a fused union's effect")
+	m.handle_key(KEY_R)
+	ok(m.state == GameMain.State.PAUSED, "no hidden restart shortcut")
+	m.handle_key(KEY_ESCAPE)
+	ok(m.state == GameMain.State.RUNNING and not panel.visible, "Escape resumes")
+	var tap: InputEventScreenTouch = InputEventScreenTouch.new()
+	tap.position = click.position
+	tap.pressed = true
+	m.touch.stick_press(2, Vector2(100.0, 100.0))
+	ok(m.touch_event(tap) and panel.visible and not m.touch.stick_on, "a tap opens the list and cancels the stick")
+	panel.resume_button.pressed.emit()
+	ok(m.state == GameMain.State.RUNNING and not panel.visible, "the Resume button returns to the fight")
+	click.position = Vector2(1000.0, 100.0)
+	ok(not m.touch_event(click) and m.state == GameMain.State.RUNNING, "outside the equipment a click does nothing")
+	m.free()

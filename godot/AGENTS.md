@@ -142,6 +142,8 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   Outside the tree a control is drawn with its base type's boxes, so tests read a variation from the theme itself.
   `node tests/godot/style-shots.cjs` takes screenshots of the menus and fight screens of the web build into
   `tests/out/style/` (headless).
+- The item illustrations in `art/items/` load through `ItemIcons.catalog(id)` and `ItemIcons.gear(item)`. The
+  `items` suite checks the base and wider arsenal, boons, gear slots and uniques. See `docs/godot/item-icons.md`.
 - The fight's feedback (numbers, texts, swings, bursts, sparks, shake) is `FightFx` (`view/fight_fx.gd`) over the
   table `data/view/effects.json`. A new look is a row in its `looks` (one of the eight shapes); the fight names it
   with `Fight.vfx` (a picture-only event: never let it draw randomness or change a result), and the view test

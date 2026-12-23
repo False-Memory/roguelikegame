@@ -300,6 +300,18 @@ func _fx_show(what: String) -> void:
 	var h: FightHero = f.heroes[0]
 	var evs: Array[Dictionary] = []
 	match what:
+		"level":
+			if main.state == GameMain.State.RUNNING:
+				Loot.level_up(f, h)
+		"pickups":
+			# Space the two restored models apart, outside the hero's collection radius.
+			for i: int in 3:
+				var drop: Drop = Drop.new()
+				drop.type = "chest" if i == 0 else "qi"
+				drop.value = 10.0 if i == 2 else 1.0
+				drop.x = h.x + (-175.0 if i == 0 else 120.0 + i * 45.0)
+				drop.y = h.y + 65.0
+				f.drops.append(drop)
 		"hold":
 			# The fight stops too (no level-up comes over the picture), without the pause menu.
 			fx.hold = true
@@ -613,6 +625,9 @@ func _where(what: String) -> String:
 		r = Rect2(c - Vector2(20.0, 20.0), Vector2(40.0, 40.0))
 	elif what == "pad:pause":
 		r = FightHud.TouchPad.pause_rect(hud.pad_size())
+	elif what == "equipped":
+		if not hud.build_bar.equipped.is_empty():
+			r = (hud.build_bar.equipped.values()[0] as Control).get_global_rect()
 	elif what.begins_with("card:"):
 		var i: int = what.substr(5).to_int()
 		if i >= 0 and i < hud.card_buttons.size() and hud.card_buttons[i].is_visible_in_tree():
@@ -630,6 +645,16 @@ func _where(what: String) -> String:
 		var g: Control = main.menu.showcase.grip
 		if g.is_visible_in_tree():
 			r = g.get_global_rect()
+	elif what == "meridian" or what.begins_with("meridian:"):
+		var stage: LobbyChart.Stage = main.menu.chart_stage as LobbyChart.Stage
+		if is_instance_valid(stage) and stage.is_visible_in_tree() and main.menu.chart_layer == "":
+			var owned: Dictionary = MeridianChart.owned_set(main.menu.account)
+			for button: Button in stage.buttons:
+				var id: String = str(button.get_meta("chart_id"))
+				var pick: bool = LobbyChart.buyable(main.menu.account, id, owned) if what == "meridian" else what == "meridian:" + id
+				if pick and stage.get_global_rect().has_point(button.get_global_rect().get_center()):
+					r = button.get_global_rect()
+					break
 	elif what == "chart":
 		var st: Control = main.menu.chart_stage
 		if st != null and is_instance_valid(st) and st.is_visible_in_tree():
@@ -671,6 +696,7 @@ func _touch_state() -> String:
 	parts.append("used=%s" % main.touch.used)
 	parts.append("state=%d" % main.state)
 	parts.append("page=%s" % l.page)
+	parts.append("meridians=%d" % MeridianChart.owned_set(l.account).size())
 	parts.append("chart=%.4f,%.1f,%.1f" % [l.chart_view.z, l.chart_view.x, l.chart_view.y])
 	parts.append("scroll=%d" % (l.scroll.scroll_vertical if l.scroll != null and is_instance_valid(l.scroll) else -1))
 	if l.scroll != null and is_instance_valid(l.scroll):
@@ -681,6 +707,7 @@ func _touch_state() -> String:
 	parts.append("hero_pick=%d" % l.hero)
 	if main.fight != null:
 		var h: FightHero = main.fight.heroes[0]
+		parts.append("readout=%s" % main.hud.readout.is_visible_in_tree())
 		parts.append("hero=%.2f,%.2f" % [h.x, h.y])
 		parts.append("charges=%d" % h.charges)
 		parts.append("cool=%.3f" % h.cool)
