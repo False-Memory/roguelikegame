@@ -48,9 +48,11 @@
   }
   window.swornCloud = {
     take() { const s = JSON.stringify(queue); queue.length = 0; return s },
-    start(uiPath, clerkPath, requestMs, bridgeWaitMs) {
+    // dev: the developers' test copy, which is served at a path of the site (docs/godot/launch.md, step 4) and has its
+    // own gate. The players' build signs in only at the site's root.
+    start(uiPath, clerkPath, requestMs, bridgeWaitMs, dev) {
       timeoutMs = requestMs; bridgeMs = bridgeWaitMs
-      if (!/^https?:$/.test(location.protocol) || !['/', '/index.html'].includes(location.pathname)) { push({ t: 'off', why: 'address' }); return }
+      if (!/^https?:$/.test(location.protocol) || !(dev || ['/', '/index.html'].includes(location.pathname))) { push({ t: 'off', why: 'address' }); return }
       fetch('/api/config', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(async c => {
         if (!c || !c.key || typeof c.issuer !== 'string' || !/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(c.issuer)) { push({ t: 'off', why: 'config' }); return }
         if (typeof c.legacyBridge === 'string' && c.legacyBridge) openBridge(c.legacyBridge)

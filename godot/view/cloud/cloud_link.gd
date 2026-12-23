@@ -31,7 +31,8 @@ func start() -> void:
 	var d: Dictionary = p.value
 	JavaScriptBridge.eval(code, true)
 	var args: PackedStringArray = PackedStringArray([JsJson.write(str(d.get("ui_script", ""))), JsJson.write(str(d.get("clerk_script", ""))),
-		JsNum.num_text(AccountNum.f(d.get("request_ms", 15000.0))), JsNum.num_text(AccountNum.f(d.get("bridge_ms", 2500.0)))])
+		JsNum.num_text(AccountNum.f(d.get("request_ms", 15000.0))), JsNum.num_text(AccountNum.f(d.get("bridge_ms", 2500.0))),
+		"true" if GameMain.dev_build() else "false"])
 	JavaScriptBridge.eval("window.swornCloud&&window.swornCloud.start(%s)" % ",".join(args), true)
 
 
