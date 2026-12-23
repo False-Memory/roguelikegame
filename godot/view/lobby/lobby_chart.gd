@@ -851,10 +851,15 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 	var where: String = "" if bid == "" else " · Prestige %d" % ChartPrestige.layer(acc, bid)
 	l.label(col, "%s %s%s · %s" % [br.get("glyph", ""), br.get("name", ""), where, KINDS.get(str(n.get("kind", "")), str(n.get("kind", "")))], 14, Lobby.DIM)
 	l.label(col, str(n.get("name", "")), 22, Color.html(str(br.get("color", "#deb978"))))
-	l.para(col, str(n.get("desc", "")), 15)
-	var stats: PackedStringArray = LobbyText.stat_lines(AccountNum.meta_obj(n.get("stats", null)))
-	if not stats.is_empty():
-		l.para(col, "\n".join(stats), 15)
+	# The point's words already say what it gives (every point's desc names each of its stats); the stat list is
+	# shown only for a point without words, so a point does not say the same thing twice (the owner, 23 December 2026).
+	var desc: String = str(n.get("desc", ""))
+	if desc != "":
+		l.para(col, desc, 15)
+	else:
+		var stats: PackedStringArray = LobbyText.stat_lines(AccountNum.meta_obj(n.get("stats", null)))
+		if not stats.is_empty():
+			l.para(col, "\n".join(stats), 15)
 	if st == "owned":
 		l.label(col, "✓ Opened", 16, Lobby.GOOD)
 	elif st == "locked":

@@ -400,6 +400,11 @@ func test_meridians_buy_and_respec() -> void:
 	ok(l.flash_label.text.begins_with("Cannot open"), "the refusal shows")
 	# An open point.
 	LobbyChart.select(l, "blade_t2_1")
+	# What the point gives is said once: its words, not its words and then the stat list again.
+	var pt: Dictionary = AccountContent.shared().chart_nodes["blade_t2_1"]
+	eq(l.page_text().count(str(pt["desc"])), 1, "the point's words show once")
+	for line: String in LobbyText.stat_lines(AccountNum.meta_obj(pt.get("stats", null))):
+		eq(l.page_text().count(line), 0, "no stat list under the words: " + line)
 	var want: AccountActions.Result = AccountActions.tree_buy(m.account, _ctx(), "blade_t2_1")
 	_press(l.find_button("Open for"), "open")
 	eq(_text(m.account), _text(want.account), "as tree_buy() does")
