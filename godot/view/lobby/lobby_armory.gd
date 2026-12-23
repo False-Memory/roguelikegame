@@ -189,6 +189,7 @@ static func _bag(l: Lobby, col: VBoxContainer) -> void:
 static func tile(it: Dictionary, px: float, plus: float = 0.0) -> GlyphIcon:
 	var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
 	var g: GlyphIcon = GlyphIcon.make_tile(str(s.get("glyph", "?")), LobbyText.rarity_color(it), px)
+	g.picture = ItemIcons.gear(it)
 	g.tier = "T" + LobbyText.num(AccountNum.f(it.get("tier", 1.0)))
 	g.plus = "+" + LobbyText.num(plus) if plus > 0.0 else ""
 	g.item_locked = AccountNum.truthy(it.get("locked", null))

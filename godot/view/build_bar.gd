@@ -117,7 +117,7 @@ func _slot(e: Dictionary) -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon: GlyphIcon = GlyphIcon.make({"glyph": e["glyph"], "color": e["color"]}, SLOT, str(e["look"]))
+	var icon: GlyphIcon = GlyphIcon.make(e, SLOT, str(e["look"]))
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(icon)
 	var pips: Pips = Pips.new()

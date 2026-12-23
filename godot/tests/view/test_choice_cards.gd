@@ -10,6 +10,7 @@ func test_card_progress_and_hints_reset_on_reroll() -> void:
 	hero.hand.assign([{"id": "sword", "kind": "weapon", "level": 1}, {"id": union["id"], "kind": "union"}])
 	h.show_cards(f, {}, false)
 	eq(h.card_descs[0].text, sword["desc"], "a new weapon shows the browser summary once")
+	ok(h.card_icons[0].picture != null and h.card_icons[0].picture == ItemIcons.catalog("sword"), "the sword painting is shown")
 	eq(h.card_levels[0].level, 1, "the next pip marks level one")
 	eq(h.card_levels[0].cap, int(FightData.num(sword, "max")), "the dots use the art's cap")
 	ok(h.card_hints[0].text.contains("Awakens"), "the weapon shows its awakening condition")
@@ -25,6 +26,7 @@ func test_card_progress_and_hints_reset_on_reroll() -> void:
 	ok(not h.card_buttons[1].disabled and not h.card_frames[1].gilded, "an ordinary card restores the plain frame and input")
 	eq(h.card_descs[1].text, sword["levels"][1], "a level up shows its change")
 	eq(h.card_levels[0].cap, 0, "no level pips left on a boon")
+	ok(h.card_icons[0].picture == ItemIcons.catalog(str(f.data.boons[0]["id"])), "reroll replaces the illustration")
 	ok(not h.card_hints[0].visible, "no awakening hint left on a boon")
 	h.free()
 
