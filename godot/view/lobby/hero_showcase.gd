@@ -453,7 +453,13 @@ func figure_box() -> Rect2:
 	return r.intersection(Rect2(Vector2.ZERO, size))
 
 
-## The camera framed so the posed model fits, weapon included (r3lobby.js r3lSize).
+## Padding for the idle animation beyond the measured pose, in model units.
+const TURN_MARGIN: float = 4.0
+const TURN_PITCH: float = 0.055
+
+
+## The Courtyard retains the browser game's perspective camera. In the smaller Wanderers
+## frame, use constant scale throughout a turn and leave the caption below the feet.
 func _frame() -> void:
 	var aspect: float = float(sub.size.x) / float(maxi(1, sub.size.y))
 	var key: Array = [sub.size, model.file if model != null else "", kind]
@@ -462,12 +468,22 @@ func _frame() -> void:
 	_fit_key = key
 	var view: float = maxf(LobbyScene.num(_cfg, "view", 105.0), LobbyScene.num(_cfg, "wide", 96.0) / aspect)
 	var feet: float = LobbyScene.num(_cfg, "feet", 0.12)
-	if model != null:
+	var pitch: float = LobbyScene.num(LobbyScene.part("camera", _sd), "pitch", 0.11)
+	var cy: float = 0.0
+	if kind == "hero" and model != null and model.span > 0.0:
+		pitch = TURN_PITCH
+		var height: float = model.top - model.bot + 2.0 * (sin(pitch) * model.reach + 1.5)
+		var footer: float = clampf(24.0 / maxf(size.y, 1.0), 0.06, 0.2)
+		view = maxf(height / (0.96 - footer), (model.span + 2.0 * TURN_MARGIN) / aspect)
+		cy = (model.top + model.bot) * 0.5 - view * footer * 0.5
+		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_camera.size = view
+	elif model != null:
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 		view = maxf(view, maxf((model.top + 3.0) * 1.06 / (1.0 - feet), maxf(-model.bot * 1.1 / feet, (model.reach * 2.0 + 8.0) * 1.06 / aspect)))
+		cy = view * (0.5 - feet)
 	_view = view
 	var dist: float = view / (2.0 * tan(deg_to_rad(_camera.fov) / 2.0))
-	var pitch: float = LobbyScene.num(LobbyScene.part("camera", _sd), "pitch", 0.11)
-	var cy: float = view * (0.5 - feet)
 	_camera.position = Vector3(0.0, cy + sin(pitch) * dist, cos(pitch) * dist)
 	_camera.basis = Basis.looking_at(Vector3(0.0, cy, 0.0) - _camera.position)
 	# The halo faces the camera (a three.js sprite); the mist and the motes are turned to it each frame.
@@ -513,7 +529,23 @@ func step(dt: float) -> void:
 	var s: float = 0.86 + 0.14 * ease_k
 	_turn.scale = Vector3(s, s, s)
 	_turn.position = Vector3(0.0, sin(t * 1.7) * 0.5, 0.0)
+	if kind == "hero" and model.span > 0.0:
+		_follow_weapon()
 	_dress_step(dt)
+
+
+## Keep the body centred until a blade or staff needs the spare room on its other
+## side. Move the camera only along its right axis, leaving headroom and zoom fixed.
+func _follow_weapon() -> void:
+	var axis: Vector2 = Vector2(_turn.basis.x.x, _turn.basis.z.x)
+	var left: float = INF
+	var right: float = -INF
+	for p: Vector2 in model.footprint:
+		var x: float = p.dot(axis)
+		left = minf(left, x)
+		right = maxf(right, x)
+	var half: float = _view * 0.5 * float(sub.size.x) / float(sub.size.y) - TURN_MARGIN
+	_camera.position.x = clampf(0.0, right - half, left + half)
 
 
 func _dress_step(dt: float) -> void:

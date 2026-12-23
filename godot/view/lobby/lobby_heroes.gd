@@ -128,14 +128,23 @@ static func _show_section(l: Lobby, tabs: HBoxContainer, pages: VBoxContainer, i
 		(pages.get_child(k) as ScrollContainer).visible = k == index
 
 
+## Spend extra desktop width on the figure without taking room from the detail tabs.
+## The height limit keeps the name and training action below it on short screens.
+static func figure_size(view: Vector2) -> Vector2:
+	var bd: Dictionary = LobbyScene.part("hero_box", LobbyScene.part("showcase"))
+	var base: float = LobbyScene.num(bd, "width", 300.0)
+	var extra: float = clampf(minf((view.x - 1280.0) * 0.6, (view.y - 720.0) * 0.8), 0.0, 140.0)
+	var w: float = base + floorf(extra)
+	return Vector2(w, roundf(w / LobbyScene.num(bd, "aspect", 0.86)))
+
+
 ## The Wanderers page's figure box (style.css .hero-big.r3l-live): 300 wide at 0.86, a glow in the hero's colour at
 ## its foot over a dark fall, framed in the hero's colour (lobby_scene.json showcase.hero_box). Takes no input.
 static func figure_box(i: int) -> Control:
 	var bd: Dictionary = LobbyScene.part("hero_box", LobbyScene.part("showcase"))
-	var w: float = LobbyScene.num(bd, "width", 300.0)
 	var slot: Control = Control.new()
 	slot.name = "FigureBox"
-	slot.custom_minimum_size = Vector2(w, roundf(w / LobbyScene.num(bd, "aspect", 0.86)))
+	slot.custom_minimum_size = figure_size(Vector2.ZERO)
 	slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var c: Color = TestAccount.hero_color(i)
