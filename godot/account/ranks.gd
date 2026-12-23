@@ -163,6 +163,7 @@ static func give_shards(acc: Dictionary, n: float, only: int = -1) -> int:
 			var h: Dictionary = hs[i]
 			h["shards"] = AccountNum.f(h["shards"]) + n
 			who += 1
+	AccountActions.spill_max_shards(acc)
 	return who
 
 

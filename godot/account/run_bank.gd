@@ -400,6 +400,14 @@ static func bank(acc_in: Dictionary, ctx: AccountCtx, run: Dictionary) -> Accoun
 		else:
 			shards[i] = AccountActions.shard_cut(got)
 	var pills: float = JsNum.math_floor(shard_n * _n(run, "hero_xp_mul") * _n(tune, "heroXp"))
+	# A hero at the most stars takes pills for its shards (AccountActions.spill_hero): the run's report shows them as
+	# pills, not shards.
+	var top: float = AccountNum.f(c.clean.get("stars_max", 5.0))
+	for i: int in shards.size():
+		var rec: Variant = AccountNum.item(acc["heroes"] as Array, i)
+		if rec is Dictionary and AccountNum.f((rec as Dictionary).get("stars", null)) >= top:
+			pills += AccountNum.f(shards[i]) * AccountContent.num(c.levels, "max_star_pills")
+			shards[i] = 0.0
 	# The run's gear, rolled once from its merit (the owner, 21 December 2026), at the tier of the stage played (the
 	# Ascent: of the highest stage open), before anything else changes the account.
 	var m: Dictionary = merit(acc, run)

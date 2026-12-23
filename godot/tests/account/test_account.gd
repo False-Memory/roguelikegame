@@ -319,3 +319,44 @@ func test_i_shard_cut_keeps_the_remainder() -> void:
 	eq(AccountActions.shard_give(bad, 1.0), 1.0, "a remainder above four counts as four")
 	var text: Dictionary = {"shardPart": "x"}
 	eq(AccountActions.shard_give(text, 4.0), 0.0, "and one that is not a number as none")
+
+
+## A hero at five stars has no use for shards (the owner, 23 December 2026): its shards become two pills each, when
+## it reaches the fifth star, when shards are given to it, and when an old save is converted (save step 6->7).
+func test_j_five_star_shards_become_pills() -> void:
+	var ctx: AccountCtx = AccountCtx.new(RngStream.new(5), "2026-12-23", 1797529479998.0)
+	var acc: Dictionary = SaveClean.new().fresh()
+	acc["jade"] = 5000.0
+	acc["pills"] = 0.0
+	var h0: Dictionary = (acc["heroes"] as Array)[0]
+	h0["stars"] = 4.0
+	h0["shards"] = 100.0
+	var r: AccountActions.Result = AccountActions.ascend(acc, ctx, 0)
+	ok(r.ok, "hero 0 reaches five stars")
+	var h: Dictionary = (r.account["heroes"] as Array)[0]
+	eq(AccountNum.f(h["stars"]), 5.0, "at five stars")
+	eq(AccountNum.f(h["shards"]), 0.0, "the 20 shards left over are gone")
+	eq(AccountNum.f(r.account["pills"]), 40.0, "and paid as 40 pills")
+	eq(str(LobbyText.hero_action(r.account, 0)["note"]), "Shards for this hero become 2 Bone-Tempering Pills each", "the hero page says so")
+	var given: Dictionary = r.account.duplicate(true)
+	Ranks.give_shards(given, 10.0, 0)
+	eq(AccountNum.f(((given["heroes"] as Array)[0] as Dictionary)["shards"]), 0.0, "a rank's shards to a five-star hero are not kept")
+	eq(AccountNum.f(given["pills"]), 60.0, "but paid as 20 pills")
+	var low: Dictionary = {"stars": 4.0, "shards": 7.0}
+	eq(AccountActions.spill_hero(low), 0.0, "a hero below five stars keeps its shards")
+	eq(AccountNum.f(low["shards"]), 7.0, "all of them")
+	var old: Dictionary = SaveClean.new().fresh()
+	old["v"] = 6.0
+	old["pills"] = 0.0
+	var hs: Array = old["heroes"]
+	(hs[0] as Dictionary)["stars"] = 5.0
+	(hs[0] as Dictionary)["shards"] = 50.0
+	(hs[1] as Dictionary)["stars"] = 2.0
+	(hs[1] as Dictionary)["shards"] = 50.0
+	var up: Dictionary = SaveClean.new().read(JsJson.write(old)).account
+	eq(AccountNum.f(((up["heroes"] as Array)[0] as Dictionary)["shards"]), 0.0, "the converted tenth of a five-star hero is not kept")
+	eq(AccountNum.f(((up["heroes"] as Array)[1] as Dictionary)["shards"]), 5.0, "another hero keeps its tenth")
+	eq(AccountNum.f(up["pills"]), 20.0 + 20.0 + 10.0, "two fifths of each, and two pills for each of the five-star hero's 5")
+	var paid: Dictionary = up["shardRefund"]
+	eq(AccountNum.f(paid["shards"]), 5.0, "the notice counts only the shards kept")
+	eq(AccountNum.f(paid["pills"]), 50.0, "and every pill paid")

@@ -751,6 +751,10 @@ func test_hero_notice_and_page() -> void:
 	_press(l.dialog_button("Open the heroes"), "open the heroes")
 	eq(l.page, "heroes", "the notice leads to the hero page")
 	eq(AccountNum.f(m.account["heroNotice"]), 0.0, "it is marked told")
+	ok(l.dialog_open(), "the stars paid back as shards were converted too, and the lobby says so next")
+	eq(l.dialog_title.text, "Star shards were converted", "it is the shard notice")
+	_press(l.dialog_button("Close"), "close the shard notice")
+	eq(AccountNum.f(m.account["shardNotice"]), 0.0, "the shard notice is marked told")
 	for j: int in TestAccount.heroes().size():
 		l.hero = j
 		l.open_page("heroes")
@@ -772,6 +776,33 @@ func test_hero_notice_and_page() -> void:
 	ok(page.contains("can be the starting weapon") and page.contains("one rank higher"), "the star track tells the starting weapon's stars")
 	ok(not page.contains("hero level 3") and not page.contains("one level higher") and not page.contains("Unknown union"),
 			"and nothing of the old weapon unlocks, signature levels or hero unions")
+	m.show_menu()
+	ok(not l.dialog_open(), "the notice shows once")
+	_done(m, dir)
+
+
+## Save step 6->7 converts the shards the heroes hold, and the lobby says so once, after the hero notice (here a
+## save of the beta build, already at version 6, so the shard notice comes alone).
+func test_shard_notice() -> void:
+	var dir: String = GEN + "shardnotice"
+	var old: Dictionary = _fresh()
+	old["v"] = 6.0
+	old["pills"] = 2.0
+	var h0: Dictionary = (old["heroes"] as Array)[0]
+	h0["shards"] = 187.0
+	var acc: Dictionary = SaveClean.new().read(JsJson.write(old)).account
+	eq(AccountNum.f(((acc["heroes"] as Array)[0] as Dictionary)["shards"]), 18.0, "a tenth of 187 shards is kept")
+	eq(AccountNum.f(acc["pills"]), 2.0 + 74.0, "two fifths became pills")
+	eq(AccountNum.f(acc["shardNotice"]), 1.0, "the conversion marks the notice")
+	ok(not AccountNum.truthy(acc.get("heroNotice", null)), "a version 6 save is not reset again")
+	var m: GameMain = _main(acc, dir)
+	var l: Lobby = m.menu
+	ok(l.dialog_open(), "the lobby opens with the shard notice")
+	eq(l.dialog_title.text, "Star shards were converted", "it is the shard notice")
+	ok(l.dialog_body.text.contains("◇ 187") and l.dialog_body.text.contains("◇ 18") and l.dialog_body.text.contains("◇ 74"),
+			"it names the shards, those kept and the pills: " + l.dialog_body.text)
+	_press(l.dialog_button("Close"), "close")
+	eq(AccountNum.f(m.account["shardNotice"]), 0.0, "it is marked told")
 	m.show_menu()
 	ok(not l.dialog_open(), "the notice shows once")
 	_done(m, dir)

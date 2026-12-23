@@ -8,7 +8,7 @@
 // The port's own account rules are then put in, so that the JavaScript code answers for the port's account:
 //   - the Meridian Chart is the port's (godot/data/account/chart.json, written by tools/chart/make_chart.cjs): treeNodes
 //     and treeIndex are filled with its points, so treeState, treeBuy, treeTotals, buildHero and the rest use it;
-//   - the save version is PORT_V (5), above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
+//   - the save version is PORT_V (7), above the JavaScript game's metaV (1): metaUp runs the game's metaSteps and
 //     then PORT_STEPS, the port's own steps, then OLD_CHART: a save without the port's chartRefund field (any
 //     JavaScript save, whatever its version) has the Jade of every point of the old chart refunded at the frozen old
 //     prices (godot/data/account/chart_v1.json) and its chart emptied (SaveClean.old_chart is its GDScript twin);
@@ -88,7 +88,7 @@ function load(rootIn) {
   return { run, ctx, root }
 }
 // The port's save version and its steps after the JavaScript game's (see the head of this file). Frozen once shipped.
-const PORT_V = 6
+const PORT_V = 7
 // The JavaScript game's own save version: the port's steps follow it.
 const JS_V = 1
 const PORT_STEPS = `({
@@ -173,6 +173,22 @@ const PORT_STEPS = `({
   if(!any)return
   o.jade=metaInt(o.jade)+jade;o.pills=metaInt(o.pills)+pills
   o.heroRefund={jade,pills,shards};o.heroNotice=1
+ },
+ // 6->7: every hero's shards become a tenth as its shards and two fifths as the account's pills; the rest is gone.
+ // A hero at five stars takes two pills for each shard of its tenth instead (SaveClean.convert_shards).
+ 6:o=>{
+  if(!Array.isArray(o.heroes))return
+  let from=0,kept=0,pills=0
+  o.heroes=o.heroes.map(raw=>{
+   if(!raw||typeof raw!=='object'||Array.isArray(raw))return raw
+   const s=metaInt(raw.shards),top=metaInt(raw.stars)>=5,keep=Math.floor(s*0.1)
+   from+=s;pills+=Math.floor(s*0.4)
+   if(top)pills+=keep*2;else kept+=keep
+   return Object.assign({},raw,{shards:top?0:keep})
+  })
+  if(from<=0)return
+  o.pills=metaInt(o.pills)+pills
+  o.shardRefund={from,shards:kept,pills};o.shardNotice=1
  }
 })`
 // The prices of a slot's upgrades (the owner, 21 December 2026: the slot holds the level, so its price cannot
@@ -232,7 +248,7 @@ function port(ctx, run) {
 //   and Echoes are unchanged), and pills drop where shards did, one for each shard the old rules gave, times the
 //   hero's pills found (heroXpMul, the chart's old hero-experience points) and the run's tune heroXp (the vows): the
 //   run's pills are floor(shards x heroXpMul x heroXp); a bounty's and the bonus's are their old shards.
-const PORT_LEVELS = { jade_per: 57, jade_base: 100, pills_base: 7, pills_div: 3, shard_div: 5 }
+const PORT_LEVELS = { jade_per: 57, jade_base: 100, pills_base: 7, pills_div: 3, shard_div: 5, max_star_pills: 2 }
 // The starting weapon (the owner, 22 December 2026): each hero picks one of its three weapons before a stage, the
 // signature always open, the second at 3 stars, the third at 5; it starts one rank higher at 2 stars and again at 4
 // (rank_cap at most). Signature Drills (the chart's rank_sig) gives the starting weapon sig_dmg % damage and
@@ -272,19 +288,29 @@ function portLevels(ctx, run) {
    // leaves over are kept in h.shardPart and count towards the next, so nothing is lost to rounding.
    var __shardGive=function(h,n){const d=__lv.shard_div,t=metaInt(h.shardPart,0,0,d-1)+n,g=Math.floor(t/d)
     h.shardPart=t-g*d;return g}
+   // A hero at five stars takes max_star_pills pills for each shard it holds (AccountActions.spill_max_shards),
+   // wherever shards are given or the fifth star is reached.
+   var __spill=function(){let p=0
+    for(const h of account.heroes)if(h&&typeof h==='object'&&!Array.isArray(h)&&h.stars>=5&&h.shards>0){p+=h.shards*__lv.max_star_pills;h.shards=0}
+    if(p>0)account.pills+=p;return p}
    var __cb6=claimBounty;claimBounty=function(b){const hero=__cb6(b)
-    if(hero!=null){const n=bountyReward.shards,h=account.heroes[hero];h.shards+=__shardGive(h,n)-n;account.pills+=n}
+    if(hero!=null){const n=bountyReward.shards,h=account.heroes[hero];h.shards+=__shardGive(h,n)-n;account.pills+=n;__spill()}
     return hero}
    var __cbo6=claimBonus;claimBonus=function(){const r=__cbo6()
-    if(r){const h=account.heroes[r.hero];h.shards+=__shardGive(h,5)-5;account.pills+=5}
+    if(r){const h=account.heroes[r.hero];h.shards+=__shardGive(h,5)-5;account.pills+=5;__spill()}
     return r}
+   var __asc7=ascend;ascend=function(i){const ok=__asc7(i);if(ok)__spill();return ok}
+   var __rgs7=rankGiveShards;rankGiveShards=function(n,only){const t=__rgs7(n,only);__spill();return t}
    // game.js runBank, for the bank suite (call after runBank is loaded): the loot's shards cut, the pills paid.
    var __portRunBank=function(){const __rb=runBank;runBank=function(won,r){
     const l=run.loot;let n=0
     for(let i=0;i<l.shards.length;i++){const g=l.shards[i],h=account.heroes[i];n+=g
      l.shards[i]=g>0&&h&&typeof h==='object'&&!Array.isArray(h)?__shardGive(h,g):Math.floor(g/__lv.shard_div)}
+    let spill=0
+    for(let i=0;i<l.shards.length;i++){const h=account.heroes[i]
+     if(h&&typeof h==='object'&&!Array.isArray(h)&&h.stars>=5){spill+=l.shards[i]*__lv.max_star_pills;l.shards[i]=0}}
     __rb(won,r)
-    const got=Math.floor(n*(p.heroXpMul||1)*runTune.heroXp)
+    const got=Math.floor(n*(p.heroXpMul||1)*runTune.heroXp)+spill
     account.pills+=got;r.pills=got}}`)
 }
 
