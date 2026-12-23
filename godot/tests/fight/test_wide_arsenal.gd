@@ -198,6 +198,7 @@ func test_inscriptions_act() -> void:
 			if e.cds.has("shadowMark"):
 				marked = true
 	ok(bleeding, "Blood Scripture bleeds the foes hit")
+	ok(f.damage_by.has("blood") and not f.damage_by.has("daggers"), "Blood Scripture keeps its credit despite sharing a status")
 	ok(marked, "Shadow Mantra marks the foes hit")
 	var g: Fight = _fight()
 	var gh: FightHero = g.heroes[0]

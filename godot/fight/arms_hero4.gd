@@ -157,9 +157,9 @@ static func _light_sword(f: Fight, h: FightHero, n: int) -> void:
 
 
 # Unbroken Escort (Yan Zhaoxue, three stars): a roar heals for each foe struck, up to a cap (ax4Escort).
-static func _escort(f: Fight, h: FightHero, n: int) -> void:
+static func _escort(f: Fight, h: FightHero, source: String, n: int) -> void:
 	if n > 0 and h.index == 6 and h.stars >= 3:
-		f.heal(h, minf(_n(f, "ringdao", "roar_heal_most"), _n(f, "ringdao", "roar_heal") * n))
+		f.heal(h, minf(_n(f, "ringdao", "roar_heal_most"), _n(f, "ringdao", "roar_heal") * n), source)
 
 
 # Every foe within r of her is struck; each still standing is stunned for at least stun seconds, pushed away by push
@@ -371,9 +371,9 @@ static func _riposte(f: Fight, h: FightHero, w: WeaponState) -> void:
 	var n: int = _blast(f, h, big, dmg, "parry", _n(f, "parry", "stun"), _n(f, "parry", "push"), awake)
 	_light_sword(f, h, int(_n(f, "parry", "rings5") if lv >= 5 else _n(f, "parry", "rings")))
 	if lv >= 3:
-		f.heal(h, _n(f, "parry", "heal3"))
+		f.heal(h, _n(f, "parry", "heal3"), "parry")
 	if awake:
-		_escort(f, h, n)
+		_escort(f, h, "parry", n)
 		h.roared = f.time()
 	f.vfx("riposte", h, h.x, h.y, big)
 	if awake:
@@ -430,7 +430,7 @@ static func _gallop(f: Fight, h: FightHero, w: WeaponState) -> void:
 # At six rings: a stunning roar, nine crescents all around, and she is carried on at full speed (ax4GallopRoar).
 static func _gallop_roar(f: Fight, h: FightHero, w: WeaponState, hd: float) -> void:
 	var big: float = _n(f, "gallop", "roar_r") * _area(h) * _wide(f, h)
-	_escort(f, h, _blast(f, h, big, hd * _n(f, "gallop", "roar"), "gallop", _n(f, "gallop", "roar_stun"), 0.0, true))
+	_escort(f, h, "gallop", _blast(f, h, big, hd * _n(f, "gallop", "roar"), "gallop", _n(f, "gallop", "roar_stun"), 0.0, true))
 	var a0: float = DetMathV8.atan2_v8(w.hy, w.hx)
 	var cn: float = _n(f, "gallop", "crescents")
 	for i: int in int(cn):
@@ -511,7 +511,7 @@ static func _gate(f: Fight, h: FightHero, w: WeaponState) -> void:
 # The great roar at nine rings (ax4GateRoar).
 static func _gate_roar(f: Fight, h: FightHero, w: WeaponState) -> void:
 	var big: float = _n(f, "gate", "roar_r") * _area(h) * _wide(f, h)
-	_escort(f, h, _blast(f, h, big, ArmsUnion._hero_dmg(f, h) * _n(f, "gate", "roar"), "gate", _n(f, "gate", "roar_stun"),
+	_escort(f, h, "gate", _blast(f, h, big, ArmsUnion._hero_dmg(f, h) * _n(f, "gate", "roar"), "gate", _n(f, "gate", "roar_stun"),
 		0.0, true))
 	w.rings = 0
 	w.fire = true
@@ -523,7 +523,7 @@ static func _gate_roar(f: Fight, h: FightHero, w: WeaponState) -> void:
 static func _gate_counter(f: Fight, h: FightHero, w: WeaponState) -> void:
 	w.g -= 1
 	var big: float = _n(f, "gate", "counter_r") * _area(h) * _wide(f, h)
-	_escort(f, h, _blast(f, h, big, ArmsUnion._hero_dmg(f, h) * _n(f, "gate", "counter"), "gate",
+	_escort(f, h, "gate", _blast(f, h, big, ArmsUnion._hero_dmg(f, h) * _n(f, "gate", "counter"), "gate",
 		_n(f, "gate", "counter_stun"), 0.0, true))
 	h.roared = f.time()
 	w.fury = _n(f, "gate", "fury")

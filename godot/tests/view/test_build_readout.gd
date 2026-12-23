@@ -14,6 +14,8 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	ar.inscriptions["flame"] = 2
 	ar.awake["sword"] = true
 	ar.fused["tribulation"] = true
+	m.fight.damage_by = {"sword": 750.0, "flame": 250.0}
+	m.fight.damage_total = 1000.0
 	var bar: BuildBar = m.hud.build_bar
 	bar.refresh(m.fight)
 	var slot: Control = bar.equipped["flame"]
@@ -30,10 +32,22 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	m.frame(100000)
 	eq(m.fight.time(), before, "a frame while inspecting does not advance the fight")
 	var text: String = FightHud.panel_text(panel.list)
-	ok(text.begins_with("Flame Scripture") and text.contains("Inscription   ·   Level 2 / 3"), "the tapped art leads")
+	eq(panel.selected_id, "flame", "the tapped art is selected")
+	eq(panel.buttons.keys(), ["sword", "tribulation", "seal", "flame", "totals"], "HUD order, then run totals")
+	ok(text.contains("Flame Scripture") and not text.contains("Jade Sword"), "one detail card")
 	ok(text.contains("Hits burn for 30%") and text.contains("Burn 45%") and not text.contains("Burn 60%"), "only earned levels")
-	ok(text.contains("Passive") and text.contains("Jade Sword") and text.contains("Heavenfall") and text.contains("five golden blades"), "passives and awakened weapons")
+	(panel.buttons["seal"] as Button).pressed.emit()
+	ok(FightHud.panel_text(panel.list).contains("Spirit Seal"), "passive selected")
+	(panel.buttons["sword"] as Button).pressed.emit()
+	text = FightHud.panel_text(panel.list)
+	ok(text.contains("Jade Sword") and text.contains("Heavenfall") and text.contains("five golden blades"), "awakened weapon")
+	(panel.buttons["tribulation"] as Button).pressed.emit()
+	text = FightHud.panel_text(panel.list)
 	ok(text.contains("Tribulation Bell") and text.contains("chaining lightning"), "a fused union's effect")
+	(panel.buttons["totals"] as Button).pressed.emit()
+	text = FightHud.panel_text(panel.list)
+	ok(text.contains("Jade Sword") and text.contains("Flame Scripture") and text.contains("750") and text.contains("250"), "actual totals for each source")
+	eq(m.fight.time(), before, "switching tabs keeps the simulation paused")
 	m.handle_key(KEY_R)
 	ok(m.state == GameMain.State.PAUSED, "no hidden restart shortcut")
 	m.handle_key(KEY_ESCAPE)
@@ -43,6 +57,7 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	tap.pressed = true
 	m.touch.stick_press(2, Vector2(100.0, 100.0))
 	ok(m.touch_event(tap) and panel.visible and not m.touch.stick_on, "a tap opens the list and cancels the stick")
+	eq(panel.selected_id, "flame", "reopening follows the new HUD tap")
 	panel.resume_button.pressed.emit()
 	ok(m.state == GameMain.State.RUNNING and not panel.visible, "the Resume button returns to the fight")
 	click.position = Vector2(1000.0, 100.0)

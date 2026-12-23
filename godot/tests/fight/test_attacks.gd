@@ -40,6 +40,15 @@ func test_deal_crit_and_record() -> void:
 	ok(b.dead, "a foe at 0 health dies")
 	eq(g.damage_by["test"], b.max_hp, "only the health it had counts as damage done")
 	eq(g.kills, 1, "a kill")
+	g.deal(b, 1.0, "test")
+	eq(g.hits_by["test"], 1, "no repeat hit on a dead foe")
+	eq(g.kills_by["test"], 1, "only the killing source gets a kill")
+	ok(f.kills_by.is_empty(), "counters belong to the run")
+	var h: FightHero = g.heroes[0]
+	h.hp = h.stats.get_stat("max") - 2.0
+	g.heal(h, 100.0, "bell")
+	g.heal(h, 100.0, "bell")
+	eq(g.support_by["bell"]["HP restored"], 2.0, "overhealing is excluded")
 
 
 func test_wind_step() -> void:

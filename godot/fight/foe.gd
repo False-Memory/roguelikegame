@@ -46,6 +46,8 @@ var vip_acc: float = 0.0
 var dot_t: float = 0.0
 var thaw: float = 0.0
 var burn_src: String = ""
+## Blood Scripture shares a status and payout timer with Viper Venom.
+var vip_src: String = "daggers"
 var spread: String = ""
 var sick_by: int = 0
 ## The hero-only weapons (ArmsHero1): beam ticks in a row in a lantern's light and the last one's time; when it may

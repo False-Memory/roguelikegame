@@ -54,6 +54,11 @@ var spawned: int = 0
 ## Damage the heroes dealt, by source, and in all.
 var damage_by: Dictionary = {}
 var damage_total: float = 0.0
+## Run totals keep the original source even after a weapon is fused. Support is separate
+## from damage so a buff or a control effect never double-counts another weapon's hits.
+var hits_by: Dictionary = {}
+var kills_by: Dictionary = {}
+var support_by: Dictionary = {}
 ## Loot found this run that is not a drop on the ground: Jade and spirit stones (kills, pick-ups, boons, the win).
 var jade: float = 0.0
 var stones: int = 0
@@ -540,13 +545,24 @@ func banish_card(hero_i: int, i: int) -> bool:
 	return true
 
 
+## Measured effects by art, with one counter per unit (e.g. freezes or HP restored).
+func record_support(source: String, effect: String, amount: float = 1.0) -> void:
+	if not support_by.has(source):
+		support_by[source] = {}
+	var row: Dictionary = support_by[source]
+	var before: float = row.get(effect, 0.0)
+	row[effect] = before + amount
+
+
 ## Heals a living hero, at most to full.
-func heal(h: FightHero, n: float) -> void:
+func heal(h: FightHero, n: float, source: String = "") -> void:
 	if not (n > 0.0) or not h.alive():
 		return
 	var before: float = h.hp
 	h.hp = minf(h.stats.get_stat("max"), h.hp + n * world.get_stat("heal"))
 	if h.hp > before:
+		if source != "":
+			record_support(source, "HP restored", h.hp - before)
 		_emit("heal", null, h, h.hp - before)
 
 
@@ -649,6 +665,8 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	var dealt: float = minf(dmg, e.hp)
 	var before: float = damage_by.get(source, 0.0)
 	damage_by[source] = before + dealt
+	var hits: int = hits_by.get(source, 0)
+	hits_by[source] = hits + 1
 	damage_total += dealt
 	e.hp -= dmg
 	if proc:
@@ -726,6 +744,8 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 	if h.inv > 0.0 or not (n > 0.0 or fixed > 0.0) or not h.alive():
 		return
 	if h.ward:
+		if h.armory.passives.has("shield"):
+			record_support("shield", "Ward blocks")
 		h.ward = false
 		h.ward_t = h.stats.get_stat("ward_cd")
 		h.inv = data.rule("ward_inv")
@@ -826,6 +846,8 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 	if e.kind.ai_id == FightData.Ai.RIVAL and not e.echo:
 		rivals_alive -= 1
 	kills += 1
+	var count: int = kills_by.get(source, 0)
+	kills_by[source] = count + 1
 	if e.boss:
 		master_fell = true
 		boss_kills += 1

@@ -107,7 +107,7 @@ static func _tribulation(f: Fight, h: FightHero, w: WeaponState) -> void:
 	var d: float = _dmg(h)
 	Arms.blast(f, h, h.x, h.y, _n(f, "tribulation", "r") * _area(h), d * _n(f, "tribulation", "mul"), "tribulation")
 	f.vfx("tribulation", h, h.x, h.y, _n(f, "tribulation", "r") * _area(h))
-	f.heal(h, _n(f, "tribulation", "heal"))
+	f.heal(h, _n(f, "tribulation", "heal"), "tribulation")
 	Loot.pull_qi(f, h, _n(f, "tribulation", "pull"))
 	for e: Foe in ArmsCommon.random_foes(f, h.x, h.y, _n(f, "tribulation", "range"), int(_n(f, "tribulation", "n")) + _count(h)):
 		f.vfx("heavens_trib", h, e.x, e.y)
@@ -397,7 +397,7 @@ static func _pillar_fall(f: Fight, h: FightHero, x: float, y: float, r: float, d
 	Arms.zone(f, h, x, y, r * _n(f, "pillar", "scorch_r"), _n(f, "pillar", "scorch_life"), _n(f, "pillar", "scorch_every"),
 		d * _n(f, "pillar", "scorch_mul"), "pillar", "scorch")
 	if not struck.is_empty() and Arms._flag(h, "staffHeal"):
-		f.heal(h, _n(f, "pillar", "heal"))
+		f.heal(h, _n(f, "pillar", "heal"), "pillar")
 
 
 ## Eclipse: ricocheting shadow daggers from the hero and two clones, and the clones blink in to cut down the
