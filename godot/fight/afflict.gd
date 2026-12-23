@@ -76,11 +76,13 @@ static func on_hit(f: Fight, h: FightHero, e: Foe, base: float, crit: bool) -> v
 	if lv > 0 and alive and track(f, e):
 		var secs: float = _n(f, "frost_slow") + _n(f, "frost_per") * lv
 		e.statuses.afflict("slow", secs)
+		f.record_support("frost", "Chill applications")
 		e.statuses.put("chill", maxf(e.statuses.left("chill"), secs))
 		e.sick_by = h.seat
 		if not e.boss and not (e.thaw > f.time()) and f.rng.next() < _at(f, "freeze", lv):
 			e.statuses.afflict("stun", _n(f, "ice_secs"))
 			e.statuses.put("ice", _n(f, "ice_secs"))
+			f.record_support("frost", "Freezes")
 			e.thaw = f.time() + _n(f, "thaw")
 			vuln(f, h, e)
 	lv = ins.get("venom", 0)
@@ -91,7 +93,11 @@ static func on_hit(f: Fight, h: FightHero, e: Foe, base: float, crit: bool) -> v
 		vuln(f, h, e)
 	lv = ins.get("gale", 0)
 	if lv > 0 and alive and Arms.cooled(f, e, "gale", _n(f, "gale_cd")):
+		var kx: float = e.kx
+		var ky: float = e.ky
 		f.knock(e, h.x, h.y, _n(f, "gale_push") + _n(f, "gale_per") * lv)
+		if e.kx != kx or e.ky != ky:
+			f.record_support("gale", "Knockbacks")
 	lv = ins.get("volt", 0)
 	if lv > 0 and f.volts > 0 and f.rng.next() < _at(f, "volt", lv):
 		f.volts -= 1
@@ -100,6 +106,7 @@ static func on_hit(f: Fight, h: FightHero, e: Foe, base: float, crit: bool) -> v
 		ArmsWide.on_hit(f, h, e, base, crit)
 	# Gu Feng's Viper Venom (three stars): a critical hit poisons for more over two seconds.
 	if crit and h.index == 3 and h.stars >= 3 and e.hp > 0.0 and track(f, e):
+		e.vip_src = "daggers"
 		e.statuses.put("daggers", _n(f, "viper_secs"), base * _n(f, "viper_mul"))
 		e.sick_by = h.seat
 
@@ -126,7 +133,7 @@ static func on_kill(f: Fight, h: FightHero, e: Foe, crit: bool) -> void:
 		h.cool -= _n(f, "ghost")
 	var lotus: int = h.armory.passives.get("lotus", 0)
 	if lotus > 0 and f.rng.next() < _n(f, "lotus") * lotus:
-		f.heal(h, _n(f, "lotus_heal"))
+		f.heal(h, _n(f, "lotus_heal"), "lotus")
 	if e.spread != "" and e.statuses.has("burn"):
 		spread_fire(f, h, e, e.spread)
 	# The hero-only weapons' kill hooks (the JavaScript game's artX.kill), in the order their files load.
@@ -229,5 +236,5 @@ static func _flush(f: Fight, e: Foe, least: float, which: int) -> void:
 		Arms.hit(f, h, e, e.psn_acc, "venom", 0, false, true)
 		e.psn_acc = 0.0
 	if which & 4 and e.vip_acc >= least and e.hp > 0.0:
-		Arms.hit(f, h, e, e.vip_acc, "daggers", 0, false, true)
+		Arms.hit(f, h, e, e.vip_acc, e.vip_src, 0, false, true)
 		e.vip_acc = 0.0

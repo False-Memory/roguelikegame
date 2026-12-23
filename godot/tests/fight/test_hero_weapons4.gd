@@ -225,6 +225,7 @@ func test_parry_blocks_and_ripostes() -> void:
 	var hp: float = h.hp
 	f.hurt(h, 50.0)
 	eq(h.hp, hp, "the guard blocks the hit")
+	eq(f.support_by["parry"]["Ward blocks"], 1.0, "the guard gets credit")
 	eq(e.max_hp - e.hp, _dealt(f, Arms.base(f, h, "parry") * 4.5 + 4.0 * h.stats.get_stat("count")),
 		"the riposte strikes hero damage x 4.5 + 4 x count")
 	eq(e.statuses.secs("stun"), 0.5, "and stuns 0.5 s")
@@ -409,10 +410,14 @@ func test_gate_guards_counter_fury_and_roar() -> void:
 	eq(w.lit_n, 3, "three cleaves, three rings")
 	eq(w.g, 1, "every third ring a guard")
 	ok(h.ward, "a guard raises the ward")
+	ok(h.armory.grant("shield"), "take the shield while the gate is guarding")
+	f._armory_events(h)
 	# A blocked hit: the counter-roar, then fury.
 	var hp: float = h.hp
 	f.hurt(h, 50.0)
 	eq(h.hp, hp, "blocked")
+	eq(f.support_by["gate"]["Ward blocks"], 1.0, "the gate raised this ward")
+	ok(not f.support_by.has("shield"), "no second owner for a single blocked hit")
 	ok(w.g == 0 and w.fury == 3.0 and h.roared == f.time(), "a guard spent on the counter-roar, fury for 3 s")
 	eq(e.statuses.secs("stun"), 0.7, "the counter stuns 0.7 s")
 	w.t = 0.0

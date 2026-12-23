@@ -365,7 +365,7 @@ static func _bell(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 		* (_n(f, "bell", "awake_mul") if awake else 1.0), "bell")
 	f.vfx("chime" if awake else "bell", h, h.x, h.y, r)
 	if awake:
-		f.heal(h, _n(f, "bell", "heal"))
+		f.heal(h, _n(f, "bell", "heal"), "bell")
 		Loot.pull_qi(f, h, _n(f, "bell", "pull"))
 
 

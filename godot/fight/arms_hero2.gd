@@ -161,7 +161,7 @@ static func _dome(f: Fight, h: FightHero, x: float, y: float, r: float, dmg: flo
 
 
 # Foe shots inside the dome dissolve (ax2Dissolve).
-static func _dissolve(f: Fight, x: float, y: float, r: float) -> void:
+static func _dissolve(f: Fight, x: float, y: float, r: float, source: String) -> void:
 	var r2: float = r * r
 	for a: Attack in f.attacks:
 		if a.side != Attack.Side.FOE or a.shape != Attack.Shape.SHOT or a.ended or not (a.life > 0.0):
@@ -173,6 +173,7 @@ static func _dissolve(f: Fight, x: float, y: float, r: float) -> void:
 		a.life = 0.0
 		a.dmg = 0.0
 		a.ended = true
+		f.record_support(source, "Shots dissolved")
 
 
 # Still Water (a flag from outside the fight): standing still heals while a union plays (ax2StillWater).
@@ -257,7 +258,7 @@ static func _hush(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 		w.dome_k = _n(f, "hush", "every")
 		_dome(f, h, w.dome_x, w.dome_y, w.dome_r, Arms.base(f, h, "hush") * _n(f, "hush", "mul") * Arms._step_mul(f, lv, "hush")
 			* (_n(f, "hush", "awake_mul") if awake else 1.0), "hush", _n(f, "hush", "slow"))
-	_dissolve(f, w.dome_x, w.dome_y, w.dome_r * _n(f, "hush", "dissolve"))
+	_dissolve(f, w.dome_x, w.dome_y, w.dome_r * _n(f, "hush", "dissolve"), "hush")
 
 
 ## The dome shatters (ax2HushBreak): a small one only fades; a grown one blasts outward and, awakened, hurls sound
@@ -386,7 +387,7 @@ static func _echo(f: Fight, h: FightHero, w: WeaponState) -> void:
 		if w.dome_k <= 0.0:
 			w.dome_k = _n(f, "echo", "every")
 			_dome(f, h, w.dome_x, w.dome_y, w.dome_r, hd * _n(f, "echo", "mul"), "echo", _n(f, "echo", "slow"))
-		_dissolve(f, w.dome_x, w.dome_y, w.dome_r)
+		_dissolve(f, w.dome_x, w.dome_y, w.dome_r, "echo")
 	_still_water(f, h)
 	if not Arms._due(f, w):
 		return
@@ -467,6 +468,7 @@ static func _catcher(h: FightHero) -> String:
 
 # A shell smashed the dome: it shatters as when she moves (small: only fades), then recovers for a moment.
 static func _smash(f: Fight, h: FightHero, id: String, w: WeaponState) -> void:
+	f.record_support(id, "Storm blocks")
 	if id == "echo":
 		echo_break(f, h, w, ArmsUnion._hero_dmg(f, h), true)
 		w.walk = 0.0

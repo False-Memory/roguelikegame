@@ -248,7 +248,7 @@ async function main() {
     const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
     const size = await page.evaluate(() => [innerWidth, innerHeight])
     const mid = [size[0] * 0.45, size[1] * 0.55]
-    const end = Date.now() + PLAY_S * 1000
+    let end = Date.now() + PLAY_S * 1000
     let moves = 0, moved = 0, picks = 0, dashes = 0, dashTried = 0, k = 0, shotStick = false
     while (Date.now() < end) {
       s = await state(p)
@@ -261,13 +261,27 @@ async function main() {
       }
       if (STATES[+s.state] !== 'RUNNING') { fail('the run is ' + STATES[+s.state] + ' during play'); break }
       if (!k) {
-        await tapAt('equipped', 'an equipped art')
+        const inspectStart = Date.now()
+        // Deliver a quick tap together. Waiting for a rendered frame between CDP
+        // events can turn a 60 ms tap into a long hold on software WebGL.
+        const equipped = await where(p, 'equipped')
+        if (!equipped) { fail('no equipped art to inspect'); break }
+        await page.touchscreen.tap(equipped.cx, equipped.cy)
+        await sleep(250)
         const paused = await state(p)
         if (STATES[+paused.state] !== 'PAUSED' || paused.readout !== 'true' || paused.stick !== 'false') {
           fail('tapping an equipped art did not pause and open the build')
           break
         }
         await shot('6-build')
+        await tapAt('inspect:totals', 'run totals')
+        const totals = await state(p)
+        if (STATES[+totals.state] !== 'PAUSED' || totals.inspected !== 'totals') fail('run totals did not open while paused')
+        await shot('6-totals')
+        await tapAt('inspect:' + paused.inspected, 'the original art')
+        if ((await state(p)).inspected !== paused.inspected) fail('could not return to the original art')
+        // Keep the same amount of play time for the stick and dash checks after inspecting.
+        end += Date.now() - inspectStart
         await tapAt('button:Resume', 'resume from build')
         s = await state(p)
         if (s.readout !== 'false' || STATES[+s.state] === 'PAUSED') fail('build remained open after Resume')

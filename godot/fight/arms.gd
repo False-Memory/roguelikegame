@@ -739,7 +739,7 @@ static func _sweep(f: Fight, h: FightHero, reach: float, dmg: float, stun: bool,
 			if push > 0.0:
 				f.knock(e, h.x, h.y, push)
 	if not struck.is_empty() and _flag(h, "staffHeal"):
-		f.heal(h, _n(f, "staff", "heal"))
+		f.heal(h, _n(f, "staff", "heal"), "staff")
 
 
 ## Twin Daggers (Gu Feng): quick pairs of daggers; awakened, five that ricochet.
@@ -965,7 +965,7 @@ static func _ring_roar(f: Fight, h: FightHero, w: WeaponState, reach: float, dmg
 			roar_hit(f, h, e)
 	# Unbroken Escort (Yan Zhaoxue, three stars): the roar heals for each foe struck, up to a cap.
 	if not struck.is_empty() and h.index == 6 and h.stars >= 3:
-		f.heal(h, minf(_n(f, "ringdao", "roar_heal_most"), _n(f, "ringdao", "roar_heal") * struck.size()))
+		f.heal(h, minf(_n(f, "ringdao", "roar_heal_most"), _n(f, "ringdao", "roar_heal") * struck.size()), "ringdao")
 	w.rings = 0
 	f.vfx("roar", h, h.x, h.y, big)
 	# Escort Banner (ArmsHero4) reads when the last roar sounded.

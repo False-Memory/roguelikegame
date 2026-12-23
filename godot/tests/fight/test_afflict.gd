@@ -127,6 +127,7 @@ func test_gale_pushes_once_in_a_while() -> void:
 	ok(kx > 0.0, "gale pushes the foe away from the hero")
 	Arms.hit(f, h, e, 10.0, "test", 0)
 	eq(e.kx, kx, "but not again within 0.35 s")
+	eq(f.support_by["gale"]["Knockbacks"], 1.0, "only actual pushes count")
 
 
 func test_volt_arcs_at_most_six_times_a_step() -> void:
@@ -208,6 +209,7 @@ func test_lotus_heals_on_kills() -> void:
 			if ev["type"] == "heal":
 				heals += 1
 	ok(heals > 10 and heals < 45, "Blood Lotus 5 heals on about a quarter of kills (%d of 100)" % heals)
+	eq(f.support_by["lotus"]["HP restored"], h.hp - 10.0, "all effective healing is credited")
 
 
 func test_afflicted_list_has_a_cap() -> void:

@@ -628,6 +628,10 @@ func _where(what: String) -> String:
 	elif what == "equipped":
 		if not hud.build_bar.equipped.is_empty():
 			r = (hud.build_bar.equipped.values()[0] as Control).get_global_rect()
+	elif what.begins_with("inspect:") and hud.readout.is_visible_in_tree():
+		var tab: Button = hud.readout.buttons.get(what.substr(8))
+		if tab != null and tab.is_visible_in_tree():
+			r = tab.get_global_rect()
 	elif what.begins_with("card:"):
 		var i: int = what.substr(5).to_int()
 		if i >= 0 and i < hud.card_buttons.size() and hud.card_buttons[i].is_visible_in_tree():
@@ -718,6 +722,8 @@ func _touch_state() -> String:
 	if main.fight != null:
 		var h: FightHero = main.fight.heroes[0]
 		parts.append("readout=%s" % main.hud.readout.is_visible_in_tree())
+		if main.hud.readout.is_visible_in_tree():
+			parts.append("inspected=%s" % main.hud.readout.selected_id)
 		parts.append("hero=%.2f,%.2f" % [h.x, h.y])
 		parts.append("charges=%d" % h.charges)
 		parts.append("cool=%.3f" % h.cool)

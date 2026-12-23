@@ -156,7 +156,7 @@ static func _lantern(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: boo
 	if flash:
 		w.fire = true
 		if lit > 0 and Arms._flag(h, "staffHeal"):
-			f.heal(h, _n(f, "lantern", "heal"))
+			f.heal(h, _n(f, "lantern", "heal"), "lantern")
 	elif lit > 0 and not (w.beat_t > f.time()):
 		w.beat_t = f.time() + _n(f, "lantern", "beat")
 		w.fire = true
@@ -228,7 +228,7 @@ static func _dawn(f: Fight, h: FightHero, w: WeaponState) -> void:
 		w.sweep_r / 2.0, s * _n(f, "dawn", "sweep_mul"))
 	f.vfx("dawnsweep_stun" if stun else "dawnsweep", h, h.x, h.y, w.sweep_r, w.a, w.sweep_half)
 	if struck > 0 and Arms._flag(h, "staffHeal"):
-		f.heal(h, _n(f, "dawn", "heal"))
+		f.heal(h, _n(f, "dawn", "heal"), "dawn")
 
 
 # Foes that die in the dawn beam flare (at most flares a second).

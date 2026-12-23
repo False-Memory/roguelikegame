@@ -101,6 +101,7 @@ func tick(f: Fight, t: float) -> void:
 		for h: FightHero in f.heroes:
 			h.lives = 0
 			h.ward = false
+			h.ward_source = ""
 			if h.stats.get_stat("ward_cd") != 0.0 or h.stats.get_stat("lives") != 0.0:
 				h.stats.apply([["ward_cd", "=", 0.0], ["lives", "=", 0.0]], "vow:breath")
 	if degree("pond") >= 2:

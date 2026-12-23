@@ -170,6 +170,7 @@ func test_hush_grows_slows_dissolves_and_breaks() -> void:
 	var shot: Attack = f.shoot(h.x + 50.0, h.y, PI, 0.0, 5.0, "arrow")
 	_run(f, 1)
 	ok(shot.ended and shot.dmg == 0.0, "an arrow inside the dome dissolves")
+	eq(f.support_by["hush"]["Shots dissolved"], 1.0, "the dome gets credit for the intercepted arrow")
 	var hp: float = e.hp
 	log = _walk(f, 3, 0.0, 1.0)
 	ok(e.hp < hp and e.statuses.has("stun"), "moving shatters the full dome: a blast that stuns at level 4")

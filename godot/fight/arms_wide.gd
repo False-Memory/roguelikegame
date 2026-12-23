@@ -469,7 +469,7 @@ static func tick(f: Fight, h: FightHero) -> void:
 		if h.breath_acc >= 1.0:
 			var whole: float = floorf(h.breath_acc)
 			h.breath_acc -= whole
-			f.heal(h, whole)
+			f.heal(h, whole, "tortoise")
 	h.root_t = 0.0 if h.moving else h.root_t + f.dt
 	if h.wolf_n > 0:
 		h.wolf_t -= f.dt
@@ -525,11 +525,14 @@ static func on_hit(f: Fight, h: FightHero, e: Foe, base: float, crit: bool) -> v
 	var lv: int = ins.get("blood", 0)
 	if lv > 0 and alive and Afflict.track(f, e):
 		var dps: float = base * _wat(f, "blood", lv)
+		if not e.statuses.has("daggers") or dps >= e.statuses.power_raw("daggers"):
+			e.vip_src = "blood"
 		e.statuses.put("daggers", maxf(e.statuses.left("daggers"), _w(f, "blood_secs")), maxf(dps, e.statuses.power_raw("daggers")))
 		e.sick_by = h.seat
 	lv = ins.get("earth", 0)
 	if lv > 0 and alive and not e.boss and f.rng.next() < _wat(f, "earth", lv) and Arms.cooled(f, e, "earth", _w(f, "earth_cd")):
 		e.statuses.afflict("stun", _w(f, "earth_secs"))
+		f.record_support("earth", "Roots")
 		f.vfx("after", h, e.x, e.y, e.r * 2.0)
 	lv = ins.get("moon", 0)
 	if lv > 0 and crit:
@@ -566,7 +569,7 @@ static func on_kill(f: Fight, h: FightHero, e: Foe) -> void:
 		return
 	lv = ins.get("blood", 0)
 	if lv > 0 and e.statuses.has("daggers"):
-		f.heal(h, _wat(f, "blood_heal", lv))
+		f.heal(h, _wat(f, "blood_heal", lv), "blood")
 	lv = ins.get("shadow", 0)
 	var marked: float = e.cds.get("shadowMark", -INF)
 	if lv > 0 and marked > f.time():

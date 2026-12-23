@@ -181,6 +181,17 @@ func test_passives_act() -> void:
 	ok(ArmsWide.armor_add(p, ph) > 0.0, "Pine Root armors a hero standing still")
 
 
+func test_earth_root_credit() -> void:
+	var f: Fight = _fight()
+	var h: FightHero = f.heroes[0]
+	h.armory.inscriptions["earth"] = 3
+	var e: Foe = _ring(f, 1)[0]
+	for i: int in 150:
+		ArmsWide.on_hit(f, h, e, 10.0, false)
+	ok(e.statuses.has("stun"), "Earth applied a root")
+	eq(f.support_by["earth"]["Roots"], 1.0, "one root while the cooldown is active")
+
+
 func test_inscriptions_act() -> void:
 	var f: Fight = _fight()
 	var h: FightHero = f.heroes[0]
@@ -198,6 +209,7 @@ func test_inscriptions_act() -> void:
 			if e.cds.has("shadowMark"):
 				marked = true
 	ok(bleeding, "Blood Scripture bleeds the foes hit")
+	ok(f.damage_by.has("blood") and not f.damage_by.has("daggers"), "Blood Scripture keeps its credit despite sharing a status")
 	ok(marked, "Shadow Mantra marks the foes hit")
 	var g: Fight = _fight()
 	var gh: FightHero = g.heroes[0]
