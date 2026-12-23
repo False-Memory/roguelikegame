@@ -179,7 +179,7 @@ func test_the_music_follows_the_game() -> void:
 	m.frame(FRAME_US)
 	eq((m.music.opened[0] as Array)[0], "lobby", "the lobby's piece")
 	eq(MusicPlayer.recording("lobby"), "sect-hall", "the lobby's recording")
-	eq(MusicPlayer.recording("master:3"), "reedmist-ferry", "a master keeps its stage's recording")
+	eq(MusicPlayer.recording("master:3"), "reedmist-ferry-boss", "a master has its own stage recording")
 	eq(MusicPlayer.recording("win:3"), "", "the endings are composed")
 	m.start_fight(1, 2, 0, 5)
 	for i: int in 20:
@@ -517,7 +517,7 @@ func test_leaving_a_run_is_quiet() -> void:
 
 
 ## Recordings: read on a worker thread on the desktop; one that cannot be had is asked for again after a wait; the
-## current piece is kept through a master only once its recording plays.
+## master gets its own recording even if the stage is still loading.
 func test_recordings_load_and_retry() -> void:
 	var mx: SoundMixer = SoundMixer.new()
 	var mu: MusicPlayer = MusicPlayer.new(mx)
@@ -588,3 +588,51 @@ func test_a_slider_stores_the_browsers_number() -> void:
 	music.value_changed.emit(music.value)
 	eq(m.settings.read(GameSettings.AUDIO_KEY), '{"master":0.7,"music":0.35,"effects":0.7,"mute":false}', "stored as the browser stores it")
 	m.free()
+
+
+func test_music_event_recordings_and_priority() -> void:
+	var mx: SoundMixer = SoundMixer.new()
+	var mu: MusicPlayer = MusicPlayer.new(mx)
+	for i: int in 6:
+		var name: String = MusicPlayer.recording("master:%d" % i)
+		eq(name, MusicPlayer.recording("trial:%d" % i) + "-boss", "boss cut for stage %d" % i)
+		ok(MusicPlayer.read_file(mu.folders, name) != null, "decodes %s" % name)
+	var f: Fight = Fight.new(7, 0, 0)
+	mu.tick("running", f)
+	_wait_loads(mu)
+	var trial: MusicPlayer.Piece = mu.pieces.back()
+	ok(trial.rec != null, "stage recording is already playing")
+	StageEvents.begin(f, "moon")
+	mu.hear(f.events)
+	_wait_loads(mu)
+	ok(mu._recs.has("blood-moon"), "the warning preloads Blood Moon")
+	eq(mu.target("running", f), "trial:0", "warning does not start the track")
+	StageEvents._fire(f, f.ev)
+	mx.now += 0.3
+	mu.tick("running", f)
+	var moon: MusicPlayer.Piece = mu.pieces.back()
+	eq(moon.rec_name, "blood-moon", "Blood Moon replaces the stage")
+	ok(moon.rec != null and moon.rec.bus == "Music", "recording uses the music volume bus")
+	eq(moon.dk.p["name"], "Crimson Eclipse", "distinct composed fallback")
+	for state: String in ["paused", "choosing"]:
+		mx.now += 0.3
+		mu.tick(state, f)
+		ok(mu.pieces[mu.pieces.size() - 1] == moon, "same piece while %s" % state)
+	StageEvents.finish(f, f.ev, "timeout")
+	mx.now += 0.3
+	mu.tick("running", f)
+	var back: MusicPlayer.Piece = mu.pieces.back()
+	ok(back.rec != null and back.rec_name == trial.rec_name, "stage recording resumes after the event")
+	f.master = f.spawn("master", false, 0.0)
+	f.moon = true
+	mx.now += 0.3
+	mu.tick("running", f)
+	_wait_loads(mu)
+	var boss: MusicPlayer.Piece = mu.pieces.back()
+	ok(boss.rec != null and boss.rec_name == "bamboo-court-boss", "master supersedes moon and an already playing stage")
+	eq(mu.target("paused", f), "master:0", "boss stays through pause")
+	mu.run_end(true, 0)
+	eq(mu.target("over", f), "win:0", "the ending takes priority")
+	eq(mu.target("lobby", f), "lobby", "lobby clears the encounter")
+	mu.free()
+	mx.free()
