@@ -13,6 +13,12 @@ const MAX_FRAME_US: int = 250000
 ## Without threads (the web): the time each frame may spend making sounds ahead, outside a fight and in one.
 const WARM_MENU_US: int = 4000
 const WARM_FIGHT_US: int = 2000
+## The world's warm-up behind the lobby: the time from the end of one part's frame to the next part, so that the
+## lobby stays usable between them.
+const WARM_GAP_US: int = 150000
+## How long an asked fight waits for the hero's model at most, once its shaders are done (the capsule stands in for
+## a model that comes later, all through the fight).
+const MODEL_WAIT_US: int = 4000000
 
 var state: int = State.MENU
 var fight: Fight
@@ -70,11 +76,25 @@ var cues: SoundCues = null
 ## Whether the shown hand is choosing the boon auto-select takes (hud.js s.autoing).
 var autoing: bool = false
 var _rank_before: int = -1
-## Whether the world has drawn its warm-up (WorldView.prewarm, once).
+## Whether the warm-up has begun (warm_up, once).
 var _warmed: bool = false
-## The plain screen shown over everything while the world warms up; the lobby is hidden and takes no input then.
+## Frames until the lobby has been drawn with everything it needs (warm_up); it takes no input before.
+var _lobby_in: int = 0
+## Real time until the world's next warm-up part (WorldView.warm_frame), and whether the last frame drew one.
+var _warm_in: int = 0
+var _warm_drew: bool = false
+## A fight asked for before the world's warm-up was done, kept until it is: hero, stage, peril, seed, from (empty:
+## none), and the extra stat changes it was asked for with.
+var _asked: PackedInt64Array = PackedInt64Array()
+var _asked_mods: Array = []
+## The account it was asked for on: another one read meanwhile (a cloud sign-out) may not have that hero or stage.
+var _asked_on: Dictionary = {}
+## Real time the asked fight may still wait for the hero's model once the shaders are done.
+var _model_us: int = 0
+## The "Preparing the world" screen, shown over everything while an asked fight waits, and its bar's filled part.
 var preparing: CanvasLayer = null
-## The lobby figure's warm-up drawing (HeroShowcase.prewarm), while the warm-up runs.
+var _prep_bar: ColorRect = null
+## The lobby figure's warm-up drawing (HeroShowcase.prewarm), while the lobby is first drawn.
 var _show_warm: Control = null
 ## Touch: whether it is in use, the drag stick, a list scrolled by a finger (TouchInput).
 var touch: TouchInput = TouchInput.new()
@@ -90,6 +110,8 @@ var _fingers: Dictionary = {}
 
 func _ready() -> void:
 	open_account(OS.get_cmdline_user_args())
+	# The built game's own check (below) starts its fight at once, with no lobby to warm up behind.
+	_warmed = OS.get_cmdline_user_args().has("--smoke")
 	setup()
 	set_touch(TouchInput.coarse_pointer())
 	sound.start_warm()
@@ -236,6 +258,7 @@ func dev_lock() -> void:
 	if not dev_only or dev_locked:
 		return
 	dev_locked = true
+	_drop_asked()
 	store = WebSaveStore.new(null, true)
 	account = store.load_account(account_ctx())
 	_watch_store()
@@ -468,12 +491,93 @@ func show_menu() -> void:
 		warm_up()
 
 
-## Draws the world's meshes, materials and the feedback's text once (WorldView.prewarm, a part a frame) behind a
-## plain "Preparing the world" screen, before the lobby is shown: in the web build the first use of each shader
-## stops a frame for seconds, so the lobby takes no input until it is done and no button press stalls.
+## In the web build the first use of each shader stops a frame, seconds in all. So the first frame draws the lobby
+## with only what it needs (its own pictures, and the figure's shaders by HeroShowcase.prewarm behind them), and the
+## world's meshes, materials and the feedback's text are drawn once a part at a time behind the open lobby
+## (WorldView.prewarm, _warm_step). A fight asked for before that is done waits for the rest (start_fight).
 func warm_up() -> void:
 	_warmed = true
+	_lobby_in = 2
 	world.prewarm()
+	if _show_warm == null:
+		_show_warm = HeroShowcase.prewarm()
+		menu.root.add_child(_show_warm)
+		menu.root.move_child(_show_warm, 0)
+	# The chosen hero's model is asked for now (behind the developers' gate too).
+	menu.loads_while_hidden = true
+	menu.showcase.prefetch(menu.hero)
+
+
+## Whether the game is held: the lobby has not been drawn yet, or an asked fight waits behind the "Preparing the
+## world" screen. (The world's warm-up behind the open lobby holds nothing: world.warming tells of it.)
+func warming() -> bool:
+	return _lobby_in > 0 or not _asked.is_empty()
+
+
+## A frame's share of the warm-up: first the lobby is drawn, then a part of the world every WARM_GAP_US, or one a
+## frame while a fight waits for it. A finger or mouse button held down (the figure turned, a page scrolled) waits
+## for no part.
+func _warm_step(usec: int) -> void:
+	if _lobby_in > 0:
+		_lobby_in -= 1
+		if _lobby_in > 0:
+			return
+		if _show_warm != null:
+			_show_warm.queue_free()
+			_show_warm = null
+		_warm_in = WARM_GAP_US
+	if world.warming > 0:
+		var hurry: bool = not _asked.is_empty()
+		if _warm_drew:
+			# This frame's time is the part's own.
+			_warm_drew = false
+			world.warm_rest()
+		else:
+			_warm_in -= usec
+		if hurry or (_warm_in <= 0 and _fingers.is_empty() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+			_warm_in = WARM_GAP_US
+			_warm_drew = true
+			world.warm_frame()
+		if world.warming == 0:
+			_warm_drew = false
+			menu.loads_while_hidden = hurry
+	if _asked.is_empty():
+		return
+	_show_share()
+	if world.warming > 0:
+		return
+	_model_us -= usec
+	if _model_us <= 0 or not menu.models.busy(LobbyScene.hero_model(_asked[0])):
+		_start_asked()
+
+
+## The asked fight begins.
+func _start_asked() -> void:
+	var a: PackedInt64Array = _asked
+	var mods: Array = extra_mods
+	extra_mods = _asked_mods
+	var same: bool = is_same(account, _asked_on)
+	_drop_asked()
+	if not same:
+		extra_mods = mods
+		show_menu()
+		return
+	start_fight(a[0], a[1], a[2], a[3], a[4])
+	extra_mods = mods
+
+
+## No fight waits any more: the "Preparing the world" screen goes.
+func _drop_asked() -> void:
+	_asked = PackedInt64Array()
+	_asked_mods = []
+	_asked_on = {}
+	menu.loads_while_hidden = world.warming > 0
+	if preparing != null:
+		preparing.visible = false
+
+
+## The "Preparing the world" screen: a heading and a bar that fills with the warm-up.
+func _show_preparing() -> void:
 	if preparing == null:
 		preparing = CanvasLayer.new()
 		preparing.name = "Preparing"
@@ -485,48 +589,52 @@ func warm_up() -> void:
 		back.set_anchors_preset(Control.PRESET_FULL_RECT)
 		back.mouse_filter = Control.MOUSE_FILTER_STOP
 		preparing.add_child(back)
+		var center: CenterContainer = CenterContainer.new()
+		center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_child(center)
+		var col: VBoxContainer = VBoxContainer.new()
+		col.add_theme_constant_override("separation", 18)
+		center.add_child(col)
 		var line: Label = Label.new()
 		line.theme_type_variation = "HeadingLabel"
 		line.text = GameFont.shown("Preparing the world…")
 		line.add_theme_font_size_override("font_size", 22)
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		line.set_anchors_preset(Control.PRESET_FULL_RECT)
-		back.add_child(line)
+		col.add_child(line)
+		var trough: Panel = Panel.new()
+		trough.add_theme_stylebox_override("panel", GameTheme.box("bar_back"))
+		trough.custom_minimum_size = Vector2(280.0, 10.0)
+		col.add_child(trough)
+		_prep_bar = ColorRect.new()
+		_prep_bar.color = Lobby.GOLD
+		_prep_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+		trough.add_child(_prep_bar)
 		add_child(preparing)
 	preparing.visible = true
-	menu.visible = false
-	# The lobby's figure: its shaders drawn once here, and the chosen hero's model asked for now, so that in a web
-	# build its download and its reading fall behind this screen rather than into the lobby.
-	if _show_warm == null:
-		_show_warm = HeroShowcase.prewarm()
-		preparing.add_child(_show_warm)
-	menu.loads_while_hidden = true
-	menu.showcase.prefetch(menu.hero)
+	_show_share()
 
 
-## Whether the warm-up is still running (the lobby is hidden and takes no input).
-func warming() -> bool:
-	return world != null and world.warming > 0
+func _show_share() -> void:
+	if _prep_bar != null:
+		_prep_bar.anchor_right = maxf(0.03, world.warm_share())
 
 
-func _end_warm_up() -> void:
-	if world.warming > 0:
-		world.end_prewarm()
-	if preparing != null:
-		preparing.visible = false
-	menu.loads_while_hidden = false
-	if _show_warm != null:
-		_show_warm.queue_free()
-		_show_warm = null
-	if state == State.MENU:
-		menu.visible = not dev_locked
-
-
-## A new fight. seed_in below 0: a seed from the clock. from 0 or more: the Ascent mode in stage's look (0 to 5)
-## from that checkpoint (AscentMode), with no Tribulation.
+## A new fight (before the warm-up is done: as soon as it is). seed_in below 0: a seed from the clock. from 0 or more:
+## the Ascent mode in stage's look (0 to 5) from that checkpoint (AscentMode), with no Tribulation.
 func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int = -1) -> void:
 	if dev_locked:
+		return
+	if _lobby_in > 0 or world.warming > 0:
+		# Asked for before the world's shaders are ready: they are finished behind the "Preparing the world" screen
+		# (a part a frame, _warm_step), which also gives the hero's model a moment to come, and then it starts.
+		_asked = PackedInt64Array([hero, stage, peril, seed_in, from])
+		_asked_mods = extra_mods.duplicate()
+		_asked_on = account
+		_model_us = MODEL_WAIT_US
+		menu.visible = false
+		menu.loads_while_hidden = true
+		_show_preparing()
 		return
 	end_run(true)
 	hero_i = hero
@@ -557,8 +665,6 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 	if AccountNum.truthy(asc["mode"]):
 		fight.ascent_mode(int(AccountNum.f(asc["from"])))
 	driver = FightDriver.new(fight)
-	if preparing != null and preparing.visible:
-		_end_warm_up()
 	world.begin_fight(fight, TestAccount.hero_color(hero))
 	world.fx.cine = settings == null or settings.cine
 	world.fx.running = true
@@ -612,12 +718,15 @@ func _process(_delta: float) -> void:
 
 ## One frame of usec microseconds of real time.
 func frame(usec: int) -> void:
-	if warming():
-		world.warm_frame()
-		if world.warming == 0:
-			_end_warm_up()
+	var fight_us: int = usec
+	var was_asked: bool = not _asked.is_empty()
+	if _lobby_in > 0 or world.warming > 0 or not _asked.is_empty():
+		_warm_step(usec)
+		if was_asked and fight != null:
+			# The fight has just begun: this time was the warm-up's, not its own.
+			fight_us = 0
 	if fight != null:
-		_frame_fight(usec)
+		_frame_fight(fight_us)
 	audio_frame(usec / 1000000.0)
 
 

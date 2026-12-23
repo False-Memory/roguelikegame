@@ -3,7 +3,8 @@
 // and check that the lobby comes up, a fight starts by key and plays by scripted keys for PLAY_S seconds, the run is
 // banked into the preview save key while the browser game's key mistbound.survival.v1 stays exactly as it was, a
 // reload plays from the preview key, and with the cloud-only flags set (this build's and the browser game's; no
-// sign-in on this server) the build still keeps its working copy under its own key only and touches neither flag. Prints INFO lines with the frame
+// sign-in on this server) the build still keeps its working copy under its own key only and touches neither flag. A fight
+// asked for the moment the lobby opens starts once the world's shaders are compiled, and compiles none itself. Prints INFO lines with the frame
 // time and the fight's step time measured in the browser, and WEB CHECK PASSED (exit 0) or WEB CHECK FAILED.
 //   node tests/godot/web-check.cjs              build, then check
 //   node tests/godot/web-check.cjs --no-build   check the build made last
@@ -160,6 +161,49 @@ function errorsIn(p) {
     .map(m => m.text.split('\n')[0])
 }
 
+// A fight asked for the moment the lobby takes input: it waits for the rest of the world's shaders behind the
+// "Preparing the world" screen, starts by itself, and compiles no shader of its own while it runs.
+const PROGRAMS = 200          // GL programs linked up to a fight's first seconds (146 when this was written, 360 before)
+async function earlyFight(browser, base, jsSave) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  await context.addInitScript(() => {
+    window.__links = 0
+    const link = WebGL2RenderingContext.prototype.linkProgram
+    WebGL2RenderingContext.prototype.linkProgram = function (x) { window.__links++; return link.call(this, x) }
+    // The count at the moment the fight begins, before its first frame is drawn.
+    const say = console.log
+    console.log = function (...a) { if (window.__atStart === undefined && /^WEBSTATE RUNNING/.test(String(a[0]))) window.__atStart = window.__links; return say.apply(this, a) }
+  })
+  await context.addInitScript(v => localStorage.setItem('mistbound.survival.v1', v), jsSave)
+  const page = await context.newPage()
+  const e = { page, log: [] }
+  page.on('console', m => e.log.push({ type: m.type(), text: m.text() }))
+  page.on('pageerror', x => e.log.push({ type: 'error', text: 'pageerror: ' + x.message }))
+  await page.goto(base + '?probe')
+  const links = () => page.evaluate(() => window.__links)
+  if ((await waitLine(e, /^WEBREADY/, 60000)) < 0) { fail('early fight: the lobby did not take input in 60 s'); await context.close(); return }
+  const lobby = await links(), t0 = Date.now()
+  await page.evaluate(() => window.swornProbe('look:0'))
+  const run = await waitLine(e, /^WEBSTATE (RUNNING|CHOOSING)/, 60000)
+  if (run < 0) fail('early fight: it did not start in 60 s')
+  else {
+    const waited = Date.now() - t0, before = await page.evaluate(() => window.__atStart)
+    const warm = e.log.findIndex(m => /^WEBWARM/.test(m.text))
+    // WEBWARM and the fight's WEBSTATE are printed in the same frame, in either order.
+    if (warm < 0 && (await waitLine(e, /^WEBWARM/, 2000)) < 0) fail('early fight: it started before the world\'s shaders were ready')
+    const ft = await frameTimes(e, 6000)
+    const after = await links()
+    console.log(`INFO web-check early_fight wait_ms=${waited} programs_lobby=${lobby} programs_start=${before} programs_after=${after} ${frameLine(ft)}`)
+    if (before === undefined) fail('early fight: the start of the fight was not seen')
+    if (after > before) fail(`early fight: ${after - before} shader programs were compiled during the fight`)
+    if (after > PROGRAMS) fail(`${after} shader programs, at most ${PROGRAMS}: see FxShader`)
+    if (lobby * 2 > after) fail(`${lobby} of ${after} shader programs were compiled before the lobby took input`)
+  }
+  const errs = errorsIn(e)
+  if (errs.length) fail('errors in the console (early fight): ' + errs.slice(0, 5).join(' | '))
+  await context.close()
+}
+
 async function main() {
   if (!process.argv.includes('--no-build')) {
     const t = Date.now()
@@ -183,10 +227,16 @@ async function main() {
     if ((await waitLine(p, /^SAVE .* read as ok/, 5000)) < 0) fail('the save was not read as ok')
     if ((await waitLine(p, /^SAVE the browser game's save was read/, 1000)) < 0) fail('the browser game\'s save was not the one read')
     if ((await waitLine(p, /^WEBSTATE MENU/, 5000)) < 0) fail('the lobby did not come up')
-    // The world's shaders are compiled behind a "Preparing the world" screen; the lobby takes input after it.
+    // The lobby takes input first; the world's shaders are compiled behind it afterwards (WEBWARM).
     if ((await waitLine(p, /^WEBREADY/, 60000)) < 0) fail('the lobby did not take input in 60 s')
     const readyMs = Date.now() - p.t0
     await closeNotice(p)
+    const warm = await waitLine(p, /^WEBWARM/, 60000)
+    if (warm < 0) fail('the world\'s warm-up behind the lobby was not done in 60 s')
+    else {
+      console.log(`INFO web-check world_ready_ms=${Date.now() - p.t0}`)
+      if (warm < p.log.findIndex(m => /^WEBREADY/.test(m.text))) fail('the lobby took input only after the world\'s warm-up')
+    }
     const gl = await p.page.evaluate(() => {
       const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 'no webgl2'
       const x = c.getExtension('WEBGL_debug_renderer_info'); return x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER)
@@ -294,7 +344,7 @@ async function main() {
     // the browser game's own cloud-only flag is that game's and stays as it is.
     const c = await open(browser, base, { [JS_KEY]: jsSave, [CLOUD]: '1', [JS_CLOUD]: '1' })
     if ((await waitLine(c, /^SAVE the progress is kept in the cloud/, 60000)) < 0) fail('the cloud-only flag was not seen')
-    await waitLine(c, /^WEBREADY/, 60000)
+    await waitLine(c, /^WEBWARM/, 90000)
     await closeNotice(c)
     await c.page.focus('canvas')
     await c.page.keyboard.press('Enter')
@@ -310,6 +360,7 @@ async function main() {
     const cerr = errorsIn(c)
     if (cerr.length) fail('errors in the console (cloud only): ' + cerr.slice(0, 5).join(' | '))
     await c.context.close()
+    await earlyFight(browser, base, jsSave)
   } finally {
     await browser.close()
     server.close()

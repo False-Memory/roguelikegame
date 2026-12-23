@@ -617,11 +617,35 @@ static func _plain(c: Color) -> ImageTexture:
 
 ## The material every model surface is drawn with: lit, double-sided, with an albedo, a normal map and a
 ## metal/rough map (blue and green, as glTF stores them). Every surface has all three, so every hero is drawn by one
-## shader, which the warm-up compiles before the lobby shows (HeroShowcase.prewarm); a part without a map gets a
-## plain one.
+## shader, which is compiled with the lobby's first frame (HeroShowcase.prewarm); a part without a map gets a
+## plain one. The fight's few plain lit shapes use it too (plain_lit), coloured by their copies: a model has no
+## vertex colours, which reads as white. It is the most expensive shader of the game to compile (Godot's own light),
+## and Godot throws a built-in shader away with the last material that uses it, so one material is always kept.
 static func lit(albedo: Texture2D, normal: Texture2D, orm: Texture2D) -> StandardMaterial3D:
+	if _kept == null:
+		_kept = _lit(null, null, null)
+	return _lit(albedo, normal, orm)
+
+
+static var _kept: StandardMaterial3D = null
+static var _white: ImageTexture = null
+
+
+## The lit material without any map, coloured by the vertices' (and a batch's copies') sRGB colour.
+static func plain_lit() -> StandardMaterial3D:
+	if _white == null:
+		_white = _plain(Color.WHITE)
+	var m: StandardMaterial3D = lit(_white, _white, _white)
+	m.normal_scale = 0.0
+	m.metallic = 0.0
+	return m
+
+
+static func _lit(albedo: Texture2D, normal: Texture2D, orm: Texture2D) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.albedo_texture = albedo
 	m.normal_enabled = true
 	m.normal_texture = normal

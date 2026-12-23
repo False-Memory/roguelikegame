@@ -531,72 +531,6 @@ void fragment() {
 }
 """
 
-## r3zBellVert / r3zBellFrag, without the rune band's characters (the game's font lacks five of the seven).
-const _BELL: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back, depth_draw_never, blend_add;
-uniform float time;
-uniform float alpha;
-uniform float flash;
-varying float v_h;
-varying vec2 v_xz;
-float line(float x, float w) { return 1.0 - smoothstep(w * 0.45, w, abs(x)); }
-void vertex() {
-	v_h = VERTEX.y / 86.0;
-	v_xz = VERTEX.xz;
-}
-void fragment() {
-	float fres = pow(max(1.0 - abs(dot(NORMAL, VIEW)), 0.0), 2.0);
-	float a = 0.02 + fres * 0.34;
-	float ang = atan(v_xz.y, v_xz.x);
-	float u = fract(ang / TAU + time * 0.025);
-	float lo = 0.3;
-	float hi = 0.54;
-	float band = step(lo - 0.02, v_h) * step(v_h, hi + 0.02);
-	a += band * 0.04;
-	a += line(v_h - (lo - 0.02), 0.016) * 0.55 + line(v_h - (hi + 0.02), 0.016) * 0.55 + line(v_h - 0.09, 0.02) * 0.45
-			+ line(v_h - 0.84, 0.02) * 0.4;
-	float su = fract(u * 32.0);
-	float sv = (v_h - 0.6) / 0.2;
-	if (sv > 0.0 && sv < 1.0) {
-		vec2 st = vec2(su - 0.5, fract(sv * 3.0) - 0.5);
-		a += (1.0 - smoothstep(0.16, 0.3, length(st))) * 0.35 * step(mod(floor(u * 8.0), 2.0), 0.5);
-	}
-	a += (1.0 - smoothstep(0.0, 0.05, v_h)) * 0.32;
-	float sw = fract(time * 0.42);
-	a += line(v_h - sw, 0.06) * 0.14 * (1.0 - sw);
-	a = a * alpha + flash * (0.2 + fres * 0.7);
-	vec3 col = mix(vec3(1.0, 0.8118, 0.2902), vec3(1.0, 0.9843, 0.8784), clamp(fres * 0.7, 0.0, 1.0));
-	if (a < 0.003) discard;
-	ALBEDO = col;
-	ALPHA = min(a, 1.0);
-}
-"""
-
-## r3zWallVert / r3zWallFrag: the low curtain of light on the solar aura's rim.
-const _WALL: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
-uniform float time;
-uniform float alpha;
-varying float v_v;
-varying vec2 v_xz;
-void vertex() {
-	v_v = VERTEX.y + 0.5;
-	v_xz = VERTEX.xz;
-}
-void fragment() {
-	float ang = atan(v_xz.y, v_xz.x);
-	float fall = pow(clamp(1.0 - v_v, 0.0, 1.0), 1.6);
-	float m = fract((ang - time * 0.8) / TAU * 12.0);
-	float col12 = 1.0 - smoothstep(0.0, 0.035, min(m, 1.0 - m));
-	float st = 0.5 + 0.5 * sin(ang * 40.0 + time * 2.0) * sin(v_v * 9.0 - time * 3.0 + ang * 7.0);
-	float a = fall * (0.07 + 0.06 * st) + col12 * pow(clamp(1.0 - v_v, 0.0, 1.0), 0.9) * 0.4;
-	a *= alpha;
-	if (a < 0.003) discard;
-	ALBEDO = mix(vec3(1.0, 0.8118, 0.2902), vec3(1.0, 0.9451, 0.6588), col12);
-	ALPHA = a;
-}
-"""
-
 ## Falls to WorldView's plain discs when off.
 var on: bool = true
 var cap: int = 34
@@ -681,14 +615,16 @@ func _init(table: Dictionary) -> void:
 	part_add.material_override = light
 	part_add.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(part_add)
-	_bell_mat = _material(_BELL, 7, null)
+	_bell_mat = FxShader.shell(FxShader.Shell.BELL, 7)
+	_mats.append(_bell_mat)
 	bell = MeshInstance3D.new()
 	bell.mesh = _bell_mesh()
 	bell.material_override = _bell_mat
 	bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bell.visible = false
 	add_child(bell)
-	_wall_mat = _material(_WALL, 3, null)
+	_wall_mat = FxShader.shell(FxShader.Shell.WALL, 3)
+	_mats.append(_wall_mat)
 	var cyl: CylinderMesh = CylinderMesh.new()
 	cyl.top_radius = 1.0
 	cyl.bottom_radius = 1.0
@@ -698,7 +634,7 @@ func _init(table: Dictionary) -> void:
 	cyl.cap_top = false
 	cyl.cap_bottom = false
 	wall = MeshInstance3D.new()
-	wall.mesh = cyl
+	wall.mesh = FxShader.both_sides(cyl)
 	wall.material_override = _wall_mat
 	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wall.visible = false
@@ -937,6 +873,12 @@ func warm(yes: bool) -> void:
 		part.begin()
 		disc.end()
 		part.end()
+
+
+## For the warm-up: whether the particles' light and their solid show, which are two shaders (the discs are a third).
+func show_grains(light: bool, solid: bool) -> void:
+	part_add.visible = light
+	part.node.visible = solid and part.shown() > 0
 
 
 func _draw_warm() -> void:

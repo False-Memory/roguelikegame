@@ -96,17 +96,6 @@ vec3 f_pose(float ch, float vi, vec4 cu) {
 }
 """
 
-## Additive soft glows facing the camera (the elites' and thieves' glow, the riders' dust).
-const GLOW_SHADER: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
-void fragment() {
-	float d = length(UV - 0.5) * 2.0;
-	float a = d < 0.55 ? mix(1.0, 0.7, d / 0.55) : mix(0.7, 0.0, (d - 0.55) / 0.45);
-	ALBEDO = COLOR.rgb;
-	ALPHA = clamp(a, 0.0, 1.0);
-}
-"""
-
 const HI: int = 0
 const LO: int = 1
 const ELITE: int = 2
@@ -180,7 +169,6 @@ class Baked:
 static var _baked: Dictionary = {}
 static var _shader: Shader = null
 static var _ink_shader: Shader = null
-static var _glow_shader: Shader = null
 
 ## kind name -> Kind, for every kind the data lists.
 var kinds: Dictionary = {}
@@ -256,9 +244,8 @@ func _init(parent: Node3D, data: Dictionary = {}) -> void:
 	_read(d)
 	var quad: PlaneMesh = PlaneMesh.new()
 	quad.size = Vector2(1.0, 1.0)
-	var gm: ShaderMaterial = ShaderMaterial.new()
-	gm.shader = _glow()
-	glow = ViewBatch.new(parent, quad, gm, 32)
+	# Additive soft glows facing the camera (the elites' and thieves' glow, the riders' dust).
+	glow = ViewBatch.new(parent, quad, FxShader.sprite(FxShader.Sprite.SOFT_FULL, true), 32)
 	var ks: Dictionary = ViewData.part(d, "kinds")
 	for kv: Variant in ks:
 		var kd: Dictionary = ViewData.part(ks, str(kv))
@@ -349,13 +336,6 @@ static func _pair(d: Dictionary, key: String, fallback_v: Vector2) -> Vector2:
 	if a.size() < 2:
 		return fallback_v
 	return Vector2(ViewData.to_num(a[0], fallback_v.x), ViewData.to_num(a[1], fallback_v.y))
-
-
-static func _glow() -> Shader:
-	if _glow_shader == null:
-		_glow_shader = Shader.new()
-		_glow_shader.code = GLOW_SHADER
-	return _glow_shader
 
 
 func _material(b: Baked, action: int) -> ShaderMaterial:
@@ -778,10 +758,13 @@ func finish() -> void:
 
 
 ## One copy of each kind's models and a glow (the warm-up behind the lobby compiles their shaders); off: none.
-func warm(on: bool) -> void:
+## outlined: with their ink outlines, which have a shader of their own.
+func warm(on: bool, outlined: bool = true) -> void:
 	var x: float = -200.0
 	for kv: Variant in kinds:
 		var k: Kind = kinds[kv]
+		for i: int in k.mats.size():
+			k.mats[i].next_pass = k.inks[i] if _ink_w > 0.0 and (outlined or not on) else null
 		for bb: ViewBatch in k.batches:
 			bb.begin()
 			if on:

@@ -22,106 +22,13 @@ const TR_HAMMER: int = 8
 const TR_TEMPEST: int = 12
 const TR_BIRD: int = 16
 
-## Flat vertex colours times the copy's colour (MeshBasicMaterial with vertexColors).
-const _VC: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, %s, depth_draw_opaque;
-void fragment() {
-	ALBEDO = COLOR.rgb;
-}
-"""
-
-## The toon-lit hammer heads and chain links: colour lit by a fixed light from above.
-const _LIT: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back, depth_draw_opaque;
-varying vec3 v_col;
-void vertex() {
-	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float d = max(0.0, dot(n, normalize(vec3(0.35, 0.85, 0.4))));
-	v_col = COLOR.rgb * (0.5 + 0.5 * smoothstep(0.1, 0.6, d));
-}
-void fragment() {
-	ALBEDO = v_col;
-}
-"""
-
-## The ink outlines: the swollen shape seen from inside (side: BackSide).
-const _INK: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_front, depth_draw_opaque;
-void fragment() {
-	ALBEDO = COLOR.rgb;
-}
-"""
-
-## A clone's translucent body and its afterimage (opacity alpha).
+## A clone's translucent body (opacity alpha). It hides what is behind it, so it writes depth: FxShader's do not.
 const _CLONE: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back, %s, blend_mix;
+render_mode unshaded, fog_disabled, cull_back, depth_draw_always, blend_mix;
 uniform float alpha = 0.92;
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ALPHA = alpha;
-}
-"""
-
-## A clone's glowing rim: the swollen body from inside, added on.
-const _RIM: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_front, depth_draw_never, blend_add;
-void fragment() {
-	ALBEDO = COLOR.rgb;
-}
-"""
-
-## The soft shadows on the ground: a disc, MODEL_MATRIX[0] and [2] its two half-axes.
-const _DISC: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_mix;
-varying vec2 v_uv;
-void vertex() {
-	v_uv = UV * 2.0;
-	VERTEX = MODEL_MATRIX[3].xyz + MODEL_MATRIX[0].xyz * v_uv.x + MODEL_MATRIX[2].xyz * v_uv.y;
-}
-void fragment() {
-	if (dot(v_uv, v_uv) > 1.0) {
-		discard;
-	}
-	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a;
-}
-"""
-
-## The glows: the r3Glow gradient facing the camera, MODEL_MATRIX[0].x across, added on at strength COLOR.a.
-const _GLOW: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_add;
-varying vec2 v_uv;
-void vertex() {
-	float size = MODEL_MATRIX[0].x;
-	v_uv = UV * 2.0;
-	VERTEX = MODEL_MATRIX[3].xyz + (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * size;
-}
-void fragment() {
-	float r = length(v_uv);
-	float g = r < 0.35 ? mix(1.0, 0.45, (r - 0.03) / 0.32) : mix(0.45, 0.0, (r - 0.35) / 0.65);
-	ALBEDO = COLOR.rgb * COLOR.a * clamp(g, 0.0, 1.0);
-}
-"""
-
-## One piece of a ribbon (r3mS1), added on: it starts at MODEL_MATRIX[3] and runs along [0]; [1] and [2] hold the
-## half-width across the path (x, z) and the brightness (y) at its two ends. Across, the r3mRibTex fade.
-const _RIB: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_add;
-varying float v_k;
-varying float v_v;
-void vertex() {
-	float u = UV.x + 0.5;
-	float s = UV.y * 2.0;
-	vec3 l0 = MODEL_MATRIX[1].xyz;
-	vec3 l1 = MODEL_MATRIX[2].xyz;
-	v_k = mix(l0.y, l1.y, u);
-	v_v = UV.y + 0.5;
-	VERTEX = MODEL_MATRIX[3].xyz + MODEL_MATRIX[0].xyz * u + vec3(mix(l0.x, l1.x, u), 0.0, mix(l0.z, l1.z, u)) * s;
-}
-void fragment() {
-	float d = abs(v_v - 0.5) * 2.0;
-	float g = d < 0.4 ? mix(1.0, 0.7, d / 0.4) : mix(0.7, 0.0, (d - 0.4) / 0.6);
-	ALBEDO = COLOR.rgb * max(v_k, 0.0) * clamp(g, 0.0, 1.0);
 }
 """
 
@@ -232,23 +139,23 @@ func _init(table: Dictionary) -> void:
 	_sk.resize(S_MAX)
 	_slx.resize(S_MAX)
 	_slz.resize(S_MAX)
-	var vc: ShaderMaterial = _material(_VC % "cull_back", 0)
-	var ink: ShaderMaterial = _material(_INK, 0)
-	var lit: ShaderMaterial = _material(_LIT, 0)
+	var vc: ShaderMaterial = FxShader.solid()
+	# The ink outlines are the swollen shape seen from inside (side: BackSide): the same shape turned inside out.
+	var lit: ShaderMaterial = FxShader.solid(FxShader.Solid.TOON)
 	var jade: Dictionary = {"edge": _pc("jade_edge"), "mid": _pc("jade_mid"), "guard": _pc("jade_guard"),
 		"grip": _pc("jade_grip")}
 	var gold: Dictionary = {"edge": _pc("gold_edge"), "mid": _pc("gold_mid"), "guard": _pc("gold_guard"),
 		"grip": _pc("gold_grip"), "jewel": _pc("gold_jewel")}
-	sword_ink_j = _batch(_sword_geo(24.0, jade, 1.3), ink, 6)
-	sword_ink_g = _batch(_sword_geo(30.0, gold, 1.3), ink, 6)
+	sword_ink_j = _batch(FxShader.inside_out(_sword_geo(24.0, jade, 1.3)), vc, 6)
+	sword_ink_g = _batch(FxShader.inside_out(_sword_geo(30.0, gold, 1.3)), vc, 6)
 	sword_j = _batch(_sword_geo(24.0, jade, 0.0), vc, 6)
 	sword_g = _batch(_sword_geo(30.0, gold, 0.0), vc, 6)
-	knife_ink = _batch(_knife_geo(1.0), ink, 12)
+	knife_ink = _batch(FxShader.inside_out(_knife_geo(1.0)), vc, 12)
 	knife = _batch(_knife_geo(0.0), vc, 12)
 	_m0()
 	_mput(_sph(0.99, 10, 5), Transform3D.IDENTITY, Color.WHITE, _no, false)
 	_spikes(0.07)
-	ham_ink = _batch(_m1(), ink, 6)
+	ham_ink = _batch(FxShader.inside_out(_m1()), vc, 6)
 	_m0()
 	_mput(_sph(0.9, 10, 5), Transform3D.IDENTITY, Color.WHITE, _no, false)
 	ham_ball = _batch(_m1(), lit, 6)
@@ -267,21 +174,20 @@ func _init(table: Dictionary) -> void:
 		Color.WHITE, _no, false)
 	link = _batch(_m1(), lit, 150)
 	var cg: ArrayMesh = _clone_geo()
-	clone = _batch(cg, _material(_CLONE % "depth_draw_always", 2), 6)
-	clone_rim = _batch(cg, _material(_RIM, 3), 6)
-	var gm: ShaderMaterial = _material(_CLONE % "depth_draw_never", 2)
-	gm.set_shader_parameter("alpha", 0.26)
+	clone = _batch(cg, _material(_CLONE, 2), 6)
+	clone_rim = _batch(FxShader.inside_out(cg), FxShader.shell(FxShader.Shell.RIM, 3), 6)
+	var gm: ShaderMaterial = FxShader.sprite(FxShader.Sprite.OUTER, false, 2)
+	gm.set_shader_parameter("col", Color(1.0, 1.0, 1.0, 0.26))
 	clone_ghost = _batch(cg, gm, 6)
 	armour = _batch(_armour_geo(), vc, 6)
 	dagger = _batch(_dagger_geo(), vc, 6)
-	var both: ShaderMaterial = _material(_VC % "cull_disabled", 0)
-	bird_body = _batch(_bird_geo(), both, 1)
-	wing_l = _batch(_wing_geo(1.0), both, 1)
-	wing_r = _batch(_wing_geo(-1.0), both, 1)
+	bird_body = _batch(FxShader.both_sides(_bird_geo()), vc, 1)
+	wing_l = _batch(FxShader.both_sides(_wing_geo(1.0)), vc, 1)
+	wing_r = _batch(FxShader.both_sides(_wing_geo(-1.0)), vc, 1)
 	var quad: ArrayMesh = ZoneDraw._quad(0.5)
-	shadow = _batch(quad, _material(_DISC, 2), 40)
-	glow = _batch(quad, _material(_GLOW, 6), 96)
-	rib = _batch(quad, _material(_RIB, 6), 1600)
+	shadow = _batch(quad, FxShader.sprite(FxShader.Sprite.DISC, false, 2), 40)
+	glow = _batch(quad, FxShader.sprite(FxShader.Sprite.HALO, true, 6), 96)
+	rib = _batch(quad, FxShader.sprite(FxShader.Sprite.RIB, true, 6), 1600)
 	var big: AABB = AABB(Vector3(-1.0e6, -1.0e6, -1.0e6), Vector3(2.0e6, 2.0e6, 2.0e6))
 	for b: ViewBatch in _all:
 		b.mm.custom_aabb = big

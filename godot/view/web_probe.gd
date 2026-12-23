@@ -2,9 +2,9 @@ class_name WebProbe
 extends Node
 ## Numbers for the headless browser check (tests/godot/web-check.cjs), only in a web build opened with ?probe in
 ## its address. It prints to the browser console: WEBPROBE once at start (with which characters the default font
-## can draw), WEBSTATE at each change of GameMain's state, WEBREADY once when the lobby takes input (after the
-## world's warm-up), WEBSLOW for a frame over 0.25 s, and every 5 s a WEBSTAT line: frame time and the time
-## spent in fight steps over those 5 s, and a WEBSOUND line beside it (voices started, sounds still to make, the
+## can draw), WEBSTATE at each change of GameMain's state, WEBREADY once when the lobby takes input, WEBWARM once
+## when the world's warm-up behind it is done (a fight started before then waits for it), WEBSLOW for a frame over
+## 0.25 s, and every 5 s a WEBSTAT line: frame time and the time spent in fight steps over those 5 s, and a WEBSOUND line beside it (voices started, sounds still to make, the
 ## sound's own time a frame, the recording playing). Its watching reads GameMain and its FightDriver and changes
 ## nothing. Most commands the checks and the screenshot scripts send (window.swornProbe, _call) act as a player
 ## would: they press the lobby's buttons and open its pages, and "result" ends the run as the pause menu's End run
@@ -31,6 +31,7 @@ var _step_us0: int = 0
 var _state: int = -1
 var _ready_told: bool = false
 var _show_told: bool = false
+var _warm_told: bool = false
 ## window.swornProbe(command), for the check to reach the Save page's web buttons (see _call).
 var _callback: JavaScriptObject = null
 
@@ -525,6 +526,9 @@ func _process(_delta: float) -> void:
 	if not _ready_told and main.state == GameMain.State.MENU and not main.warming() and main.menu.visible:
 		_ready_told = true
 		print("WEBREADY lobby takes input ms=%d" % Time.get_ticks_msec())
+	if not _warm_told and _ready_told and main.world.warming == 0:
+		_warm_told = true
+		print("WEBWARM the world's shaders are ready ms=%d" % Time.get_ticks_msec())
 	if not _show_told and main.menu != null and main.menu.showcase.live() and main.menu.showcase.steps > 0:
 		_show_told = true
 		print("WEBSHOW first " + _show_state())

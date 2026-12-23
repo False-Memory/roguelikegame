@@ -125,94 +125,6 @@ void fragment() {
 }
 """
 
-## r3fx.js' unlit crystals and shafts: flat colour.
-const _SOLID: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back, depth_draw_opaque;
-void fragment() {
-	ALBEDO = COLOR.rgb;
-}
-"""
-
-## r3fx.js' toon-lit shells and spikes: flat colour lit by a fixed light from above.
-const _LIT: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back, depth_draw_opaque;
-varying vec3 v_col;
-void vertex() {
-	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	v_col = COLOR.rgb * (0.55 + 0.45 * max(0.0, dot(n, normalize(vec3(0.35, 0.85, 0.4)))));
-}
-void fragment() {
-	ALBEDO = v_col;
-}
-"""
-
-## r3fx.js' added-on boxes (trails): colour times its strength.
-const _ADD: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_add;
-void fragment() {
-	ALBEDO = COLOR.rgb * COLOR.a;
-}
-"""
-
-## r3fx.js' halo (added on) and smoke (blended at half strength) sprites: the r3Glow gradient, facing the camera.
-## MODEL_MATRIX[0].x is the size across, [3] the centre.
-const _SPRITE: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, %s;
-uniform float add = 1.0;
-varying vec2 v_uv;
-varying vec4 v_col;
-void vertex() {
-	float size = MODEL_MATRIX[0].x;
-	vec3 c = MODEL_MATRIX[3].xyz;
-	v_uv = UV * 2.0;
-	v_col = COLOR;
-	VERTEX = c + (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * size;
-}
-void fragment() {
-	float r = length(v_uv);
-	float g = r < 0.35 ? mix(1.0, 0.45, (r - 0.03) / 0.32) : mix(0.45, 0.0, (r - 0.35) / 0.65);
-	g = clamp(g, 0.0, 1.0);
-	if (add > 0.5) {
-		ALBEDO = v_col.rgb * v_col.a * g;
-	} else {
-		ALBEDO = v_col.rgb * v_col.a;
-		ALPHA = g * 0.5;
-	}
-}
-"""
-
-## The stone lantern: its colours from the vertices, a fixed light from above (alpha 0: the lit lamp, unshaded).
-const _LAMP: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back;
-varying vec3 v_col;
-void vertex() {
-	float sh = 0.55 + 0.45 * max(0.0, dot(normalize(NORMAL), normalize(vec3(0.35, 0.85, 0.4))));
-	v_col = COLOR.rgb * mix(1.0, sh, COLOR.a);
-}
-void fragment() {
-	ALBEDO = v_col;
-}
-"""
-
-## The lantern's glow: a soft round sprite facing the camera (r3Glow).
-const _GLOW: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_add;
-uniform vec3 col = vec3(0.53, 0.87, 0.74);
-uniform float size = 100.0;
-uniform float alpha = 0.8;
-varying vec2 v_uv;
-void vertex() {
-	vec3 c = MODEL_MATRIX[3].xyz;
-	v_uv = UV * 2.0;
-	VERTEX = c + (INV_VIEW_MATRIX[0].xyz * UV.x + INV_VIEW_MATRIX[1].xyz * UV.y) * size;
-}
-void fragment() {
-	float r = length(v_uv);
-	float g = 1.0 - smoothstep(0.0, 1.0, r);
-	ALBEDO = col * g * g * alpha;
-}
-"""
-
 ## r3tlWindVert / r3tlWindFrag: each copy's four random numbers in its matrix ([0].xyz and [1].x).
 const _WIND: String = """shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_mix;
@@ -351,7 +263,7 @@ func _init(table: Dictionary) -> void:
 	oct.height = 2.0
 	oct.radial_segments = 4
 	oct.rings = 1
-	var lit: ShaderMaterial = _material(_LIT, 0)
+	var lit: ShaderMaterial = FxShader.solid(FxShader.Solid.LIT)
 	spikes = ViewBatch.new(self, oct, lit, 16, false)
 	spikes.limit = 256
 	spikes.mm.custom_aabb = big
@@ -362,32 +274,30 @@ func _init(table: Dictionary) -> void:
 	ball.rings = 6
 	sph = ViewBatch.new(self, ball, lit, 16, false)
 	sph.limit = 128
-	var unlit: ShaderMaterial = _material(_SOLID, 0)
+	var unlit: ShaderMaterial = FxShader.solid()
 	oct_b = ViewBatch.new(self, oct, unlit, 16, false)
 	oct_b.limit = 384
 	var cube: BoxMesh = BoxMesh.new()
 	seg_s = ViewBatch.new(self, cube, unlit, 16, false)
 	seg_s.limit = 256
-	seg_a = ViewBatch.new(self, cube, _material(_ADD, 9), 16, false)
+	seg_a = ViewBatch.new(self, cube, FxShader.sprite(FxShader.Sprite.BEAM, true, 9), 16, false)
 	seg_a.limit = 256
 	var sprite: ArrayMesh = ZoneDraw._quad(0.5)
-	halo = ViewBatch.new(self, sprite, _material(_SPRITE % "blend_add", 10), 16, false)
+	halo = ViewBatch.new(self, sprite, FxShader.sprite(FxShader.Sprite.HALO, true, 10), 16, false)
 	halo.limit = 128
-	var sm: ShaderMaterial = _material(_SPRITE % "blend_mix", 7)
-	sm.set_shader_parameter("add", 0.0)
-	smoke = ViewBatch.new(self, sprite, sm, 16, false)
+	smoke = ViewBatch.new(self, sprite, FxShader.sprite(FxShader.Sprite.SMOKE, false, 7), 16, false)
 	smoke.limit = 384
 	var made: Array[ViewBatch] = [sph, oct_b, seg_s, seg_a, halo, smoke]
 	for b: ViewBatch in made:
 		b.mm.custom_aabb = big
 	lamp = MeshInstance3D.new()
 	lamp.mesh = _lamp_mesh()
-	lamp.material_override = _material(_LAMP, 0)
+	lamp.material_override = FxShader.solid(FxShader.Solid.LAMP)
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamp.visible = false
 	add_child(lamp)
-	_glow_mat = _material(_GLOW, 8)
-	_glow_mat.set_shader_parameter("col", _rgb("shrine"))
+	_glow_mat = FxShader.sprite(FxShader.Sprite.LAMP, true, 8)
+	_glow_mat.set_shader_parameter("col", Color(_col("shrine"), 0.8))
 	lamp_glow = MeshInstance3D.new()
 	lamp_glow.mesh = ZoneDraw._quad(0.5)
 	lamp_glow.material_override = _glow_mat

@@ -146,8 +146,11 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   table `data/view/effects.json`. A new look is a row in its `looks` (one of the eight shapes); the fight names it
   with `Fight.vfx` (a picture-only event: never let it draw randomness or change a result), and the view test
   `test_every_look_the_fight_names_is_in_the_table` fails until the row is there. A new mesh or material in the
-  world view joins `WorldView.prewarm` (drawn once before the lobby, behind the "Preparing the world" screen), or the first fight that shows it stops for
-  seconds in the web build while the browser compiles its shader.
+  world view joins the warm-up (`WorldView.WARM`, drawn a part at a time behind the open lobby), or the first fight
+  that shows it stops in the web build while the browser compiles its shader. Every new Shader object costs five or
+  six programs, so a plain look is a new `kind` in `FxShader` (`view/world/fx_shader.gd`) and not a new shader;
+  `test_the_world_is_drawn_by_few_shaders` counts them. Never use `PREMUL_ALPHA_FACTOR`: Godot 4.8's web renderer
+  does not compile it.
 - The fight's 3D look (`docs/godot/fight-look.md`): the hero is `HeroFigure`, the foes `FoeCrowd` (baked `.ef`
   poses in `art/enemies/`, one MultiMesh per kind and detail), the masters and rivals `MasterView`, the shots and
   status marks `ShotView`, the stage's look `StageLook` and the props `PropModels`. Every per-foe, per-master,
