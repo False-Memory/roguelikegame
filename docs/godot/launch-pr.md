@@ -72,8 +72,8 @@ commit. After players signed in: restore the backup, or accept the loss (see the
 1. **The save keys: decided.** The owner, 22 December 2026: the Godot build uses the new name, not `mistbound`.
    Every key it writes is `sworntotheend.*`, on CLAUDE.md's never-rename list. It still reads the browser game's
    `mistbound.survival.v1` (and the earlier test builds' `mistbound.godot.preview.v1`) to carry progress over.
-2. **The Godot tests have never run on Linux** (blueprint L1 was not done). This PR's Checks run is the first time.
-   A failure there (fight maths, the `js` suite) must be fixed before the merge, not waved through.
+2. **The Godot tests on Linux: done.** The pull requests into `port` run "Godot tests and web export" on GitHub's
+   Linux machine, and it passed (PR #76, 22 December 2026). A failure on this PR must still be fixed, not waved through.
 3. **The browser checks are not in CI.** web-check, cloud-check, touch-check, swarm-check and look-check need a
    browser with a GPU (web-check fails below 60 fps). They must be run by hand on the launch commit.
 4. **The real Clerk and the real server were never met by the Godot build**: cloud-check uses stand-ins. Step 6
@@ -86,11 +86,9 @@ commit. After players signed in: restore the backup, or accept the loss (see the
    409 there (safe), but "Compare saves" in that tab finds the cloud save unreadable and offers to upload the old
    save over it. Not fixable on our side without touching the frozen JavaScript save code; the launch notice could
    tell players to close old tabs.
-8. **Docs that describe the old setup**: `docs/godot/web-host.md` names `ALLOWED_ORIGINS`, but the server checks
-   `GAME_ORIGIN`; CLAUDE.md and README.md say the game runs by opening `index.html` and that the deploy runs no game
-   tests. To be updated with the launch.
-9. **Save version wording**: this build writes version 6 (`godot/data/account/account.json`, since the hero
-   rework); check it against the commit that is merged.
+8. **Docs that described the old setup: updated.** `docs/godot/web-host.md` names `GAME_ORIGIN`; CLAUDE.md and
+   README.md say the live game is the Godot build and what the deploy runs.
+9. **Save version: checked.** This build writes version 6 (`meta_v` in `godot/data/account/account.json`).
 10. **Time per deploy**: each run downloads the 1.35 GB template archive (measured size) to use one 9.7 MB
     template, plus the Godot tests. A cache can come later; it is left out so that what is deployed is always built
     from files checked against the release's sums.

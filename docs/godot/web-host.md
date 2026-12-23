@@ -30,7 +30,7 @@ the repository's `assets/` when run from the project.
 
 The web build signs in and syncs through the same server as the browser game (`cloud/server.js`), on the same
 address. Served at `/`, it needs from the host exactly what the browser game needs: `/api/*` sent to the cloud
-server (`/api/config` and `/api/save`), and that server's `ALLOWED_ORIGINS` naming the site. Nothing else changes.
+server (`/api/config` and `/api/save`), and that server's `GAME_ORIGIN` naming the site (it checks `Origin` and the sign-in token's `azp` against it). Nothing else changes.
 
 No cross-origin isolation headers. The Godot build has no threads (`variant/thread_support=false`, and the
 preset's `ensure_cross_origin_isolation_headers` is off), so it needs neither COOP nor COEP. Do not add
