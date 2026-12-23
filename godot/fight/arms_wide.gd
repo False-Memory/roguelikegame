@@ -532,7 +532,7 @@ static func on_hit(f: Fight, h: FightHero, e: Foe, base: float, crit: bool) -> v
 	lv = ins.get("earth", 0)
 	if lv > 0 and alive and not e.boss and f.rng.next() < _wat(f, "earth", lv) and Arms.cooled(f, e, "earth", _w(f, "earth_cd")):
 		e.statuses.afflict("stun", _w(f, "earth_secs"))
-		f.record_support("earth", "Stuns")
+		f.record_support("earth", "Roots")
 		f.vfx("after", h, e.x, e.y, e.r * 2.0)
 	lv = ins.get("moon", 0)
 	if lv > 0 and crit:

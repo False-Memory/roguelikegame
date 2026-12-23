@@ -37,3 +37,42 @@ func test_hit_modifiers_and_effect_conditions() -> void:
 	var thread: Dictionary = AbilityStats.rows(f, {"kind": "passive", "id": "thread", "level": 3})
 	eq(thread["Extra pierce"], "+2", "only earned flat effects")
 	eq(thread["Damage multiplier"], "×1.08", "only earned multipliers")
+
+
+func test_zone_timing_and_ward_state() -> void:
+	var f: Fight = Fight.new(17, 0, 0)
+	var h: FightHero = f.heroes[0]
+	h.stats.values["damage"] = 20.0
+	h.stats.values["dmg_mul"] = 1.0
+	f.world.values["hero_dmg"] = 1.0
+	for id: String in ["ashseal", "u_brush_talisman"]:
+		var zone: Dictionary = AbilityStats.rows(f, {"kind": "union", "id": id, "level": 0})
+		eq(zone["Damage per tick"], "12" if id == "ashseal" else "10", id + " field damage")
+		eq(zone["Tick interval"], "0.5 s", id + " keeps fractional seconds")
+		ok(not zone.has("Fires per bond"), id + " avoids treating a duration as a count")
+	var slot: Dictionary = {"kind": "passive", "id": "shield", "level": 1}
+	h.ward = true
+	h.ward_t = 15.0
+	var ward: Dictionary = AbilityStats.rows(f, slot)
+	eq(ward["Ward"], "Active", "initial ward is active despite a full timer")
+	ok(not ward.has("Ready in"), "active ward hides timer")
+	h.ward = false
+	h.ward_t = 2.75
+	ward = AbilityStats.rows(f, slot)
+	eq(ward["Ready in"], "2.75 s", "spent ward shows remaining cooldown")
+	ok(not ward.has("Ward"), "spent ward no longer shows active")
+
+
+func test_conditional_bonuses() -> void:
+	var f: Fight = Fight.new(17, 0, 0)
+	var banner: Dictionary = AbilityStats.rows(f, {"kind": "passive", "id": "banner", "level": 2})
+	eq(banner["Move speed after roar"], "+6%", "banner speed scales with rank")
+	var calm: Dictionary = AbilityStats.rows(f, {"kind": "passive", "id": "calm", "level": 3})
+	eq(calm["Linger after moving"], "0.75 s", "quiet mind linger scales with rank")
+	var dew: Dictionary = AbilityStats.rows(f, {"kind": "passive", "id": "dew", "level": 2})
+	eq(dew["Base heal per rank"], "45", "heal is paid on each pick")
+	for lv: int in [2, 3]:
+		var frost: Dictionary = AbilityStats.rows(f, {"kind": "inscription", "id": "frost", "level": lv})
+		eq(frost.get("Damage vs frozen", ""), "+20%" if lv == 3 else "", "vulnerability unlocks at rank three")
+	var parry: Dictionary = AbilityStats.rows(f, {"kind": "weapon", "id": "parry", "level": 4})
+	eq(parry["Guard recharge"], AbilityStats._secs(ArmsHero4.parry_cd(f, f.heroes[0], 4)), "guard uses its own recharge rule")

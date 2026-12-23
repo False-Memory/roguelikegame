@@ -16,6 +16,8 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	ar.fused["tribulation"] = true
 	m.fight.damage_by = {"sword": 750.0, "flame": 250.0}
 	m.fight.damage_total = 1000.0
+	m.fight.hits_by = {"sword": 8, "flame": 5}
+	m.fight.record_support("frost", "Freezes", 3.0)
 	var bar: BuildBar = m.hud.build_bar
 	bar.refresh(m.fight)
 	var slot: Control = bar.equipped["flame"]
@@ -35,6 +37,7 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	eq(panel.selected_id, "flame", "the tapped art is selected")
 	eq(panel.buttons.keys(), ["sword", "tribulation", "seal", "flame", "totals"], "HUD order, then run totals")
 	ok(text.contains("Flame Scripture") and not text.contains("Jade Sword"), "one detail card")
+	ok(text.contains("This run") and text.contains("250 damage") and text.contains("Hits  5"), "selected art actuals")
 	ok(text.contains("Hits burn for 30%") and text.contains("Burn 45%") and not text.contains("Burn 60%"), "only earned levels")
 	(panel.buttons["seal"] as Button).pressed.emit()
 	ok(FightHud.panel_text(panel.list).contains("Spirit Seal"), "passive selected")
@@ -47,6 +50,8 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	(panel.buttons["totals"] as Button).pressed.emit()
 	text = FightHud.panel_text(panel.list)
 	ok(text.contains("Jade Sword") and text.contains("Flame Scripture") and text.contains("750") and text.contains("250"), "actual totals for each source")
+	ok(text.contains("Support") and text.contains("Current effects"), "passive bonus shown separately")
+	ok(text.contains("Freezes  3") and not text.contains("Freezes  3.0"), "whole support counts, including previous sources")
 	eq(m.fight.time(), before, "switching tabs keeps the simulation paused")
 	m.handle_key(KEY_R)
 	ok(m.state == GameMain.State.PAUSED, "no hidden restart shortcut")

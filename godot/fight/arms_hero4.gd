@@ -358,6 +358,7 @@ static func _parry(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 	# Also during a moment of not being hurt.
 	if w.up and not h.ward:
 		h.ward = true
+		h.ward_source = "parry"
 
 
 # The guard blocked a hit: a riposte all around that stuns and lights rings (ax4Riposte).
@@ -484,6 +485,7 @@ static func _gate(f: Fight, h: FightHero, w: WeaponState) -> void:
 		w.fury -= f.dt
 	if w.g > 0 and not h.ward:
 		h.ward = true
+		h.ward_source = "gate"
 	# Fury: each cleave is followed a moment later by a weaker second.
 	if w.echo > 0.0:
 		w.echo -= f.dt

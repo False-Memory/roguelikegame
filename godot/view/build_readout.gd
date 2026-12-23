@@ -211,11 +211,11 @@ func _entry(f: Fight, e: Dictionary, id: String, card: VBoxContainer) -> void:
 	if f.damage_by.has(id):
 		var damage: float = f.damage_by[id]
 		results.append("%s damage" % FightText.asc_num(roundf(damage)))
-		results.append("%s hits" % FightText.asc_num(AccountNum.f(f.hits_by.get(id, 0))))
-		results.append("%s kills" % FightText.asc_num(AccountNum.f(f.kills_by.get(id, 0))))
+		results.append("Hits  %s" % FightText.asc_num(AccountNum.f(f.hits_by.get(id, 0))))
+		results.append("Kills  %s" % FightText.asc_num(AccountNum.f(f.kills_by.get(id, 0))))
 	var support: Dictionary = f.support_by.get(id, {})
 	for key: String in support:
-		results.append("%s  %s" % [key, String.num(AccountNum.f(support[key]), 2)])
+		results.append("%s  %s" % [key, AbilityStats._num(AccountNum.f(support[key]))])
 	if not results.is_empty():
 		_rule(card)
 		_note(card, "This run", results, "jade")
@@ -252,13 +252,13 @@ func _totals(f: Fight, card: VBoxContainer) -> void:
 		line.add_theme_constant_override("separation", 8)
 		card.add_child(line)
 		var art: Dictionary = _art(f, source)
-		line.add_child(GlyphIcon.make(art, 32))
+		var slot: Dictionary = _entries.get(source, {})
+		line.add_child(GlyphIcon.make(art, 32, str(slot.get("look", ""))))
 		var title: String = str(art.get("name", "Equipment" if source == "gear" else source.capitalize()))
 		var name_label: Label = _text(line, title if title != "" else "Other", 18, "text")
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var damage: float = f.damage_by.get(source, 0.0)
-		var slot: Dictionary = _entries.get(source, {})
 		var indirect: bool = damage == 0.0 and not f.hits_by.has(source) and not f.kills_by.has(source) and (
 				slot.get("kind", "") in ["passive", "inscription"] or f.support_by.has(source))
 		if indirect:
@@ -268,7 +268,7 @@ func _totals(f: Fight, card: VBoxContainer) -> void:
 		var support: Dictionary = f.support_by.get(source, {})
 		var parts: PackedStringArray = PackedStringArray()
 		for key: String in support:
-			parts.append("%s  %s" % [key, String.num(AccountNum.f(support[key]), 2)])
+			parts.append("%s  %s" % [key, AbilityStats._num(AccountNum.f(support[key]))])
 		if not parts.is_empty():
 			_note(card, "This run", parts, "jade")
 		if not slot.is_empty() and (indirect or slot["kind"] == "passive"):

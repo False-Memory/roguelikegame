@@ -276,7 +276,9 @@ func use_wide_arsenal(on: bool) -> void:
 ## for it. Called once, right after the fight is made and before its first step.
 func start_ward() -> void:
 	for h: FightHero in heroes:
-		h.ward = true
+		if not h.ward:
+			h.ward = true
+			h.ward_source = ""
 
 
 ## What the account allows hero i's armory (arts.js artUnlocked and artOfferable read the account): the hero's
@@ -572,8 +574,9 @@ func _armory_events(h: FightHero) -> void:
 		var type: String = ev["type"]
 		match type:
 			"heal":
-				heal(h, FightData.num(ev, "amount"))
+				heal(h, FightData.num(ev, "amount"), str(ev["id"]))
 			"ward_clamp":
+				h.ward_recharge_source = str(ev["id"])
 				var cd: float = h.stats.get_stat("ward_cd")
 				if h.ward_t > cd:
 					h.ward_t = cd
@@ -744,8 +747,9 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 	if h.inv > 0.0 or not (n > 0.0 or fixed > 0.0) or not h.alive():
 		return
 	if h.ward:
-		if h.armory.passives.has("shield"):
-			record_support("shield", "Ward blocks")
+		if h.ward_source != "":
+			record_support(h.ward_source, "Ward blocks")
+		h.ward_source = ""
 		h.ward = false
 		h.ward_t = h.stats.get_stat("ward_cd")
 		h.inv = data.rule("ward_inv")
@@ -1085,6 +1089,7 @@ func _move_hero(h: FightHero) -> void:
 		h.ward_t -= dt
 		if h.ward_t <= 0.0:
 			h.ward = true
+			h.ward_source = h.ward_recharge_source
 
 
 func _move_foes(t: float) -> void:

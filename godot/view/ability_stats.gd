@@ -146,6 +146,7 @@ static func _weapon(f: Fight, h: FightHero, id: String, lv: int) -> Dictionary:
 			dmg = (base * (FightData.num(g, "mul") + FightData.num(g, "mul_m")) + FightData.num(g, "per_count") * count) * step
 			cd = 0.0
 		"parry":
+			extra["Guard recharge"] = _secs(ArmsHero4.parry_cd(f, h, lv))
 			dmg += FightData.num(g, "per_count") * count
 			cd = 0.0
 	var out: Dictionary = {label: _hit(f, h, dmg)}
@@ -159,8 +160,12 @@ static func _union(f: Fight, h: FightHero, id: String) -> Dictionary:
 	if f.data.wide_union_by_id.has(id):
 		var u: Dictionary = f.data.wide_union_by_id[id]
 		var bond: Dictionary = u["bond"]
-		return {"Bond hit": _hit(f, h, Arms.base(f, h, id) * FightData.num(bond, "mul")), "Fires per bond": str(int(FightData.num(bond, "every"))),
-			"Component damage": "×" + _num(FightData.num(u, "part_mul"))}
+		var damage: String = _hit(f, h, Arms.base(f, h, id) * FightData.num(bond, "mul"))
+		var component: String = "×" + _num(FightData.num(u, "part_mul"))
+		if bond["type"] == "zone":
+			return {"Damage per tick": damage, "Tick interval": _secs(FightData.num(bond, "every")),
+				"Field duration": _secs(FightData.num(bond, "life")), "Component damage": component}
+		return {"Bond hit": damage, "Fires per bond": _num(FightData.num(bond, "every")), "Component damage": component}
 	var g: Dictionary = f.data.weapons[id]
 	var base: float = h.stats.get_stat("damage") if id in ["tribulation", "wildfire", "halberd", "tempest"] else ArmsUnion._hero_dmg(f, h)
 	var key: String = str({"wildfire": "pool_mul", "briar": "burst_mul", "inksea": "sea_mul", "ledger": "blast", "gallop": "cleave"}.get(id, "mul"))
@@ -177,8 +182,11 @@ static func _inscription(f: Fight, h: FightHero, id: String, lv: int) -> Diction
 		"flame":
 			return {"Burn per second": _pct(Afflict._at(f, "flame", lv)) + " of hit", "Burn duration": _secs(Afflict._n(f, "flame_secs3" if lv >= 3 else "flame_secs"))}
 		"frost":
-			return {"Chill": _secs(Afflict._n(f, "frost_slow") + Afflict._n(f, "frost_per") * lv), "Freeze chance": _pct(Afflict._at(f, "freeze", lv)),
+			var frost: Dictionary = {"Chill": _secs(Afflict._n(f, "frost_slow") + Afflict._n(f, "frost_per") * lv), "Freeze chance": _pct(Afflict._at(f, "freeze", lv)),
 				"Freeze duration": _secs(Afflict._n(f, "ice_secs"))}
+			if lv >= 3:
+				frost["Damage vs frozen"] = "+" + _pct(Afflict._n(f, "ice_vuln"))
+			return frost
 		"volt":
 			return {"Arc chance": _pct(Afflict._at(f, "volt", lv)), "Arc damage": _pct(Afflict._n(f, "volt_mul3" if lv >= 3 else "volt_mul")) + " of hit", "Max jumps": str(lv + 1)}
 		"venom":
@@ -231,12 +239,17 @@ static func _passive(f: Fight, h: FightHero, id: String, lv: int) -> Dictionary:
 		else:
 			out[label] = "+" + _num(val) + ("%" if stat == "armor" else "")
 	match id:
+		"dew":
+			out["Base heal per rank"] = _num(FightData.num(fx, "heal"))
 		"lotus":
 			out["Heal chance per kill"] = _pct(Afflict._n(f, "lotus") * lv)
 			out["Base healing"] = _num(Afflict._n(f, "lotus_heal"))
 		"shield":
 			out["Ward cooldown"] = _secs(h.stats.get_stat("ward_cd"))
-			out["Ready in"] = _secs(maxf(0.0, h.ward_t))
+			if h.ward:
+				out["Ward"] = "Active"
+			else:
+				out["Ready in"] = _secs(maxf(0.0, h.ward_t))
 		"rhythm":
 			out["Current haste bonus"] = _pct(h.flow_haste)
 			out["At full flow"] = _pct(Arms._n(f, "rhythm", "per_lv") * lv)
@@ -248,11 +261,13 @@ static func _passive(f: Fight, h: FightHero, id: String, lv: int) -> Dictionary:
 		"calm":
 			out["Current bonus"] = _pct(h.calm_mul - 1.0)
 			out["While still"] = _pct(Arms._n(f, "stillness", "calm") * lv)
+			out["Linger after moving"] = _secs(Arms._n(f, "stillness", "linger") * lv)
 		"inkstone":
 			out["Damage vs slowed"] = _pct(Arms._n(f, "inkstone", "slowed") * lv)
 		"banner":
 			out["Current damage bonus"] = _pct(h.banner_mul - 1.0)
-			out["After roar"] = _pct(Arms._n(f, "banner", "dmg") * lv)
+			out["Move speed after roar"] = "+" + _pct(Arms._n(f, "banner", "speed") * lv)
+			out["Damage after roar"] = _pct(Arms._n(f, "banner", "dmg") * lv)
 			out["Duration"] = _secs(Arms._n(f, "banner", "secs"))
 		"tortoise":
 			out["Base healing per second"] = _num(FightData.num(fx, "per") * lv)

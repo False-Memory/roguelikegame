@@ -262,7 +262,12 @@ async function main() {
       if (STATES[+s.state] !== 'RUNNING') { fail('the run is ' + STATES[+s.state] + ' during play'); break }
       if (!k) {
         const inspectStart = Date.now()
-        await tapAt('equipped', 'an equipped art')
+        // Deliver a quick tap together. Waiting for a rendered frame between CDP
+        // events can turn a 60 ms tap into a long hold on software WebGL.
+        const equipped = await where(p, 'equipped')
+        if (!equipped) { fail('no equipped art to inspect'); break }
+        await page.touchscreen.tap(equipped.cx, equipped.cy)
+        await sleep(250)
         const paused = await state(p)
         if (STATES[+paused.state] !== 'PAUSED' || paused.readout !== 'true' || paused.stick !== 'false') {
           fail('tapping an equipped art did not pause and open the build')

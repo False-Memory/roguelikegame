@@ -28,6 +28,10 @@ var rerolls: int = 0
 var banishes: int = 0
 ## The one-hit ward (ward_cd seconds to come back; 0: none): ready, and seconds until it is.
 var ward: bool = false
+## The art that raised this ward, separate from the art that sets the next recharge.
+## Account and rank wards have no art owner.
+var ward_source: String = ""
+var ward_recharge_source: String = ""
 var ward_t: float = 0.0
 var x: float = 0.0
 var y: float = 0.0

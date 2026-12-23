@@ -51,6 +51,25 @@ func test_deal_crit_and_record() -> void:
 	eq(g.support_by["bell"]["HP restored"], 2.0, "overhealing is excluded")
 
 
+func test_passive_heal_and_ward_credit() -> void:
+	var f: Fight = _fight(1)
+	var h: FightHero = f.heroes[0]
+	ok(h.armory.grant("dew"), "take Spring Dew at full health")
+	f._armory_events(h)
+	eq(f.support_by["dew"]["HP restored"], 20.0, "only the increase in maximum health can be restored")
+	f.start_ward()
+	ok(h.armory.grant("shield"), "take the shield while a rank ward is already up")
+	f._armory_events(h)
+	f.hurt(h, 10.0)
+	ok(not f.support_by.has("shield"), "the existing rank ward belongs to no art")
+	h.ward_t = 0.0
+	f.step()
+	h.inv = 0.0
+	f.hurt(h, 10.0)
+	f.hurt(h, 10.0)
+	eq(f.support_by["shield"]["Ward blocks"], 1.0, "the shield gets its own recharge once")
+
+
 func test_wind_step() -> void:
 	var f: Fight = _fight(2)
 	var h: FightHero = f.heroes[0]
