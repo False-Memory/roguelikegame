@@ -20,6 +20,10 @@ const STICK_KNOB: float = 19.0
 const STICK_TRAVEL: float = 44.0
 ## A finger moved this far up or down on a list scrolls it (and the button it was pressed on is not pressed).
 const SCROLL_START: float = 10.0
+## A quick tap on an equipped art opens the build: the finger lets go within this many ms and never moved further than
+## this from where it was pressed. Anything longer or further only steers.
+const TAP_MS: int = 250
+const TAP_MOVE: float = 10.0
 ## hud.js hudGrace: a tap within this many ms of a hand or the results opening is ignored.
 const GRACE_CHOICES_MS: int = 350
 const GRACE_RESULTS_MS: int = 500
@@ -35,6 +39,11 @@ var stick_on: bool = false
 var stick_index: int = -1
 var stick_from: Vector2 = Vector2.ZERO
 var stick_d: Vector2 = Vector2.ZERO
+## The art a finger was pressed on ("": none), which finger, where and when (Time.get_ticks_msec).
+var tap_id: String = ""
+var tap_index: int = -1
+var tap_from: Vector2 = Vector2.ZERO
+var tap_ms: int = 0
 ## The list a finger is on (null: none), how far that finger moved, and whether it scrolls the list now.
 var scroll: ScrollContainer = null
 var scrolling: bool = false
@@ -89,6 +98,31 @@ func end_stick() -> void:
 	stick_on = false
 	stick_index = -1
 	stick_d = Vector2.ZERO
+
+
+## Finger index was pressed at p on the art id: a tap, if it lets go soon and in place.
+func tap_press(index: int, p: Vector2, id: String) -> void:
+	tap_id = id
+	tap_index = index
+	tap_from = p
+	tap_ms = Time.get_ticks_msec()
+
+
+## A finger moved to p: too far, and it is no tap any more (even if it comes back).
+func tap_drag(index: int, p: Vector2) -> void:
+	if index == tap_index and p.distance_to(tap_from) > TAP_MOVE:
+		tap_id = ""
+
+
+## A finger let go at p: the art it tapped, or "".
+func tap_release(index: int, p: Vector2) -> String:
+	if index != tap_index:
+		return ""
+	tap_drag(index, p)
+	var id: String = tap_id if Time.get_ticks_msec() - tap_ms <= TAP_MS else ""
+	tap_id = ""
+	tap_index = -1
+	return id
 
 
 ## Where the knob is drawn: the stick's centre plus its offset, kept within STICK_TRAVEL (game.js runDrawStick).
