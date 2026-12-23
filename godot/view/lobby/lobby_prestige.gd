@@ -46,13 +46,12 @@ static func side(l: Lobby, col: VBoxContainer) -> void:
 		chip.toggle_mode = true
 		chip.set_pressed_no_signal(id == bid)
 		var color: Color = Color.html(str(br.get("color", "#deb978")))
-		l.tint(chip, color if ChartPrestige.base_done(acc, id) else LobbyChart.dim(color))
-	l.label(col, layer_name(acc, bid), 19, Lobby.GOLD)
-	l.label(col, "Jade available ◆ %s" % LobbyText.num(AccountNum.f(acc.get("jade", 0.0))), 16)
+		l.tint(chip, color if ChartPrestige.base_done(acc, id) else color.lerp(Lobby.DIM, 0.65))
+	l.rule(col, false)
 	_layer_head(l, col, bid)
-	LobbyChart.detail_slot(l, col)
+	l.rule(col, false)
 	_gives(l, col, bid)
-	l.para(col, "Wind has no prestige: its speed and Wind Step stay on the base chart. The chart's reset, on the Meridian Chart tab, refunds every layer too.", 13, Lobby.DIM)
+	l.para(col, "Wind stays on the base chart. Resetting the Meridian Chart refunds every layer.", 15, Lobby.DIM)
 
 
 ## The layer under way: what opens it, or its progress, its price and the next layer's.
@@ -65,7 +64,7 @@ static func _layer_head(l: Lobby, col: VBoxContainer, bid: String) -> void:
 	var top: int = ChartPrestige.max_layers(bid)
 	if not ChartPrestige.base_done(acc, bid):
 		l.para(col, "Sealed. Own every point of the %s branch on the base chart to open its first prestige layer: %d still to open." % [
-				br.get("name", ""), ChartPrestige.base_left(acc, bid)], 14, Lobby.GOLD)
+				br.get("name", ""), ChartPrestige.base_left(acc, bid)], 16, Lobby.GOLD)
 		l.label(col, "Layer 1 costs ◆ %s in all." % LobbyText.num(ChartPrestige.layer_cost(bid, 1)), 14, Lobby.DIM)
 		return
 	if layer > top:
@@ -79,7 +78,7 @@ static func _layer_head(l: Lobby, col: VBoxContainer, bid: String) -> void:
 	l.para(col, "◆ %s for the whole layer. Completing it opens the next, which gives the same again%s: %s. Layers completed: %d of %d." % [
 			LobbyText.num(ChartPrestige.layer_cost(bid, layer)),
 			_layer_note(bid),
-			next, layer - 1, top], 14, Lobby.DIM)
+			next, layer - 1, top], 15, Lobby.DIM)
 
 
 ## How the next layer differs from this one: Fortune's luck fades, flat attack, health and Armor rise.

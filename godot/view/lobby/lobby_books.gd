@@ -42,25 +42,124 @@ static func library(l: Lobby, body: VBoxContainer) -> void:
 	for u: Dictionary in unions:
 		if _seen(acc, "fus:" + str(u.get("id", ""))):
 			known += 1
-	l.label(body, "Discovered %d / %d" % [known, arts.size() + unions.size()], 16)
-	var tabs: HFlowContainer = l.flow(body, 4)
+	var tabs: HFlowContainer = l.flow(body, 6)
 	for t: Variant in LIB_TABS:
 		var id: String = (t as Array)[0]
 		var b: Button = l.button(tabs, "%s  %s" % [(t as Array)[1], _count(acc, id)], func() -> void: set_tab(l, id))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(l.lib_tab == id)
-	var col: VBoxContainer = l.panel(body)
+	var total: Label = l.label(tabs, "   Discovered %d / %d" % [known, arts.size() + unions.size()], 15, Lobby.GOLD)
+	total.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# The two scrollers share the space below the filters. Selecting a button
+	# replaces only the reader's children, leaving the list and its focus intact.
+	var split: HBoxContainer = l.row(body, 14)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var list: VBoxContainer = _pane(l, split, 0.43)
+	var reader: VBoxContainer = _pane(l, split, 0.57)
+	var entries: Array[Entry] = []
 	match l.lib_tab:
 		"union":
 			for u: Dictionary in unions:
-				_union(l, col, u)
+				entries.append(_union(l, u))
 		"manual":
-			_manuals(l, col)
+			_manuals(l, entries)
 		_:
 			for id: Variant in arts:
 				var a: Dictionary = arts[id]
 				if str(a.get("kind", "")) == l.lib_tab:
-					_card(l, col, a)
+					entries.append(_card(l, a))
+	if entries.is_empty():
+		return
+	var selected: Entry = entries[0]
+	for entry: Entry in entries:
+		if entry.id == l.lib_open or (l.lib_open == "" and selected.look == "locked" and entry.look != "locked"):
+			selected = entry
+		var brief: String = entry.brief if entry.brief != "" else entry.tag
+		var b: Button = l.button(list, entry.title + "   [" + brief + "]", func() -> void: _read(l, list, reader, entry))
+		b.toggle_mode = true
+		b.set_meta("library_id", entry.id)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.custom_minimum_size.y = 60.0
+		b.add_theme_constant_override("h_separation", 12)
+		l.with_art(b, GlyphIcon.make(entry.art, LIB_ICON, entry.look), false)
+		if entry.look == "locked":
+			l.tint(b, Lobby.DIM)
+		else:
+			l.tint(b, GlyphIcon.parse_color(entry.art.get("color"), Lobby.GOLD).lerp(Color.WHITE, 0.5))
+	_read(l, list, reader, selected)
+	# A saved selection can be far down the list when the Library reopens.
+	list.sort_children.connect(func() -> void:
+		for b: Button in list.get_children():
+			if b.button_pressed:
+				(list.get_parent() as ScrollContainer).ensure_control_visible.call_deferred(b)
+				break
+	, CONNECT_ONE_SHOT)
+
+
+class Entry:
+	var art: Dictionary
+	var id: String
+	var look: String
+	var title: String
+	var brief: String
+	var tag: String
+	var description: String
+	var note: String
+	var progress: float = -1.0
+
+	func _init(a: Dictionary) -> void:
+		art = a
+		id = str(a.get("id", ""))
+
+
+static func _pane(l: Lobby, split: HBoxContainer, ratio: float) -> VBoxContainer:
+	var frame: VBoxContainer = l.panel(split)
+	(frame.get_parent() as Control).size_flags_stretch_ratio = ratio
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	frame.add_child(scroll)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 8)
+	scroll.add_child(col)
+	return col
+
+
+static func _read(l: Lobby, list: VBoxContainer, reader: VBoxContainer, entry: Entry) -> void:
+	l.lib_open = entry.id
+	for b: Button in list.get_children():
+		b.set_pressed_no_signal(str(b.get_meta("library_id")) == entry.id)
+	for child: Node in reader.get_children():
+		child.free()
+	(reader.get_parent() as ScrollContainer).scroll_vertical = 0
+	var heading: VBoxContainer = l.glyph_row(reader, entry.art, 72.0, entry.look)
+	l.para(heading, entry.title, 25, Lobby.GOLD)
+	l.para(heading, entry.tag, 14, Lobby.DIM)
+	l.rule(reader, false)
+	l.para(reader, entry.description, 17)
+	if entry.progress >= 0.0:
+		l.bar(reader, entry.progress, 240.0, Lobby.GOOD if entry.progress == 1.0 else Lobby.GOLD)
+	if entry.note != "":
+		l.para(reader, entry.note, 15, Lobby.GOOD)
+	if entry.look == "locked" or l.lib_tab == "manual" or l.lib_tab == "union":
+		return
+	var levels: Array = entry.art.get("levels", [])
+	if not levels.is_empty():
+		l.rule(reader, false)
+		l.kicker(reader, "Level progression")
+		for i: int in levels.size():
+			l.para(reader, "  %d. %s" % [i + 1, levels[i]], 15)
+	if l.lib_tab == "passive":
+		var cat: PackedStringArray = PackedStringArray()
+		for w: Dictionary in FightData.shared().arts.values():
+			if w.get("awaken", null) is Dictionary and str((w["awaken"] as Dictionary).get("needs", "")) == entry.id:
+				cat.append(str(w.get("name", "")))
+		if not cat.is_empty():
+			l.para(reader, "Awakens " + ", ".join(cat), 15, Lobby.GOOD)
 
 
 ## The unions a run can forge (Armory.union_list): with the wider arsenal on, the ones any hero may forge and the wider
@@ -107,11 +206,6 @@ static func set_tab(l: Lobby, id: String) -> void:
 	l.refresh()
 
 
-static func toggle_open(l: Lobby, id: String) -> void:
-	l.lib_open = "" if l.lib_open == id else id
-	l.refresh()
-
-
 ## arts.js artUnlocked / artUnlockText for an art of a hero's arsenal: "" when it is open (or no hero's).
 static func _lock(l: Lobby, a: Dictionary) -> String:
 	if not a.has("hero"):
@@ -132,11 +226,10 @@ static func _owner(a: Dictionary) -> String:
 
 
 ## hall.js hallLibCard: a seen art opens to its levels; an unseen one shows a hint.
-static func _card(l: Lobby, col: VBoxContainer, a: Dictionary) -> void:
+static func _card(l: Lobby, a: Dictionary) -> Entry:
 	var acc: Dictionary = l.account
 	var id: String = str(a.get("id", ""))
 	var seen: bool = _seen(acc, id)
-	var open: bool = seen and l.lib_open == id
 	var owner: String = _owner(a)
 	var sig: bool = a.get("signature", false) == true
 	var manual: bool = a.get("manual", false) == true
@@ -161,68 +254,56 @@ static func _card(l: Lobby, col: VBoxContainer, a: Dictionary) -> void:
 		tags.append("Locked")
 	if seen:
 		tags.append("max " + JsNum.num_text(AccountNum.f(a.get("max", 0.0))))
-	var text: String = "%s   [%s]\n%s" % [a.get("name", "") if seen else "Undiscovered",
-			" · ".join(tags) if not tags.is_empty() else str(a.get("kind", "")), a.get("desc", "") if seen else hint]
+	var e: Entry = Entry.new(a)
+	e.title = str(a.get("name", "")) if seen else "Undiscovered"
+	e.brief = owner if owner != "" else ("Manual" if manual else "")
+	e.tag = " · ".join(tags) if not tags.is_empty() else str(a.get("kind", "")).capitalize()
+	e.description = str(a.get("desc", "")) if seen else hint
 	if seen and lock != "":
-		text += "\nLocked · unlocks at " + lock
+		e.description += "\nLocked · unlocks at " + lock
 	if seen:
-		text += LobbyHeroes._awaken_line(acc, a)
-	if open:
-		var k: int = 1
-		for lv: Variant in a.get("levels", []):
-			text += "\n  %d. %s" % [k, lv]
-			k += 1
-		if str(a.get("kind", "")) == "passive":
-			var cat: PackedStringArray = PackedStringArray()
-			for wid: Variant in FightData.shared().arts:
-				var w: Dictionary = FightData.shared().arts[wid]
-				if w.get("awaken", null) is Dictionary and str((w["awaken"] as Dictionary).get("needs", "")) == id:
-					cat.append(str(w.get("name", "")))
-			if not cat.is_empty():
-				text += "\nAwakens " + ", ".join(cat)
-	var b: Button = l.button(col, text, func() -> void: toggle_open(l, id), true, not seen)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.custom_minimum_size = Vector2(600.0, 0.0)
-	# hall.js hallLibCard: the art's glyph in its ring, grey until discovered, ringed in gold once seen awakened.
-	var awoke: bool = AccountNum.truthy(AccountNum.meta_obj(acc.get("seen", null)).get("awk:" + id, null))
-	l.with_art(b, GlyphIcon.make(a, LIB_ICON, "locked" if not seen else ("awake" if awoke else "")), false)
-	if seen:
-		l.tint(b, Color.html(str(a.get("color", "#ffffff"))).lerp(Color.WHITE, 0.5))
+		e.note = LobbyHeroes._awaken_line(acc, a).strip_edges()
+	e.look = "locked" if not seen else ("awake" if _seen(acc, "awk:" + id) else "")
+	return e
 
 
 ## hall.js hallUnionHtml.
-static func _union(l: Lobby, col: VBoxContainer, f: Dictionary) -> void:
-	var acc: Dictionary = l.account
-	var seen: bool = _seen(acc, "fus:" + str(f.get("id", "")))
+static func _union(l: Lobby, f: Dictionary) -> Entry:
+	var e: Entry = Entry.new(f)
+	var seen: bool = _seen(l.account, "fus:" + e.id)
 	var parts: PackedStringArray = PackedStringArray()
 	for n: Variant in f.get("needs", []):
 		parts.append(LobbyText.art_name(str(n)))
 	var owner: String = _owner(f)
-	var text: String = "%s   [Union%s]\n%s\n%s · both awakened" % [f.get("name", "") if seen else "Unknown union",
-			" · %s only" % owner if owner != "" else "", f.get("desc", "") if seen else "Awaken both weapons in one run to forge it.",
-			" + ".join(parts)]
+	e.title = str(f.get("name", "")) if seen else "Unknown union"
+	e.tag = "Union · %s only" % owner if owner != "" else "Union"
+	e.description = str(f.get("desc", "")) if seen else "Awaken both weapons in one run to forge it."
+	e.brief = " + ".join(parts)
+	e.note = e.brief + " · both awakened"
 	var lock: String = _lock(l, f)
 	if lock != "":
-		text += "\nSealed until " + lock
-	l.para(l.glyph_row(col, f, LIB_ICON, "fused" if seen else "locked"), text, 14, Color(0.92, 0.92, 0.9) if seen else Lobby.DIM)
+		e.note += "\nSealed until " + lock
+	e.look = "fused" if seen else "locked"
+	return e
 
 
 ## hall.js hallManuals.
-static func _manuals(l: Lobby, col: VBoxContainer) -> void:
+static func _manuals(l: Lobby, entries: Array[Entry]) -> void:
 	var acc: Dictionary = l.account
 	var per: float = _c().pages_per_manual
-	l.para(col, "Collect %s pages of a secret manual to add its art to your level-up choices." % LobbyText.num(per), 13, Lobby.DIM)
 	var pages: Dictionary = AccountNum.meta_obj(acc.get("pages", null))
 	for id: String in _c().manual_ids:
 		var a: Dictionary = LobbyText.art(id)
 		var n: float = JsNum.math_min(per, AccountNum.or0(pages.get(id, null)))
 		var done: bool = AccountProgress.learned(acc, id)
-		l.label(col, "Learned · offered in runs" if done else "%s / %s pages" % [LobbyText.num(n), LobbyText.num(per)], 13, Lobby.GOOD if done else Lobby.DIM)
-		l.para(col, "%s %s — %s" % [a.get("glyph", ""), a.get("name", "") if n > 0.0 else "Unknown manual",
-				a.get("desc", "") if n > 0.0 else "Pages drop from elite chests, events, masters and, very rarely, any foe."], 14,
-				Color(0.92, 0.92, 0.9) if n > 0.0 else Lobby.DIM)
-		l.bar(col, n / per, 240.0, Lobby.GOOD if done else Lobby.GOLD)
+		var e: Entry = Entry.new(a)
+		e.title = str(a.get("name", "")) if n > 0.0 else "Unknown manual"
+		e.tag = "Learned · offered in runs" if done else "%s / %s pages" % [LobbyText.num(n), LobbyText.num(per)]
+		e.description = str(a.get("desc", "")) if n > 0.0 else "Pages drop from elite chests, events, masters and, very rarely, any foe."
+		e.note = "Collect %s pages of a secret manual to add its art to your level-up choices." % LobbyText.num(per)
+		e.progress = n / per
+		e.look = "locked" if n <= 0.0 else ""
+		entries.append(e)
 
 
 # ---------------------------------------------------------------- Bounties
@@ -250,7 +331,7 @@ static func bounties(l: Lobby, body: VBoxContainer) -> void:
 		l.para(body, "Today's contracts are dealt when the game knows the day.", 14, Lobby.DIM)
 		return
 	var pay: Dictionary = _c().bounty_reward
-	var reward: String = "◆ %s Jade · ◇ %s Spirit Stones · %s hero shards" % [LobbyText.num(AccountContent.num(pay, "jade")),
+	var reward: String = "◆ %s Jade · ◇ %s Spirit Stones\n%s hero shards" % [LobbyText.num(AccountContent.num(pay, "jade")),
 			LobbyText.num(AccountContent.num(pay, "stones")), LobbyText.num(AccountContent.num(pay, "shards"))]
 	var list: Array = d.get("list", [])
 	var claimed: int = 0
@@ -263,32 +344,51 @@ static func bounties(l: Lobby, body: VBoxContainer) -> void:
 		if is_claimed:
 			claimed += 1
 		# hall.js hallBounties: the contract's glyph (icons.json "bounties"), jade once done.
+		var row: HBoxContainer = l.row(l.panel(body), 24)
 		var ic: Dictionary = GlyphIcon.icons()
-		var col: VBoxContainer = l.glyph_row(l.panel(body), {"glyph": str((ic.get("bounties", {}) as Dictionary).get(str(b.get("type", "")),
+		var goals: VBoxContainer = VBoxContainer.new()
+		goals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(goals)
+		var col: VBoxContainer = l.glyph_row(goals, {"glyph": str((ic.get("bounties", {}) as Dictionary).get(str(b.get("type", "")),
 				ic.get("bounty_default", ""))), "color": "#86dfbd" if done else "#deb978"}, BOUNTY_ICON)
-		l.label(col, LobbyText.bounty(b), 17, Lobby.GOOD if done else Color(0.92, 0.92, 0.9))
-		l.bar(col, n / goal if goal > 0.0 else 0.0, 300.0, Lobby.GOOD if done else Lobby.GOLD)
+		l.label(col, LobbyText.bounty(b), 19, Lobby.GOOD if done else Lobby.TEXT)
 		var shown: String = "%s / %s min" % [LobbyText.num(JsNum.math_floor(n / 60.0)), LobbyText.num(goal / 60.0)] \
 				if str(b.get("type", "")) == "seconds" else "%s / %s" % [LobbyText.num(n), LobbyText.num(goal)]
-		l.label(col, shown + "   ·   " + reward, 14, Lobby.DIM)
-		if is_claimed:
-			l.label(col, "✓ Claimed", 15, Lobby.GOOD)
-		elif done:
-			l.role(l.button(col, "Claim", func() -> void: claim(l, k)), "primary")
-		else:
-			l.label(col, "In progress", 15, Lobby.DIM)
+		var progress: HBoxContainer = l.row(col, 12)
+		var meter: VBoxContainer = VBoxContainer.new()
+		meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		progress.add_child(meter)
+		l.bar(meter, n / goal if goal > 0.0 else 0.0, 300.0, Lobby.GOOD if done else Lobby.GOLD)
+		l.label(progress, shown, 15, Lobby.GOOD if done else Lobby.DIM)
+		var payment: Label = l.label(row, reward, 15, Lobby.DIM)
+		payment.custom_minimum_size.x = 240.0
+		payment.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_bounty_action(l, row, done, is_claimed, "Claim", func() -> void: claim(l, k))
 	var all: bool = claimed == list.size()
 	var bonus: bool = AccountNum.truthy(d.get("bonus", null))
-	var bc: VBoxContainer = l.glyph_row(l.panel(body), GlyphIcon.icons().get("bounty_bonus", {}) as Dictionary, BOUNTY_ICON, "awake" if all and not bonus else "")
-	l.label(bc, "Complete all three", 17, Color(1.0, 0.71, 0.29))
-	l.para(bc, "An Epic or better piece of equipment and 5 hero shards.  (%d / %d claimed)" % [claimed, list.size()], 14)
-	if bonus:
-		l.label(bc, "✓ Claimed", 15, Lobby.GOOD)
-	elif all:
-		l.role(l.button(bc, "Claim reward", func() -> void: claim_bonus(l)), "primary")
+	var bonus_row: HBoxContainer = l.row(l.panel(body), 24)
+	var summary: VBoxContainer = VBoxContainer.new()
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bonus_row.add_child(summary)
+	var bc: VBoxContainer = l.glyph_row(summary, GlyphIcon.icons().get("bounty_bonus", {}) as Dictionary, BOUNTY_ICON, "awake" if all and not bonus else "")
+	l.label(bc, "Complete all three   ·   %d / %d claimed" % [claimed, list.size()], 19, Lobby.GOLD)
+	l.para(bc, "An Epic or better piece of equipment and %s hero shards." % LobbyText.num(AccountContent.num(_c().actions, "bonus_shards")), 15)
+	_bounty_action(l, bonus_row, all, bonus, "Claim reward", func() -> void: claim_bonus(l))
+	l.para(body, "Progress counts across every run you play today, win or lose.", 15, Lobby.DIM)
+
+
+## Reserve the same space before, during and after claiming so the next target stays put.
+static func _bounty_action(l: Lobby, row: HBoxContainer, ready: bool, paid: bool, title: String, action: Callable) -> void:
+	var cell: Control
+	if ready and not paid:
+		cell = l.role(l.button(row, title, action), "primary")
 	else:
-		l.label(bc, "In progress", 15, Lobby.DIM)
-	l.para(body, "Progress counts across every run you play today, win or lose.", 13, Lobby.DIM)
+		var status: Label = l.label(row, "✓ Claimed" if paid else "In progress", 16, Lobby.GOOD if paid else Lobby.DIM)
+		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cell = status
+	cell.custom_minimum_size = Vector2(164.0, 44.0)
+	cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 ## hall.js hallClaimFailed: a claim on a page of another day, or of an unfinished bounty, is refused and says so.
@@ -350,11 +450,15 @@ static func records(l: Lobby, body: VBoxContainer) -> void:
 	var realms: Array = _c().realms
 	var fame: float = AccountNum.f(acc.get("fame", 0.0))
 	var cols: HBoxContainer = l.row(body, 12)
-	var left: VBoxContainer = l.panel(cols, "Ranks · " + LobbyText.realm_name(rank))
+	var progress: VBoxContainer = VBoxContainer.new()
+	progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress.add_theme_constant_override("separation", 12)
+	cols.add_child(progress)
+	var left: VBoxContainer = l.panel(progress, "Ranks · " + LobbyText.realm_name(rank))
 	if rank + 1 < realms.size():
 		var next: Dictionary = realms[rank + 1]
 		var prev: float = AccountContent.num(realms[rank] as Dictionary, "need")
-		l.label(left, "%s / %s Renown to %s" % [LobbyText.num(fame), LobbyText.num(AccountContent.num(next, "need")), next["name"]], 14, Lobby.DIM)
+		l.para(left, "%s / %s Renown to %s" % [LobbyText.num(fame), LobbyText.num(AccountContent.num(next, "need")), next["name"]], 14, Lobby.DIM)
 		l.bar(left, (fame - prev) / (AccountContent.num(next, "need") - prev))
 	else:
 		l.para(left, "The highest rank of the sect is yours.", 14, Lobby.DIM)
@@ -362,12 +466,17 @@ static func records(l: Lobby, body: VBoxContainer) -> void:
 		if absi(k - rank) > 2:
 			continue
 		var r: Dictionary = realms[k]
-		l.para(left, "%s  %s — %s   (%s Renown)" % ["✓" if k <= rank else "◇", r["name"], r.get("reward", ""), LobbyText.num(AccountContent.num(r, "need"))],
-				14, Lobby.GOOD if k < rank else (Lobby.GOLD if k == rank else Lobby.DIM))
+		var tone: Color = Lobby.GOOD if k < rank else (Lobby.GOLD if k == rank else Lobby.DIM)
+		var heading: HBoxContainer = l.row(left)
+		l.para(heading, "%s  %s" % ["✓" if k <= rank else "◇", r["name"]], 16, tone).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.label(heading, "%s Renown" % LobbyText.num(AccountContent.num(r, "need")), 15, tone)
+		if str(r.get("reward", "")) != "":
+			l.para(left, str(r["reward"]), 15, Lobby.TEXT if k == rank else Lobby.DIM)
 	l.role(l.button(left, "All %d ranks →" % realms.size(), func() -> void: l.open_page("ranks")), "ghost")
 	l.para(left, "Renown: 1 per foe, 5 per elite, 50 per master defeated.", 13, Lobby.DIM)
 	var right: VBoxContainer = VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 12)
 	cols.add_child(right)
 	var life: VBoxContainer = l.panel(right, "Lifetime")
 	var t: Dictionary = AccountNum.meta_obj(acc.get("totals", null))
@@ -377,22 +486,25 @@ static func records(l: Lobby, body: VBoxContainer) -> void:
 		["Masters slain", LobbyText.num(AccountNum.or0(t.get("bosses", null)))], ["Gear found", LobbyText.num(AccountNum.or0(t.get("items", null)))]]
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
 	life.add_child(grid)
 	for c: Variant in cells:
-		l.label(grid, str((c as Array)[0]), 14, Lobby.DIM)
-		l.label(grid, str((c as Array)[1]), 16)
+		l.label(grid, str((c as Array)[0]), 15, Lobby.DIM).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.label(grid, str((c as Array)[1]), 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var trials: VBoxContainer = l.panel(right, "Trials and tribulations")
 	var perils: Array = acc.get("peril", [])
 	for k: int in TestAccount.stages().size():
 		var open: bool = AccountProgress.stage_unlocked(acc, k)
 		var best: float = AccountNum.or0(AccountNum.item(perils, k))
 		var state: String = ("Tribulation %s open" % LobbyText.num(best) if best > 0.0 else "Master undefeated") if open else "Locked"
-		l.para(trials, "%s — %s\n%s" % [TestAccount.stage_name(k), state, TestAccount.stage_info(k) if open
-				else "Opens when you " + LobbyText.stage_lock(acc, k, true).left(1).to_lower() + LobbyText.stage_lock(acc, k, true).substr(1)],
-				14, Color(0.92, 0.92, 0.9) if open else Lobby.DIM)
+		var trial: HBoxContainer = l.row(trials)
+		l.para(trial, TestAccount.stage_name(k), 16, Lobby.TEXT if open else Lobby.DIM).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.label(trial, state, 15, Lobby.GOOD if open else Lobby.DIM)
+		var hint: String = LobbyText.stage_lock(acc, k, true)
+		l.para(trials, TestAccount.stage_info(k) if open else "Opens when you " + hint.left(1).to_lower() + hint.substr(1), 15, Lobby.DIM)
 	l.para(trials, "Defeat a trial’s master to open its next tribulation: tougher foes, better gear, more Jade.", 13, Lobby.DIM)
-	_vow_records(l, right)
+	_vow_records(l, progress)
 	_ascent_records(l, right)
 	if l.main != null and l.main.store != null and not l.main.store.writable:
 		l.para(right, "Saving is unavailable: progress lasts only for this session.", 14, Lobby.BAD)
@@ -413,7 +525,7 @@ static func _vow_records(l: Lobby, parent: VBoxContainer) -> void:
 	var bests: PackedStringArray = PackedStringArray()
 	for k: int in TestAccount.stages().size():
 		bests.append("%s %s" % [TestAccount.stage_name(k), LobbyText.num(AccountNum.or0(AccountNum.item(best, k)))])
-	l.para(col, "   ·   ".join(bests), 14)
+	l.para(col, "\n".join(bests), 15)
 	l.label(col, "Seals", 13, Lobby.DIM)
 	var seals: Dictionary = AccountNum.meta_obj(a.get("seals", null))
 	var marks: PackedStringArray = PackedStringArray()
@@ -421,7 +533,7 @@ static func _vow_records(l: Lobby, parent: VBoxContainer) -> void:
 		var def: Dictionary = v
 		var s: int = int(AccountNum.or0(seals.get(def["id"], null)))
 		marks.append("%s %s %s" % [def["glyph"], def["name"], FightText.pips(s, (def["pts"] as Array).size())])
-	l.para(col, "   ".join(marks), 14)
+	l.para(col, "\n".join(marks), 15)
 
 
 ## ascent.js hallExt.records: the climbs, the floors, the best floor per trial and per wanderer.
@@ -485,18 +597,32 @@ static func ranks(l: Lobby, body: VBoxContainer) -> void:
 	l.bar(head, have / need if need > 0.0 else 1.0, 360.0)
 	if top + 1 < realms.size():
 		var next: Dictionary = realms[top + 1]
-		l.para(head, "Next · %s  %s" % [next["name"], next.get("reward", "")], 15)
+		l.para(head, "Next reward · %s" % next.get("reward", ""), 16, Lobby.GOOD)
 	else:
 		var pay: Dictionary = AccountNum.meta_obj(rk.get("echo_pay", null))
 		l.para(head, "Echoes: every %s Renown past %s is an Echo: %s Jade, %s Spirit Stones and %s shards for the hero of that run." % [
 				LobbyText.num(echo_step), LobbyText.num(echo_at), LobbyText.num(AccountNum.or0(pay.get("jade", null))),
 				LobbyText.num(AccountNum.or0(pay.get("stones", null))), LobbyText.num(AccountNum.or0(pay.get("shards", null)))], 15)
+	# Keep the next rewards near the top, with the history below them even at the Echo cap.
 	var ladder: VBoxContainer = l.panel(body)
-	var fold: int = maxi(0, top - 1)
-	if fold > 0:
-		l.label(ladder, "%d earlier ranks reached" % fold, 14, Lobby.DIM)
-	for k: int in range(fold, realms.size()):
+	_rank_row(l, ladder, "Rank", "Title", "Reward", "Renown", Lobby.GOLD)
+	for k: int in range(top, realms.size()):
 		var r: Dictionary = realms[k]
-		var mark: String = "✓" if k <= top else str(k + 1)
-		l.para(ladder, "%s  %s — %s   (%s)" % [mark, r["name"], r.get("reward", ""), LobbyText.num(AccountContent.num(r, "need"))], 14,
-				Lobby.GOOD if k < top else (Lobby.GOLD if k == top else (Color(0.9, 0.9, 0.88) if k == top + 1 else Lobby.DIM)))
+		l.rule(ladder, false)
+		_rank_row(l, ladder, str(k + 1), str(r["name"]), str(r.get("reward", "")), LobbyText.num(AccountContent.num(r, "need")),
+				Lobby.GOLD if k == top else (Lobby.TEXT if k == top + 1 else Lobby.DIM))
+	if top > 0:
+		var history: VBoxContainer = l.panel(body, "Earlier ranks reached")
+		for k: int in range(top - 1, -1, -1):
+			var r: Dictionary = realms[k]
+			_rank_row(l, history, str(k + 1), str(r["name"]), str(r.get("reward", "")), LobbyText.num(AccountContent.num(r, "need")), Lobby.GOOD)
+
+
+static func _rank_row(l: Lobby, parent: VBoxContainer, number: String, title: String, reward: String, renown: String, ink: Color) -> void:
+	var row: HBoxContainer = l.row(parent, 14)
+	l.label(row, number, 16, ink).custom_minimum_size.x = 56.0
+	l.para(row, title, 16, ink).custom_minimum_size.x = 228.0
+	l.para(row, reward, 15, ink).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var goal: Label = l.label(row, renown, 16, ink)
+	goal.custom_minimum_size.x = 118.0
+	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

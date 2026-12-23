@@ -6,7 +6,7 @@ extends RefCounted
 ## the hero's arsenal (arts and unions in unlock order, New marks shown this visit).
 
 ## The roster's portraits (hall.js hero-card).
-const ROSTER_PIC: float = 52.0
+const ROSTER_PIC: float = 44.0
 ## The arsenal's glyphs (style.css .glyph.sm is 30 px; a little larger here, beside two lines).
 const ARS_ICON: float = 36.0
 
@@ -17,24 +17,34 @@ static func _c() -> AccountContent:
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.page_head(body, "The wanderers of your sect", "Wanderers")
+	l.page_head(body, "Choose your hero and starting weapon", "Wanderers")
 	if acc.is_empty():
 		l.para(body, "No account is open.")
 		return
 	var i: int = l.hero
-	var roster: HFlowContainer = l.flow(body, 4)
+	# The roster, figure and upgrade actions stay put while the details scroll.
+	var columns: HBoxContainer = l.row(body, 12)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var roster: VBoxContainer = VBoxContainer.new()
+	roster.name = "Roster"
+	roster.custom_minimum_size.x = 216.0
+	roster.add_theme_constant_override("separation", 5)
+	columns.add_child(roster)
 	for j: int in TestAccount.heroes().size():
 		var a: Dictionary = LobbyText._hero_rec(acc, j)
 		var act: Dictionary = LobbyText.hero_action(acc, j)
 		var txt: String = TestAccount.hero_name(j)
 		if AccountProgress.is_unlocked(acc, j):
-			txt += "  %s Lv%s" % [LobbyText.stars(int(AccountNum.f(a.get("stars", 1.0)))), LobbyText.num(AccountNum.f(a.get("level", 1.0)))]
+			txt += "\n%s Lv%s" % [LobbyText.stars(int(AccountNum.f(a.get("stars", 1.0)))), LobbyText.num(AccountNum.f(a.get("level", 1.0)))]
 		else:
-			txt += "  (%s)" % (("%s / %s shards" % [LobbyText.num(AccountNum.f(a.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)])
+			txt += "\n%s" % (("%s / %s shards" % [LobbyText.num(AccountNum.f(a.get("shards", 0.0))), LobbyText.num(_c().recruit_cost)])
 					if act["kind"] == "recruit" else "locked")
 		if act["ready"] == true:
 			txt = "• " + txt
 		var b: Button = l.button(roster, txt, l.select_hero.bind(j))
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 15)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(j == i)
 		b.theme_type_variation = "TileButton"
@@ -45,19 +55,77 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 		if j == i:
 			l.tint(b, TestAccount.hero_color(j))
 			pic.border = TestAccount.hero_color(j)
-	_top(l, body, i)
+	var figure: VBoxContainer = VBoxContainer.new()
+	figure.alignment = BoxContainer.ALIGNMENT_CENTER
+	figure.add_theme_constant_override("separation", 8)
+	columns.add_child(figure)
+	l.hero_slot = figure_box(i)
+	figure.add_child(l.hero_slot)
+	var name_label: Label = l.label(figure, TestAccount.hero_name(i), 24, TestAccount.hero_color(i))
+	name_label.theme_type_variation = "TitleLabel"
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if AccountProgress.is_unlocked(acc, i):
-		_start_row(l, l.panel(body, "Starting weapon"), i)
-	var cols: HBoxContainer = l.row(body, 10)
-	_stats(l, l.panel(cols, "Attributes"), i)
-	_levels(l, l.panel(cols, "Level track"), i)
-	var cols2: HBoxContainer = l.row(body, 10)
-	_stars(l, l.panel(cols2, "Star track"), i)
-	_arts(l, l.panel(cols2, "Arsenal"), i)
-	# ascent.js hallExt.hero: the hero's best floor, once there is one.
-	var best: float = AccountNum.or0(AccountNum.item(AccountNum.meta_obj(acc.get("ascent", null)).get("hero", []) as Array, i))
-	if best > 0.0:
-		l.label(l.panel(body, "Ascent"), "Best Ascent: floor %d" % int(best), 15)
+		var train: Button = l.role(l.button(figure, "Train in the courtyard →", func() -> void: l.open_page("court")), "ghost")
+		train.custom_minimum_size.y = 42.0
+	else:
+		var locked: Label = l.label(figure, "Locked", 16, Lobby.DIM)
+		locked.custom_minimum_size.y = 42.0
+		locked.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		locked.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var info: VBoxContainer = VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 10)
+	columns.add_child(info)
+	_top(l, info, i)
+	_details(l, info, i)
+
+
+## Keep the same subject in view when comparing heroes or buying an upgrade. Selection belongs
+## to this lobby session, never to the saved account.
+const SECTIONS: Array[String] = ["Overview", "Level track", "Star track", "Arsenal"]
+
+
+static func _details(l: Lobby, info: VBoxContainer, i: int) -> void:
+	var tabs: HBoxContainer = l.row(info, 5)
+	tabs.name = "HeroTabs"
+	var pages: VBoxContainer = VBoxContainer.new()
+	pages.name = "HeroDetails"
+	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.add_child(pages)
+	for k: int in SECTIONS.size():
+		var b: Button = l.button(tabs, SECTIONS[k], _show_section.bind(l, tabs, pages, k))
+		b.toggle_mode = true
+		b.theme_type_variation = "TileButton"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 40.0
+		var sc: ScrollContainer = ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.follow_focus = true
+		pages.add_child(sc)
+		var content: VBoxContainer = VBoxContainer.new()
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		content.add_theme_constant_override("separation", 8)
+		sc.add_child(content)
+		match k:
+			0:
+				if AccountProgress.is_unlocked(l.account, i):
+					_start_row(l, l.panel(content, "Starting weapon"), i)
+				_stats(l, l.panel(content, "Attributes"), i)
+				var best: float = AccountNum.or0(AccountNum.item(AccountNum.meta_obj(l.account.get("ascent", null)).get("hero", []) as Array, i))
+				if best > 0.0:
+					l.label(l.panel(content, "Ascent"), "Best Ascent: floor %d" % int(best), 16)
+			1: _levels(l, l.panel(content), i)
+			2: _stars(l, l.panel(content), i)
+			3: _arts(l, l.panel(content), i)
+	_show_section(l, tabs, pages, l.get_meta("hero_section", 0) as int)
+
+
+static func _show_section(l: Lobby, tabs: HBoxContainer, pages: VBoxContainer, index: int) -> void:
+	l.set_meta("hero_section", index)
+	for k: int in SECTIONS.size():
+		(tabs.get_child(k) as Button).set_pressed_no_signal(k == index)
+		(pages.get_child(k) as ScrollContainer).visible = k == index
 
 
 ## The Wanderers page's figure box (style.css .hero-big.r3l-live): 300 wide at 0.86, a glow in the hero's colour at
@@ -115,32 +183,27 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 	var acc: Dictionary = l.account
 	var h: Dictionary = TestAccount.hero(i)
 	var rec: Dictionary = LobbyText._hero_rec(acc, i)
-	var outer: VBoxContainer = l.panel(body)
-	# hall.js hero-big (r3l-live): the box the hero's turning figure stands in, beside the hero's lines
-	# (HeroShowcase, placed over it by the lobby; the hero's portrait fills it until the model has come).
-	var side: HBoxContainer = l.row(outer, 16)
-	var slot: Control = figure_box(i)
-	side.add_child(slot)
-	l.hero_slot = slot
-	var col: VBoxContainer = VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 6)
-	side.add_child(col)
-	l.label(col, str(h.get("weapon", "")), 14, Lobby.DIM)
-	l.label(col, "%s   %s" % [TestAccount.hero_name(i), LobbyText.stars(int(AccountNum.f(rec.get("stars", 1.0))))], 24, TestAccount.hero_color(i))
-	l.para(col, str(h.get("trait", "")), 15)
+	var col: VBoxContainer = l.panel(body)
+	var title: HBoxContainer = l.row(col, 8)
+	var weapon: String = str(h.get("weapon", ""))
+	if AccountProgress.is_unlocked(acc, i):
+		weapon = LobbyText.art_name(AccountActions.start_weapon(acc, i))
+	var art: Label = l.para(title, weapon, 21, Lobby.GOLD)
+	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.label(title, LobbyText.stars(int(AccountNum.f(rec.get("stars", 1.0)))), 20, Lobby.GOLD)
+	l.para(col, str(h.get("trait", "")), 16)
 	var open: bool = AccountProgress.is_unlocked(acc, i)
 	if open:
 		var lv: Dictionary = LobbyText.level(acc, i)
-		l.label(col, "%s   ·   %s" % [lv["text"], lv["xp"]], 15)
+		l.label(title, str(lv["text"]), 16, Lobby.GOOD)
 		l.bar(col, AccountNum.f(lv["frac"]))
-	l.label(col, "%s %s shards   ·   %s Bone-Tempering Pills (淬骨丹)" % [LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
-			TestAccount.hero_name(i), LobbyText.num(AccountNum.f(acc.get("pills", 0.0)))], 15)
+	l.para(col, "%s %s shards   ·   %s Bone-Tempering Pills" % [LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
+			TestAccount.hero_name(i), LobbyText.num(AccountNum.f(acc.get("pills", 0.0)))], 16, Lobby.DIM)
 	var act: Dictionary = LobbyText.hero_action(acc, i)
 	var r: HBoxContainer = l.row(col, 8)
 	if open and AccountNum.f(rec.get("level", 1.0)) < AccountProgress.level_cap(rec):
 		var cost: Dictionary = AccountActions.level_cost(AccountNum.f(rec.get("level", 1.0)))
-		l.role(l.button(r, "Raise level  (◆ %s · %s pills)" % [LobbyText.num(AccountNum.f(cost["jade"])), LobbyText.num(AccountNum.f(cost["pills"]))],
+		l.role(l.button(r, "Raise level\n◆ %s · %s pills" % [LobbyText.num(AccountNum.f(cost["jade"])), LobbyText.num(AccountNum.f(cost["pills"]))],
 				func() -> void: level_up(l, i), true, not AccountActions.can_level(acc, i)), "primary")
 	var ready: bool = act["ready"] == true
 	match str(act["kind"]):
@@ -149,16 +212,18 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 					func() -> void: l.recruit(i), true, not ready), "primary")
 		"ascend":
 			var cost: Dictionary = act["cost"]
-			l.role(l.button(r, "%s  (%s / %s shards · ◆ %s)" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
+			l.role(l.button(r, "%s\n%s / %s shards · ◆ %s" % [act["label"], LobbyText.num(AccountNum.f(rec.get("shards", 0.0))),
 					LobbyText.num(AccountNum.f(cost["shards"])), LobbyText.num(AccountNum.f(cost["jade"]))],
 					func() -> void: ascend(l, i), true, not ready), "primary")
 		"max":
 			l.button(r, str(act["label"]), func() -> void: pass, true, true)
-			l.label(col, str(act["note"]), 13)
+			l.para(col, str(act["note"]), 15, Lobby.DIM)
 		_:
 			l.button(r, "锁 " + str(act["label"]), func() -> void: pass, true, true)
-	if open:
-		l.role(l.button(r, "Train in the courtyard →", func() -> void: l.open_page("court")), "ghost")
+	for child: Node in r.get_children():
+		var action: Button = child as Button
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action.add_theme_color_override("font_disabled_color", Lobby.DIM)
 
 
 ## The hero page's level buy: one level for its Jade and Bone-Tempering Pills.
@@ -187,9 +252,9 @@ static func _start_row(l: Lobby, col: VBoxContainer, i: int) -> void:
 	rank = mini(rank, int(AccountContent.num(st, "rank_cap")))
 	var cap: int = int(AccountContent.num(st, "rank_cap"))
 	var pips: String = "●".repeat(rank) + "○".repeat(maxi(0, cap - rank))
-	l.para(col, "The weapon the next run starts with, at rank %s %s. It starts a rank higher at %s." % [rank, pips,
+	l.para(col, "Rank %s %s   ·   Gains a rank at %s." % [rank, pips,
 			" and ".join(PackedStringArray((st["rank_at"] as Array).map(func(x: Variant) -> String: return LobbyText.num(AccountNum.f(x)) + "★")))],
-			13, Lobby.DIM)
+			15, Lobby.DIM)
 	var chosen: String = AccountActions.start_weapon(acc, i)
 	var flow: HFlowContainer = l.flow(col, 8)
 	for w: Variant in AccountActions.start_row(i):
@@ -207,6 +272,7 @@ static func _start_row(l: Lobby, col: VBoxContainer, i: int) -> void:
 		var b: Button = l.button(flow, txt, func() -> void: pick_start(l, i, id), true, not open)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(open and id == chosen)
+		b.add_theme_color_override("font_disabled_color", Lobby.DIM)
 		b.theme_type_variation = "TileButton"
 
 
@@ -282,9 +348,9 @@ static func _stats(l: Lobby, col: VBoxContainer, i: int) -> void:
 	col.add_child(grid)
 	for c: Variant in cells:
 		var cell: Array = c
-		l.label(grid, str(cell[0]), 15, Lobby.DIM)
-		l.label(grid, str(cell[1]), 16)
-	l.para(col, "Includes level, stars, talents, equipment and meridians. Art slots: weapons · passives · inscriptions.", 13, Lobby.DIM)
+		l.label(grid, str(cell[0]), 16, Lobby.DIM).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.label(grid, str(cell[1]), 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.para(col, "Includes level, stars, talents, equipment and meridians. Art slots: weapons · passives · inscriptions.", 15, Lobby.DIM)
 
 
 ## hall.js hallLevelTrack: the cap and the talents by level.
@@ -295,21 +361,21 @@ static func _levels(l: Lobby, col: VBoxContainer, i: int) -> void:
 	var top: float = AccountProgress.level_cap({"stars": _c().clean.get("stars_max", 5.0)})
 	l.label(col, "Level %s · cap %s of %s" % [LobbyText.num(lv), LobbyText.num(cap), LobbyText.num(top)], 15)
 	l.bar(col, (JsNum.math_max(1.0, lv) - 1.0) / (top - 1.0))
-	l.para(col, "Each level: +2 health and +2% damage. Levels are bought here with Jade and Bone-Tempering Pills; each star raises the cap by 10.", 13, Lobby.DIM)
+	l.para(col, "Each level adds 2 health and 2% damage. Each star raises the cap by 10.", 15, Lobby.DIM)
 	var talents: Array = (_c().heroes[i] as Dictionary).get("talents", [])
 	for t: Variant in talents:
 		var td: Dictionary = t
 		var at: float = AccountContent.num(td, "level")
 		var mark: String = "✓" if lv >= at else "Lv " + LobbyText.num(at)
 		var color: Color = Lobby.GOOD if lv >= at else (Lobby.DIM if at > cap else Color(0.9, 0.9, 0.88))
-		l.para(col, "%s  %s · %s" % [mark, td.get("name", ""), td.get("desc", "")], 14, color)
+		l.para(col, "%s  %s · %s" % [mark, td.get("name", ""), td.get("desc", "")], 16, color)
 
 
 ## hall.js hallStarTrack.
 static func _stars(l: Lobby, col: VBoxContainer, i: int) -> void:
 	var rec: Dictionary = LobbyText._hero_rec(l.account, i)
 	var st: float = AccountNum.f(rec.get("stars", 1.0))
-	l.para(col, "Each star: +8% damage and health, +10 level cap. Ascending costs shards and Jade.", 13, Lobby.DIM)
+	l.para(col, "Each star: +8% damage and health, +10 level cap. Ascending costs shards and Jade.", 15, Lobby.DIM)
 	var sig: Array = (_c().heroes[i] as Dictionary).get("signature", ["", ""])
 	for s: int in range(1, 6):
 		var name: String = "Wanderer"
@@ -329,7 +395,7 @@ static func _stars(l: Lobby, col: VBoxContainer, i: int) -> void:
 			var cost: Dictionary = AccountProgress.star_cost(float(s - 1))
 			line += "\n      %s shards · ◆ %s" % [LobbyText.num(AccountNum.f(cost["shards"])), LobbyText.num(AccountNum.f(cost["jade"]))]
 		var color: Color = Lobby.GOOD if st >= float(s) else (Lobby.GOLD if st + 1.0 == float(s) else Lobby.DIM)
-		l.para(col, line, 14, color)
+		l.para(col, line, 16, color)
 
 
 ## What star s does for hero i's starting weapon (account.json rules.start): a weapon it opens to start with, and one
@@ -352,7 +418,7 @@ static func _arts(l: Lobby, col: VBoxContainer, i: int) -> void:
 	var acc: Dictionary = l.account
 	var rec: Dictionary = LobbyText._hero_rec(acc, i)
 	var seen: Dictionary = AccountNum.meta_obj(acc.get("seen", null))
-	l.para(col, "%s’s own arts: one weapon to start each run with (more open with stars, chosen above) and a passive that opens with hero levels. Other heroes’ weapons are never dealt." % TestAccount.hero_name(i), 13, Lobby.DIM)
+	l.para(col, "%s’s own arts: one weapon to start each run with (choose one in Overview) and a passive that opens with hero levels. Other heroes’ weapons are never dealt." % TestAccount.hero_name(i), 15, Lobby.DIM)
 	# The hero's weapons are only ever the starting weapon (account.json rules.start), and the hero unions are no
 	# longer forged with the wider arsenal on (Armory.union_list): the rows say so.
 	var starts: Dictionary = {}
@@ -410,8 +476,8 @@ static func _arts(l: Lobby, col: VBoxContainer, i: int) -> void:
 		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lines.add_theme_constant_override("separation", 2)
 		r2.add_child(lines)
-		l.label(lines, kick, 13, Lobby.GOLD if open else Lobby.DIM)
-		l.para(lines, "%s — %s" % [name, desc], 14, Color(0.92, 0.92, 0.9) if open else Lobby.DIM)
+		l.para(lines, kick, 15, Lobby.GOLD if open else Lobby.DIM)
+		l.para(lines, "%s — %s" % [name, desc], 16, Color(0.92, 0.92, 0.9) if open else Lobby.DIM)
 
 
 ## hall.js hallAwakenLine: "Max level + Spirit Seal → ???" until the awakened form was seen.

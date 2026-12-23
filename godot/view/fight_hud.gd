@@ -80,7 +80,7 @@ var descend_button: Button
 var cards_hint: Label
 var pause_panel: Control
 var pause_kicker: Label
-## The pause's three columns of sections (FightText.pause_sections), and the keys and the seed under them.
+## The pause's independently scrolling build, stats and trial lists above the controls.
 var pause_cols: Array[VBoxContainer] = []
 var pause_info: Label
 var result_panel: Control
@@ -558,12 +558,40 @@ func _build_pause() -> void:
 	var o: Array = _overlay(0.8)
 	pause_panel = o[0]
 	var col: VBoxContainer = o[1]
-	pause_kicker = _kicker(col)
-	var t: Label = _label(col, "Journey paused", 34)
+	var heading: HBoxContainer = HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 22)
+	col.add_child(heading)
+	var t: Label = _label(heading, "Journey paused", 31)
 	t.theme_type_variation = "TitleLabel"
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rule(col, 240.0)
-	pause_cols = _columns(col, 3, Vector2(1040.0, 330.0))
+	pause_kicker = _kicker(heading)
+	pause_kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pause_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pause_kicker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var panes: HBoxContainer = HBoxContainer.new()
+	panes.add_theme_constant_override("separation", 14)
+	panes.custom_minimum_size.x = 1120.0
+	col.add_child(panes)
+	for title: String in ["Your build", "Stats", "Trial"]:
+		var frame: PanelContainer = PanelContainer.new()
+		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panes.add_child(frame)
+		var section: VBoxContainer = VBoxContainer.new()
+		section.add_theme_constant_override("separation", 8)
+		frame.add_child(section)
+		_label(section, title, 23).theme_type_variation = "HeadingLabel"
+		_rule(section, 0.0)
+		# Each list moves on its own. The headings, controls and other lists stay put.
+		var scroll: ScrollContainer = ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		section.add_child(scroll)
+		var contents: VBoxContainer = VBoxContainer.new()
+		contents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		contents.add_theme_constant_override("separation", 7)
+		scroll.add_child(contents)
+		pause_cols.append(contents)
+	root.resized.connect(_pause_height)
+	_pause_height()
 	# hud.js hudPauseAutoBar: what auto-select takes, with a button to turn it off.
 	pause_auto = HBoxContainer.new()
 	pause_auto.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -582,10 +610,12 @@ func _build_pause() -> void:
 	pause_info.custom_minimum_size = Vector2(1040.0, 0.0)
 	pause_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var row: HBoxContainer = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
-	_keyed_button(row, "Resume (Esc)", "PrimaryButton").pressed.connect(func() -> void: resume_clicked.emit())
+	var resume: Button = _keyed_button(row, "Resume (Esc)", "PrimaryButton")
+	resume.custom_minimum_size = Vector2(220, 48)
+	resume.pressed.connect(func() -> void: resume_clicked.emit())
+	row.add_spacer(false)
 	_keyed_button(row, "End run and bank, then restart (R)", "DangerButton").pressed.connect(func() -> void: restart_clicked.emit())
 	_keyed_button(row, "End run and bank, then menu (M)", "DangerButton").pressed.connect(func() -> void: menu_clicked.emit())
 
@@ -595,7 +625,7 @@ func _columns(parent: Control, n: int, box: Vector2) -> Array[VBoxContainer]:
 	var sc: ScrollContainer = ScrollContainer.new()
 	sc.custom_minimum_size = box
 	# On short screens take the missing height out of the scrolling stats, leaving
-	# the pause and results actions fully visible at the foot of the panel.
+	# the results actions fully visible at the foot of the panel.
 	root.resized.connect(func() -> void:
 		sc.custom_minimum_size.y = box.y - clampf(720.0 - root.size.y, 0.0, 120.0))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1021,18 +1051,109 @@ func hide_cards() -> void:
 	cards_panel.visible = false
 
 
+func _pause_height() -> void:
+	for col: VBoxContainer in pause_cols:
+		var pane: Control = col.get_parent().get_parent() as Control
+		pane.custom_minimum_size.y = 330.0 - clampf(720.0 - root.size.y, 0.0, 120.0)
+
+
+func _pause_label(parent: Control, value: String, tone: String = "text", px: int = 17) -> Label:
+	var item: Label = _label(parent, value, px)
+	_tint(item, GameTheme.color(tone))
+	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return item
+
+
+func _pause_group(parent: Control, title: String) -> void:
+	if parent.get_child_count() > 0:
+		_rule(parent, 0.0)
+	_pause_label(parent, title, "gold2", 16)
+
+
+func _pause_pair(parent: Control, title: String, value: String, icon: GlyphIcon = null) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	if icon != null:
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(icon)
+	var key: Label = _pause_label(row, title)
+	key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var amount: Label = _label(row, value, 17)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_tint(amount, GameTheme.color("jade"))
+
+
+func _pause_build(f: Fight) -> void:
+	var col: VBoxContainer = pause_cols[0]
+	var ar: Armory = f.heroes[0].armory
+	build_bar.refresh(f)
+	for kind: Array in FightText.SLOT_KINDS:
+		var key: String = str(kind[1])
+		_pause_group(col, "%s %d / %d" % [kind[2], ar.slots_used(key), ar.slot_cap(key)])
+		for entry: Dictionary in build_bar.slots:
+			var id: String = str(entry["id"])
+			var union: bool = entry["kind"] == "union"
+			if id == "" or (entry["kind"] != key and not (union and key == "weapon")):
+				continue
+			var level: String = "Union" if union else "Lv %d / %d" % [entry["level"], entry["max"]]
+			if entry["look"] == "awake":
+				level = "Awakened"
+			_pause_pair(col, FightText.art_label(f, id), level, GlyphIcon.make(entry, 35.0, str(entry["look"])))
+	var recipes: Array = FightText.recipes(f)
+	if not recipes.is_empty():
+		_pause_group(col, "Recipes")
+	for recipe: Array in recipes:
+		var parts: PackedStringArray = str(recipe[0]).split(" → ", true, 1)
+		if parts.size() == 2:
+			_pause_label(col, ("✓ " if recipe[1] == true else "") + parts[1], "jade")
+		_pause_label(col, parts[0], "mute", 16)
+
+
+func _pause_stats(f: Fight) -> void:
+	var col: VBoxContainer = pause_cols[1]
+	for stat: Array in FightText.stat_rows(f):
+		match stat[0]:
+			"Damage":
+				_pause_group(col, "Offense")
+			"Health":
+				_pause_group(col, "Survival")
+			"Speed":
+				_pause_group(col, "Movement and rewards")
+		_pause_pair(col, str(stat[0]), str(stat[1]))
+
+
+func _pause_trial(f: Fight) -> void:
+	var col: VBoxContainer = pause_cols[2]
+	var ascent: Array = FightText.ascent_pause(f, purse)
+	if not ascent.is_empty():
+		_pause_group(col, str(ascent[0]))
+		_pause_label(col, str(ascent[1]))
+	_pause_group(col, "Loot so far")
+	_pause_label(col, FightText.loot_so_far(f, jade_shown(f)), "jade")
+	var vows: Array = FightText.vows_pause(f, run_start)
+	if vows.is_empty():
+		return
+	_pause_group(col, str(vows[0]))
+	for line: String in str(vows[1]).split("\n"):
+		var fields: PackedStringArray = line.split("  ", true, 1)
+		if fields.size() == 2:
+			_pause_label(col, fields[0])
+			_pause_label(col, fields[1], "mute", 16)
+		else:
+			_pause_label(col, line, "jade", 16)
+
+
 func show_pause(f: Fight, fight_seed: int, _hero_name: String = "", _stage_name: String = "") -> void:
 	pause_panel.visible = true
 	pause_kicker.text = FightText.trial_of(f) + " · " + clock_text(f.time())
-	var all: Array = FightText.pause_sections(f, run_start, purse, jade_shown(f))
-	# Your build and the recipes; the loot and the stats; the Vows and the climb (hud.js's order, in columns).
-	var cols: Array = [[], [], []]
-	for sec: Variant in all:
-		var title: String = (sec as Array)[0]
-		var at: int = 0 if title == "Your build" or title == "Recipes" else 1 if title == "Loot so far" or title == "Stats" else 2
-		(cols[at] as Array).append(sec)
-	for i: int in 3:
-		_fill(pause_cols[i], cols[i] as Array)
+	for col: VBoxContainer in pause_cols:
+		(col.get_parent() as ScrollContainer).scroll_vertical = 0
+		for child: Node in col.get_children():
+			child.free()
+	_pause_build(f)
+	_pause_stats(f)
+	_pause_trial(f)
 	show_settings()
 	_seed = fight_seed
 	_pause_info()
@@ -1040,8 +1161,8 @@ func show_pause(f: Fight, fight_seed: int, _hero_name: String = "", _stage_name:
 
 ## The pause's last line: the keys (not with touch: hud.css hides them on a touch screen) and the fight's seed.
 func _pause_info() -> void:
-	var seed_line: String = "Fight seed %d (tell it when you report a problem)." % _seed
-	pause_info.text = seed_line if touch_on else "Move with WASD or arrows · Space: Wind Step · 1-4 cards, R reroll, B banish · Esc or P resumes.\n" + seed_line
+	var seed_line: String = "Fight seed %d" % _seed
+	pause_info.text = seed_line if touch_on else "WASD or arrows · Space to dash · 1–4 pick · R rerolls · B banishes · Esc or P resumes     /     " + seed_line
 
 
 ## The pause's auto-select bar and settings rows, drawn again (after a change).

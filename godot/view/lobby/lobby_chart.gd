@@ -246,6 +246,13 @@ class Pulse:
 			queue_redraw()
 
 	func _draw() -> void:
+		# A steady outline distinguishes the inspected point even when no purchase is available.
+		var selected: Button = stage.points.get(stage.lobby.node_id) as Button
+		if selected != null:
+			var zoom: float = maxf(0.01, stage.view.scale.x)
+			var centre: Vector2 = selected.position + selected.pivot_offset
+			var radius: float = selected.size.x * selected.scale.x / 2.0 + 4.0 / zoom
+			draw_arc(centre, radius, 0.0, TAU, 48, OWNED_EDGE, 2.0 / zoom, true)
 		var t: float = fposmod(Time.get_ticks_msec() / 1000.0, PULSE_S) / PULSE_S
 		var e: float = LobbyChart.ease_out(t)
 		var k: float = lerpf(0.8, 1.45, e)
@@ -472,13 +479,23 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	l.button(zoom_row, "+", func() -> void: zoom(l, STEP)).tooltip_text = "Zoom in (or scroll, or pinch)"
 	l.button(zoom_row, "−", func() -> void: zoom(l, 1.0 / STEP)).tooltip_text = "Zoom out"
 	l.button(zoom_row, "Fit", func() -> void: fit(l)).tooltip_text = "Show the whole chart"
-	# The side panel as tall as the chart, scrolled on its own (a full chart's totals are a long list).
+	# The point and its purchase action stay in sight while the branch list and totals scroll below.
+	var right: VBoxContainer = VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	cols.add_child(right)
+	var point: VBoxContainer = l.panel(right)
+	var purse: String = "Jade available ◆ " + LobbyText.num(AccountNum.f(acc.get("jade", 0.0)))
+	if l.chart_layer == "":
+		purse += "   ·   Invested ◆ " + LobbyText.num(MeridianChart.spent(acc))
+	l.para(point, purse, 16, Lobby.GOOD)
+	l.rule(point, false)
+	_detail_slot(l, point)
 	var side: ScrollContainer = ScrollContainer.new()
 	side.name = "ChartSide"
 	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.custom_minimum_size = Vector2(0.0, VIEW_H)
-	cols.add_child(side)
+	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(side)
 	(l.chart_stage as Stage).sidebar = side
 	if l.chart_layer == "":
 		_side(l, l.panel(side))
@@ -580,6 +597,7 @@ static func _apply(l: Lobby) -> void:
 	st.view.scale = Vector2(v.z, v.z)
 	st.view.position = _middle() - Vector2(v.x, v.y) * v.z
 	_sizes(st, v.z)
+	st.pulse.queue_redraw()
 
 
 ## Draws every point at least its least size on the screen at zoom z (and the lines at least MIN_LINE_PX wide):
@@ -795,9 +813,7 @@ static func branch_color(n: Dictionary) -> Color:
 static func _side(l: Lobby, col: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
 	var spent: float = MeridianChart.spent(acc)
-	l.label(col, "Jade available ◆ %s   ·   Invested ◆ %s" % [LobbyText.num(AccountNum.f(acc.get("jade", 0.0))), LobbyText.num(spent)], 16)
-	detail_slot(l, col)
-	l.label(col, "Branches", 17, Lobby.GOLD)
+	l.label(col, "Branches", 19, Lobby.GOLD)
 	var chips: HFlowContainer = HFlowContainer.new()
 	col.add_child(chips)
 	for b: int in _c().chart_branches.size():
@@ -807,6 +823,7 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 		l.tint(chip, Color.html(str(br.get("color", "#deb978"))))
 	_prestige_list(l, col)
 	var owned: int = MeridianChart.owned_set(acc).size()
+	l.rule(col, false)
 	l.label(col, "Total bonuses · %d / %d opened" % [owned - 1, _c().chart_nodes.size() - 1], 17, Lobby.GOLD)
 	var layers_done: int = 0
 	for bid: String in ChartPrestige.ids():
@@ -822,7 +839,8 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 ## on the Prestige tab.
 static func _prestige_list(l: Lobby, col: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
-	l.label(col, "Prestige", 17, Lobby.GOLD)
+	l.rule(col, false)
+	l.label(col, "Prestige", 19, Lobby.GOLD)
 	var box: VBoxContainer = VBoxContainer.new()
 	col.add_child(box)
 	for b: int in _c().chart_branches.size():
@@ -844,14 +862,17 @@ static func _prestige_list(l: Lobby, col: VBoxContainer) -> void:
 		var chip: Button = l.button(box, text, show_layer.bind(l, bid))
 		chip.theme_type_variation = "ChipButton"
 		chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.tint(chip, color if ChartPrestige.base_done(acc, bid) else dim(color))
+		chip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.tint(chip, color if ChartPrestige.base_done(acc, bid) else color.lerp(Lobby.DIM, 0.65))
 
 
 ## Keep the chart, its focus and its input targets mounted between the two presses.
 ## Only these few rows depend on the selection, on both tabs.
-static func detail_slot(l: Lobby, col: VBoxContainer) -> void:
+static func _detail_slot(l: Lobby, col: VBoxContainer) -> void:
 	var win: Stage = l.chart_stage as Stage
 	win.detail = VBoxContainer.new()
+	# Reserve the normal four rows. Long descriptions can still grow and take room from the list.
+	win.detail.custom_minimum_size.y = 156.0
 	win.detail.add_theme_constant_override("separation", 6)
 	col.add_child(win.detail)
 	_update_detail(l, win.detail)
@@ -864,10 +885,17 @@ static func _update_detail(l: Lobby, col: VBoxContainer) -> void:
 	if not n.is_empty():
 		_detail(l, col, n)
 	elif l.chart_layer == "":
-		l.para(col, "Select a point on the chart. Points linked to an opened point can be bought with Jade; every bonus applies to all wanderers.", 14, Lobby.DIM)
-		l.para(col, "Opened points shine in their branch's colour; the rest are greyed. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it. Drag the chart to pan it; scroll or pinch to zoom.", 13, Lobby.DIM)
+		l.label(col, "Choose a point", 21, Lobby.GOLD)
+		l.para(col, "Select a point to see its bonus for all wanderers. Double-click or double-tap a pulsing point to open it with Jade.", 16)
+		l.para(col, "Drag to pan. Scroll or pinch to zoom.", 15, Lobby.DIM)
 	else:
-		l.para(col, "Select a point of the layer. Its gate opens first, then the points linked to an opened one. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it.", 13, Lobby.DIM)
+		l.label(col, LobbyPrestige.layer_name(l.account, l.chart_layer), 20, Lobby.GOLD)
+		if not ChartPrestige.base_done(l.account, l.chart_layer):
+			l.para(col, "Select any point to preview its bonus and Jade cost before you unlock this layer.", 16)
+		elif ChartPrestige.layer(l.account, l.chart_layer) > ChartPrestige.max_layers(l.chart_layer):
+			l.para(col, "Select an opened point to review its bonus.", 16)
+		else:
+			l.para(col, "Open the gate first, then follow the links. Double-click or double-tap a pulsing point to open it.", 16)
 
 
 ## hall.js hallNodeDetail, for a point of the chart shown.
@@ -880,17 +908,17 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 	var cost: float = AccountContent.num(n, "cost")
 	var jade: float = AccountNum.f(acc.get("jade", 0.0))
 	var where: String = "" if bid == "" else " · Prestige %d" % ChartPrestige.layer(acc, bid)
-	l.label(col, "%s %s%s · %s" % [br.get("glyph", ""), br.get("name", ""), where, KINDS.get(str(n.get("kind", "")), str(n.get("kind", "")))], 14, Lobby.DIM)
-	l.label(col, str(n.get("name", "")), 22, Color.html(str(br.get("color", "#deb978"))))
+	l.para(col, "%s %s%s · %s" % [br.get("glyph", ""), br.get("name", ""), where, KINDS.get(str(n.get("kind", "")), str(n.get("kind", "")))], 15, Lobby.DIM)
+	l.para(col, str(n.get("name", "")), 22, Color.html(str(br.get("color", "#deb978"))))
 	# The point's words already say what it gives (every point's desc names each of its stats); the stat list is
 	# shown only for a point without words, so a point does not say the same thing twice (the owner, 23 December 2026).
 	var desc: String = str(n.get("desc", ""))
 	if desc != "":
-		l.para(col, desc, 15)
+		l.para(col, desc, 17)
 	else:
 		var stats: PackedStringArray = LobbyText.stat_lines(AccountNum.meta_obj(n.get("stats", null)))
 		if not stats.is_empty():
-			l.para(col, "\n".join(stats), 15)
+			l.para(col, "\n".join(stats), 17)
 	if st == "owned":
 		l.label(col, "✓ Opened", 16, Lobby.GOOD)
 	elif st == "locked":
@@ -900,11 +928,18 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 		elif bid != "" and ChartPrestige.layer(acc, bid) > ChartPrestige.max_layers(bid):
 			why = "every layer is complete"
 		var price: String = " · ◆ " + LobbyText.num(cost) if is_finite(cost) else ""
-		l.button(col, "Sealed  (%s%s)" % [why, price], func() -> void: buy(l, id), true, true)
+		_unavailable(l, col, "Sealed  ·  " + why + price)
 	elif jade < cost:
-		l.button(col, "Need ◆ %s more  (costs ◆ %s)" % [LobbyText.num(cost - jade), LobbyText.num(cost)], func() -> void: buy(l, id), true, true)
+		_unavailable(l, col, "Need ◆ %s more  (costs ◆ %s)" % [LobbyText.num(cost - jade), LobbyText.num(cost)])
 	else:
 		l.role(l.button(col, "Open for ◆ " + LobbyText.num(cost), func() -> void: buy(l, id)), "primary")
+
+
+## Keep the price and the reason readable even for very large prestige costs.
+static func _unavailable(l: Lobby, col: VBoxContainer, text: String) -> void:
+	var b: Button = l.button(col, text, func() -> void: pass, false, true)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_color_override("font_disabled_color", Lobby.DIM)
 
 
 ## A point's button: picks it unless the press was a drag; a second click soon after on the same point buys it.
@@ -944,11 +979,20 @@ static func select(l: Lobby, id: String) -> void:
 	if win.points.has(id):
 		win.points[id].set_pressed_no_signal(true)
 	_update_detail(l, win.detail)
-	win.sidebar.scroll_vertical = 0
+	win.pulse.queue_redraw()
 
 
 ## hall.js hallTreeBuy; on a prestige layer, AccountActions.prestige_buy.
 static func buy(l: Lobby, id: String) -> void:
+	# An account action rebuilds the page. Restore the list once the new scrollbar has a range.
+	var previous: Stage = l.chart_stage as Stage
+	var offset: int = previous.sidebar.scroll_vertical if is_instance_valid(previous) else 0
+	_buy_point(l, id)
+	if offset > 0 and l.page == "tree" and l.node_id == id:
+		(l.chart_stage as Stage).sidebar.set_deferred("scroll_vertical", offset)
+
+
+static func _buy_point(l: Lobby, id: String) -> void:
 	var bid: String = l.chart_layer
 	if bid != "" and not ChartPrestige.point(bid, id).is_empty():
 		_buy_prestige(l, bid, id)

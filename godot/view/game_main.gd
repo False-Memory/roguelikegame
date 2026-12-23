@@ -108,12 +108,12 @@ var _first_finger: int = -1
 var _fingers: Dictionary = {}
 
 
-## Canvas items and pointer input share Godot's expand transform. On a large display give
-## the hall more room while still growing the type. A short landscape screen can trade
+## Canvas items and pointer input share Godot's expand transform. Desktop controls keep their CSS
+## pixel sizes through 1440p, using extra room for content. A short landscape screen can trade
 ## some vertical space for larger text and buttons, keeping all four cards across.
 static func ui_canvas(points: Vector2) -> Vector2i:
 	var fit: float = minf(points.x / 1280.0, points.y / 720.0)
-	var growth: float = clampf((fit - 1.0) * 0.5, 0.0, 0.25)
+	var growth: float = clampf(fit - 1.0, 0.0, 1.0)
 	var height: float = clampf(360.0 + points.y * 0.5, 600.0, 720.0)
 	return Vector2i(roundi(1280.0 * (1.0 + growth)), roundi(height * (1.0 + growth)))
 

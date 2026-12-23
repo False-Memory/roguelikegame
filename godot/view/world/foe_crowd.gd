@@ -130,6 +130,8 @@ class Slot:
 	var x: float = 0.0
 	var y: float = 0.0
 	var t0: float = 0.0
+	var start_x: float = 0.0
+	var start_y: float = 0.0
 	var seed: float = 0.0
 	var ph: float = 0.0
 	var sp: float = 0.0
@@ -208,8 +210,9 @@ var _topple: float = 0.18
 var _sink: float = 0.27
 var _splash: Color = Color("#0c1114")
 var _splash_frost: Color = Color("#4d6f8a")
-var _rise: float = 0.7
-var _spread: float = 0.3
+var _rise: float = 0.16
+var _catch_up: float = 0.14
+var _heroes: Array[FightHero] = []
 var _ink: Color = Color("#0b1719")
 var _ink_w: float = 0.8
 var _ink_sink: float = 3.0
@@ -320,7 +323,7 @@ func _read(d: Dictionary) -> void:
 	_splash_frost = ViewData.col(de, "splash_frost", _splash_frost)
 	var sp: Dictionary = ViewData.part(d, "spawn")
 	_rise = maxf(ViewData.num(sp, "rise", _rise), 0.01)
-	_spread = ViewData.num(sp, "spread", _spread)
+	_catch_up = maxf(ViewData.num(sp, "catch_up", _catch_up), 0.01)
 	var ink: Dictionary = ViewData.part(d, "ink")
 	_ink = ViewData.col(ink, "color", _ink)
 	_ink_w = ViewData.num(ink, "width", _ink_w)
@@ -492,6 +495,7 @@ func set_look(look: StageLook) -> void:
 ## Forgets every foe and fallen foe (a new fight).
 func reset() -> void:
 	_slots.clear()
+	_heroes = []
 	for c: Corpse in _corpses:
 		c.on = false
 
@@ -503,6 +507,7 @@ func begin(f: Fight, t: float, dt: float, px: float, py: float, cx: float, cy: f
 	_frame += 1
 	_t = t
 	_dt = dt
+	_heroes = f.heroes
 	_px = px
 	_py = py
 	_cx = cx
@@ -541,6 +546,20 @@ func begin(f: Fight, t: float, dt: float, px: float, py: float, cx: float, cy: f
 			_cut = _dist[_near - 1]
 
 
+## The rules move foes from the first step. End the entrance early wherever contact, hits
+## or archery would otherwise show at a different position from the model.
+func _reveal(e: Foe, hit_secs: float, stunned: bool, drawing: bool) -> bool:
+	if hit_secs < _hit_secs or stunned or drawing:
+		return true
+	var margin: float = e.r + 120.0
+	for h: FightHero in _heroes:
+		var dx: float = h.x - e.x
+		var dy: float = h.y - e.y
+		if dx * dx + dy * dy < margin * margin:
+			return true
+	return false
+
+
 ## Draws one live foe; false when its kind has no model (the world draws it plain).
 func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 	var k: Kind = kind_of(e)
@@ -552,6 +571,8 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 		s = Slot.new()
 		s.x = e.x
 		s.y = e.y
+		s.start_x = e.x
+		s.start_y = e.y
 		s.t0 = _t
 		s.seed = _seed(e.id)
 		s.ph = s.seed * 5.0
@@ -560,11 +581,25 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 	s.frame = _frame
 	s.foe = e
 	s.kind = k
-	var mx: float = e.x - s.x
-	var my: float = e.y - s.y
+	# Derive stride from the displayed displacement. The feet stay planted during the
+	# rise, then the stride follows the same blend as the body and shadow.
+	var age: float = _t - s.t0
+	var x: float = e.x
+	var y: float = e.y
+	var progress: float = 1.0
+	if age < _rise + _catch_up:
+		if _reveal(e, hit_secs, stunned, k.archer and (e.cd < 0.7 or e.cd > s.cd + 0.001)):
+			s.t0 = -INF
+		else:
+			progress = clampf(age / _rise, 0.0, 1.0)
+			var follow: float = smoothstep(_rise, _rise + _catch_up, age)
+			x = lerpf(s.start_x, e.x, follow)
+			y = lerpf(s.start_y, e.y, follow)
+	var mx: float = x - s.x
+	var my: float = y - s.y
 	var moved: float = sqrt(mx * mx + my * my)
-	s.x = e.x
-	s.y = e.y
+	s.x = x
+	s.y = y
 	if _dt > 0.0:
 		if moved > e.speed * _dt * 3.0 + 6.0:
 			moved = 0.0
@@ -596,18 +631,14 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 		s.ang = ta
 	elif _dt > 0.0 and not stunned:
 		s.ang += wrapf(ta - s.ang, -PI, PI) * minf(1.0, _dt * 11.0)
-	var age: float = _t - s.t0
 	var sc: float = e.r / k.base_r * k.s
 	var mv: float = minf(1.0, s.sp / (k.cyc * 1.4))
 	var w: float = sin(s.ph)
 	var sd: float = fposmod(s.seed, 1.0)
 	var rise: float = 0.0
 	var sy: float = 1.0 + (fposmod(s.seed * 7.3, 1.0) - 0.5) * 0.1
-	if age < _rise + sd * _spread:
-		var q: float = clampf((age - sd * _spread) / _rise, 0.0, 1.0)
-		var ease: float = 1.0 - (1.0 - q) * (1.0 - q)
-		rise = -(1.0 - ease) * k.h * sc
-		sy *= 0.7 + 0.3 * ease
+	if progress < 1.0:
+		rise = -(1.0 - progress) * (1.0 - progress) * k.h * sc
 	var bob: float = absf(w) * k.bob * mv * sc + sin(_t * 2.6 + s.seed * 7.0) * 0.5 * sc * (1.0 - mv)
 	if k.gallop:
 		bob = absf(sin(s.ph * 0.5 + 0.6)) * k.bob * mv * sc
@@ -637,18 +668,18 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 	if hit:
 		col = Color(_hit_light, _hit_light, _hit_light)
 	var bi: int = ELITE if e.elite else (LO if lo else HI)
-	_emit(k.batches[bi], e.x, rise + bob * 0.35, e.y, s.ang, lean, roll, sc, sy, col, fposmod(s.ph / TAU, 1.0), mv, dr)
+	_emit(k.batches[bi], x, rise + bob * 0.35, y, s.ang, lean, roll, sc, sy, col, fposmod(s.ph / TAU, 1.0), mv, dr)
 	drawn += 1
 	var cy_h: float = k.h * sc
-	if _soft != null:
-		_soft.add(e.x, 1.4, e.y, e.r * (_ride_shadow.x if k.gallop else _shadow), 1.0,
-				e.r * (_ride_shadow.y if k.gallop else _shadow), 0.0, Color(0.0, 0.0, 0.0, _shadow_k))
-	if e.elite or k.thief:
+	if _soft != null and progress > 0.0:
+		_soft.add(x, 1.4, y, e.r * (_ride_shadow.x if k.gallop else _shadow), 1.0,
+				e.r * (_ride_shadow.y if k.gallop else _shadow), 0.0, Color(0.0, 0.0, 0.0, _shadow_k * smoothstep(0.0, 1.0, progress)))
+	if progress > 0.0 and (e.elite or k.thief):
 		var pul: float = 0.75 + 0.25 * sin(_t * 4.0 + s.seed * 5.0)
 		var size: float = e.r * (_thief_glow_size if k.thief else _elite_glow_size)
-		var g: float = (_thief_glow_k if k.thief else _elite_glow_k) * pul
+		var g: float = (_thief_glow_k if k.thief else _elite_glow_k) * pul * progress
 		var gc: Color = _thief_glow if k.thief else _elite_glow
-		_billboard(e.x, cy_h * 0.55 + rise, e.y + e.r * 0.3, size, Color(gc.r * g, gc.g * g, gc.b * g))
+		_billboard(x, cy_h * 0.55 + rise, y + e.r * 0.3, size, Color(gc.r * g, gc.g * g, gc.b * g))
 	if k.gallop and mv > 0.25:
 		var dx: float = cos(s.ang)
 		var dz: float = -sin(s.ang)
@@ -656,12 +687,12 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 			var q3: float = fposmod(_t * 1.8 + j / 3.0 + s.seed, 1.0)
 			var dd: float = e.r * (1.2 + q3 * 2.4)
 			var f3: float = 0.2 * (1.0 - q3) * mv
-			_billboard(e.x - dx * dd, 3.0 + q3 * 9.0, e.y - dz * dd, (10.0 + q3 * 22.0) * sc,
+			_billboard(x - dx * dd, 3.0 + q3 * 9.0, y - dz * dd, (10.0 + q3 * 22.0) * sc,
 					Color(f3 * 0.9, f3 * 0.75, f3 * 0.5))
 	if stunned and _ball != null:
 		for j: int in 3:
 			var a: float = _t * 6.0 + j * 2.094 + s.seed
-			_ball.add(e.x + cos(a) * e.r * 0.75, cy_h + 4.0 * sc + sin(a * 2.0) * 1.5 + rise, e.y + sin(a) * e.r * 0.45,
+			_ball.add(x + cos(a) * e.r * 0.75, cy_h + 4.0 * sc + sin(a * 2.0) * 1.5 + rise, y + sin(a) * e.r * 0.45,
 					1.6 * sc, 1.6 * sc, 1.6 * sc, a * 1.3, Color(1.0, 0.945, 0.627))
 	return true
 

@@ -359,3 +359,59 @@ func test_the_crowd_shows_what_happens_to_the_foes() -> void:
 	ok(m.world.crowd.fallen >= 1, "the fallen guard is drawn toppling")
 	eq(_fingerprint(f), before, "and the fight is unchanged by it")
 	m.free()
+
+
+func _entrance_frame(w: WorldView, f: Fight, e: Foe, t: float, hit: float = INF) -> ViewBatch:
+	var h: FightHero = f.heroes[0]
+	w.soft.begin()
+	w.crowd.begin(f, t, 0.04, h.x, h.y, h.x, h.y, 1280.0, 720.0, w.soft, w.ball, WorldView.PITCH)
+	w.crowd.add(e, hit, false, false)
+	w.crowd.finish()
+	return w.crowd.kind_of(e).batches[FoeCrowd.HI]
+
+
+func test_foes_rise_in_place_before_their_first_stride() -> void:
+	var w: WorldView = WorldView.new()
+	var f: Fight = Fight.new(1)
+	var h: FightHero = f.heroes[0]
+	var start: float = h.x + 320.0
+	var e: Foe = f.spawn("guard", false, NAN, false, start, h.y)
+	var b: ViewBatch = _entrance_frame(w, f, e, 0.0)
+	eq(b.n, 1, "the guard enters")
+	eq(w.soft.n, 0, "no shadow before the rise")
+	var foot: float = b._buf[7]
+	var stride: float = b._buf[16]
+	e.x -= 5.0
+	var before: String = _fingerprint(f)
+	_entrance_frame(w, f, e, 0.08)
+	eq(_fingerprint(f), before, "the entrance leaves the simulation alone")
+	eq(b._buf[3], start, "the model stays at its entrance while emerging")
+	ok(b._buf[7] > foot and b._buf[7] < -1.0, "the feet are rising")
+	eq(b._buf[16], stride, "no stride while rising")
+	eq(b._buf[17], 0.0, "rest pose while rising")
+	eq(w.soft._buf[3], start, "the shadow stays under the model")
+	var opacity: float = w.soft._buf[15]
+	e.x -= 5.0
+	_entrance_frame(w, f, e, 0.16)
+	ok(opacity > 0.0 and opacity < w.soft._buf[15], "the shadow fades in")
+	ok(absf(b._buf[7]) < 1.0, "the feet are planted by 160 ms")
+	e.x -= 5.0
+	_entrance_frame(w, f, e, 0.24)
+	ok(b._buf[3] < start and b._buf[3] > e.x and b._buf[17] > 0.0, "the first stride closes the gap")
+	_entrance_frame(w, f, e, 0.32)
+	eq(b._buf[3], e.x, "the model has caught up")
+	w.crowd.reset()
+	e.x = h.x + e.r
+	_entrance_frame(w, f, e, 0.0)
+	ok(absf(b._buf[7]) < 1.0, "a foe in touch range is immediately visible")
+	e.x = start
+	_entrance_frame(w, f, e, 0.04)
+	ok(absf(b._buf[7]) < 1.0, "it stays visible when the danger passes")
+	w.crowd.reset()
+	_entrance_frame(w, f, e, 0.0, 0.0)
+	ok(absf(b._buf[7]) < 1.0, "a struck foe is immediately visible")
+	var bow: Foe = f.spawn("archer", false, NAN, false, start, h.y)
+	bow.cd = 0.15
+	var archer: ViewBatch = _entrance_frame(w, f, bow, 0.0)
+	ok(absf(archer._buf[7]) < 1.0 and archer._buf[18] > 0.0, "a drawing archer is visible")
+	w.free()

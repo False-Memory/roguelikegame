@@ -23,6 +23,29 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 				+ "while the save is held like this: the game will not write over a save it has not copied safely.", 14)
 	elif l.main != null and l.main.read_only:
 		l.para(body, "This account was opened from a file named on the command line: it is played and never written.", 14, Lobby.DIM)
+	# Keep file and code controls in place as the cloud status and recovery list change.
+	var columns: HBoxContainer = l.row(body, 14)
+	var status: VBoxContainer = _column(columns, 0.9)
+	var transfer: VBoxContainer = _column(columns, 1.1)
+	_progress(l, status, store)
+	if l.main != null and l.main.cloud != null:
+		l.main.cloud.panel(l, status)
+	_file_panel(l, transfer)
+	_code_panel(l, transfer)
+	if store is WebSaveStore:
+		_copy_rows(l, body, store as WebSaveStore)
+
+
+static func _column(parent: Control, ratio: float) -> VBoxContainer:
+	var col: VBoxContainer = VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_stretch_ratio = ratio
+	col.add_theme_constant_override("separation", 12)
+	parent.add_child(col)
+	return col
+
+
+static func _progress(l: Lobby, body: VBoxContainer, store: SaveStore) -> void:
 	var shown: Dictionary = shown_account(l)
 	var s: Dictionary = SaveImport.summary(shown)
 	var now: VBoxContainer = l.panel(body, "Your progress now" if is_same(shown, l.account) else "Your saved progress")
@@ -34,44 +57,54 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	rows.append(["Last saved", when(at) if at > 0.0 else "not since this update"])
 	_grid(l, now, rows)
 	if store != null:
-		l.para(now, "The save is kept in " + store.where(), 13, Lobby.DIM)
+		l.para(now, "The save is kept in " + store.where(), 15, Lobby.DIM)
 	if l.main != null and l.main.undo_shown():
 		var ur: HBoxContainer = l.row(now, 8)
-		l.label(ur, "You loaded a save on %s." % when(l.main.undo_at()), 14)
+		l.para(ur, "You loaded a save on %s." % when(l.main.undo_at()), 15).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.button(ur, "Undo", func() -> void: undo_dialog(l))
-	if l.main != null and l.main.cloud != null:
-		l.main.cloud.panel(l, body)
+
+
+static func _file_panel(l: Lobby, body: VBoxContainer) -> void:
 	var file: VBoxContainer = l.panel(body, "Save file")
-	l.para(file, "Before you update the game, move it, or switch computers, save your progress to a file, then load that file in the new copy.", 14)
+	l.para(file, "Save a backup before updating or switching computers. Load the file in the new copy to continue.", 16)
 	if WebFiles.available():
 		# In the browser: a download, and the browser's file picker (WebFiles).
 		var wr: HBoxContainer = l.row(file, 8)
-		l.button(wr, "Download a save file", func() -> void: download_file(l))
+		l.role(l.button(wr, "Download a save file", func() -> void: download_file(l)), "primary")
 		l.button(wr, "Load a save file…", func() -> void: WebFiles.pick(l))
 	else:
 		_path_rows(l, file)
-	if store is WebSaveStore:
-		_copy_rows(l, body, store as WebSaveStore)
+
+
+static func _code_panel(l: Lobby, body: VBoxContainer) -> void:
 	var code: VBoxContainer = l.panel(body, "Save code")
-	l.para(code, "The same progress as a piece of text, handy to send to yourself.", 14)
 	var cr: HBoxContainer = l.row(code, 8)
-	l.button(cr, "Show save code", func() -> void: show_code(l))
-	if l.code_out != "":
-		l.button(cr, "Copy save code", func() -> void: copy_code(l))
-		var out: TextEdit = TextEdit.new()
+	var out: TextEdit = _code_field(code, l.code_out, false)
+	out.placeholder_text = "Show your code to copy your progress as text."
+	var copy: Button = l.button(cr, "Copy save code", func() -> void: copy_code(l), true, l.code_out == "")
+	var show: Button = l.button(cr, "Show save code", func() -> void:
+		show_code(l)
 		out.text = l.code_out
-		out.editable = false
-		out.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-		out.custom_minimum_size = Vector2(0.0, 90.0)
-		code.add_child(out)
-	l.label(code, "Paste a save code", 15, Lobby.GOLD)
-	var inp: TextEdit = TextEdit.new()
-	inp.text = l.code_in
-	inp.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	inp.custom_minimum_size = Vector2(0.0, 90.0)
+		copy.disabled = l.code_out == "")
+	cr.move_child(show, 0)
+	l.label(code, "Paste a save code", 17, Lobby.GOLD)
+	var inp: TextEdit = _code_field(code, l.code_in, true)
+	inp.placeholder_text = "Paste here to compare with your current progress."
 	inp.text_changed.connect(func() -> void: l.code_in = inp.text)
-	code.add_child(inp)
-	l.button(code, "Load this code", func() -> void: import_code(l))
+	var actions: HBoxContainer = l.row(code)
+	l.button(actions, "Load this code", func() -> void: import_code(l))
+
+
+## Both fields keep their size. Showing a code never rebuilds the page, moves the
+## paste field or resets a player's selection while transferring progress.
+static func _code_field(parent: Control, text: String, editable: bool) -> TextEdit:
+	var field: TextEdit = TextEdit.new()
+	field.text = text
+	field.editable = editable
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	field.custom_minimum_size.y = 68.0
+	parent.add_child(field)
+	return field
 
 
 ## The copies this browser keeps beside the save (WebSaveStore: the newest few of each kind), each with a Load
@@ -89,7 +122,7 @@ static func _copy_rows(l: Lobby, body: VBoxContainer, store: WebSaveStore) -> vo
 	for r: Array in rows:
 		var key: String = str(r[1])
 		var row: HBoxContainer = l.row(box, 8)
-		l.label(row, str(r[0]), 14)
+		l.para(row, str(r[0]), 16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.button(row, "Load this copy", func() -> void: load_copy(l, key))
 
 
@@ -141,7 +174,7 @@ static func _field(parent: Control, text: String, hint: String) -> LineEdit:
 	e.text = text
 	e.placeholder_text = hint
 	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	e.custom_minimum_size = Vector2(420.0, 0.0)
+	e.custom_minimum_size = Vector2(220.0, 0.0)
 	parent.add_child(e)
 	return e
 
@@ -149,11 +182,12 @@ static func _field(parent: Control, text: String, hint: String) -> LineEdit:
 static func _grid(l: Lobby, parent: Control, rows: Array) -> void:
 	var g: GridContainer = GridContainer.new()
 	g.columns = 2
-	g.add_theme_constant_override("h_separation", 16)
+	g.add_theme_constant_override("h_separation", 20)
+	g.add_theme_constant_override("v_separation", 8)
 	parent.add_child(g)
 	for r: Variant in rows:
-		l.label(g, str((r as Array)[0]), 14, Lobby.DIM)
-		l.label(g, str((r as Array)[1]), 15)
+		l.label(g, str((r as Array)[0]), 16, Lobby.DIM)
+		l.para(g, str((r as Array)[1]), 16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 ## saves.js savShownAcc: a save held because it is from a newer version is what the page describes and exports
@@ -265,7 +299,6 @@ static func download_file(l: Lobby) -> void:
 static func show_code(l: Lobby) -> void:
 	var text: String = file_text(l)
 	l.code_out = SaveImport.code(text) if text != "" else ""
-	l.refresh()
 
 
 static func copy_code(l: Lobby) -> void:

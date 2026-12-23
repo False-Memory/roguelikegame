@@ -27,10 +27,11 @@ func _init() -> void:
 	sheet.add_child(body)
 	var header: HBoxContainer = HBoxContainer.new()
 	body.add_child(header)
-	var title: Label = _text(header, "Current build", 29, "gold2")
+	var title: Label = _text(header, "Current build", 31, "gold2")
 	title.theme_type_variation = "HeadingLabel"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_text(header, "Paused   ·   ", 17, "mute")
+	var paused: Label = _text(header, "Paused", 17, "mute")
+	paused.custom_minimum_size.x = 88.0
 	resume_button = Button.new()
 	resume_button.theme_type_variation = "PrimaryButton"
 	resume_button.focus_mode = Control.FOCUS_NONE
@@ -56,12 +57,12 @@ func present(f: Fight, slots: Array[Dictionary], selected: String) -> void:
 		for e: Dictionary in slots:
 			var id: String = str(e["id"])
 			if id != "" and (id == selected) == first:
-				_entry(f, e, id)
+				_entry(f, e, id, first)
 	scroll.scroll_vertical = 0
 	show()
 
 
-func _entry(f: Fight, e: Dictionary, id: String) -> void:
+func _entry(f: Fight, e: Dictionary, id: String, selected: bool) -> void:
 	var art: Dictionary = f.data.arts.get(id, {})
 	var union: bool = e["kind"] == "union"
 	if union:
@@ -74,33 +75,44 @@ func _entry(f: Fight, e: Dictionary, id: String) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	frame.add_child(row)
-	var icon: GlyphIcon = GlyphIcon.make(art, 48.0, str(e["look"]))
+	var icon: GlyphIcon = GlyphIcon.make(art, 60.0 if selected else 46.0, str(e["look"]))
 	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(icon)
 	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
 	var heading: HBoxContainer = HBoxContainer.new()
 	col.add_child(heading)
-	var title: Label = _text(heading, str(art.get("name", id)), 21, "jade")
+	var title: Label = _text(heading, str(art.get("name", id)), 25 if selected else 21, "jade" if selected else "text")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var level: int = e["level"]
 	var kind: String = str(e["kind"]).capitalize()
 	_text(heading, kind if union else "%s   ·   Level %d / %d" % [kind, level, e["max"]], 16, "gold2")
+	var rule: TextureRect = TextureRect.new()
+	rule.texture = GameTheme.rule_texture()
+	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rule.stretch_mode = TextureRect.STRETCH_SCALE
+	rule.custom_minimum_size.y = GameTheme.rule_height()
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(rule)
 	var levels: Array = art.get("levels", [])
 	if levels.is_empty():
 		_text(col, str(art.get("desc", "")), 17, "text").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for i: int in mini(level, levels.size()):
 		var line: HBoxContainer = HBoxContainer.new()
 		col.add_child(line)
-		_text(line, "Lv %d" % (i + 1), 16, "mute").custom_minimum_size.x = 52.0
+		var latest: bool = i + 1 == level
+		var badge: Label = _text(line, "Lv %d" % (i + 1), 17, "jade" if latest else "mute")
+		badge.custom_minimum_size.x = 62.0
+		badge.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		var effect: Label = _text(line, str(levels[i]), 17, "text")
 		effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if e["look"] == "awake":
 		var aw: Dictionary = art.get("awaken", {})
-		_text(col, "Awakened · %s" % aw.get("name", ""), 17, "gold2")
+		_text(col, "Awakened · %s" % aw.get("name", ""), 19, "gold2").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_text(col, str(aw.get("desc", "")), 17, "text").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
