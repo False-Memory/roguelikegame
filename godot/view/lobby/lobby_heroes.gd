@@ -154,6 +154,7 @@ static func _top(l: Lobby, body: VBoxContainer, i: int) -> void:
 					func() -> void: ascend(l, i), true, not ready), "primary")
 		"max":
 			l.button(r, str(act["label"]), func() -> void: pass, true, true)
+			l.label(col, str(act["note"]), 13)
 		_:
 			l.button(r, "锁 " + str(act["label"]), func() -> void: pass, true, true)
 	if open:

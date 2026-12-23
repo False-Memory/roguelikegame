@@ -212,6 +212,11 @@ Object.assign(ODD, {
   'hero-v6-kept': { v: 6, chartRefund: 0, jade: 5, pills: 2, heroes: [{ level: 20, stars: 3, shards: 4, start: 'spirit' },
     { level: 7, stars: 1, start: 'needle' }, { level: 3, stars: 2, start: 7 }] },
   'hero-v5-none': { v: 5, chartRefund: 0, jade: 1, heroes: [{ level: 1, stars: 1, shards: 9 }] },
+  // The shards' conversion (save step 6->7, PORT_STEPS[6], SaveClean.convert_shards) on a save the beta build made at
+  // version 6 (its heroes already reset), with odd records, and on one whose heroes hold no shard (no notice).
+  'shard-v6': { v: 6, chartRefund: 0, pills: 3, heroes: [{ level: 4, stars: 1, shards: 187 }, { shards: 9 }, { shards: '40' },
+    { shards: -5 }, { shards: 1e300 }, 'x', null] },
+  'shard-v6-none': { v: 6, chartRefund: 0, pills: 3, heroes: [{ level: 4, stars: 1, shards: 0 }, { level: 1 }] },
 })
 
 function fixtureNames() {
@@ -310,13 +315,18 @@ exports.expect = () => {
   const wantJade = Math.floor(lj(50) * 0.3) + 1710 + Math.floor(lj(27) * 0.3) + 60 + Math.floor(lj(10) * 0.3)
   const wantPills = Math.floor(lp(50) * 0.3) + 120 + Math.floor(lp(27) * 0.3) + 24 + Math.floor(lp(10) * 0.3)
   if (hr.heroRefund.jade !== wantJade || hr.heroRefund.pills !== wantPills || hr.heroRefund.shards !== 30 + 6
-      || hr.jade !== 100 + wantJade || hr.pills !== 4 + wantPills || hr.heroes[0].level !== 1 || hr.heroes[0].stars !== 1
-      || hr.heroes[0].shards !== 37 || hr.heroes[0].recruited !== true || hr.heroNotice !== 1)
+      || hr.jade !== 100 + wantJade || hr.pills !== 4 + wantPills + 17 || hr.heroes[0].level !== 1 || hr.heroes[0].stars !== 1
+      || hr.heroes[0].shards !== 3 || hr.heroes[0].recruited !== true || hr.heroNotice !== 1)
     throw new Error('account: the heroes\' reset paid ' + JSON.stringify(hr.heroRefund) + ' jade ' + hr.jade + ' pills ' + hr.pills)
+  // Then step 6->7 converts the shards the heroes hold (the owner, 23 December 2026): a tenth kept, two fifths as
+  // pills. Hero 0 holds 7 + 30 from its stars, hero 1 the 6 from its stars, hero 2 its 3 (hero 3's text counts as
+  // nothing): 46 shards, of which 3 + 0 + 0 are kept and 14 + 2 + 1 become pills.
+  if (JSON.stringify(hr.shardRefund) !== JSON.stringify({ from: 46, shards: 3, pills: 17 }) || hr.shardNotice !== 1)
+    throw new Error('account: the shards\' conversion gave ' + JSON.stringify(hr.shardRefund))
   // A reload of the reset account pays nothing again.
   game.ctx.__text = JSON.stringify(hr)
   const again = JSON.parse(game.run('JSON.stringify(metaRestore(JSON.parse(__text)))'))
-  if (again.jade !== hr.jade || again.pills !== hr.pills || again.heroes[0].shards !== 37)
+  if (again.jade !== hr.jade || again.pills !== hr.pills || again.heroes[0].shards !== 3)
     throw new Error('account: a reload of the reset account paid again')
   const want = {}
   game.ctx.__text = fs.readFileSync(path.join(FIX, 'empty.json'), 'utf8')

@@ -75,7 +75,8 @@ static func hero_action(acc: Dictionary, i: int) -> Dictionary:
 			"note": "%s / %s shards · shards come from runs, bounties and rank gifts" % [num(shards), num(_c().recruit_cost)]}
 	var st: float = AccountNum.f(h.get("stars", 1.0))
 	if st >= AccountNum.f(_c().clean.get("stars_max", 5.0)):
-		return {"kind": "max", "ready": false, "label": "★★★★★ Fully ascended", "note": ""}
+		return {"kind": "max", "ready": false, "label": "★★★★★ Fully ascended",
+			"note": "Shards for this hero become %s Bone-Tempering Pills each" % num(AccountContent.num(_c().levels, "max_star_pills"))}
 	var cost: Dictionary = AccountProgress.star_cost(st)
 	return {"kind": "ascend", "ready": AccountActions.can_ascend(acc, i), "cost": cost,
 		"label": "Ascend to " + "★".repeat(int(st) + 1),

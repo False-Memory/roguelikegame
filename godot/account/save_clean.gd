@@ -135,6 +135,10 @@ func _step(n: int, o: Dictionary) -> void:
 			# 5->6 (the port's own step; account_ref.cjs PORT_STEPS[5]): hero levels are bought with Jade and pills,
 			# and every hero's level and stars are reset once, with the refund (reset_heroes).
 			reset_heroes(o)
+		6:
+			# 6->7 (the port's own step; account_ref.cjs PORT_STEPS[6]): the shards every hero holds are converted
+			# once (convert_shards).
+			convert_shards(o)
 		_:
 			push_error("SaveClean: no upgrade step %d" % n)
 
@@ -380,6 +384,44 @@ static func reset_heroes(o: Dictionary) -> void:
 	o["pills"] = AccountNum.meta_int(o.get("pills", null)) + pills
 	o["heroRefund"] = {"jade": jade, "pills": pills, "shards": shards}
 	o["heroNotice"] = 1.0
+
+
+## Save step 6->7 (the owner, 23 December 2026: "10% of existing shards to new hero shards and 40% to the new pill
+## currency and the rest just goes away"): every hero's shards, including those step 5->6 paid back for its stars,
+## become a tenth (rounded down) as its shards and two fifths (rounded down) as the account's pills; the rest is gone.
+## The numbers are frozen here. shardRefund {from, shards, pills} and shardNotice 1 tell the lobby once, when any hero
+## held a shard. account_ref.cjs PORT_STEPS[6] is its twin.
+static func convert_shards(o: Dictionary) -> void:
+	if not o.get("heroes", null) is Array:
+		return
+	var from: float = 0.0
+	var kept: float = 0.0
+	var pills: float = 0.0
+	var out: Array = []
+	for raw: Variant in o["heroes"] as Array:
+		if not raw is Dictionary:
+			out.append(raw)
+			continue
+		var h: Dictionary = (raw as Dictionary).duplicate()
+		var s: float = AccountNum.meta_int(h.get("shards", null))
+		var keep: float = floorf(s * 0.1)
+		from += s
+		pills += floorf(s * 0.4)
+		# A hero at five stars has no use for shards: its tenth is paid as two pills a shard (frozen here; later
+		# shards follow account.json levels.max_star_pills, AccountActions.spill_max_shards).
+		if AccountNum.meta_int(h.get("stars", null)) >= 5.0:
+			pills += keep * 2.0
+			keep = 0.0
+		else:
+			kept += keep
+		h["shards"] = keep
+		out.append(h)
+	o["heroes"] = out
+	if from <= 0.0:
+		return
+	o["pills"] = AccountNum.meta_int(o.get("pills", null)) + pills
+	o["shardRefund"] = {"from": from, "shards": kept, "pills": pills}
+	o["shardNotice"] = 1.0
 
 
 ## Whether old_chart refunds points in old (a parsed save, before its upgrade), or the step 4->5 resets its chart or

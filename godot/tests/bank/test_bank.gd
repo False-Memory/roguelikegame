@@ -69,6 +69,8 @@ func _step(acc: Dictionary, ctx: AccountCtx, s: Array) -> AccountActions.Result:
 			return AccountActions.port_notice_ack(acc, ctx)
 		"hero_ack":
 			return AccountActions.hero_notice_ack(acc, ctx)
+		"shard_ack":
+			return AccountActions.shard_notice_ack(acc, ctx)
 		"arsenal_seen":
 			return AccountActions.arsenal_seen(acc, ctx, _num(arg))
 		"rank_settle":

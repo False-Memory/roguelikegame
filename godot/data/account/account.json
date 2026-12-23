@@ -1,6 +1,6 @@
 {
  "about": "Written by tests/godot/ref/account_data.cjs from the JavaScript game. Do not edit by hand: run it again.",
- "meta_v": 6,
+ "meta_v": 7,
  "heroes": [
   {
    "name": "Lin Yue",
@@ -3622,7 +3622,8 @@
    "jade_base": 100,
    "pills_base": 7,
    "pills_div": 3,
-   "shard_div": 5
+   "shard_div": 5,
+   "max_star_pills": 2
   },
   "start": {
    "rank_cap": 3,

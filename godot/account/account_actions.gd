@@ -175,6 +175,31 @@ static func shard_give(h: Dictionary, n: float) -> float:
 	return g
 
 
+## The owner, 23 December 2026: a hero at the most stars has no use for shards, so every shard such a hero holds
+## becomes account.json levels.max_star_pills Bone-Tempering Pills. Called wherever shards are given or a hero
+## reaches the top star. Returns the pills paid (account_ref.cjs __spill).
+static func spill_max_shards(acc: Dictionary) -> float:
+	if not acc.get("heroes", null) is Array:
+		return 0.0
+	var paid: float = 0.0
+	for hv: Variant in acc["heroes"] as Array:
+		if hv is Dictionary:
+			paid += spill_hero(hv as Dictionary)
+	if paid > 0.0:
+		acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + paid
+	return paid
+
+
+## The pills hero record h's shards are worth when it is at the most stars (its shards then set to 0), else 0.
+## The account's pills are the caller's to pay.
+static func spill_hero(h: Dictionary) -> float:
+	var s: float = AccountNum.f(h.get("shards", null))
+	if s <= 0.0 or AccountNum.f(h.get("stars", null)) < AccountNum.f(_c().clean.get("stars_max", 5.0)):
+		return 0.0
+	h["shards"] = 0.0
+	return s * AccountContent.num(_c().levels, "max_star_pills")
+
+
 ## The one-time welcome to a player whose account came from the browser game (portNotice, SaveClean.old_chart) is
 ## marked told.
 static func port_notice_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
@@ -194,6 +219,17 @@ static func hero_notice_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
 	var paid: Dictionary = AccountNum.meta_obj(acc.get("heroRefund", null))
 	return _done(acc, {"jade": AccountNum.meta_int(paid.get("jade", null)), "pills": AccountNum.meta_int(paid.get("pills", null)),
 		"shards": AccountNum.meta_int(paid.get("shards", null))})
+
+
+## The one-time notice of the shards' conversion (save step 6->7) is marked told. value: shardRefund {from, shards, pills}.
+static func shard_notice_ack(acc_in: Dictionary, _ctx: AccountCtx) -> Result:
+	if not AccountNum.truthy(acc_in.get("shardNotice", null)):
+		return _no(acc_in, "nothing")
+	var acc: Dictionary = acc_in.duplicate(true)
+	acc["shardNotice"] = 0.0
+	var paid: Dictionary = AccountNum.meta_obj(acc.get("shardRefund", null))
+	return _done(acc, {"from": AccountNum.meta_int(paid.get("from", null)), "shards": AccountNum.meta_int(paid.get("shards", null)),
+		"pills": AccountNum.meta_int(paid.get("pills", null))})
 
 
 ## meta.js canAscend(i).
@@ -227,6 +263,7 @@ static func ascend(acc_in: Dictionary, ctx: AccountCtx, i: int) -> Result:
 	acc["jade"] = AccountNum.f(acc["jade"]) - AccountNum.f(cost["jade"])
 	h["stars"] = AccountNum.f(h["stars"]) + 1.0
 	gain_hero_xp(acc, i, 0.0)
+	spill_max_shards(acc)
 	var got: PackedStringArray = AccountArsenal.unlocks_between(acc, i, before, h, ctx.stored)
 	if not got.is_empty():
 		AccountArsenal.add_fresh(acc, got)
@@ -449,6 +486,7 @@ static func claim_bounty(acc_in: Dictionary, ctx: AccountCtx, k: int) -> Result:
 	# The shards cut to a fifth, and the pills paid where the shards were (account_ref.cjs portLevels).
 	h["shards"] = AccountNum.f(h["shards"]) + shard_give(h, AccountContent.num(pay, "shards"))
 	acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + AccountContent.num(pay, "shards")
+	spill_max_shards(acc)
 	return _done(acc, hero)
 
 
@@ -471,6 +509,7 @@ static func claim_bonus(acc_in: Dictionary, ctx: AccountCtx) -> Result:
 	var h: Dictionary = _hero(acc, hero)
 	h["shards"] = AccountNum.f(h["shards"]) + shard_give(h, _a("bonus_shards"))
 	acc["pills"] = AccountNum.f(acc.get("pills", 0.0)) + _a("bonus_shards")
+	spill_max_shards(acc)
 	return _done(acc, {"item": it.duplicate(true), "hero": hero, "stored": kept})
 
 

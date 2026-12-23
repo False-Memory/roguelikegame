@@ -170,6 +170,7 @@ function __act(a){
   // The welcome to a player of the browser game (SaveClean.old_chart; AccountActions.port_notice_ack).
   case 'port_ack':if(!account.portNotice)return false;account.portNotice=0;save();return true
   case 'hero_ack':if(!account.heroNotice)return false;account.heroNotice=0;save();return true
+  case 'shard_ack':if(!account.shardNotice)return false;account.shardNotice=0;save();return true
   case 'arsenal_seen':__arsSeen(a[1]);return true
   case 'rank_settle':{const n=rankSettle(a[1]);if(n.length)save();return true}
   case 'mark_seen':markSeen(a[1]);return true
@@ -260,7 +261,7 @@ const KINDS = ['ascend', 'ascend', 'recruit', 'enhance', 'enhance', 'enhance', '
   'claim_bounty', 'claim_bonus', 'claim_bonus', 'refund_ack', 'slot_ack', 'arsenal_seen', 'arsenal_seen', 'rank_settle',
   'mark_seen', 'track', 'track', 'track', 'track', 'day', 'bank', 'bank', 'bank', 'bank', 'vow_step', 'vow_step',
   'vow_step', 'vow_step', 'vow_step', 'vow_clear', 'level_buy', 'level_buy', 'level_buy', 'hero_ack',
-  'start_pick', 'port_ack']
+  'start_pick', 'port_ack', 'shard_ack']
 // The prestige cases' steps (the chart's prestige layers): mostly buying, now and then the base chart; the chart
 // reset (refunding the layers) only where a case asks for it (respecAt: the step).
 const PRESTIGE_KINDS = ['prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy', 'prestige_buy',
@@ -340,6 +341,9 @@ function caseList() {
   PLAIN.forEach((n, k) => out.push({ name: n, fixture: n, kind: 'plain', seed: 1000 + k }))
   RICH.forEach((n, k) => out.push({ name: n + '+rich', fixture: n, kind: 'rich', seed: 2000 + k }))
   RICH.forEach((n, k) => out.push({ name: n + '+famous', fixture: n, kind: 'famous', seed: 3000 + k }))
+  // Heroes at five stars holding shards, so that every way shards are given pays them as pills instead
+  // (AccountActions.spill_max_shards; account_ref.cjs __spill).
+  RICH.forEach((n, k) => out.push({ name: n + '+top', fixture: n, kind: 'top', seed: 5000 + k }))
   PRESTIGE.forEach((p, k) => out.push({ name: p.fixture + '+prestige' + k, fixture: p.fixture, kind: 'prestige', seed: 4000 + k, p }))
   return out
 }
@@ -459,6 +463,7 @@ exports.prepare = dir => {
       const a = JSON.parse(game.run('JSON.stringify(metaRestore(JSON.parse(__text)))'))
       a.jade += 2e6; a.stones += 2e5
       for (const h of a.heroes) h.shards += 600
+      if (c.kind === 'top') a.heroes.forEach((h, i) => { if (i % 2 === 0) h.stars = 5 })
       if (c.kind === 'famous') {
         a.fame += 1.25e6; a.refund = 750
         // Masters that fell once, so the Vows wake in those trials.

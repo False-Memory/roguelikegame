@@ -879,14 +879,42 @@ func gear_notice() -> void:
 ## hero_notice_ack. The words are data/view/notices.json "hero_change".
 func hero_notice() -> void:
 	if not AccountNum.truthy(account.get("heroNotice", null)):
+		shard_notice()
 		return
 	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.hero_notice_ack(a, c))
 	if not r.ok:
+		shard_notice()
 		return
 	var parts: Array = hero_notice_text(r.value as Dictionary)
 	var w: Dictionary = notices()["hero_change"]
+	var to_heroes: Callable = func() -> void:
+		open_page("heroes")
+		shard_notice()
 	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]),
-			[[str(w["open"]), func() -> void: open_page("heroes"), "primary"], [str(w["close"]), null, "ghost"]])
+			[[str(w["open"]), to_heroes, "primary"], [str(w["close"]), func() -> void: shard_notice(), "ghost"]])
+
+
+## Once, when the shards the heroes held were converted (shardNotice, written by save step 6->7): how many there
+## were, how many the heroes kept and the pills they became. Marked told through shard_notice_ack. The words are
+## data/view/notices.json "shard_change".
+func shard_notice() -> void:
+	if not AccountNum.truthy(account.get("shardNotice", null)):
+		return
+	var r: AccountActions.Result = act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.shard_notice_ack(a, c))
+	if not r.ok:
+		return
+	var parts: Array = shard_notice_text(r.value as Dictionary)
+	var w: Dictionary = notices()["shard_change"]
+	open_dialog(str(w["eyebrow"]), str(parts[0]), str(parts[1]), [[str(w["close"]), null, "ghost"]])
+
+
+## The shard notice's title and text for paid (shardRefund: {from, shards, pills}).
+static func shard_notice_text(paid: Dictionary) -> Array:
+	var w: Dictionary = notices()["shard_change"]
+	var out: PackedStringArray = PackedStringArray([str(w["intro"]),
+		str(w["converted"]) % [LobbyText.num(AccountNum.or0(paid.get("from", null))), LobbyText.num(AccountNum.or0(paid.get("shards", null))),
+			LobbyText.num(AccountNum.or0(paid.get("pills", null)))], str(w["why"])])
+	return [str(w["title"]), "\n\n".join(out)]
 
 
 ## The hero notice's title and text for paid (heroRefund: {jade, pills, shards}).
@@ -941,7 +969,7 @@ static func notices() -> Dictionary:
 static func notice_texts(file: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	var fallback: Dictionary = {"chart_change": NOTICE_FALLBACK, "gear_change": GEAR_FALLBACK, "hero_change": HERO_FALLBACK,
-		"port_change": PORT_FALLBACK}
+		"port_change": PORT_FALLBACK, "shard_change": SHARD_FALLBACK}
 	for id: String in fallback:
 		var texts: Dictionary = (fallback[id] as Dictionary).duplicate()
 		var got: Variant = file.get(id, null)
@@ -977,6 +1005,9 @@ const HERO_FALLBACK: Dictionary = {"eyebrow": "The heroes", "title": "Heroes gro
 	"intro": "Hero levels are now bought with Jade and Bone-Tempering Pills.", "reset": "Every hero is back at level 1 and one star.",
 	"refund": "Paid back: %s Jade, %s pills and %s star shards.", "none": "Nothing needed paying back.",
 	"start": "Each hero now picks a starting weapon before a stage.", "open": "Open the heroes", "close": "Close"}
+const SHARD_FALLBACK: Dictionary = {"eyebrow": "The heroes", "title": "Star shards were converted",
+	"intro": "Star shards are rarer now.", "converted": "Your heroes held %s shards: they keep %s, and %s became pills.",
+	"why": "The rest is gone.", "close": "Close"}
 
 
 ## The notice's title and text for account acc as it was before the notice (refund, chartRefund, rankNotice,

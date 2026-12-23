@@ -35,6 +35,14 @@
   "open": "Open the heroes",
   "close": "Close"
  },
+ "shard_change": {
+  "eyebrow": "The heroes",
+  "title": "Star shards were converted",
+  "intro": "Star shards are rarer now, and Bone-Tempering Pills (淬骨丹) raise a hero's level.",
+  "converted": "Your heroes held ◇ %s star shards. Each hero keeps a tenth and gets two fifths as Bone-Tempering Pills: ◇ %s shards are kept and ◇ %s pills were paid.",
+  "why": "The rest is gone, so that the shards saved under the old rules do not lift heroes to five stars at once. A hero at five stars has no use for shards: from now on its shards become two pills each.",
+  "close": "Close"
+ },
  "gear_change": {
   "eyebrow": "The Armory",
   "title": "Gear has new rules",
