@@ -31,6 +31,29 @@ func test_card_progress_and_hints_reset_on_reroll() -> void:
 	h.free()
 
 
+func test_spirits_never_borrow_an_arts_painting() -> void:
+	var f: Fight = Fight.new(9, 0, 0)
+	var h: FightHud = FightHud.new()
+	var hero: FightHero = f.heroes[0]
+	var spirits: Array = f.data.events["boons"]
+	ok(not spirits.is_empty(), "there are spirits to check")
+	for v: Variant in spirits:
+		var s: Dictionary = v
+		var id: String = str(s["id"])
+		# The painting before it, on the reused card, has to go too.
+		hero.hand.assign([{"id": "crane", "kind": "weapon", "level": 1}, {"id": "tortoise", "kind": "passive", "level": 1}])
+		h.show_cards(f, {}, false)
+		ok(h.card_icons[0].picture == ItemIcons.catalog("crane") and h.card_icons[0].picture != null, "the volley keeps its painting")
+		ok(h.card_icons[1].picture == ItemIcons.catalog("tortoise") and h.card_icons[1].picture != null, "the breath keeps its painting")
+		hero.hand.assign([{"id": "bless-" + id, "kind": "blessing", "boon": id},
+				{"id": "asc-peak", "kind": "gift", "gift": "peak", "boon": id}])
+		h.show_cards(f, {}, false)
+		ok(h.card_icons[0].picture == null, "%s blessing shows no art's painting" % id)
+		eq(h.card_icons[0].glyph, str(s["glyph"]), "%s blessing shows its own glyph" % id)
+		ok(h.card_icons[1].picture == null, "a peak gift of %s shows no art's painting" % id)
+	h.free()
+
+
 func test_compact_four_card_hand_fits() -> void:
 	var h: FightHud = FightHud.new()
 	var f: Fight = Fight.new(9, 0, 0)

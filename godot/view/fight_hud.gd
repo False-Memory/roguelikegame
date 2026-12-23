@@ -942,7 +942,10 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void
 		var col: Color = t["color"]
 		card_icons[i].glyph = str(t["glyph"])
 		var choice: Dictionary = h.hand[i]
-		card_icons[i].picture = ItemIcons.catalog(str(choice.get("boon", choice.get("id", ""))))
+		# Spirits have no paintings, and two share an id with an art (crane, tortoise): only the arts, unions and
+		# level-up boons look one up; the other cards show their glyph.
+		var painted: bool = not ["blessing", "gift", "ascent"].has(str(choice.get("kind", "")))
+		card_icons[i].picture = ItemIcons.catalog(str(choice.get("id", ""))) if painted else null
 		card_icons[i].color = col
 		card_icons[i].look = str(t["look"])
 		var frame: ChoiceFrame = card_frames[i]

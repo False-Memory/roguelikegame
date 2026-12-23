@@ -146,7 +146,7 @@ async function waitDialog(p, re, ms = 20000) {
   while (Date.now() < end) {
     t = await dialog(p)
     if (re.test(t)) return t
-    if (/Meridian|Rank|rank|Chart|Gear|Armory|Heroes grow|rebuilt/.test(t)) { console.log('INFO cloud-check notice closed: ' + t); await closeNotice(p) }
+    if (/Meridian|Rank|rank|Chart|Gear|Armory|Heroes grow|Star shards|rebuilt/.test(t)) { console.log('INFO cloud-check notice closed: ' + t); await closeNotice(p) }
     await sleep(300)
   }
   return t
@@ -155,7 +155,7 @@ async function waitDialog(p, re, ms = 20000) {
 async function clearNotices(p) {
   for (let i = 0; i < 6; i++) {
     const t = await dialog(p)
-    if (!/Meridian|Rank|rank|Chart|Gear|Armory|Heroes grow|rebuilt/.test(t)) return
+    if (!/Meridian|Rank|rank|Chart|Gear|Armory|Heroes grow|Star shards|rebuilt/.test(t)) return
     await closeNotice(p); await sleep(300)
   }
 }
@@ -260,7 +260,7 @@ async function main() {
         console.log('INFO cloud-check crossOriginIsolated=' + iso)
         check(!p.requests.some(r => /\/api\/save|clerk\.fake\.test/.test(r)), 'guest: a cloud request was made: ' + p.requests.filter(r => /api|clerk/.test(r)).join(', '))
         await probe(p, 'save_page'); await sleep(300)
-        check((await dialog(p)) === '' || /Meridian|Chart|Rank|Gear|Armory|Heroes grow|rebuilt/.test(await dialog(p)), 'guest: a dialog other than the lobby notice came up')
+        check((await dialog(p)) === '' || /Meridian|Chart|Rank|Gear|Armory|Heroes grow|Star shards|rebuilt/.test(await dialog(p)), 'guest: a dialog other than the lobby notice came up')
       }
       const gst = await storage(p)
       s.guestText = gst[KEY] || ''

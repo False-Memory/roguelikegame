@@ -881,6 +881,7 @@ func touch_event(event: InputEvent) -> bool:
 		return _screen_touch(st)
 	var sd: InputEventScreenDrag = event as InputEventScreenDrag
 	if sd != null:
+		touch.tap_drag(sd.index, sd.position)
 		if touch.stick_drag(sd.index, sd.position):
 			return true
 		return sd.index == _first_finger and touch.scroll_drag(sd.relative)
@@ -890,10 +891,13 @@ func touch_event(event: InputEvent) -> bool:
 func _screen_touch(st: InputEventScreenTouch) -> bool:
 	if not st.pressed:
 		_fingers.erase(st.index)
+		var tapped: String = touch.tap_release(st.index, st.position)
 		touch.stick_release(st.index)
 		if st.index == _first_finger:
 			_first_finger = -1
 			touch.scroll_release()
+		if tapped != "" and not st.canceled and not portrait_shown():
+			pause(tapped)
 		return false
 	_fingers[st.index] = true
 	if _first_finger < 0:
@@ -901,8 +905,6 @@ func _screen_touch(st: InputEventScreenTouch) -> bool:
 	if portrait_shown():
 		return true
 	if state == State.RUNNING:
-		if _inspect_slot(st.position):
-			return true
 		match hud.touch_hit(st.position):
 			"dash":
 				driver.press_dash()
@@ -912,6 +914,11 @@ func _screen_touch(st: InputEventScreenTouch) -> bool:
 				return true
 			"button":
 				return false
+		# The build bar is where a thumb lands to steer: the finger is the stick there too, and only a quick tap
+		# opens the build, when it lets go.
+		var on_art: String = hud.build_bar.equipped_at(st.position)
+		if on_art != "":
+			touch.tap_press(st.index, st.position, on_art)
 		touch.stick_press(st.index, st.position)
 		return true
 	if st.index == _first_finger and not warming():

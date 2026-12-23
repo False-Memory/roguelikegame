@@ -281,6 +281,15 @@ async function main() {
         s = await state(p)
         if (s.readout !== 'false' || STATES[+s.state] === 'PAUSED') fail('build remained open after Resume')
         if (STATES[+s.state] !== 'RUNNING') continue
+        // A thumb that steers from the same art moves the hero and does not pause.
+        const art = await where(p, 'equipped')
+        if (!art) fail('no equipped art to drag from')
+        else {
+          await drag(art.cx, art.cy, art.cx + 60, art.cy - 40, 8)
+          s = await state(p)
+          if (s.readout !== 'false' || STATES[+s.state] === 'PAUSED') { fail('dragging from an equipped art opened the build'); break }
+          if (STATES[+s.state] !== 'RUNNING') continue
+        }
       }
       const d = dirs[k++ % dirs.length]
       const h0 = s.hero.split(',').map(Number)
