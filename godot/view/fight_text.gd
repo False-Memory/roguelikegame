@@ -329,6 +329,11 @@ static func pause_sections(f: Fight, st: Dictionary, purse: Dictionary, jade: fl
 
 # ---------------------------------------------------------------- results
 
+## What shards given to a five-star hero become (AccountActions.spill_max_shards), told beside a rank's shards.
+static func _top_note() -> String:
+	return " (a five-star hero takes %s pills a shard)" % LobbyText.num(AccountContent.num(AccountContent.shared().levels, "max_star_pills"))
+
+
 ## ranks.js rankNoteHtml, from Ranks.settle's notes.
 static func rank_note(n: Dictionary) -> String:
 	if n.has("echo"):
@@ -338,7 +343,7 @@ static func rank_note(n: Dictionary) -> String:
 		return "%s — %s Jade · %s Spirit Stones · %s shards for %s" % [
 				("Echoes %s–%s" % [LobbyText.num(from), LobbyText.num(e)]) if from > 0.0 and from < e else "Echo " + LobbyText.num(e),
 				LobbyText.num(AccountNum.f(n["jade"])), LobbyText.num(AccountNum.f(n["stones"])),
-				LobbyText.num(AccountNum.f(n["shards"])), TestAccount.hero_name(who)]
+				LobbyText.num(AccountNum.f(n["shards"])), TestAccount.hero_name(who)] + _top_note()
 	var gifts: PackedStringArray = PackedStringArray()
 	for g: Variant in n.get("gifts", []):
 		var gd: Dictionary = g
@@ -349,7 +354,7 @@ static func rank_note(n: Dictionary) -> String:
 			"stones":
 				gifts.append(LobbyText.num(amount) + " Spirit Stones")
 			"shards":
-				gifts.append("%s shards for each of %d heroes" % [LobbyText.num(amount), int(AccountNum.or0(gd.get("heroes", null)))])
+				gifts.append("%s shards for each of %d heroes%s" % [LobbyText.num(amount), int(AccountNum.or0(gd.get("heroes", null))), _top_note()])
 			"item":
 				var it: Dictionary = gd.get("item", {})
 				gifts.append("%s %s%s" % ["a Legendary" if amount >= 4.0 else "an Epic", str(it.get("name", "item")),
