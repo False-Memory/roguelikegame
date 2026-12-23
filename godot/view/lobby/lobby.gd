@@ -1354,7 +1354,7 @@ func _fit_top() -> void:
 	var rank_font: Font = rank_button.get_theme_font("font")
 	var rank_w: float = rank_font.get_string_size(rank_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 			rank_button.get_theme_font_size("font_size")).x
-	rank_button.custom_minimum_size.x = minf(240.0, ceilf(rank_w) + GameTheme.box("chip").get_minimum_size().x + 4.0)
+	var full_rank: float = ceilf(rank_w) + GameTheme.box("chip").get_minimum_size().x + 4.0
 	rank_button.clip_text = true
 	rank_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var others: float = 0.0
@@ -1364,7 +1364,7 @@ func _fit_top() -> void:
 		if ctl == null or not ctl.visible:
 			continue
 		n += 1
-		if ctl != brand_label:
+		if ctl != brand_label and ctl != rank_button:
 			others += min_width(ctl)
 	others += float(maxi(0, n - 1) * top_bar.get_theme_constant("separation"))
 	var f: Font = brand_label.get_theme_font("font")
@@ -1372,7 +1372,9 @@ func _fit_top() -> void:
 			brand_label.get_theme_font_size("font_size")).x) + 2.0
 	var available: float = minf(FRAME_MAX_W, root.size.x - 2.0 * FRAME_PAD) if root.size.x > 0.0 else TOP_W
 	var margins: float = GameTheme.box("hall_bar").get_minimum_size().x
-	brand_label.custom_minimum_size.x = clampf(available - margins - others, BRAND_MIN_W, whole)
+	var room: float = available - margins - others
+	rank_button.custom_minimum_size.x = minf(full_rank, maxf(0.0, room - BRAND_MIN_W))
+	brand_label.custom_minimum_size.x = clampf(room - rank_button.custom_minimum_size.x, BRAND_MIN_W, whole)
 
 
 ## The least width c needs for its text now. Measured afresh: a Control's own cached least size is only brought up
