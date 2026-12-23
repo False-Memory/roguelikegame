@@ -42,9 +42,38 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	tap.position = click.position
 	tap.pressed = true
 	m.touch.stick_press(2, Vector2(100.0, 100.0))
-	ok(m.touch_event(tap) and panel.visible and not m.touch.stick_on, "a tap opens the list and cancels the stick")
+	ok(m.touch_event(tap) and not panel.visible, "a finger put down on an art does not pause")
+	tap.pressed = false
+	m.touch_event(tap)
+	ok(panel.visible and not m.touch.stick_on, "letting go at once opens the list and cancels the stick")
 	panel.resume_button.pressed.emit()
 	ok(m.state == GameMain.State.RUNNING and not panel.visible, "the Resume button returns to the fight")
 	click.position = Vector2(1000.0, 100.0)
 	ok(not m.touch_event(click) and m.state == GameMain.State.RUNNING, "outside the equipment a click does nothing")
+	# A thumb that steers from the build bar: it moves the hero and never opens the build, even when it comes back.
+	var at: Vector2 = tap.position
+	tap.pressed = true
+	m.touch_event(tap)
+	ok(m.touch.stick_on, "a finger on an art holds the stick")
+	var drag: InputEventScreenDrag = InputEventScreenDrag.new()
+	drag.position = at + Vector2(40.0, 0.0)
+	ok(m.touch_event(drag), "the drag was consumed")
+	eq(m.touch.move(Vector2.ZERO), Vector2(40.0, 0.0), "the drag steers")
+	drag.position = at
+	m.touch_event(drag)
+	tap.pressed = false
+	m.touch_event(tap)
+	ok(m.state == GameMain.State.RUNNING and not panel.visible and not m.touch.stick_on, "a drag from an art only steers")
+	tap.pressed = true
+	m.touch_event(tap)
+	m.touch.tap_ms -= TouchInput.TAP_MS + 1
+	tap.pressed = false
+	m.touch_event(tap)
+	ok(m.state == GameMain.State.RUNNING and not panel.visible, "a finger that rests on an art does not open the build")
+	tap.pressed = true
+	m.touch_event(tap)
+	tap.pressed = false
+	tap.canceled = true
+	m.touch_event(tap)
+	ok(m.state == GameMain.State.RUNNING, "a touch the system took away is not a tap")
 	m.free()
