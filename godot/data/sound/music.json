@@ -9,7 +9,16 @@
    "reedmist-ferry",
    "frostbell-monastery",
    "jade-gate-frontier"
-  ]
+  ],
+  "masters": [
+   "bamboo-court-boss",
+   "ember-pass-boss",
+   "moon-shrine-boss",
+   "reedmist-ferry-boss",
+   "frostbell-monastery-boss",
+   "jade-gate-frontier-boss"
+  ],
+  "bloodmoon": "blood-moon"
  },
  "sample_rate": 22050,
  "voices": 18,
@@ -333,6 +342,20 @@
    "rh": "calm",
    "orn": 0.3,
    "rest": 0.12
+  },
+  "bloodmoon": {
+   "name": "Crimson Eclipse",
+   "mode": "yu",
+   "tonic": 48,
+   "bpm": 142,
+   "lead": "erhu",
+   "ans": "pipa",
+   "acc": "ost",
+   "perc": "battle",
+   "rh": "fast",
+   "orn": 0.3,
+   "rest": 0.04,
+   "floorI": 0.8
   },
   "results": {
    "name": "Still Water",

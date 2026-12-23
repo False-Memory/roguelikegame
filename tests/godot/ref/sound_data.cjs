@@ -59,7 +59,9 @@ const m = JSON.parse(vm.runInContext(`JSON.stringify({musSR,musModes,musIns,musT
 const lobbyTrack = vm.runInContext('musRecording("lobby")', mctx)
 const musicData = {
   about: 'Written by tests/godot/ref/sound_data.cjs from the JavaScript game (src/sound/music.js). Do not edit by hand: run it again.',
-  tracks: { lobby: lobbyTrack, stages: m.musMaps },
+  tracks: { lobby: lobbyTrack, stages: m.musMaps,
+    masters: Array.from(vm.runInContext('musMaps.map((_, i) => musRecording("master:" + i))', mctx)),
+    bloodmoon: vm.runInContext('musRecording("bloodmoon")', mctx) },
   sample_rate: m.musSR, voices: m.musCap, ahead: m.musAhead, compose: m.musCompose,
   modes: m.musModes, instruments: m.musIns, pitched: ['qin', 'zheng', 'pipa', 'dizi', 'xiao', 'erhu', 'bell'],
   stages: m.musTrials, base: m.musBase, rhythms: m.musRh, steps: m.musSteps, acc_instrument: m.musAccIns, transforms: m.musTfs,

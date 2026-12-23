@@ -2,8 +2,8 @@ class_name MusicPlayer
 extends Node
 ## The music, as music.js plays it in the browser game: a piece by what the game is doing (the lobby, a trial, its
 ## master, the Ascent, a run's win or loss and then the results), crossfaded when that changes. The lobby, trials,
-## masters and the Ascent play their recording (assets/music/<name>.mp3; the same recording is kept through a master
-## or a level-up); the win and loss cadences and the results are composed as they play (MusicComposer), and so is
+## masters, Blood Moon and the Ascent play their recording (assets/music/<name>.mp3) through a pause
+## or a level-up; the win and loss cadences and the results are composed as they play (MusicComposer), and so is
 ## any piece whose recording cannot be had. The composed music grows with the fight's danger (musDanger).
 ## Where the recordings come from: on the desktop, a folder "music" beside the program, else the repository's
 ## assets/music (running from the project); in a web build, music/<name>.mp3 beside the page, fetched when a piece
@@ -35,6 +35,7 @@ class Piece:
 	var rec_name: String = ""
 	var rec: AudioStreamPlayer = null
 	var rec_t: float = -1.0
+	var resume_at: float = 0.0
 	## Notes sounding: [player, start, end, release time (-1 none), gain].
 	var notes: Array = []
 
@@ -69,6 +70,9 @@ var tick_us: int = 0
 var ticks: int = 0
 
 var _poll: float = -INF
+## The stage interrupted by Blood Moon, to resume at its previous position.
+var _resume_name: String = ""
+var _resume_at: float = 0.0
 var _cache: Dictionary = {}
 var _cache_n: int = 0
 var _pool: Array[AudioStreamPlayer] = []
@@ -116,10 +120,10 @@ func _init(m: SoundMixer) -> void:
 static func recording(key: String) -> String:
 	var parts: PackedStringArray = key.split(":")
 	var tracks: Dictionary = MusicComposer.data().get("tracks", {})
-	if parts[0] == "lobby":
-		return str(tracks.get("lobby", ""))
+	if parts[0] in ["lobby", "bloodmoon"]:
+		return str(tracks.get(parts[0], ""))
 	if parts[0] == "trial" or parts[0] == "master" or parts[0] == "ascent":
-		var st: Array = tracks.get("stages", [])
+		var st: Array = tracks.get("masters" if parts[0] == "master" else "stages", [])
 		var i: int = int(parts[1]) if parts.size() > 1 else 0
 		return str(st[i]) if i >= 0 and i < st.size() else ""
 	return ""
@@ -131,6 +135,8 @@ func target(state: String, f: Fight) -> String:
 	if state == "running" or state == "paused" or state == "choosing":
 		if f != null and f.master != null and not f.master.dead:
 			return "master:%d" % s
+		if f != null and f.moon:
+			return "bloodmoon"
 		if f != null and f.asc != null and f.asc.on:
 			return "ascent:%d" % s
 		return "trial:%d" % s
@@ -160,15 +166,26 @@ func danger(f: Fight) -> float:
 func hear(events: Array) -> void:
 	for ev: Variant in events:
 		var t: String = (ev as Dictionary)["type"]
-		if t == "event_begin":
+		var moon: bool = (ev as Dictionary).get("source", "") == "moon"
+		if t == "event_warn" and moon and recordings_on:
+			# Start the download during the warning, without changing the playing piece.
+			var name: String = recording("bloodmoon")
+			if name != "" and not _recs.has(name) and may_try(name):
+				if OS.has_feature("web"):
+					_fetch(name)
+				else:
+					_load(name)
+		elif t == "event_begin":
 			event_on = true
-			mixer.duck("music", 0.6, 1.0, 1.0)
+			if not moon:
+				mixer.duck("music", 0.6, 1.0, 1.0)
 		elif t == "event_end":
 			event_on = false
 
 
 ## A run begins (on('start')) or ends (on('end')), or the lobby is back (on('lobby')).
 func run_start() -> void:
+	_resume_name = ""
 	end_key = ""
 	intensity = 0.0
 	event_on = false
@@ -201,11 +218,20 @@ func tick(state: String, f: Fight) -> void:
 		if cur != null and _ps(cur.dk.p, "once") != "" and cur.dk.done and want == cur.key:
 			end_key = "results"
 			want = "results"
-		# The same recording is kept through a master or a level-up only when it is playing (not while it loads).
+		# Keep a shared stage recording across trial and Ascent when already playing.
 		if cur == null or cur.dead >= 0.0 or (cur.key != want and not (cur.rec != null and cur.rec_name == recording(want))):
 			var fade: float = 0.05 if quiet else 1.0 if want.begins_with("master") else 0.5 \
 					if (want.begins_with("win") or want.begins_with("lose")) else 3.0 if want == "results" else 2.5
+			if want == "bloodmoon":
+				fade = 0.05 if quiet else 0.6
+				if cur != null and cur.rec != null and (cur.key.begins_with("trial:") or cur.key.begins_with("ascent:")):
+					_resume_name = cur.rec_name
+					_resume_at = cur.rec.get_playback_position()
+			elif cur != null and cur.key == "bloodmoon" and (want.begins_with("trial:") or want.begins_with("ascent:")):
+				fade = 0.05 if quiet else 2.0
 			open(want, fade)
+			if want != "bloodmoon":
+				_resume_name = ""
 		var ph: String = mixer.phase
 		if ph == "run":
 			var d: float = danger(f)
@@ -216,7 +242,7 @@ func tick(state: String, f: Fight) -> void:
 		var top: Piece = pieces[pieces.size() - 1] if not pieces.is_empty() else null
 		if top != null:
 			var fl: int = f.asc.n if f != null and f.asc != null and f.asc.on else 0
-			var fight_piece: bool = top.key.begins_with("trial") or top.key.begins_with("ascent") or top.key.begins_with("master")
+			var fight_piece: bool = top.key.begins_with("trial") or top.key.begins_with("ascent") or top.key.begins_with("master") or top.key == "bloodmoon"
 			top.dk.intensity = maxf(maxf(_pf(top.dk.p, "floorI"), minf(0.9, 0.15 + 0.05 * fl) if _pf(top.dk.p, "asc") != 0.0 else 0.0),
 					intensity if fight_piece else 0.0)
 			top.dk.low = 1 if low == 1 and ph == "run" else 0
@@ -433,6 +459,8 @@ func open(key: String, fade: float) -> Piece:
 		if pc.rec_name != "" and not may_try(pc.rec_name):
 			pc.rec_name = ""
 		if pc.rec_name != "":
+			if pc.rec_name == _resume_name:
+				pc.resume_at = _resume_at
 			_want_recording(pc)
 	for o: Piece in pieces:
 		if o.dead < 0.0:
@@ -559,7 +587,7 @@ func _start_rec(pc: Piece, s: AudioStreamMP3, at_once: bool) -> void:
 	pc.rec.volume_db = linear_to_db(SoundMixer.QUIET)
 	add_child(pc.rec)
 	if pc.rec.is_inside_tree():
-		pc.rec.play()
+		pc.rec.play(pc.resume_at)
 	# At once: the piece's own fade in; after a wait (a load) it comes in over the composed music.
 	pc.rec_t = -INF if at_once else mixer.now
 	pc.dk.q.clear()
