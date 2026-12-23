@@ -53,6 +53,8 @@ function start(root, port, music = MUSIC, heroes = HEROES, bosses = BOSSES, api 
   const server = http.createServer((req, res) => {
     let rel
     try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { rel = null }
+    // The same build at a path of the site, as the developers' test copy is served (docs/godot/launch.md, step 4).
+    if (rel && rel.startsWith('/beta/')) rel = rel.slice('/beta'.length)
     let base = root
     const top = rel ? rel.split('/')[1] || '' : ''
     if (rel && rel.startsWith('/api/')) {

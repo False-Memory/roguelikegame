@@ -107,7 +107,7 @@ async function open(browser, base, init, opts = {}) {
     sessionStorage.setItem('cloudcheck.seeded', '1')
     for (const [a, b] of Object.entries(JSON.parse(v))) localStorage.setItem(a, b)
   }, JSON.stringify(init || {}))
-  await page.goto(base + (opts.js ? '' : '?probe' + (opts.dev ? '&devonly' : '')))
+  await page.goto(base + (opts.at || '') + (opts.js ? '' : '?probe' + (opts.dev ? '&devonly' : '')))
   return { context, page, log, requests, bridged }
 }
 async function waitLine(p, re, ms, from = 0) {
@@ -795,9 +795,10 @@ async function main() {
     // The developers' test build (a check build opened with ?devonly; the players' copy is the "Web (developers)"
     // preset): the lobby stays shut and nothing is written or sent until an account numbered 0 to 10 signs in. A
     // player numbered 600 is refused and nothing changes; player 3 gets in, and the usual questions follow.
+    // It is opened at /beta/, where the server puts that copy.
     s.players.set('user_out', { number: 600, revision: 0, progress: null })
     s.players.set('user_dev', { number: 3, revision: 0, progress: null })
-    p = await open(browser, g.base, { [KEY]: now, 'fakeclerk.next': 'user_out' }, { dev: true })
+    p = await open(browser, g.base, { [KEY]: now, 'fakeclerk.next': 'user_out' }, { dev: true, at: 'beta/' })
     if (check((await waitLine(p, /^WEBPROBE ready/, 90000)) >= 0, 'the dev build did not start')) {
       const gate = async (re, ms = 20000) => { const end = Date.now() + ms; let t = ''
         while (Date.now() < end) { t = await probe(p, 'gate', /^WEBGATE /); if (re.test(t)) return t; await sleep(300) }
@@ -831,6 +832,14 @@ async function main() {
       check(/locked=true shown=true lobby=false .*open to the developers' accounts only/.test(t), 'a switch to player 600 was not refused: ' + t)
       await sleep(1000)
       check(!s.log.some(l => /PUT .*user_out/.test(l)), 'something was sent for player 600 after the switch: ' + s.log.join(', '))
+    }
+    await closeAll(p, label)
+    label = 'players\' build at a path'
+    // Only the developers' copy signs in away from the site's root: the players' build there never asks for the cloud.
+    p = await open(browser, g.base, {}, { at: 'beta/' })
+    if (check((await waitLine(p, /^WEBPROBE ready/, 90000)) >= 0, 'the build did not start')) {
+      await sleep(1000)
+      check(!p.requests.some(r => r.includes('/api/')), 'the players\' build asked for the cloud at a path: ' + p.requests.filter(r => r.includes('/api/')).join(', '))
     }
     await closeAll(p, label)
     label = ''
