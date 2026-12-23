@@ -244,3 +244,41 @@ func test_the_rival_is_a_dark_copy_of_its_hero() -> void:
 	eq(fig.active, "Idle", "aiming: stands")
 	m.free()
 	hm.free()
+
+
+func test_encounter_streaming_holds_until_ready_or_unavailable() -> void:
+	var m: GameMain = _main()
+	var v: MasterView = m.world.masters
+	v.stream_encounters = true
+	m.start_fight(0, 0, 0, 3)
+	var f: Fight = m.fight
+	ok(v.heroes.loading() > 0, "a rival is requested before the first duel")
+	ok(v.bosses.loading() > 0, "the master is requested before the fight's first step")
+	f._master_at = 0.0
+	m.frame(66667)
+	eq(f.steps, 1, "a long frame stops at the master's spawn step")
+	var e: Foe = f.master
+	ok(v.pending.has(e.id), "master is waiting for its body and props")
+	eq(m.world.shown_plain, 0, "no placeholder while the master is loading")
+	var before: String = _fingerprint(f)
+	m.frame(66667)
+	eq(_fingerprint(f), before, "combat cannot advance while the model is pending")
+	ok(_load(v, v.key_of(e)), "the delayed master arrives")
+	m.frame(16667)
+	ok(v.pending.is_empty() and v.has_model(e), "the first visible frame shows the loaded master")
+	eq(_fingerprint(f), before, "the model is visible before combat resumes")
+	m.frame(16667)
+	eq(f.steps, 2, "resume without catch-up steps")
+	var rival: Foe = f.spawn("rival", false, NAN, true)
+	rival.look = 2
+	m.world.update(f, 0.0)
+	ok(v.pending.has(rival.id), "the rival also holds combat")
+	v.heroes._take(LobbyScene.hero_model(2), null, HeroModels.RETRY_MISSING_MS)
+	m.frame(16667)
+	ok(v.pending.is_empty() and m.world.shown_plain == 1, "a missing rival has a visible fallback")
+	var echo: Foe = f.spawn("rival", false, NAN, true)
+	echo.look = 3
+	m.world.update(f, MasterView.MAX_HOLD)
+	m.frame(16667)
+	ok(v.pending.is_empty() and m.world.shown_plain == 2, "a stuck request cannot stall combat forever")
+	m.free()

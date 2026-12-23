@@ -76,11 +76,15 @@ class Stage:
 	## Every point's button, its centre on the chart, its size at zoom 1, its least size on the screen, and its size
 	## as drawn now (LobbyChart._apply: at least the least size at the zoom shown).
 	var buttons: Array[Button] = []
+	var points: Dictionary[String, Button] = {}
+	var detail: VBoxContainer
+	var sidebar: ScrollContainer
 	var centres: PackedVector2Array = PackedVector2Array()
 	var sides: PackedFloat32Array = PackedFloat32Array()
 	var mins: PackedFloat32Array = PackedFloat32Array()
 	var shown: PackedFloat32Array = PackedFloat32Array()
-	## Pixels moved since the last press; a release at 7 or more picks no point.
+	## Peak distance from the press. Small finger jitters must not add up to a drag.
+	var _offset: Vector2 = Vector2.ZERO
 	var moved: float = 0.0
 	var _down: bool = false
 	## The fingers on the chart: index to place on the stage (hall.js hallPinch's pointers).
@@ -94,6 +98,7 @@ class Stage:
 		# Hidden, or under a dialog (which keeps its own wheel and clicks) or the "turn your phone sideways" screen:
 		# the chart takes nothing, and the fingers it held are let go (their releases may not come here).
 		if not is_visible_in_tree() or _blocked():
+			LobbyChart._cancel_tap(lobby)
 			_down = false
 			_touches.clear()
 			return
@@ -107,6 +112,10 @@ class Stage:
 			moved = 0.0
 			return
 		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb != null and mb.pressed and lobby.chart_tap_ms >= 0:
+			var target: Button = points.get(lobby.chart_tap_id) as Button
+			if mb.button_index != MOUSE_BUTTON_LEFT or target == null or not _over(mb.position) or not target.get_global_rect().has_point(mb.position):
+				LobbyChart._cancel_tap(lobby)
 		if mb != null and not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			_down = false
 			return
@@ -142,13 +151,15 @@ class Stage:
 				return true
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				_down = true
+				_offset = Vector2.ZERO
 				moved = 0.0
 			return false
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		# A browser hands a finger's moves on twice: as Godot's emulated mouse and as a mouse of its own (measured:
 		# device 32). Only the emulated one pans while a finger is on the chart.
 		if mm != null and _down and not (mm.device != InputEvent.DEVICE_ID_EMULATION and not _touches.is_empty()):
-			moved += absf(mm.relative.x) + absf(mm.relative.y)
+			_offset += mm.relative
+			moved = maxf(moved, _offset.length())
 			# Two fingers pinch (handle_touch); the first one's mouse does not pan as well.
 			if moved >= DRAG and _touches.size() < 2:
 				LobbyChart.pan(lobby, mm.relative)
@@ -171,6 +182,7 @@ class Stage:
 			if over or not _touches.is_empty():
 				_touches[st.index] = at
 			if _touches.size() > 1:
+				LobbyChart._cancel_tap(lobby)
 				moved = 99.0
 			return
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
@@ -434,6 +446,7 @@ static func _stage_size(box: Rect2) -> Vector2:
 
 
 static func build(l: Lobby, body: VBoxContainer) -> void:
+	_cancel_tap(l)
 	var acc: Dictionary = l.account
 	if l.chart_layer != "" and ChartPrestige.branch(l.chart_layer).is_empty():
 		l.chart_layer = ""
@@ -466,6 +479,7 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.custom_minimum_size = Vector2(0.0, VIEW_H)
 	cols.add_child(side)
+	(l.chart_stage as Stage).sidebar = side
 	if l.chart_layer == "":
 		_side(l, l.panel(side))
 	else:
@@ -558,6 +572,7 @@ static func _clamp(l: Lobby, v: Vector3) -> Vector3:
 
 
 static func _apply(l: Lobby) -> void:
+	_cancel_tap(l)
 	var st: Stage = l.chart_stage as Stage
 	if st == null or not is_instance_valid(st):
 		return
@@ -644,8 +659,6 @@ static func show_layer(l: Lobby, bid: String) -> void:
 	if bid != "":
 		l.prestige_pick = bid
 	l.node_id = ""
-	l.chart_tap_id = ""
-	l.chart_tap_ms = -1
 	l.chart_view = Vector3.ZERO
 	l.refresh()
 
@@ -756,6 +769,7 @@ static func _graph(l: Lobby, parent: Control) -> void:
 		var mid: Vector2 = _at(n, box)
 		var at: float = float(win.buttons.size())
 		win.buttons.append(b)
+		win.points[sid] = b
 		win.centres.append(mid)
 		win.sides.append(side)
 		var least: float = MIN_PX.get(kind, 0.0)
@@ -782,13 +796,7 @@ static func _side(l: Lobby, col: VBoxContainer) -> void:
 	var acc: Dictionary = l.account
 	var spent: float = MeridianChart.spent(acc)
 	l.label(col, "Jade available ◆ %s   ·   Invested ◆ %s" % [LobbyText.num(AccountNum.f(acc.get("jade", 0.0))), LobbyText.num(spent)], 16)
-	var nodes: Dictionary = _nodes(l)
-	var n: Dictionary = nodes.get(l.node_id, {}) if l.node_id != "" else {}
-	if n.is_empty():
-		l.para(col, "Select a point on the chart. Points linked to an opened point can be bought with Jade; every bonus applies to all wanderers.", 14, Lobby.DIM)
-		l.para(col, "Opened points shine in their branch's colour; the rest are greyed. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it. Drag the chart to pan it; scroll or pinch to zoom.", 13, Lobby.DIM)
-	else:
-		_detail(l, col, n)
+	detail_slot(l, col)
 	l.label(col, "Branches", 17, Lobby.GOLD)
 	var chips: HFlowContainer = HFlowContainer.new()
 	col.add_child(chips)
@@ -839,6 +847,29 @@ static func _prestige_list(l: Lobby, col: VBoxContainer) -> void:
 		l.tint(chip, color if ChartPrestige.base_done(acc, bid) else dim(color))
 
 
+## Keep the chart, its focus and its input targets mounted between the two presses.
+## Only these few rows depend on the selection, on both tabs.
+static func detail_slot(l: Lobby, col: VBoxContainer) -> void:
+	var win: Stage = l.chart_stage as Stage
+	win.detail = VBoxContainer.new()
+	win.detail.add_theme_constant_override("separation", 6)
+	col.add_child(win.detail)
+	_update_detail(l, win.detail)
+
+
+static func _update_detail(l: Lobby, col: VBoxContainer) -> void:
+	for child: Node in col.get_children():
+		child.free()
+	var n: Dictionary = _nodes(l).get(l.node_id, {})
+	if not n.is_empty():
+		_detail(l, col, n)
+	elif l.chart_layer == "":
+		l.para(col, "Select a point on the chart. Points linked to an opened point can be bought with Jade; every bonus applies to all wanderers.", 14, Lobby.DIM)
+		l.para(col, "Opened points shine in their branch's colour; the rest are greyed. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it. Drag the chart to pan it; scroll or pinch to zoom.", 13, Lobby.DIM)
+	else:
+		l.para(col, "Select a point of the layer. Its gate opens first, then the points linked to an opened one. A pulsing ring marks a point you can open now: double-click (or double-tap) it to open it.", 13, Lobby.DIM)
+
+
 ## hall.js hallNodeDetail, for a point of the chart shown.
 static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 	var acc: Dictionary = l.account
@@ -877,13 +908,18 @@ static func _detail(l: Lobby, col: VBoxContainer, n: Dictionary) -> void:
 
 
 ## A point's button: picks it unless the press was a drag; a second click soon after on the same point buys it.
-## Godot's input events carry no time, and a click is handled only after the frame before it is drawn: so the
-## double click's window starts when the first click's redraw is done, and a slow redraw does not use it up.
 static func _pick(l: Lobby, win: Stage, id: String) -> void:
-	if win.moved < DRAG:
-		tap(l, id, Time.get_ticks_msec())
-		if l.chart_tap_ms >= 0:
-			l.chart_tap_ms = Time.get_ticks_msec()
+	if win != l.chart_stage:
+		return
+	if win.moved >= DRAG:
+		win.points[id].set_pressed_no_signal(l.node_id == id)
+		return
+	tap(l, id, Time.get_ticks_msec())
+
+
+static func _cancel_tap(l: Lobby) -> void:
+	l.chart_tap_id = ""
+	l.chart_tap_ms = -1
 
 
 ## A click (or tap) on point id at ms milliseconds: chooses it, and buys it when it was clicked last, less than
@@ -894,16 +930,21 @@ static func tap(l: Lobby, id: String, ms: int) -> void:
 	l.chart_tap_id = id
 	l.chart_tap_ms = ms
 	if again and l.node_id == id and _can_buy(l, id):
-		l.chart_tap_id = ""
-		l.chart_tap_ms = -1
+		_cancel_tap(l)
 		buy(l, id)
 		return
 	select(l, id)
 
 
 static func select(l: Lobby, id: String) -> void:
+	var win: Stage = l.chart_stage as Stage
+	if win.points.has(l.node_id):
+		win.points[l.node_id].set_pressed_no_signal(false)
 	l.node_id = id
-	l.refresh()
+	if win.points.has(id):
+		win.points[id].set_pressed_no_signal(true)
+	_update_detail(l, win.detail)
+	win.sidebar.scroll_vertical = 0
 
 
 ## hall.js hallTreeBuy; on a prestige layer, AccountActions.prestige_buy.

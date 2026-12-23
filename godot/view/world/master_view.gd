@@ -6,8 +6,8 @@ extends Node3D
 ## hand and its other props (a hat, orbiting swords or beads, a bell, a banner, a drum) placed as r3boss-clips.js
 ## places them. A rival is the hero model it copies, darkened. Around both: a ground aura, a glow behind, a blob
 ## shadow, the charge's warning rings, a streak behind a lunge or a dash, motes when a master blinks or anyone
-## dies, stun stars, and ink wisps off a rival. Until a model has come, or when it cannot, the world draws a plain
-## cylinder (has_model false) and the effects still show. It only reads the fight.
+## dies, stun stars, and ink wisps off a rival. A pending arrival holds combat until its model is visible.
+## A missing or timed-out asset still gets a visible fallback. This view only reads the fight.
 ##
 ## The models are read by loaders the game gives (make_loaders; none in most tests, which then see the plain
 ## cylinders): the masters' bodies and props from bosses/ (one file at a time, the stage's master asked for when the
@@ -73,6 +73,7 @@ class Rig:
 	var die_len: float = 1.7
 	var clock: float = 0.0
 	var seen: bool = false
+	var waited: float = 0.0
 	## Each mote's angle, reach, speed and delay (the view's own numbers, from the foe's id).
 	var motes: PackedFloat32Array = PackedFloat32Array()
 	var motes_k: float = -1.0
@@ -104,6 +105,12 @@ var _data: Dictionary = {}
 var _rigs: Dictionary = {}
 var _dying: Array[Rig] = []
 var _wanted: Array[String] = []
+## Only the live scene polls the streaming loaders. Offline view tests may opt in with simulated downloads.
+var stream_encounters: bool = false
+var pending: Dictionary = {}
+const MAX_HOLD: float = 12.0
+var _rivals: Array[int] = []
+var _floor: int = 0
 var _look: StageLook = null
 var _moon: bool = false
 var _fog: Vector2 = Vector2(1000.0, 4000.0)
@@ -180,6 +187,16 @@ func reset(f: Fight) -> void:
 		_free(r)
 	_dying.clear()
 	_wanted.clear()
+	pending.clear()
+	_floor = 0
+	_rivals.clear()
+	if stream_encounters:
+		# Duelists are rolled at the instant they appear. Warm the possible looks serially,
+		# without sampling the fight's random stream or loading the player's own model twice.
+		for rival: Dictionary in f.data.events["rivals"]:
+			var index: int = int(FightData.num(rival, "hero"))
+			if index != f.heroes[0].index:
+				_rivals.append(index)
 	var g: Dictionary = f.data.master
 	_every = FightData.num(g, "charge_every")
 	_charge_for = FightData.num(g, "charge_for")
@@ -189,6 +206,43 @@ func reset(f: Fight) -> void:
 		var probe: Foe = Foe.new()
 		probe.spec = spec
 		_want(key_of(probe))
+
+
+func _prefetch(f: Fight) -> void:
+	if not stream_encounters:
+		return
+	# In the climb after a stage the master rotates every third floor.
+	if f.asc != null and f.asc.n != _floor and f.asc.phase == "wave":
+		_floor = f.asc.n
+		if not f.asc.mode and f.asc.boss_floor(_floor) and not f.data.masters.is_empty():
+			var probe: Foe = Foe.new()
+			@warning_ignore("integer_division")
+			probe.spec = f.data.masters[(f.look + _floor / 3) % f.data.masters.size()]
+			_want(key_of(probe))
+	if heroes == null or heroes.loading() != 0 or not pending.is_empty():
+		return
+	while not _rivals.is_empty():
+		var index: int = _rivals.pop_front()
+		var file: String = LobbyScene.hero_model(index)
+		if file != "" and not heroes.has(file) and (lobby == null or not lobby.has(file)) and heroes.may_try(file):
+			heroes.want(file, LobbyScene.hero_clip(index))
+			return
+
+
+## No wait for failed or malformed files, and a deadline even for a stalled network request.
+func _loading(r: Rig) -> bool:
+	if r.boss:
+		if bosses == null:
+			return false
+		var missing: bool = false
+		for file: String in files_of(r.key):
+			if not bosses.has(file):
+				if file == "" or not bosses.may_try(file):
+					return false
+				missing = true
+		return missing
+	var file: String = LobbyScene.hero_model(r.hero)
+	return file != "" and heroes != null and not heroes.has(file) and heroes.may_try(file) and (lobby == null or not lobby.has(file))
 
 
 func _want(key: String) -> void:
@@ -237,6 +291,8 @@ func release() -> void:
 	for r: Rig in _dying:
 		_free(r)
 	_dying.clear()
+	pending.clear()
+	_rivals.clear()
 	_prune(1)
 	if heroes != null:
 		heroes.trim("", 1)
@@ -344,6 +400,7 @@ func update(f: Fight, dt: float, real: float, t: float, pitch: float, hit_at: Di
 	_hy = h.y
 	glow.begin()
 	shown_models = 0
+	pending.clear()
 	for id: int in _rigs:
 		var r0: Rig = _rigs[id]
 		r0.seen = false
@@ -356,6 +413,12 @@ func update(f: Fight, dt: float, real: float, t: float, pitch: float, hit_at: Di
 			_rigs[e.id] = rig
 		rig.seen = true
 		_take_body(rig)
+		if stream_encounters and not has_model(e) and rig.waited < MAX_HOLD:
+			if _loading(rig):
+				rig.waited += real
+				pending[e.id] = true
+				continue
+			rig.waited = MAX_HOLD
 		var struck: int = hit_at.get(e.id, -1)
 		_step(f, rig, e, dt, t, struck)
 		if rig.body != null or (rig.figure != null and rig.figure.has_model()):
@@ -392,6 +455,7 @@ func update(f: Fight, dt: float, real: float, t: float, pitch: float, hit_at: Di
 		i -= 1
 	dying_n = _dying.size()
 	glow.end()
+	_prefetch(f)
 	_feed()
 
 

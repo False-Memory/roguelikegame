@@ -23,11 +23,11 @@ signal setting_changed(which: String)
 const NOTE_SECS: float = 3.5
 ## A level-up card: its width, its least and most height, the space inside its border (left+right, top+bottom),
 ## the gap between its lines, and its description's text size (CARD_DESC_SMALL when the text is long).
-const CARD_W: float = 262.0
+const CARD_W: float = 286.0
 const CARD_H: float = 310.0
 const CARD_MAX_H: float = 440.0
 ## The card's icon (hud.css .ov-icon: the glyph, large, between the kind and the name).
-const CARD_ICON: float = 60.0
+const CARD_ICON: float = 72.0
 const CARD_PAD_X: float = 36.0
 const CARD_PAD_Y: float = 34.0
 const CARD_SEP: int = 10
@@ -50,6 +50,7 @@ var dash_label: Label
 var extra_label: Label
 ## The arts held, as slots with their levels, along the bottom (BuildBar; hud.js hudBuild).
 var build_bar: BuildBar
+var readout: BuildReadout
 var master_box: VBoxContainer
 var master_label: Label
 var master_fill: Control
@@ -69,6 +70,10 @@ var card_names: Array[Label] = []
 var card_kinds: Array[Label] = []
 var card_icons: Array[GlyphIcon] = []
 var card_descs: Array[Label] = []
+var card_frames: Array[ChoiceFrame] = []
+var card_levels: Array[ChoiceLevel] = []
+var card_hints: Array[Label] = []
+var _cards_column: VBoxContainer
 var reroll_button: Button
 var banish_button: Button
 var descend_button: Button
@@ -267,6 +272,9 @@ func _init() -> void:
 	root.add_child(pad)
 	_build_cards()
 	_build_pause()
+	readout = BuildReadout.new()
+	readout.resume_requested.connect(func() -> void: resume_clicked.emit())
+	root.add_child(readout)
 	_build_result()
 
 
@@ -383,10 +391,80 @@ func _overlay(dim: float, boxed: bool = true) -> Array:
 	return [back, col]
 
 
+## Vector counterpart of hud.css .choice. The frame is a child of the native
+## button, so its shadow, activation, hover and touch hit area stay native.
+class ChoiceFrame extends Control:
+	var tint: Color
+	var gilded: bool
+	var keycap: String
+	var wash: GradientTexture2D
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		wash = GradientTexture2D.new()
+		wash.fill = GradientTexture2D.FILL_RADIAL
+		wash.fill_from = Vector2(0.5, 0.0)
+		wash.fill_to = Vector2(1.0, 0.0)
+		wash.width = 128
+		wash.height = 128
+		wash.gradient = Gradient.new()
+		wash.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+
+	func _draw() -> void:
+		var box: Rect2 = Rect2(Vector2.ZERO, size).grow(-4.0)
+		if not box.has_area():
+			return
+		var edge: Color = GameTheme.color("gold2") if gilded else tint
+		var top: Color = Color("#4a3a1c") if gilded else Color("#1f3a3c")
+		var bottom: Color = Color("#0c1a1d")
+		var corners: PackedVector2Array = PackedVector2Array([box.position, Vector2(box.end.x, box.position.y),
+				box.end, Vector2(box.position.x, box.end.y)])
+		draw_polygon(corners, PackedColorArray([top, top.lerp(bottom, 0.14), bottom, bottom]))
+		draw_texture_rect(wash, box, false, Color(tint, 0.42 if gilded else 0.2))
+		draw_rect(box, Color(edge, 0.6 if gilded else 0.2), false, 1.0)
+		if keycap != "":
+			var r: Rect2 = Rect2(12, 12, 22, 22)
+			draw_rect(r, GameTheme.color("ink"))
+			draw_rect(r, GameTheme.color("line"), false, 1.0)
+			draw_string(get_theme_default_font(), Vector2(12, 28), keycap, HORIZONTAL_ALIGNMENT_CENTER,
+					22.0, 12, GameTheme.color("mute"))
+
+
+## hudCardLevel. Mark the level this pick grants, including the last pip.
+class ChoiceLevel extends Control:
+	var level: int
+	var cap: int
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size.y = 22.0
+
+	func _draw() -> void:
+		var gold: Color = GameTheme.color("gold2")
+		if cap <= 0 or level <= 0:
+			var rule: Vector2 = Vector2(120.0, GameTheme.rule_height())
+			draw_texture_rect(GameTheme.rule_texture(), Rect2((size - rule) * 0.5, rule), false)
+			return
+		var x: float = roundf((size.x - float(cap * 12) - 50.0) * 0.5)
+		var first: bool = level == 1
+		if first:
+			draw_rect(Rect2(x, 1, 40, 20), gold)
+		draw_string(get_theme_default_font(), Vector2(x, 15), "NEW" if first else "Lv %d" % level,
+				HORIZONTAL_ALIGNMENT_CENTER, 40.0, 12, GameTheme.color("ink") if first else gold)
+		for j: int in cap:
+			var center: Vector2 = Vector2(x + 55.0 + float(j * 12), 11.0)
+			if j == level - 1:
+				draw_circle(center, 5.0, Color(gold, 0.48), false, 1.5, true)
+			draw_circle(center, 3.0, gold if j < level else Color(1, 1, 1, 0.15), true, -1.0, true)
+
+
 func _build_cards() -> void:
 	var o: Array = _overlay(0.8, false)
 	cards_panel = o[0]
 	var col: VBoxContainer = o[1]
+	_cards_column = col
+	root.resized.connect(_resize_cards)
 	cards_kicker = _kicker(col)
 	cards_title = _label(col, "", 36)
 	cards_title.theme_type_variation = "TitleLabel"
@@ -409,6 +487,9 @@ func _build_cards() -> void:
 		b.add_theme_stylebox_override("hover", hover)
 		b.add_theme_stylebox_override("pressed", hover)
 		cards_row.add_child(b)
+		var frame: ChoiceFrame = ChoiceFrame.new()
+		b.add_child(frame)
+		card_frames.append(frame)
 		var v: VBoxContainer = VBoxContainer.new()
 		v.set_anchors_preset(Control.PRESET_FULL_RECT)
 		v.offset_left = 18.0
@@ -433,11 +514,20 @@ func _build_cards() -> void:
 		nm.theme_type_variation = "TitleLabel"
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_rule(v, 120.0)
+		var level: ChoiceLevel = ChoiceLevel.new()
+		v.add_child(level)
+		card_levels.append(level)
 		var d: Label = _label(v, "", CARD_DESC)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		d.add_theme_color_override("font_color", Color("#d3e0d8"))
+		var hint: Label = _label(v, "", 14)
+		hint.theme_type_variation = "HeadingLabel"
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.visible = false
+		card_hints.append(hint)
 		card_buttons.append(b)
 		card_kinds.append(k)
 		card_names.append(nm)
@@ -504,6 +594,10 @@ func _build_pause() -> void:
 func _columns(parent: Control, n: int, box: Vector2) -> Array[VBoxContainer]:
 	var sc: ScrollContainer = ScrollContainer.new()
 	sc.custom_minimum_size = box
+	# On short screens take the missing height out of the scrolling stats, leaving
+	# the pause and results actions fully visible at the foot of the panel.
+	root.resized.connect(func() -> void:
+		sc.custom_minimum_size.y = box.y - clampf(720.0 - root.size.y, 0.0, 120.0))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(sc)
 	var row: HBoxContainer = HBoxContainer.new()
@@ -584,6 +678,7 @@ func reset() -> void:
 	_hurt = 0.0
 	cards_panel.visible = false
 	pause_panel.visible = false
+	readout.hide()
 	result_panel.visible = false
 	banner.visible = false
 	master_box.visible = false
@@ -682,8 +777,26 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 			out["name"] = str(a.get("name", id))
 			var levels: Array = a.get("levels", [])
 			var line: String = str(levels[level - 1]) if level >= 1 and level <= levels.size() else ""
-			out["kind"] = kind.capitalize() + ("  ·  new" if level <= 1 else "  ·  level %d" % level)
-			out["desc"] = (str(a.get("desc", "")) + "\n" + line) if level <= 1 else line
+			out["desc"] = str(a.get("desc", line)) if level <= 1 else line
+			out["level"] = level
+			out["max"] = int(AccountNum.f(a.get("max", 0)))
+			var armory: Armory = f.heroes[0].armory
+			if a.has("awaken"):
+				var aw: Dictionary = a["awaken"]
+				var need: String = str(aw["needs"])
+				var at: int = armory.awaken_at(id)
+				if armory.awake.has(id):
+					out["hint"] = "Already awakened · %s" % str(aw["name"])
+				elif level >= at and armory.passives.has(need):
+					out["hint"] = "Awakens into %s!" % str(aw["name"])
+				else:
+					out["hint"] = "Awakens with %s at level %d" % [art_name(f, need), at]
+			elif kind == "passive":
+				var waiting: PackedStringArray = PackedStringArray()
+				for w: String in armory.waiting_on(id):
+					waiting.append(art_name(f, w))
+				if not waiting.is_empty():
+					out["hint"] = "Catalyst for " + " and ".join(waiting)
 			if a.has("color"):
 				out["color"] = Color.html(str(a["color"]))
 			_glyph(out, a)
@@ -696,7 +809,7 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 					var list: Array = u.get("needs", [])
 					for n: Variant in list:
 						needs.append(art_name(f, str(n)))
-					out["kind"] = "Union  ·  " + " + ".join(needs)
+					out["hint"] = " + ".join(needs)
 					if u.has("color"):
 						out["color"] = Color.html(str(u["color"]))
 					_glyph(out, u)
@@ -788,23 +901,43 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void
 			continue
 		b.visible = true
 		var t: Dictionary = card_text(f, h.hand[i])
-		card_kinds[i].text = "%d   %s" % [i + 1, str(t["kind"])]
+		card_kinds[i].text = str(t["kind"])
+		var level: ChoiceLevel = card_levels[i]
+		level.level = t.get("level", 0)
+		level.cap = t.get("max", 0)
+		level.queue_redraw()
+		b.disabled = banishing and not ["weapon", "passive", "inscription"].has(str(h.hand[i]["kind"]))
+		b.modulate.a = 0.35 if b.disabled else 1.0
 		card_names[i].text = str(t["name"])
 		var col: Color = t["color"]
 		card_icons[i].glyph = str(t["glyph"])
 		card_icons[i].color = col
 		card_icons[i].look = str(t["look"])
-		card_names[i].add_theme_color_override("font_color", col)
+		var frame: ChoiceFrame = card_frames[i]
+		frame.gilded = str(t["look"]) == "fused"
+		frame.tint = col
+		frame.keycap = "" if touch_on else str(i + 1)
+		frame.queue_redraw()
+		card_names[i].add_theme_color_override("font_color", GameTheme.color("gold2" if frame.gilded else "text"))
+		card_hints[i].text = str(t.get("hint", ""))
+		card_hints[i].visible = card_hints[i].text != ""
+		card_hints[i].add_theme_color_override("font_color", GameTheme.color("gold2" if frame.gilded else "jade"))
 		card_kinds[i].add_theme_color_override("font_color", col.lerp(GameTheme.color("mute"), 0.3))
 		var card_box: StyleBoxFlat = GameTheme.box("card") as StyleBoxFlat
 		var normal: StyleBoxFlat = b.get_theme_stylebox("normal") as StyleBoxFlat
 		var hover: StyleBoxFlat = b.get_theme_stylebox("hover") as StyleBoxFlat
-		normal.border_color = col.lerp(card_box.border_color, 0.55)
-		normal.bg_color = card_box.bg_color.lerp(col, 0.08)
-		hover.border_color = col
-		hover.bg_color = card_box.bg_color.lerp(col, 0.14)
+		var edge: Color = GameTheme.color("gold2") if frame.gilded else col
+		normal.border_color = edge if frame.gilded else edge.lerp(card_box.border_color, 0.58)
+		if banishing:
+			normal.border_color = GameTheme.color("danger")
+			edge = normal.border_color
+		normal.bg_color = GameTheme.color("ink")
+		hover.border_color = edge
+		hover.shadow_color = Color(edge, 0.34)
+		hover.shadow_size = 30
+		hover.shadow_offset = Vector2.ZERO
 		card_descs[i].text = str(t["desc"])
-	fit_cards()
+	_resize_cards()
 	var blessing: bool = not h.hand.is_empty() and ["blessing", "ascent", "gift"].has(str(h.hand[0].get("kind", "")))
 	# A rest after a floor offers the descent too (not the rest before floor 1).
 	descend_button.visible = kind == "gift" and f.asc != null and f.asc.phase == "rest" and not f.asc.first_rest
@@ -828,9 +961,18 @@ func _cards_hint() -> void:
 				else "Press 1-%d or click a card" % _hand_n
 
 
+func _resize_cards() -> void:
+	if cards_panel.visible:
+		fit_cards()
+
+
 ## Makes the shown cards tall enough for their text, all the same height (CARD_H to CARD_MAX_H): a long description
 ## is set smaller, and past that shows the lines that fit, so no card's text runs under the Reroll row.
 func fit_cards() -> void:
+	var compact: bool = pad_size().y < 680.0
+	_cards_column.add_theme_constant_override("separation", 6 if compact else 12)
+	cards_title.add_theme_font_size_override("font_size", 30 if compact else 38)
+	var limit: float = minf(CARD_MAX_H, pad_size().y - (206.0 if compact else 260.0))
 	var tallest: float = CARD_H
 	for i: int in card_buttons.size():
 		if not card_buttons[i].visible:
@@ -839,15 +981,15 @@ func fit_cards() -> void:
 		d.add_theme_font_size_override("font_size", CARD_DESC)
 		d.max_lines_visible = -1
 		var h: float = card_height(i)
-		if h > CARD_MAX_H:
+		if h > limit:
 			d.add_theme_font_size_override("font_size", CARD_DESC_SMALL)
 			h = card_height(i)
-		if h > CARD_MAX_H:
+		if h > limit:
 			var gap: float = float(d.get_theme_constant("line_spacing"))
-			var room: float = CARD_MAX_H - (h - text_height(d, d.text, CARD_W - CARD_PAD_X)) - 2.0
+			var room: float = limit - (h - text_height(d, d.text, CARD_W - CARD_PAD_X)) - 2.0
 			var one: float = d.get_theme_font("font").get_height(CARD_DESC_SMALL)
 			d.max_lines_visible = maxi(1, int((room + gap) / (one + gap)))
-			h = CARD_MAX_H
+			h = limit
 		tallest = maxf(tallest, h)
 	for b: Button in card_buttons:
 		b.custom_minimum_size = Vector2(CARD_W, tallest)
@@ -856,8 +998,11 @@ func fit_cards() -> void:
 ## The height card i's text needs: its kind, name, rule and description with the gaps and the space inside.
 func card_height(i: int) -> float:
 	var w: float = CARD_W - CARD_PAD_X
+	var extra: float = card_levels[i].custom_minimum_size.y + float(CARD_SEP)
+	if card_hints[i].visible:
+		extra += text_height(card_hints[i], card_hints[i].text, w) + float(CARD_SEP)
 	return CARD_PAD_Y + text_height(card_kinds[i], "X", w) + CARD_ICON + text_height(card_names[i], card_names[i].text, w) \
-			+ GameTheme.rule_height() + text_height(card_descs[i], card_descs[i].text, w) + float(4 * CARD_SEP)
+			+ extra + text_height(card_descs[i], card_descs[i].text, w) + float(3 * CARD_SEP)
 
 
 ## How tall label l draws text wrapped at width w (its font, size and line spacing).
@@ -913,6 +1058,7 @@ func show_settings() -> void:
 
 func hide_pause() -> void:
 	pause_panel.visible = false
+	readout.hide()
 
 
 ## The run's end (hud.js hudResultParts). banked: what the run brought the account (RunBank.bank's value); without it
@@ -1059,6 +1205,9 @@ func keys(text: String) -> String:
 ## keys. The keyboard's look is unchanged while it is off.
 func set_touch(on: bool) -> void:
 	touch_on = on
+	for i: int in card_frames.size():
+		card_frames[i].keycap = "" if on else str(i + 1)
+		card_frames[i].queue_redraw()
 	pad.visible = on
 	_top_right.offset_right = -16.0 - (TouchPad.PAUSE_SIZE + 12.0 if on else 0.0)
 	for pair: Array in _keyed:

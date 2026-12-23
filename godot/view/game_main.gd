@@ -88,9 +88,42 @@ var _first_finger: int = -1
 var _fingers: Dictionary = {}
 
 
+## Canvas items and pointer input share Godot's expand transform. On a large display give
+## the hall more room while still growing the type. A short landscape screen can trade
+## some vertical space for larger text and buttons, keeping all four cards across.
+static func ui_canvas(points: Vector2) -> Vector2i:
+	var fit: float = minf(points.x / 1280.0, points.y / 720.0)
+	var growth: float = clampf((fit - 1.0) * 0.5, 0.0, 0.25)
+	var height: float = clampf(360.0 + points.y * 0.5, 600.0, 720.0)
+	return Vector2i(roundi(1280.0 * (1.0 + growth)), roundi(height * (1.0 + growth)))
+
+
+func _resize_ui() -> void:
+	var window: Window = get_window()
+	if window.size.x <= 0 or window.size.y <= 0:
+		return
+	var points: Vector2 = Vector2(window.size)
+	if OS.has_feature("web"):
+		# The web export fills the page. Use CSS pixels so a Retina phone keeps its
+		# compact layout regardless of the canvas backing resolution and browser zoom.
+		var css: Variant = JavaScriptBridge.eval("window.innerWidth + ',' + window.innerHeight", true)
+		if css is String:
+			var dims: PackedStringArray = (css as String).split(",")
+			if dims.size() == 2:
+				points = Vector2(dims[0].to_float(), dims[1].to_float())
+	else:
+		points /= maxf(1.0, DisplayServer.screen_get_scale(window.current_screen))
+	var target: Vector2i = ui_canvas(points)
+	if window.content_scale_size != target:
+		window.content_scale_size = target
+
+
 func _ready() -> void:
+	get_window().size_changed.connect(_resize_ui, CONNECT_DEFERRED)
+	_resize_ui()
 	open_account(OS.get_cmdline_user_args())
 	setup()
+	world.masters.stream_encounters = true
 	set_touch(TouchInput.coarse_pointer())
 	sound.start_warm()
 	# The web build's cloud sign-in starts after the save is read, so guest play never waits for the network.
@@ -623,9 +656,12 @@ func frame(usec: int) -> void:
 
 func _frame_fight(usec: int) -> void:
 	var dt: float = usec / 1000000.0
-	if state == State.RUNNING:
+	var holding: bool = not world.masters.pending.is_empty()
+	if state == State.RUNNING and holding:
+		driver.reset_clock()
+	elif state == State.RUNNING:
 		var mv: Vector2 = _move()
-		driver.advance(usec, mv.x, mv.y)
+		driver.advance(usec, mv.x, mv.y, world.masters.stream_encounters)
 		world.note_events(fight, driver.frame_events)
 		hud.take_events(fight, driver.frame_events)
 		if cues != null:
@@ -639,10 +675,12 @@ func _frame_fight(usec: int) -> void:
 	if state != State.RUNNING:
 		touch.end_stick()
 	hud.show_stick(touch)
-	world.fx.running = state == State.RUNNING
+	world.fx.running = state == State.RUNNING and not holding
 	world.update(fight, dt)
-	hud.update(fight, dt if state == State.RUNNING else 0.0)
-	if driver.slow_frames > 0:
+	hud.update(fight, dt if state == State.RUNNING and not holding else 0.0)
+	if not world.masters.pending.is_empty():
+		hud.time_label.text += "  (loading opponent…)"
+	elif driver.slow_frames > 0:
 		# The fight could not keep up with real time this last second: it is playing slower than it should.
 		hud.time_label.text += "  (slowed)"
 
@@ -708,6 +746,8 @@ func touch_event(event: InputEvent) -> bool:
 		if mb.device != InputEvent.DEVICE_ID_EMULATION:
 			if mb.pressed and touch.used:
 				set_touch(false)
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and state == State.RUNNING:
+				return _inspect_slot(mb.position)
 			return false
 		touch.steer_emulated(mb)
 		return mb.pressed and in_grace()
@@ -752,6 +792,8 @@ func _screen_touch(st: InputEventScreenTouch) -> bool:
 	if portrait_shown():
 		return true
 	if state == State.RUNNING:
+		if _inspect_slot(st.position):
+			return true
 		match hud.touch_hit(st.position):
 			"dash":
 				driver.press_dash()
@@ -893,6 +935,8 @@ func handle_key(code: Key) -> bool:
 			if code == KEY_ESCAPE or code == KEY_P:
 				resume()
 				return true
+			if hud.readout.visible:
+				return false
 			if code == KEY_R:
 				restart()
 				return true
@@ -932,12 +976,23 @@ func _keep_purse() -> void:
 	hud.trial_jade = AccountNum.f(now["trial_jade"])
 
 
-func pause() -> void:
+func _inspect_slot(point: Vector2) -> bool:
+	var id: String = hud.build_bar.equipped_at(point)
+	if id == "":
+		return false
+	pause(id)
+	return true
+
+
+func pause(inspect_id: String = "") -> void:
 	if state != State.RUNNING:
 		return
 	state = State.PAUSED
 	touch.end_stick()
-	hud.show_pause(fight, fight_seed)
+	if inspect_id == "":
+		hud.show_pause(fight, fight_seed)
+	else:
+		hud.readout.present(fight, hud.build_bar.slots, inspect_id)
 	if sound != null:
 		sound.q("ui_open")
 

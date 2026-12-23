@@ -32,6 +32,43 @@ static func _fingerprint(f: Fight) -> String:
 	return "/".join(parts)
 
 
+func test_qi_crystals_and_hinged_chests() -> void:
+	var w: WorldView = WorldView.new()
+	var f: Fight = Fight.new(9)
+	var qi: Drop = Drop.new()
+	qi.type = "qi"
+	var chest: Drop = Drop.new()
+	chest.type = "chest"
+	chest.x = 70.0
+	f.drops.clear()
+	f.drops.append(qi)
+	f.drops.append(chest)
+	var before: String = _fingerprint(f)
+	w.art.begin(w.camera)
+	w._draw_drops(f)
+	eq(w.crystal.mm.mesh.get_faces().size(), 24, "eight triangular faces on the crystal")
+	eq(w.ball.n, 0, "no sphere for qi")
+	eq(w.crystal.n, 6, "the qi crystal and its core plus four rising chest sparks")
+	eq(w.box.n, 8, "chest, lid, four straps, lip and lining")
+	eq(w.art.bill.n, 2, "both pickups glow")
+	eq(w.art.sheets[ArtDraw.A].n, 1, "one chest beacon")
+	var height: float = w.crystal._buf[7]
+	var spin: float = w.crystal._buf[2]
+	var pitch: float = w.box._buf[w.box.floats + 6]
+	w._clock = 0.5
+	w.fx.lite = true
+	w.crystal.begin()
+	w.box.begin()
+	w.art.begin(w.camera)
+	w._draw_drops(f)
+	ok(w.crystal._buf[7] != height and w.crystal._buf[2] != spin, "qi bobs and spins")
+	ok(pitch != 0.0 and w.box._buf[w.box.floats + 6] != pitch, "the tilted lid moves")
+	eq(w.crystal.n, 2, "lite retains the crystal but omits sparks")
+	eq(w.art.bill.n, 1, "lite keeps the chest halo")
+	eq(_fingerprint(f), before, "drawing pickups leaves the fight untouched")
+	w.free()
+
+
 func test_every_stage_has_its_ground_and_light() -> void:
 	var d: Dictionary = ViewData.read(StageLook.PATH)
 	var n: int = ViewData.list(d, "stages").size()

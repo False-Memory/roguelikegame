@@ -32,11 +32,10 @@ const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridian
 const FLASH_S: float = 2.6
 ## The lobby's margin at the left and right of the screen.
 const FRAME_PAD: float = 18.0
-## The Courtyard's hero tiles' portraits (hall.js court-pick: a picture a little wider than tall, 84 px tiles), small
-## enough that the seven tiles stand in one row beside the hero's figure.
-const PICK_W: float = 70.0
-const PICK_H: float = 62.0
-const PICK_TILE_W: float = 84.0
+## Keep portraits close to the edges of the tiles, leaving room for seven names on one line.
+const PICK_W: float = 92.0
+const PICK_H: float = 76.0
+const PICK_TILE_W: float = 96.0
 const PICK_FONT: int = 13
 ## The side rail's width and its glyphs' (style.css #hallNav.many: 34 px rings).
 const RAIL_W: float = 84.0
@@ -47,7 +46,8 @@ const STAGE_ICON: float = 32.0
 ## holds the dialog's frame, title and buttons).
 const DIALOG_W: float = 600.0
 const DIALOG_TEXT_MAX_H: float = 450.0
-## The top bar's width: the fixed 1280 view less the frame's 18 px sides.
+## Constrain the page on ultrawide screens. Before the first layout use the reference canvas.
+const FRAME_MAX_W: float = 1500.0
 const TOP_W: float = 1244.0
 ## The narrowest the title gets when the purse and the rank need the room.
 const BRAND_MIN_W: float = 120.0
@@ -100,6 +100,8 @@ var peril_max: PackedInt32Array = PackedInt32Array()
 
 # ---- the shell ----
 var root: Control
+var frame: VBoxContainer
+var flash_box: PanelContainer
 var jade_label: Label
 var stones_label: Label
 var shards_label: Label
@@ -192,6 +194,11 @@ var hero_slot: Control = null
 ## The Courtyard's Begin and its line, under the page beside the figure, so that it is in sight however far the
 ## page is scrolled: court_gap stands for the figure's column (the keys' two hint lines, under the figure's feet),
 ## court_go holds the button, court_end the scroll bar.
+var compact: bool = false
+var court_heading: Label
+var court_note: Label
+var court_panels: Array[VBoxContainer] = []
+var court_pictures: Array[HeroPortrait] = []
 var court_bar: HBoxContainer
 var court_gap: VBoxContainer
 var court_go: VBoxContainer
@@ -226,7 +233,7 @@ func _init() -> void:
 	root.add_child(models)
 	showcase = HeroShowcase.new(models)
 	under.add_child(showcase)
-	var frame: VBoxContainer = VBoxContainer.new()
+	frame = VBoxContainer.new()
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.offset_left = FRAME_PAD
 	frame.offset_right = -FRAME_PAD
@@ -234,7 +241,7 @@ func _init() -> void:
 	frame.offset_bottom = -8.0
 	frame.add_theme_constant_override("separation", 6)
 	root.add_child(frame)
-	_build_top(frame)
+	_build_top()
 	notice_label = label(frame, "", 16, BAD)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice_label.visible = false
@@ -274,18 +281,63 @@ func _init() -> void:
 	root.add_child(over)
 	over.add_child(showcase.grip)
 	showcase.grip.scroll = scroll
+	_build_flash()
 	_build_dialog()
 	set_account({})
+	root.resized.connect(_fit_frame)
 
 
 ## In the tree the bar's boxes take their theme variations (pill, chip): fit the title to those widths.
 func _ready() -> void:
+	_fit_frame()
+
+
+func _fit_frame() -> void:
+	var inset: float = maxf(FRAME_PAD, floorf((root.size.x - FRAME_MAX_W) * 0.5))
+	frame.offset_left = inset
+	frame.offset_right = -inset
+	var short: bool = root.size.y > 0.0 and root.size.y < 700.0
+	if short != compact:
+		compact = short
+		var side: float = 16.0 if compact else RAIL_ICON
+		for id: String in PAGES:
+			_resize_art(nav_buttons[id] as Button, nav_icons[id] as Control, Vector2(side, side))
+		_fit_choices()
 	_fit_top()
+	if dialog.visible:
+		_fit_dialog = true
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_free_trash()
+
+
+## The blank icon reserves space for the artwork drawn over it by with_art.
+func _resize_art(b: Button, art: Control, dims: Vector2) -> void:
+	if art.custom_minimum_size == dims:
+		return
+	art.custom_minimum_size = dims
+	art.offset_left = -dims.x * 0.5
+	art.offset_right = dims.x * 0.5
+	art.offset_bottom = art.offset_top + dims.y
+	b.icon = blank(int(dims.x), int(dims.y))
+
+
+## Follow the browser game's short-screen layout. Keep every action and the locked hero's
+## recruitment cost, trimming the decorative space and the redundant survival reminder first.
+func _fit_choices() -> void:
+	if court_slot == null:
+		return
+	court_heading.visible = not compact
+	if court_note != null:
+		court_note.visible = not compact or not is_hero_open(hero)
+	for box: VBoxContainer in court_panels:
+		box.add_theme_constant_override("separation", 3 if compact else 6)
+		var pc: PanelContainer = box.get_parent() as PanelContainer
+		pc.add_theme_stylebox_override("panel", GameTheme.box("court_short" if compact else "sheet"))
+	for i: int in court_pictures.size():
+		_resize_art(hero_buttons[i], court_pictures[i], Vector2(PICK_W, 54.0 if compact else PICK_H))
 
 
 ## Frees what the builds took off the screen. Only between frames (or when the lobby goes): a button whose press
@@ -310,21 +362,28 @@ func _process(delta: float) -> void:
 		_flash_t -= delta
 		if _flash_t <= 0.0:
 			flash_label.text = ""
+			flash_box.visible = false
 
 
-func _build_top(frame: VBoxContainer) -> void:
-	var top: HBoxContainer = row(frame, 8)
+func _build_top() -> void:
+	var bar: PanelContainer = PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", GameTheme.box("hall_bar"))
+	frame.add_child(bar)
+	var top: HBoxContainer = row(bar, 8)
 	top_bar = top
-	var brand: Label = label(top, "山 Sworn to the End 生死与共 · Sect Hall", 22)
+	var crest: TextureRect = TextureRect.new()
+	crest.texture = preload("res://art/lobby/icon.png")
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crest.custom_minimum_size = Vector2(40.0, 40.0)
+	top.add_child(crest)
+	var brand: Label = label(top, "Sworn to the End 生死与共 · Sect Hall", 22)
 	brand.theme_type_variation = "TitleLabel"
 	# The title gives way (ends in "…") when a long rank and a large purse need the room (_fit_top).
 	brand.clip_text = true
 	brand.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	brand_label = brand
-	flash_label = label(top, "", 16, GameTheme.color("gold2"))
-	flash_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	flash_label.clip_text = true
+	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jade_label = label(pill(top), "", 16, GameTheme.color("jade"))
 	stones_label = label(pill(top), "", 16, GameTheme.color("stone"))
 	shards_label = label(pill(top), "", 16)
@@ -339,17 +398,44 @@ func _build_top(frame: VBoxContainer) -> void:
 	gear.theme_type_variation = "ChipButton"
 	gear.tooltip_text = "Sound and gameplay settings"
 	settings_button = gear
-	rule(frame, false)
+
+
+## hall-flash floats above the page so messages have room even with a full purse and a long rank.
+func _build_flash() -> void:
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	center.offset_top = 68.0
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(center)
+	flash_box = PanelContainer.new()
+	flash_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_box.add_theme_stylebox_override("panel", GameTheme.box("hall_flash"))
+	flash_box.visible = false
+	center.add_child(flash_box)
+	flash_label = label(flash_box, "", 16, GameTheme.color("gold2"))
+	flash_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 ## The side rail (hall.js hallNav, style.css #hallNav): a button per page, top to bottom, with the page's glyph in a
 ## ring (data/view/icons.json "pages"), its name under it, its badge in the corner and, while keys are shown, its key.
 ## The page open now has the gold bar and the glowing glyph.
 func _build_rail(parent: Control) -> void:
+	var backing: PanelContainer = PanelContainer.new()
+	backing.add_theme_stylebox_override("panel", GameTheme.box("hall_rail"))
+	parent.add_child(backing)
+	# On a short screen or with a save notice, the last page must still be reachable.
+	var strip: ScrollContainer = ScrollContainer.new()
+	strip.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	strip.custom_minimum_size.x = RAIL_W + 12.0
+	backing.add_child(strip)
 	var rail: VBoxContainer = VBoxContainer.new()
+	rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rail.alignment = BoxContainer.ALIGNMENT_CENTER
 	rail.add_theme_constant_override("separation", 2)
 	rail.custom_minimum_size = Vector2(RAIL_W, 0.0)
-	parent.add_child(rail)
+	strip.add_child(rail)
 	var glyphs: Dictionary = GlyphIcon.icons().get("pages", {})
 	for k: int in PAGES.size():
 		var id: String = PAGES[k]
@@ -616,6 +702,7 @@ func bar(parent: Control, frac: float, w: float = 240.0, color: Color = GOLD) ->
 
 func flash(text: String) -> void:
 	flash_label.text = text
+	flash_box.visible = text != ""
 	_flash_t = FLASH_S
 
 
@@ -739,7 +826,8 @@ func fit_dialog() -> void:
 		h += 10.0 + dialog_extra.get_combined_minimum_size().y
 	# Once laid out, the scrolled box knows its own height; the estimate above covers the frame before that.
 	h = maxf(h, (dialog_body.get_parent() as Control).get_combined_minimum_size().y)
-	dialog_scroll.custom_minimum_size = Vector2(DIALOG_W + 12.0, minf(h, DIALOG_TEXT_MAX_H))
+	var limit: float = maxf(120.0, root.size.y - 270.0) if root.size.y > 0.0 else DIALOG_TEXT_MAX_H
+	dialog_scroll.custom_minimum_size = Vector2(DIALOG_W + 12.0, minf(h, limit))
 
 
 func _dialog_press(fn: Variant) -> void:
@@ -1140,6 +1228,9 @@ func refresh() -> void:
 	body.add_theme_constant_override("separation", 10)
 	scroll.add_child(body)
 	hero_buttons.clear()
+	court_pictures.clear()
+	court_panels.clear()
+	court_note = null
 	stage_buttons.clear()
 	court_slot = null
 	hero_slot = null
@@ -1218,7 +1309,7 @@ func place_showcase() -> void:
 		var reach: Vector2 = LobbyScene.vec2(LobbyScene.part("court_box", sd), "reach", Vector2(0.2, 0.16))
 		var top: float = view.position.y
 		var h: float = maxf(60.0, (feet_y - top) / (1.0 - feet))
-		var w: float = col.size.x * (1.0 + 2.0 * reach.x)
+		var w: float = minf(col.size.x, h) * (1.0 + 2.0 * reach.x)
 		var draw: Rect2 = Rect2(col.position.x + col.size.x / 2.0 - w / 2.0, top, w, h)
 		var pw: float = minf(col.size.x * 0.55, 240.0)
 		var stand: Rect2 = Rect2(col.position.x + (col.size.x - pw) / 2.0, feet_y - pw * 1.2, pw, pw * 1.2)
@@ -1237,17 +1328,17 @@ func place_showcase() -> void:
 		showcase.place(local, Rect2(hit.position - view.position, hit.size), local, density)
 
 
-## Gives the figure's column what the menu beside it leaves of the page, up to its width from the data: the page
+## The figure's column can grow past its reference width on a wide screen. The page
 ## scrolls only up and down, so a column wider than that would widen the whole lobby past the screen's edge.
 func _fit_court(most: float) -> void:
 	var cols: Control = court_slot.get_parent() as Control
 	var menu_col: Control = cols.get_child(cols.get_child_count() - 1) as Control
 	var bar: VScrollBar = scroll.get_v_scroll_bar()
-	# The page's own width: from its left edge to the frame's right edge (FRAME_PAD from the screen's).
-	var page_w: float = root.get_global_rect().end.x - FRAME_PAD - scroll.get_global_rect().position.x
+	# Keep the trial and its Begin button aligned. On large screens use the extra room for the vista.
+	var page_w: float = root.get_global_rect().end.x - frame.offset_left - scroll.get_global_rect().position.x
 	var room: float = page_w - (bar.size.x if bar.visible else 0.0) - menu_col.get_combined_minimum_size().x \
 			- float(cols.get_theme_constant("separation"))
-	var want: float = clampf(floorf(room), 0.0, most)
+	var want: float = clampf(floorf(room), 0.0, maxf(most, floorf(page_w * 0.44)))
 	if absf(court_slot.custom_minimum_size.x - want) >= 1.0:
 		court_slot.custom_minimum_size.x = want
 	# Begin under the menu: past the figure's column, short of the scroll bar.
@@ -1255,9 +1346,17 @@ func _fit_court(most: float) -> void:
 	court_end.custom_minimum_size.x = bar.size.x if bar.visible else 0.0
 
 
-## Gives the title the width the rest of the top bar leaves within TOP_W (its whole text when it fits), so a long
+## Gives the title the width the rest of the top bar leaves in the frame (its whole text when it fits), so a long
 ## rank and a large purse never push the help button off the screen.
 func _fit_top() -> void:
+	# Keep help and settings reachable even with a very long rank and a large purse.
+	rank_button.tooltip_text = rank_button.text
+	var rank_font: Font = rank_button.get_theme_font("font")
+	var rank_w: float = rank_font.get_string_size(rank_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			rank_button.get_theme_font_size("font_size")).x
+	rank_button.custom_minimum_size.x = minf(240.0, ceilf(rank_w) + GameTheme.box("chip").get_minimum_size().x + 4.0)
+	rank_button.clip_text = true
+	rank_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var others: float = 0.0
 	var n: int = 0
 	for c: Node in top_bar.get_children():
@@ -1271,7 +1370,9 @@ func _fit_top() -> void:
 	var f: Font = brand_label.get_theme_font("font")
 	var whole: float = ceilf(f.get_string_size(brand_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 			brand_label.get_theme_font_size("font_size")).x) + 2.0
-	brand_label.custom_minimum_size.x = clampf(TOP_W - others, BRAND_MIN_W, whole)
+	var available: float = minf(FRAME_MAX_W, root.size.x - 2.0 * FRAME_PAD) if root.size.x > 0.0 else TOP_W
+	var margins: float = GameTheme.box("hall_bar").get_minimum_size().x
+	brand_label.custom_minimum_size.x = clampf(available - margins - others, BRAND_MIN_W, whole)
 
 
 ## The least width c needs for its text now. Measured afresh: a Control's own cached least size is only brought up
@@ -1376,6 +1477,8 @@ func _court() -> void:
 		para(col, "This account was opened from a file named on the command line: it is played and never written.", 14, DIM)
 	# hall.js hallCourt: the hero's figure on the ledge at the left (HeroShowcase, laid over court_slot), the menu at
 	# the right.
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	var cols: HBoxContainer = row(col, 14)
 	court_slot = Control.new()
 	court_slot.name = "FigureColumn"
@@ -1387,14 +1490,18 @@ func _court() -> void:
 	menu_col.add_theme_constant_override("separation", 10)
 	cols.add_child(menu_col)
 	col = menu_col
-	var left: VBoxContainer = panel(menu_col, "Choose a wanderer  (Left / Right)")
+	var left: VBoxContainer = panel(menu_col)
+	court_heading = kicker(left, "Choose a wanderer  (Left / Right)")
+	court_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# The Trial's heading carries the Vows and Ascent chips (and "Not saving") at its right, so that the page needs no
 	# scrolling at 1280x720.
 	var right: VBoxContainer = panel(menu_col)
+	court_panels.assign([left, right])
 	var trial_head: HBoxContainer = row(right, 10)
 	label(trial_head, "Trial  (Up / Down)", 19, GOLD)
 	rule(right, false)
 	var hr: HFlowContainer = flow(left)
+	hr.alignment = FlowContainer.ALIGNMENT_CENTER
 	for i: int in hero_open.size():
 		var ah: Variant = AccountNum.item(account.get("heroes", []) as Array, i)
 		var txt: String = TestAccount.hero_name(i)
@@ -1405,7 +1512,8 @@ func _court() -> void:
 		if not account.is_empty() and LobbyText.hero_action(account, i)["ready"] == true:
 			txt = "• " + txt
 		var b: Button = button(hr, txt, select_hero.bind(i), false)
-		b.theme_type_variation = "TileButton"
+		b.theme_type_variation = "PortraitButton"
+		b.tooltip_text = txt
 		b.toggle_mode = true
 		b.set_pressed_no_signal(i == hero)
 		# hall.js court-pick: the hero's portrait over the name, grey while locked.
@@ -1422,25 +1530,17 @@ func _court() -> void:
 			tint(b, TestAccount.hero_color(i))
 			pic.border = TestAccount.hero_color(i)
 		hero_buttons.append(b)
-	# The chosen hero's card: its first line (name and weapon) as a title in the hero's colour, the rest under it.
-	var card: String = LobbyText.hero_card(account, hero)
-	var cut: int = card.find("\n")
-	# The card's last line (stars, level, Power) at the title's right, the trait under them.
-	var title_row: HBoxContainer = row(left, 12)
-	var hero_title: Label = label(title_row, card.left(cut) if cut >= 0 else card, 26, TestAccount.hero_color(hero))
+		court_pictures.append(pic)
+	# Give the title and the standing separate lines so the weapon never wraps around the level cost.
+	var lines: PackedStringArray = LobbyText.hero_card(account, hero).split("\n")
+	var hero_title: Label = label(left, lines[0], 28, TestAccount.hero_color(hero))
 	hero_title.theme_type_variation = "TitleLabel"
-	# Wraps rather than widening the column: the rail leaves the page less room than the full width.
+	hero_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hero_title.custom_minimum_size = Vector2(200.0, 0.0)
-	hero_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rest: PackedStringArray = (card.substr(cut + 1) if cut >= 0 else "").split("\n")
-	if rest.size() > 1:
-		var standing: Label = label(title_row, rest[rest.size() - 1], 16)
-		standing.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		standing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		standing.size_flags_vertical = Control.SIZE_FILL
-		rest.resize(rest.size() - 1)
-	hero_info = para(left, "\n".join(rest), 16)
+	if lines.size() > 2:
+		para(left, lines[2], 15, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_info = para(left, lines[1], 16)
+	hero_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# The stage selector (the endless stages; the owner, 21 December 2026: "the same navigation as the Tribulation
 	# selector"): the chosen stage's tile between two arrows that step through the open stages (each cleared stage
 	# opens the next), and a jump to the highest open one.
@@ -1522,13 +1622,19 @@ func _court() -> void:
 	go_button.add_theme_font_size_override("font_size", 24)
 	go_button.custom_minimum_size = Vector2(0.0, 54.0)
 	if note != "":
-		para(court_go, note, 14, DIM)
+		var detail: Label = para(court_go, note, 14)
+		court_note = detail
+		detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		detail.add_theme_color_override("font_outline_color", GameTheme.color("ink"))
+		detail.add_theme_constant_override("outline_size", 5)
 	# The keys' hints under the figure, beside Begin: outlined, as they lie over the picture.
 	_fight_hint = para(court_gap, "", 12, DIM)
 	_hall_hint = para(court_gap, "", 12, DIM)
 	for h: Label in [_fight_hint, _hall_hint]:
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		h.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.06, 0.9))
 		h.add_theme_constant_override("outline_size", 4)
+	_fit_choices()
 	_hints()
 
 
@@ -1577,11 +1683,11 @@ func _hints() -> void:
 	if not is_instance_valid(_fight_hint) or not is_instance_valid(_hall_hint):
 		return
 	if touch_on:
-		_fight_hint.text = "In the fight: drag anywhere to move  ·  tap 风 for Wind Step  ·  the button top right pauses  ·  tap a card"
-		_hall_hint.text = "In the hall: tap the pages above  ·  drag a list to scroll it  ·  on the chart drag to pan, pinch to zoom"
+		_fight_hint.text = "In combat, drag anywhere to move  ·  Tap Wind Step to dash"
+		_hall_hint.text = "Drag lists to scroll  ·  Pinch the chart to zoom"
 	else:
-		_fight_hint.text = "In the fight: WASD or arrows move  ·  Space Wind Step  ·  Esc or P pause  ·  1-4 pick a card  ·  R reroll  ·  B banish"
-		_hall_hint.text = "In the hall: 1-9 open the pages (or click them above)  ·  Q / E previous and next page  ·  Esc closes a window"
+		_fight_hint.text = "WASD or arrows to move  ·  Space to Wind Step"
+		_hall_hint.text = "1–9 pages  ·  Q / E switch pages  ·  Esc closes a window"
 
 
 ## Begin (hall.js hallBegin): a run with an unlocked hero; a locked hero that can be recruited is recruited.

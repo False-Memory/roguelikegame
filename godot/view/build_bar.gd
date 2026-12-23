@@ -16,6 +16,8 @@ const KINDS: Array = [["weapon", "武"], ["passive", "心"], ["inscription", "�
 
 ## What the bar shows, slot by slot (read by the tests): {kind, id ("" for an empty slot), level, max, look}.
 var slots: Array[Dictionary] = []
+## Filled slots only. GameMain resolves both real mouse clicks and finger presses here.
+var equipped: Dictionary = {}
 var _sig: String = ""
 var _row: HBoxContainer
 
@@ -49,6 +51,7 @@ func refresh(f: Fight) -> void:
 		return
 	_sig = sig
 	slots.clear()
+	equipped.clear()
 	for c: Node in _row.get_children():
 		_row.remove_child(c)
 		c.queue_free()
@@ -73,7 +76,20 @@ func refresh(f: Fight) -> void:
 			var e: Dictionary = entries[i] if i < entries.size() else {"kind": kind, "id": "", "level": 0, "max": 0,
 					"look": "locked", "glyph": str(k[1]), "color": "#bda572"}
 			slots.append(e)
-			group.add_child(_slot(e))
+			var box: Control = _slot(e)
+			group.add_child(box)
+			if e["id"] != "":
+				equipped[e["id"]] = box
+				box.mouse_filter = Control.MOUSE_FILTER_STOP
+				box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+func equipped_at(point: Vector2) -> String:
+	for id: String in equipped:
+		var slot: Control = equipped[id]
+		if slot.get_global_rect().has_point(point):
+			return id
+	return ""
 
 
 ## The arts of one bag in the order they were taken, unions with the weapons (hud.js artSummary).
@@ -88,7 +104,7 @@ func _entries(f: Fight, ar: Armory, kind: String) -> Array[Dictionary]:
 				"look": "awake" if ar.awake.has(sid) else "", "glyph": str(def.get("glyph", "")), "color": def.get("color", null)})
 	if kind == "weapon":
 		# In the data's order of unions, as arts.js artSummary lists them.
-		for u: Dictionary in f.data.unions:
+		for u: Dictionary in f.data.all_unions():
 			var sid: String = str(u.get("id"))
 			if not ar.fused.has(sid):
 				continue

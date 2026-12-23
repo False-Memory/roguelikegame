@@ -63,14 +63,15 @@ const FOE_COLORS: Dictionary = {
 	"warden": "#5b6bb0", "thief": "#f0d040", "rival": "#a050c8", "master": "#d02848",
 }
 const DROP_COLORS: Dictionary = {
-	"qi": "#5fe0ff", "jade": "#6ee08a", "stone": "#6aaaff", "bun": "#ffe8c8", "vortex": "#b080ff",
-	"talisman": "#ffd24a", "chest": "#e0a030", "merit": "#ff9a3a", "shard": "#c582ff", "page": "#f4f0e0",
+	"jade": "#6ee08a", "stone": "#6aaaff", "bun": "#ffe8c8", "vortex": "#b080ff",
+	"talisman": "#ffd24a", "merit": "#ff9a3a", "shard": "#c582ff", "page": "#f4f0e0",
 }
 const STORM_COLORS: Dictionary = {"fire": "#ff7a3a", "spout": "#5ac8ff", "ice": "#bfe8ff", "arrows": "#d8c890"}
 
 var cyl: ViewBatch
 var box: ViewBatch
 var ball: ViewBatch
+var crystal: ViewBatch
 var disc: ViewBatch
 var ring: ViewBatch
 var bar: ViewBatch
@@ -159,9 +160,9 @@ var _foe_cols: Dictionary = {}
 var _clock: float = 0.0
 ## Frames left of the warm-up behind the lobby (prewarm); 0: none.
 var warming: int = 0
-## The warm-up's frames: the ground, the hero's nose, its body, the seven batches, the props, the hero's model,
+## The warm-up's frames: the ground, the hero's nose, its body, the eight batches, the props, the hero's model,
 ## the foes' models, the masters' glow, the feedback's text.
-const WARM_PARTS: int = 20
+const WARM_PARTS: int = 21
 
 
 
@@ -245,7 +246,8 @@ func _init() -> void:
 	var quad: PlaneMesh = PlaneMesh.new()
 	quad.size = Vector2(1.0, 1.0)
 	soft = ViewBatch.new(self, quad, ViewShade.soft(), 64)
-	_batches = [cyl, box, ball, disc, ring, bar, soft]
+	crystal = ViewBatch.new(self, _crystal_mesh(), ViewShade.unlit(false), 256)
+	_batches = [cyl, box, ball, disc, ring, bar, soft, crystal]
 	crowd = FoeCrowd.new(self)
 	look_mats.append_array(crowd.mats)
 	masters = MasterView.new()
@@ -738,23 +740,76 @@ func _prop_batch(type: String, boxed: bool) -> ViewBatch:
 	return prop_batches[":box"] if boxed else prop_batches[":cyl"]
 
 
+## r3fx.js r3xDrops uses a unit octahedron (two four-sided pyramids) for qi and chest sparks.
+static func _crystal_mesh() -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.UP, Vector3.DOWN, Vector3.RIGHT,
+			Vector3.BACK, Vector3.LEFT, Vector3.FORWARD])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 2,
+			1, 3, 2, 1, 4, 3, 1, 5, 4, 1, 2, 5])
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## The browser's pickup scale (r3xU) applies to meshes and halos, but not beams.
+const PICKUP_SCALE: float = 1.4
+
+
+func _draw_qi(d: Drop, phase: float) -> void:
+	var s: float = (4.6 + minf(4.0, d.value * 0.45)) * PICKUP_SCALE
+	var h: float = 13.0 + sin(_clock * 3.0 + phase) * 2.5
+	var spin: float = _clock * 2.2 + phase
+	crystal.add(d.x, h, d.y, s * 0.62, s * 1.2, s * 0.62, spin, Color("#81ffe1"))
+	crystal.add(d.x, h + s * 0.35, d.y, s * 0.28, s * 0.5, s * 0.28, spin, Color.WHITE)
+	if not fx.lite or d.value > 3.0:
+		art.halo(d.x, h, d.y, s * 2.0, Color("#60ffcd"), 0.35)
+
+
+func _draw_chest(x: float, z: float, phase: float) -> void:
+	var u: float = PICKUP_SCALE
+	var gold: Color = Color("#e8bf62")
+	var pulse: float = sin(_clock * 5.0 + phase)
+	# Scale the offsets with the pieces so that the lid stays on its back hinge and the gold lining shows.
+	var hinge: Vector3 = Vector3(x, 16.0 * u, z - 11.0 * u)
+	var tilt: Basis = Basis(Vector3.RIGHT, -0.62 - sin(_clock * 2.0 + phase) * 0.07)
+	var lid: Vector3 = hinge + tilt * Vector3(0.0, 3.5 * u, 11.0 * u)
+	box.add(x, 8.0 * u, z, 30.0 * u, 16.0 * u, 22.0 * u, 0.0, Color("#5b2c1c"))
+	box.add_basis(tilt.scaled_local(Vector3(30, 7, 22) * u), x, lid.y, lid.z, Color("#8a4526"), Color.WHITE)
+	for side: float in [-10.0, 10.0]:
+		var bx: float = x + side * u
+		box.add(bx, 8.0 * u, z, 3.6 * u, 16.6 * u, 22.6 * u, 0.0, gold)
+		box.add_basis(tilt.scaled_local(Vector3(3.6, 7.6, 22.6) * u), bx, lid.y, lid.z, gold, Color.WHITE)
+	box.add(x, 16.4 * u, z + 10.5 * u, 30.4 * u, 1.6 * u, 1.6 * u, 0.0, gold)
+	box.add(x, 16.6 * u, z, 25.0 * u, 0.8 * u, 17.0 * u, 0.0, Color("#ffe39a"))
+	art.halo(x, 22.0 * u, z, (92.0 + pulse * 8.0) * u, Color("#ffd27a"), 0.8)
+	art.beam(x, hinge.y, z, 4.5, 200.0, Color("#ffda79"), 0.35 + 0.06 * pulse)
+	if not fx.lite:
+		for j: int in 4:
+			var rise: float = fmod(_clock * 0.7 + j * 0.25, 1.0)
+			var a: float = j * 1.9 + _clock
+			crystal.add(x + cos(a) * 9.0 * (1.0 - rise * 0.4), 18.0 * u + rise * 50.0, z + sin(a) * 5.0,
+					1.8 * u, 2.8 * u, 1.8 * u, a, Color("#ffeaa8") * (1.0 - rise))
+
+
 func _draw_drops(f: Fight) -> void:
 	shown_drops = 0
 	for d: Drop in f.drops:
 		shown_drops += 1
+		if d.type == "qi":
+			_draw_qi(d, d.x * 0.05 + d.y * 0.03)
+			continue
+		if d.type == "chest":
+			_draw_chest(d.x, d.y, d.x * 0.05 + d.y * 0.03)
+			continue
 		var c: Color = Color.html(str(DROP_COLORS.get(d.type, "#ffffff")))
 		match d.type:
-			"qi":
-				var s: float = 4.0 + minf(d.value, 10.0) * 0.6
-				ball.add(d.x, 8.0, d.y, s, s, s, 0.0, c)
 			"jade", "bun":
 				ball.add(d.x, 10.0, d.y, 8.0, 8.0, 8.0, 0.0, c)
 			"vortex":
 				ring.add(d.x, 4.0, d.y, 18.0, 4.0, 18.0, 0.0, c)
 				ball.add(d.x, 10.0, d.y, 7.0, 7.0, 7.0, 0.0, c)
-			"chest":
-				box.add(d.x, 12.0, d.y, 34.0, 24.0, 24.0, 0.0, c)
-				ring.add(d.x, 2.0, d.y, 30.0, 2.0, 30.0, 0.0, Color(c, 0.7))
 			"page", "talisman":
 				box.add(d.x, 6.0, d.y, 14.0, 3.0, 18.0, _clock * 2.0, c)
 			_:
@@ -771,6 +826,8 @@ func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
 	masters.update(f, fdt, real_dt, t, PITCH, _hit_at, soft, ring)
 	for e: Foe in f.foes:
 		if e.dead or e.gone:
+			continue
+		if masters.pending.has(e.id):
 			continue
 		shown_foes += 1
 		var kname: String = e.kind.name

@@ -67,6 +67,14 @@ async function main() {
     }
     await fits('court', 'the Courtyard')
     await fits('tree', 'the Meridian Chart')
+    // Tailwind II previously repeated the bonus as both a description and a stat line.
+    await call('where:meridian:wind_b1_2')
+    const point = log.filter(l => /^WEBWHERE meridian:wind_b1_2 /.test(l)).pop() || ''
+    const target = point.match(/view=(\d+),(\d+) rect=(-?\d+),(-?\d+),(\d+),(\d+)/)
+    if (!target) throw new Error('Tailwind II is missing from the chart')
+    await page.mouse.click((+target[3] + target[5] / 2) * 1280 / target[1], (+target[4] + target[6] / 2) * 720 / target[2])
+    await sleep(500)
+    await shot('tailwind')
     // The chart zoomed in; the Courtyard on a Tribulation the stage has not opened (now.json opens 1 at most), and on
     // larger windows.
     await call('page:tree'); await call('press:+'); await call('press:+'); await shot('page-tree-zoom')
@@ -95,13 +103,13 @@ async function main() {
     await page.keyboard.press('Enter')
     await sleep(2500)
     await shot('fight')
-    // Walks in a circle to gather qi until the first level-up hand is up.
-    const keys = ['KeyD', 'KeyS', 'KeyA', 'KeyW']
-    const end = Date.now() + 90000
-    for (let i = 0; Date.now() < end && !log.slice(from).some(l => /^WEBSTATE CHOOSING/.test(l)); i++) {
-      const k = keys[i % 4]
-      await page.keyboard.down(k); await sleep(700); await page.keyboard.up(k)
-    }
+    // Use the checks-only probe so slow rendering cannot turn the card shot into another fight shot.
+    await call('fx:pickups')
+    await shot('pickups')
+    await call('fx:level')
+    const end = Date.now() + 15000
+    while (Date.now() < end && !log.slice(from).some(l => /^WEBSTATE CHOOSING/.test(l))) await sleep(100)
+    if (!log.slice(from).some(l => /^WEBSTATE CHOOSING/.test(l))) throw new Error('No level-up hand appeared')
     await sleep(400)
     await shot('cards')
     // Picks cards until the fight runs again, then pauses.
