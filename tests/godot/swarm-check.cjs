@@ -34,8 +34,9 @@ async function main() {
     page.on('pageerror', e => bad.push('page error: ' + e.message))
     await page.goto(base + '?probe')
     const end = Date.now() + 90000
-    while (Date.now() < end && !log.some(l => /^WEBREADY/.test(l))) await sleep(100)
-    if (!log.some(l => /^WEBREADY/.test(l))) throw new Error('the lobby did not take input')
+    // The world's shaders too: what is measured here is the fight.
+    while (Date.now() < end && !log.some(l => /^WEBWARM/.test(l))) await sleep(100)
+    if (!log.some(l => /^WEBWARM/.test(l))) throw new Error('the world was not ready')
     await page.focus('canvas')
     await page.keyboard.press('Escape'); await sleep(300)
     const call = c => page.evaluate(x => window.swornProbe(x), c)

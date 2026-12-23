@@ -184,6 +184,7 @@ async function playRun(p) {
   await p.page.focus('canvas')
   await p.page.keyboard.press('Digit1'); await sleep(300)
   const a = p.log.length
+  await waitLine(p, /^WEBWARM/, 90000)        // a fight asked for before waits for the world's shaders
   await p.page.keyboard.press('Enter')
   if (!check((await waitLine(p, /^WEBSTATE (RUNNING|CHOOSING)/, 10000, a)) >= 0, 'Enter did not start a fight')) return
   for (let i = 0; i < 8; i++) { await p.page.keyboard.down('KeyD'); await sleep(250); await p.page.keyboard.press('Digit1'); await p.page.keyboard.up('KeyD') }

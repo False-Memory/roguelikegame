@@ -29,6 +29,8 @@ func _init(parent: Node3D, mesh: Mesh, mat: Material, start_cap: int = 64, custo
 	node.multimesh = mm
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Hidden until it holds a copy: a shown batch is drawn, and its shader compiled, before anything is in it.
+	node.visible = false
 	parent.add_child(node)
 	_grow(maxi(1, start_cap))
 
@@ -36,6 +38,8 @@ func _init(parent: Node3D, mesh: Mesh, mat: Material, start_cap: int = 64, custo
 func _grow(c: int) -> void:
 	cap = c
 	mm.instance_count = c
+	if _shown < 0:
+		mm.visible_instance_count = 0
 	_buf.resize(c * floats)
 
 
@@ -119,3 +123,8 @@ func end() -> void:
 	if _shown < 0 or (n > 0) != (_shown > 0):
 		node.visible = n > 0
 	_shown = n
+
+
+## Copies drawn since the last end().
+func shown() -> int:
+	return maxi(_shown, 0)

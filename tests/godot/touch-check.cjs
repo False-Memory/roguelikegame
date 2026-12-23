@@ -85,6 +85,7 @@ async function main() {
     }, jsSave)
     await page.goto(base + '?probe')
     if ((await waitLine(p, /^WEBREADY/, 90000)) < 0) { fail('the lobby did not take input in 90 s'); return }
+    if ((await waitLine(p, /^WEBWARM/, 90000)) < 0) { fail('the world was not ready in 90 s'); return }
     const cdp = await context.newCDPSession(page)
     const fingers = async (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(q => ({ x: q[0], y: q[1], id: q[2] })) })
     const tap = async (x, y) => { await fingers('touchStart', [[x, y, 1]]); await sleep(60); await fingers('touchEnd', []); await sleep(250) }

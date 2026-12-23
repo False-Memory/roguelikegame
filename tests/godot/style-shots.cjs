@@ -37,6 +37,7 @@ async function main() {
     await page.goto(base + '?probe')
     const wait = async (re, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (log.some(l => re.test(l))) return true; await sleep(100) } return false }
     if (!await wait(/^WEBREADY/, 60000)) throw new Error('the lobby did not take input')
+    if (!await wait(/^WEBWARM/, 60000)) throw new Error('the world was not ready')
     // The lobby's hero figure is drawn from its model once the model has been fetched and read (WEBSHOW first).
     if (!await wait(/^WEBSHOW first .*live=true/, 30000)) console.log('FAIL the hero model did not arrive in 30 s: the shots show the portrait')
     await sleep(800)

@@ -266,45 +266,143 @@ func test_settings_read_the_camera_moments() -> void:
 	ok(s.cine, "only false turns them off")
 
 
-## Before the lobby, a warm-up behind a plain "Preparing the world" screen: one of every mesh and material and the
-## feedback's text are drawn for a few frames (so the first fight frame does not stop to compile shaders) while the
-## lobby is hidden and takes no keys; then the world is hidden and empty, and the lobby shows. A fight started during
-## the warm-up ends it at once.
-func test_warm_up_before_the_lobby() -> void:
+## The lobby comes first: it is drawn for two frames and then takes its keys, while the world behind it draws one of
+## every mesh and material and the feedback's text a part at a time, with frames of its own between the parts; then
+## the world is hidden and empty.
+func test_the_lobby_comes_before_the_warm_up() -> void:
 	var m: GameMain = _main()
 	eq(m.world.warming, 0, "no warm-up for a game outside the tree (the tests')")
 	m.warm_up()
-	ok(m.world.visible and m.world.warming > 0, "the world draws at first")
-	ok(m.preparing.visible and not m.menu.visible, "behind the preparing screen, the lobby hidden")
-	eq(m.state, GameMain.State.MENU, "in the lobby's state")
-	ok(m.handle_key(KEY_ENTER), "a key is taken")
-	eq(m.state, GameMain.State.MENU, "and does nothing: no fight starts")
-	for i: int in WorldView.WARM_PARTS - 1:
-		m.frame(FRAME_US)
-	ok(m.world.visible and m.world.hero_node.visible and m.world.hero_body.visible, "the hero is drawn")
-	for b: ViewBatch in [m.world.cyl, m.world.box, m.world.ball, m.world.disc, m.world.ring, m.world.bar]:
-		eq(b.mm.visible_instance_count, 1, "every batch draws one during the warm-up")
-	for b: ViewBatch in m.world.art._all:
-		ok(b.mm.visible_instance_count >= 1, "every art batch draws during the warm-up")
+	ok(m.menu.visible and not m.world.visible and m.preparing == null, "the lobby shows at once, with nothing over it")
+	ok(m.warming() and m.handle_key(KEY_ENTER), "a key before it is drawn is taken")
+	ok(m.fight == null and m._asked.is_empty(), "and does nothing")
 	m.frame(FRAME_US)
-	ok(not m.world.visible and m.world.warming == 0, "hidden after the last part")
-	eq(m.world.ring.mm.visible_instance_count, 0, "and empty")
-	ok(m.menu.visible and not m.preparing.visible, "then the lobby shows")
-	m.handle_key(KEY_ENTER)
-	ok(m.state != GameMain.State.MENU, "and takes its keys")
+	m.frame(FRAME_US)
+	ok(not m.warming(), "drawn, it takes input")
+	eq(m.world.warming, WorldView.WARM_PARTS, "before any part of the world")
+	eq(WorldView.WARM_PARTS, WorldView.WARM.size() + 1, "a frame for every part, and one that empties the world")
+	var parts: int = 0
+	var frames: int = 0
+	var whole: bool = false
+	while m.world.warming > 0 and frames < 2000:
+		var was: int = m.world.warming
+		m.frame(FRAME_US)
+		frames += 1
+		ok(m.menu.visible and not m.warming(), "the lobby stays open")
+		if m.world.warming == was:
+			ok(not m.world.visible, "the world is hidden between two parts")
+			continue
+		parts += 1
+		if m.world.warming == 1:
+			whole = true
+			ok(m.world.visible and m.world.hero_node.visible and m.world.hero_body.visible, "the hero is drawn")
+			for b: ViewBatch in [m.world.cyl, m.world.box, m.world.ball, m.world.disc, m.world.ring, m.world.bar]:
+				ok(b.shown() == 1 and b.node.visible, "every batch draws one in the last part")
+			for b: ViewBatch in m.world.art.batches():
+				ok(b.shown() >= 1 and b.node.visible, "every art batch draws in the last part")
+	ok(whole, "the last part draws everything")
+	eq(parts, WorldView.WARM_PARTS, "every part drawn once")
+	ok(frames >= parts * 8, "with the lobby's own frames between them (%d)" % frames)
+	ok(not m.world.visible, "hidden after the last part")
+	eq(m.world.ring.shown(), 0, "and empty")
+	for b: ViewBatch in m.world.art.batches():
+		ok(b.shown() == 0 and not b.node.visible, "the art batches too")
+	m.start_fight(0, 0, 0, 5)
+	ok(m.fight != null and m.state != GameMain.State.MENU, "a fight now starts at once")
 	m.show_menu()
-	eq(m.world.warming, 0, "only once")
+	eq(m.world.warming, 0, "the warm-up runs only once")
 	m.free()
+
+
+## A fight asked for before the warm-up is done waits behind the "Preparing the world" screen, whose bar fills with
+## a part every frame, and then starts as it was asked for.
+func test_a_fight_started_before_the_warm_up_is_done() -> void:
+	for early: int in [0, 2, 40]:
+		var m: GameMain = _main()
+		m.warm_up()
+		for i: int in early:
+			m.frame(FRAME_US)
+		m.extra_mods = [["max", "=", 5000.0]]
+		m.start_fight(0, 1, 0, 5)
+		m.extra_mods = []
+		ok(m.fight == null and m.state == GameMain.State.MENU, "no fight yet")
+		ok(m.preparing.visible and not m.menu.visible, "the preparing screen instead of the lobby")
+		ok(m.warming() and m.handle_key(KEY_ENTER), "which takes the keys")
+		var share: float = m._prep_bar.anchor_right
+		var frames: int = 0
+		while m.fight == null and frames < 400:
+			if m.world.warming > 1:
+				ok(m._prep_bar.anchor_right >= share, "the bar only fills")
+			share = m._prep_bar.anchor_right
+			m.frame(FRAME_US)
+			frames += 1
+		ok(m.fight != null, "the fight starts")
+		# The hero's model may take longer than the shaders, up to MODEL_WAIT_US.
+		ok(frames <= WorldView.WARM_PARTS + 3 + ceili(float(GameMain.MODEL_WAIT_US) / FRAME_US),
+				"as soon as the rest is done (%d frames)" % frames)
+		eq(m.world.warming, 0, "with every part drawn")
+		eq(m.fight.time(), 0.0, "the wait is not played after")
+		ok(m.world.visible and not m.preparing.visible and not m.menu.visible, "the world alone on the screen")
+		eq(m.stage_i, 1, "on the stage asked for")
+		eq(m.fight.heroes[0].stats.get_stat("max"), 5000.0, "with the changes asked for")
+		ok(m.extra_mods.is_empty() and m._asked.is_empty() and not m.warming(), "and nothing of it is kept")
+		m.frame(FRAME_US)
+		ok(m.world.visible, "its world stays shown")
+		m.free()
+	# Another account read while the fight waits (a cloud sign-out): its heroes and stages are not the ones asked for.
 	var m2: GameMain = _main()
 	m2.warm_up()
-	m2.frame(FRAME_US)
-	m2.start_fight(0, 0, 0, 5)
-	ok(m2.world.visible and m2.world.warming == 0, "a fight started during the warm-up ends it")
-	ok(not m2.preparing.visible and not m2.menu.visible, "with neither the preparing screen nor the lobby")
-	ok(m2.world.hero_body.visible, "the hero whole")
-	m2.frame(FRAME_US)
-	ok(m2.world.visible, "and its world stays shown")
+	m2.start_fight(0, 1, 0, 5)
+	m2.account = SaveClean.new().fresh()
+	for i: int in WorldView.WARM_PARTS + 3 + ceili(float(GameMain.MODEL_WAIT_US) / FRAME_US):
+		m2.frame(FRAME_US)
+	ok(m2.fight == null and m2.menu.visible and not m2.preparing.visible, "the lobby again, and no fight")
+	ok(not m2.warming(), "which takes input")
 	m2.free()
+
+
+## Every Shader object is five or six programs that stop a web page while they compile, so their number is kept
+## down: a new look goes into FxShader's kinds where it can. Raise the number only for one that cannot, and give it a
+## part of the warm-up (WorldView.WARM).
+const SHADERS: int = 19
+
+
+func test_the_world_is_drawn_by_few_shaders() -> void:
+	var m: GameMain = _main()
+	m.warm_up()
+	var found: Dictionary = {}
+	for i: int in 2000:
+		if m.world.warming == 0:
+			break
+		m.frame(FRAME_US)
+		_shaders_of(m.world, found)
+	ok(found.size() >= 10, "the world's shaders are found (%d)" % found.size())
+	ok(found.size() <= SHADERS, "%d Shader objects in the world, at most %d" % [found.size(), SHADERS])
+	print("INFO view shaders: %d Shader objects of the world's own" % found.size())
+	m.free()
+
+
+func _shaders_of(n: Node, found: Dictionary) -> void:
+	var g: GeometryInstance3D = n as GeometryInstance3D
+	if g != null:
+		var mats: Array[Material] = [g.material_override, g.material_overlay]
+		var mesh: Mesh = null
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
+			mesh = (g as MultiMeshInstance3D).multimesh.mesh
+		if mesh != null:
+			for i: int in mesh.get_surface_count():
+				mats.append(mesh.surface_get_material(i))
+				if g is MeshInstance3D:
+					mats.append((g as MeshInstance3D).get_surface_override_material(i))
+		for mat: Material in mats:
+			while mat != null:
+				if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
+					found[(mat as ShaderMaterial).shader] = true
+				mat = mat.next_pass
+	for c: Node in n.get_children():
+		_shaders_of(c, found)
 
 
 ## r3fx.js's hit and kill pictures: a flash and four sparks on a hit, ink, wisps, smoke, a flash and a stain on a

@@ -21,92 +21,6 @@ extends Node3D
 const FACING: float = 8.0
 const SEGS: int = 48
 
-const _SHEET_V: String = """
-vec3 s_at(float u, mat4 m) {
-	float th = m[0].x + m[0].y * u + m[0].z * u * (1.0 - u);
-	float d = m[1].x + m[1].y * u;
-	return vec3(m[3].x + cos(th) * d, m[3].y + m[2].x * u + m[2].y * u * (1.0 - u), m[3].z + sin(th) * d);
-}
-float s_prof(float p, float u) {
-	if (p < 0.5) return 1.0;
-	if (p < 1.5) return 0.25 + 0.75 * sin(3.14159265 * u);
-	if (p < 2.5) return max(0.03, 1.0 - u);
-	if (p < 3.5) return 0.03 + 0.97 * u;
-	return max(0.03, sin(3.14159265 * u));
-}
-varying float v_a;
-void vertex() {
-	mat4 m = MODEL_MATRIX;
-	float u = UV.x;
-	float v = UV.y;
-	vec3 p = s_at(u, m);
-	vec3 t = s_at(min(u + 0.01, 1.0), m) - s_at(max(u - 0.01, 0.0), m);
-	float mode = INSTANCE_CUSTOM.x;
-	vec3 side = vec3(t.z, 0.0, -t.x);
-	if (mode >= 7.5) {
-		side = cross(t, INV_VIEW_MATRIX[3].xyz - p);
-		mode -= 8.0;
-	}
-	float l = length(side);
-	side = l > 0.00001 ? side / l : vec3(1.0, 0.0, 0.0);
-	VERTEX = p + side * ((v - 0.5) * m[1].z * s_prof(mode, u)) + vec3(0.0, m[2].z * v, 0.0);
-	v_a = mix(INSTANCE_CUSTOM.y, INSTANCE_CUSTOM.z, u) * mix(1.0, INSTANCE_CUSTOM.w, v);
-}
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = clamp(v_a * COLOR.a, 0.0, 1.0);
-}
-"""
-
-const _SEG_V: String = """
-varying float v_a;
-void vertex() {
-	mat4 m = MODEL_MATRIX;
-	vec3 a = m[0].xyz;
-	vec3 b = m[1].xyz;
-	float u = UV.x;
-	vec3 p = mix(a, b, u);
-	vec3 t = b - a;
-	vec3 side = m[2].z > 0.5 ? vec3(t.z, 0.0, -t.x) : cross(t, INV_VIEW_MATRIX[3].xyz - p);
-	float l = length(side);
-	side = l > 0.00001 ? side / l : vec3(1.0, 0.0, 0.0);
-	VERTEX = p + side * ((UV.y - 0.5) * mix(m[2].x, m[2].y, u));
-	v_a = mix(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, u);
-}
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = clamp(v_a * COLOR.a, 0.0, 1.0);
-}
-"""
-
-## A sprite facing the camera: x a fan from INSTANCE_CUSTOM.x in the middle to .y at the edge (r3vGlowBill), the
-## glow texture's falloff (r3core.js r3Glow: full, 0.45 a third out, none at the edge) or a four-rayed spark
-## (r3vSpark: two rays across, two longer ones up and down), chosen by INSTANCE_CUSTOM.z (0, 1, 2).
-const _BILL: String = """
-varying vec4 v_c;
-void vertex() {
-	v_c = INSTANCE_CUSTOM;
-}
-void fragment() {
-	vec2 q = (UV - 0.5) * 2.0;
-	float d = length(q);
-	float a = 0.0;
-	if (v_c.z < 0.5) {
-		a = d < 1.0 ? mix(v_c.x, v_c.y, d) : 0.0;
-	} else if (v_c.z < 1.5) {
-		a = d < 0.03 ? 1.0 : (d < 0.35 ? mix(1.0, 0.45, (d - 0.03) / 0.32) : mix(0.45, 0.0, min(1.0, (d - 0.35) / 0.65)));
-		a *= v_c.x;
-	} else {
-		vec2 s = q * 1.4;
-		float h = abs(s.x) < 1.0 && abs(s.y) < 0.15 * (1.0 - abs(s.x)) ? 1.0 - abs(s.x) : 0.0;
-		float w = abs(s.y) < 1.4 && abs(s.x) < 0.12 * (1.0 - abs(s.y) / 1.4) ? 1.0 - abs(s.y) / 1.4 : 0.0;
-		a = max(h, w) * v_c.x;
-	}
-	ALBEDO = COLOR.rgb;
-	ALPHA = clamp(a * COLOR.a, 0.0, 1.0);
-}
-"""
-
 ## r3vMakeCuts: the dry-brush cut of a sweep, its wash, gold threads and edge, drawn on one band. MODEL_MATRIX[0]:
 ## centre x, centre z, the angle it starts at; [1]: its span, radius and width; INSTANCE_CUSTOM: its age u (0 new,
 ## 1 gone) and its palette (0 jade, 1 sun, 2 silk, 3 aurora).
@@ -189,106 +103,9 @@ void fragment() {
 }
 """
 
-## An ink blot on the ground (r3fx.js r3xTexBlot: a round middle and sixteen drops around it), its alpha times
-## the copy's. Normal blending, as the browser game's decals at half opacity.
-const _BLOT: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;
-uniform sampler2D blot : filter_linear;
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a * texture(blot, UV).a;
-}
-"""
-
-## The glow texture blended over the picture, not added (r3fx.js smoke: its glow map at half opacity).
-const _SMOKE: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;
-void fragment() {
-	float d = length(UV - 0.5) * 2.0;
-	float a = d < 0.03 ? 1.0 : (d < 0.35 ? mix(1.0, 0.45, (d - 0.03) / 0.32) : mix(0.45, 0.0, min(1.0, (d - 0.35) / 0.65)));
-	ALBEDO = COLOR.rgb;
-	ALPHA = clamp(COLOR.a * a, 0.0, 1.0);
-}
-"""
-
-## A quad (two triangles a b c and b d c, as r3vQ) from four corners: MODEL_MATRIX's columns a, b, c and its origin
-## d; INSTANCE_CUSTOM the alpha at each. A triangle is a quad whose d is its c.
-const _QUAD: String = """
-varying float v_a;
-void vertex() {
-	mat4 m = MODEL_MATRIX;
-	vec3 ab = mix(m[0].xyz, m[1].xyz, UV.y);
-	vec3 cd = mix(m[2].xyz, m[3].xyz, UV.y);
-	VERTEX = mix(ab, cd, UV.x);
-	v_a = mix(mix(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, UV.y), mix(INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.w, UV.y), UV.x);
-}
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = clamp(v_a * COLOR.a, 0.0, 1.0);
-}
-"""
-
-## A ribbon through up to PMAX points (r3vStrip) as ONE copy: its points are in the texture pts (one point a texel,
-## PW a row), from MODEL_MATRIX[0].x on, [0].y of them, [0].z wide; INSTANCE_CUSTOM: alpha at its start and its end,
-## its profile (plus FACING when it lies flat; the other way round from a sheet, as r3vStrip's flat).
+## The most points of one ribbon (FxShader RIBBON POLY), and the points in a row of their texture.
 const PMAX: int = 96
 const PW: int = 1024
-const _POLY: String = """
-uniform sampler2D pts : filter_nearest;
-varying float v_a;
-vec3 pt(int i) {
-	return texelFetch(pts, ivec2(i % 1024, i / 1024), 0).xyz;
-}
-float s_prof(float p, float u) {
-	if (p < 0.5) return 1.0;
-	if (p < 1.5) return 0.25 + 0.75 * sin(3.14159265 * u);
-	if (p < 2.5) return max(0.03, 1.0 - u);
-	if (p < 3.5) return 0.03 + 0.97 * u;
-	return max(0.03, sin(3.14159265 * u));
-}
-void vertex() {
-	mat4 m = MODEL_MATRIX;
-	int s = int(m[0].x + 0.5);
-	int n = max(int(m[0].y + 0.5), 2);
-	int i = min(int(UV.x * 95.0 + 0.5), n - 1);
-	vec3 p = pt(s + i);
-	vec3 t = pt(s + min(i + 1, n - 1)) - pt(s + max(i - 1, 0));
-	float u = float(i) / float(n - 1);
-	float mode = INSTANCE_CUSTOM.z;
-	vec3 side;
-	if (mode >= 7.5) {
-		side = vec3(t.z, 0.0, -t.x);
-		mode -= 8.0;
-	} else {
-		side = cross(t, INV_VIEW_MATRIX[3].xyz - p);
-	}
-	float l = length(side);
-	side = l > 0.00001 ? side / l : vec3(1.0, 0.0, 0.0);
-	VERTEX = p + side * ((UV.y - 0.5) * m[0].z * s_prof(mode, u));
-	v_a = mix(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, u);
-}
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = clamp(v_a * COLOR.a, 0.0, 1.0);
-}
-"""
-
-## r3vSpike's faces: each lit by its way round (0.55 to 1.1 of the colour, brightest toward the light).
-const _SPIKE: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;
-varying vec3 v_w;
-void vertex() {
-	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec3 n = cross(dFdx(v_w), dFdy(v_w));
-	if (!FRONT_FACING) n = -n;
-	float sh = 0.55 + 0.55 * max(0.0, cos(atan(n.z, n.x) + 0.9));
-	ALBEDO = min(COLOR.rgb * sh, vec3(1.0));
-	ALPHA = COLOR.a;
-}
-"""
-
 ## The three layers of the browser game's effects (r3vA light added to the picture, r3vS colour over it, r3vD ink
 ## over that): every drawing call names one.
 const A: int = 0
@@ -379,23 +196,22 @@ func _init(caps: Dictionary = {}) -> void:
 	_set_tier(0)
 	var poly_mesh: ArrayMesh = _strip_mesh(PMAX - 1)
 	var n_poly: int = int(ViewData.num(caps, "ribbons", 1200.0))
-	var blends: PackedStringArray = PackedStringArray(["blend_add", "blend_mix", "blend_mix"])
 	var orders: PackedInt32Array = PackedInt32Array([6, 5, 8])
 	for i: int in 3:
 		var n_sh: int = n_ink if i == D else n_sheet
-		sheets.append(_batch(sheet_mesh, _shader(blends[i], _SHEET_V, orders[i]), n_sh))
-		segs.append(_batch(seg_mesh, _shader(blends[i], _SEG_V, orders[i]), n_ink if i == D else n_seg))
-		quads.append(_batch(seg_mesh, _shader(blends[i], _QUAD, orders[i]), n_ink if i == D else n_quad))
-		var pm: ShaderMaterial = _shader(blends[i], _POLY, orders[i])
+		sheets.append(_batch(sheet_mesh, FxShader.ribbon(FxShader.Ribbon.SHEET, i == A, orders[i]), n_sh))
+		segs.append(_batch(seg_mesh, FxShader.ribbon(FxShader.Ribbon.SEG, i == A, orders[i]), n_ink if i == D else n_seg))
+		quads.append(_batch(seg_mesh, FxShader.ribbon(FxShader.Ribbon.QUAD, i == A, orders[i]), n_ink if i == D else n_quad))
+		var pm: ShaderMaterial = FxShader.ribbon(FxShader.Ribbon.POLY, i == A, orders[i])
 		pm.set_shader_parameter("pts", _pts_tex)
 		_poly_mats.append(pm)
 		polys.append(_batch(poly_mesh, pm, n_ink if i == D else n_poly))
-	bill = _batch(plane, _plain(_BILL, "blend_add", 10), int(ViewData.num(caps, "sprites", 1600.0)))
-	bill_ink = _batch(plane, _plain(_BILL, "blend_mix", 8), int(ViewData.num(caps, "ink_sprites", 64.0)))
-	smoke = _batch(plane, _plain(_SMOKE, "", 7), int(ViewData.num(caps, "smoke", 320.0)))
+	bill = _batch(plane, FxShader.sprite(FxShader.Sprite.FAN, true, 10), int(ViewData.num(caps, "sprites", 1600.0)))
+	bill_ink = _batch(plane, FxShader.sprite(FxShader.Sprite.FAN, false, 8), int(ViewData.num(caps, "ink_sprites", 64.0)))
+	smoke = _batch(plane, FxShader.sprite(FxShader.Sprite.GLOW, false, 7), int(ViewData.num(caps, "smoke", 320.0)))
 	cut = _batch(sheet_mesh, _cut_mat(), int(ViewData.num(caps, "cuts", 64.0)))
 	blot = _batch(plane, _blot_mat(), int(ViewData.num(caps, "blots", 160.0)))
-	spike = _batch(cone, _plain(_SPIKE, "", 8), int(ViewData.num(caps, "spikes", 200.0)))
+	spike = _batch(cone, FxShader.sprite(FxShader.Sprite.SPIKE, false, 8), int(ViewData.num(caps, "spikes", 200.0)))
 	_all.append_array(sheets)
 	_all.append_array(segs)
 	_all.append_array(quads)
@@ -436,65 +252,22 @@ static func _strip_mesh(n: int) -> ArrayMesh:
 	return m
 
 
-static var _shaders: Dictionary = {}
-
-
-static func _shader(blend: String, body: String, order: int) -> ShaderMaterial:
-	var key: String = blend + str(body.hash())
-	var sh: Shader = _shaders.get(key, null)
-	if sh == null:
-		sh = Shader.new()
-		sh.code = "shader_type spatial;\nrender_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, " + \
-				"world_vertex_coords, %s;\n%s" % [blend, body]
-		_shaders[key] = sh
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = sh
-	m.render_priority = order
-	return m
-
-
-## A sprite or plain material: body after its render mode (an empty body: the copy's colour).
-static func _plain(body: String, blend: String, order: int) -> ShaderMaterial:
-	var key: String = "plain" + blend + str(body.hash())
-	var sh: Shader = _shaders.get(key, null)
-	if sh == null:
-		sh = Shader.new()
-		var mode: String = "unshaded, fog_disabled, cull_disabled, depth_draw_never" + (", " + blend if blend != "" else "")
-		var code: String = body
-		if code == "":
-			code = "void fragment() {\n\tALBEDO = COLOR.rgb;\n\tALPHA = COLOR.a;\n}\n"
-		elif code.begins_with("shader_type"):
-			code = code.substr(code.find(";", code.find("render_mode")) + 1)
-		sh.code = "shader_type spatial;\nrender_mode %s;\n%s" % [mode, code]
-		_shaders[key] = sh
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = sh
-	m.render_priority = order
-	return m
+static var _cut_shader: Shader = null
 
 
 static func _cut_mat() -> ShaderMaterial:
-	var sh: Shader = _shaders.get("cut", null)
-	if sh == null:
-		sh = Shader.new()
-		sh.code = _CUT
-		_shaders["cut"] = sh
+	if _cut_shader == null:
+		_cut_shader = Shader.new()
+		_cut_shader.code = _CUT
 	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = sh
+	m.shader = _cut_shader
 	m.render_priority = 6
 	m.set_shader_parameter("grain", grain_texture())
 	return m
 
 
 static func _blot_mat() -> ShaderMaterial:
-	var sh: Shader = _shaders.get("blot", null)
-	if sh == null:
-		sh = Shader.new()
-		sh.code = _BLOT
-		_shaders["blot"] = sh
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = sh
-	m.render_priority = 2
+	var m: ShaderMaterial = FxShader.sprite(FxShader.Sprite.BLOT, false, 2)
 	m.set_shader_parameter("blot", blot_texture())
 	return m
 
@@ -903,6 +676,20 @@ func _flecks(x: float, z: float, u: float, from: float, span: float, r: float, p
 		quad(l, fx + s * long, y - 1.0, fz - c * long, 0.0, fx + c * short, y + short, fz + s * short, alpha,
 				fx - c * short, y - short, fz - s * short, alpha, fx - s * long * 0.45, y + 1.0, fz + c * long * 0.45,
 				alpha * 0.5, cl)
+
+
+## Every batch of the effects (WorldView shows some of them at a time in its warm-up).
+func batches() -> Array[ViewBatch]:
+	return _all
+
+
+## Whether b is one of the ribbons' batches (FxShader.ribbon): of the light ones, or of those laid over the picture.
+func is_ribbon(b: ViewBatch, light: bool) -> bool:
+	for of: Array[ViewBatch] in [sheets, segs, quads, polys]:
+		var i: int = of.find(b)
+		if i >= 0:
+			return (i == A) == light
+	return false
 
 
 ## One of each batch, for the warm-up behind the lobby (WorldView.prewarm): their shaders compile then.

@@ -332,14 +332,14 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    pictures, the figure built, its size measured, then each picture decoded, its mipmaps made and put in place, so
    that no frame holds more than one step. On the desktop it reads a `heroes` folder beside the program, or the
    repository's `assets/heroes` when run from the project, on a worker thread (the pictures are decoded and their
-   mipmaps made there too). One download at a time, and only for the hero on show (or the chosen one behind the
-   warm-up screen): a download for a hero no longer wanted is cancelled. The loader (`HeroModels`) belongs to the
+   mipmaps made there too). One download at a time, and only for the hero on show (or the chosen one while the
+   world warms up): a download for a hero no longer wanted is cancelled. The loader (`HeroModels`) belongs to the
    lobby, not to the figure, so moving the figure between the Courtyard and the Wanderers page cuts nothing. While
    the lobby is hidden (a fight is running) a download that finishes is kept as bytes and nothing is read or made
    until the lobby shows again, and only the model on show is kept (none when the portrait stands in). While a
    model is on its way, and when it cannot be had, the hero's portrait stands in its place; a failed fetch is tried
-   again 20 s later, a missing file (404) after 5 minutes. The showcase's shaders are drawn once behind "Preparing
-   the world…" (`HeroShowcase.prewarm`), and every model is dressed so that this one shader draws all its surfaces.
+   again 20 s later, a missing file (404) after 5 minutes. The showcase's shaders are drawn once behind the lobby's
+   first two frames (`HeroShowcase.prewarm`), and every model is dressed so that this one shader draws all its surfaces.
    The Courtyard's figure answers a drag only where it stands (its measured width and height, `showcase.grip`); a
    finger elsewhere in its column scrolls the page. A dark band (`backing`) lies behind the side rail and the top
    bar so their text reads over the sky.
@@ -358,7 +358,8 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    p50 12.5 ms, p95 16.6 ms, p99 17.2 ms, worst 66.7 ms; the Wanderers page with the figure spinning p50 8.3 ms,
    p95 12.6 ms, worst 13.0 ms; the figure's own step at most 0.6 ms (0.02 ms a step headless). The warm-up's first
    frame grew from about 3.0 s to 6.3 s, and the lobby takes input 15.0 s after the page opens (11.2 to 12.1 s
-   before), because the showcase's shaders are compiled there instead of on the lobby's first frames.
+   before), because the showcase's shaders are compiled there instead of on the lobby's first frames (the lobby has
+   come first since 22 December, see the web build below).
    Waits: the cloud saves, the graphics settings (quality, resolution, shadows, effects,
    frame rate, the 3D/Classic view; the build has one fixed look), and a hold
    when another copy of the game wrote the save meanwhile (the JavaScript game's "stale" hold; one desktop
@@ -385,12 +386,33 @@ the rules in `godot/AGENTS.md`. The unfinished table exporter is kept on the bra
    mesh is drawn (the script's own work in that frame was 5 ms; the 6.4 s were between two frames), almost all of it
    in the first unshaded mesh and the first lit mesh, about 3 s each. Fixed (20 December 2026) as the JavaScript
    game does (r3core.js r3Prewarm): `WorldView.prewarm` draws one of each mesh and material and the feedback's
-   numbers and texts, one part a frame, then hides the world. It runs before the lobby, behind a plain "Preparing
-   the world…" screen (`GameMain.warm_up`); the lobby is hidden and takes no keys until it is done, and a fight
-   started early ends it. Measured after: no slow frame in the fight (worst 62.5 ms, once); page load to the lobby
-   taking input 12.1 s (the engine's start 5.6 s, then the warm-up's two frames of 3.0 and 2.8 s and two of about
-   0.3 s). `WebProbe` prints WEBREADY when the lobby takes input. Headless runs have no GPU and never had the
-   pause. The
+   numbers and texts, a part at a time, then hides the world. At first it ran before the lobby, which then took
+   input only after 12 to 15 s. **Lobby first (22 December 2026).** The lobby is now drawn at once with only its own
+   shaders and takes input after two frames (`GameMain.warm_up`, `_warm_step`); the world's parts
+   (`WorldView.WARM`, each bringing about one new shader) are drawn behind the open lobby, one every 0.15 s and none
+   while a finger or the mouse button is held down. A fight asked for before they are done is kept: the "Preparing
+   the world…" screen with a bar takes the lobby's place, the parts left are drawn one a frame, the hero's model
+   gets up to 4 s more to arrive, and the fight starts as it was asked for (if another account was read meanwhile,
+   the lobby comes back instead). `WebProbe` prints WEBREADY when the lobby takes input and WEBWARM when the world
+   is ready.
+   **Fewer shaders.** Godot's web renderer links five or six GL programs for every distinct Shader object the first
+   time it is drawn, four of them general ones that are never used, so the number of Shader objects is the cost and
+   not the number of materials. The fight's many plain looks now share a few (`FxShader`,
+   `godot/view/world/fx_shader.gd`): a uniform (`kind`) picks the look, and a mesh turned inside out or holding both
+   sides stands in for a cull mode. Added light and laid-over colour stay two objects: one premultiplied blend for
+   both was tried and came out up to 15 of 255 darker. The plain lit shapes share the hero models' lit material
+   (`HeroModels.plain_lit`), which is kept for good, because Godot throws a built-in shader away with its last
+   material and the lobby's was compiled twice. Pictures of 58 shapes and effects before and after are the same to
+   1 of 255, but for a random speckle on the flat undersides of the spikes in some attack pictures that was there before.
+   Measured (headless Chrome 159, RTX 5060 Ti on Linux through ANGLE/Vulkan, no shader cache, fresh profiles, medians
+   of 5 runs a case, before and after): page load to the lobby taking input 6.2 s and 2.8 s; programs linked before
+   the lobby 353 and 47, in all 360 and 162; the longest frame of the open lobby 0.11 s and 0.18 s (the parts behind
+   it, for about 6 s); the longest frame of a fight's first 15 s 0.09 to 0.10 s in both, with no program linked in
+   it; a fight asked for the moment the lobby opens waits 2.8 s, its longest frame there 0.19 s. Not measured on
+   Windows (D3D11), where shaders took far longer, or on phones.
+   Tests: `test_fight_fx.gd` (the lobby before the warm-up, a fight started at three moments of it, at most 19
+   Shader objects in the world), `web-check.cjs` (a fight asked for as the lobby opens compiles nothing while it
+   runs). Headless runs have no GPU and never had the pause. The
    default font has no ■ □ ◆ or Chinese characters, which show as boxes on the web (the desktop borrows Windows'
    fonts); a font is proposed, not added. `WebProbe` (`godot/view/web_probe.gd`, only with `?probe` in the
    address) prints the numbers for the check, and `FightDriver` now counts the time inside the fight's steps.
@@ -540,8 +562,8 @@ The fight's feedback (`godot/view/fight_fx.gd`, `godot/data/view/effects.json`):
   floating text and also, as before, a line on the HUD.
 - The shake has no setting of its own (none in the JavaScript game either); the lens punch follows the camera
   moments setting.
-- The first fight's shaders are compiled before the lobby, behind a "Preparing the world…" screen (see the web
-  build above): about 6.5 s in the web build before the lobby shows.
+- The first fight's shaders are compiled behind the open lobby (see the web build above). Each part is a short
+  stop of the lobby's picture, and a fight asked for before they are done waits behind "Preparing the world…".
 - Damage numbers stay fully opaque until their last 0.15 s (the JavaScript game fades them over their last 0.4 s
   of 0.5 s, which with the default font left them faint); debris takes the foe's colour, a little lighter, instead
   of near-black ink.

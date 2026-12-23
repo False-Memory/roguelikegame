@@ -158,11 +158,16 @@ var _colors: Dictionary = {}
 var _hit_at: Dictionary = {}
 var _foe_cols: Dictionary = {}
 var _clock: float = 0.0
-## Frames left of the warm-up behind the lobby (prewarm); 0: none.
+## Parts left of the warm-up (prewarm), the last of which empties the world again; 0: none.
 var warming: int = 0
-## The warm-up's frames: the ground, the hero's nose, its body, the eight batches, the props, the hero's model,
-## the foes' models, the masters' glow, the feedback's text.
-const WARM_PARTS: int = 21
+## The warm-up's parts, one a frame. A web page stops while a shader compiles, so each part but the last brings one
+## new Shader object (with five or six programs in it) or so. A new shader in the fight needs a part here: a part
+## that draws two new ones is a longer stop in the lobby, and one that is in no part stops the first fight that
+## shows it. "all" draws one of everything at once, for what the parts before it left out.
+const WARM: PackedStringArray = ["ground", "emblem", "glyph", "solid", "sprite", "light", "lit", "lit copies", "props",
+	"hero", "shell", "foes", "ink", "ribbon", "light ribbon", "cut", "zones", "grains", "light grains", "tele", "wind", "clone",
+	"text", "all"]
+const WARM_PARTS: int = 25
 
 
 
@@ -237,8 +242,8 @@ func _init() -> void:
 	ring_mesh.outer_radius = 1.0
 	ring_mesh.rings = 40
 	ring_mesh.ring_segments = 4
-	cyl = ViewBatch.new(self, cyl_mesh, _mat(false, false), 256)
-	box = ViewBatch.new(self, box_mesh, _mat(false, false), 64)
+	cyl = ViewBatch.new(self, cyl_mesh, HeroModels.plain_lit(), 256)
+	box = ViewBatch.new(self, box_mesh, HeroModels.plain_lit(), 64)
 	ball = ViewBatch.new(self, ball_mesh, ViewShade.unlit(false), 256)
 	disc = ViewBatch.new(self, disc_mesh, ViewShade.unlit(true), 64)
 	ring = ViewBatch.new(self, ring_mesh, ViewShade.unlit(true), 64)
@@ -264,7 +269,7 @@ func _init() -> void:
 	cap.height = 58.0
 	hero_body.mesh = cap
 	hero_body.position = Vector3(0.0, 29.0, 0.0)
-	hero_mat = StandardMaterial3D.new()
+	hero_mat = HeroModels.plain_lit()
 	hero_body.material_override = hero_mat
 	hero_node.add_child(hero_body)
 	var nose: MeshInstance3D = MeshInstance3D.new()
@@ -272,10 +277,7 @@ func _init() -> void:
 	nose_mesh.size = Vector3(22.0, 8.0, 10.0)
 	nose.mesh = nose_mesh
 	nose.position = Vector3(22.0, 40.0, 0.0)
-	var nose_mat: StandardMaterial3D = StandardMaterial3D.new()
-	nose_mat.albedo_color = Color(1.0, 1.0, 1.0)
-	nose_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	nose.material_override = nose_mat
+	nose.material_override = ViewShade.unlit(false)
 	hero_node.add_child(nose)
 	post = PostGrade.new()
 	post.visible = false
@@ -307,19 +309,6 @@ func _init() -> void:
 	add_child(held)
 	fx = FightFx.new(self)
 	add_child(fx)
-
-
-static func _mat(alpha: bool, unshaded: bool) -> StandardMaterial3D:
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	# The colours come from the data's hex values, which are sRGB.
-	m.vertex_color_is_srgb = true
-	if alpha:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if unshaded:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m
 
 
 ## The fight is over and the lobby is back: the masters' figures go, and their models but the last.
@@ -427,90 +416,138 @@ func _take_model() -> void:
 		_set_fog(true)
 
 
-## Draws one of every mesh and material the fight draws, and the feedback's numbers and texts, while the lobby
-## covers the world, so that the first frame of the first fight does not stop to compile them (r3core.js does the
-## same behind its lobby, r3Prewarm). In the web build that first frame took over 6 s without it, nearly all of it in
-## the first unshaded and the first lit mesh (about 3 s each). One part a frame (warm_frame), so the lobby is drawn
-## between them.
+## Begins the warm-up: one of every mesh and material the fight draws, and the feedback's numbers and texts, drawn a
+## part at a time (warm_frame) while something covers the world (the lobby, or the "Preparing the world" screen), so
+## that no frame of a fight stops to compile them (r3core.js does the same behind its lobby, r3Prewarm). In the web
+## build the first fight's first frame took over 6 s without it.
 func prewarm() -> void:
 	_set_look(0)
 	ground.position = Vector3.ZERO
 	hero_mat.albedo_color = Color(0.8, 0.8, 0.8)
 	hero_node.position = Vector3.ZERO
-	hero_node.visible = false
 	var eye: Vector3 = Vector3(0.0, sin(PITCH) * 1000.0, cos(PITCH) * 1000.0)
 	camera.transform = Transform3D(Basis.looking_at(Vector3(0.0, 18.0, 0.0) - eye, Vector3.UP), eye)
 	camera.fov = FOV
-	for b: ViewBatch in _batches:
-		b.begin()
-		b.end()
-	_clear_props()
-	visible = true
+	zones.show_grains(false, false)
 	warming = WARM_PARTS
 
 
-## The next part of the warm-up (one a frame), and its end after the last.
+## The next part of the warm-up, drawn this frame alone (warm_rest after it), and its end after the last.
 func warm_frame() -> void:
 	warming -= 1
 	if warming <= 0:
 		end_prewarm()
 		return
-	var part: int = WARM_PARTS - warming
-	if part == 1:
-		hero_node.visible = true
-		hero_body.visible = false
-	elif part == 2:
-		hero_body.visible = true
-	elif part - 3 < _batches.size():
-		var b: ViewBatch = _batches[part - 3]
-		b.begin()
-		b.add(-150.0 + 60.0 * part, 10.0, 0.0, 20.0, 20.0, 20.0, 0.0, Color(1.0, 1.0, 1.0, 0.6))
-		b.end()
-	elif part - 3 == _batches.size():
-		# Every prop shares one shader: one of them compiles it for all.
-		var pb: ViewBatch = prop_batches[":cyl"]
-		pb.begin()
-		pb.add(120.0, 0.0, 0.0, 20.0, 30.0, 20.0, 0.0, Color.WHITE)
-		pb.end()
-	elif part - 4 == _batches.size():
-		_warm_node = HeroFigure.warm_node()
-		add_child(_warm_node)
-	elif part - 5 == _batches.size():
-		crowd.warm(true)
-	elif part - 6 == _batches.size():
-		masters.warm(true)
-	elif part - 7 == _batches.size():
-		shots.warm(true)
-	elif part - 8 == _batches.size():
-		art.warm(true)
-	elif part - 9 == _batches.size():
-		if zones != null:
+	_warm_clear()
+	visible = true
+	_warm_draw(WARM[WARM_PARTS - 1 - warming])
+
+
+## Between two parts the world is hidden, so the lobby in front of it runs at its own speed.
+func warm_rest() -> void:
+	if warming > 0:
+		visible = false
+
+
+## How much of the warm-up is done (0 to 1).
+func warm_share() -> float:
+	return 1.0 - float(warming) / float(WARM_PARTS)
+
+
+func _warm_draw(part: String) -> void:
+	var all: bool = part == "all"
+	ground.visible = all or part == "ground"
+	emblem.plate.visible = all or part == "emblem"
+	emblem.text.visible = all or part == "glyph"
+	hero_node.visible = all or part == "lit"
+	match part:
+		"solid":
+			_warm_batch(ball)
+		"sprite":
+			_warm_batch(disc)
+		"light":
+			masters.warm(true)
+		"lit copies":
+			# On copies (a fallback foe, a chest) it is another set of programs than on a single shape ("lit").
+			_warm_batch(box)
+		"props":
+			_warm_props()
+		"hero":
+			_warm_hero()
+		"shell":
+			figure.ward.visible = true
+		"foes":
+			crowd.warm(true, false)
+		"ink":
+			crowd.warm(true)
+		"ribbon", "light ribbon", "cut":
+			art.warm(true)
+			for b: ViewBatch in art.batches():
+				b.node.visible = art.is_ribbon(b, part == "light ribbon") if part != "cut" else b == art.cut
+		"zones", "grains", "light grains":
 			zones.warm(true)
-	elif part - 10 == _batches.size():
-		if tele != null:
+			zones.show_grains(part == "light grains", part == "grains")
+		"tele", "wind":
 			tele.warm(true)
-	elif part - 11 == _batches.size():
-		if held != null:
+			tele.wind.visible = part == "wind"
+		"clone":
 			held.warm(true)
-	else:
-		fx.warm(true)
+		"text":
+			fx.warm(true)
+		"all":
+			for b: ViewBatch in _batches:
+				_warm_batch(b)
+			_warm_props()
+			_warm_hero()
+			figure.ward.visible = true
+			crowd.warm(true)
+			masters.warm(true)
+			shots.warm(true)
+			art.warm(true)
+			zones.warm(true)
+			zones.show_grains(true, true)
+			tele.warm(true)
+			held.warm(true)
+			fx.warm(true)
 
 
-## Ends the warm-up: the world is empty and hidden again.
-func end_prewarm() -> void:
-	warming = 0
-	hero_body.visible = true
+func _warm_batch(b: ViewBatch) -> void:
+	b.begin()
+	b.add(-150.0 + 60.0 * _batches.find(b), 10.0, 0.0, 20.0, 20.0, 20.0, 0.0, Color(1.0, 1.0, 1.0, 0.6))
+	b.end()
+
+
+## Every prop shares one shader: one of them compiles it for all.
+func _warm_props() -> void:
+	var pb: ViewBatch = prop_batches[":cyl"]
+	pb.begin()
+	pb.add(120.0, 0.0, 0.0, 20.0, 30.0, 20.0, 0.0, Color.WHITE)
+	pb.end()
+
+
+func _warm_hero() -> void:
+	_warm_node = HeroFigure.warm_node()
+	add_child(_warm_node)
+
+
+## What a part drew taken away.
+func _warm_clear() -> void:
+	ground.visible = true
+	emblem.plate.visible = true
+	emblem.text.visible = true
+	hero_node.visible = true
 	if _warm_node != null:
 		_warm_node.queue_free()
 		_warm_node = null
+	figure.ward.visible = false
 	fx.warm(false)
+	for b: ViewBatch in art.batches():
+		b.node.visible = b.shown() > 0
 	art.warm(false)
-	if zones != null:
-		zones.warm(false)
-	if tele != null:
-		tele.warm(false)
-	if held != null:
-		held.warm(false)
+	zones.warm(false)
+	zones.show_grains(false, false)
+	tele.warm(false)
+	held.warm(false)
 	crowd.warm(false)
 	masters.warm(false)
 	shots.warm(false)
@@ -518,6 +555,13 @@ func end_prewarm() -> void:
 		b.begin()
 		b.end()
 	_clear_props()
+
+
+## Ends the warm-up: the world is empty and hidden again.
+func end_prewarm() -> void:
+	warming = 0
+	_warm_clear()
+	zones.show_grains(true, true)
 	visible = false
 
 
