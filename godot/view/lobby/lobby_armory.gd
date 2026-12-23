@@ -10,7 +10,7 @@ const SORTS: Array[String] = ["rarity", "tier", "newest"]
 const SORT_NAMES: Array[String] = ["Rarity", "Tier", "Newest"]
 
 ## The item tiles: in the bag, on the worn rows and at the head of the open item (style.css .tile: 58 px).
-const BAG_TILE: float = 40.0
+const BAG_TILE: float = 64.0
 const WORN_TILE: float = 34.0
 const HEAD_TILE: float = 58.0
 
@@ -32,15 +32,60 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	for v: Variant in bag:
 		if AccountNum.truthy(AccountNum.at(v, "fresh")):
 			fresh += 1
-	if fresh > 0:
-		l.role(l.button(tools, "Mark %d new as seen" % fresh, func() -> void: seen_all(l)), "ghost")
+	l.gear_seen = l.role(l.button(tools, "", func() -> void: seen_all(l)), "ghost")
+	_seen(l, fresh)
 	l.role(l.button(tools, "Salvage…", func() -> void: bulk_dialog(l)), "danger")
-	var it: Dictionary = AccountGear.item_by_id(acc, l.item_id) if l.item_id != 0.0 else {}
-	if not it.is_empty():
-		_item_panel(l, body, it)
 	var cols: HBoxContainer = l.row(body, 12)
-	_worn(l, l.panel(cols, "Equipped"))
-	_bag(l, l.panel(cols, "Bag"))
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_worn(l, _scroll(l.panel(cols, "Equipped")))
+	var bag_col: VBoxContainer = l.panel(cols, "Bag")
+	bag_col.get_parent_control().size_flags_stretch_ratio = 1.12
+	_bag(l, bag_col)
+	l.gear_details = l.panel(cols, "Item details")
+	_inspect(l)
+
+
+static func _seen(l: Lobby, fresh: int) -> void:
+	l.gear_seen.visible = fresh > 0
+	l.gear_seen.text = "Mark %d new as seen" % fresh
+
+
+static func _scroll(col: VBoxContainer) -> VBoxContainer:
+	var sc: ScrollContainer = ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.follow_focus = true
+	col.add_child(sc)
+	var list: VBoxContainer = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	sc.add_child(list)
+	return list
+
+
+static func _track(l: Lobby, b: Button, id: float) -> void:
+	l.gear_buttons[id] = b
+	b.toggle_mode = true
+	b.set_pressed_no_signal(l.item_id == id)
+
+
+static func _inspect(l: Lobby) -> void:
+	if l.gear_details == null:
+		return
+	var col: VBoxContainer = l.gear_details
+	# Leave the heading and rule, and retire the old controls after the input callback.
+	while col.get_child_count() > 2:
+		var old: Node = col.get_child(2)
+		col.remove_child(old)
+		l._trash.append(old)
+	for key: float in l.gear_buttons:
+		var b: Button = l.gear_buttons[key]
+		b.set_pressed_no_signal(key == l.item_id)
+	var it: Dictionary = AccountGear.item_by_id(l.account, l.item_id)
+	if it.is_empty():
+		l.para(col, "Select gear to see its stats and compare it with what you wear.", 17, Lobby.DIM)
+	else:
+		_item_panel(l, col, it)
 
 
 # ---------------------------------------------------------------- worn
@@ -52,7 +97,8 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 		var s: Dictionary = sv
 		var sid: String = str(s["id"])
 		var level: float = AccountGear.slot_level(acc, sid)
-		var line: HBoxContainer = l.row(col, 6)
+		var line: VBoxContainer = VBoxContainer.new()
+		col.add_child(line)
 		var it: Dictionary = AccountGear.item_by_id(acc, equip.get(sid, null))
 		var main: String = str(s["main"])
 		if it.is_empty():
@@ -72,7 +118,8 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.clip_text = true
 			l.with_art(b, tile(it, WORN_TILE, level), false)
-		_upgrade_button(l, line, sid, level)
+			_track(l, b, id)
+		_upgrade_button(l, line, sid, level).add_theme_font_size_override("font_size", 15)
 	l.label(col, "Combined bonuses", 17, Lobby.GOLD)
 	var tot: Dictionary = AccountGear.totals(acc)
 	var all: Dictionary = tot["t"]
@@ -84,7 +131,8 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 	if lines.is_empty():
 		l.para(col, "Nothing equipped yet. Gear drops from elites, events, masters and, rarely, from any foe.", 14, Lobby.DIM)
 	else:
-		l.para(col, "\n".join(lines), 15)
+		for entry: String in lines:
+			_stat_row(l, col, entry, Lobby.GOOD)
 	var effects: PackedStringArray = PackedStringArray()
 	for u: String in (tot["u"] as PackedStringArray):
 		var ud: Dictionary = LobbyText.unique(u)
@@ -165,22 +213,25 @@ static func _bag(l: Lobby, col: VBoxContainer) -> void:
 		var b: Button = l.button(sorts, SORT_NAMES[k], func() -> void: set_sort(l, id))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(l.bag_sort == id)
+	var list: VBoxContainer = _scroll(col)
+	l.gear_bag = list.get_parent() as ScrollContainer
 	var items: Array[Dictionary] = bag_items(l)
 	if items.is_empty():
-		l.para(col, "No unequipped items here." if not (acc.get("bag", []) as Array).is_empty()
+		l.para(list, "No unequipped items here." if not (acc.get("bag", []) as Array).is_empty()
 				else "Your bag is empty. Defeat elites and complete events to find gear.", 14, Lobby.DIM)
 		return
-	var grid: HFlowContainer = l.flow(col, 4)
+	# As in the original bag, the grid gains columns as room becomes available.
+	var grid: HFlowContainer = l.flow(list, 8)
 	for it: Dictionary in items:
 		var id: float = AccountNum.f(it["id"])
-		var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
-		var b: Button = l.button(grid, _name(it), func() -> void: open_item(l, id))
-		l.tint(b, LobbyText.rarity_color(it))
-		# hall.js itemTile: the slot's glyph in the rarity's colour, the tier, 锁 and NEW on the tile (no plus: an
-		# item has none of its own).
-		l.with_art(b, tile(it, BAG_TILE), false)
-		b.toggle_mode = true
-		b.set_pressed_no_signal(l.item_id == id)
+		var b: Button = l.button(grid, "", func() -> void: open_item(l, id))
+		b.accessibility_name = _name(it)
+		b.custom_minimum_size = Vector2.ONE * (BAG_TILE + 8.0)
+		var art: GlyphIcon = tile(it, BAG_TILE)
+		b.add_child(art)
+		art.size = art.custom_minimum_size
+		art.position = Vector2(4.0, 4.0)
+		_track(l, b, id)
 		b.tooltip_text = LobbyText.item_line(it)
 
 
@@ -203,9 +254,9 @@ static func _name(it: Dictionary) -> String:
 
 # ---------------------------------------------------------------- the open item
 
-static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
+static func _item_panel(l: Lobby, pane: VBoxContainer, it: Dictionary) -> void:
 	var acc: Dictionary = l.account
-	var col: VBoxContainer = l.panel(body)
+	var col: VBoxContainer = _scroll(pane)
 	var id: float = AccountNum.f(it["id"])
 	var s: Dictionary = _c().slot_by_id.get(it.get("slot", ""), {})
 	var rar: Dictionary = _c().rarities[clampi(int(AccountNum.f(it.get("rarity", 0.0))), 0, _c().rarities.size() - 1)]
@@ -216,49 +267,59 @@ static func _item_panel(l: Lobby, body: VBoxContainer, it: Dictionary) -> void:
 	var head: HBoxContainer = l.row(col, 10)
 	head.add_child(tile(it, HEAD_TILE))
 	var title: Label = l.label(head, _name(it), 22, LobbyText.rarity_color(it))
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.role(l.button(head, "× Close  (Esc)", func() -> void: close_item(l)), "ghost")
+	l.role(l.button(head, "Close", func() -> void: close_item(l)), "ghost")
 	l.label(col, "%s %s · Tier %s%s" % [rar["name"], s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))),
 			" · Equipped" if worn else ""], 14, Lobby.DIM)
-	var lines: PackedStringArray = stat_lines(acc, it)
-	l.label(col, ("Main stat  →  in the %s slot at +%s" if level > 0.0 else "Main stat  (the %s slot is at +%s)")
-			% [s.get("name", ""), LobbyText.num(level)], 14, Lobby.GOLD)
-	l.para(col, "\n".join(lines), 16)
+	l.rule(col, false)
+	l.kicker(col, "%s slot at +%s" % [s["name"], LobbyText.num(level)])
+	var base: Dictionary = AccountGear.item_stats(it, 0.0)
+	var up: Dictionary = AccountGear.stats_in_slot(acc, it)
+	var index: int = 0
+	for key: String in base:
+		if index == 1:
+			l.rule(col, false)
+			l.kicker(col, "Additional bonuses")
+		var after: String = ""
+		if index == 0 and level > 0.0:
+			after = LobbyText.stat(key, AccountNum.or0(up.get(key, null)))
+		_stat_row(l, col, LobbyText.stat(key, AccountNum.f(base[key])), Lobby.GOOD if index == 0 else Lobby.TEXT, after)
+		index += 1
 	var u: Variant = it.get("unique", null)
 	if AccountNum.truthy(u):
 		var ud: Dictionary = LobbyText.unique(str(u))
 		l.para(col, "Legendary effect: %s" % ud.get("desc", ud.get("name", str(u))), 15, Color(1.0, 0.75, 0.4))
 	var cmp: PackedStringArray = compare(acc, it)
-	if cmp.size() > 0:
-		l.para(col, "\n".join(cmp), 15)
-	var acts: HFlowContainer = l.flow(col, 8)
+	if not cmp.is_empty():
+		l.rule(col, false)
+		l.para(col, cmp[0], 18, Lobby.GOLD)
+	for i: int in range(1, cmp.size()):
+		var line: String = cmp[i]
+		var tone: Color = Lobby.GOOD if line.begins_with("▲") else (Lobby.BAD if line.begins_with("▼") else Lobby.DIM)
+		if line.length() > 2 and line[2].is_valid_int():
+			_stat_row(l, col, line.substr(2), tone, "", line.left(2))
+		else:
+			l.para(col, line, 16, tone)
+	var acts: HFlowContainer = l.flow(pane, 8)
 	l.role(l.button(acts, "Unequip" if worn else "Equip", func() -> void: equip(l, id)), "ghost" if worn else "primary")
 	l.role(l.button(acts, "锁 Unlock" if locked else "Lock", func() -> void: lock(l, id)), "ghost")
 	var stext: String = "Salvage  (%s)" % ("unequip first" if worn else ("unlock first" if locked else
 			"◇ +" + LobbyText.num(AccountRolls.salvage_value(it))))
 	l.role(l.button(acts, stext, func() -> void: salvage(l, id), true, worn or locked), "danger")
-	l.label(col, "You have ◆ %s Jade · ◇ %s Spirit Stones" % [LobbyText.num(AccountNum.f(acc.get("jade", 0.0))),
-			LobbyText.num(AccountNum.f(acc.get("stones", 0.0)))], 14, Lobby.DIM)
 
 
-## The open item's stat lines: the main stat's base value, with the slot's level after an arrow when the slot has
-## one (AccountGear.item_stats at 0 and AccountGear.stats_in_slot), then the substats, which never grow.
-static func stat_lines(acc: Dictionary, it: Dictionary) -> PackedStringArray:
-	var level: float = AccountGear.slot_level(acc, str(it.get("slot", "")))
-	var base: Dictionary = AccountGear.item_stats(it, 0.0)
-	var up: Dictionary = AccountGear.stats_in_slot(acc, it)
-	var out: PackedStringArray = PackedStringArray()
-	var first: bool = true
-	for k: Variant in base:
-		var t: String = LobbyText.stat(str(k), AccountNum.f(base[k]))
-		if first and level > 0.0:
-			t += "   →   " + LobbyText.stat(str(k), AccountNum.or0(up.get(k, null)))
-		if first and base.size() > 1:
-			t += "\nSubstats (they never grow with upgrades):"
-		out.append(t if first else "   " + t)
-		first = false
-	return out
+## LobbyText.stat puts the signed value before the first space, including any percent sign.
+static func _stat_row(l: Lobby, col: VBoxContainer, stat: String, tone: Color, after: String = "", prefix: String = "") -> void:
+	var line: HBoxContainer = l.row(col, 8)
+	var name: Label = l.label(line, stat.substr(stat.find(" ") + 1), 16)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var value: String = prefix + stat.get_slice(" ", 0)
+	if after != "":
+		value += " → " + after.get_slice(" ", 0)
+	l.label(line, value, 18, tone)
 
 
 ## hall.js hallCompare: the stat differences against the item worn in the same slot, both at the slot's level (none when it is that item or
@@ -310,12 +371,28 @@ static func set_sort(l: Lobby, id: String) -> void:
 ## hall.js hallOpenItem: the item opens and its New mark is taken off.
 static func open_item(l: Lobby, id: float) -> void:
 	l.item_id = id
-	l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.open_item(a, c, id))
+	if l.gear_details == null:
+		l.act(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result: return AccountActions.open_item(a, c, id))
+		return
+	if l.main != null:
+		var r: AccountActions.Result = l.main.account_action(func(a: Dictionary, c: AccountCtx) -> AccountActions.Result:
+			return AccountActions.open_item(a, c, id))
+		if r.ok and r.writes > 0:
+			l.account = l.main.account
+			l._top_bar()
+			_seen(l, int(AccountNum.f(l.badges().get("armory", 0))))
+			var b: Button = l.gear_buttons.get(id) as Button
+			if b != null:
+				for child: Node in b.get_children():
+					if child is GlyphIcon:
+						(child as GlyphIcon).fresh = false
+						(child as GlyphIcon).queue_redraw()
+	_inspect(l)
 
 
 static func close_item(l: Lobby) -> void:
 	l.item_id = 0.0
-	l.refresh()
+	_inspect(l)
 
 
 static func seen_all(l: Lobby) -> void:

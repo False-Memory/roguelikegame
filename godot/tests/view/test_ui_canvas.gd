@@ -1,11 +1,11 @@
 extends PortTest
 
 
-func test_desktop_grows_the_canvas_and_the_type_together() -> void:
+func test_desktop_uses_extra_space_for_content() -> void:
 	eq(GameMain.ui_canvas(Vector2(1280, 720)), Vector2i(1280, 720), "reference window")
-	eq(GameMain.ui_canvas(Vector2(1600, 900)), Vector2i(1440, 810), "roomier laptop")
-	eq(GameMain.ui_canvas(Vector2(1920, 1080)), Vector2i(1600, 900), "full HD")
-	eq(GameMain.ui_canvas(Vector2(3840, 2160)), Vector2i(1600, 900), "bounded on a large monitor")
+	eq(GameMain.ui_canvas(Vector2(1600, 900)), Vector2i(1600, 900), "roomier laptop")
+	eq(GameMain.ui_canvas(Vector2(1920, 1080)), Vector2i(1920, 1080), "full HD")
+	eq(GameMain.ui_canvas(Vector2(3840, 2160)), Vector2i(2560, 1440), "bounded on a large monitor")
 	eq(GameMain.ui_canvas(Vector2(2560, 720)), Vector2i(1280, 720), "ultrawide respects height")
 	eq(GameMain.ui_canvas(Vector2(1024, 1024)), Vector2i(1280, 720), "square respects width")
 

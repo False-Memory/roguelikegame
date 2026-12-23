@@ -645,6 +645,14 @@ func _where(what: String) -> String:
 		var g: Control = main.menu.showcase.grip
 		if g.is_visible_in_tree():
 			r = g.get_global_rect()
+	elif what == "bag" and main.menu.gear_bag != null:
+		r = main.menu.gear_bag.get_global_rect()
+	elif what == "details" and main.menu.gear_details != null:
+		r = main.menu.gear_details.get_global_rect()
+	elif what.begins_with("item:"):
+		var item: Button = main.menu.gear_buttons.get(what.substr(5).to_float()) as Button
+		if item != null:
+			r = item.get_global_rect()
 	elif what == "meridian" or what.begins_with("meridian:"):
 		var stage: LobbyChart.Stage = main.menu.chart_stage as LobbyChart.Stage
 		if is_instance_valid(stage) and stage.is_visible_in_tree() and main.menu.chart_layer == "":
@@ -696,6 +704,8 @@ func _touch_state() -> String:
 	parts.append("used=%s" % main.touch.used)
 	parts.append("state=%d" % main.state)
 	parts.append("page=%s" % l.page)
+	parts.append("item=%d" % int(l.item_id))
+	parts.append("bag_scroll=%d" % (l.gear_bag.scroll_vertical if l.gear_bag != null else 0))
 	parts.append("meridians=%d" % MeridianChart.owned_set(l.account).size())
 	parts.append("chart=%.4f,%.1f,%.1f" % [l.chart_view.z, l.chart_view.x, l.chart_view.y])
 	parts.append("scroll=%d" % (l.scroll.scroll_vertical if l.scroll != null and is_instance_valid(l.scroll) else -1))

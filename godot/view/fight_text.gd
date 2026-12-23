@@ -249,7 +249,7 @@ static func loot_so_far(f: Fight, jade: float) -> String:
 
 
 ## hud.js hudStats: the hero's numbers now.
-static func stats(f: Fight) -> String:
+static func stat_rows(f: Fight) -> Array:
 	var h: FightHero = f.heroes[0]
 	var s: StatSheet = h.stats
 	var charges: float = s.get_stat("dash_charges")
@@ -273,8 +273,12 @@ static func stats(f: Fight) -> String:
 	# as the fight takes it, at most hero_pen_cap.
 	if s.get_stat("armor_pen") > 0.0:
 		rows.insert(3, ["Armor pen", pct(minf(f.data.rule("hero_pen_cap"), s.get_stat("armor_pen")))])
+	return rows
+
+
+static func stats(f: Fight) -> String:
 	var out: PackedStringArray = PackedStringArray()
-	for r: Variant in rows:
+	for r: Variant in stat_rows(f):
 		var row: Array = r
 		out.append("%s  %s" % [row[0], row[1]])
 	return "\n".join(out)
