@@ -39,6 +39,9 @@ class Model:
 	var bot: float = 0.0
 	var reach: float = 0.0
 	var side: float = 0.0
+	## Horizontal silhouette of the posed figure and its weapon, for the Wanderers turntable.
+	var footprint: PackedVector2Array = PackedVector2Array()
+	var span: float = 0.0
 	## Milliseconds spent reading the file and making the scene (on whichever thread did it).
 	var parse_ms: float = 0.0
 	var build_ms: float = 0.0
@@ -576,9 +579,11 @@ static func measure(m: Model, st: GLTFState, front: float = 0.5) -> void:
 						acc += (mats[b] * pos[v]) * w
 				pts.append(sto * acc)
 				v += step
+	var floor_points: PackedVector2Array = PackedVector2Array()
 	for p: Vector3 in pts:
 		if not p.is_finite():
 			continue
+		floor_points.append(Vector2(p.x, p.z))
 		top = maxf(top, p.y)
 		bot = minf(bot, p.y)
 		reach = maxf(reach, Vector2(p.x, p.z).length())
@@ -595,6 +600,12 @@ static func measure(m: Model, st: GLTFState, front: float = 0.5) -> void:
 	m.bot = minf(0.0, bot + lift)
 	m.reach = reach
 	m.side = side
+	# The hull diameter bounds the projected width at every angle. A sword held out to
+	# one side should only count once, not twice as it does in the swept radius.
+	m.footprint = Geometry2D.convex_hull(floor_points)
+	for a: Vector2 in m.footprint:
+		for b: Vector2 in m.footprint:
+			m.span = maxf(m.span, a.distance_to(b))
 
 
 ## n's transform relative to top (an ancestor), worked out without the tree (the model is built off it).

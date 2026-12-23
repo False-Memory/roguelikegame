@@ -450,3 +450,36 @@ func test_the_courtyard_shows_the_sect_hall() -> void:
 
 func _near(a: float, b: float, tol: float, what: String) -> void:
 	ok(absf(a - b) <= tol, "%s (got %s, expected %s)" % [what, str(a), str(b)])
+
+
+func test_wanderer_turns_fit_the_figure_and_weapon_above_the_caption() -> void:
+	for i: int in TestAccount.heroes().size():
+		var sc: HeroShowcase = _loaded(i, "hero")
+		var m: HeroModels.Model = sc.model
+		var name: String = TestAccount.hero_name(i)
+		sc.pop = 1.0
+		sc.dragging = true
+		var edge: float = INF
+		var head: float = INF
+		var feet: float = INF
+		for k: int in 72:
+			sc.yaw = float(k) * TAU / 72.0
+			sc.step(0.0)
+			var cam: Camera3D = sc._camera
+			var pixels: float = sc.size.y / cam.size
+			var posed: Transform3D = cam.transform.affine_inverse() * sc._turn.transform
+			# Check the whole posed footprint at both heights, including the idle bob.
+			for p: Vector2 in m.footprint:
+				var hi: Vector3 = posed * Vector3(p.x, m.top + 0.5, p.y)
+				var lo: Vector3 = posed * Vector3(p.x, m.bot - 0.5, p.y)
+				edge = minf(edge, sc.size.x * 0.5 - absf(hi.x) * pixels)
+				head = minf(head, sc.size.y * 0.5 - hi.y * pixels)
+				feet = minf(feet, sc.caption.position.y - (sc.size.y * 0.5 - lo.y * pixels))
+		ok(sc._camera.projection == Camera3D.PROJECTION_ORTHOGONAL, name + " uses the turntable camera")
+		ok((m.top - m.bot) / sc._camera.size >= 0.74, name + " fills at least 74% of the frame")
+		ok(edge > 8.0 and head > 3.0 and feet > 3.0, "%s has room at edges %.1f, head %.1f and caption %.1f" % [name, edge, head, feet])
+		sc.show_hero(i, "court", false)
+		sc.step(0.0)
+		eq(sc._camera.projection, Camera3D.PROJECTION_PERSPECTIVE, name + " returns to the Courtyard camera")
+		eq(sc._camera.position.x, 0.0, "the camera returns to centre")
+		_free(sc)
