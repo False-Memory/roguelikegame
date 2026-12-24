@@ -82,7 +82,8 @@ func test_shots_are_drawn_with_their_parts() -> void:
 	eq(_fingerprint(f), before, "drawing the shots changes nothing in the fight")
 	var sv: ShotView = w.shots
 	eq(sv.shown_shots, LOOKS.size() + 4, "every shot is drawn")
-	ok(sv.blade.n >= 2 * 5, "the blades with their ink outlines (%d)" % sv.blade.n)
+	ok(sv.blade.n >= 2 * 4, "the blades with their ink outlines (%d)" % sv.blade.n)
+	eq(sv.swords["gold"].n, 1, "a sword of Myriad Swords is the modelled one")
 	ok(sv.trail.n >= 10, "the trails (%d)" % sv.trail.n)
 	ok(sv.glow.n >= 8, "the glows (%d)" % sv.glow.n)
 	ok(sv.solid.n >= 3, "the hilts, talismans and fletching (%d)" % sv.solid.n)

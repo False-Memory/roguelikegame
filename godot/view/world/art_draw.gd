@@ -115,6 +115,10 @@ const D: int = 2
 ## (r3vDual), so that it reads on a light ground too.
 const DUAL: float = 0.8
 
+## Off: no light band or ribbon draws its colour under it (r3vDual false: the browser game's hero layers turn it off
+## while they draw, and so does ArmsDraw).
+var dual_on: bool = true
+
 var sheets: Array[ViewBatch] = []
 var segs: Array[ViewBatch] = []
 var polys: Array[ViewBatch] = []
@@ -391,7 +395,7 @@ func arc(l: int, x: float, z: float, y: float, r: float, a0: float, a1: float, w
 		al0: float, al1: float, dual: bool = true) -> void:
 	var ri: float = maxf(0.5, r - w * 0.5)
 	var ro: float = r + w * 0.5
-	if l == A and dual:
+	if l == A and dual and dual_on:
 		sheet(S, x, z, a0, a1 - a0, 0.0, (ri + ro) * 0.5, 0.0, y, 0.0, 0.0, ro - ri, lift, 0.0, c, al0 * DUAL, al1 * DUAL,
 				1.0)
 	sheet(l, x, z, a0, a1 - a0, 0.0, (ri + ro) * 0.5, 0.0, y, 0.0, 0.0, ro - ri, lift, 0.0, c, al0, al1, 1.0)
@@ -406,9 +410,9 @@ func ring(l: int, x: float, z: float, y: float, r: float, w: float, c: Color, a:
 		sheet(A, x, z, 0.0, TAU, 0.0, ri + fw * 0.5, 0.0, y, 0.0, 0.0, fw, 0.0, 0.0, c, a * 0.3, a * 0.3, 0.0)
 
 
-## r3vGlowFlat: a soft disc on the ground, aC in the middle and none at the edge.
-func glow_flat(l: int, x: float, z: float, y: float, r: float, c: Color, ac: float) -> void:
-	sheet(l, x, z, 0.0, TAU, 0.0, r * 0.5, 0.0, y, 0.0, 0.0, r, 0.0, 0.0, c, ac, ac, 0.0)
+## r3vGlowFlat: a soft disc on the ground, aC in the middle and aE (none) at the edge.
+func glow_flat(l: int, x: float, z: float, y: float, r: float, c: Color, ac: float, ae: float = 0.0) -> void:
+	sheet(l, x, z, 0.0, TAU, 0.0, r * 0.5, 0.0, y, 0.0, 0.0, r, 0.0, 0.0, c, ac, ac, ae / ac if ac > 0.0 else 0.0)
 
 
 ## r3vWall: an open cylinder (or cone), radius r0 at y0 and r1 at y0 + h, alpha aB at the bottom and aT at the top.
@@ -465,7 +469,7 @@ func strip(l: int, n: int, w: float, prof: int, flat: bool, c: Color, a0: float,
 	if n < 2:
 		return
 	if n == 2:
-		if l == A and dual:
+		if l == A and dual and dual_on:
 			_strip(S, n, w, prof, flat, c, a0 * DUAL, a1 * DUAL)
 		_strip(l, n, w, prof, flat, c, a0, a1)
 		return
@@ -494,7 +498,7 @@ func strip(l: int, n: int, w: float, prof: int, flat: bool, c: Color, a0: float,
 	n_pts += n
 	var basis: Basis = Basis(Vector3(float(at), float(n), w), Vector3.ZERO, Vector3.ZERO)
 	var mode: float = float(prof) + (FACING if flat else 0.0)
-	if l == A and dual:
+	if l == A and dual and dual_on:
 		polys[S].add_basis(basis, 0.0, 0.0, 0.0, c, Color(a0 * DUAL, a1 * DUAL, mode, 0.0))
 	polys[l].add_basis(basis, 0.0, 0.0, 0.0, c, Color(a0, a1, mode, 0.0))
 

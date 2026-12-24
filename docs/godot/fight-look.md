@@ -19,7 +19,7 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 | Breakables | Jars, crates, stands per stage, squash and flash on a hit, debris on a break | Coloured cylinders | Same data-built models, flash and squash on a hit |
 | Scenery off the field | Chunks of bamboo, rocks, grass, emblems around the camera (`r3world.js`) | None | Later (not part of the fight's rules) |
 | Player hero | The hero's animated GLB (`assets/heroes/`), clips Idle, Steady Run, Dash, Attacking 1-4, Running Attack 1-4, Knocked Back, Victory, Defeat; turns smoothly to its way; halo ring in its colour, blob shadow, hurt flash, ward bubble, dash afterimages (`r3heroes.js`, `r3hero-clips.js`) | A capsule with a nose | The GLB from the lobby's loader with the same clips and turning; capsule while it loads or when missing; halo, shadow, flash, ward |
-| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | The browser game's own built shapes (`held_draw.gd`) | Done, except the GLB models and the awakened weapons' painted silk |
+| Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | The same models, smaller, with their glow and shell of qi (`held_draw.gd`, `weapon_models.gd`) | Done |
 | Foes | 7 kinds, each a baked vertex-animation model (`assets/enemies/<kind>-hi.ef` and `-lo.ef`: 14 files) drawn as one instanced draw per kind and detail level, a toon shader with a rim light and an ink outline; run cycle blended by speed, lean, bob, roll, hit squash, frost tint, spawn rise, a topple-and-sink death with an ink splash, blob shadows, stun stars, rider dust, elite purple and gold glow; the 30 nearest of a big crowd in the detailed model (`r3foes.js`) | Coloured cylinders | The same files and the same idea: one MultiMesh per kind and detail level, a shader that reads the baked poses from a texture; the motions, tints, deaths and shadows as JS |
 | Elites, rivals | Elites recoloured purple with a gold glow; a rival is the dark hero model | A gold-tinted cylinder; rivals a cylinder | Elite recolour and glow; rival as a dark capsule first, the hero model later |
 | Masters | Six rigged GLBs with props (`assets/bosses/`, manifest), clips Idle, Running, Charge Windup, Charge, Special Windup, Special Release, Defeat driven by the master's clocks; glow and wind-up tells (`r3bosses.js`, `r3boss-clips.js`) | A tall cylinder with a ring | The body GLB and its weapon in its hand, the same clip choice from the same clocks, fetched like the heroes; the cylinder while it loads |
@@ -173,8 +173,9 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   stacks, the frost disc, ring and shards of a frozen foe, a chilled foe's ring, the Assassin's Mark ticks on
   elites and masters.
 - Six instanced draws of its own (blades, solids, ice shards, flames, trails, glows); the rest through the world's.
-- Made of plain shapes where the browser game has its own meshes with wave shaders (the silk ribbons, wave and
-  crescent crests, dragons, ink strokes, the blade's crest edge): the shape and colour match, the ripple does not.
+- The silk ribbons, the phoenix silk, wave and crescent crests, dragons, blossoms, ink strokes, the talisman's paper
+  and the swords' and daggers' own edges are the browser game's meshes (`shot_mesh.gd`, r3shots.js r3sEdge to
+  r3sDragon): baked once, each shot one copy, its wake rippling and unfurling in the shader from the shot's age.
 - Measured in the web build (`tests/godot/look-check.cjs`, the same run as above): the crowd test kept frame
   average 16.67 ms, p99 17.1 ms, 0 frames over 20 ms; the view's own update 1.6 to 2.4 ms.
 
@@ -234,8 +235,9 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   that flares when it strikes back) and Dancer's Rhythm (five petals circling the feet).
 - Measured in the web build: 108 foes, 30 zones and the three auras at once, frames 16.67 ms on average (the 3D view
   1.8 ms). Side by side: `tests/out/style/fx-side-zones.png`.
-- Not ported: the bell's rune band (the game's font has two of its seven characters), and the looks the browser
-  game draws in its own layers (`parasol`, `loopfire`, `inksea`: still plain discs).
+- `parasol`, `loopfire`, `inksea` and the Incense Censer's `smoke` are painted by ArmsDraw (below). Not ported: the bell's rune band (the game's
+  font has two of its seven characters). The censer has no original: a bronze hill censer, smoke curling from its lid
+  and creeping to the edge of its reach, is the game's own design (`ArmsDraw._censer`).
 
 ### The warnings on the ground
 
@@ -282,12 +284,19 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   Vermilion Bird with beating wings and three tail plumes, and the shadow clones (Shadow Clone, armoured once
   awakened, and Eclipse). Each has its ink outline, shadow, glow and trail ribbon, as in the browser game (four
   trailed swords or hammers at most, as there).
-- The shapes are the ones the browser game builds itself (`r3mSwordGeo`, `r3mKnifeGeo`, the spiked head, the hooded
-  clone, the bird), which it shows when the weapon models cannot load. Over http the browser game shows the four
-  modelled weapons of `assets/weapons/` instead; those are not in the Godot project yet.
-- Not ported: the painted silk, fire and wind of the awakened weapons (`r3mPennant`, `r3mSquall`, `r3mComet`,
-  `r3mMantle`: the gold swords' pennants, the knives' gusts, the fiery hammers' comet tails, the dark clones' wings),
-  and the chains starting from the model's hand (they start at the hero's chest, the browser game's fallback).
+- The swords and hammers are the browser game's models (`weapon_models.gd`): the body in the stage's light with the
+  sun's shine on its metal, its glowing veins breathing, and a shell of qi round its outline (`r3mAuraMat`).
+  `godot/art/weapons/` holds smaller copies of `assets/weapons/` (0.6 MB for 2.9 MB: a quarter of the triangles, a
+  coarser mesh still for the shell, pictures 512 wide, no normal map), made by `tools/weapon_models.gd` and `tools/weapon_pictures.py`. They are in the game's own
+  file, so the server has nothing more to serve. The shapes the browser game builds itself (`r3mSwordGeo`, the
+  spiked head) stand in where a model is missing. Myriad Swords Homecoming flies the same models (`ShotView._sword`):
+  gold for the swords that come home, jade for Lin Yue's extra ring. The browser game has white darts there.
+- The warm-up behind the lobby shrinks every piece to a speck. `ArmsDraw.warm(false)` gives them their size back;
+  without that the lantern's beam and the chord's ring stayed tiny for the whole session
+  (`test_full_size_after_the_warm_up`).
+- The awakened weapons' painted strokes (`r3mPennant`, `r3mSquall`, `r3mComet`, `r3mMantle`): the gold swords' silk
+  pennants, the gusts behind the ring of knives, the fiery hammers' split comet tails with their cinders, the dark
+  clones' cloaks. One batch, a piece of a stroke a copy. The chains are metal links from the hero's hand.
 - Off (`held.on = false`), nothing is drawn, as before. The view takes no random number from the fight and writes
   nothing to it (`test_held_weapons`). Colours and sizes: `effects.json` "held".
 - Measured in the web build: stage 6, Spirit Swords, Meteor Hammer and Shadow Clone awakened, the awakened knives,
@@ -295,9 +304,33 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   average (the 3D view 2.8 ms). Side by side (browser game shown with its built shapes, `?weaponModels=classic`):
   `tests/out/style/fx-side-held.png`, `fx-side-held2.png`.
 
+### The heroes' own later weapons
+
+- Until 23 December 2026 the weapons of `r3artx0-4.js` had a generic ring or line for their moments and nothing at all
+  for what they keep standing: the Dome of Silence had no dome, the Iron Lantern no beam, the parasol was a pink disc.
+- `view/world/arms_draw.gd` (ArmsDraw, heroes 1 to 6) and `arms_road.gd` (ArmsRoad, Yan Zhaoxue) draw what stands: the
+  needles and their threads, parasols and the waltzing pair, the lantern and its beam (its sun once awakened), the
+  thorn marks, the Dome of Silence (its eight petals once awakened) and the Hall of Echoes, the held chord's ring, the
+  circling notes, the cinnabar path, its fire and the sea of ink, the cases of the Writ and the Ledger, the wedge of a
+  charge, the raised guard, shields, rings and the banner. `art_looks_hero.gd` (ArtLooksHero) draws the moments: 30
+  entries of `effects.json` name a look of it with `"draw"`.
+- The shapes are in `arms_mesh.gd`. The shaders are kinds of `FxShader`, ported line for line, so that the warm-up behind
+  the lobby stays short. Three stand alone, each with its own part of `WorldView.WARM`: the bare metal of the swords, hammers
+  and chains ("metal"), the painted wakes ("crest"), and the light with ink in it ("glass": domes, ring and beam). The browser game's own shaders write their
+  colours without the sRGB encoding, so those colours are given here in linear light and shown as they are.
+- An event of a picture may carry `more` (`Fight.vfx`): how a dome broke and where, the points of a closed circle, what
+  a charge hit. It is for the picture only; the fight never reads it.
+- `wielded.gd` (Wielded) answers what a hero has in hand. A union of the wider arsenal keeps both its weapons firing,
+  but the armory no longer lists them, so six of them (Spirit Kites Ascending, Shadow Knife Swarm, Hook-and-Blade
+  Whirl, Cymbal Chord Resonance, Sealed Ink Circle, Charging Dragon Ram) fought with unseen swords, clones, blade
+  rings, paths and charges. The drawing asks Wielded, not the armory.
+- The Paper Kite (the wider arsenal; the browser game has none) had only its embers: it now has a kite on a string.
+- Tests: `tests/view/test_arms_draw.gd`, `test_fight_fx.gd` (`test_art_looks`, `test_held_weapons`).
+- Side by side, moving, 82 scenes: `docs/reviews/2026-12-23-weapon-visuals/index.html`. Made by
+  `godot/tools/weapon_reel.gd` (this version) and `weapon_reel_html.cjs` (the browser game) from the same list of
+  scenes, `weapon_reel.json`.
+
 ### Not ported (the effects)
 
-- The art looks of `r3artx0-4.js` (30 entries: needleplant, parasol, lantern, chord ring, hush, verdict and the rest
-  still use the generic shapes of `effects.json`), the
-  ground decals (`r3decals.js`), the awakened held weapons' painted silk and fire (`r3held.js`), the sky dome and
-  weather.
+- The ground decals (`r3decals.js`: scorched and stamped ground left behind), the point lights of `r3vFlash`, the
+  weapon models' normal maps, the sky dome and weather.

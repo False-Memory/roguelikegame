@@ -292,7 +292,7 @@ static func _trample(f: Fight, h: FightHero, w: WeaponState, r: float, dmg: floa
 			e.statuses.afflict("stun", stun)
 		# The first eight trampled foes a step show the hoof strike (the JavaScript game's ramhit).
 		if n <= 8:
-			f.vfx("ramhit", h, e.x, e.y, 0.0, DetMathV8.atan2_v8(w.hy, w.hx))
+			f.vfx("ramhit", h, e.x, e.y, 0.0, DetMathV8.atan2_v8(w.hy, w.hx), 0.0, 0.0, 0.0, null, {"by": source})
 	if n > 0 and f.time() >= w.beat:
 		w.fire = true
 		w.beat = f.time() + cd

@@ -115,6 +115,8 @@ var zones: ZoneDraw
 var tele: TeleDraw
 ## The weapons circling the hero: flying swords, hammers on chains, blade rings, the fire bird, the clones (r3held.js).
 var held: HeldDraw
+## The heroes' later weapons: domes, needles, parasols, the lantern, rings and the rest (r3artx0..4.js).
+var arms: ArmsDraw
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -165,9 +167,9 @@ var warming: int = 0
 ## that draws two new ones is a longer stop in the lobby, and one that is in no part stops the first fight that
 ## shows it. "all" draws one of everything at once, for what the parts before it left out.
 const WARM: PackedStringArray = ["ground", "emblem", "glyph", "solid", "sprite", "light", "lit", "lit copies", "props",
-	"hero", "shell", "foes", "ink", "ribbon", "light ribbon", "cut", "zones", "grains", "light grains", "tele", "wind", "clone",
-	"text", "all"]
-const WARM_PARTS: int = 25
+	"hero", "shell", "foes", "ink", "ribbon", "light ribbon", "cut", "zones", "grains", "light grains", "tele", "wind", "metal",
+	"clone", "crest", "glass", "text", "all"]
+const WARM_PARTS: int = 28
 
 
 
@@ -307,6 +309,10 @@ func _init() -> void:
 		held_table = ht
 	held = HeldDraw.new(held_table)
 	add_child(held)
+	look_mats.append_array(held.look_mats)
+	shots.take_swords(held)
+	arms = ArmsDraw.new(art)
+	add_child(arms)
 	fx = FightFx.new(self)
 	add_child(fx)
 
@@ -340,6 +346,8 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 		tele.reset()
 	if held != null:
 		held.reset()
+	if arms != null:
+		arms.reset()
 	_colors.clear()
 	_foe_cols.clear()
 	for k: String in FOE_COLORS:
@@ -490,8 +498,14 @@ func _warm_draw(part: String) -> void:
 		"tele", "wind":
 			tele.warm(true)
 			tele.wind.visible = part == "wind"
-		"clone":
+		"metal", "clone":
 			held.warm(true)
+			if part == "metal":
+				held.show_metal()
+		"crest":
+			shots.warm(true)
+		"glass":
+			arms.warm(true)
 		"text":
 			fx.warm(true)
 		"all":
@@ -508,6 +522,7 @@ func _warm_draw(part: String) -> void:
 			zones.show_grains(true, true)
 			tele.warm(true)
 			held.warm(true)
+			arms.warm(true)
 			fx.warm(true)
 
 
@@ -548,6 +563,7 @@ func _warm_clear() -> void:
 	zones.show_grains(false, false)
 	tele.warm(false)
 	held.warm(false)
+	arms.warm(false)
 	crowd.warm(false)
 	masters.warm(false)
 	shots.warm(false)
@@ -603,6 +619,8 @@ func source_color(f: Fight, source: String) -> Color:
 ## Notes the hits of a step's events (the foe flashes for a moment) and passes them to the feedback.
 func note_events(f: Fight, evs: Array[Dictionary]) -> void:
 	fx.take(f, evs)
+	if arms != null:
+		arms.hear(f, evs)
 	for ev: Dictionary in evs:
 		var type: String = str(ev["type"])
 		if type == "hit":
@@ -675,7 +693,10 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_hero_side(f)
 	_lap(6)
 	if held != null:
-		held.draw(h, fdt, float(f.steps) * f.dt)
+		held.draw(h, fdt, float(f.steps) * f.dt, figure.hand(_hero_i))
+	if arms != null:
+		arms.begin()
+		arms.draw(f, h, figure.hand(_hero_i), fdt, float(f.steps) * f.dt)
 	_lap(7)
 	if zones != null:
 		zones.draw(f, h, _clock, real_dt)
@@ -685,6 +706,8 @@ func update(f: Fight, real_dt: float) -> void:
 	_draw_event(f, h)
 	_lap(10)
 	fx.draw3d(self)
+	if arms != null:
+		arms.finish()
 	_lap(11)
 	if tele != null:
 		tele.finish(f, _clock, real_dt, _cam_x, _cam_y)
@@ -1044,7 +1067,7 @@ func _draw_hero_side(f: Fight) -> void:
 		if a.ended:
 			continue
 		shown_zones += 1
-		if zones != null and zones.has_look(a.look):
+		if (zones != null and zones.has_look(a.look)) or (arms != null and arms.has_look(a.look)):
 			continue
 		var c: Color = source_color(f, a.source)
 		disc.add(a.x, 0.8, a.y, a.r, 1.0, a.r, 0.0, Color(c, 0.22))

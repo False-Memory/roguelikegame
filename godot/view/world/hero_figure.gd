@@ -101,6 +101,25 @@ static func shader() -> Shader:
 	return _shader
 
 
+## The bone of each hero's right hand (r3hero-clips.js r3ClipHands), by the hero's number.
+const HANDS: Array[int] = [29, 24, 28, 8, 16, 10, 28]
+
+
+## Where the model's right hand is in the world (r3heroes.js r3hHand): its height is y. ZERO without a model.
+func hand(hero_i: int) -> Vector3:
+	if skeleton == null or hero_i < 0 or hero_i >= HANDS.size():
+		return Vector3.ZERO
+	var b: int = skeleton.find_bone("bone_%d" % HANDS[hero_i])
+	if b < 0:
+		return Vector3.ZERO
+	var t: Transform3D = skeleton.get_bone_global_pose(b)
+	var n: Node3D = skeleton
+	while n != null and n != self:
+		t = n.transform * t
+		n = n.get_parent() as Node3D
+	return transform * t.origin
+
+
 func has_model() -> bool:
 	return model != null
 

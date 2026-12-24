@@ -4,10 +4,10 @@ extends Node3D
 ## Swords, gold once awakened, and Myriad Swords' spirit swords), the meteor hammers on their chains (Meteor Hammer,
 ## fiery once awakened, and Iron Tempest's), the blade rings (Storm of Knives awakened, Iron Tempest) with the
 ## tempest's wind, the Vermilion Bird and the shadow clones (Shadow Clone, Eclipse). It reads the hero's weapon
-## state and never writes it, and it uses no fight randomness. The browser game shows modelled swords and hammers
-## when it is served over http; this draws the shapes it builds itself (r3mSwordGeo and its kin), which it shows
-## otherwise. The painted silk, fire and wind of the awakened weapons (r3mPennant, r3mSquall, r3mComet, r3mMantle)
-## are not drawn yet. Colours and sizes: data/view/effects.json "held".
+## state and never writes it, and it uses no fight randomness. The swords and hammers are WeaponModels' (the shapes it
+## builds itself, r3mSwordGeo and its kin, stand in where a model is missing). The awakened weapons have their painted
+## silk, wind, fire and shadow (r3mPennant, r3mSquall, r3mComet, r3mMantle: _pennant and its kin, in ink rows).
+## Colours and sizes: data/view/effects.json "held".
 
 ## Points kept in a trail and how often one is taken (seconds), r3mTrN and r3mTrStep.
 const TR_N: int = 14
@@ -22,15 +22,20 @@ const TR_HAMMER: int = 8
 const TR_TEMPEST: int = 12
 const TR_BIRD: int = 16
 
-## A clone's translucent body (opacity alpha). It hides what is behind it, so it writes depth: FxShader's do not.
-const _CLONE: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_back, depth_draw_always, blend_mix;
-uniform float alpha = 0.92;
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = alpha;
-}
-"""
+## The strokes' colours: edge, rim, body.
+enum { SILK_LONG, SILK_SHORT, WIND_OUT, WIND_IN, FIRE_MID, FIRE_SIDE, CLOAK_R, CLOAK_L, HEM }
+const PAINTS: Array[String] = ["clInkD", "fire2", "scarlet", "clInkD", "goldRing", "fire1", "clInkD", "clEye", "clGlowD",
+	"clInkD", "ice", "jade", "scarlet", "fierySp", "fire1", "scarlet", "fire2", "scarlet", "clInkD", "clScarfD", "clInk",
+	"clInkD", "orchid", "clInk", "clInkD", "clGlow", "clInk"]
+## Pieces along the painted strokes (the browser game's 18, 20, 26 and 19: a frame writes every piece, and past
+## these the bends look the same).
+const PENNANT: int = 13
+const GUST: int = 14
+const COMET: int = 19
+const CLOAK: int = 13
+## The swords' lengths as modelled (r3mSwords worldLen).
+const JADE_LEN: float = 78.0
+const GOLD_LEN: float = 92.0
 
 
 ## Where a moving thing was, newest first (r3mMkTrail).
@@ -74,6 +79,13 @@ var wing_r: ViewBatch
 var shadow: ViewBatch
 var glow: ViewBatch
 var rib: ViewBatch
+var paint: ViewBatch
+## The modelled weapons (null where a model is missing) and their shells of qi, by WeaponModels' names.
+var model: Dictionary[String, ViewBatch] = {}
+var shell: Dictionary[String, ViewBatch] = {}
+var link_hot: ViewBatch
+## The materials lit by the stage (WorldView gives them its light and fog).
+var look_mats: Array[ShaderMaterial] = []
 var _all: Array[ViewBatch] = []
 
 var _c: Dictionary = {}
@@ -98,6 +110,13 @@ var _sk: PackedFloat64Array = PackedFloat64Array()
 var _slx: PackedFloat64Array = PackedFloat64Array()
 var _slz: PackedFloat64Array = PackedFloat64Array()
 var _bs: Basis = Basis()
+# The last ink row put down: its place, its half-width and its strength.
+var _ink_at: Vector3 = Vector3.ZERO
+var _ink_w: Vector3 = Vector3.ZERO
+var _ink_a: float = 0.0
+# Where the hammers' chains start.
+var _hand: Vector3 = Vector3.ZERO
+var _area: float = 1.0
 var _no: Color = Color(0.0, 0.0, 0.0, 0.0)
 var _warm: bool = false
 # Mesh building scratch.
@@ -172,9 +191,16 @@ func _init(table: Dictionary) -> void:
 	_m0()
 	_mput(_torus(3.4, 1.15, 8, 16), Transform3D.IDENTITY.rotated(Vector3.RIGHT, PI * 0.5).scaled(Vector3(1.42, 1.0, 0.85)),
 		Color.WHITE, _no, false)
-	link = _batch(_m1(), lit, 150)
+	var link_mesh: ArrayMesh = _m1()
+	link = _batch(link_mesh, _lit_by_stage(WeaponModels.link(false)), 150)
+	link_hot = _batch(link_mesh, _lit_by_stage(WeaponModels.link(true)), 150)
+	for id: String in WeaponModels.SPECS:
+		var body: Mesh = WeaponModels.mesh(id)
+		if body != null:
+			model[id] = _batch(body, _lit_by_stage(WeaponModels.body(id)), 8)
+			shell[id] = _batch(WeaponModels.mesh(id, true), WeaponModels.aura(id), 8)
 	var cg: ArrayMesh = _clone_geo()
-	clone = _batch(cg, _material(_CLONE, 2), 6)
+	clone = _batch(cg, FxShader.veil(0.92, 2), 6)
 	clone_rim = _batch(FxShader.inside_out(cg), FxShader.shell(FxShader.Shell.RIM, 3), 6)
 	var gm: ShaderMaterial = FxShader.sprite(FxShader.Sprite.OUTER, false, 2)
 	gm.set_shader_parameter("col", Color(1.0, 1.0, 1.0, 0.26))
@@ -187,19 +213,16 @@ func _init(table: Dictionary) -> void:
 	var quad: ArrayMesh = ZoneDraw._quad(0.5)
 	shadow = _batch(quad, FxShader.sprite(FxShader.Sprite.DISC, false, 2), 40)
 	glow = _batch(quad, FxShader.sprite(FxShader.Sprite.HALO, true, 6), 96)
-	rib = _batch(quad, FxShader.sprite(FxShader.Sprite.RIB, true, 6), 1600)
+	rib = _batch(quad, FxShader.sprite(FxShader.Sprite.RIB, true, 6), 3200)
+	var pm: ShaderMaterial = FxShader.sprite(FxShader.Sprite.PAINT, false, 4)
+	var pal: PackedVector3Array = PackedVector3Array()
+	for k: String in PAINTS:
+		pal.append(LookShader.v(_col(k).srgb_to_linear()))
+	pm.set_shader_parameter("pal", pal)
+	paint = _batch(_paint_mesh(), pm, 1600)
 	var big: AABB = AABB(Vector3(-1.0e6, -1.0e6, -1.0e6), Vector3(2.0e6, 2.0e6, 2.0e6))
 	for b: ViewBatch in _all:
 		b.mm.custom_aabb = big
-
-
-func _material(code: String, order: int) -> ShaderMaterial:
-	var sh: Shader = Shader.new()
-	sh.code = code
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = sh
-	m.render_priority = order
-	return m
 
 
 func _batch(mesh: Mesh, mat: ShaderMaterial, lim: int) -> ViewBatch:
@@ -207,6 +230,32 @@ func _batch(mesh: Mesh, mat: ShaderMaterial, lim: int) -> ViewBatch:
 	b.limit = lim
 	_all.append(b)
 	return b
+
+
+func _lit_by_stage(m: ShaderMaterial) -> ShaderMaterial:
+	look_mats.append(m)
+	return m
+
+
+# A piece of a stroke: two rows of four points (UV: along, which point).
+static func _paint_mesh() -> ArrayMesh:
+	var v: PackedVector3Array = PackedVector3Array()
+	var uv: PackedVector2Array = PackedVector2Array()
+	var idx: PackedInt32Array = PackedInt32Array()
+	for u: int in 2:
+		for row: int in 4:
+			v.append(Vector3.ZERO)
+			uv.append(Vector2(u, row))
+	for j: int in 3:
+		idx.append_array(PackedInt32Array([j, j + 4, j + 1, j + 1, j + 4, j + 5]))
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m: ArrayMesh = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 func _col(k: String) -> Color:
@@ -223,16 +272,24 @@ static func _lin(c: Color, k: float) -> Color:
 	return Color(l.r * k, l.g * k, l.b * k, 1.0).linear_to_srgb()
 
 
+# Colour c at strength k for a shell of qi: the browser game's own shader writes it unencoded.
+static func _raw(c: Color, k: float) -> Color:
+	var l: Color = c.srgb_to_linear()
+	return Color(l.r * k, l.g * k, l.b * k)
+
+
 # ---------- the frame (r3mFrame) ----------
 
-## Draws hero h's held weapons at fight time t; dt: the fight time since the last frame (the trails' clock).
-func draw(h: FightHero, dt: float, t: float) -> void:
+## Draws hero h's held weapons at fight time t; dt: the fight time since the last frame (the trails' clock); hand:
+## the model's right hand (ZERO: none), where the hammers' chains start.
+func draw(h: FightHero, dt: float, t: float, hand: Vector3 = Vector3.ZERO) -> void:
 	if _warm:
 		return
 	_frame += 1
 	for b: ViewBatch in _all:
 		b.begin()
 	if on and h != null and h.armory != null:
+		_hand = Vector3(hand.x, clampf(hand.y, 8.0, 90.0), hand.z) if hand != Vector3.ZERO else Vector3(h.x, 34.0, h.y)
 		_frame_of(h, dt, t)
 	shown = 0
 	for b: ViewBatch in _all:
@@ -245,19 +302,20 @@ func _frame_of(h: FightHero, dt: float, t: float) -> void:
 	var area: float = h.stats.get_stat("area") if h.stats != null else 1.0
 	if area <= 0.0:
 		area = 1.0
+	_area = area
 	var w: WeaponState = null
-	if arm.weapons.has("spirit"):
+	if Wielded.has(arm, "spirit"):
 		w = h.ws.get("spirit")
 		if w != null:
-			_swords(h, w.orbs, arm.awake.has("spirit"), TR_SPIRIT, dt, t, area)
+			_swords(h, w.orbs, Wielded.awake(arm, "spirit"), TR_SPIRIT, dt, t, area)
 	if arm.fused.has("myriad"):
 		w = h.ws.get("myriad")
 		if w != null and w.sub != null:
 			_swords(h, w.sub.orbs, true, TR_MYRIAD, dt, t, area)
-	if arm.weapons.has("hammer"):
+	if Wielded.has(arm, "hammer"):
 		w = h.ws.get("hammer")
 		if w != null:
-			if arm.awake.has("hammer"):
+			if Wielded.awake(arm, "hammer"):
 				_hammers(h, w.orbs, 2, _col("fiery"), _col("fierySp"), TR_HAMMER, dt, t)
 			else:
 				_hammers(h, w.orbs, 0, _col("iron"), _col("ironSp"), TR_HAMMER, dt, t)
@@ -269,7 +327,7 @@ func _frame_of(h: FightHero, dt: float, t: float) -> void:
 			for i: int in 3:
 				var a: float = t * 5.0 + i * 2.1
 				_arc(h.x, h.y, 18.0 + i * 13.0, _tempest_wind * area, a, a + 1.2, 7.0, 7.0, 0.5, 0.5, _col("wind"), 8, true)
-	if arm.weapons.has("knives") and arm.awake.has("knives"):
+	if Wielded.has(arm, "knives") and Wielded.awake(arm, "knives"):
 		w = h.ws.get("knives")
 		if w != null:
 			_blade_ring(h, w.spin2, 4, _knife_ring * area, _col("knBlade"), _col("knGlow"), t, true)
@@ -277,10 +335,10 @@ func _frame_of(h: FightHero, dt: float, t: float) -> void:
 		w = h.ws.get("vermilion")
 		if w != null and not w.orbs.is_empty():
 			_bird(w.orbs[0], dt, t)
-	if arm.weapons.has("shade"):
+	if Wielded.has(arm, "shade"):
 		w = h.ws.get("shade")
 		if w != null:
-			_clones(h, w.orbs, arm.awake.has("shade"), t)
+			_clones(h, w.orbs, Wielded.awake(arm, "shade"), t)
 	if arm.fused.has("eclipse"):
 		w = h.ws.get("eclipse")
 		if w != null:
@@ -420,6 +478,146 @@ func _tr_draw(tr: Trail, x: float, z: float, hh: float, w: float, k: float, c: C
 	_s1(c)
 
 
+# ---------- the awakened weapons' painted strokes (r3mInkRow) ----------
+
+## One more row of a stroke (first: a new stroke): its place, its half-width, its strength.
+func _ink(first: bool, at: Vector3, w: Vector3, look: int, a: float) -> void:
+	if not first:
+		paint.add_basis(Basis(at - _ink_at, _ink_w, w), _ink_at.x, _ink_at.y, _ink_at.z, Color(_ink_a, a, float(look)), _no)
+	_ink_at = at
+	_ink_w = w
+	_ink_a = a
+
+
+## Two long silk pennants from a golden sword's pommel, curling after its circle and streaming straight in a lunge.
+func _pennant(x: float, hh: float, z: float, c: float, s: float, lunge: bool, t: float, i: int) -> void:
+	for j: int in 2:
+		_s0()
+		for k: int in PENNANT + 1:
+			var u: float = float(k) / PENNANT
+			var v: float = sin(u * 8.0 - t * 7.0 + i + j)
+			var back: float = u * (45.0 if j == 1 else 65.0) * (1.35 if lunge else 1.0)
+			var side: float = u * ((10.0 if j == 1 else -5.0) + v * 7.0) + (0.0 if lunge else back * back * 0.005)
+			var at: Vector3 = Vector3(x - c * back - s * side, hh - u * (8.0 if j == 1 else 14.0) + u * v * 6.0,
+					z - s * back + c * side)
+			var w: Vector3 = Vector3(-s, -c * 0.23, c) * ((4.2 if j == 1 else 6.9) * sin(0.42 + 2.72 * u))
+			_ink(k == 0, at, w, SILK_SHORT if j == 1 else SILK_LONG, 0.9 - 0.45 * u)
+			_sp(at.x + w.x, at.y + w.y, at.z + w.z, 1.4 * (1.0 - u), 0.8 * (1.0 - u))
+		_s1(_col("goldGlow"))
+
+
+## Two gusts sweeping back from a circling blade, bowed apart.
+func _squall(h: FightHero, a: float, hh: float, r: float, sg: float, t: float) -> void:
+	for j: int in 2:
+		var way: float = -1.0 if j == 1 else 1.0
+		_s0()
+		for k: int in GUST + 1:
+			var u: float = float(k) / GUST
+			var b: float = a - sg * (0.1 + u * (1.04 if j == 1 else 1.29))
+			var s: float = sin(b)
+			var c: float = cos(b)
+			var bow: float = sin(u * PI)
+			var d: float = r + way * (9.0 * bow + u * 6.0)
+			var w: Vector3 = Vector3(c, -s * 0.23, s) * (bow * (7.0 if j == 1 else 13.0) * (0.95 - 0.3 * u))
+			var at: Vector3 = Vector3(h.x + c * d, hh + way * (bow * 7.0 + 3.0 * sin(5.0 * u - t * 4.0) * u), h.y + s * d)
+			_ink(k == 0, at, w, WIND_IN if j == 1 else WIND_OUT, 0.97 - 0.4 * u)
+			_sp(at.x + w.x * 0.7, at.y + w.y * 0.7, at.z + w.z * 0.7, 2.6 * bow, 0.9 * (1.0 - u))
+		_s1(_col("ice") if j == 1 else _col("clEye"))
+	_arc(h.x, h.y, hh + 5.0, r + 18.0, a - sg * 0.4, a - sg * 1.53, 2.8, 1.0, 0.7, 0.15, _col("ice"), 12, true)
+
+
+## The falling star's split tail of torn flame, and its drifting cinders. While it lashes out it follows the path the
+## head took instead of the circle it rests on.
+func _comet(hd: WeaponState.Orb, hh: float, t: float, tr: Trail) -> void:
+	var r: float = hd.r
+	var c: float = cos(hd.a)
+	var s: float = sin(hd.a)
+	var orbit: float = 115.0 * _area
+	var flown: bool = hd.mode != 0 and tr.n >= 3
+	for j: int in range(-1, 2):
+		_s0()
+		for k: int in COMET + 1:
+			var u: float = float(k) / COMET
+			var q: float = 1.0 - u
+			var b: float = u * (0.88 if j == 1 else (0.7 if j == -1 else 1.23))
+			var w: float = r * (0.94 if j == 0 else 0.42) * q
+			var ripple: float = sin(u * 11.0 - t * 10.0 + j * 2.0) * 0.52 + sin(u * 18.0 - t * 7.0 + j) * 0.28
+			var side: float = r * (j * 0.65 + ripple * u * 0.66)
+			var ca: float = cos(hd.a - b)
+			var sa: float = sin(hd.a - b)
+			var x: float = hd.x + ca * (orbit + side) - orbit * c
+			var z: float = hd.y + sa * (orbit + side) - orbit * s
+			if flown:
+				var f: float = u * (tr.n - 2)
+				var k0: int = floori(f)
+				x = lerpf(tr.x[k0], tr.x[k0 + 1], f - k0) + ca * side
+				z = lerpf(tr.z[k0], tr.z[k0 + 1], f - k0) + sa * side
+			var y: float = hh + u * (16.0 if j == 0 else 11.0) + u * ripple * 10.0
+			_ink(k == 0, Vector3(x, y, z), Vector3(ca, -sa * 0.16, sa) * w, FIRE_MID if j == 0 else FIRE_SIDE,
+					0.96 - u * 0.35)
+			_sp(x, y, z, w * 1.15, (0.42 if j == 0 else 0.12) * q * q)
+		_s1(_col("fire2") if j == 0 else _col("fire1"))
+	for j: int in 9:
+		var u: float = fmod(t * 1.45 + j * 0.618, 1.0)
+		var b: float = hd.a - u * 1.47
+		var d: float = r * (1.4 + 0.51 * cos(j * 4.0)) * (1.0 if j % 2 == 1 else -1.0)
+		var ca: float = cos(b)
+		var sa: float = sin(b)
+		var x: float = hd.x + (ca - c) * orbit + ca * d
+		var z: float = hd.y + (sa - s) * orbit + sa * d
+		if flown:
+			var k: int = floori(u * tr.n)
+			x = tr.x[k] + ca * d
+			z = tr.z[k] + sa * d
+		var w: float = 2.0 * sin(u * PI)
+		_s0()
+		_sp(x, hh + u * 32.0, z, w * 2.0, 0.96)
+		_sp(x + sa * w * 6.0, hh + u * 33.0 + w * 2.0, z - ca * w * 6.0, 0.0, 0.0)
+		_s1(_col("fire1") if j % 2 == 1 else _col("fierySp"))
+
+
+## A dark clone's cloak: two wing-like streamers, shadow spiralling from its hem, shards rising, a glint at the hood
+## and, as it echoes a throw, a crescent cut that way.
+func _mantle(h: FightHero, cl: WeaponState.Orb, hh: float, fa: float, t: float, i: int) -> void:
+	var c: float = cos(fa)
+	var s: float = sin(fa)
+	var flash: float = clampf(cl.flash / 0.15, 0.0, 1.0)
+	var reach: float = 26.0 if h.moving else 19.0
+	_star(cl.x + reach * c, hh + 6.0, cl.y + reach * s, fa, 5.0 + flash * 10.0, _col("orchid"))
+	for j: int in [-1, 1]:
+		_s0()
+		for k: int in CLOAK + 1:
+			var u: float = float(k) / CLOAK
+			var v: float = sin(9.0 * u - 6.0 * t + 2.0 * i + j)
+			var back: float = u * (63.0 if j == 1 else 76.0)
+			var side: float = j * (7.0 + 18.0 * sin(u * 2.38) + v * u * 6.0)
+			var at: Vector3 = Vector3(cl.x - c * back - s * side, hh - u * 10.0 + v * u * 12.0, cl.y - s * back + c * side)
+			var w: Vector3 = Vector3(-s, -c * 0.13, c) * ((2.0 * (1.0 - u) + 8.0 * sin(PI * u)) * j)
+			_ink(k == 0, at, w, CLOAK_R if j > 0 else CLOAK_L, 0.94 - u * 0.37)
+			_sp(at.x + w.x, at.y + w.y, at.z + w.z, 1.8, 1.0 - u)
+		_s1(_col("clGlow") if j > 0 else _col("orchid"))
+		for k: int in CLOAK + 1:
+			var u: float = float(k) / CLOAK
+			var b: float = t * 3.0 + i + u * 2.44 + j * PI * 0.5
+			var r: float = 12.0 + 22.0 * u
+			_ink(k == 0, Vector3(cl.x + cos(b) * r, 1.0 + 20.0 * u * u, cl.y + sin(b) * r),
+					Vector3(cos(b), 1.0, sin(b)) * (4.5 * sin(u * PI)), HEM, 0.87 * (1.0 - u * u))
+	for j: int in 5:
+		var u: float = fmod(j * 0.37 + t * 0.89 + i * 0.53, 1.0)
+		var b: float = fa + u * 1.25 + j * 3.5
+		var x: float = cl.x + cos(b) * (25.0 + u * 11.0)
+		var z: float = cl.y + sin(b) * (25.0 + u * 11.0)
+		var w: float = sin(u * PI)
+		_s0()
+		_sp(x, 4.0 + u * 33.0, z, 3.3 * w, 0.53 * w)
+		_sp(x - sin(b) * 6.0, 7.0 + u * 33.0, z + cos(b) * 6.0, 0.0, 0.02)
+		_s1(_col("orchid") if j % 2 == 1 else _col("clGlow"))
+	if flash > 0.0:
+		var r: float = 32.0 + (1.0 - flash) * 21.0
+		_arc(cl.x, cl.y, hh - 11.0, r, fa - 1.02, fa + 0.83, 2.0, 6.0, 0.12, flash, _col("orchid"), 15, true)
+		_arc(cl.x, cl.y, hh - 9.0, r + 4.0, fa - 0.92, fa + 0.63, 1.0, 3.0, 0.08, flash, _col("clEye"), 13, true)
+
+
 # ---------- the weapons ----------
 
 ## Flying swords (r3mSwords): jade, or gold (Spirit Swords awakened, Myriad Swords) with the sovereign's arcs.
@@ -429,6 +627,11 @@ func _swords(h: FightHero, orbs: Array[WeaponState.Orb], gold: bool, tr0: int, d
 	var ink: ViewBatch = sword_ink_g if gold else sword_ink_j
 	var ln: float = 30.0 if gold else 24.0
 	var s: float = _sword_s
+	var id: String = "gold" if gold else "jade"
+	var made: bool = model.has(id)
+	var long: float = GOLD_LEN if gold else JADE_LEN
+	if made:
+		WeaponModels.pulse(model[id].node.material_override as ShaderMaterial, id, 0.16 * sin(t * 4.5))
 	for i: int in mini(orbs.size(), 4):
 		var b: WeaponState.Orb = orbs[i]
 		var lunge: bool = b.mode != 0
@@ -437,20 +640,26 @@ func _swords(h: FightHero, orbs: Array[WeaponState.Orb], gold: bool, tr0: int, d
 		var hh: float = 31.0 if lunge else 37.0 + 3.0 * sin(t * 3.1 + i * 2.1)
 		var roll: float = t * 24.0 + i if lunge else (0.18 if gold else 0.24) + 0.12 * sin(t * 2.3 + i * 1.7)
 		var pitch: float = 0.0 if lunge else -0.08
-		_at(ink, b.x, hh, b.y, b.a, roll, pitch, s, _col("ink"))
-		_at(body, b.x, hh, b.y, b.a, roll, pitch, s, Color.WHITE)
-		_shadow(b.x, b.y, b.a, ln * s * 0.75, 6.5)
+		if made:
+			_at(model[id], b.x, hh, b.y, b.a, roll, pitch, long, Color.WHITE)
+			_at(shell[id], b.x, hh, b.y, b.a, roll, pitch, long,
+					_raw(gl, 1.25 if lunge else 0.68 + 0.14 * sin(t * 5.5 + i * 2.1)))
+		else:
+			_at(ink, b.x, hh, b.y, b.a, roll, pitch, s, _col("ink"))
+			_at(body, b.x, hh, b.y, b.a, roll, pitch, s, Color.WHITE)
+		_shadow(b.x, b.y, b.a, long * 0.46 if made else ln * s * 0.75, 6.5)
 		_glow(b.x + ca * 8.0, hh + 3.0, b.y + sa * 8.0, ln * s * (3.6 if lunge else 2.8), gl,
 			0.46 if lunge else (0.2 if gold else 0.24))
 		var tr: Trail = _trs[tr0 + i]
 		_tr_push(tr, b.x, b.y, hh, dt)
 		_tr_draw(tr, b.x, b.y, hh - 1.0, 11.0 if lunge else 8.0, 0.6 if lunge else 0.42, gl, 1.5 if lunge else 1.7)
 		_tr_draw(tr, b.x, b.y, hh - 0.5, 3.4 if lunge else 2.4, 0.5 if lunge else 0.28, Color.WHITE, 2.4)
-		var pom: float = (ln * 0.35 + 18.0) * s
-		var tip: float = ln * s
+		var pom: float = long * 0.44 if made else (ln * 0.35 + 18.0) * s
+		var tip: float = long * 0.54 if made else ln * s
 		var bx: float = b.x - ca * pom
 		var bz: float = b.y - sa * pom
 		if gold:
+			_pennant(bx, hh, bz, ca, sa, lunge, t, i)
 			_star(b.x + ca * tip, hh + 1.0, b.y + sa * tip, b.a, (13.0 if lunge else 9.0) + 4.0 * sin(t * 8.0 + i * 2),
 				_col("goldGlow"))
 			continue
@@ -471,44 +680,64 @@ func _swords(h: FightHero, orbs: Array[WeaponState.Orb], gold: bool, tr0: int, d
 			_star(h.x + cos(a) * r, 3.0, h.y + sin(a) * r, a, 10.0, gr)
 
 
-## Hammer heads on chains from the hero's chest (r3mHammers); kind 0 iron, 1 the tempest's, 2 fiery.
-func _hammers(h: FightHero, heads: Array[WeaponState.Orb], kind: int, ball: Color, spike: Color, tr0: int, dt: float,
+## Hammer heads on chains from the hero's hand (r3mHammers); kind 0 iron, 1 the tempest's, 2 fiery.
+func _hammers(_h: FightHero, heads: Array[WeaponState.Orb], kind: int, ball: Color, spike: Color, tr0: int, dt: float,
 		t: float) -> void:
 	var fiery: bool = kind == 2
 	var temp: bool = kind == 1
-	var sh: float = 34.0
+	var id: String = "star" if fiery else "iron"
+	var made: bool = model.has(id)
+	if made:
+		WeaponModels.pulse(model[id].node.material_override as ShaderMaterial, id,
+				0.55 * sin(t * 8.5) if fiery else 0.06 * sin(t * 4.5))
+	var links: ViewBatch = link_hot if fiery else link
 	for i: int in mini(heads.size(), 4):
 		var hd: WeaponState.Orb = heads[i]
 		var r: float = hd.r
 		var hy: float = maxf(30.0, r + 8.0)
 		var lash: bool = hd.mode != 0
-		var dx: float = hd.x - h.x
-		var dz: float = hd.y - h.y
+		var dx: float = hd.x - _hand.x
+		var dz: float = hd.y - _hand.z
 		var d: float = sqrt(dx * dx + dz * dz)
 		var ang: float = atan2(dz, dx)
 		var ux: float = dx / d if d > 0.0001 else 1.0
 		var uz: float = dz / d if d > 0.0001 else 0.0
-		var n: int = mini(30, floori(d / 8.4))
-		var slope: float = atan2(hy - sh, d if d > 0.0 else 1.0)
+		# The chain ends at the model's shackle.
+		var len: float = maxf(0.0, d - r * 1.18) if made else d
+		var n: int = mini(30, floori(len / 8.4))
+		var slope: float = atan2(hy - _hand.y, d if d > 0.0 else 1.0)
+		# Every other link is a quarter turn round: two turns and two colours serve the whole chain.
+		var flat_link: Basis = Basis.from_euler(Vector3(0.0, -ang, slope), EULER_ORDER_YZX)
+		var up_link: Basis = Basis.from_euler(Vector3(PI / 2.0, -ang, slope), EULER_ORDER_YZX)
+		var ca_col: Color = (_col("fire1") if fiery else (_col("tempTint") if temp else _col("chain"))).srgb_to_linear()
+		var cb_col: Color = _col("chainHot").srgb_to_linear() if fiery else ca_col
 		for j: int in n:
 			var u: float = (j + 0.6) / (n + 0.4)
-			var lc: Color = (_col("chainHot") if j % 2 == 1 else _col("fire1")) if fiery \
-					else (_col("tempTint") if temp else _col("chain"))
-			_at(link, h.x + ux * d * u, sh + (hy - sh) * u - sin(PI * u) * 6.0, h.y + uz * d * u, ang,
-				PI / 2.0 if j % 2 == 1 else 0.0, slope, 1.0, lc)
-		var rb: Basis = Basis.from_euler(Vector3(0.35, -hd.a * 2.2, 0.2), EULER_ORDER_YZX)
-		_bs.x = rb.x * r
-		_bs.y = rb.y * r
-		_bs.z = rb.z * r
-		ham_ink.add_basis(_bs, hd.x, hy, hd.y, _col("ink"), _no)
-		ham_ball.add_basis(_bs, hd.x, hy, hd.y, ball, _no)
-		ham_spike.add_basis(_bs, hd.x, hy, hd.y, spike, _no)
-		if fiery:
-			hot.add_basis(_bs, hd.x, hy, hd.y, Color.WHITE, _no)
+			var odd: bool = j % 2 == 1
+			links.add_basis(up_link if odd else flat_link, _hand.x + ux * len * u, _hand.y + (hy - _hand.y) * u - sin(PI * u) * 6.0,
+					_hand.z + uz * len * u, cb_col if odd else ca_col, _no)
+		if made:
+			var turn: Basis = Basis.from_euler(Vector3(-hd.a * 2.1 + i * 1.7, -ang, slope), EULER_ORDER_YZX) * (r * 1.08)
+			model[id].add_basis(turn, hd.x, hy, hd.y, _col("tempTint").srgb_to_linear() if temp else Color.WHITE, _no)
+			var k: float
+			if fiery:
+				k = 1.45 if lash else 0.95 + 0.22 * sin(t * 11.0 + i)
+			else:
+				k = 1.15 if lash else (0.72 if temp else 0.52) + 0.12 * sin(t * 6.0 + i)
+			shell[id].add_basis(turn, hd.x, hy, hd.y,
+					_raw(_col("fireAura") if fiery else (_col("tempAura") if temp else _col("ironAura")), k), _no)
+		else:
+			var rb: Basis = Basis.from_euler(Vector3(0.35, -hd.a * 2.2, 0.2), EULER_ORDER_YZX) * r
+			ham_ink.add_basis(rb, hd.x, hy, hd.y, _col("ink"), _no)
+			ham_ball.add_basis(rb, hd.x, hy, hd.y, ball, _no)
+			ham_spike.add_basis(rb, hd.x, hy, hd.y, spike, _no)
+			if fiery:
+				hot.add_basis(rb, hd.x, hy, hd.y, Color.WHITE, _no)
 		_shadow(hd.x, hd.y, 0.0, r * 1.05, r * 1.05)
 		var tr: Trail = _trs[tr0 + i]
 		_tr_push(tr, hd.x, hd.y, hy, dt)
 		if fiery:
+			_comet(hd, hy, t, tr)
 			_tr_draw(tr, hd.x, hd.y, hy, r * 1.5, 0.42, _col("fire1"), 1.7)
 			_tr_draw(tr, hd.x, hd.y, hy + 1.0, r * 0.5, 0.3, _col("fierySp"), 2.6)
 			_glow(hd.x, hy + 4.0, hd.y, r * (4.4 if lash else 3.9), _col("fire2"),
@@ -539,7 +768,7 @@ func _blade_ring(h: FightHero, spin: float, n: int, r: float, c: Color, gl: Colo
 		_shadow(x, z, head, 16.0, 4.5)
 		_glow(x, hh + 2.0, z, 46.0, gl, 0.32)
 		if squall:
-			_arc(h.x, h.y, hh + 5.0, r + 18.0, a - sg * 0.4, a - sg * 1.53, 2.8, 1.0, 0.7, 0.15, _col("ice"), 12, true)
+			_squall(h, a, hh, r, sg, t)
 			_star(x - sin(a) * sg * 28.0, hh + 2.0, z + cos(a) * sg * 28.0, a, 7.0 + 4.0 * sin(t * 8.0 + j * 3),
 				_col("ice"))
 		else:
@@ -615,6 +844,7 @@ func _clones(h: FightHero, list: Array[WeaponState.Orb], dark: bool, t: float) -
 		_glow(cl.x + ca * eye * s, (54.0 + bob) * s, cl.y + sa * eye * s, 15.0, _col("clEyeD") if dark else _col("clEye"),
 			1.0)
 		if dark:
+			_mantle(h, cl, (48.0 + bob) * s, fa, t, i)
 			continue
 		var nx: float = cl.x - ca * 4.0
 		var nz: float = cl.y - sa * 4.0
@@ -898,3 +1128,10 @@ func warm(yes: bool) -> void:
 			x += 22.0
 	for b: ViewBatch in _all:
 		b.end()
+
+
+## Of what warm() drew only the bare metal, whose shader is its own.
+func show_metal() -> void:
+	for b: ViewBatch in _all:
+		var sm: ShaderMaterial = b.node.material_override as ShaderMaterial
+		b.node.visible = look_mats.has(sm)

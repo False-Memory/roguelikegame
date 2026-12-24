@@ -1428,11 +1428,15 @@ func emit_fire(h: FightHero, id: String) -> void:
 
 ## A picture for the view (the JavaScript game's artVfx): look names it in data/view/effects.json; (x, y) is where
 ## it stands, r its reach, a its turn, half the half-width of an arc, (x2, y2) the far end of a line, e the foe it
-## marks. The fight only tells: nothing reads it back and it takes no random number.
+## marks. more: what a few looks need besides (a chord's strength c, a circle's points pts, where a shell struck a
+## dome ix, iy, ih, how high it was caught h). The fight only tells: nothing reads it back and it takes no random number.
 func vfx(look: String, h: FightHero, x: float, y: float, r: float = 0.0, a: float = 0.0, half: float = 0.0,
-		x2: float = 0.0, y2: float = 0.0, e: Foe = null) -> void:
-	events.append({"type": "vfx", "foe": e, "hero": h, "amount": r, "source": look, "x": x, "y": y, "a": a,
-		"half": half, "x2": x2, "y2": y2})
+		x2: float = 0.0, y2: float = 0.0, e: Foe = null, more: Dictionary = {}) -> void:
+	var ev: Dictionary = {"type": "vfx", "foe": e, "hero": h, "amount": r, "source": look, "x": x, "y": y, "a": a,
+		"half": half, "x2": x2, "y2": y2}
+	if not more.is_empty():
+		ev["more"] = more
+	events.append(ev)
 
 
 func _emit(type: String, foe: Foe = null, hero: FightHero = null, amount: float = 0.0, source: String = "") -> void:

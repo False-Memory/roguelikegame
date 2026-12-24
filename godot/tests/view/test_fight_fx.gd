@@ -161,7 +161,12 @@ func test_numbers_crits_and_quiet_hits() -> void:
 	eq(fx._tx_text[0], "37!", "a critical hit's number ends with !")
 	eq(fx._tx_text[1], "5", "a plain hit's number")
 	eq(fx._tx_col[0], Color.html("#ffb14a"), "a critical number's colour")
-	eq(fx.n_parts, 15, "a flash and four sparks for each of the three hits (a quiet hit still strikes)")
+	eq(fx.n_parts, 5, "one flash and four sparks for three hits on one foe at once")
+	fx.take(f, [quiet, _ev("hit", f.foes[1], f.heroes[0], 5.0, "sword")] as Array[Dictionary])
+	eq(fx.n_parts, 10, "another foe has its own; the first still shows its last hit")
+	f.steps += 8
+	fx.take(f, [quiet] as Array[Dictionary])
+	eq(fx.n_parts, 15, "and 0.11 s later it flashes again (a quiet hit still strikes)")
 	fx.step(0.6)
 	eq(fx.n_text, 0, "numbers live half a second")
 	fx.free()
@@ -175,10 +180,10 @@ func test_caps() -> void:
 	fx.begin_fight(f)
 	var evs: Array[Dictionary] = []
 	for i: int in 1000:
-		evs.append(_ev("hit", e, h, 10.0, "sword"))
+		evs.append(_ev("hit", e if i >= 40 else Foe.new(), h, 10.0, "sword"))
 	fx.take(f, evs)
 	eq(fx.n_text, 252, "plain numbers stop at 252")
-	eq(fx.n_parts, 22 * 5, "a flash and sparks for at most 22 hits a frame")
+	eq(fx.n_parts, 22 * 5, "a flash and sparks for at most 22 foes struck in a frame")
 	evs.clear()
 	for i: int in 1000:
 		evs.append(_ev("hit", e, h, 10.0, "sword"))
@@ -364,7 +369,7 @@ func test_a_fight_started_before_the_warm_up_is_done() -> void:
 ## Every Shader object is five or six programs that stop a web page while they compile, so their number is kept
 ## down: a new look goes into FxShader's kinds where it can. Raise the number only for one that cannot, and give it a
 ## part of the warm-up (WorldView.WARM).
-const SHADERS: int = 19
+const SHADERS: int = 22
 
 
 func test_the_world_is_drawn_by_few_shaders() -> void:
@@ -382,7 +387,33 @@ func test_the_world_is_drawn_by_few_shaders() -> void:
 	m.free()
 
 
-func _shaders_of(n: Node, found: Dictionary) -> void:
+## Each shader has a part of the warm-up before "all", which only catches what was left out: two or more new ones in
+## one part would stop the lobby's frame for as long as all of them take. The weapons' are bare metal, the painted
+## wakes and the light with ink in it.
+func test_the_warm_up_brings_the_shaders_one_part_at_a_time() -> void:
+	var m: GameMain = _main()
+	m.world.prewarm()
+	var seen: Dictionary = {}
+	for part: String in WorldView.WARM:
+		m.world.warm_frame()
+		var now: Dictionary = {}
+		_shaders_of(m.world, now, true)
+		var fresh: int = 0
+		for sh: Shader in now:
+			fresh += 0 if seen.has(sh) else 1
+			seen[sh] = true
+		ok(fresh <= (0 if part == "all" else 2), "part %s brings %d new shaders" % [part, fresh])
+		if part in ["metal", "crest", "glass"]:
+			eq(fresh, 1, "part %s brings its own shader" % part)
+	m.world.warm_frame()
+	for b: ViewBatch in m.world.held._all + m.world.arms._all + m.world.shots._all:
+		ok(b.shown() == 0 and not b.node.visible, "nothing of the weapons is left")
+	m.free()
+
+
+func _shaders_of(n: Node, found: Dictionary, drawn: bool = false) -> void:
+	if drawn and n is Node3D and not (n as Node3D).visible:
+		return
 	var g: GeometryInstance3D = n as GeometryInstance3D
 	if g != null:
 		var mats: Array[Material] = [g.material_override, g.material_overlay]
@@ -402,7 +433,7 @@ func _shaders_of(n: Node, found: Dictionary) -> void:
 					found[(mat as ShaderMaterial).shader] = true
 				mat = mat.next_pass
 	for c: Node in n.get_children():
-		_shaders_of(c, found)
+		_shaders_of(c, found, drawn)
 
 
 ## r3fx.js's hit and kill pictures: a flash and four sparks on a hit, ink, wisps, smoke, a flash and a stain on a
@@ -546,6 +577,8 @@ func test_art_looks() -> void:
 	var fx: FightFx = m.world.fx
 	var w: WorldView = m.world
 	var h: FightHero = f.heroes[0]
+	# A mark stands on a foe; the other looks need none.
+	var foe: Foe = f.spawn("bandit", false, 0.0, true)
 	var before: String = "%s %s %d" % [h.x, h.y, f.foes.size()]
 	var drawn: int = 0
 	for id: String in fx.looks:
@@ -554,7 +587,7 @@ func test_art_looks() -> void:
 			continue
 		drawn += 1
 		fx.begin_fight(f)
-		fx.take(f, [{"type": "vfx", "foe": null, "hero": h, "amount": 120.0, "source": id, "x": h.x + 40.0,
+		fx.take(f, [{"type": "vfx", "foe": foe if look.kind == FightFx.Kind.MARK else null, "hero": h, "amount": 120.0, "source": id, "x": h.x + 40.0,
 			"y": h.y, "a": 0.5, "half": 0.9, "x2": h.x + 200.0, "y2": h.y - 60.0}] as Array[Dictionary])
 		for i: int in 3:
 			fx.step(1.0 / 60.0)
@@ -563,16 +596,20 @@ func test_art_looks() -> void:
 			for b: ViewBatch in w._batches:
 				b.begin()
 			w.art.begin(w.camera)
+			w.arms.begin()
 			fx.draw3d(w)
 			var art_n: int = 0
 			for b: ViewBatch in w.art._all:
 				art_n += b.n
 				ok(b.n <= b.limit, "%s stays within its batch's cap" % id)
+			for b: ViewBatch in w.arms._all:
+				art_n += b.n
 			var plain_n: int = w.ring.n + w.bar.n + w.cyl.n + w.disc.n
 			counts.append(art_n)
 			ok(art_n > 0, "%s draws with the art batches" % id)
 			eq(plain_n, 0, "%s draws no generic shapes" % id)
 			w.art.end()
+			w.arms.finish()
 			for b: ViewBatch in w._batches:
 				b.end()
 		eq(counts[0], counts[1], "%s draws the same twice" % id)
@@ -585,7 +622,7 @@ func test_art_looks() -> void:
 		for b: ViewBatch in w._batches:
 			b.end()
 		w.art = art
-	ok(drawn >= 38, "the browser game's art looks are drawn (%d)" % drawn)
+	ok(drawn >= 68, "the browser game's art looks are drawn (%d)" % drawn)
 	eq("%s %s %d" % [h.x, h.y, f.foes.size()], before, "drawing changed nothing in the fight")
 	m.free()
 
@@ -619,7 +656,7 @@ func test_zone_looks() -> void:
 	eq(z.disc.n, looks.size(), "one disc each")
 	eq(z.particles, looks.size() * ZoneDraw.PER, "and its particles")
 	eq(w.shown_zones, looks.size() + 1, "every zone counted")
-	eq(w.disc.n - base, 1, "only the parasol falls to the plain disc")
+	eq(w.disc.n - base, 0, "and the parasol is a parasol, not a plain disc")
 	eq(_zone_state(f), before, "drawing changed nothing in the fight")
 	# A zone that vanishes fades out of its slot (r3zFrame), and its slot comes free.
 	f.hero_zones.remove_at(0)
@@ -642,7 +679,7 @@ func test_zone_looks() -> void:
 	z.on = false
 	w.update(f, 1.0 / 60.0)
 	eq(z.disc.n + z.part.n, 0, "off draws nothing of its own")
-	eq(w.disc.n - base, f.hero_zones.size(), "and the plain discs come back")
+	eq(w.disc.n - base, f.hero_zones.size() - 1, "and the plain discs come back, but for the parasol")
 	m.free()
 
 
@@ -812,12 +849,17 @@ func test_held_weapons() -> void:
 	for k: int in 3:
 		w.update(f, 1.0 / 60.0)
 	eq(_held_state(f), before, "drawing changed nothing in the fight")
-	eq(d.sword_j.n, swords, "a jade sword for each spirit sword")
-	eq(d.sword_ink_j.n, swords, "each with its ink outline")
-	eq(d.sword_g.n, 0, "no gold ones before the awakening")
-	eq(d.ham_ball.n, heads, "a head for each hammer")
-	eq(d.hot.n, 0, "none fiery before the awakening")
-	ok(d.link.n > 0, "on chains")
+	for id: String in WeaponModels.SPECS:
+		ok(d.model.has(id) and d.shell.has(id), "the %s weapon's model is there" % id)
+	eq(d.model["jade"].n, swords, "a jade sword for each spirit sword")
+	eq(d.shell["jade"].n, swords, "each in its shell of qi")
+	eq(d.sword_j.n + d.ham_ball.n, 0, "the models, not the shapes that stand in for them")
+	eq(d.model["gold"].n, 0, "no gold ones before the awakening")
+	eq(d.model["iron"].n, heads, "a head for each hammer")
+	eq(d.model["star"].n, 0, "none fiery before the awakening")
+	ok(d.link.n > 0 and d.link_hot.n == 0, "on chains")
+	# Awakened knives have painted gusts: two strokes of 20 pieces a blade.
+	eq(d.paint.n, 4 * 2 * HeldDraw.GUST, "the squall of the awakened knives")
 	eq(d.knife.n, 4, "the knives' ring of four")
 	eq(d.bird_body.n + d.wing_l.n + d.wing_r.n, 3, "the bird and its two wings")
 	eq(d.clone.n, clones, "a clone for each")
@@ -832,10 +874,15 @@ func test_held_weapons() -> void:
 	for k: int in 40:
 		f.step()
 	w.update(f, 1.0 / 60.0)
-	eq(d.sword_j.n, 0, "the jade swords turn gold")
-	eq(d.sword_g.n, mini(4, (h.ws["spirit"] as WeaponState).orbs.size()), "four gold swords at most")
-	eq(d.hot.n, (h.ws["hammer"] as WeaponState).orbs.size(), "the hammers burn")
+	eq(d.model["jade"].n, 0, "the jade swords turn gold")
+	eq(d.model["gold"].n, mini(4, (h.ws["spirit"] as WeaponState).orbs.size()), "four gold swords at most")
+	eq(d.model["star"].n, (h.ws["hammer"] as WeaponState).orbs.size(), "the hammers burn")
+	ok(d.link_hot.n > 0 and d.link.n == 0, "on glowing chains")
 	eq(d.armour.n, (h.ws["shade"] as WeaponState).orbs.size(), "every clone armoured")
+	eq(d.paint.n, d.model["gold"].n * 2 * HeldDraw.PENNANT + d.model["star"].n * 3 * HeldDraw.COMET
+			+ d.armour.n * 4 * HeldDraw.CLOAK,
+			"silk behind the swords, flame behind the hammers, cloaks on the clones")
+	ok(d.paint.n < d.paint.limit and d.rib.n < d.rib.limit, "within the batches' caps")
 	eq(d.knife.n + d.bird_body.n, 0, "the knives and the bird are gone with their weapons")
 	# The unions in their place: Iron Tempest (knives and hammer), Myriad Swords (sword and spirit) and Eclipse
 	# (daggers and shade), each taking its weapons away.
@@ -848,12 +895,23 @@ func test_held_weapons() -> void:
 		f.step()
 	w.update(f, 1.0 / 60.0)
 	var myriad: int = mini(4, (h.ws["myriad"] as WeaponState).sub.orbs.size())
-	eq(d.sword_g.n, myriad, "Myriad's gold swords")
-	eq(d.sword_j.n, 0, "and no jade ones")
-	eq(d.ham_ball.n, (h.ws["tempest"] as WeaponState).orbs.size(), "the tempest's heads")
+	eq(d.model["gold"].n, myriad, "Myriad's gold swords")
+	eq(d.model["jade"].n, 0, "and no jade ones")
+	eq(d.model["iron"].n, (h.ws["tempest"] as WeaponState).orbs.size(), "the tempest's heads")
 	eq(d.knife.n, 6, "the tempest's blade ring of six")
 	eq(d.armour.n, (h.ws["eclipse"] as WeaponState).orbs.size(), "the eclipse's clones armoured")
-	ok(myriad > 0 and d.armour.n > 0 and d.ham_ball.n > 0, "the unions have pieces to show")
+	ok(myriad > 0 and d.armour.n > 0 and d.model["iron"].n > 0, "the unions have pieces to show")
+	# The chain starts at the hand it is given.
+	var hand: Vector3 = Vector3(h.x + 9.0, 40.0, h.y - 4.0)
+	d.draw(h, 0.0, 1.0, hand)
+	ok(d._hand == hand, "the chain starts in the hero's hand")
+	# A model that is missing: the built shapes stand in for it.
+	var kept: Dictionary[String, ViewBatch] = d.model
+	d.model = {}
+	d.draw(h, 0.0, 1.0)
+	eq(d.sword_g.n, myriad, "without the models the built swords are drawn")
+	ok(d.ham_ball.n > 0, "and the built hammers")
+	d.model = kept
 	# Off: nothing.
 	d.on = false
 	w.update(f, 1.0 / 60.0)

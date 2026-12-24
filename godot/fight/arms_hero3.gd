@@ -105,7 +105,7 @@ static func run_later(f: Fight, h: FightHero, kind: int, rec: Dictionary) -> voi
 			var big: float = rec["r"]
 			var dmg: float = rec["dmg"]
 			Arms.blast(f, h, x, y, big, dmg, "loop")
-			f.vfx("loopseal_fire", h, x, y, big)
+			f.vfx("loopseal_fire", h, x, y, big, 0.0, 0.0, 0.0, 0.0, null, {"pts": rec.get("pts")})
 			var w: WeaponState = h.ws.get("loop")
 			if w != null:
 				w.fire = true
@@ -373,7 +373,7 @@ static func _loop(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 	var x: float = c.cx
 	var y: float = c.cy
 	var r: float = sqrt(c.area / PI)
-	f.vfx("loopseal", h, x, y, r)
+	f.vfx("loopseal", h, x, y, r, 0.0, 0.0, 0.0, 0.0, null, {"pts": c.poly})
 	if awake:
 		# Sentence Without Appeal: the circle burns on as cinnabar fire, then strikes again.
 		var z: Attack = Arms.zone(f, h, x, y, r, _n(f, "loop", "fire_life"), _n(f, "loop", "fire_every"),
@@ -382,7 +382,7 @@ static func _loop(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 		z.pts = c.poly
 		z.keep = true
 		Arms.later(f, _n(f, "loop", "again_after"), {"kind": Arms.Later.LOOP_AGAIN, "hero": h.seat, "x": x, "y": y, "r": r,
-			"dmg": dmg * _n(f, "loop", "again")})
+			"dmg": dmg * _n(f, "loop", "again"), "pts": c.poly})
 
 
 # ---------- Writ of Judgment and the Ledger's cases ----------
@@ -565,7 +565,7 @@ static func _inksea(f: Fight, h: FightHero, w: WeaponState) -> void:
 			e.statuses.afflict("slow", _n(f, "inksea", "slow"))
 			e.statuses.afflict("stun", _n(f, "inksea", "stun"))
 	w.fire = true
-	f.vfx("loopseal_ink", h, c.cx, c.cy, sqrt(c.area / PI))
+	f.vfx("loopseal_ink", h, c.cx, c.cy, sqrt(c.area / PI), 0.0, 0.0, 0.0, 0.0, null, {"pts": c.poly})
 	_flood(f, h, w, c.cx, c.cy, sqrt(c.area / PI), c.poly)
 
 

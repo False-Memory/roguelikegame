@@ -73,6 +73,7 @@ The inventory has eleven parts. How complete it is, and what it must not be used
 
 | Document | What it is |
 |---|---|
+| [reviews/2026-12-23-weapon-visuals/index.html](reviews/2026-12-23-weapon-visuals/index.html) | Every weapon moving: the browser game, the Godot version before and after its missing weapon effects were restored. Open it in a browser |
 | [reviews/2026-12-19-cloud-saves-models-deploy.md](reviews/2026-12-19-cloud-saves-models-deploy.md) | The 18 December changes checked: cloud saves and sign-in, the deploy, animated models, effects, music. What was found, how serious, what was fixed and what was left |
 
 ## Saves
