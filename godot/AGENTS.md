@@ -155,9 +155,11 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   does not compile it.
 - The fight's 3D look (`docs/godot/fight-look.md`): the hero is `HeroFigure`, the foes `FoeCrowd` (baked `.ef`
   poses in `art/enemies/`, one MultiMesh per kind and detail), the masters and rivals `MasterView`, the shots and
-  status marks `ShotView`, the stage's look `StageLook` and the props `PropModels`. Every per-foe, per-master,
-  per-shot and per-stage number is in `data/view/*.json` (foe_look, master_look, shot_look, stage_look, props):
-  new content is a row there. Hero and master models are never packed: `HeroModels` loaders fetch them from
+  status marks `ShotView`, the stage's look `StageLook` and `StageGround`, its solids, breakables, plants and
+  shadows `StageScenery` (models in `art/world/`), its mountains and drifting leaves `StageAir`, the pickups
+  `PickupView`. Every per-foe, per-master, per-shot and per-stage number is in `data/view/*.json` (foe_look,
+  master_look, shot_look, stage_look, scenery): new content is a row there. `scenery.json` and `art/world/` are
+  written by `tools/world_models.cjs` and `world_models.gd`: change the tool, not the files. Hero and master models are never packed: `HeroModels` loaders fetch them from
   `heroes/` and `bosses/` beside the page (the web host copies `assets/heroes` and `assets/bosses` there, with
   `assets/music` as `music/`), or on the desktop from those folders beside the program, else the repository's
   `assets/`. A figure whose model has not come is drawn plain (capsule, cylinder) and must keep working that way.

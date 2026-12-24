@@ -69,6 +69,32 @@ func test_qi_crystals_and_hinged_chests() -> void:
 	w.free()
 
 
+## Every kind of pickup is its own small model of several pieces with a glow (r3fx.js r3xDrops), not a plain ball or box.
+func test_every_pickup_has_its_shape() -> void:
+	var w: WorldView = WorldView.new()
+	var f: Fight = Fight.new(9)
+	var least: Dictionary[String, int] = {"qi": 2, "jade": 2, "stone": 2, "shard": 2, "page": 4, "bun": 2, "vortex": 8, "talisman": 3, "chest": 8, "merit": 3}
+	for type: String in least:
+		var d: Drop = Drop.new()
+		d.type = type
+		d.x = 50.0
+		if type == "shard":
+			d.item = {"type": "shard", "n": 1.0, "own": true}
+		f.drops.clear()
+		f.drops.append(d)
+		for b: ViewBatch in w._batches:
+			b.begin()
+		w.art.begin(w.camera)
+		var before: String = _fingerprint(f)
+		w._draw_drops(f)
+		var pieces: int = w.box.n + w.cyl.n + w.orb.n + w.crystal.n
+		ok(pieces >= least[type], "%s is made of %d pieces" % [type, pieces])
+		eq(w.ball.n + w.disc.n + w.ring.n, 0, "%s: no plain shape" % type)
+		eq(w.art.bill.n, 1, "%s glows" % type)
+		eq(_fingerprint(f), before, "%s: the fight is unchanged" % type)
+	w.free()
+
+
 func test_every_stage_has_its_ground_and_light() -> void:
 	var d: Dictionary = ViewData.read(StageLook.PATH)
 	var n: int = ViewData.list(d, "stages").size()
@@ -102,62 +128,149 @@ func test_the_medallion_glyph_is_lit_like_the_ground() -> void:
 
 
 func test_every_terrain_type_has_a_model() -> void:
-	var props: PropModels = PropModels.new()
 	var p: JsJson.Parsed = JsJson.parse(FileAccess.get_file_as_string("res://data/fight/terrain.json"))
 	ok(p.ok, "terrain data reads")
 	var ter: Dictionary = p.value
+	var stages: Array = ViewData.list(ter, "stages")
+	var scenery: StageScenery = StageScenery.new(ShaderMaterial.new())
 	var types: int = 0
-	for st: Variant in ViewData.list(ter, "stages"):
-		var sd: Dictionary = st
+	var shaded: int = 0
+	for i: int in stages.size():
+		scenery.set_stage(i)
+		eq(scenery.kinds.size(), 8, "stage %d: eight types" % (i + 1))
 		for key: String in ["solids", "breaks"]:
-			for t: Variant in ViewData.list(sd, key):
-				var td: Dictionary = t
+			for t: Variant in ViewData.list(stages[i] as Dictionary, key):
+				var type: String = str((t as Dictionary)["type"])
 				types += 1
-				ok(props.meshes.has(str(td["type"])), "terrain type %s has a model" % str(td["type"]))
-	ok(types >= 48, "every stage's types were checked (%d)" % types)
-	for type: String in props.meshes:
-		var m: Mesh = props.meshes[type]
-		ok(m.get_surface_count() == 1 and m.get_faces().size() > 0, "model %s has faces" % type)
+				var k: StageScenery.Kind = scenery.kinds.get(type, null)
+				ok(k != null, "stage %d: %s has a model" % [i + 1, type])
+				if k != null:
+					shaded += 1 if k.shade != null else 0
+					# The boxes and cylinders these replace had some dozens of faces.
+					var faces: int = floori(k.batch.mm.mesh.get_faces().size() / 3.0)
+					ok(k.batch.mm.mesh.get_surface_count() == 1 and faces >= 90, "%s is a whole model (%d triangles)" % [type, faces])
+					var box: AABB = k.batch.mm.mesh.get_aabb()
+					ok(box.position.y > -30.0 and box.end.y > 10.0, "%s stands on the ground" % type)
+		for type: String in scenery.dress:
+			ok(scenery.dress[type].batch.mm.mesh.get_faces().size() > 0, "stage %d: %s has faces" % [i + 1, type])
+	eq(types, 48, "every stage's types were checked")
+	ok(shaded == types, "all of them throw shadows (%d)" % shaded)
+	var kinds: int = scenery.get_child_count()
+	scenery.set_stage(0)
+	ok(scenery.mats.size() < 20 and kinds > 0, "a stage's materials go with it (%d)" % scenery.mats.size())
+	scenery.free()
+
+
+## The plants, stones and boards stand where the browser game puts them: scenery_tiles.json holds the sums of 64 tiles'
+## places, turns, sizes and tints for every stage (tools/world_models.cjs).
+func test_the_scenery_stands_where_the_browser_game_puts_it() -> void:
+	var all: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/view/scenery_tiles.json"))
+	eq(all.size(), 6, "six stages")
+	var laid: int = 0
+	var off: PackedStringArray = PackedStringArray()
+	for st: int in all.size():
+		for row: Array in all[st]:
+			var ti: int = int(ViewData.to_num(row[0], 0.0))
+			var tj: int = int(ViewData.to_num(row[1], 0.0))
+			var tile: StageDress = StageDress.new(st, ti, tj)
+			if tile.things.size() != row.size() - 2:
+				off.append("stage %d tile %d %d: %s" % [st + 1, ti, tj, ",".join(tile.things.keys() as Array[String])])
+				continue
+			for i: int in range(2, row.size()):
+				var want: Array = row[i]
+				var got: PackedFloat32Array = tile.things.get(str(want[0]), PackedFloat32Array())
+				var n: int = floori(float(got.size()) / StageDress.NUMS)
+				laid += n
+				var same: bool = n == int(ViewData.to_num(want[1], -1.0))
+				for k: int in StageDress.NUMS:
+					var sum: float = 0.0
+					for j: int in n:
+						sum += got[j * StageDress.NUMS + k]
+					same = same and absf(sum - ViewData.to_num(want[k + 2], INF)) < 0.2
+				if not same:
+					off.append("stage %d tile %d %d: %s" % [st + 1, ti, tj, want[0]])
+	ok(off.is_empty(), "every tile as in the browser game (%d not: %s)" % [off.size(), "; ".join(off.slice(0, 6))])
+	ok(laid > 5000, "%d things compared" % laid)
 
 
 func test_a_missing_model_is_drawn_plain() -> void:
-	var props: PropModels = PropModels.new()
-	var plain_cyl: Mesh = props.meshes[":cyl"]
-	var plain_box: Mesh = props.meshes[":box"]
-	ok(props.mesh_for("no-such-prop", false) == plain_cyl, "an unknown round type is a cylinder")
-	ok(props.mesh_for("no-such-prop", true) == plain_box, "an unknown box type is a box")
-	eq(PropModels.build([["star", "#ffffff", 0, 0, 0, 1, 1, 1]]), null, "an unknown shape gives no mesh")
-	eq(PropModels.build([["box", "#ffffff"]]), null, "a part too short gives no mesh")
-	# Without its data file the world still draws: the plain ground colour, the plain shapes.
+	# Without its data files the world still draws: the plain ground colour, the plain shapes, no plants.
 	ViewData.put(StageLook.PATH, {})
-	ViewData.put(PropModels.PATH, {})
+	ViewData.put(StageScenery.PATH, {})
 	var m: GameMain = _main()
 	m.start_fight(0, 0, 0, 5)
 	for i: int in 20:
 		m.frame(16667)
 	ok(m.world.look.ground == null, "no painting without the data")
 	ok(m.world.shown_solids > 0, "the solids are still drawn (%d)" % m.world.shown_solids)
-	var plain: int = (m.world.prop_batches[":cyl"] as ViewBatch).n + (m.world.prop_batches[":box"] as ViewBatch).n
+	var plain: int = m.world.scenery.plain[":cyl"].batch.n + m.world.scenery.plain[":box"].batch.n
 	eq(plain, m.world.shown_solids + m.world.shown_breaks, "every solid and breakable is a plain shape")
+	eq(m.world.scenery.shown_dress, 0, "nothing stands between them")
+	ok(not m.world.air.motes.visible, "and nothing drifts in the air")
+	m.world._warm_clear()
+	ok(not m.world.air.back.visible, "no mountains, not even after the warm-up")
 	m.free()
 	ViewData.forget(StageLook.PATH)
-	ViewData.forget(PropModels.PATH)
+	ViewData.forget(StageScenery.PATH)
 
 
 func test_props_are_drawn_by_type() -> void:
-	for stage: int in 6:
+	# The six stages, and two of the endless ones after them, which look like the second and the sixth.
+	for stage: int in [0, 1, 2, 3, 4, 5, 7, 11]:
 		var m: GameMain = _main()
 		m.start_fight(0, stage, 0, 11 + stage)
 		for i: int in 10:
 			m.frame(16667)
+		var sc: StageScenery = m.world.scenery
 		var drawn: int = 0
-		for type: String in m.world.prop_batches:
-			drawn += (m.world.prop_batches[type] as ViewBatch).n
+		for type: String in sc.kinds:
+			drawn += sc.kinds[type].batch.n
+			eq(sc.kinds[type].shade.n, sc.kinds[type].batch.n, "%s: a shadow for each" % type)
 		ok(m.world.shown_solids > 0, "stage %d: solids drawn (%d)" % [stage + 1, m.world.shown_solids])
 		eq(drawn, m.world.shown_solids + m.world.shown_breaks, "stage %d: one model per solid and breakable" % (stage + 1))
-		eq((m.world.prop_batches[":cyl"] as ViewBatch).n + (m.world.prop_batches[":box"] as ViewBatch).n, 0,
-				"stage %d: none drawn plain" % (stage + 1))
+		eq(sc.plain[":cyl"].batch.n + sc.plain[":box"].batch.n, 0, "stage %d: none drawn plain" % (stage + 1))
+		ok(sc.shown_dress > 50, "stage %d: plants and stones between them (%d)" % [stage + 1, sc.shown_dress])
+		ok(m.world.air.motes.visible and m.world.air.back.visible, "stage %d: mountains, and something in the air" % (stage + 1))
+		for mat: ShaderMaterial in sc.mats:
+			ok(m.world.look_mats.has(mat) and mat.get_shader_parameter("l_fog") != null, "stage %d: lit by the stage" % (stage + 1))
 		m.free()
+
+
+## A broken breakable throws its pieces, dust and a flash; a lamp nearby lights the ground; none of it is in the fight.
+func test_breaking_and_lamps() -> void:
+	var m: GameMain = _main()
+	m.extra_mods = [["max", "=", 100000000.0]]
+	m.start_fight(0, 1, 0, 23)
+	for i: int in 10:
+		m.frame(16667)
+	var f: Fight = m.fight
+	var h: FightHero = f.heroes[0]
+	ok(not f.terrain.breaks.is_empty(), "something to break")
+	if f.terrain.breaks.is_empty():
+		m.free()
+		return
+	var b: Terrain.Breakable = f.terrain.breaks[0]
+	for s: Terrain.Solid in f.terrain.solids:
+		if s.type == "brazier" and not s.shattered:
+			h.x = s.x + s.r + 60.0
+			h.y = s.y
+			break
+	m.world._cam_ready = false
+	var before: String = _fingerprint(f)
+	m.world.update(f, 0.016)
+	var sc: StageScenery = m.world.scenery
+	ok(sc.lamps[0].w > 0.2, "a brazier nearby lights the ground (%s)" % sc.lamps[0])
+	eq(sc._bits.n, 0, "no pieces yet")
+	m.world.note_events(f, [{"type": "ter_break", "hero": null, "foe": null, "amount": float(b.id), "source": b.effect}])
+	m.world.update(f, 0.016)
+	ok(sc._bits.n >= 14, "it breaks into pieces (%d)" % sc._bits.n)
+	var smoke: int = m.world.art.smoke.n
+	ok(smoke >= 6, "and dust (%d)" % smoke)
+	eq(_fingerprint(f), before, "the fight is unchanged by it")
+	for i: int in 120:
+		m.world.update(f, 0.016)
+	eq(sc._bits.n, 0, "the pieces are gone after two seconds")
+	m.free()
 
 
 ## The view reads the fight and never writes it: drawing a frame many times, with the fight's events noted, leaves
