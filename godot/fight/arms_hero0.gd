@@ -347,7 +347,7 @@ static func parasol_pull(f: Fight, z: Attack) -> void:
 
 static func _parasol_snap(f: Fight, h: FightHero, z: Attack, big: float, d: float, m: float, lv: int, awake: bool) -> void:
 	Arms.ground(f, z.x, z.y, big * _n(f, "parasol", "snap_r"), d * _n(f, "parasol", "snap_mul") * m)
-	f.vfx("parasnap", h, z.x, z.y, big)
+	f.vfx("parasnap", h, z.x, z.y, big, z.max_life * 2.4)
 	for e: Foe in Arms.within(f, z.x, z.y, big * _n(f, "parasol", "snap_r")):
 		Arms.hit(f, h, e, d * _n(f, "parasol", "snap_mul") * m, "parasol")
 		if lv >= 4 and e.hp > 0.0:

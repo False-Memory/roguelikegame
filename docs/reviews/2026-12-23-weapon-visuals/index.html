@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weapon visuals review</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1516;--card:#152224;--line:#4d6a6c;--ink:#f1f5f2;--soft:#c3d2ce;--gold:#f3cd7c;--jade:#8fe3c6}
+*{box-sizing:border-box}
+html{scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.55 system-ui,"Segoe UI",sans-serif}
+main,header{max-width:96rem;margin:0 auto;padding:1rem}
+h1{font-size:2rem;line-height:1.2;margin:.5rem 0}
+h2{font-size:1.5rem;margin:2.5rem 0 1rem;color:var(--gold)}
+h3{font-size:1.2rem;margin:0 0 .25rem}
+p{margin:.25rem 0 .75rem;max-width:75ch}
+a{color:var(--jade)}
+nav ul{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;padding:0;list-style:none}
+nav a{display:inline-block;padding:.35rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:1rem;margin:0 0 1.25rem}
+.card[hidden]{display:none}
+.kind{font-weight:600;color:var(--jade);margin:0}
+.kind.same{color:var(--soft)}
+video{display:block;width:100%;height:auto;background:#000;border-radius:.25rem}
+.panes{display:grid;grid-template-columns:repeat(3,1fr);margin:.5rem 0 .25rem;padding:0;list-style:none;font-weight:600;color:var(--soft)}
+.panes.n2{grid-template-columns:repeat(2,1fr)}
+.card:has(.n2) video,.card .panes.n2{max-width:64rem}
+button,select{font:inherit;color:var(--ink);background:#22383a;border:1px solid var(--line);border-radius:.375rem;padding:.5rem .9rem;min-height:2.75rem;cursor:pointer}
+button:hover{background:#2d494b}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.skip{position:absolute;left:-99rem}
+.skip:focus{left:1rem;top:1rem;background:var(--bg);padding:.75rem;z-index:2}
+.tools,.bar{display:flex;flex-wrap:wrap;gap:.6rem;margin:.6rem 0;align-items:center}
+fieldset{border:1px solid var(--line);border-radius:.375rem;margin:.75rem 0 0;padding:.4rem .9rem .7rem;display:flex;flex-wrap:wrap;gap:.4rem 1.5rem;align-items:center}
+legend{padding:0 .4rem;color:var(--soft)}
+label{display:inline-flex;gap:.5rem;align-items:center;min-height:2.25rem}
+input[type=radio],input[type=checkbox]{width:1.25rem;height:1.25rem;accent-color:var(--jade)}
+.note{flex:1 1 18rem}
+input[type=text],textarea{font:inherit;flex:1;width:100%;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:.375rem;padding:.45rem .6rem}
+@media (max-width:40rem){.panes{font-size:.8rem}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the clips</a>
+<header>
+<h1>Weapon visuals: browser game, Godot before, Godot now</h1>
+<p>82 scenes, each rendered from the running game: the same weapon, the same number of foes, the same steps. The camera is a little nearer than in play. The two Godot pictures are the same fight; the browser game's foes stand a little differently.</p>
+<p>In every clip a struck foe now flashes once and not again for 0.11 seconds, as in the browser game. Before, each hit added its own flash and fast weapons left a white blot. Lightning, sparks and the start of a spin are rolled anew each time in both games, so they never match exactly.</p>
+<p>Nothing plays by itself and there is no sound. Play a clip with its own controls. With a clip in focus, Space plays and pauses it. Your verdicts stay in this browser until you copy them.</p>
+<h2>New in this version</h2>
+<p>Verdicts you set here stay in your browser, including old ones on the scenes below.</p>
+<ul>
+<li><a href="#myriad">Myriad Swords Homecoming</a>: modelled swords fly out and home. They were white darts.</li>
+<li><a href="#censer">Incense Censer</a> and <a href="#censer-awake">its awakened form</a>: a new design, a bronze censer with curling smoke.</li>
+<li><a href="#duet">High Mountain, Flowing Water</a>, <a href="#parry">Road-Barring Guard</a> and <a href="#parry-awake">its awakened form</a>: the looks are the same, but the first clips missed the circling notes and the riposte. Please look once more.</li>
+</ul>
+<h2>Still different from the browser game</h2>
+<ul>
+<li>Scorched and stamped ground is not left behind after a blow, as the Pillar of the Sun shows.</li>
+<li>Flashes do not light the ground and foes around them.</li>
+<li>Speed: the restored looks add up to about 1 ms of work to a frame. In the web build, on one PC with a graphics card and a very full loadout, frames kept to 60 a second both before and now (middle frame 16.7 ms). Phones and weaker PCs were not measured.</li>
+<li>Scenery, falling leaves, weather and the foes' colours differ. They are not part of this change.</li>
+<li>The fourteen hero unions shown here (such as Hall of Echoes and Heaven's Loom) are not dealt in play while the wider arsenal is on. Their looks are restored for the day they are.</li>
+</ul>
+<nav aria-label="Weapons by hero"><ul><li><a href="#lin-yue">Lin Yue</a></li><li><a href="#mei-lan">Mei Lan</a></li><li><a href="#shen-wu">Shen Wu</a></li><li><a href="#gu-feng">Gu Feng</a></li><li><a href="#su-wanqing">Su Wanqing</a></li><li><a href="#lu-mo">Lu Mo</a></li><li><a href="#yan-zhaoxue">Yan Zhaoxue</a></li><li><a href="#weapons-any-hero-may-take">Weapons any hero may take</a></li><li><a href="#the-newer-weapons-and-their-unions">The newer weapons and their unions</a></li></ul></nav>
+<div class="bar" role="group" aria-label="Show"><label><input type="checkbox" name="kind" value="restored" checked> Was missing, restored (30)</label><label><input type="checkbox" name="kind" value="upgraded" checked> Was plainer, now as the original (20)</label><label><input type="checkbox" name="kind" value="same" checked> Not changed (23)</label><label><input type="checkbox" name="kind" value="fixed" checked> Was unseen in a union, fixed (6)</label><label><input type="checkbox" name="kind" value="drawn" checked> Newly drawn (3)</label></div>
+<div class="bar"><label>Speed of every clip <select id="rate"><option value="1">Normal</option><option value="0.5">Half</option><option value="0.25">Quarter</option></select></label>
+<button type="button" id="stop">Pause every clip</button>
+<button type="button" id="copy">Copy my verdicts</button></div>
+<p id="said" role="status"></p>
+<label for="out" id="outl" hidden>Your verdicts</label><textarea id="out" rows="8" readonly hidden></textarea>
+</header>
+<main id="main" tabindex="-1">
+<section aria-labelledby="lin-yue"><h2 id="lin-yue" tabindex="-1">Lin Yue</h2>
+<article class="card" id="sword" data-kind="upgraded" aria-labelledby="sword-t">
+<h3 id="sword-t">Jade Sword</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The flying blades are the original jade edges with a rippling wake. They were plain white darts.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/sword.webp"
+ src="clips/sword.mp4" aria-label="Jade Sword, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Jade Sword</legend>
+<label><input type="radio" name="v-sword" value="good"> Good</label>
+<label><input type="radio" name="v-sword" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-sword" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="spirit" data-kind="upgraded" aria-labelledby="spirit-t">
+<h3 id="spirit-t">Sword Spirit</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The modelled jade sword with its glowing edge and shell of qi. It was a simple shape.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/spirit.webp"
+ src="clips/spirit.mp4" aria-label="Sword Spirit, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Sword Spirit</legend>
+<label><input type="radio" name="v-spirit" value="good"> Good</label>
+<label><input type="radio" name="v-spirit" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-spirit" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="spirit-awake" data-kind="upgraded" aria-labelledby="spirit-awake-t">
+<h3 id="spirit-awake-t">Sword Spirit, awakened</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The modelled golden sword trails two long silk pennants. The silk was missing.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/spirit-awake.webp"
+ src="clips/spirit-awake.mp4" aria-label="Sword Spirit, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Sword Spirit, awakened</legend>
+<label><input type="radio" name="v-spirit-awake" value="good"> Good</label>
+<label><input type="radio" name="v-spirit-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-spirit-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="myriad" data-kind="upgraded" aria-labelledby="myriad-t">
+<h3 id="myriad-t">Myriad Swords Homecoming</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>New in this version: the swords that fly out and home are now the modelled golden sword, with a trail of light, in place of the white darts. A three-star Lin Yue&#x27;s extra ring flies jade swords.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/myriad.webp"
+ src="clips/myriad.mp4" aria-label="Myriad Swords Homecoming, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Myriad Swords Homecoming</legend>
+<label><input type="radio" name="v-myriad" value="good"> Good</label>
+<label><input type="radio" name="v-myriad" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-myriad" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="needle" data-kind="restored" aria-labelledby="needle-t">
+<h3 id="needle-t">Heron&#x27;s Needle</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Needles stand in the ground, tied to the hero&#x27;s hand by a bright thread that cuts what crosses it. Neither was drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/needle.webp"
+ src="clips/needle.mp4" aria-label="Heron&#x27;s Needle, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Heron&#x27;s Needle</legend>
+<label><input type="radio" name="v-needle" value="good"> Good</label>
+<label><input type="radio" name="v-needle" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-needle" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="needle-awake" data-kind="restored" aria-labelledby="needle-awake-t">
+<h3 id="needle-awake-t">Heron&#x27;s Needle, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The threads also join the needles to each other, with a ring round each.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/needle-awake.webp"
+ src="clips/needle-awake.mp4" aria-label="Heron&#x27;s Needle, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Heron&#x27;s Needle, awakened</legend>
+<label><input type="radio" name="v-needle-awake" value="good"> Good</label>
+<label><input type="radio" name="v-needle-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-needle-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="loom" data-kind="restored" aria-labelledby="loom-t">
+<h3 id="loom-t">Heaven&#x27;s Loom</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The eight golden threads spread from the hero&#x27;s hand. None were drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/loom.webp"
+ src="clips/loom.mp4" aria-label="Heaven&#x27;s Loom, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Heaven&#x27;s Loom</legend>
+<label><input type="radio" name="v-loom" value="good"> Good</label>
+<label><input type="radio" name="v-loom" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-loom" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="mei-lan"><h2 id="mei-lan" tabindex="-1">Mei Lan</h2>
+<article class="card" id="fan" data-kind="upgraded" aria-labelledby="fan-t">
+<h3 id="fan-t">Silk Fan</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The petals are the original silk blossoms with streaming edges. They were flat orange stars.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/fan.webp"
+ src="clips/fan.mp4" aria-label="Silk Fan, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Silk Fan</legend>
+<label><input type="radio" name="v-fan" value="good"> Good</label>
+<label><input type="radio" name="v-fan" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-fan" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="ribbon" data-kind="same" aria-labelledby="ribbon-t">
+<h3 id="ribbon-t">Crimson Ribbon</h3>
+<p class="kind same">Not changed</p>
+<p>The red sweep was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/ribbon.webp"
+ src="clips/ribbon.mp4" aria-label="Crimson Ribbon, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Crimson Ribbon</legend>
+<label><input type="radio" name="v-ribbon" value="good"> Good</label>
+<label><input type="radio" name="v-ribbon" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-ribbon" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="parasol" data-kind="restored" aria-labelledby="parasol-t">
+<h3 id="parasol-t">Plum-Rain Parasol</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>An oil-paper parasol opens over the foes. It was a flat pink disc.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/parasol.webp"
+ src="clips/parasol.mp4" aria-label="Plum-Rain Parasol, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Plum-Rain Parasol</legend>
+<label><input type="radio" name="v-parasol" value="good"> Good</label>
+<label><input type="radio" name="v-parasol" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-parasol" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="parasol-awake" data-kind="restored" aria-labelledby="parasol-awake-t">
+<h3 id="parasol-awake-t">Plum-Rain Parasol, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The gilded parasol with its turning streamers.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/parasol-awake.webp"
+ src="clips/parasol-awake.mp4" aria-label="Plum-Rain Parasol, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Plum-Rain Parasol, awakened</legend>
+<label><input type="radio" name="v-parasol-awake" value="good"> Good</label>
+<label><input type="radio" name="v-parasol-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-parasol-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="vermilion" data-kind="same" aria-labelledby="vermilion-t">
+<h3 id="vermilion-t">Vermilion Bird Dance</h3>
+<p class="kind same">Not changed</p>
+<p>The fire bird was already as in the original, apart from the scorched ground.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/vermilion.webp"
+ src="clips/vermilion.mp4" aria-label="Vermilion Bird Dance, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Vermilion Bird Dance</legend>
+<label><input type="radio" name="v-vermilion" value="good"> Good</label>
+<label><input type="radio" name="v-vermilion" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-vermilion" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="waltz" data-kind="restored" aria-labelledby="waltz-t">
+<h3 id="waltz-t">Blossom Rain Waltz</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Two parasols circle the hero with their trails. They were not drawn at all.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/waltz.webp"
+ src="clips/waltz.mp4" aria-label="Blossom Rain Waltz, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Blossom Rain Waltz</legend>
+<label><input type="radio" name="v-waltz" value="good"> Good</label>
+<label><input type="radio" name="v-waltz" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-waltz" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="shen-wu"><h2 id="shen-wu" tabindex="-1">Shen Wu</h2>
+<article class="card" id="staff" data-kind="same" aria-labelledby="staff-t">
+<h3 id="staff-t">Sun Staff</h3>
+<p class="kind same">Not changed</p>
+<p>The staff&#x27;s sweep was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/staff.webp"
+ src="clips/staff.mp4" aria-label="Sun Staff, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Sun Staff</legend>
+<label><input type="radio" name="v-staff" value="good"> Good</label>
+<label><input type="radio" name="v-staff" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-staff" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="quake" data-kind="same" aria-labelledby="quake-t">
+<h3 id="quake-t">Mountain Stomp</h3>
+<p class="kind same">Not changed</p>
+<p>The stomp was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/quake.webp"
+ src="clips/quake.mp4" aria-label="Mountain Stomp, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Mountain Stomp</legend>
+<label><input type="radio" name="v-quake" value="good"> Good</label>
+<label><input type="radio" name="v-quake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-quake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="lantern" data-kind="restored" aria-labelledby="lantern-t">
+<h3 id="lantern-t">Iron Lantern</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The lantern in the hero&#x27;s hand throws a beam of light. Neither was drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/lantern.webp"
+ src="clips/lantern.mp4" aria-label="Iron Lantern, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Iron Lantern</legend>
+<label><input type="radio" name="v-lantern" value="good"> Good</label>
+<label><input type="radio" name="v-lantern" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-lantern" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="lantern-awake" data-kind="restored" aria-labelledby="lantern-awake-t">
+<h3 id="lantern-awake-t">Iron Lantern, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The beam becomes a small sun with an ornamented edge.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/lantern-awake.webp"
+ src="clips/lantern-awake.mp4" aria-label="Iron Lantern, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Iron Lantern, awakened</legend>
+<label><input type="radio" name="v-lantern-awake" value="good"> Good</label>
+<label><input type="radio" name="v-lantern-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-lantern-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="pillar" data-kind="same" aria-labelledby="pillar-t">
+<h3 id="pillar-t">Pillar of the Sun</h3>
+<p class="kind same">Not changed</p>
+<p>The sun sigil was already as in the original. The scorched ground is still missing.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/pillar.webp"
+ src="clips/pillar.mp4" aria-label="Pillar of the Sun, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Pillar of the Sun</legend>
+<label><input type="radio" name="v-pillar" value="good"> Good</label>
+<label><input type="radio" name="v-pillar" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-pillar" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="dawn" data-kind="restored" aria-labelledby="dawn-t">
+<h3 id="dawn-t">Daybreak Vanguard</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The wide beam of daybreak. It was not drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/dawn.webp"
+ src="clips/dawn.mp4" aria-label="Daybreak Vanguard, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Daybreak Vanguard</legend>
+<label><input type="radio" name="v-dawn" value="good"> Good</label>
+<label><input type="radio" name="v-dawn" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-dawn" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="gu-feng"><h2 id="gu-feng" tabindex="-1">Gu Feng</h2>
+<article class="card" id="daggers" data-kind="upgraded" aria-labelledby="daggers-t">
+<h3 id="daggers-t">Twin Daggers</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The thrown daggers are the original curved edges.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/daggers.webp"
+ src="clips/daggers.mp4" aria-label="Twin Daggers, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Twin Daggers</legend>
+<label><input type="radio" name="v-daggers" value="good"> Good</label>
+<label><input type="radio" name="v-daggers" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-daggers" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="shade" data-kind="upgraded" aria-labelledby="shade-t">
+<h3 id="shade-t">Shadow Clone</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The clones&#x27; thrown blades are the original ones. The clones were already there.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/shade.webp"
+ src="clips/shade.mp4" aria-label="Shadow Clone, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Shadow Clone</legend>
+<label><input type="radio" name="v-shade" value="good"> Good</label>
+<label><input type="radio" name="v-shade" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-shade" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="shade-awake" data-kind="upgraded" aria-labelledby="shade-awake-t">
+<h3 id="shade-awake-t">Shadow Clone, awakened</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The dark clones wear their painted cloaks, with shards of shadow rising. The cloaks were missing.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/shade-awake.webp"
+ src="clips/shade-awake.mp4" aria-label="Shadow Clone, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Shadow Clone, awakened</legend>
+<label><input type="radio" name="v-shade-awake" value="good"> Good</label>
+<label><input type="radio" name="v-shade-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-shade-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="thorn" data-kind="restored" aria-labelledby="thorn-t">
+<h3 id="thorn-t">Shrike&#x27;s Thorns</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>A pin stands through each foe it strikes, with a turning mark. It was a thin ring.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/thorn.webp"
+ src="clips/thorn.mp4" aria-label="Shrike&#x27;s Thorns, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Shrike&#x27;s Thorns</legend>
+<label><input type="radio" name="v-thorn" value="good"> Good</label>
+<label><input type="radio" name="v-thorn" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-thorn" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="thorn-awake" data-kind="restored" aria-labelledby="thorn-awake-t">
+<h3 id="thorn-awake-t">Shrike&#x27;s Thorns, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The pins burn violet inside a small cage of light.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/thorn-awake.webp"
+ src="clips/thorn-awake.mp4" aria-label="Shrike&#x27;s Thorns, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Shrike&#x27;s Thorns, awakened</legend>
+<label><input type="radio" name="v-thorn-awake" value="good"> Good</label>
+<label><input type="radio" name="v-thorn-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-thorn-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="eclipse" data-kind="upgraded" aria-labelledby="eclipse-t">
+<h3 id="eclipse-t">Eclipse Assassination</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The clones&#x27; cloaks are back. The dark moons were already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/eclipse.webp"
+ src="clips/eclipse.mp4" aria-label="Eclipse Assassination, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Eclipse Assassination</legend>
+<label><input type="radio" name="v-eclipse" value="good"> Good</label>
+<label><input type="radio" name="v-eclipse" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-eclipse" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="briar" data-kind="restored" aria-labelledby="briar-t">
+<h3 id="briar-t">Night of Thorns</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Small violet thorns count over a riddled foe and burst when it falls.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/briar.webp"
+ src="clips/briar.mp4" aria-label="Night of Thorns, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Night of Thorns</legend>
+<label><input type="radio" name="v-briar" value="good"> Good</label>
+<label><input type="radio" name="v-briar" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-briar" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="su-wanqing"><h2 id="su-wanqing" tabindex="-1">Su Wanqing</h2>
+<article class="card" id="guqin" data-kind="upgraded" aria-labelledby="guqin-t">
+<h3 id="guqin-t">Pine-Wind Guqin</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The flying waves are the original layered blue crests. They were single thin arcs.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/guqin.webp"
+ src="clips/guqin.mp4" aria-label="Pine-Wind Guqin, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Pine-Wind Guqin</legend>
+<label><input type="radio" name="v-guqin" value="good"> Good</label>
+<label><input type="radio" name="v-guqin" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-guqin" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="chord" data-kind="restored" aria-labelledby="chord-t">
+<h3 id="chord-t">Held Chord</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The charge runs round a ring at the hero&#x27;s feet while walking and turns gold when full.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/chord.webp"
+ src="clips/chord.mp4" aria-label="Held Chord, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Held Chord</legend>
+<label><input type="radio" name="v-chord" value="good"> Good</label>
+<label><input type="radio" name="v-chord" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-chord" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="chord-awake" data-kind="restored" aria-labelledby="chord-awake-t">
+<h3 id="chord-awake-t">Held Chord, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The same ring, and the awakened chord&#x27;s double wave.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/chord-awake.webp"
+ src="clips/chord-awake.mp4" aria-label="Held Chord, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Held Chord, awakened</legend>
+<label><input type="radio" name="v-chord-awake" value="good"> Good</label>
+<label><input type="radio" name="v-chord-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-chord-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="hush" data-kind="restored" aria-labelledby="hush-t">
+<h3 id="hush-t">Dome of Silence</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Standing still raises a dome of sound. A storm&#x27;s shell shatters it in shards. The dome was not drawn at all.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/hush.webp"
+ src="clips/hush.mp4" aria-label="Dome of Silence, 8 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Dome of Silence</legend>
+<label><input type="radio" name="v-hush" value="good"> Good</label>
+<label><input type="radio" name="v-hush" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-hush" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="hush-awake" data-kind="restored" aria-labelledby="hush-awake-t">
+<h3 id="hush-awake-t">Dome of Silence, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Eight interlocking petals of light turn on the dome.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/hush-awake.webp"
+ src="clips/hush-awake.mp4" aria-label="Dome of Silence, awakened, 8 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Dome of Silence, awakened</legend>
+<label><input type="radio" name="v-hush-awake" value="good"> Good</label>
+<label><input type="radio" name="v-hush-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-hush-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="duet" data-kind="restored" aria-labelledby="duet-t">
+<h3 id="duet-t">High Mountain, Flowing Water</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Stored notes circle the hero while walking, and play when standing. The notes were not drawn. This clip was recorded again with the hero walking, so that the notes show.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/duet.webp"
+ src="clips/duet.mp4" aria-label="High Mountain, Flowing Water, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on High Mountain, Flowing Water</legend>
+<label><input type="radio" name="v-duet" value="good"> Good</label>
+<label><input type="radio" name="v-duet" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-duet" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="echo" data-kind="restored" aria-labelledby="echo-t">
+<h3 id="echo-t">Hall of Echoes</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>A great hall of sound over the hero, shattering under the shells. It was not drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/echo.webp"
+ src="clips/echo.mp4" aria-label="Hall of Echoes, 8 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Hall of Echoes</legend>
+<label><input type="radio" name="v-echo" value="good"> Good</label>
+<label><input type="radio" name="v-echo" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-echo" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="lu-mo"><h2 id="lu-mo" tabindex="-1">Lu Mo</h2>
+<article class="card" id="brush" data-kind="upgraded" aria-labelledby="brush-t">
+<h3 id="brush-t">Judge&#x27;s Brush</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The flung ink is the original wet stroke. It was a dark speck.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/brush.webp"
+ src="clips/brush.mp4" aria-label="Judge&#x27;s Brush, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Judge&#x27;s Brush</legend>
+<label><input type="radio" name="v-brush" value="good"> Good</label>
+<label><input type="radio" name="v-brush" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-brush" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="loop" data-kind="restored" aria-labelledby="loop-t">
+<h3 id="loop-t">Cinnabar Circle</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The cinnabar line follows the hero&#x27;s steps and seals the circle when it closes. The line was not drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/loop.webp"
+ src="clips/loop.mp4" aria-label="Cinnabar Circle, 7 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Cinnabar Circle</legend>
+<label><input type="radio" name="v-loop" value="good"> Good</label>
+<label><input type="radio" name="v-loop" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-loop" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="loop-awake" data-kind="restored" aria-labelledby="loop-awake-t">
+<h3 id="loop-awake-t">Cinnabar Circle, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The closed circle burns.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/loop-awake.webp"
+ src="clips/loop-awake.mp4" aria-label="Cinnabar Circle, awakened, 7 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Cinnabar Circle, awakened</legend>
+<label><input type="radio" name="v-loop-awake" value="good"> Good</label>
+<label><input type="radio" name="v-loop-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-loop-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="writ" data-kind="restored" aria-labelledby="writ-t">
+<h3 id="writ-t">Writ of Judgment</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>An accusation: the tablet over the foe, a ring that fills with the harm done, and the verdict stamped at the end.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/writ.webp"
+ src="clips/writ.mp4" aria-label="Writ of Judgment, 6 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Writ of Judgment</legend>
+<label><input type="radio" name="v-writ" value="good"> Good</label>
+<label><input type="radio" name="v-writ" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-writ" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="writ-awake" data-kind="restored" aria-labelledby="writ-awake-t">
+<h3 id="writ-awake-t">Writ of Judgment, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Two foes accused at once, with the heavier seal.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/writ-awake.webp"
+ src="clips/writ-awake.mp4" aria-label="Writ of Judgment, awakened, 6 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Writ of Judgment, awakened</legend>
+<label><input type="radio" name="v-writ-awake" value="good"> Good</label>
+<label><input type="radio" name="v-writ-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-writ-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="inksea" data-kind="restored" aria-labelledby="inksea-t">
+<h3 id="inksea-t">Encircling Sea of Ink</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The path closes into a sea of burning ink with fire seals.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/inksea.webp"
+ src="clips/inksea.mp4" aria-label="Encircling Sea of Ink, 7 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Encircling Sea of Ink</legend>
+<label><input type="radio" name="v-inksea" value="good"> Good</label>
+<label><input type="radio" name="v-inksea" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-inksea" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="ledger" data-kind="restored" aria-labelledby="ledger-t">
+<h3 id="ledger-t">Ledger of Life and Death</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The ledger&#x27;s tags and tablets hang over the accused, and the book closes on them.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/ledger.webp"
+ src="clips/ledger.mp4" aria-label="Ledger of Life and Death, 6 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Ledger of Life and Death</legend>
+<label><input type="radio" name="v-ledger" value="good"> Good</label>
+<label><input type="radio" name="v-ledger" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-ledger" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="yan-zhaoxue"><h2 id="yan-zhaoxue" tabindex="-1">Yan Zhaoxue</h2>
+<article class="card" id="ringdao" data-kind="same" aria-labelledby="ringdao-t">
+<h3 id="ringdao-t">Nine-Ring Broadsword</h3>
+<p class="kind same">Not changed</p>
+<p>The broadsword&#x27;s cleave was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/ringdao.webp"
+ src="clips/ringdao.mp4" aria-label="Nine-Ring Broadsword, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Nine-Ring Broadsword</legend>
+<label><input type="radio" name="v-ringdao" value="good"> Good</label>
+<label><input type="radio" name="v-ringdao" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-ringdao" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="ram" data-kind="restored" aria-labelledby="ram-t">
+<h3 id="ram-t">Road-Opening Charge</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>A wedge of force grows before the hero as she gathers speed. It was not drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/ram.webp"
+ src="clips/ram.mp4" aria-label="Road-Opening Charge, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Road-Opening Charge</legend>
+<label><input type="radio" name="v-ram" value="good"> Good</label>
+<label><input type="radio" name="v-ram" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-ram" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="ram-awake" data-kind="restored" aria-labelledby="ram-awake-t">
+<h3 id="ram-awake-t">Road-Opening Charge, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>At full speed the wedge spreads into long wings of wind.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/ram-awake.webp"
+ src="clips/ram-awake.mp4" aria-label="Road-Opening Charge, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Road-Opening Charge, awakened</legend>
+<label><input type="radio" name="v-ram-awake" value="good"> Good</label>
+<label><input type="radio" name="v-ram-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-ram-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="parry" data-kind="restored" aria-labelledby="parry-t">
+<h3 id="parry-t">Road-Barring Guard</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The raised guard before her and its riposte. The guard was not drawn. This clip was recorded again with real blows, so that the riposte shows.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/parry.webp"
+ src="clips/parry.mp4" aria-label="Road-Barring Guard, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Road-Barring Guard</legend>
+<label><input type="radio" name="v-parry" value="good"> Good</label>
+<label><input type="radio" name="v-parry" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-parry" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="parry-awake" data-kind="restored" aria-labelledby="parry-awake-t">
+<h3 id="parry-awake-t">Road-Barring Guard, awakened</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The guard is backed by a wall of rings. This clip was recorded again with real blows, so that the riposte shows.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/parry-awake.webp"
+ src="clips/parry-awake.mp4" aria-label="Road-Barring Guard, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Road-Barring Guard, awakened</legend>
+<label><input type="radio" name="v-parry-awake" value="good"> Good</label>
+<label><input type="radio" name="v-parry-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-parry-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="gallop" data-kind="restored" aria-labelledby="gallop-t">
+<h3 id="gallop-t">Nine Rings Open the Road</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>The gilded wedge with its rings and dust. Only the shockwave was drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/gallop.webp"
+ src="clips/gallop.mp4" aria-label="Nine Rings Open the Road, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Nine Rings Open the Road</legend>
+<label><input type="radio" name="v-gallop" value="good"> Good</label>
+<label><input type="radio" name="v-gallop" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-gallop" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="gate" data-kind="restored" aria-labelledby="gate-t">
+<h3 id="gate-t">One Blade Holds the Pass</h3>
+<p class="kind restored">Was missing, restored</p>
+<p>Two shields circle her and nine rings count the blows held. Neither was drawn.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/gate.webp"
+ src="clips/gate.mp4" aria-label="One Blade Holds the Pass, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on One Blade Holds the Pass</legend>
+<label><input type="radio" name="v-gate" value="good"> Good</label>
+<label><input type="radio" name="v-gate" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-gate" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="weapons-any-hero-may-take"><h2 id="weapons-any-hero-may-take" tabindex="-1">Weapons any hero may take</h2>
+<article class="card" id="bell" data-kind="same" aria-labelledby="bell-t">
+<h3 id="bell-t">Jade Bell</h3>
+<p class="kind same">Not changed</p>
+<p>The bell&#x27;s ring was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/bell.webp"
+ src="clips/bell.mp4" aria-label="Jade Bell, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Jade Bell</legend>
+<label><input type="radio" name="v-bell" value="good"> Good</label>
+<label><input type="radio" name="v-bell" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-bell" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="bell-awake" data-kind="same" aria-labelledby="bell-awake-t">
+<h3 id="bell-awake-t">Jade Bell, awakened</h3>
+<p class="kind same">Not changed</p>
+<p>Already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/bell-awake.webp"
+ src="clips/bell-awake.mp4" aria-label="Jade Bell, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Jade Bell, awakened</legend>
+<label><input type="radio" name="v-bell-awake" value="good"> Good</label>
+<label><input type="radio" name="v-bell-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-bell-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="knives" data-kind="same" aria-labelledby="knives-t">
+<h3 id="knives-t">Flying Daggers</h3>
+<p class="kind same">Not changed</p>
+<p>The thrown knives were already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/knives.webp"
+ src="clips/knives.mp4" aria-label="Flying Daggers, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Flying Daggers</legend>
+<label><input type="radio" name="v-knives" value="good"> Good</label>
+<label><input type="radio" name="v-knives" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-knives" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="knives-awake" data-kind="upgraded" aria-labelledby="knives-awake-t">
+<h3 id="knives-awake-t">Flying Daggers, awakened</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The ring of blades sweeps painted violet and ice gusts behind it. It had one thin line.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/knives-awake.webp"
+ src="clips/knives-awake.mp4" aria-label="Flying Daggers, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Flying Daggers, awakened</legend>
+<label><input type="radio" name="v-knives-awake" value="good"> Good</label>
+<label><input type="radio" name="v-knives-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-knives-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="palm" data-kind="same" aria-labelledby="palm-t">
+<h3 id="palm-t">Lightning Palm</h3>
+<p class="kind same">Not changed</p>
+<p>Lightning was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/palm.webp"
+ src="clips/palm.mp4" aria-label="Lightning Palm, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Lightning Palm</legend>
+<label><input type="radio" name="v-palm" value="good"> Good</label>
+<label><input type="radio" name="v-palm" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-palm" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="palm-awake" data-kind="same" aria-labelledby="palm-awake-t">
+<h3 id="palm-awake-t">Lightning Palm, awakened</h3>
+<p class="kind same">Not changed</p>
+<p>Already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/palm-awake.webp"
+ src="clips/palm-awake.mp4" aria-label="Lightning Palm, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Lightning Palm, awakened</legend>
+<label><input type="radio" name="v-palm-awake" value="good"> Good</label>
+<label><input type="radio" name="v-palm-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-palm-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="gourd" data-kind="same" aria-labelledby="gourd-t">
+<h3 id="gourd-t">Drunkard&#x27;s Gourd</h3>
+<p class="kind same">Not changed</p>
+<p>The gourd&#x27;s fire was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/gourd.webp"
+ src="clips/gourd.mp4" aria-label="Drunkard&#x27;s Gourd, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Drunkard&#x27;s Gourd</legend>
+<label><input type="radio" name="v-gourd" value="good"> Good</label>
+<label><input type="radio" name="v-gourd" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-gourd" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="gourd-awake" data-kind="same" aria-labelledby="gourd-awake-t">
+<h3 id="gourd-awake-t">Drunkard&#x27;s Gourd, awakened</h3>
+<p class="kind same">Not changed</p>
+<p>Already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/gourd-awake.webp"
+ src="clips/gourd-awake.mp4" aria-label="Drunkard&#x27;s Gourd, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Drunkard&#x27;s Gourd, awakened</legend>
+<label><input type="radio" name="v-gourd-awake" value="good"> Good</label>
+<label><input type="radio" name="v-gourd-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-gourd-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="spear" data-kind="same" aria-labelledby="spear-t">
+<h3 id="spear-t">Dragon Spear</h3>
+<p class="kind same">Not changed</p>
+<p>The thrust was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/spear.webp"
+ src="clips/spear.mp4" aria-label="Dragon Spear, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Dragon Spear</legend>
+<label><input type="radio" name="v-spear" value="good"> Good</label>
+<label><input type="radio" name="v-spear" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-spear" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="spear-awake" data-kind="upgraded" aria-labelledby="spear-awake-t">
+<h3 id="spear-awake-t">Dragon Spear, awakened</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The dragon it looses is the original coiling one. It was a row of dots.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/spear-awake.webp"
+ src="clips/spear-awake.mp4" aria-label="Dragon Spear, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Dragon Spear, awakened</legend>
+<label><input type="radio" name="v-spear-awake" value="good"> Good</label>
+<label><input type="radio" name="v-spear-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-spear-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="talisman" data-kind="upgraded" aria-labelledby="talisman-t">
+<h3 id="talisman-t">Paper Talismans</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The flying talismans have their original paper and mark.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/talisman.webp"
+ src="clips/talisman.mp4" aria-label="Paper Talismans, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Paper Talismans</legend>
+<label><input type="radio" name="v-talisman" value="good"> Good</label>
+<label><input type="radio" name="v-talisman" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-talisman" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="talisman-awake" data-kind="upgraded" aria-labelledby="talisman-awake-t">
+<h3 id="talisman-awake-t">Paper Talismans, awakened</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The same paper and mark, over the sun seal.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/talisman-awake.webp"
+ src="clips/talisman-awake.mp4" aria-label="Paper Talismans, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Paper Talismans, awakened</legend>
+<label><input type="radio" name="v-talisman-awake" value="good"> Good</label>
+<label><input type="radio" name="v-talisman-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-talisman-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="hammer" data-kind="upgraded" aria-labelledby="hammer-t">
+<h3 id="hammer-t">Meteor Hammer</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The modelled spiked iron head on metal links from the hero&#x27;s hand. It was a simple ball.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/hammer.webp"
+ src="clips/hammer.mp4" aria-label="Meteor Hammer, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Meteor Hammer</legend>
+<label><input type="radio" name="v-hammer" value="good"> Good</label>
+<label><input type="radio" name="v-hammer" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-hammer" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="hammer-awake" data-kind="upgraded" aria-labelledby="hammer-awake-t">
+<h3 id="hammer-awake-t">Meteor Hammer, awakened</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The modelled star of gold and magma, with a split comet tail and cinders. The tail was missing.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/hammer-awake.webp"
+ src="clips/hammer-awake.mp4" aria-label="Meteor Hammer, awakened, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Meteor Hammer, awakened</legend>
+<label><input type="radio" name="v-hammer-awake" value="good"> Good</label>
+<label><input type="radio" name="v-hammer-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-hammer-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="tribulation" data-kind="same" aria-labelledby="tribulation-t">
+<h3 id="tribulation-t">Tribulation Bell</h3>
+<p class="kind same">Not changed</p>
+<p>Already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/tribulation.webp"
+ src="clips/tribulation.mp4" aria-label="Tribulation Bell, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Tribulation Bell</legend>
+<label><input type="radio" name="v-tribulation" value="good"> Good</label>
+<label><input type="radio" name="v-tribulation" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-tribulation" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="wildfire" data-kind="upgraded" aria-labelledby="wildfire-t">
+<h3 id="wildfire-t">Samadhi Wildfire</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The flying talismans have their original paper. The blue fire was already right.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/wildfire.webp"
+ src="clips/wildfire.mp4" aria-label="Samadhi Wildfire, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Samadhi Wildfire</legend>
+<label><input type="radio" name="v-wildfire" value="good"> Good</label>
+<label><input type="radio" name="v-wildfire" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-wildfire" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="halberd" data-kind="same" aria-labelledby="halberd-t">
+<h3 id="halberd-t">Heaven-Splitting Halberd</h3>
+<p class="kind same">Not changed</p>
+<p>The long cut was already as in the original.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/halberd.webp"
+ src="clips/halberd.mp4" aria-label="Heaven-Splitting Halberd, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Heaven-Splitting Halberd</legend>
+<label><input type="radio" name="v-halberd" value="good"> Good</label>
+<label><input type="radio" name="v-halberd" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-halberd" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="tempest" data-kind="upgraded" aria-labelledby="tempest-t">
+<h3 id="tempest-t">Iron Tempest</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The modelled iron heads in the ring of blades.</p>
+<ol class="panes n3"><li>Browser game</li><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="1452" height="270" poster="clips/tempest.webp"
+ src="clips/tempest.mp4" aria-label="Iron Tempest, 5 seconds, no sound. Left: browser game. Middle: Godot before. Right: Godot now."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Iron Tempest</legend>
+<label><input type="radio" name="v-tempest" value="good"> Good</label>
+<label><input type="radio" name="v-tempest" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-tempest" autocomplete="off"></label></fieldset>
+</article></section>
+<section aria-labelledby="the-newer-weapons-and-their-unions"><h2 id="the-newer-weapons-and-their-unions" tabindex="-1">The newer weapons and their unions</h2>
+<article class="card" id="whip" data-kind="same" aria-labelledby="whip-t">
+<h3 id="whip-t">Nine-Section Whip</h3>
+<p class="kind same">Not changed</p>
+<p>Drawn with the broadsword&#x27;s cleave, as before.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/whip.webp"
+ src="clips/whip.mp4" aria-label="Nine-Section Whip, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Nine-Section Whip</legend>
+<label><input type="radio" name="v-whip" value="good"> Good</label>
+<label><input type="radio" name="v-whip" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-whip" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="ropedart" data-kind="same" aria-labelledby="ropedart-t">
+<h3 id="ropedart-t">Rope Dart</h3>
+<p class="kind same">Not changed</p>
+<p>Drawn with the spear&#x27;s thrust, as before.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/ropedart.webp"
+ src="clips/ropedart.mp4" aria-label="Rope Dart, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Rope Dart</legend>
+<label><input type="radio" name="v-ropedart" value="good"> Good</label>
+<label><input type="radio" name="v-ropedart" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-ropedart" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="crane" data-kind="same" aria-labelledby="crane-t">
+<h3 id="crane-t">Crane-Feather Volley</h3>
+<p class="kind same">Not changed</p>
+<p>Feathers and their landing, as before.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/crane.webp"
+ src="clips/crane.mp4" aria-label="Crane-Feather Volley, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Crane-Feather Volley</legend>
+<label><input type="radio" name="v-crane" value="good"> Good</label>
+<label><input type="radio" name="v-crane" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-crane" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="cymbals" data-kind="upgraded" aria-labelledby="cymbals-t">
+<h3 id="cymbals-t">Spinning Cymbals</h3>
+<p class="kind upgraded">Was plainer, now as the original</p>
+<p>The discs now use the original crescent, in brass.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/cymbals.webp"
+ src="clips/cymbals.mp4" aria-label="Spinning Cymbals, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Spinning Cymbals</legend>
+<label><input type="radio" name="v-cymbals" value="good"> Good</label>
+<label><input type="radio" name="v-cymbals" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-cymbals" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="censer" data-kind="drawn" aria-labelledby="censer-t">
+<h3 id="censer-t">Incense Censer</h3>
+<p class="kind drawn">Newly drawn</p>
+<p>New in this version: a bronze hill censer drops beside the hero. Smoke curls from its lid and creeps along the ground to the edge of its reach. It was a plain violet disc. This design is new.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/censer.webp"
+ src="clips/censer.mp4" aria-label="Incense Censer, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Incense Censer</legend>
+<label><input type="radio" name="v-censer" value="good"> Good</label>
+<label><input type="radio" name="v-censer" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-censer" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="censer-awake" data-kind="drawn" aria-labelledby="censer-awake-t">
+<h3 id="censer-awake-t">Incense Censer, awakened</h3>
+<p class="kind drawn">Newly drawn</p>
+<p>New scene: the awakened censer burns. The lid glows, embers rise and the smoke turns amber.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/censer-awake.webp"
+ src="clips/censer-awake.mp4" aria-label="Incense Censer, awakened, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Incense Censer, awakened</legend>
+<label><input type="radio" name="v-censer-awake" value="good"> Good</label>
+<label><input type="radio" name="v-censer-awake" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-censer-awake" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="hooks" data-kind="same" aria-labelledby="hooks-t">
+<h3 id="hooks-t">Twin Hook Swords</h3>
+<p class="kind same">Not changed</p>
+<p>Drawn with the broadsword&#x27;s cleave, as before.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/hooks.webp"
+ src="clips/hooks.mp4" aria-label="Twin Hook Swords, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Twin Hook Swords</legend>
+<label><input type="radio" name="v-hooks" value="good"> Good</label>
+<label><input type="radio" name="v-hooks" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-hooks" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="sealstamp" data-kind="same" aria-labelledby="sealstamp-t">
+<h3 id="sealstamp-t">Mountain Seal</h3>
+<p class="kind same">Not changed</p>
+<p>Its shadow and its fall, as before.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/sealstamp.webp"
+ src="clips/sealstamp.mp4" aria-label="Mountain Seal, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Mountain Seal</legend>
+<label><input type="radio" name="v-sealstamp" value="good"> Good</label>
+<label><input type="radio" name="v-sealstamp" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-sealstamp" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="kite" data-kind="drawn" aria-labelledby="kite-t">
+<h3 id="kite-t">Paper Kite</h3>
+<p class="kind drawn">Newly drawn</p>
+<p>Only its embers could be seen. It now has a paper kite on a string. This drawing is new, not from the browser game.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/kite.webp"
+ src="clips/kite.mp4" aria-label="Paper Kite, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Paper Kite</legend>
+<label><input type="radio" name="v-kite" value="good"> Good</label>
+<label><input type="radio" name="v-kite" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-kite" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="drum" data-kind="same" aria-labelledby="drum-t">
+<h3 id="drum-t">War Drum</h3>
+<p class="kind same">Not changed</p>
+<p>The beat&#x27;s ring, as before.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/drum.webp"
+ src="clips/drum.mp4" aria-label="War Drum, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on War Drum</legend>
+<label><input type="radio" name="v-drum" value="good"> Good</label>
+<label><input type="radio" name="v-drum" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-drum" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="needles" data-kind="same" aria-labelledby="needles-t">
+<h3 id="needles-t">Plum-Frost Needles</h3>
+<p class="kind same">Not changed</p>
+<p>The thrown needles, as before.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/needles.webp"
+ src="clips/needles.mp4" aria-label="Plum-Frost Needles, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Plum-Frost Needles</legend>
+<label><input type="radio" name="v-needles" value="good"> Good</label>
+<label><input type="radio" name="v-needles" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-needles" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="u_spirit_kite" data-kind="fixed" aria-labelledby="u_spirit_kite-t">
+<h3 id="u_spirit_kite-t">Spirit Kites Ascending</h3>
+<p class="kind fixed">Was unseen in a union, fixed</p>
+<p>Golden swords and two kites. Only the embers and the numbers could be seen.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/u_spirit_kite.webp"
+ src="clips/u_spirit_kite.mp4" aria-label="Spirit Kites Ascending, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Spirit Kites Ascending</legend>
+<label><input type="radio" name="v-u_spirit_kite" value="good"> Good</label>
+<label><input type="radio" name="v-u_spirit_kite" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-u_spirit_kite" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="u_shade_knives" data-kind="fixed" aria-labelledby="u_shade_knives-t">
+<h3 id="u_shade_knives-t">Shadow Knife Swarm</h3>
+<p class="kind fixed">Was unseen in a union, fixed</p>
+<p>Dark clones and the ring of blades. Neither could be seen.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/u_shade_knives.webp"
+ src="clips/u_shade_knives.mp4" aria-label="Shadow Knife Swarm, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Shadow Knife Swarm</legend>
+<label><input type="radio" name="v-u_shade_knives" value="good"> Good</label>
+<label><input type="radio" name="v-u_shade_knives" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-u_shade_knives" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="hookwhirl" data-kind="fixed" aria-labelledby="hookwhirl-t">
+<h3 id="hookwhirl-t">Hook-and-Blade Whirl</h3>
+<p class="kind fixed">Was unseen in a union, fixed</p>
+<p>The ring of blades could not be seen.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/hookwhirl.webp"
+ src="clips/hookwhirl.mp4" aria-label="Hook-and-Blade Whirl, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Hook-and-Blade Whirl</legend>
+<label><input type="radio" name="v-hookwhirl" value="good"> Good</label>
+<label><input type="radio" name="v-hookwhirl" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-hookwhirl" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="u_chord_cymbals" data-kind="fixed" aria-labelledby="u_chord_cymbals-t">
+<h3 id="u_chord_cymbals-t">Cymbal Chord Resonance</h3>
+<p class="kind fixed">Was unseen in a union, fixed</p>
+<p>The chord&#x27;s ring at the hero&#x27;s feet could not be seen.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/u_chord_cymbals.webp"
+ src="clips/u_chord_cymbals.mp4" aria-label="Cymbal Chord Resonance, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Cymbal Chord Resonance</legend>
+<label><input type="radio" name="v-u_chord_cymbals" value="good"> Good</label>
+<label><input type="radio" name="v-u_chord_cymbals" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-u_chord_cymbals" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="u_loop_sealstamp" data-kind="fixed" aria-labelledby="u_loop_sealstamp-t">
+<h3 id="u_loop_sealstamp-t">Sealed Ink Circle</h3>
+<p class="kind fixed">Was unseen in a union, fixed</p>
+<p>The cinnabar line could not be seen.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/u_loop_sealstamp.webp"
+ src="clips/u_loop_sealstamp.mp4" aria-label="Sealed Ink Circle, 7 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Sealed Ink Circle</legend>
+<label><input type="radio" name="v-u_loop_sealstamp" value="good"> Good</label>
+<label><input type="radio" name="v-u_loop_sealstamp" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-u_loop_sealstamp" autocomplete="off"></label></fieldset>
+</article>
+<article class="card" id="u_ram_spear" data-kind="fixed" aria-labelledby="u_ram_spear-t">
+<h3 id="u_ram_spear-t">Charging Dragon Ram</h3>
+<p class="kind fixed">Was unseen in a union, fixed</p>
+<p>The wings of wind and the dragon. The charge could not be seen.</p>
+<ol class="panes n2"><li>Godot before</li><li>Godot now</li></ol>
+<video controls muted loop playsinline preload="none" width="968" height="270" poster="clips/u_ram_spear.webp"
+ src="clips/u_ram_spear.mp4" aria-label="Charging Dragon Ram, 5 seconds, no sound. Left: Godot before. Right: Godot now. The browser game has no such weapon."></video>
+<div class="tools"><button type="button" data-step="-1">Back one frame</button><button type="button" data-step="1">Forward one frame</button></div>
+<fieldset><legend>Your verdict on Charging Dragon Ram</legend>
+<label><input type="radio" name="v-u_ram_spear" value="good"> Good</label>
+<label><input type="radio" name="v-u_ram_spear" value="change"> Needs a change</label>
+<label class="note">Note <input type="text" name="n-u_ram_spear" autocomplete="off"></label></fieldset>
+</article></section>
+
+</main>
+<script>
+const all=q=>[...document.querySelectorAll(q)],said=document.getElementById('said'),KEY='weapon-visuals-review'
+let kept={}
+try{kept=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(kept))}catch{}}
+for(const el of all('fieldset input')){
+ const v=kept[el.name]
+ if(el.type==='radio')el.checked=v===el.value;else if(v)el.value=v
+ el.addEventListener('input',()=>{kept[el.name]=el.value;keep()})
+}
+const show=()=>{const on=all('input[name=kind]:checked').map(b=>b.value);let n=0
+ for(const c of all('.card')){c.hidden=!on.includes(c.dataset.kind);if(c.hidden)c.querySelector('video').pause();else n++}
+ for(const s of all('main section'))s.hidden=!s.querySelector('.card:not([hidden])')
+ said.textContent=n+' scenes shown.'}
+for(const b of all('input[name=kind]'))b.addEventListener('change',show)
+const rate=document.getElementById('rate')
+rate.addEventListener('change',()=>{for(const v of all('video'))v.defaultPlaybackRate=v.playbackRate=+rate.value})
+for(const v of all('video'))v.addEventListener('play',()=>{v.playbackRate=+rate.value})
+document.getElementById('stop').addEventListener('click',()=>{for(const v of all('video'))v.pause();said.textContent='Every clip is paused.'})
+for(const b of all('[data-step]'))b.addEventListener('click',()=>{const v=b.closest('.card').querySelector('video');v.pause()
+ const go=()=>{v.currentTime=Math.min(Math.max(0,v.currentTime+b.dataset.step/30),Math.max(0,(v.duration||1)-.01))}
+ if(v.readyState)go();else{v.addEventListener('loadeddata',go,{once:true});v.preload='auto';v.load()}})
+document.getElementById('copy').addEventListener('click',async()=>{
+ const lines=all('.card').map(c=>{const v=kept['v-'+c.id],n=kept['n-'+c.id];return v||n?`${c.querySelector('h3').textContent}: ${v==='change'?'needs a change':v||'no verdict'}${n?' - '+n:''}`:''}).filter(Boolean)
+ const t=lines.length?lines.join('\n'):'No verdicts yet.',o=document.getElementById('out')
+ o.hidden=document.getElementById('outl').hidden=false;o.value=t
+ try{await navigator.clipboard.writeText(t);said.textContent=lines.length+' verdicts copied.'}catch{o.focus();o.select();said.textContent='Copy the text in the box.'}
+})
+</script>
+</body>
+</html>

@@ -26,6 +26,14 @@ class Fx:
 	## The view's clock in seconds (bolts flicker with it) and the stage's number (a peak's stone).
 	var time: float = 0.0
 	var stage: int = 0
+	## For the heroes' own weapons (ArtLooksHero): which form of the look it is, whether its weapon is awakened, the
+	## event's extra fields, the foe it marks, and the seconds it has left and lasts in all.
+	var variant: String = ""
+	var awake: bool = false
+	var more: Dictionary = {}
+	var foe: Foe = null
+	var left: float = 0.0
+	var max_life: float = 1.0
 
 
 enum {
@@ -41,7 +49,7 @@ const NAMES: Dictionary = {
 	"pillar": PILLAR, "eclipse": ECLIPSE, "goldbell": GOLDBELL, "cleave": CLEAVE, "roar": ROAR, "qinring": QIN,
 }
 ## How a look's spin is made: the picture rolls an angle, or it is the way round the fight gives (its x2).
-const SPIN_ROLLED: Array[int] = [SWEEP, WHEEL, CRESCENT]
+const SPIN_ROLLED: Array[int] = [SWEEP, WHEEL, CRESCENT, ArtLooksHero.HUSH_BREAK, ArtLooksHero.MORTAR]
 
 const A: int = ArtDraw.A
 const S: int = ArtDraw.S
@@ -59,15 +67,17 @@ const STONE: Array = [
 ]
 
 var d: ArtDraw
+var own: ArtLooksHero
 
 
-func _init(art: ArtDraw) -> void:
+func _init(art: ArtDraw, arms: ArmsDraw = null) -> void:
 	d = art
+	own = ArtLooksHero.new(art, arms)
 
 
 ## Which drawing a name is (NONE: not one of these).
 static func id_of(name: String) -> int:
-	var v: Variant = NAMES.get(name, NONE)
+	var v: Variant = NAMES.get(name, ArtLooksHero.NAMES.get(name, NONE))
 	return v if v is int else NONE
 
 
@@ -76,6 +86,9 @@ static func c(hex: String) -> Color:
 
 
 func draw(id: int, f: Fx, k: float, u: float) -> void:
+	if id >= ArtLooksHero.PLANT:
+		own.draw(id, f, k, u)
+		return
 	match id:
 		BELL:
 			_bell(f, k)

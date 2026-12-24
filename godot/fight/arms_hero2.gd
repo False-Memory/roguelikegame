@@ -111,7 +111,7 @@ static func run_later(f: Fight, h: FightHero, kind: int, rec: Dictionary) -> voi
 			var proc: bool = rec["proc"]
 			_blast(f, h, x, y, big, dmg, "chord", push, 0.0, proc)
 			# The again-ring (procs) or a High Mountain echo (no procs) (the JavaScript game's two chordring looks).
-			f.vfx("chordring" if proc else "chordring_echo", h, x, y, big)
+			f.vfx("chordring" if proc else "chordring_echo", h, x, y, big, 0.0, 0.0, 0.0, 0.0, null, {"c": rec.get("c", 1.0)})
 		Arms.Later.CHORD_PULL:
 			# The pull is toward where she stands now (ax2PullHit reads p when it runs).
 			Arms.ground(f, x, y, big, dmg)
@@ -174,6 +174,7 @@ static func _dissolve(f: Fight, x: float, y: float, r: float, source: String) ->
 		a.dmg = 0.0
 		a.ended = true
 		f.record_support(source, "Shots dissolved")
+		f.vfx("hushpop", null, a.x, a.y)
 
 
 # Still Water (a flag from outside the fight): standing still heals while a union plays (ax2StillWater).
@@ -209,17 +210,17 @@ static func _chord(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool)
 		* Arms._step_mul(f, lv, "chord") * (1.0 + _n(f, "chord", "per_count") * _count(h))
 	var push: float = _n(f, "chord", "push") + _n(f, "chord", "push_c") * c
 	_blast(f, h, x, y, big, dmg, "chord", push, _n(f, "chord", "stun") if full and lv >= 4 else 0.0)
-	f.vfx("chordring", h, x, y, big)
+	f.vfx("chordring", h, x, y, big, 0.0, 0.0, 0.0, 0.0, null, {"c": c})
 	if full and lv >= 4:
 		var again: float = _n(f, "chord", "again")
 		Arms.later(f, _n(f, "chord", "again_after"), {"kind": Arms.Later.CHORD_BLAST, "hero": h.seat, "x": x, "y": y,
-			"r": big, "dmg": dmg * again, "push": push * again, "proc": true})
+			"r": big, "dmg": dmg * again, "push": push * again, "proc": true, "c": 0.7})
 	# High Mountain: a full chord keeps sounding: four fading echoes, 0.5 s apart.
 	if awake and full:
 		for i: int in int(_n(f, "chord", "echoes")):
 			var m: float = _n(f, "chord", "echo_m") - _n(f, "chord", "echo_fade") * i
 			Arms.later(f, _n(f, "chord", "echo_gap") * (i + 1), {"kind": Arms.Later.CHORD_BLAST, "hero": h.seat, "x": x,
-				"y": y, "r": big, "dmg": dmg * m, "push": push * m, "proc": false})
+				"y": y, "r": big, "dmg": dmg * m, "push": push * m, "proc": false, "c": m})
 	# Mountain Echo (three stars): every fourth chord returns as a contracting ring that pulls foes toward her.
 	if h.index == 4 and h.stars >= 3:
 		w.n += 1
@@ -263,13 +264,15 @@ static func _hush(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool) 
 
 ## The dome shatters (ax2HushBreak): a small one only fades; a grown one blasts outward and, awakened, hurls sound
 ## waves. smashed: an overhead strike broke it (comes with the storms).
-static func hush_break(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool, smashed: bool = false) -> void:
+static func hush_break(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: bool, smashed: bool = false,
+		at: Dictionary = {}) -> void:
 	var r: float = w.grow
 	var x: float = w.dome_x
 	var y: float = w.dome_y
 	var big: float = w.dome_r
 	if r < _n(f, "hush", "weak"):
-		f.vfx("hushbreak" if smashed else "hushbreak_weak", h, x, y, big * _n(f, "hush", "break_r") if smashed else big)
+		f.vfx("hushbreak" if smashed else "hushbreak_weak", h, x, y, big * _n(f, "hush", "break_r") if smashed else big, 0.0,
+			0.0, 0.0, 0.0, null, at.merged({"smashed": true, "no_waves": true}) if smashed else {})
 		if smashed:
 			w.fire = true
 		return
@@ -278,7 +281,8 @@ static func hush_break(f: Fight, h: FightHero, w: WeaponState, lv: int, awake: b
 	_blast(f, h, x, y, big * _n(f, "hush", "break_r"), d * (_n(f, "hush", "lo") + _n(f, "hush", "hi") * r * r) * m
 		* (1.0 + _n(f, "hush", "per_count") * _count(h)), "hush", _n(f, "hush", "push") + _n(f, "hush", "push_r") * r,
 		_n(f, "hush", "stun") if lv >= 4 and r >= 1.0 else 0.0)
-	f.vfx("hushbreak", h, x, y, big * _n(f, "hush", "break_r"))
+	f.vfx("hushbreak", h, x, y, big * _n(f, "hush", "break_r"), 0.0, 0.0, 0.0, 0.0, null,
+		at.merged({"smashed": true}) if smashed else {})
 	w.fire = true
 	var echo: bool = false
 	if h.index == 4 and h.stars >= 3:
@@ -411,16 +415,19 @@ static func _echo(f: Fight, h: FightHero, w: WeaponState) -> void:
 
 ## Hall of Echoes shatters (ax2EchoBreak): a small dome only fades; a grown one blasts, stuns and ends its waves'
 ## rebounds. smashed: an overhead strike broke it (comes with the storms).
-static func echo_break(f: Fight, h: FightHero, w: WeaponState, hd: float, smashed: bool = false) -> void:
+static func echo_break(f: Fight, h: FightHero, w: WeaponState, hd: float, smashed: bool = false,
+		at: Dictionary = {}) -> void:
 	if w.grow < _n(f, "echo", "weak"):
 		f.vfx("hushbreak_big" if smashed else "hushbreak_weak", h, w.dome_x, w.dome_y,
-			w.dome_r * _n(f, "hush", "break_r") if smashed else w.dome_r)
+			w.dome_r * _n(f, "hush", "break_r") if smashed else w.dome_r, 0.0, 0.0, 0.0, 0.0, null,
+			at.merged({"smashed": true}) if smashed else {})
 		if smashed:
 			w.fire = true
 		return
 	_blast(f, h, w.dome_x, w.dome_y, w.dome_r * _n(f, "echo", "break_r"), hd * _n(f, "echo", "break_mul") * w.grow, "echo",
 		_n(f, "echo", "push"), _n(f, "echo", "stun"))
-	f.vfx("hushbreak_big", h, w.dome_x, w.dome_y, w.dome_r * _n(f, "echo", "break_r"))
+	f.vfx("hushbreak_big", h, w.dome_x, w.dome_y, w.dome_r * _n(f, "echo", "break_r"), 0.0, 0.0, 0.0, 0.0, null,
+		at.merged({"smashed": true}) if smashed else {})
 	var done: int = int(_n(f, "echo", "bounced"))
 	for s: Attack in f.hero_shots:
 		if s.source == "echo" and s.hero == h.seat:
@@ -467,13 +474,13 @@ static func _catcher(h: FightHero) -> String:
 
 
 # A shell smashed the dome: it shatters as when she moves (small: only fades), then recovers for a moment.
-static func _smash(f: Fight, h: FightHero, id: String, w: WeaponState) -> void:
+static func _smash(f: Fight, h: FightHero, id: String, w: WeaponState, at: Dictionary = {}) -> void:
 	f.record_support(id, "Storm blocks")
 	if id == "echo":
-		echo_break(f, h, w, ArmsUnion._hero_dmg(f, h), true)
+		echo_break(f, h, w, ArmsUnion._hero_dmg(f, h), true, at)
 		w.walk = 0.0
 	else:
-		hush_break(f, h, w, h.armory.level("hush"), h.armory.awake.has("hush"), true)
+		hush_break(f, h, w, h.armory.level("hush"), h.armory.awake.has("hush"), true, at)
 	w.grow = 0.0
 	w.dome_r = 0.0
 	var g: Dictionary = f.data.storms["dome"]
@@ -503,6 +510,10 @@ static func intercept_mortar(f: Fight, h: FightHero, s: Attack, prev_life: float
 	var h_lim: float = hh + FightData.num(g, "h_pad")
 	var samples: int = int(FightData.num(g, "samples"))
 	var met: bool = false
+	# Where the shell met the dome (for the picture).
+	var ix: float = s.x
+	var iy: float = s.y
+	var ih: float = 10.0
 	for k: int in range(1, samples + 1):
 		var p: PackedFloat64Array = Storms.pos(f, s, u0 + (u1 - u0) * (float(k) / samples))
 		var dx: float = (p[0] - cx) / r_lim
@@ -510,6 +521,9 @@ static func intercept_mortar(f: Fight, h: FightHero, s: Attack, prev_life: float
 		var dh: float = p[2] / h_lim
 		if dx * dx + dy * dy + dh * dh <= 1.0:
 			met = true
+			ix = p[0]
+			iy = p[1]
+			ih = maxf(10.0, p[2])
 			break
 	if not met:
 		return false
@@ -519,8 +533,8 @@ static func intercept_mortar(f: Fight, h: FightHero, s: Attack, prev_life: float
 		h.block_y = cy
 		h.block_r = r
 		h.block_h = hh
-		_smash(f, h, id, w)
-	f.vfx("mortarcatch", h, s.x, s.y, 50.0)
+		_smash(f, h, id, w, {"ix": ix, "iy": iy, "ih": ih})
+	f.vfx("mortarcatch", h, ix, iy, maxf(34.0, s.r * 0.68), 0.0, 0.0, 0.0, 0.0, null, {"h": ih, "kind": s.look})
 	f._emit("storm_catch", null, h, 0.0, s.look)
 	return true
 
@@ -531,7 +545,8 @@ static func catch_storm(f: Fight, h: FightHero, s: Attack) -> bool:
 	var g: Dictionary = f.data.storms["dome"]
 	var t: float = f.time()
 	if t - h.block_t < FightData.num(g, "window"):
-		f.vfx("mortarcatch", h, s.x, s.y, 40.0)
+		f.vfx("mortarcatch", h, s.x, s.y, maxf(30.0, s.r * 0.55), 0.0, 0.0, 0.0, 0.0, null,
+			{"h": 24.0, "kind": s.look, "life": 0.36})
 		f._emit("storm_catch", null, h, 0.0, s.look)
 		return true
 	var id: String = _catcher(h)
@@ -549,6 +564,7 @@ static func catch_storm(f: Fight, h: FightHero, s: Attack) -> bool:
 	h.block_r = w.dome_r
 	h.block_h = maxf(FightData.num(g, "h_min"), w.dome_r * FightData.num(g, "h_of_r"))
 	_smash(f, h, id, w)
-	f.vfx("mortarcatch", h, s.x, s.y, 44.0)
+	f.vfx("mortarcatch", h, s.x, s.y, maxf(32.0, s.r * 0.6), 0.0, 0.0, 0.0, 0.0, null,
+		{"h": maxf(24.0, h.block_h * 0.6), "kind": s.look, "life": 0.38})
 	f._emit("storm_catch", null, h, 0.0, s.look)
 	return true

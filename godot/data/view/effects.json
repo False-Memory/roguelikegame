@@ -45,7 +45,7 @@
 		"life": 0.4
 	},
 	"spark": {
-		"about": "r3fx.js r3xHitFx: a flash on the struck foe (flash_k times its radius plus flash_add across) and n sparks thrown out at speed to speed + speed_rand, up at up to up + up_rand, falling by gravity, from height_k times its radius (at least height_min).",
+		"about": "r3fx.js r3xHitFx: a flash on the struck foe (flash_k times its radius plus flash_add across) and n sparks thrown out at speed to speed + speed_rand, up at up to up + up_rand, falling by gravity, from height_k times its radius (at least height_min). A foe struck again within again seconds of its last hit (game.js e.hit) throws no new flash.",
 		"n": 4,
 		"color": "#ffe9a8",
 		"speed": 110,
@@ -61,6 +61,7 @@
 		"height_min": 10,
 		"flash_color": "#fff4cf",
 		"flash_life": 0.12,
+		"again": 0.11,
 		"flash_k": 2.2,
 		"flash_add": 18
 	},
@@ -113,7 +114,7 @@
 		"points": 16384,
 		"quads": 1500,
 		"sprites": 2000,
-		"ink_sprites": 64,
+		"ink_sprites": 256,
 		"smoke": 320,
 		"cuts": 64,
 		"blots": 160,
@@ -325,7 +326,7 @@
 			"life": 0.42,
 			"follow": true,
 			"grow": 0.6
-		},
+		, "draw": "riposte", "weapon": "parry"},
 		"bloomBurst": {
 			"draw": "bloomBurst",
 			"type": "ring",
@@ -557,26 +558,26 @@
 			"life": 0.45,
 			"r": 46,
 			"grow": 0.45
-		},
+		, "draw": "needleplant", "weapon": "needle"},
 		"needleplant_warm": {
 			"type": "ring",
 			"color": "#ffd98a",
 			"life": 0.3,
 			"r": 26,
 			"grow": 0.45
-		},
+		, "draw": "needleplant", "variant": "warm"},
 		"needletoss": {
 			"type": "link",
 			"color": "#81ffe1",
 			"life": 0.25,
 			"w": 4
-		},
+		, "draw": "needletoss"},
 		"parasoltoss": {
 			"type": "link",
 			"color": "#ff8fb5",
 			"life": 0.35,
 			"w": 6
-		},
+		, "draw": "parasoltoss"},
 		"parasnap": {
 			"type": "ring",
 			"color": "#ff8fb5",
@@ -584,7 +585,7 @@
 			"r": 90,
 			"grow": 0.3,
 			"fill": 0.22
-		},
+		, "draw": "parasnap", "weapon": "parasol"},
 		"parasnap_land": {
 			"type": "ring",
 			"color": "#ff8fb5",
@@ -592,149 +593,150 @@
 			"r": 110,
 			"grow": 0.3,
 			"fill": 0.22
-		},
+		, "draw": "parasnap", "variant": "land"},
 		"lanternflare": {
 			"type": "ring",
 			"color": "#ff9a3c",
 			"life": 0.35,
 			"grow": 0.3,
 			"fill": 0.35
-		},
+		, "draw": "lanternflare"},
 		"lanternflare_dawn": {
 			"type": "ring",
 			"color": "#ffc070",
 			"life": 0.35,
 			"grow": 0.3,
 			"fill": 0.35
-		},
+		, "draw": "lanternflare", "variant": "dawn"},
 		"dawnsweep": {
 			"type": "arc",
 			"color": "#ffb347",
 			"life": 0.3,
 			"follow": true,
 			"sweep": true
-		},
+		, "draw": "dawnsweep"},
 		"dawnsweep_stun": {
 			"type": "arc",
 			"color": "#fff6c0",
 			"life": 0.3,
 			"follow": true,
 			"sweep": true
-		},
+		, "draw": "dawnsweep", "stun": true},
 		"thornpin": {
 			"type": "mark",
 			"color": "#d08cff",
 			"life": 1.0,
 			"life_from_r": true
-		},
+		, "draw": "thornpin", "weapon": "thorn"},
 		"briarburst": {
 			"type": "ring",
 			"color": "#d08cff",
 			"life": 0.4,
 			"r": 60,
 			"grow": 0.3
-		},
+		, "draw": "briarburst"},
 		"chordring": {
 			"type": "ring",
 			"color": "#7fb0ff",
 			"life": 0.38,
 			"grow": 0.3
-		},
+		, "draw": "chordring", "weapon": "chord"},
 		"chordring_echo": {
 			"type": "ring",
 			"color": "#7fb0ff",
 			"life": 0.34,
 			"grow": 0.3,
 			"alpha": 0.6
-		},
+		, "draw": "chordring", "variant": "echo", "weapon": "chord"},
 		"chordring_inv": {
 			"type": "ring",
 			"color": "#7fb0ff",
 			"life": 0.34,
 			"grow": 0.3,
 			"shrink": true
-		},
+		, "draw": "chordring", "variant": "inv"},
 		"chordring_gold": {
 			"type": "ring",
 			"color": "#ffd36b",
 			"life": 0.42,
 			"follow": true,
 			"grow": 0.3
-		},
+		, "draw": "chordring", "variant": "gold"},
 		"hushbreak": {
 			"type": "ring",
 			"color": "#cfe0f5",
 			"life": 0.45,
 			"grow": 0.8,
 			"fill": 0.2
-		},
+		, "draw": "hushbreak", "weapon": "hush"},
 		"hushbreak_weak": {
 			"type": "ring",
 			"color": "#cfe0f5",
 			"life": 0.3,
 			"grow": 0.9,
 			"alpha": 0.5
-		},
+		, "draw": "hushbreak", "variant": "weak"},
 		"hushbreak_big": {
 			"type": "ring",
 			"color": "#e0ecff",
 			"life": 0.55,
 			"grow": 0.8,
 			"fill": 0.25
-		},
+		, "draw": "hushbreak", "variant": "big"},
+		"hushpop": {"type": "ring", "color": "#cfe0f5", "life": 0.3, "r": 19, "draw": "hushpop"},
 		"mortarcatch": {
 			"type": "ring",
 			"color": "#ff8a42",
 			"life": 0.42,
 			"grow": 0.3,
 			"fill": 0.3
-		},
+		, "draw": "mortarcatch"},
 		"echoflash": {
 			"type": "edge",
 			"color": "#ffffff",
 			"life": 0.25,
 			"half": 0.28
-		},
+		, "draw": "echoflash"},
 		"loopseal": {
 			"type": "ring",
 			"color": "#ff4a3a",
 			"life": 0.5,
 			"grow": 1.0,
 			"fill": 0.3
-		},
+		, "draw": "loopseal", "weapon": "loop"},
 		"loopseal_fire": {
 			"type": "ring",
 			"color": "#ff8a2a",
 			"life": 0.5,
 			"grow": 1.0,
 			"fill": 0.3
-		},
+		, "draw": "loopseal", "variant": "fire"},
 		"loopseal_ink": {
 			"type": "ring",
 			"color": "#3a3550",
 			"life": 0.5,
 			"grow": 1.0,
 			"fill": 0.4
-		},
+		, "draw": "loopseal", "variant": "ink"},
 		"verdict": {
 			"type": "ring",
 			"color": "#ffd36b",
 			"life": 0.6,
 			"grow": 0.2,
 			"fill": 0.25
-		},
+		, "draw": "verdict", "weapon": "writ"},
 		"verdict_ledger": {
 			"type": "ring",
 			"color": "#ffd36b",
 			"life": 0.6,
 			"grow": 0.2,
 			"fill": 0.25
-		},
+		, "draw": "verdict", "variant": "ledger"},
 		"acquit": {
 			"type": "mark",
 			"color": "#bcd4ff",
 			"life": 0.5
-		},
+		, "draw": "acquit"},
 		"bookclose": {
 			"type": "ring",
 			"color": "#ffd36b",
@@ -742,14 +744,14 @@
 			"follow": true,
 			"grow": 1.0,
 			"shrink": true
-		},
+		, "draw": "bookclose"},
 		"ramhit": {
 			"type": "line",
 			"color": "#ffd27a",
 			"life": 0.25,
 			"r": 40,
 			"w": 10
-		}
+		, "draw": "ramhit"}
 	},
 	"events": {
 		"ward": {
@@ -850,7 +852,8 @@
 			"fire1": "#ff7a2a", "fire2": "#ffb347", "steelTr": "#9fb0c4", "tempBlade": "#e3e9f2", "tempGlow": "#9fb0c4",
 			"knBlade": "#ecdfff", "knGlow": "#c7a6ff", "wind": "#c9d3e0", "birdGlow": "#ffb347", "birdTr": "#ff6a3d", "birdHot": "#ffe9a0",
 			"clInk": "#2a1d4a", "clInkD": "#120a22", "clScarf": "#b9a2ff", "clGlow": "#9d7bff", "clGlowD": "#5a32a8",
-			"clEye": "#e6dbff", "clEyeD": "#ffd36b", "ice": "#afffff", "clSteel": "#d8d2e6", "shadow": "#07191c", "goldRing": "#ffd98a"
+			"clEye": "#e6dbff", "clEyeD": "#ffd36b", "ice": "#afffff", "clSteel": "#d8d2e6", "shadow": "#07191c", "goldRing": "#ffd98a",
+			"scarlet": "#ba201b", "jade": "#138ea7", "orchid": "#ff65e9", "clScarfD": "#9a6bff", "fireAura": "#ff8428"
 		},
 		"parts": {
 			"jade_edge": "#f3fdff", "jade_mid": "#aee9f7", "jade_guard": "#4f9ab0", "jade_grip": "#2c5a66",

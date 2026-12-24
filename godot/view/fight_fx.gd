@@ -46,6 +46,9 @@ class Look:
 	var tint: Color = Color.WHITE
 	var tinted: bool = false
 	var stun: bool = false
+	## Which form of its drawing it is, and the weapon whose awakening changes it (ArtLooksHero).
+	var variant: String = ""
+	var weapon: String = ""
 
 
 static var _cache: Dictionary = {}
@@ -99,6 +102,11 @@ var _fx_col: PackedColorArray = PackedColorArray()
 var _fx_burst: PackedByteArray = PackedByteArray()
 var _fx_hero: Array[FightHero] = []
 var _fx_foe: Array[Foe] = []
+var _fx_more: Array[Dictionary] = []
+const _NOTHING: Dictionary = {}
+## A dome shows at most POPS small puffs a second where it dissolves arrows (artsx2.js ax2Dissolve).
+const POPS: float = 8.0
+var _pops: float = POPS
 ## Bursts in the art pool: they count, with numbers and texts, against the JavaScript game's one effect list.
 var n_bursts: int = 0
 
@@ -120,6 +128,10 @@ var n_parts: int = 0
 var _p: PackedFloat32Array = PackedFloat32Array()
 var _p_col: PackedColorArray = PackedColorArray()
 const PF: int = 11
+## Until when each struck foe counts as just struck (foe → fight time): r3fx.js r3xWatch throws no new flash while the
+## foe's last hit still shows (its e.hit), so a fast weapon does not pile flashes into a white blot.
+var _lit: Dictionary[Foe, float] = {}
+var _flash_again: float = 0.11
 enum { P_HALO, P_INK, P_WISP, P_SMOKE }
 
 ## Ink stains on the ground (r3fx.js decals): a ring of cap_decals slots, each x, z, size, how far it has spread
@@ -213,6 +225,7 @@ func _init(w: WorldView = null) -> void:
 	cap_numbers = int(_num(caps, "numbers_below", 252.0))
 	cap_important = int(_num(caps, "important_below", 630.0))
 	cap_sparks = int(_num(caps, "sparks_per_frame", 22.0))
+	_flash_again = _num(_sec("spark"), "again", 0.11)
 	cap_debris = int(_num(caps, "debris_per_frame", 12.0))
 	var lt: Dictionary = _sec("lite")
 	lite_foes = int(_num(lt, "foes", 120.0))
@@ -240,6 +253,7 @@ func _init(w: WorldView = null) -> void:
 	_fx_look.resize(shapes)
 	_fx_hero.resize(shapes)
 	_fx_foe.resize(shapes)
+	_fx_more.resize(shapes)
 	# (Packed arrays are values: each is resized by name.)
 	_fx_x.resize(shapes)
 	_fx_y.resize(shapes)
@@ -289,6 +303,8 @@ static func _look(id: String, d: Dictionary) -> Look:
 	k.tinted = d.has("tint")
 	k.tint = Color.html(str(d.get("tint", "#ffffff")))
 	k.stun = d.get("stun", false) == true
+	k.variant = str(d.get("variant", ""))
+	k.weapon = str(d.get("weapon", ""))
 	return k
 
 
@@ -299,6 +315,7 @@ func begin_fight(f: Fight) -> void:
 	n_bursts = 0
 	n_text = 0
 	n_parts = 0
+	_lit.clear()
 	n_decals = 0
 	_dc_next = 0
 	hold = false
@@ -336,6 +353,8 @@ func take(f: Fight, evs: Array[Dictionary]) -> void:
 		return
 	var sparks: int = 0
 	var debris: int = 0
+	if _lit.size() > 1000:
+		_lit.clear()
 	var alive: int = f.alive_count()
 	if alive >= lite_foes:
 		lite = true
@@ -352,7 +371,10 @@ func take(f: Fight, evs: Array[Dictionary]) -> void:
 					continue
 				if not ev.has("quiet"):
 					_number(e, _fv(ev["amount"]), _crit_next(evs, i, e))
-				if sparks < cap_sparks:
+				var now: float = f.steps * f.dt
+				var lit: float = _lit.get(e, -1.0)
+				_lit[e] = now + _flash_again
+				if lit <= now and sparks < cap_sparks:
 					sparks += 1
 					_sparks(e)
 			"kill":
@@ -510,6 +532,7 @@ func _burst(x: float, y: float, r: float, col: Color) -> void:
 	_fx_burst[i] = 1
 	_fx_hero[i] = null
 	_fx_foe[i] = null
+	_fx_more[i] = _NOTHING
 	n_bursts += 1
 
 
@@ -530,6 +553,11 @@ func _vfx(ev: Dictionary) -> void:
 	var look: Look = k
 	if n_fx - n_bursts >= cap_art:
 		return
+	if look.draw == ArtLooksHero.HUSH_POP:
+		if _pops < 1.0:
+			return
+		_pops -= 1.0
+	var more: Dictionary = ev.get("more", _NOTHING)
 	var i: int = _fx_slot()
 	if i < 0:
 		return
@@ -538,7 +566,7 @@ func _vfx(ev: Dictionary) -> void:
 	_fx_look[i] = look
 	_fx_x[i] = _fv(ev["x"])
 	_fx_y[i] = _fv(ev["y"])
-	_fx_life[i] = look.life
+	_fx_life[i] = maxf(0.05, _num(more, "life", look.life))
 	if look.life_from_r:
 		_fx_life[i] = maxf(0.05, r)
 		r = 0.0
@@ -559,6 +587,7 @@ func _vfx(ev: Dictionary) -> void:
 	_fx_burst[i] = 0
 	_fx_hero[i] = ev["hero"]
 	_fx_foe[i] = ev["foe"]
+	_fx_more[i] = more
 
 
 func _ter_break(f: Fight, id: int, effect: String) -> void:
@@ -686,6 +715,7 @@ func step(real_dt: float) -> void:
 	_clock += real_dt
 	var dt: float = real_dt if running and not hold else 0.0
 	if dt > 0.0:
+		_pops = minf(POPS, _pops + dt * POPS)
 		_age_fx(dt)
 		_age_text(dt)
 		_age_parts(dt)
@@ -741,8 +771,10 @@ func _fx_move(from: int, to: int) -> void:
 		_fx_burst[to] = _fx_burst[from]
 		_fx_hero[to] = _fx_hero[from]
 		_fx_foe[to] = _fx_foe[from]
+		_fx_more[to] = _fx_more[from]
 	_fx_hero[from] = null
 	_fx_foe[from] = null
+	_fx_more[from] = _NOTHING
 
 
 func _age_text(dt: float) -> void:
@@ -851,8 +883,17 @@ func draw3d(w: WorldView) -> void:
 			_art_fx.stun = k.stun
 			_art_fx.time = _clock
 			_art_fx.stage = w.stage_no()
+			_art_fx.variant = k.variant
+			_art_fx.more = _fx_more[i]
+			_art_fx.foe = _fx_foe[i]
+			_art_fx.left = _fx_life[i] - _fx_age[i]
+			_art_fx.max_life = _fx_life[i]
+			_art_fx.awake = false
+			if k.weapon != "" and _f != null:
+				var arm: Armory = (h if h != null else _f.heroes[0]).armory
+				_art_fx.awake = arm != null and Wielded.awake(arm, k.weapon)
 			if _art_looks == null or _art_looks.d != w.art:
-				_art_looks = ArtLooks.new(w.art)
+				_art_looks = ArtLooks.new(w.art, w.arms)
 			_art_looks.draw(k.draw, _art_fx, 1.0 - u, u)
 			continue
 		match k.kind:
