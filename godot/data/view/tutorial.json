@@ -1,0 +1,142 @@
+{
+  "offer": {
+    "eyebrow": "Welcome, wanderer",
+    "title": "Is this your first journey?",
+    "text": "The tutorial plays on the first stage. It shows you how to move and dash, which cards to take, and how to awaken a weapon and forge a union.\n\nAfterwards it walks you through the Meridian Chart and your gear in the Sect Hall. Everything you earn is yours to keep, and you can skip it at any moment.",
+    "play": "Play the tutorial",
+    "skip": "Skip tutorial"
+  },
+  "replay": "Play the tutorial",
+  "skip": "Skip tutorial",
+  "next": "Next",
+  "finish": "Finish",
+  "recommended": "Recommended",
+  "ready": "ready",
+  "steps": {
+    "move": {
+      "title": "Walk",
+      "text": "Move with WASD or the arrow keys. Stay out of reach: foes hurt you by touching you.",
+      "touch": "Drag a finger anywhere to move. Stay out of reach: foes hurt you by touching you."
+    },
+    "dash": {
+      "title": "Wind Step",
+      "text": "Press Space while moving. You dash straight through foes unharmed, then it recharges.",
+      "touch": "Tap the 风 button while moving. You dash straight through foes unharmed, then it recharges."
+    },
+    "qi": {
+      "title": "Gather qi",
+      "text": "Your weapon strikes on its own. Walk over the green qi that fallen foes leave: it fills the bar at the top of the screen."
+    }
+  },
+  "goals": {
+    "awaken": {
+      "title": "Goal: awaken %s",
+      "text": "Level %s of %s\n%s: %s\nGather qi and take the recommended cards."
+    },
+    "union": {
+      "title": "Goal: union %s",
+      "text": "Two awakened weapons become one:\n%s"
+    },
+    "part": "%s: %s",
+    "part_awake": "awakened",
+    "part_level": "level %s of %s, needs %s",
+    "part_none": "not found yet",
+    "held": "held",
+    "missing": "not found yet",
+    "forge": {
+      "title": "Goal: forge %s",
+      "text": "Both weapons are awakened. The union comes as a card: take it at the next level-up."
+    },
+    "master": {
+      "title": "Goal: defeat the master",
+      "text": "The stage's master comes at %s. Keep gathering qi until then."
+    },
+    "fight": {
+      "title": "Defeat the master",
+      "text": "Its blows are marked on the ground first. Wind Step out of them, and keep circling."
+    }
+  },
+  "lessons": {
+    "awaken": {
+      "title": "Awakened: %s",
+      "text": "A weapon at its highest level awakens when you also hold its catalyst passive. Every weapon has a catalyst."
+    },
+    "union": {
+      "title": "Union forged: %s",
+      "text": "Two awakened weapons became one stronger weapon, and a weapon slot is free again. The Library lists every union."
+    },
+    "elite": {
+      "title": "An elite",
+      "text": "The foe with a golden glow is tougher. Bring it down: it leaves a treasure chest."
+    },
+    "event": {
+      "title": "A stage event",
+      "text": "Events come at random moments. The words at the top of the screen say what to do and how long it lasts."
+    },
+    "hurt": {
+      "title": "You are hurt",
+      "text": "The red bar at the top left is your health. Wind Step out when foes close in around you.",
+      "touch": "The red bar at the top left is your health. Use the 风 button when foes close in around you."
+    }
+  },
+  "first": "You gathered enough qi for a new level. Take one card.",
+  "why": {
+    "union": "Take %s: your two awakened weapons merge into this union.",
+    "awaken_level": "Take %s: at its highest level, with its catalyst, it awakens.",
+    "awaken_passive": "Take %s: it is the catalyst that awakens %s.",
+    "union_part": "Take %s: it is one half of the union %s.",
+    "union_level": "Take %s: it must awaken before the union %s can be forged.",
+    "union_passive": "Take %s: it is a catalyst you need for the union %s.",
+    "stronger": "Take %s: raising what you hold brings you closer to an awakening."
+  },
+  "hands": {
+    "blessing": "A shrine's blessing lasts for this whole run. Take the one you like.",
+    "other": "Nothing here leads to an awakening. Take the card you like."
+  },
+  "result": {
+    "title": "Tutorial",
+    "text": "Win or lose, everything you earned is kept. Go to the Menu now: the tutorial shows you how to spend it on your Meridian Chart and your gear."
+  },
+  "hall": {
+    "chart": {
+      "title": "The Meridian Chart",
+      "text": "Jade from your runs opens points here, and each point makes every hero stronger for good. Open the Meridians page."
+    },
+    "point": {
+      "title": "Open a point",
+      "text": "The ringed point is linked to your chart and you can pay for it. Choose it, then press Open."
+    },
+    "point_buy": {
+      "title": "Open a point",
+      "text": "This says what the point gives and what it costs. Press Open to spend the Jade."
+    },
+    "point_poor": {
+      "title": "Open a point",
+      "text": "You have too little Jade for a point yet. Points open outward from the middle: choose one to read what it gives, and come back after a run."
+    },
+    "armory": {
+      "title": "Your gear",
+      "text": "Points stay open for every run. Now your equipment: open the Armory."
+    },
+    "equip": {
+      "title": "Equip gear",
+      "text": "Each run brings gear when you earned enough merit, by felling foes, elites and masters. Choose the ringed item."
+    },
+    "equip_worn": {
+      "title": "Equip gear",
+      "text": "Here you see its stats and how it compares with what you wear. Press Equip."
+    },
+    "equip_none": {
+      "title": "Equip gear",
+      "text": "You have no gear to put on yet. Felling foes, elites and masters earns merit, and a run with 500 merit or more brings gear. More merit, better gear."
+    },
+    "slot": {
+      "title": "Upgrade a slot",
+      "text": "Spirit Stones and Jade upgrade the slot, not the item: a better item you put there later keeps the upgrade."
+    },
+    "go": {
+      "title": "You are ready",
+      "text": "Play, spend what you earned, and go further each time. How to play (the ? at the top) offers this tutorial again."
+    }
+  }
+}

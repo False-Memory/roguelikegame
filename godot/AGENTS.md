@@ -133,6 +133,14 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   `CLOUD CHECK PASSED`). Code that needs the page goes behind `OS.has_feature("web")`; files the
   player picks go through `WebFiles` (download, file picker), never a typed path. The default font lacks ■ □ ◆ and
   Chinese characters on the web.
+- The tutorial is `Tutorial` (`view/tutorial.gd`, held as `GameMain.tutor`): an offer to a new account, a guided run on
+  stage 1, then a tour of the Meridian Chart and the Armory. Its words are `data/view/tutorial.json` (touch versions
+  beside them). Which card to recommend is `TutorialPlan` (`fight/tutorial_plan.gd`); `Armory.guided` makes sure that
+  card is among the offered ones and is off in every other run. How far a player got is the pref `tutorial` ("",
+  "hall", "done") under `sworntotheend.prefs.v1`, never in the save. `tools/tutorial_probe.gd` measures how soon a guided run
+  awakens and unites; `node tests/godot/tutorial-check.cjs` walks through it in a headless browser on three screens
+  (last line `TUTORIAL CHECK PASSED`, pictures in `tests/out/tutorial/`).
+- In a git worktree without `tests/node_modules`, the browser checks need `NODE_PATH` set to that folder of the main checkout.
 - The look is one theme: `data/view/theme.json` (palette, fonts, boxes, and which boxes and colours each control type
   and variation uses), built once by `GameTheme` (`view/game_theme.gd`) and merged into Godot's default theme by
   `GameTheme.install()`, so every Control gets it with no code of its own. A control picks a look by

@@ -64,7 +64,10 @@ func advance(usec: int, mx: float, my: float, stop_at_encounter: bool = false) -
 		fight.set_move(0, mx, my)
 		if _dash:
 			_dash = false
+			# The step clears the fight's events first: the Wind Step's own (its sound, the tutorial) are kept here.
+			var before: int = fight.events.size()
 			fight.dash(0)
+			frame_events.append_array(fight.events.slice(before))
 		var t0: int = Time.get_ticks_usec()
 		fight.step()
 		var took: int = Time.get_ticks_usec() - t0

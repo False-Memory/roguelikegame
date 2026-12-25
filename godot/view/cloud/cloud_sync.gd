@@ -50,6 +50,8 @@ var tab: WebStorage
 ## Sign-in is configured here (/api/config named a key).
 var on: bool = false
 var ready: bool = false
+## There is no sign-in here, or it could not be loaded: play is local.
+var off: bool = false
 ## The signed-in session's id ("" when signed out).
 var session: String = ""
 ## The player's number from the server (-1 until read).
@@ -89,6 +91,15 @@ func start() -> void:
 	link.start()
 
 
+## Whether this browser's progress is known: nothing of the cloud's is still being read or waits to be asked about.
+## (Before sign-in is up it is not known either; when sign-in is not configured or failed, only the browser counts.)
+func settled() -> bool:
+	if off:
+		return true
+	return ready and not _first_session and not welcome_pending and not welcome_open and pending.is_empty() \
+			and _read.is_empty() and (session == "" or number >= 0.0)
+
+
 # ---------------------------------------------------------------- events
 
 ## Once a frame: the page's events, then a question waiting for the lobby.
@@ -111,7 +122,10 @@ func _event(e: Dictionary) -> void:
 		"config":
 			on = true
 			legacy_on = AccountNum.truthy(e.get("legacy", null))
+		"off":
+			off = true
 		"fail":
+			off = true
 			_status(MSG_UNAVAILABLE)
 		"ready":
 			ready = true

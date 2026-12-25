@@ -17,6 +17,9 @@ signal ascent_pressed
 ## A sound for what the player just did in the lobby (hall.js gameEmit('ui', kind)): click, open, close, page, buy,
 ## equip, upgrade, error, star, claim. One per press: the plain click, or the first kind the action named (say).
 signal ui(kind: String)
+## The tutorial's bar (coach): its Next (or Finish) and its Skip button.
+signal coach_next
+signal coach_skipped
 
 const MAX_PERIL: int = 10
 ## The Tribulation selector's arrows: square, big enough for a finger.
@@ -30,6 +33,7 @@ const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "b
 const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
 	"Ranks", "Save"]
 const FLASH_S: float = 2.6
+const FLASH_TOP: float = 68.0
 ## The lobby's margin at the left and right of the screen.
 const FRAME_PAD: float = 18.0
 ## Keep portraits close to the edges of the tiles, leaving room for seven names on one line.
@@ -102,6 +106,7 @@ var peril_max: PackedInt32Array = PackedInt32Array()
 var root: Control
 var frame: VBoxContainer
 var flash_box: PanelContainer
+var flash_at: CenterContainer
 var jade_label: Label
 var stones_label: Label
 var shards_label: Label
@@ -119,6 +124,14 @@ var nav_badges: Dictionary = {}
 var flash_label: Label
 var notice_label: Label
 var notice_text: String = ""
+## The tutorial's bar under the top bar (Tutorial's tour): a title and words, Next and Skip, and the ring drawn round
+## what it speaks of.
+var coach_box: PanelContainer
+var coach_title: Label
+var coach_text: Label
+var coach_button: Button
+var coach_off: Button
+var coach_ring: CoachRing
 var scroll: ScrollContainer
 ## The page on screen (built again by refresh()).
 var body: VBoxContainer
@@ -249,6 +262,7 @@ func _init() -> void:
 	notice_label = label(frame, "", 16, BAD)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice_label.visible = false
+	_build_coach()
 	var mid: HBoxContainer = row(frame, 12)
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_build_rail(mid)
@@ -285,6 +299,8 @@ func _init() -> void:
 	root.add_child(over)
 	over.add_child(showcase.grip)
 	showcase.grip.scroll = scroll
+	coach_ring = CoachRing.new()
+	root.add_child(coach_ring)
 	_build_flash()
 	_build_dialog()
 	set_account({})
@@ -406,9 +422,10 @@ func _build_top() -> void:
 func _build_flash() -> void:
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	center.offset_top = 68.0
+	center.offset_top = FLASH_TOP
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(center)
+	flash_at = center
 	flash_box = PanelContainer.new()
 	flash_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash_box.add_theme_stylebox_override("panel", GameTheme.box("hall_flash"))
@@ -465,6 +482,84 @@ func _build_rail(parent: Control) -> void:
 		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bl.add_theme_constant_override("line_spacing", 0)
 		nav_badges[id] = bl
+
+
+## A pulsing gold ring round target (the tutorial's), drawn over the pages; it takes no clicks.
+class CoachRing:
+	extends Control
+	var target: Control = null
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _process(_delta: float) -> void:
+		if visible:
+			queue_redraw()
+
+	## Where the ring goes: round the target, or nowhere when it is gone or scrolled out of its list.
+	func place() -> Rect2:
+		if target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
+			return Rect2()
+		var r: Rect2 = target.get_global_rect()
+		var n: Node = target.get_parent()
+		while n != null and n != get_parent():
+			if n is ScrollContainer or (n is Control and (n as Control).clip_contents):
+				if not (n as Control).get_global_rect().grow(4.0).has_point(r.get_center()):
+					return Rect2()
+			n = n.get_parent()
+		return r
+
+	func _draw() -> void:
+		var r: Rect2 = place()
+		if not r.has_area():
+			return
+		var beat: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.005)
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.draw_center = false
+		box.border_color = Color(Lobby.GOLD, 1.0 - 0.4 * beat)
+		box.set_border_width_all(3)
+		box.set_corner_radius_all(8)
+		draw_style_box(box, Rect2(r.position - global_position, r.size).grow(4.0 + 4.0 * beat))
+
+
+func _build_coach() -> void:
+	coach_box = PanelContainer.new()
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(GameTheme.color("ink"), 0.94)
+	sb.border_color = GOLD
+	sb.set_border_width_all(1)
+	sb.border_width_left = 3
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(8.0)
+	sb.content_margin_left = 14.0
+	coach_box.add_theme_stylebox_override("panel", sb)
+	coach_box.visible = false
+	frame.add_child(coach_box)
+	var line: HBoxContainer = row(coach_box, 12)
+	var words: VBoxContainer = VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	line.add_child(words)
+	coach_title = label(words, "", 17, GOLD)
+	coach_text = para(words, "", 15)
+	coach_button = role(button(line, Tutorial.word("next"), func() -> void: coach_next.emit(), false), "primary")
+	coach_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coach_off = role(button(line, Tutorial.word("skip"), func() -> void: coach_skipped.emit(), false), "ghost")
+	coach_off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## The tutorial's bar: title and text ("": it goes), the word on its button, and what the ring goes round.
+func coach(title: String, text: String, go: String, at: Control = null) -> void:
+	coach_ring.target = at
+	coach_ring.visible = title != ""
+	coach_box.visible = title != ""
+	if title == "" or (coach_title.text == title and coach_text.text == text and coach_button.text == go):
+		return
+	coach_title.text = title
+	coach_text.text = text
+	coach_button.text = go
+	coach_off.visible = go == Tutorial.word("next")
 
 
 func _build_dialog() -> void:
@@ -726,6 +821,8 @@ func bar(parent: Control, frac: float, w: float = 240.0, color: Color = GOLD) ->
 
 func flash(text: String) -> void:
 	flash_label.text = text
+	# Under the tutorial's bar while it is open: a message must not cover the instruction.
+	flash_at.offset_top = frame.position.y + coach_box.position.y + coach_box.size.y + 6.0 if coach_box.visible else FLASH_TOP
 	flash_box.visible = text != ""
 	_flash_t = FLASH_S
 
@@ -1185,7 +1282,8 @@ func help() -> void:
 		var a: Array = t
 		parts.append("%s  %s\n%s" % [a[0], a[2], a[3]])
 	open_dialog("SURVIVE %s · DEFEAT THE MASTER" % FightHud.clock_text(FightData.shared().stage_seconds()), "How to play",
-			"\n\n".join(parts), [["Close", null, "primary"]])
+			"\n\n".join(parts), [[Tutorial.word("replay"), func() -> void: main.tutor.start(), ""], ["Close", null, "primary"]] \
+			if main != null and main.tutor != null else [["Close", null, "primary"]])
 
 
 ## ranks.js at the lobby: the ranks and gifts the Renown earned that were paid when the save was read ("Rewards of
