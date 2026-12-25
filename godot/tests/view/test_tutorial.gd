@@ -65,6 +65,72 @@ func test_only_a_new_player_is_asked() -> void:
 	_done(m)
 
 
+func test_a_player_with_progress_elsewhere_is_not_asked() -> void:
+	var m: GameMain = _main()
+	if m.cloud == null:
+		m.cloud = CloudSync.new(m, CloudLink.new())
+	m.cloud.off = false
+	m.cloud.ready = true
+	m.cloud._first_session = false
+	ok(m.tutor.may_offer(), "signed out, nothing pending: asked")
+	m.cloud.syncing = true
+	ok(not m.tutor.may_offer(), "not while a save is on its way")
+	m.cloud.syncing = false
+	m.tutor.offer()
+	m.cloud.elsewhere = true
+	m.menu.open_dialog("Cloud", "Another question", "", [["Yes", Callable(), ""]])
+	m.tutor.hall_frame()
+	ok(m.menu.dialog_open(), "the cloud's own question stays open")
+	ok(not m.tutor.offering, "and the offer is over")
+	m.menu.close_dialog()
+	ok(not m.tutor.may_offer(), "progress in the cloud: not a new player")
+	_done(m)
+	m = _main()
+	m.store.status = "unreadable"
+	ok(not m.tutor.may_offer(), "a save that could not be read is not a new player")
+	_done(m)
+
+
+func test_a_locked_hero_is_not_played() -> void:
+	var m: GameMain = _main()
+	for i: int in range(1, 7):
+		if not m.menu.is_hero_open(i):
+			m.menu.select_hero(i)
+			break
+	ok(not m.menu.is_hero_open(m.menu.hero), "a locked hero is looked at")
+	_begin(m)
+	eq(m.fight.heroes[0].index, 0, "the first hero is played instead")
+	_done(m)
+
+
+func test_beginning_a_run_ends_the_tour() -> void:
+	var m: GameMain = _main(_after_run(0.0))
+	m.settings.set_tutorial("hall")
+	m.tutor.hall_frame()
+	m.tutor.tour = Tutorial.TOUR.find("go")
+	m.start_fight(0, 0, 0)
+	eq(m.settings.tutorial, "done", "the last step is done by beginning a run")
+	ok(not m.tutor.guided, "an ordinary run")
+	_done(m)
+
+
+func test_a_banished_card_leaves_a_wanted_one() -> void:
+	var m: GameMain = _main()
+	_begin(m)
+	var h: FightHero = m.fight.heroes[0]
+	for n: int in 20:
+		h.hand = h.armory.choices(m.fight.rng, 3)
+		var a: Dictionary = TutorialPlan.advise(h.armory, h.hand)
+		if a.is_empty():
+			break
+		h.banishes = 1
+		var at: int = a["i"]
+		m.fight.banish_card(0, at)
+		var wants: bool = not TutorialPlan.wants(h.armory).is_empty()
+		ok(not wants or not TutorialPlan.advise(h.armory, h.hand).is_empty(), "banish %d leaves advice" % n)
+	_done(m)
+
+
 func test_the_words_are_all_there() -> void:
 	for id: String in Tutorial.BASICS:
 		ok(Tutorial.word("steps", id, "title") != "" and Tutorial.word("steps", id, "text") != "", "step " + id)

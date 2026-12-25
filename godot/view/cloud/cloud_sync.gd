@@ -59,6 +59,8 @@ var number: float = -1.0
 ## The cloud save's revision this tab follows; -1 while sync is off (cloud.js revision null).
 var revision: float = -1.0
 var syncing: bool = false
+## The cloud or the old site answered with a save that holds progress (or one that cannot be read): this player is not new.
+var elsewhere: bool = false
 var dirty: bool = false
 var message: String = ""
 var cloud_only: bool = false
@@ -96,7 +98,7 @@ func start() -> void:
 func settled() -> bool:
 	if off:
 		return true
-	return ready and not _first_session and not welcome_pending and not welcome_open and pending.is_empty() \
+	return ready and not syncing and not _first_session and not welcome_pending and not welcome_open and pending.is_empty() \
 			and _read.is_empty() and (session == "" or number >= 0.0)
 
 
@@ -382,12 +384,15 @@ func _read_done() -> void:
 	var res: SaveImport.Checked = r.checked
 	var ctx: Dictionary = {"session": session, "revision": r.revision, "res": res, "version": r.version, "text": r.text, "legacy": rd["legacy"]}
 	if res != null and not res.ok:
+		elsewhere = true
 		_status(res.err)
 		if compare:
 			_ask_unreadable(ctx)
 		_refresh()
 		return
 	var has_cloud: bool = res != null
+	if rd["legacy"] != null or (has_cloud and not SaveImport.is_empty(res.account)):
+		elsewhere = true
 	var has_local: bool = not SaveImport.is_empty(main.account)
 	var held: bool = _held()
 	var legacy: Variant = rd["legacy"]

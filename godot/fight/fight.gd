@@ -545,6 +545,8 @@ func banish_card(hero_i: int, i: int) -> bool:
 		if not held.has(str(c["kind"]) + str(c["id"])):
 			h.hand.insert(i, c)
 			break
+	if h.armory.guided:
+		TutorialPlan.seat(h.armory, h.hand)
 	return true
 
 

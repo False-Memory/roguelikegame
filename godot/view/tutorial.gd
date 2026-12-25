@@ -40,6 +40,9 @@ var _last: Vector2 = Vector2.INF
 var _lessons: Array[Dictionary] = []
 var _told: Dictionary = {}
 var _first_hand: bool = true
+## The goal's words and what they were made from (they change with a pick, a banish or the master, not every frame).
+var _goal: PackedStringArray = PackedStringArray()
+var _goal_of: Array = []
 ## The tour's step as it began: the chart's points, what is worn and the slots' levels, to see the step done.
 var _was: Array = []
 
@@ -74,7 +77,8 @@ func _said(a: String, b: String) -> String:
 # ---------------------------------------------------------------- starting and stopping
 
 ## Whether a player should be asked now: at the open lobby with nothing else up, on an account that never played, once.
-## A cloud account that is still being read is waited for: it may hold progress.
+## A cloud account that is still being read is waited for: it may hold progress. A player whose save could not be read,
+## or who has progress in the cloud or on the old site, is not new.
 func may_offer() -> bool:
 	return mode == Mode.OFF and _new_player() and not offered and main.state == GameMain.State.MENU \
 			and not main.dev_locked and not main.warming() and not main.menu.dialog_open()
@@ -82,7 +86,8 @@ func may_offer() -> bool:
 
 func _new_player() -> bool:
 	return main.store != null and main.settings != null and main.settings.tutorial == "" \
-			and SaveImport.is_empty(main.account) and (main.cloud == null or main.cloud.settled())
+			and main.store.held == "" and main.store.status != "unreadable" and SaveImport.is_empty(main.account) \
+			and (main.cloud == null or (main.cloud.settled() and not main.cloud.elsewhere))
 
 
 func offer() -> void:
@@ -92,14 +97,14 @@ func offer() -> void:
 			[[word("offer", "play"), start, "primary"], [word("offer", "skip"), skip, ""]])
 
 
-## The guided run on stage 1 with the hero chosen in the Courtyard.
+## The guided run on stage 1 with the hero chosen in the Courtyard, or the first hero while that one is locked.
 func start() -> void:
 	offering = false
 	mode = Mode.RUN
 	basic = 0
 	_first_hand = true
 	_told = {}
-	main.start_fight(main.menu.hero, 0, 0)
+	main.start_fight(main.menu.hero if main.menu.is_hero_open(main.menu.hero) else 0, 0, 0)
 
 
 ## No more of it, now or later (How to play still offers it).
@@ -130,10 +135,16 @@ func run_began(f: Fight, from: int) -> void:
 	guided = mode == Mode.RUN and f.stage_index == 0 and from < 0
 	if mode == Mode.RUN and not guided:
 		mode = Mode.OFF
+	if mode == Mode.HALL and TOUR[tour] == "go":
+		# The tour's last step is to begin a run.
+		mode = Mode.OFF
+		tour = 0
+		_keep("done")
 	_basic_t = 0.0
 	_walked = 0.0
 	_last = Vector2.INF
 	_lessons.clear()
+	_goal_of = []
 	if guided:
 		f.heroes[0].armory.guided = true
 		_coach(f)
@@ -230,8 +241,12 @@ func _coach(f: Fight) -> void:
 	elif basic < BASICS.size():
 		main.hud.coach(word("steps", BASICS[basic], "title"), _said("steps", BASICS[basic]))
 	else:
-		var g: PackedStringArray = goal(f)
-		main.hud.coach(g[0], g[1])
+		var a: Armory = f.heroes[0].armory
+		var of: Array = [f.master != null, a.weapons.hash(), a.passives.hash(), a.awake.size(), a.fused.size(), a.banned.size()]
+		if of != _goal_of:
+			_goal_of = of
+			_goal = goal(f)
+		main.hud.coach(_goal[0], _goal[1])
 
 
 ## What the player is working toward: [title, text].
@@ -302,9 +317,9 @@ func picked() -> void:
 ## A frame at the lobby: the question for a new player, then the tour.
 func hall_frame() -> void:
 	if offering and (not main.menu.dialog_open() or not _new_player()):
-		# Closed with Escape, or a cloud save came while it was up.
+		# Closed with Escape, or a cloud save came while it was up (its own question may already stand in the offer's place).
 		offering = false
-		if main.menu.dialog_open():
+		if main.menu.dialog_open() and main.menu.dialog_title.text == word("offer", "title"):
 			offered = false
 			main.menu.close_dialog()
 	if main.is_inside_tree() and may_offer():
