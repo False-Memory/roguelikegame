@@ -34,6 +34,9 @@ var no_wards: bool = false
 ## (the owner, 22 December 2026). Off (the default and every JavaScript comparison): exactly as before.
 var wide: bool = false
 var _wide_list: Array[Dictionary] = []
+## The tutorial's run: a hand that holds no art the plan wants has its last card changed for one (TutorialPlan.seat).
+## Off everywhere else; it draws nothing from the fight's stream.
+var guided: bool = false
 ## {type, id, ...}: seen, awaken, union, union_ready, heal (amount), ward_clamp, boon (id)
 var events: Array[Dictionary] = []
 
@@ -216,6 +219,8 @@ func choices(rng: RngStream, n: int = 3) -> Array[Dictionary]:
 	while out.size() < n and b < data.boons.size():
 		out.append({"id": str(data.boons[b]["id"]), "kind": "boon", "level": 0})
 		b += 1
+	if guided:
+		TutorialPlan.seat(self, out)
 	return out
 
 

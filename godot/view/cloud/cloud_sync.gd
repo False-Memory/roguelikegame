@@ -50,6 +50,8 @@ var tab: WebStorage
 ## Sign-in is configured here (/api/config named a key).
 var on: bool = false
 var ready: bool = false
+## There is no sign-in here, or it could not be loaded: play is local.
+var off: bool = false
 ## The signed-in session's id ("" when signed out).
 var session: String = ""
 ## The player's number from the server (-1 until read).
@@ -57,6 +59,8 @@ var number: float = -1.0
 ## The cloud save's revision this tab follows; -1 while sync is off (cloud.js revision null).
 var revision: float = -1.0
 var syncing: bool = false
+## The cloud or the old site answered with a save that holds progress (or one that cannot be read): this player is not new.
+var elsewhere: bool = false
 var dirty: bool = false
 var message: String = ""
 var cloud_only: bool = false
@@ -89,6 +93,15 @@ func start() -> void:
 	link.start()
 
 
+## Whether this browser's progress is known: nothing of the cloud's is still being read or waits to be asked about.
+## (Before sign-in is up it is not known either; when sign-in is not configured or failed, only the browser counts.)
+func settled() -> bool:
+	if off:
+		return true
+	return ready and not syncing and not _first_session and not welcome_pending and not welcome_open and pending.is_empty() \
+			and _read.is_empty() and (session == "" or number >= 0.0)
+
+
 # ---------------------------------------------------------------- events
 
 ## Once a frame: the page's events, then a question waiting for the lobby.
@@ -111,7 +124,10 @@ func _event(e: Dictionary) -> void:
 		"config":
 			on = true
 			legacy_on = AccountNum.truthy(e.get("legacy", null))
+		"off":
+			off = true
 		"fail":
+			off = true
 			_status(MSG_UNAVAILABLE)
 		"ready":
 			ready = true
@@ -368,12 +384,15 @@ func _read_done() -> void:
 	var res: SaveImport.Checked = r.checked
 	var ctx: Dictionary = {"session": session, "revision": r.revision, "res": res, "version": r.version, "text": r.text, "legacy": rd["legacy"]}
 	if res != null and not res.ok:
+		elsewhere = true
 		_status(res.err)
 		if compare:
 			_ask_unreadable(ctx)
 		_refresh()
 		return
 	var has_cloud: bool = res != null
+	if rd["legacy"] != null or (has_cloud and not SaveImport.is_empty(res.account)):
+		elsewhere = true
 	var has_local: bool = not SaveImport.is_empty(main.account)
 	var held: bool = _held()
 	var legacy: Variant = rd["legacy"]

@@ -725,16 +725,16 @@ const PORT_OLD_BONUS = {
 const LEGACY_KEYS = ['ascent', 'vows', 'vowSets', 'vowCap']
 // The chart's stats that do what the ranks did (account.json "ranks" "chart"): the rank perks a chart stat adds to
 // (a number: default + stat / 100; true or false: default or stat > 0), the run tunes a chart stat raises
-// (tune *= 1 + stat / 100), the stat that starts a run under a ward, and the two the built hero reads.
+// (tune *= 1 + stat / 100), the stat that starts a run under a ward, and the one the built hero reads.
 const PORT_CHART = { perks: ['restHeal', 'fallKeep', 'ascLife'],
   tunes: { runJade: 'jade', runFame: 'fame', runHeroXp: 'heroXp', runLoot: 'loot' }, ward: 'wardStart',
-  sig: 'sigStart', bell: 'bell' }
+  sig: 'sigStart' }
 // The words for those stats (added to STATS, after every stat a gear roll can have, so no roll of the other slots
 // changes). armorPen (armor penetration, the owner, 21 December 2026) is a gear roll itself, but only on the slots it
 // lists (the charm, the one attack-stat slot) and at most cap percent an item (__portGear below).
 const PORT_STATS = {
   sigStart: { name: 'Starting weapon rank', plural: 'Starting weapon ranks' },
-  bell: { name: 'Jade Bell at the start' }, wardStart: { name: 'Qi ward at the start' },
+  wardStart: { name: 'Qi ward at the start' },
   runJade: { name: 'Jade from every run', pct: true }, runFame: { name: 'Renown from every run', pct: true },
   runHeroXp: { name: 'Bone-Tempering Pills from every run', pct: true }, runLoot: { name: 'Loot chance', pct: true },
   restHeal: { name: 'Ascent rest healing', pct: true }, fallKeep: { name: 'Purse kept after an Ascent fall', pct: true },
@@ -802,7 +802,6 @@ function portRanks(ctx, run) {
      p.sigStart=Math.min(__start.rank_cap,1+__start.rank_at.filter(s=>account.heroes[i].stars>=s).length)
      const dr=__portWhole(__portChart.sig)
      if(dr>0){p.sigDmg=__start.sig_dmg*dr;p.sigHaste=__start.sig_haste*dr}
-     if(__portWhole(__portChart.bell)>0)p.startWith=['bell']
      // Armor (the chart's prestige layers), last and only when there is some (HeroBuild.build).
      const af=(gearTotals().t.armorFlat||0)+(treeTotals().armorFlat||0)
      if(af>0)p.armorFlat=af

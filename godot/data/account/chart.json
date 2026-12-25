@@ -580,12 +580,13 @@
    "id": "rank_bell",
    "branch": 0,
    "kind": "major",
-   "name": "Bell of the Monastery",
-   "desc": "+1 weapon slot and every run begins with the Jade Bell.",
+   "name": "Fourth Scabbard",
+   "desc": "+1 weapon slot, +2% crit chance and +5% armor penetration.",
    "cost": 3400,
    "stats": {
     "weaponSlots": 1,
-    "bell": 1
+    "crit": 2,
+    "armorPen": 5
    },
    "x": 687,
    "y": 300,

@@ -33,7 +33,7 @@ const OUT = path.join(ROOT, 'godot', 'data', 'account', 'chart.json')
 const check = process.argv.includes('--check')
 
 const WHOLE = new Set(['count', 'pierce', 'weaponSlots', 'dashCharges', 'lives', 'passiveSlots', 'inscriptionSlots',
-  'startLevel', 'rerolls', 'banishes', 'ward', 'atk', 'enemyHp', 'sigStart', 'bell', 'wardStart', 'ascLife'])
+  'startLevel', 'rerolls', 'banishes', 'ward', 'atk', 'enemyHp', 'sigStart', 'wardStart', 'ascLife'])
 // Split into whole numbers; every other splittable stat is split into tenths.
 const INTEGER = new Set(['hp', 'speed', 'pickup'])
 // The names of the rare points split off from a point that also gave splittable stats.
@@ -46,7 +46,9 @@ const ROMAN = ['I', 'II', 'III', 'IV']
 // 3 Sect, 4 Body, 5 Spirit. at: the old price whose depth the point takes. The stats the chart did not have are read
 // by the account code (account.json "ranks" "chart", tests/godot/ref/account_ref.cjs PORT_CHART).
 const RANK_POINTS = [
-  { rank: 6, branch: 0, at: 1500, id: 'rank_bell', name: 'Bell of the Monastery', stats: { weaponSlots: 1, bell: 1 } },
+  // The slot, and stats in place of the Jade Bell it held from the start: no run begins with a second weapon (the
+  // owner, 24 December 2026).
+  { rank: 6, branch: 0, at: 1500, id: 'rank_bell', name: 'Fourth Scabbard', stats: { weaponSlots: 1, crit: 2, armorPen: 5 } },
   { rank: 27, branch: 1, at: 2500, id: 'rank_dash', name: 'Unhurried Step', stats: { dash: 8 } },
   { rank: 10, branch: 2, at: 600, id: 'rank_reroll', name: 'Third Glance', stats: { rerolls: 1 } },
   { rank: 13, branch: 2, at: 1500, id: 'rank_jade', name: 'Jade Tribute', stats: { runJade: 5 } },
@@ -97,7 +99,7 @@ const PHRASE = {
   rerolls: () => '+1 reroll of your art choices each run',
   banishes: () => '+1 banish each run: strike an art from your choices for good',
   startLevel: () => 'Begin every run with 1 more free level-up',
-  weaponSlots: () => '+1 weapon slot', bell: () => 'every run begins with the Jade Bell',
+  weaponSlots: () => '+1 weapon slot',
   sigStart: () => 'your starting weapon deals 8% more damage and attacks 5% faster',
   wardStart: () => 'every run starts under a qi ward, even without a ward of your own',
   runJade: v => `+${v}% Jade from every run`, runFame: v => `+${v}% Renown from every run`,

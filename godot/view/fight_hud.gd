@@ -19,6 +19,8 @@ signal auto_clicked
 signal auto_off_clicked
 ## A settings row of the pause changed (SettingsRows: auto, mute, master, music, effects).
 signal setting_changed(which: String)
+## "Skip tutorial" in the coach's panel or under the cards.
+signal coach_skipped
 
 const NOTE_SECS: float = 3.5
 ## A level-up card: its width, its least and most height, the space inside its border (left+right, top+bottom),
@@ -33,6 +35,10 @@ const CARD_PAD_Y: float = 34.0
 const CARD_SEP: int = 10
 const CARD_DESC: int = 15
 const CARD_DESC_SMALL: int = 13
+## The tutorial's panel: its width and its top, under the health, lives and ward.
+const COACH_W: float = 330.0
+const ADVICE_GAP: int = 8
+const COACH_Y: float = 122.0
 
 var root: Control
 var hp_fill: Control
@@ -61,6 +67,15 @@ var banner_fill: ColorRect
 var notes_box: VBoxContainer
 var hurt_flash: ColorRect
 var moon_tint: ColorRect
+## The tutorial's panel under the health bar (coach): what to do now, and its Skip button.
+var coach_box: PanelContainer
+var coach_title: Label
+var coach_text: Label
+var coach_skip: Button
+## The tutorial's words over the cards (advise), the card it points at (-1: none), and its Skip button there.
+var advice_label: Label
+var advice_skip: Button
+var _advised: int = -1
 var cards_panel: Control
 var cards_title: Label
 var cards_kicker: Label
@@ -267,6 +282,7 @@ func _init() -> void:
 	notes_box.offset_bottom = -106.0
 	notes_box.alignment = BoxContainer.ALIGNMENT_END
 	root.add_child(notes_box)
+	_build_coach()
 	pad = TouchPad.new()
 	pad.hud = self
 	root.add_child(pad)
@@ -391,6 +407,61 @@ func _overlay(dim: float, boxed: bool = true) -> Array:
 	return [back, col]
 
 
+## The tutorial's panel: left, under the health bar and over the announcements.
+func _build_coach() -> void:
+	coach_box = PanelContainer.new()
+	coach_box.theme_type_variation = "PillPanel"
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(GameTheme.color("ink"), 0.9)
+	sb.border_color = GameTheme.color("gold2")
+	sb.set_border_width_all(1)
+	sb.border_width_left = 3
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
+	coach_box.add_theme_stylebox_override("panel", sb)
+	coach_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach_box.position = Vector2(16.0, COACH_Y)
+	coach_box.custom_minimum_size.x = COACH_W
+	coach_box.visible = false
+	root.add_child(coach_box)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 4)
+	coach_box.add_child(col)
+	coach_title = _label(col, "", 18)
+	coach_title.theme_type_variation = "HeadingLabel"
+	coach_title.add_theme_color_override("font_color", GameTheme.color("gold2"))
+	coach_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coach_text = _label(col, "", 15)
+	coach_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coach_text.custom_minimum_size.x = COACH_W - 26.0
+	coach_skip = _button(col, Tutorial.word("skip"), "ChipButton")
+	coach_skip.add_theme_font_size_override("font_size", 13)
+	coach_skip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	coach_skip.pressed.connect(func() -> void: coach_skipped.emit())
+
+
+## The tutorial's words during the run ("": the panel goes).
+func coach(title: String, text: String) -> void:
+	if coach_title.text == title and coach_text.text == text and coach_box.visible == (title != ""):
+		return
+	coach_title.text = title
+	coach_text.text = text
+	coach_box.visible = title != ""
+	coach_box.reset_size()
+
+
+## The tutorial's words over the next hand shown and the card it points at (-1: none; "": no words).
+func advise(i: int, text: String) -> void:
+	_advised = i
+	advice_label.text = text
+	(advice_label.get_parent() as Control).visible = text != ""
+	advice_skip.visible = text != ""
+
+
 ## Vector counterpart of hud.css .choice. The frame is a child of the native
 ## button, so its shadow, activation, hover and touch hit area stay native.
 class ChoiceFrame extends Control:
@@ -398,6 +469,12 @@ class ChoiceFrame extends Control:
 	var gilded: bool
 	var keycap: String
 	var wash: GradientTexture2D
+	## The tutorial's pick: a pulsing gold ring and this word on the card's top edge ("" for the others).
+	var advice: String = ""
+
+	func _process(_delta: float) -> void:
+		if advice != "" and is_visible_in_tree():
+			queue_redraw()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -429,6 +506,16 @@ class ChoiceFrame extends Control:
 			draw_rect(r, GameTheme.color("line"), false, 1.0)
 			draw_string(get_theme_default_font(), Vector2(12, 28), keycap, HORIZONTAL_ALIGNMENT_CENTER,
 					22.0, 12, GameTheme.color("mute"))
+		if advice != "":
+			var gold: Color = GameTheme.color("gold2")
+			var beat: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.005)
+			draw_rect(box.grow(4.0 + 3.0 * beat), Color(gold, 0.95 - 0.45 * beat), false, 3.0)
+			var font: Font = get_theme_default_font()
+			var w: float = font.get_string_size(advice, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14).x + 24.0
+			var tab: Rect2 = Rect2((size.x - w) * 0.5, -8.0, w, 24.0)
+			draw_rect(tab, gold)
+			draw_string(font, Vector2(tab.position.x, tab.position.y + 17.0), advice, HORIZONTAL_ALIGNMENT_CENTER, w, 14,
+					GameTheme.color("ink"))
 
 
 ## hudCardLevel. Mark the level this pick grants, including the last pip.
@@ -470,6 +557,16 @@ func _build_cards() -> void:
 	cards_title.theme_type_variation = "TitleLabel"
 	cards_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rule(col, 240.0)
+	# Room under the words for the Recommended tab on the card's top edge.
+	var said: MarginContainer = MarginContainer.new()
+	said.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	said.add_theme_constant_override("margin_bottom", ADVICE_GAP)
+	col.add_child(said)
+	advice_label = _label(said, "", 18)
+	advice_label.theme_type_variation = "HeadingLabel"
+	advice_label.add_theme_color_override("font_color", GameTheme.color("gold2"))
+	advice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	said.visible = false
 	cards_row = HBoxContainer.new()
 	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards_row.add_theme_constant_override("separation", 18)
@@ -545,6 +642,9 @@ func _build_cards() -> void:
 	descend_button.pressed.connect(func() -> void: descend_clicked.emit())
 	auto_button = _button(row, "Auto-select on level-up (A)", "GhostButton")
 	auto_button.pressed.connect(func() -> void: auto_clicked.emit())
+	advice_skip = _button(row, Tutorial.word("skip"), "GhostButton")
+	advice_skip.pressed.connect(func() -> void: coach_skipped.emit())
+	advice_skip.visible = false
 	cards_hint = _label(col, "", 14)
 	cards_hint.add_theme_color_override("font_color", GameTheme.color("mute"))
 	cards_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -710,6 +810,8 @@ func reset() -> void:
 	pause_panel.visible = false
 	readout.hide()
 	result_panel.visible = false
+	coach("", "")
+	advise(-1, "")
 	banner.visible = false
 	master_box.visible = false
 
@@ -952,6 +1054,7 @@ func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void
 		frame.gilded = str(t["look"]) == "fused"
 		frame.tint = col
 		frame.keycap = "" if touch_on else str(i + 1)
+		frame.advice = Tutorial.word("recommended") if i == _advised else ""
 		frame.queue_redraw()
 		card_names[i].add_theme_color_override("font_color", GameTheme.color("gold2" if frame.gilded else "text"))
 		card_hints[i].text = str(t.get("hint", ""))
@@ -1007,7 +1110,11 @@ func fit_cards() -> void:
 	var compact: bool = pad_size().y < 680.0
 	_cards_column.add_theme_constant_override("separation", 6 if compact else 12)
 	cards_title.add_theme_font_size_override("font_size", 30 if compact else 38)
-	var limit: float = minf(CARD_MAX_H, pad_size().y - (206.0 if compact else 260.0))
+	# The tutorial's words take their lines and a gap from the cards.
+	var said: float = 0.0
+	if (advice_label.get_parent() as Control).visible:
+		said = advice_label.get_combined_minimum_size().y + float(ADVICE_GAP) + float(_cards_column.get_theme_constant("separation"))
+	var limit: float = minf(CARD_MAX_H, pad_size().y - (206.0 if compact else 260.0) - said)
 	var tallest: float = CARD_H
 	for i: int in card_buttons.size():
 		if not card_buttons[i].visible:
@@ -1189,7 +1296,7 @@ func hide_pause() -> void:
 
 ## The run's end (hud.js hudResultParts). banked: what the run brought the account (RunBank.bank's value); without it
 ## (a fight with no account) only the fight's own numbers show. acc: the account after the bank.
-func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}) -> void:
+func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}, guided: bool = false) -> void:
 	result_panel.visible = true
 	var won: bool = f.result == "won"
 	result_title.text = "Victory" if won else "The journey ends"
@@ -1200,6 +1307,8 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}) -> voi
 		r = {"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run)}
 	result_info.text = FightText.tally(r)
 	var gains: Array = [["Banked", "Nothing banked (no account)"]] if banked.is_empty() else FightText.result_gains(banked, acc)
+	if guided:
+		gains = [[Tutorial.word("result", "title"), Tutorial.word("result", "text")]] + gains
 	_fill(result_cols[0], gains)
 	_fill(result_cols[1], [["Damage dealt", FightText.damage(f)], ["Final build", FightText.final_build(f)]])
 
@@ -1360,6 +1469,8 @@ func touch_hit(p: Vector2) -> String:
 		return "dash"
 	if TouchPad.pause_rect(w).grow(8.0).has_point(p):
 		return "pause"
+	if coach_skip.is_visible_in_tree() and coach_skip.get_global_rect().grow(6.0).has_point(p):
+		return "button"
 	if auto_chip.is_visible_in_tree() and auto_chip.get_global_rect().has_point(p):
 		return "button"
 	return ""

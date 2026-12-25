@@ -129,7 +129,7 @@ static func _worn(l: Lobby, col: VBoxContainer) -> void:
 			t[k] = all[k]
 	var lines: PackedStringArray = LobbyText.stat_lines(t)
 	if lines.is_empty():
-		l.para(col, "Nothing equipped yet. Gear drops from elites, events, masters and, rarely, from any foe.", 14, Lobby.DIM)
+		l.para(col, "Nothing equipped yet. Gear comes at the end of a run, by the merit you earned.", 14, Lobby.DIM)
 	else:
 		for entry: String in lines:
 			_stat_row(l, col, entry, Lobby.GOOD)
@@ -218,7 +218,7 @@ static func _bag(l: Lobby, col: VBoxContainer) -> void:
 	var items: Array[Dictionary] = bag_items(l)
 	if items.is_empty():
 		l.para(list, "No unequipped items here." if not (acc.get("bag", []) as Array).is_empty()
-				else "Your bag is empty. Defeat elites and complete events to find gear.", 14, Lobby.DIM)
+				else "Your bag is empty. A run with enough merit brings gear when it ends.", 14, Lobby.DIM)
 		return
 	# As in the original bag, the grid gains columns as room becomes available.
 	var grid: HFlowContainer = l.flow(list, 8)

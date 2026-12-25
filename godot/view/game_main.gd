@@ -73,6 +73,8 @@ var settings: GameSettings = null
 var sound: SoundMixer = null
 var music: MusicPlayer = null
 var cues: SoundCues = null
+## The new player's tutorial (setup makes it).
+var tutor: Tutorial = null
 ## Whether the shown hand is choosing the boon auto-select takes (hud.js s.autoing).
 var autoing: bool = false
 var _rank_before: int = -1
@@ -200,6 +202,10 @@ func setup() -> void:
 	# The masters' models and the rivals' hero models are read while a fight runs (the lobby's loader is paused).
 	world.masters.lobby = menu.models
 	world.masters.make_loaders()
+	tutor = Tutorial.new(self)
+	hud.coach_skipped.connect(func() -> void: tutor.skip())
+	menu.coach_skipped.connect(func() -> void: tutor.skip())
+	menu.coach_next.connect(func() -> void: tutor.tour_pressed())
 	menu.start_pressed.connect(func() -> void: start_fight(menu.hero, menu.stage, menu.peril))
 	menu.ascent_pressed.connect(func() -> void: start_fight(menu.hero, menu.asc_look, 0, -1, menu.asc_from))
 	hud.card_clicked.connect(choose)
@@ -506,6 +512,7 @@ func show_menu() -> void:
 		cues.lobby()
 		music.lobby()
 	state = State.MENU
+	tutor.at_menu(fight != null)
 	fight = null
 	driver = null
 	menu.set_account(account)
@@ -715,6 +722,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 		cues.run_start(fight.look)
 		music.run_start()
 	# game.js runStart's announcement, for touch or for keys.
+	tutor.run_began(fight, from)
 	hud.note("Drag anywhere to move  ·  tap 风 to dash" if touch.used else "Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
 	if driver.waiting():
 		_open_choice()
@@ -723,6 +731,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 
 
 func restart() -> void:
+	tutor.again()
 	start_fight(hero_i, stage_i, peril_n, -1, ascent_from)
 
 
@@ -760,6 +769,8 @@ func frame(usec: int) -> void:
 			fight_us = 0
 	if fight != null:
 		_frame_fight(fight_us)
+	elif state == State.MENU:
+		tutor.hall_frame()
 	audio_frame(usec / 1000000.0)
 
 
@@ -773,6 +784,8 @@ func _frame_fight(usec: int) -> void:
 		driver.advance(usec, mv.x, mv.y, world.masters.stream_encounters)
 		world.note_events(fight, driver.frame_events)
 		hud.take_events(fight, driver.frame_events)
+		tutor.hear(fight, driver.frame_events)
+		tutor.run_frame(fight, dt)
 		if cues != null:
 			cues.hear(fight, driver.frame_events)
 			music.hear(driver.frame_events)
@@ -1165,6 +1178,12 @@ func _open_choice() -> void:
 ## second tap on Reroll does not spend a second reroll and a tap in banish mode cannot take the card just dealt.
 func _show_cards() -> void:
 	opened_ms = Time.get_ticks_msec()
+	redraw_cards()
+
+
+## The hand as it stands, with the tutorial's advice, without the tap grace starting again.
+func redraw_cards() -> void:
+	tutor.hand(fight, choice, banishing)
 	hud.show_cards(fight, choice, banishing, (2 if autoing else 1) if all_boons() else 0)
 
 
@@ -1262,6 +1281,7 @@ func choose(i: int) -> void:
 		settings.set_auto_boon(str(card.get("id", "")))
 		hud.note("Auto-select on · %s · Esc to change" % m[1], Color.html(str(m[3])))
 	fight.pick(0, i)
+	tutor.picked()
 	_take_loose_events(before)
 	if fight.result != "":
 		_show_result()
@@ -1302,6 +1322,7 @@ func _take_loose_events(before: int) -> void:
 	if fight.events.size() > before:
 		world.note_events(fight, fight.events.slice(before))
 		hud.take_events(fight, fight.events.slice(before))
+		tutor.hear(fight, fight.events.slice(before))
 		if cues != null:
 			cues.hear(fight, fight.events.slice(before))
 			music.hear(fight.events.slice(before))
@@ -1313,7 +1334,8 @@ func _show_result() -> void:
 	hud.hide_cards()
 	_bank()
 	_sound_end()
-	hud.show_result(fight, banked, account)
+	tutor.run_ended()
+	hud.show_result(fight, banked, account, tutor.guided)
 
 
 ## The run into the account (RunBank.bank), then the save written when there is a store.

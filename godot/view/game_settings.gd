@@ -3,7 +3,8 @@ extends RefCounted
 ## The player's settings that are not progress: the sound (sound.js) and the gameplay preferences (hud.js), in the
 ## browser game's layouts, under this build's keys (the game's name, not mistbound: the owner, 22 December 2026):
 ##   sworntotheend.audio.v1  {"master":0.7,"music":0.55,"effects":0.7,"mute":false}   (sndSet, written whole)
-##   sworntotheend.prefs.v1  {"autoBoon":"ginseng"|"pouch"|"stone"|""}  merged into what is there (hudPrefSave)
+##   sworntotheend.prefs.v1  {"autoBoon":"ginseng"|"pouch"|"stone"|"", "tutorial":"hall"|"done"}  merged into what
+##                           is there (hudPrefSave); tutorial (this build only) is absent until the player was asked
 ## On a start where this build has none of them yet, the browser game's (mistbound.audio.v1, mistbound.prefs.v1) are
 ## copied over once; the browser game's keys are only read, never written.
 ## Kept the way the port keeps the account: on the desktop a file per key in the user folder (<key>.json), in a web
@@ -41,6 +42,8 @@ var effects: float = 0.7
 var mute: bool = false
 ## hud.js hudAutoBoon: "" (ask) or a boon id.
 var auto_boon: String = ""
+## How far the tutorial is: "" (not asked), "hall" or "done" (set_tutorial).
+var tutorial: String = ""
 ## r3Gfx.cine: the camera's moments (here the punch on big hits); off only when stored as false.
 var cine: bool = true
 ## What the last write said ("" when it went through).
@@ -183,9 +186,13 @@ func set_mute(m: bool) -> void:
 ## hud.js hudPrefLoad: autoBoon only when it names a boon.
 func read_prefs(text: String) -> void:
 	auto_boon = ""
+	tutorial = ""
 	var p: JsJson.Parsed = JsJson.parse(text) if text != "" else null
 	if p == null or not p.ok or not (p.value is Dictionary):
 		return
+	var t: Variant = (p.value as Dictionary).get("tutorial", null)
+	if t is String and (t as String) in ["hall", "done"]:
+		tutorial = t
 	var v: Variant = (p.value as Dictionary).get("autoBoon", null)
 	if v is String:
 		var id: String = v
@@ -196,12 +203,25 @@ func read_prefs(text: String) -> void:
 ## hud.js hudPrefSave: autoBoon merged into the stored object (a stored value that is not an object is replaced).
 func set_auto_boon(id: String) -> void:
 	auto_boon = id if AUTO_BOONS.has(id) else ""
+	_set_pref("autoBoon", auto_boon)
+
+
+## How far the tutorial is (Tutorial): "hall" when its run is done and the Sect Hall's part waits, "done" when it was
+## finished or skipped. Written only when it changes.
+func set_tutorial(v: String) -> void:
+	if v == tutorial:
+		return
+	tutorial = v
+	_set_pref("tutorial", v)
+
+
+func _set_pref(key: String, v: String) -> void:
 	var o: Dictionary = {}
 	var text: String = read(PREFS_KEY)
 	var p: JsJson.Parsed = JsJson.parse(text) if text != "" else null
 	if p != null and p.ok and p.value is Dictionary:
 		o = p.value
-	o["autoBoon"] = auto_boon
+	o[key] = v
 	last_error = write(PREFS_KEY, JsJson.write(o))
 
 

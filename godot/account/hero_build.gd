@@ -4,8 +4,9 @@ extends RefCounted
 ## Meridian Chart, the hero's base and talents), with the JavaScript game's field names and the same
 ## numbers to the last bit; power(p), the rating the menus show; and fight_mods(p), the same hero as the stat
 ## changes the fight's start takes (Fight.new hero_mods, the fight's own stat names).
-## The port's ranks give no stats (tests/godot/ref/account_ref.cjs): the signature art's head start and the Jade Bell
-## that buildHero gave from ranks 5 and 6 come from the chart's points (account.json "ranks" "chart" "sig", "bell").
+## The port's ranks give no stats (tests/godot/ref/account_ref.cjs): the signature art's head start
+## that buildHero gave from rank 5 comes from the chart's point (account.json "ranks" "chart" "sig"); rank 6's Jade
+## Bell is gone, so startWith is always empty (a run begins with one weapon: the owner, 24 December 2026).
 ## Not here: the run perks (Ranks.apply_run_perks) and the vows, applied after this, as 'prestart' applies them.
 
 ## Fields of a built hero the fight's stat sheet holds, in the fight's names (data/fight/rules.json "hero", plus
@@ -153,11 +154,6 @@ static func build(acc: Dictionary, i: int, off: PackedStringArray = PackedString
 	if drills > 0.0:
 		p["sigDmg"] = AccountContent.num(st, "sig_dmg") * drills
 		p["sigHaste"] = AccountContent.num(st, "sig_haste") * drills
-	if chart_whole(tree, str(chart["bell"])) > 0.0:
-		var sw: Array = c.build["start_with"]
-		for id: Variant in sw:
-			start_with.append(str(id))
-		p["startWith"] = start_with
 	# Armor (the chart's prestige layers): only on a hero who has some, last, so every other hero is built as before.
 	var flat: float = _bonus(gear, tree, "armorFlat")
 	if flat > 0.0:

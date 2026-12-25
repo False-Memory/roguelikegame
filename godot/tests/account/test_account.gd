@@ -230,17 +230,24 @@ func test_g_fight_takes_enemy_hp_and_start_with() -> void:
 	eq(mb.hp, ma.hp * 1.25, "the master's health times enemyHp")
 	eq(wager.heroes[0].armory.weapons.get("bell", 0), 1, "the Jade Bell held from the start")
 	eq(plain.heroes[0].armory.weapons.has("bell"), false, "no bell without startWith")
-	# The ranks give no stats now: the Jade Bell, its slot and the signature art's head start are chart points.
+	# The ranks give no stats now: the fourth weapon slot and the signature art's head start are chart points.
 	var high: Dictionary = SaveClean.new().fresh()
 	high["fame"] = 2000000
+	# Nothing an account can have gives a second weapon at the start (the owner, 24 December 2026).
+	high["tree"] = AccountContent.shared().chart_nodes.keys()
+	for i: int in AccountContent.shared().heroes.size():
+		var all: PackedStringArray = HeroBuild.build(high, i)["startWith"]
+		eq(all.size(), 0, "the whole chart gives hero %d no extra weapon" % i)
+	high["tree"] = []
 	var built: Dictionary = HeroBuild.build(high, 0)
 	eq((built["startWith"] as PackedStringArray).size(), 0, "the highest rank alone gives no bell")
 	eq(built["weaponSlots"], 3.0, "nor a weapon slot")
 	eq(built["sigStart"], 1.0, "nor a signature head start")
 	high["tree"] = ["rank_bell", "rank_sig"]
 	built = HeroBuild.build(high, 0)
-	eq((built["startWith"] as PackedStringArray).has("bell"), true, "Bell of the Monastery starts with the bell")
-	eq(built["weaponSlots"], 4.0, "in a slot of its own")
+	eq((built["startWith"] as PackedStringArray).size(), 0, "Fourth Scabbard gives no weapon at the start")
+	eq(built["weaponSlots"], 4.0, "but a fourth weapon slot")
+	eq(built["armorPen"], 0.05, "and armor penetration")
 	eq(built["sigStart"], 1.0, "Signature Drills no longer raises the starting rank")
 	eq(built["sigDmg"], 8.0, "Signature Drills: 8% more damage with the starting weapon")
 	eq(built["sigHaste"], 5.0, "and 5% more attack speed")

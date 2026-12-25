@@ -177,7 +177,7 @@ func _load(path: String) -> void:
 		rank_by_k[int(num(r, "k"))] = r
 	if not ranks.get("chart", null) is Dictionary:
 		errors.append(path + ": ranks.chart is missing")
-		ranks["chart"] = {"perks": [], "tunes": {}, "ward": "", "sig": "", "bell": ""}
+		ranks["chart"] = {"perks": [], "tunes": {}, "ward": "", "sig": ""}
 	if heroes.is_empty() or realms.is_empty() or tier_mul.is_empty() or rank_by_k.is_empty() \
 			or manual_ids.is_empty() or arsenal.is_empty() or rolls.is_empty() or bank.is_empty() \
 			or vow_rules.is_empty() or ascent_rules.is_empty():

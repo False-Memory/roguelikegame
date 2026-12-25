@@ -74,8 +74,10 @@ func _ready() -> void:
 ## "rival:<hero>" sends a rival copying hero <hero>, "masters" prints a WEBMASTER line (the masters' and rivals'
 ## figures drawn as models, the master's clip, and their loaders: files come, failed, the longest step one took),
 ## "volley" fires a shot of every look and puts a status on four foes; for the swarm check (tests/godot/swarm-check.cjs)
-## "swarm" begins the Swarm event and "mend" puts the heroes' health back to full. Each prints a WEBCALL line. Those that are
-## not a player's (look, crowd, master, rival, volley, lookset, swarm, mend) work only in a build made for the checks (the
+## "swarm" begins the Swarm event and "mend" puts the heroes' health back to full; for the
+## tutorial check (tests/godot/tutorial-check.cjs) "tutor" prints a WEBTUTOR line, "level" gives a level-up, "spoils" Jade, stones and merit seals, and
+## "where:ring" and "where:coach" are the tutorial's ring and words. Each prints a WEBCALL line. Those that are
+## not a player's (look, crowd, master, rival, volley, lookset, swarm, mend, level, spoils) work only in a build made for the checks (the
 ## "Web checks" export preset, feature look_probe) or a debug build: in the players' build they do nothing.
 func _call(args: Array) -> void:
 	var cmd: String = str(args[0]) if args.size() > 0 else ""
@@ -129,7 +131,8 @@ func _call(args: Array) -> void:
 				main.hud.hide_pause()
 				main.hud.hide_cards()
 				main.state = GameMain.State.RESULT
-				main.hud.show_result(main.fight, main.banked, main.account)
+				main.tutor.run_ended()
+				main.hud.show_result(main.fight, main.banked, main.account, main.tutor.guided)
 		"salvage_item":
 			var worn: Array[Dictionary] = AccountGear.equipped(main.account)
 			for v: Variant in main.account.get("bag", []):
@@ -261,6 +264,23 @@ func _call(args: Array) -> void:
 					var kinds: PackedStringArray = PackedStringArray(["bandit", "scout", "guard", "archer", "rider", "warden"])
 					for i: int in clampi(int(cmd.substr(6)), 0, 400):
 						main.fight.spawn(kinds[i % kinds.size()], i % 10 == 9)
+			elif cmd == "tutor":
+				# For the tutorial check: what the tutorial shows now.
+				var tt: Tutorial = main.tutor
+				print("WEBTUTOR mode=%d state=%d basic=%d tour=%d advised=%d pref=%s page=%s ring=%s coach=%s | hall=%s" % [tt.mode, main.state,
+						tt.basic, tt.tour, main.hud._advised, main.settings.tutorial, l.page, l.coach_ring.visible and l.coach_ring.place().has_area(),
+						main.hud.coach_title.text, l.coach_title.text if l.coach_box.visible else ""])
+			elif cmd == "level":
+				# For the tutorial check: a level-up now, and the hero kept from falling.
+				if main.fight != null and main.state == GameMain.State.RUNNING:
+					main.fight.heroes[0].hp = main.fight.heroes[0].stats.get_stat("max")
+					Loot.queue_choice(main.fight, main.fight.heroes[0], "level")
+			elif cmd == "spoils":
+				# For the tutorial check: what a decent first run brings, so the tour has something to spend.
+				if main.fight != null:
+					main.fight.jade += 900.0
+					main.fight.stones += 60
+					main.fight.loot.append({"type": "merit", "n": 8})
 			elif cmd.begins_with("dpress:"):
 				# The open dialog's button whose text begins so.
 				var db: Button = l.dialog_button(cmd.substr(7)) if l.dialog_open() else null
@@ -286,7 +306,7 @@ static func checks_allowed() -> bool:
 
 ## Whether cmd is one of the look check's commands, which no player could do.
 static func _for_checks(cmd: String) -> bool:
-	if cmd == "master" or cmd == "volley" or cmd == "touch_save" or cmd == "swarm" or cmd == "mend":
+	if cmd == "master" or cmd == "volley" or cmd == "touch_save" or cmd == "swarm" or cmd == "mend" or cmd == "level" or cmd == "spoils":
 		return true
 	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
 		if cmd.begins_with(p):
@@ -676,6 +696,11 @@ func _where(what: String) -> String:
 		_shown(main, func(n: Node) -> bool: return n is HSlider, sliders)
 		if not sliders.is_empty():
 			r = sliders[0].get_global_rect()
+	elif what == "ring":
+		# What the tutorial's ring goes round.
+		r = main.menu.coach_ring.place()
+	elif what == "coach":
+		r = main.hud.coach_box.get_global_rect() if main.hud.coach_box.is_visible_in_tree() else main.menu.coach_box.get_global_rect()
 	elif what.begins_with("button:"):
 		var text: String = what.substr(7)
 		var buttons: Array[Control] = []
