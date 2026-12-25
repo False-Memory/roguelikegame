@@ -203,7 +203,7 @@ func test_g_vows_from_the_account() -> void:
 
 # A rank-30 account whose hero 0 has every pillar a peak vow can leave out: level 27 (its talents), three stars,
 # a worn Black Tortoise robe (gear stats and a unique ward) and chart points (stats, the signature head start, the
-# Jade Bell and the standing ward).
+# fourth weapon slot and the standing ward).
 func _peak_acc(on: Dictionary) -> Dictionary:
 	var acc: Dictionary = SaveClean.new().fresh()
 	AccountArsenal.keep(acc, false)
@@ -237,7 +237,7 @@ func test_g2_peak_vows() -> void:
 	var fp: Dictionary = full["p"]
 	ok(_talents(fp) > 0 and (fp["uniques"] as PackedStringArray).has("turtle") and AccountNum.f(fp["wardCd"]) > 0.0,
 		"without peak vows: talents, the robe's unique and its ward")
-	ok((fp["startWith"] as PackedStringArray).size() > 0 and AccountNum.truthy(full["ward"]), "and the chart's Jade Bell and standing ward")
+	ok(AccountNum.f(fp["weaponSlots"]) == 4.0 and AccountNum.truthy(full["ward"]), "and the chart's weapon slot and standing ward")
 	var acc: Dictionary = _peak_acc({})
 	for id: String in ["stars", "heart", "robe", "sealed"]:
 		ok(Vows.is_open(acc, id), id + " is open at rank 30")
@@ -259,11 +259,11 @@ func test_g2_peak_vows() -> void:
 	ok((ro["p"]["uniques"] as PackedStringArray).is_empty(), "Plain Robe: no unique powers")
 	eq(ro["p"]["wardCd"], 0.0, "so no robe ward")
 	ok(AccountNum.f(ro["p"]["crit"]) < AccountNum.f(fp["crit"]), "and no gear stats")
-	ok(AccountNum.truthy(ro["ward"]) and (ro["p"]["startWith"] as PackedStringArray).size() > 0, "the chart still gives its ward and bell")
+	ok(AccountNum.truthy(ro["ward"]) and AccountNum.f(ro["p"]["weaponSlots"]) == 4.0, "the chart still gives its ward and weapon slot")
 	# Sealed Meridians: the chart gives nothing.
 	var se: Dictionary = _p({"sealed": 1.0})
 	eq(se["vows"]["pts"], 8.0, "Sealed Meridians is worth 8 points")
-	ok((se["p"]["startWith"] as PackedStringArray).is_empty(), "Sealed Meridians: no Jade Bell")
+	eq(se["p"]["weaponSlots"], 3.0, "Sealed Meridians: no fourth weapon slot")
 	ok(not AccountNum.truthy(se["ward"]), "no standing ward")
 	var sp: Dictionary = se["p"]
 	eq(AccountNum.f(sp.get("sigDmg", 0.0)), 0.0, "no Signature Drills")

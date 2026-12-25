@@ -183,7 +183,8 @@ var _enemy_hp: float = 1.0
 ## world_mods change the fight's own rules (see world) before anything reads them, as a vow or the Ascent would.
 ## hero_i and stars: which hero, and the account's stars for them (the signature weapon and the hero-only arts).
 ## start_weapon: the hero's own weapon the player chose to start with (empty: the signature).
-## start_with: arts the account gives at the start (buildHero's startWith: the Jade Bell of the chart's Bell of the Monastery).
+## start_with: arts held from the start (buildHero's startWith). The account gives none: a run begins with the starting
+## weapon alone (the owner, 24 December 2026).
 func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [], world_mods: Array = [],
 		hero_i: int = 0, stars: int = 1, start_with: PackedStringArray = PackedStringArray(),
 		start_weapon: String = "") -> void:

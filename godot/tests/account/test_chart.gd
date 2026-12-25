@@ -11,10 +11,10 @@ extends PortTest
 const GEN: String = "res://tests/account/gen/chart-store/"
 ## Stats that cannot be split: their totals must stay exactly the old chart's.
 const WHOLE: Array[String] = ["count", "pierce", "weaponSlots", "dashCharges", "lives", "passiveSlots",
-	"inscriptionSlots", "startLevel", "rerolls", "banishes", "ward", "atk", "enemyHp", "sigStart", "bell", "wardStart",
+	"inscriptionSlots", "startLevel", "rerolls", "banishes", "ward", "atk", "enemyHp", "sigStart", "wardStart",
 	"ascLife"]
 ## Each rank bonus whole on one rare point (tools/chart/make_chart.cjs RANK_POINTS).
-const RANK_POINTS: Dictionary = {"rank_sig": {"sigStart": 1.0}, "rank_bell": {"weaponSlots": 1.0, "bell": 1.0},
+const RANK_POINTS: Dictionary = {"rank_sig": {"sigStart": 1.0}, "rank_bell": {"weaponSlots": 1.0, "crit": 2.0, "armorPen": 5.0},
 	"rank_elder": {"runJade": 10.0}, "rank_reroll": {"rerolls": 1.0}, "rank_rest": {"restHeal": 15.0},
 	"rank_jade": {"runJade": 6.0}, "rank_ward": {"wardStart": 1.0}, "rank_tutor": {"runHeroXp": 10.0},
 	"rank_start": {"startLevel": 1.0}, "rank_banner": {"runFame": 5.0}, "rank_banish": {"banishes": 1.0},
@@ -24,8 +24,8 @@ const RANK_POINTS: Dictionary = {"rank_sig": {"sigStart": 1.0}, "rank_bell": {"w
 ## The whole chart's totals in the hexagon of 21 December 2026 (tools/chart/make_chart.cjs: the balanced points of
 ## the chart before, the smaller new points that fill each branch's shape (FILL) and the points two branches share
 ## (SHARED)).
-const NOW: Dictionary = {"dmg": 101.0, "critDmg": 237.0, "haste": 35.1, "atk": 10.0, "crit": 9.0, "armorPen": 22.0,
-	"weaponSlots": 2.0, "bell": 1.0, "count": 1.0, "pierce": 1.0, "speed": 65.0, "dash": 45.0, "pickup": 200.0,
+const NOW: Dictionary = {"dmg": 101.0, "critDmg": 237.0, "haste": 35.1, "atk": 10.0, "crit": 11.0, "armorPen": 27.0,
+	"weaponSlots": 2.0, "count": 1.0, "pierce": 1.0, "speed": 65.0, "dash": 45.0, "pickup": 200.0,
 	"dashCharges": 1.0, "runJade": 102.0, "luck": 105.0, "heroXp": 158.0, "rerolls": 4.0, "banishes": 4.0,
 	"runLoot": 8.0, "runFame": 15.0, "runHeroXp": 20.0, "enemyHp": 25.0, "jade": 20.0, "xp": 131.0, "hp": 265.5,
 	"sigStart": 1.0, "startLevel": 3.0, "armor": 13.8, "passiveSlots": 1.0, "regen": 4.0, "wardStart": 1.0,

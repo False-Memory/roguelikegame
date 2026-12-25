@@ -679,9 +679,6 @@
    "name": "Starting weapon rank",
    "plural": "Starting weapon ranks"
   },
-  "bell": {
-   "name": "Jade Bell at the start"
-  },
   "wardStart": {
    "name": "Qi ward at the start"
   },
@@ -3253,8 +3250,7 @@
     "runLoot": "loot"
    },
    "ward": "wardStart",
-   "sig": "sigStart",
-   "bell": "bell"
+   "sig": "sigStart"
   }
  },
  "rules": {
@@ -3340,9 +3336,6 @@
    "enemy_hp_min": 0.25,
    "sig_start": 1,
    "sig_stars": 2,
-   "start_with": [
-    "bell"
-   ],
    "dash_min": 0.4,
    "turtle_ward": 10,
    "armor_pen_max": 50

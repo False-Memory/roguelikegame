@@ -82,7 +82,7 @@ const data = {
       dmg_mul_min: 0.1, pct: 100, dmg_per_level: 0.02, per_star: 0.08, haste_min: 1, area_min: 1, crit_base: 0.05,
       crit_dmg_base: 1.5, speed_base: 195, dash_cap: 60, swallow: 0.65, dash_charges: 1, pickup_base: 100,
       jade_cap: 0.6, weapon_slots: 3, passive_slots: 4, inscription_slots: 2, enemy_hp_min: 0.25,
-      sig_start: 1, sig_stars: 2, start_with: ['bell'], dash_min: 0.4, turtle_ward: 10,
+      sig_start: 1, sig_stars: 2, dash_min: 0.4, turtle_ward: 10,
       // Armor penetration from gear and the chart, at most this many percent (the fight's hero_pen_cap,
       // data/fight/rules.json, as a share; account_ref.cjs buildHero has the same 50).
       armor_pen_max: 50 },
