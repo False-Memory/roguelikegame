@@ -32,6 +32,11 @@ func test_a_the_tables_hold_the_owners_limits() -> void:
 			sum += AccountNum.f(p)
 		ok(absf(sum - 100.0) < 1e-9, "level %d's row adds up to 100 (%s)" % [i + 1, JsNum.num_text(sum)])
 		ok(AccountNum.f(row[5]) <= 5.0 and AccountNum.f(row[6]) <= 1.0, "level %d: Mythic at most 5%%, Prismatic at most 1%%" % [i + 1])
+		# The owner, 24 December 2026: Mythic from level 9, Prismatic only past level 11, the low rarities gone from the top.
+		eq(AccountNum.f(row[5]) > 0.0, i + 1 >= 9, "level %d: Mythic from level 9" % [i + 1])
+		eq(AccountNum.f(row[6]) > 0.0, i + 1 > 11, "level %d: Prismatic past level 11" % [i + 1])
+		eq(AccountNum.f(row[0]) > 0.0, i + 1 < 9, "level %d: Common below level 9" % [i + 1])
+		eq(AccountNum.f(row[1]) > 0.0, i + 1 > 1 and i + 1 < 11, "level %d: Uncommon on levels 2 to 10" % [i + 1])
 	var levels: Array = _merit()["levels"]
 	for i: int in range(1, levels.size()):
 		ok(AccountNum.f(levels[i]) > AccountNum.f(levels[i - 1]), "the thresholds rise (%d)" % i)
@@ -251,6 +256,11 @@ func test_f_merit_levels_with_and_without_the_master() -> void:
 		var b: Dictionary = RunBank.merit(acc, r)
 		ok(AccountNum.f(b["level"]) > AccountNum.f(a["level"]) or AccountNum.f(a["level"]) == float((md["levels"] as Array).size()),
 				"Tribulation %d: the master lifts %s" % [p, JsNum.num_text(AccountNum.f(a["level"]))])
+	# Stage 1 never reaches a Mythic: its kills at the cap, the master, Tribulation 10 and 20 seals.
+	var best: Dictionary = RunBank.merit(acc, {"stage": 0, "kills": 100000.0, "elites": 50.0, "time": 1800.0, "won": true, "peril": 10,
+		"loot": [{"type": "merit", "n": 20.0}]})
+	ok(AccountNum.f(best["level"]) < 9.0, "the best stage 1 run stays under level 9 (%s points, level %s)"
+			% [JsNum.num_text(AccountNum.f(best["points"])), JsNum.num_text(AccountNum.f(best["level"]))])
 	var stage_lines: PackedStringArray = PackedStringArray()
 	var full: float = AccountContent.shared().stage_secs / 60.0
 	var share: float = AccountNum.f(RunBank.merit(acc, _stage_run(full, false))["kills"]) / _cap()
