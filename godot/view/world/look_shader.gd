@@ -4,8 +4,8 @@ extends RefCounted
 ## the world's Environment does no tone mapping), so the picture follows three.js's maths rather than Godot's:
 ## a hemisphere light (sky above, ground below) and the sun, as three.js r149's legacy lights give them to a
 ## Lambert surface (albedo x colour x intensity); then three.js's ACES filmic tone mapping at the stage's exposure,
-## the sRGB encoding, and the fog mixed in after it (three.js mixes its linear fog colour into the encoded colour,
-## so the fog is darker than its hex value; this does the same). Every material made with a shader that holds
+## the sRGB encoding, and the fog mixed in after it: three.js r149 mixes the fog's colour as its hex value says into
+## the encoded colour, and so does this. Every material made with a shader that holds
 ## CHUNK is given the stage's numbers by set_stage and the fog's distances by set_fog.
 
 const CHUNK: String = """uniform vec3 l_sun_dir = vec3(0.0, 1.0, 0.0);
@@ -52,7 +52,7 @@ static func set_stage(m: ShaderMaterial, s: StageLook) -> void:
 	m.set_shader_parameter("l_sky", v(s.hemi_sky.srgb_to_linear()) * s.ambient_k)
 	m.set_shader_parameter("l_ground", v(s.hemi_ground.srgb_to_linear()) * s.ambient_k)
 	m.set_shader_parameter("l_expo", s.exposure)
-	m.set_shader_parameter("l_fog", v(s.fog.srgb_to_linear()))
+	m.set_shader_parameter("l_fog", v(s.fog))
 
 
 static func set_fog(m: ShaderMaterial, near: float, far: float) -> void:
