@@ -231,7 +231,7 @@ function __merit(s){
  let level=__mLevel(md,points)
  const anyBoss=boss||guardians>0
  if(anyBoss&&level<=before)level=Math.min(md.levels.length,before+1)
- const items=points>=md.min?(anyBoss?md.items_boss:md.items):0
+ const items=points>=md.min?md.items[level-1]:0
  return {points,level,items,tier:s.asc?__bestTier():__stageTier(stageN),boss:anyBoss,kills,floors:floors.length}
 }`
 
