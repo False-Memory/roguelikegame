@@ -172,6 +172,20 @@ static func _merit_level(md: Dictionary, points: float) -> float:
 	return JsNum.math_max(1.0, level)
 
 
+## How many items points of merit at level level roll: the level's own (merit items), and one more for each of merit
+## parts reached: shares of the way from its threshold to the next one. The last level is as wide as the one before.
+static func _item_count(md: Dictionary, level: float, points: float) -> float:
+	var levels: Array = md["levels"]
+	var i: int = int(level) - 1
+	var from: float = AccountNum.f(levels[i])
+	var wide: float = AccountNum.f(levels[i + 1]) - from if i + 1 < levels.size() else from - AccountNum.f(levels[i - 1])
+	var n: float = AccountNum.f((md["items"] as Array)[i])
+	for p: Variant in md["parts"]:
+		if points >= from + AccountNum.f(p) * wide:
+			n += 1.0
+	return n
+
+
 ## The run's merit and what it rolls (the owner, 21 December 2026; data/account/gear.json merit about): {points,
 ## level, items, tier, boss, kills, floors}. kills: the merit of the kills (stage and floors, each filled against its
 ## cap); floors: the floors played this run. Seals count in full, outside the caps (on a stage or a floor alike).
@@ -206,7 +220,7 @@ static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
 		level = JsNum.math_min(float((md["levels"] as Array).size()), before + 1.0)
 	var n: float = 0.0
 	if points >= AccountContent.num(md, "min"):
-		n = AccountNum.f((md["items"] as Array)[int(level) - 1])
+		n = _item_count(md, level, points)
 	var tier: float = AccountGear.best_tier(acc) if mode or run.get("ascent", null) is Dictionary else AccountGear.stage_tier(stage_n)
 	return {"points": points, "level": level, "items": n, "tier": tier, "boss": any_boss, "kills": kills,
 		"floors": float(floors.size())}

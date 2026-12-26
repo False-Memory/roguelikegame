@@ -31,14 +31,14 @@ func test_a_the_tables_hold_the_owners_limits() -> void:
 		for p: Variant in row:
 			sum += AccountNum.f(p)
 		ok(absf(sum - 100.0) < 1e-9, "level %d's row adds up to 100 (%s)" % [i + 1, JsNum.num_text(sum)])
-		ok(AccountNum.f(row[5]) <= 5.0 and AccountNum.f(row[6]) <= 1.0, "level %d: Mythic at most 5%%, Prismatic at most 1%%" % [i + 1])
-		# The owner, 24 December 2026: Mythic from level 9, Prismatic only past level 11, the low rarities gone from the top.
+		ok(AccountNum.f(row[5]) <= 3.0 and AccountNum.f(row[6]) <= 1.0, "level %d: Mythic at most 3%%, Prismatic at most 1%%" % [i + 1])
+		# The owner, 24 December 2026: Mythic from level 9, Prismatic from level 11, the low rarities gone from the top.
 		eq(AccountNum.f(row[4]) > 0.0, i + 1 >= 7, "level %d: Legendary from level 7" % [i + 1])
 		eq(AccountNum.f(row[5]) > 0.0, i + 1 >= 9, "level %d: Mythic from level 9" % [i + 1])
-		eq(AccountNum.f(row[6]) > 0.0, i + 1 > 11, "level %d: Prismatic past level 11" % [i + 1])
+		eq(AccountNum.f(row[6]) > 0.0, i + 1 >= 11, "level %d: Prismatic from level 11" % [i + 1])
 		eq(AccountNum.f(row[0]) > 0.0, i + 1 < 9, "level %d: Common below level 9" % [i + 1])
 		eq(AccountNum.f(row[1]) > 0.0, i + 1 > 1 and i + 1 < 11, "level %d: Uncommon on levels 2 to 10" % [i + 1])
-	eq(JsJson.write(_merit()["items"]), "[1,1,2,2,3,3,4,4,5,5,6,6]", "one more item every two levels")
+	eq(JsJson.write(_merit()["items"]), "[1,1,1,1,2,2,2,2,3,3,3,3]", "what a level just reached gives")
 	var levels: Array = _merit()["levels"]
 	for i: int in range(1, levels.size()):
 		ok(AccountNum.f(levels[i]) > AccountNum.f(levels[i - 1]), "the thresholds rise (%d)" % i)
@@ -157,9 +157,20 @@ func test_e_tiers_by_stage_never_by_tribulation() -> void:
 	eq(vowed["tier"], calm["tier"], "and never the tier")
 
 
-## How many items the merit level of m gives.
+## How many items m's merit gives.
 func _items_at(m: Dictionary) -> float:
-	return AccountNum.f((_merit()["items"] as Array)[int(AccountNum.f(m["level"])) - 1])
+	return RunBank._item_count(_merit(), AccountNum.f(m["level"]), AccountNum.f(m["points"]))
+
+
+## How far into its level the merit is decides how many items drop (the owner, 25 December 2026).
+func test_e_the_way_through_a_level_gives_the_items() -> void:
+	var md: Dictionary = _merit()
+	for row: Array in [[749.0, 1.0], [750.0, 2.0], [1125.0, 3.0], [1499.0, 3.0], [1500.0, 1.0], [2499.0, 1.0], [2500.0, 2.0],
+			[3000.0, 3.0], [11000.0, 2.0], [14250.0, 3.0], [15875.0, 4.0], [17500.0, 2.0], [72000.0, 3.0], [114999.0, 5.0],
+			[280000.0, 3.0], [330000.0, 4.0], [355000.0, 5.0], [9000000.0, 5.0]]:
+		var p: float = row[0]
+		eq(RunBank._item_count(md, RunBank._merit_level(md, p), p), row[1], "%s merit" % JsNum.num_text(p))
+	eq(RunBank._item_count(md, 3.0, 3000.0), 1.0, "a level the master lifted to, above the merit: its first count")
 
 
 ## Stage 1's kill cap and an Ascent floor's (merit's caps are made from the fight's run lengths).
@@ -237,7 +248,6 @@ func test_f_merit_levels_with_and_without_the_master() -> void:
 	ok(AccountNum.f(lost["kills"]) < _cap(), "ten active minutes on a stage stay under its cap")
 	eq(lost["items"], _items_at(lost), "a lost run rolls what its level gives")
 	eq(won["items"], _items_at(won), "so does a won one")
-	ok(AccountNum.f(won["items"]) > AccountNum.f(lost["items"]), "winning brings more items")
 	ok(absf(AccountNum.f(won["points"]) - AccountNum.f(lost["points"]) - 2.0 * _cap()) < 1e-6, "the master adds twice the cap, whatever the time")
 	ok(AccountNum.f(won["level"]) >= AccountNum.f(lost["level"]) + 1.0, "the master lifts the level at least one (%s -> %s)"
 			% [JsNum.num_text(AccountNum.f(lost["level"])), JsNum.num_text(AccountNum.f(won["level"]))])
