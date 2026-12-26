@@ -186,9 +186,16 @@ static func _item_count(md: Dictionary, level: float, points: float) -> float:
 	return n
 
 
+## What Tribulation tribulation and vow_points points of vows sworn multiply a run's merit by (gear.json merit peril,
+## vow: shares, added together).
+static func merit_factor(tribulation: float, vow_points: float) -> float:
+	var md: Dictionary = _c().gear2["merit"]
+	return 1.0 + tribulation * AccountContent.num(md, "peril") + JsNum.math_max(0.0, vow_points) * AccountContent.num(md, "vow")
+
+
 ## The run's merit and what it rolls (the owner, 21 December 2026; data/account/gear.json merit about): {points,
 ## level, items, tier, boss, kills, floors}. kills: the merit of the kills (stage and floors, each filled against its
-## cap); floors: the floors played this run. Seals count in full, outside the caps (on a stage or a floor alike).
+## cap, before the difficulty's factor); floors: the floors played this run. Seals count in full, outside the caps (on a stage or a floor alike).
 ## The Ascent mode's tier and cap growth follow the highest stage open (AccountProgress.top_stage), not the look climbed.
 static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
 	var md: Dictionary = _c().gear2["merit"]
@@ -208,12 +215,11 @@ static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
 	var floor_bosses: float = AccountNum.f(inp["floor_bosses"])
 	var points: float = kills + AccountNum.f(inp["seals"]) * AccountContent.num(md, "seal")
 	points += AccountNum.f(inp["skipped"]) * AccountContent.num(md, "skip_credit") * AccountContent.num(md, "floor_boss") * floor_cap
-	points += AccountNum.f(inp["tribulation"]) * AccountContent.num(md, "peril")
-	var vows: Dictionary = AccountNum.meta_obj(run.get("vows", null))
-	points += JsNum.math_max(0.0, _n(vows, "pts")) * AccountContent.num(md, "vow")
-	var before: float = _merit_level(md, points)
+	var factor: float = merit_factor(AccountNum.f(inp["tribulation"]), _n(AccountNum.meta_obj(run.get("vows", null)), "pts"))
+	var before: float = _merit_level(md, points * factor)
 	points += (AccountContent.num(md, "boss") * cap if boss else 0.0) + guardians * AccountContent.num(md, "floor_boss") * floor_cap \
 			+ floor_bosses * AccountContent.num(md, "floor_master") * floor_cap
+	points *= factor
 	var level: float = _merit_level(md, points)
 	var any_boss: bool = boss or guardians > 0.0 or floor_bosses > 0.0
 	if any_boss and level <= before:

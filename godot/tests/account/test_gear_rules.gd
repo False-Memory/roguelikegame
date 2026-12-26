@@ -150,11 +150,23 @@ func test_e_tiers_by_stage_never_by_tribulation() -> void:
 	var calm: Dictionary = RunBank.merit(acc, {"stage": 3, "kills": 400.0, "elites": 2.0, "time": 60.0, "won": false, "peril": 0})
 	var hard: Dictionary = RunBank.merit(acc, {"stage": 3, "kills": 400.0, "elites": 2.0, "time": 60.0, "won": false, "peril": 6})
 	eq(hard["tier"], calm["tier"], "Tribulation never changes the tier")
-	eq(AccountNum.f(hard["points"]) - AccountNum.f(calm["points"]), 6.0 * AccountContent.num(_merit(), "peril"), "it adds merit")
+	eq(hard["points"], AccountNum.f(calm["points"]) * 1.6, "it raises the merit earned, 10% a level")
 	var vowed: Dictionary = RunBank.merit(acc, {"stage": 3, "kills": 400.0, "elites": 2.0, "time": 60.0, "won": false, "peril": 0,
 		"vows": {"pts": 10.0}})
-	eq(AccountNum.f(vowed["points"]) - AccountNum.f(calm["points"]), 10.0 * AccountContent.num(_merit(), "vow"), "vow points add merit")
+	eq(vowed["points"], AccountNum.f(calm["points"]) * 1.1, "a vow point raises it 1%")
 	eq(vowed["tier"], calm["tier"], "and never the tier")
+	# Together they add up, and the master's merit is raised too; a run that earned nothing gets nothing.
+	var won: Dictionary = {"stage": 0, "kills": 100000.0, "elites": 0.0, "time": 1800.0, "won": true, "peril": 0}
+	var plain: float = AccountNum.f(RunBank.merit(acc, won)["points"])
+	won["peril"] = 10
+	won["vows"] = {"pts": 78.0}
+	var both: Dictionary = RunBank.merit(acc, won)
+	ok(absf(AccountNum.f(both["points"]) - plain * 2.78) < 0.001, "Tribulation 10 and 78 vow points: x2.78 (%s)" % JsNum.num_text(AccountNum.f(both["points"])))
+	eq(both["level"], 7.0, "the best stage 1 win is level 7")
+	var idle: Dictionary = RunBank.merit(acc, {"stage": 0, "kills": 0.0, "elites": 0.0, "time": 5.0, "won": false, "peril": 10, "vows": {"pts": 78.0}})
+	eq(idle["points"], 0.0, "no kills: no merit, whatever was sworn")
+	eq(idle["items"], 0.0, "and no gear")
+	eq(LobbyText.peril_line({}, 0, 6).get_slice("\n", 1), "Foes ×7.5 health, ×3.3 damage · +60% merit · gear tier 1", "the Courtyard says so, with the stage's tier")
 
 
 ## How many items m's merit gives.
@@ -274,9 +286,9 @@ func test_f_merit_levels_with_and_without_the_master() -> void:
 		var b: Dictionary = RunBank.merit(acc, r)
 		ok(AccountNum.f(b["level"]) > AccountNum.f(a["level"]) or AccountNum.f(a["level"]) == float((md["levels"] as Array).size()),
 				"Tribulation %d: the master lifts %s" % [p, JsNum.num_text(AccountNum.f(a["level"]))])
-	# Stage 1 never reaches a Mythic: its kills at the cap, the master, Tribulation 10 and 20 seals.
+	# Stage 1 never reaches a Mythic: its kills at the cap, the master, Tribulation 10, every vow and 20 seals.
 	var best: Dictionary = RunBank.merit(acc, {"stage": 0, "kills": 100000.0, "elites": 50.0, "time": 1800.0, "won": true, "peril": 10,
-		"loot": [{"type": "merit", "n": 20.0}]})
+		"vows": {"pts": 78.0}, "loot": [{"type": "merit", "n": 20.0}]})
 	ok(AccountNum.f(best["level"]) < 9.0, "the best stage 1 run stays under level 9 (%s points, level %s)"
 			% [JsNum.num_text(AccountNum.f(best["points"])), JsNum.num_text(AccountNum.f(best["level"]))])
 	var stage_lines: PackedStringArray = PackedStringArray()
