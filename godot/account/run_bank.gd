@@ -206,7 +206,7 @@ static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
 		level = JsNum.math_min(float((md["levels"] as Array).size()), before + 1.0)
 	var n: float = 0.0
 	if points >= AccountContent.num(md, "min"):
-		n = AccountContent.num(md, "items_boss") if any_boss else AccountContent.num(md, "items")
+		n = AccountNum.f((md["items"] as Array)[int(level) - 1])
 	var tier: float = AccountGear.best_tier(acc) if mode or run.get("ascent", null) is Dictionary else AccountGear.stage_tier(stage_n)
 	return {"points": points, "level": level, "items": n, "tier": tier, "boss": any_boss, "kills": kills,
 		"floors": float(floors.size())}
