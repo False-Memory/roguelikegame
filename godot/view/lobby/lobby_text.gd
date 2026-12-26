@@ -143,17 +143,19 @@ static func stage_line(acc: Dictionary, i: int) -> String:
 	return "Tribulation %s open" % num(best) if best > 0.0 else "Master undefeated"
 
 
-## The Tribulation line under the trials (game.js runPerilHp 1.4^n and runPerilDmg 1.22^n, shown rounded).
+## The Tribulation line under the trials (game.js runPerilHp 1.4^n and runPerilDmg 1.22^n, shown rounded),
+## with what the level adds to the run's merit and the stage's gear tier.
 static func peril_line(acc: Dictionary, stage: int, peril: int) -> String:
 	var info: String = TestAccount.stage_info(stage)
-	var tier: int = 1 + stage * 2 + peril
+	var tier: int = int(AccountGear.stage_tier(float(stage + 1)))
 	if peril > 0:
 		var hp: float = 1.0
 		var dmg: float = 1.0
 		for k: int in peril:
 			hp *= 1.4
 			dmg *= 1.22
-		return "Tribulation %d · %s\nFoes ×%s health, ×%s damage · gear tier %d" % [peril, info, String.num(hp, 1), String.num(dmg, 2), tier]
+		return "Tribulation %d · %s\nFoes ×%s health, ×%s damage · +%d%% merit · gear tier %d" % [peril, info, String.num(hp, 1), String.num(dmg, 2),
+				roundi((RunBank.merit_factor(float(peril), 0.0) - 1.0) * 100.0), tier]
 	var top: float = 10.0 if acc.is_empty() else AccountNum.or0(AccountNum.item(acc.get("peril", []) as Array, stage))
 	if top > 0.0:
 		return "No tribulation · %s\nGear tier %d" % [info, tier]

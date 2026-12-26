@@ -224,10 +224,10 @@ function __merit(s){
  for(const fl of floors)kills+=__fill(md,__kWorth(md,fl),floorCap)
  const boss=('master_fell' in s)?!!s.master_fell:!!s.won
  let points=kills+seals*md.seal
- points+=s.peril*md.peril
- points+=Math.max(0,vowPoints())*md.vow
- const before=__mLevel(md,points)
+ const factor=1+s.peril*md.peril+Math.max(0,vowPoints())*md.vow
+ const before=__mLevel(md,points*factor)
  points+=(boss?md.boss*cap:0)+guardians*md.floor_boss*floorCap
+ points*=factor
  let level=__mLevel(md,points)
  const anyBoss=boss||guardians>0
  if(anyBoss&&level<=before)level=Math.min(md.levels.length,before+1)
