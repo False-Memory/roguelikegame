@@ -13,7 +13,11 @@ level-up, and brings Jade and other rewards back to an account that grows betwee
 6 stages, an endless mode (the Ascent), about 70 weapons and unions, masters (bosses), stage events, terrain and
 breakables, gear, a skill tree (the Meridian Chart), 30 Renown ranks, Vows (run modifiers), bounties, sound and music.
 
-Today's build is plain JavaScript: `index.html` in the repository root, the scripts in folders under `src/` (classic
+**From the launch (the `port` branch merged into `main`) the live game is the Godot web build** in `godot/`, built
+by GitHub's machine on every push to `main`; nothing built is committed. Run it locally with the test-build steps in
+`docs/godot/how-to-play-the-test-build.md`. The JavaScript game below stays in the repository as the reference.
+
+The JavaScript build is plain JavaScript: `index.html` in the repository root, the scripts in folders under `src/` (classic
 `<script>` files sharing one global scope) and the styles under `styles/`, with a three.js 3D view (the `r3*.js`
 files) and a Classic 2D canvas view. It runs by opening `index.html`. Opened from a
 folder it shows the built-in hero models; the animated models, sign-in and cloud saves need the game served over
@@ -24,8 +28,10 @@ as well. **The owner is not a programmer.**
 ## Where the project stands (19 December 2026)
 
 - **The game is live, and every push to `main` publishes it.** `.github/workflows/deploy.yml` sends `main` to
-  `https://sworntotheend.michaelyklam.me` on every push. Before publishing it only checks that the scripts parse
-  and runs the cloud server's own tests; it does not run the game's tests. Other branches are not published.
+  `https://sworntotheend.michaelyklam.me` on every push. Before publishing it checks that the scripts parse,
+  runs the cloud server's own tests and, once `port` is merged, the Godot test suites and the Godot web export,
+  which it sends to the server (`docs/godot/launch.md`). It does not run the JavaScript game's tests. Other branches
+  are not published.
 - **What the collaborator added on 18 December:** sign-in and cloud saves (`cloud.js`, the server in `cloud/`), an
   import of saves from the old site address, animated models for heroes, enemies and masters (`assets/`,
   `r3hero-clips.js`, `r3boss-clips.js`), a recorded soundtrack (`assets/music/`), new attack effects, auto-select
@@ -132,6 +138,11 @@ Quotes are the owner's own words. Everything else is a summary of a request the 
 - Never rename a storage key: `mistbound.survival.v1` (the account), `mistbound.gfx.v1`, `mistbound.audio.v1`,
   `mistbound.saves.v1`, `mistbound.saves.undo`, the IndexedDB database `mistbound-saves`. The same holds for the
   keys the collaborator's features added: `mistbound.prefs.v1` and `mistbound.cloud.only.v1`.
+- The Godot version writes only keys under the new name (the owner, 22 December 2026: "use the new name
+  sworntotheend ... and not mistbound"), and these are never renamed either: `sworntotheend.account.v1`,
+  `sworntotheend.audio.v1`, `sworntotheend.prefs.v1`, `sworntotheend.saves.undo`, `sworntotheend.cloud.only.v1`,
+  `sworntotheend.cloud.v1`, and in the tab's session storage `sworntotheend.cloud.tab.v1`, `.justLoaded.v1` and
+  `.guest.v1`. It reads the `mistbound` keys above to carry progress over, and never writes them.
 - Leave the save and cloud-save code as it is (`saves.js`, `cloud.js`, `cloud/`, the save plumbing in `meta.js`)
   until the owner brings saves up again (quoted above). A problem found there is reported, not fixed unasked. The
   known ones are C1 to C13 in the review document.

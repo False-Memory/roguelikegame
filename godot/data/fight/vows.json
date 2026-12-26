@@ -1,0 +1,9 @@
+{
+ "about": "The Vows in a fight (FightVows). From src/fight/vows.js: the 'prestart' master time (incense), the 'elite' twins, the 'boss' wrath, the 'tick' rain and hunters (vowHunt). The run tunes and the hero's changes are the account's (data/account/account.json rules.vows; account/vows.gd).",
+ "incense_at": [150, 120],
+ "twin_away": 55,
+ "rain_first": 10, "rain_every": [12, 8], "rain_turn": 0.3, "rain_kind": "archer",
+ "hunt_first": 30, "hunt_after": 20, "hunt_retry": 5, "hunt_away": 340, "hunt_grow": 1.25, "hunt_chase": 1.5,
+ "hunt_text": "{name} hunts you",
+ "wrath_enrage": [0.5, 0.85], "wrath_cast": 1.7
+}

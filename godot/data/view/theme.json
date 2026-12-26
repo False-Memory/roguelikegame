@@ -1,0 +1,180 @@
+{
+  "about": "The look of every menu and screen (GameTheme reads it once and builds one Godot Theme). Colours are a palette name or #rrggbb / #rrggbbaa. A style is a StyleBoxFlat: bg, border, width, radius, pad [left, top, right, bottom], shadow, shadow_size, shadow_offset [x, y], expand, center (false: no fill), sides [left, top, right, bottom] (border widths); like: a style it starts from. A type sets Godot theme items on a control type or on a variation of one (base); spacing: extra pixels between letters. Fonts: a path to a font file, or empty for Godot's default font (with the Noto cut behind it).",
+  "palette": {
+    "ink": "#0b1719",
+    "panel": "#14282b",
+    "panel2": "#1b3336",
+    "sheet_top": "#1d3738",
+    "sheet_bottom": "#0d1c20",
+    "gold": "#deb978",
+    "gold2": "#f4d48f",
+    "jade": "#86dfbd",
+    "stone": "#8fc8ff",
+    "text": "#f6e8c9",
+    "mute": "#a9bdb5",
+    "danger": "#df705a",
+    "red": "#a53d2b",
+    "line": "#bda57255",
+    "frame": "#c6b27840",
+    "backdrop": "#04090bcc",
+    "shade": "#0b1719e6",
+    "field": "#071617",
+    "vow": "#e3866a",
+    "vow_text": "#ffd2c0",
+    "vow_cur": "#ffe3d6",
+    "vow_mini": "#f0c3b2"
+  },
+  "fonts": {
+    "body": "",
+    "heading": "res://fonts/noto_serif_sc_game.ttf"
+  },
+  "font_size": 16,
+  "backdrop": {
+    "centre": "#16302f",
+    "edge": "#060e10"
+  },
+  "rule": {
+    "color": "gold",
+    "height": 1
+  },
+  "styles": {
+    "sheet": {"bg": "#152b2df2", "border": "line", "width": 1, "radius": 6, "pad": [16, 12, 16, 14], "shadow": "#04101266", "shadow_size": 14, "shadow_offset": [0, 6]},
+    "dialog": {"like": "sheet", "bg": "#132a2bfa", "border": "gold", "pad": [28, 22, 28, 22], "shadow": "#000000aa", "shadow_size": 40, "shadow_offset": [0, 18]},
+    "overlay": {"like": "dialog", "pad": [26, 20, 26, 18]},
+    "clear": {"center": false, "width": 0, "pad": [0, 0, 0, 0]},
+    "btn": {"bg": "#ffffff08", "border": "#bda57280", "width": 1, "radius": 6, "pad": [14, 6, 14, 6]},
+    "btn_hover": {"like": "btn", "bg": "#dbbf7d1c", "border": "gold"},
+    "btn_on": {"like": "btn", "bg": "#deb97826", "border": "gold2"},
+    "btn_off": {"like": "btn", "bg": "#ffffff04", "border": "#bda57240"},
+    "focus": {"center": false, "border": "gold2", "width": 2, "radius": 8, "expand": 3},
+    "primary": {"like": "btn", "bg": "#b44630", "border": "#ecad72", "shadow": "#a53d2b44", "shadow_size": 10, "shadow_offset": [0, 4]},
+    "primary_hover": {"like": "primary", "bg": "#cc563b"},
+    "primary_off": {"like": "btn", "bg": "#262624", "border": "#5a5044"},
+    "ghost": {"like": "btn", "bg": "#00000000", "border": "#86dfbd55"},
+    "ghost_hover": {"like": "btn", "bg": "#86dfbd14", "border": "jade"},
+    "danger": {"like": "btn", "border": "#df705a77"},
+    "danger_hover": {"like": "btn", "bg": "#df705a1a", "border": "danger"},
+    "nav": {"like": "btn", "bg": "#00000000", "border": "#00000000", "pad": [4, 5, 4, 3]},
+    "nav_hover": {"like": "nav", "bg": "#ffffff08"},
+    "nav_on": {"like": "nav", "bg": "#deb97826", "border": "gold2", "sides": [3, 0, 0, 0]},
+    "badge": {"bg": "#c64a32", "radius": 99, "pad": [5, 0, 5, 0], "shadow": "#00000088", "shadow_size": 3},
+    "badge_dot": {"bg": "jade", "radius": 99, "pad": [0, 0, 0, 0], "shadow": "#00000088", "shadow_size": 3},
+    "chip": {"bg": "#0b1719cc", "border": "line", "width": 1, "radius": 99, "pad": [12, 4, 12, 4]},
+    "chip_hover": {"like": "chip", "border": "gold"},
+    "court_short": {"like": "sheet", "pad": [16, 5, 16, 5]},
+    "hall_bar": {"bg": "#0b1719db", "border": "line", "radius": 6, "width": 1, "pad": [6, 4, 8, 4]},
+    "hall_rail": {"like": "hall_bar", "bg": "#0b1719ed", "pad": [3, 3, 3, 3]},
+    "hall_flash": {"like": "sheet", "bg": "#0d1c20fa", "border": "gold", "pad": [18, 9, 18, 9]},
+    "portrait": {"like": "btn", "bg": "#0d1a1de6", "border": "line", "pad": [2, 2, 2, 5]},
+    "portrait_hover": {"like": "portrait", "border": "gold", "bg": "#213635"},
+    "portrait_on": {"like": "portrait", "bg": "#1c3a37", "border": "gold2", "width": 2, "shadow": "#f4d48f44", "shadow_size": 8},
+    "tile": {"bg": "#0f2023", "border": "#bda57240", "width": 1, "radius": 6, "pad": [12, 7, 12, 7]},
+    "tile_hover": {"like": "tile", "bg": "#172d30", "border": "gold"},
+    "tile_on": {"like": "tile", "bg": "#1c3a37", "border": "jade", "width": 2},
+    "tile_off": {"like": "tile", "bg": "#0c181aa0", "border": "#ffffff14"},
+    "card": {"bg": "#16302f", "border": "#3a4a48", "width": 1, "radius": 6, "pad": [16, 14, 16, 14], "shadow": "#000000aa", "shadow_size": 22, "shadow_offset": [0, 10]},
+    "field": {"bg": "field", "border": "line", "width": 1, "radius": 4, "pad": [10, 6, 10, 6]},
+    "field_focus": {"like": "field", "border": "gold"},
+    "scroll": {"bg": "#00000033", "radius": 4, "pad": [3, 3, 3, 3]},
+    "grab": {"bg": "#bda57266", "radius": 4},
+    "grab_hover": {"bg": "gold", "radius": 4},
+    "tooltip": {"bg": "#0b1719f2", "border": "gold", "width": 1, "radius": 6, "pad": [10, 6, 10, 6]},
+    "bar_back": {"bg": "#071617", "border": "line", "width": 1, "radius": 4},
+    "bar_hp": {"bg": "danger", "radius": 4},
+    "bar_xp": {"bg": "#5fc8aa", "radius": 0},
+    "bar_gold": {"bg": "gold2", "radius": 3},
+    "bar_master": {"bg": "#c8463a", "radius": 4},
+    "bar_event": {"bg": "gold", "radius": 2},
+    "node": {"bg": "#0c1b1e", "border": "#bda57266", "width": 1, "radius": 99, "pad": [0, 0, 0, 0]},
+    "node_hover": {"like": "node", "border": "gold", "bg": "#172d30"},
+    "node_on": {"like": "node", "border": "gold2", "width": 2, "bg": "#deb97833"},
+    "pill": {"bg": "#0b1719cc", "border": "line", "width": 1, "radius": 99, "pad": [11, 3, 11, 3]},
+    "vow_row": {"bg": "#0b171966", "border": "line", "width": 1, "radius": 8, "pad": [10, 8, 10, 8]},
+    "vow_row_sworn": {"like": "vow_row", "bg": "#2a120c66", "border": "vow"},
+    "vow_chip": {"like": "chip", "bg": "#3a171088", "border": "vow"},
+    "vow_mini": {"bg": "#00000000", "border": "#e3866a66", "width": 1, "radius": 99, "pad": [8, 1, 8, 1]},
+    "vow_mini_sleep": {"like": "vow_mini", "border": "#e3866a33"}
+  },
+  "types": {
+    "Label": {"colors": {"font_color": "text"}},
+    "Button": {
+      "styles": {"normal": "btn", "hover": "btn_hover", "pressed": "btn_on", "hover_pressed": "btn_on", "disabled": "btn_off", "focus": "focus"},
+      "colors": {"font_color": "text", "font_hover_color": "gold2", "font_pressed_color": "gold2", "font_hover_pressed_color": "gold2", "font_focus_color": "text", "font_disabled_color": "#f6e8c966"},
+      "constants": {"h_separation": 8}
+    },
+    "PrimaryButton": {
+      "base": "Button",
+      "styles": {"normal": "primary", "hover": "primary_hover", "pressed": "primary_hover", "hover_pressed": "primary_hover", "disabled": "primary_off"},
+      "colors": {"font_color": "#fff8ea", "font_hover_color": "#fff8ea", "font_pressed_color": "#fff8ea", "font_focus_color": "#fff8ea", "font_disabled_color": "#8f8574"},
+      "font": "heading"
+    },
+    "DangerButton": {
+      "base": "Button",
+      "styles": {"normal": "danger", "hover": "danger_hover", "pressed": "danger_hover", "hover_pressed": "danger_hover"},
+      "colors": {"font_color": "danger", "font_hover_color": "danger", "font_pressed_color": "danger", "font_focus_color": "danger"}
+    },
+    "GhostButton": {
+      "base": "Button",
+      "styles": {"normal": "ghost", "hover": "ghost_hover", "pressed": "ghost_hover", "hover_pressed": "ghost_hover"},
+      "colors": {"font_color": "jade", "font_hover_color": "jade", "font_pressed_color": "jade", "font_focus_color": "jade"}
+    },
+    "NavButton": {
+      "base": "Button",
+      "styles": {"normal": "nav", "hover": "nav_hover", "pressed": "nav_on", "hover_pressed": "nav_on", "disabled": "nav"},
+      "colors": {"font_color": "mute", "font_hover_color": "text", "font_pressed_color": "gold2", "font_hover_pressed_color": "gold2", "font_focus_color": "mute"},
+      "constants": {"h_separation": 1}
+    },
+    "ChipButton": {
+      "base": "Button",
+      "styles": {"normal": "chip", "hover": "chip_hover", "pressed": "chip_hover", "hover_pressed": "chip_hover"},
+      "colors": {"font_color": "gold2", "font_hover_color": "gold2", "font_pressed_color": "gold2", "font_focus_color": "gold2"}
+    },
+    "PortraitButton": {
+      "base": "Button",
+      "styles": {"normal": "portrait", "hover": "portrait_hover", "pressed": "portrait_on", "hover_pressed": "portrait_on"},
+      "colors": {"font_color": "gold", "font_hover_color": "gold2"},
+      "constants": {"h_separation": 3}
+    },
+    "TileButton": {
+      "base": "Button",
+      "styles": {"normal": "tile", "hover": "tile_hover", "pressed": "tile_on", "hover_pressed": "tile_on", "disabled": "tile_off"},
+      "colors": {"font_color": "text", "font_hover_color": "text", "font_pressed_color": "text", "font_hover_pressed_color": "text", "font_focus_color": "text", "font_disabled_color": "#a9bdb580"}
+    },
+    "ChartNode": {
+      "base": "Button",
+      "styles": {"normal": "node", "hover": "node_hover", "pressed": "node_on", "hover_pressed": "node_on", "disabled": "node"}
+    },
+    "CardButton": {
+      "base": "Button",
+      "styles": {"normal": "card", "hover": "card", "pressed": "card", "hover_pressed": "card", "disabled": "card"}
+    },
+    "PanelContainer": {"styles": {"panel": "sheet"}},
+    "Panel": {"styles": {"panel": "sheet"}},
+    "DialogPanel": {"base": "PanelContainer", "styles": {"panel": "dialog"}},
+    "OverlayPanel": {"base": "PanelContainer", "styles": {"panel": "overlay"}},
+    "ClearPanel": {"base": "PanelContainer", "styles": {"panel": "clear"}},
+    "PillPanel": {"base": "PanelContainer", "styles": {"panel": "pill"}},
+    "VowRow": {"base": "PanelContainer", "styles": {"panel": "vow_row"}},
+    "VowRowSworn": {"base": "PanelContainer", "styles": {"panel": "vow_row_sworn"}},
+    "VowMini": {"base": "PanelContainer", "styles": {"panel": "vow_mini"}},
+    "VowMiniSleep": {"base": "PanelContainer", "styles": {"panel": "vow_mini_sleep"}},
+    "VowChipButton": {"base": "ChipButton", "styles": {"normal": "vow_chip", "hover": "chip_hover", "pressed": "chip_hover", "hover_pressed": "chip_hover"}, "colors": {"font_color": "vow_text", "font_hover_color": "vow_text", "font_pressed_color": "vow_text", "font_focus_color": "vow_text"}},
+    "HeadingLabel": {"base": "Label", "colors": {"font_color": "gold"}, "font": "heading"},
+    "TitleLabel": {"base": "Label", "colors": {"font_color": "text"}, "font": "heading"},
+    "KickerLabel": {"base": "Label", "colors": {"font_color": "gold"}, "font_size": 12, "spacing": 2},
+    "MuteLabel": {"base": "Label", "colors": {"font_color": "mute"}},
+    "ScrollContainer": {"styles": {"panel": "clear", "focus": "clear"}},
+    "VScrollBar": {"styles": {"scroll": "scroll", "scroll_focus": "scroll", "grabber": "grab", "grabber_highlight": "grab_hover", "grabber_pressed": "grab_hover"}},
+    "HScrollBar": {"styles": {"scroll": "scroll", "scroll_focus": "scroll", "grabber": "grab", "grabber_highlight": "grab_hover", "grabber_pressed": "grab_hover"}},
+    "LineEdit": {
+      "styles": {"normal": "field", "focus": "field_focus", "read_only": "field"},
+      "colors": {"font_color": "text", "font_placeholder_color": "#a9bdb580", "caret_color": "gold2", "selection_color": "#deb97855"}
+    },
+    "TextEdit": {
+      "styles": {"normal": "field", "focus": "field_focus", "read_only": "field"},
+      "colors": {"font_color": "text", "font_placeholder_color": "#a9bdb580", "caret_color": "gold2", "selection_color": "#deb97855", "background_color": "#00000000"}
+    },
+    "TooltipPanel": {"styles": {"panel": "tooltip"}},
+    "TooltipLabel": {"colors": {"font_color": "text"}}
+  }
+}

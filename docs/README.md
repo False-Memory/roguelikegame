@@ -28,6 +28,9 @@ reading them:
 | [godot/trial-skeleton.md](godot/trial-skeleton.md) | Trial step 1: a project skeleton, same results on editor, Windows and web |
 | [godot/trial-foes.md](godot/trial-foes.md) | Trial step 2: foes; the built-in trigonometry differs between builds |
 | [godot/trial-saves.md](godot/trial-saves.md) | Saves carry over exactly, with a hand-written JSON reader and writer |
+| [godot/web-host.md](godot/web-host.md) | The folders the web host must copy beside the Godot build's page (music, heroes, masters), and what sign-in needs from it |
+| [godot/cloud.md](godot/cloud.md) | Sign-in and cloud saves in the Godot web build: how they match the browser game, what differs, the review's C1 to C13 |
+| [godot/launch.md](godot/launch.md) | Launching the Godot build at the live address: backup, the deploy call, headers, staging, first sign-in, rollback (the handoff to the server side); [godot/launch-pr.md](godot/launch-pr.md) is the launch PR draft |
 | [port/inventory/](port/inventory/) | The whole JavaScript game, part by part, written as a checklist for the port |
 
 The inventory has eleven parts. How complete it is, and what it must not be used for, is in
@@ -70,6 +73,7 @@ The inventory has eleven parts. How complete it is, and what it must not be used
 
 | Document | What it is |
 |---|---|
+| [reviews/2026-12-23-weapon-visuals/index.html](reviews/2026-12-23-weapon-visuals/index.html) | Every weapon moving: the browser game, the Godot version before and after its missing weapon effects were restored. Open it in a browser |
 | [reviews/2026-12-19-cloud-saves-models-deploy.md](reviews/2026-12-19-cloud-saves-models-deploy.md) | The 18 December changes checked: cloud saves and sign-in, the deploy, animated models, effects, music. What was found, how serious, what was fixed and what was left |
 
 ## Saves

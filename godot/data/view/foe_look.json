@@ -1,0 +1,22 @@
+{
+  "about": "The ordinary foes as the fight draws them (FoeCrowd), after the browser game's r3foes.js. Each kind is a baked model: file names godot/art/enemies/<file>-hi.ef and -lo.ef (copied from assets/enemies, then given outward normals by tools/fix-enemy-normals.py; positions and normals of every vertex for each pose, in a picture the shader reads), drawn as one MultiMesh per kind and detail (hi, lo, and elite: hi recoloured). base_r: the radius the model is made for (a foe's radius over it is its scale, times s); h: the model's height; cyc: world units walked per step cycle; lean, bob: how far it leans into its run and bobs; gallop: a rider's gait; frames: the poses in the file (a file with another number is refused); action: 1 an archer (the three poses after the cycle draw and loose the bow), -1 a rider (one stationary pose after the cycle). crowd: past many foes only the near nearest (and every elite) get the detailed model; foes farther than far_x and far_y view widths from the camera get the plain one, past cull view widths none. cap: the most foes of one kind and detail drawn in a frame (r3foes.js r3fCap). elite: an elite's cloth (vertices between band x h up the body; a rider: ride_band, in front of ride_x) is mixed toward color by mix; its glow colour and size. hit: how long a struck foe flashes white (seconds) and how big it squashes. death: the topple's seconds, the sink's seconds, and how many fallen foes are drawn at once. spawn: seconds rising in place, then seconds to catch up to the moving foe. ink: the dark outline's colour and thickness (0: none), and how far it is sunk away from the camera (world units) so it shows only around a foe's edges. Kinds the fight has that are not listed (rival, master) are drawn elsewhere; an unknown kind is drawn as a bandit.",
+  "kinds": {
+    "bandit": {"file": "bandit", "base_r": 18, "s": 1, "h": 52, "cyc": 70, "lean": 0.2, "bob": 1.6, "frames": 16, "action": 0},
+    "scout": {"file": "scout", "base_r": 14, "s": 1, "h": 40, "cyc": 62, "lean": 0.32, "bob": 1.4, "frames": 16, "action": 0},
+    "guard": {"file": "guard", "base_r": 24, "s": 1, "h": 64, "cyc": 80, "lean": 0.1, "bob": 1.3, "frames": 16, "action": 0},
+    "archer": {"file": "archer", "base_r": 16, "s": 1, "h": 46, "cyc": 68, "lean": 0.15, "bob": 1.5, "frames": 19, "action": 1},
+    "rider": {"file": "rider", "base_r": 17, "s": 0.82, "h": 66, "cyc": 110, "lean": 0.1, "bob": 2.2, "frames": 17, "action": -1, "gallop": true},
+    "warden": {"file": "warden", "base_r": 26, "s": 1, "h": 74, "cyc": 90, "lean": 0.08, "bob": 1.2, "frames": 16, "action": 0},
+    "thief": {"file": "thief", "base_r": 16, "s": 1, "h": 48, "cyc": 64, "lean": 0.28, "bob": 1.8, "frames": 16, "action": 0}
+  },
+  "fallback_kind": "bandit",
+  "crowd": {"many": 60, "near": 30, "far_x": 0.34, "far_y": 0.45, "cull": 1.15, "cap": 300},
+  "elite": {"color": "#814a94", "mix": 0.7, "band": [0.24, 0.84], "ride_band": [0.63, 0.9], "ride_x": 9, "glow": "#ffd16b", "glow_k": 0.11, "glow_size": 3.4},
+  "thief": {"glow": "#ffd66b", "glow_k": 0.34, "glow_size": 5.0},
+  "frost": [0.55, 0.85, 1.45],
+  "hit": {"secs": 0.07, "light": 1.8, "squash": 0.77, "grow": 1.1},
+  "death": {"topple": 0.18, "sink": 0.27, "keep": 96, "splash": "#0c1114", "splash_frost": "#4d6f8a"},
+  "spawn": {"rise": 0.16, "catch_up": 0.14},
+  "ink": {"color": "#0b1719", "width": 0.8, "sink": 3.0},
+  "shadow": {"opacity": 0.5, "size": 2.7, "ride": [3.6, 2.2]}
+}

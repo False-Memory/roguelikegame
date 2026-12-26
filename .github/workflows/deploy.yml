@@ -1,3 +1,10 @@
+# Publishes main to players. A push to main runs it; nothing is sent to the server unless every check below passed.
+#   checks       the JavaScript reference still parses (it stays in the repository, no longer served at /) and the
+#                cloud server's own tests
+#   godot-web    the Godot test suites, then the players' web export, packed as godot-web.tar.gz (godot-web.yml)
+#   deploy       sends that archive to the server's /_deploy, signed in with GitHub's OIDC token
+# The server unpacks the archive as the site's root and copies music/, heroes/ and bosses/ from assets/ beside it
+# (docs/godot/launch.md, step 3). The archive is also kept as this run's artifact "godot-web" for 30 days.
 name: Deploy to Production
 
 on:
@@ -7,14 +14,13 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
 jobs:
-  verify-and-deploy:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -42,10 +48,36 @@ jobs:
         working-directory: cloud
         run: npm ci && npm test
 
+  godot-web:
+    uses: ./.github/workflows/godot-web.yml
+
+  deploy:
+    needs: [checks, godot-web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the built site
+        uses: actions/download-artifact@v4
+        with:
+          name: godot-web
+          path: site
+
+      - name: Check the archive is the one the tests passed
+        env:
+          WANT: ${{ needs.godot-web.outputs.sha256 }}
+        run: |
+          got=$(sha256sum site/godot-web.tar.gz | cut -d' ' -f1)
+          [ -n "$WANT" ] && [ "$got" = "$WANT" ] || { echo "archive sha256 $got, expected $WANT"; exit 1; }
+
+      # The body is the archive. The headers name the commit it was built from and its SHA-256, so the server can
+      # check both before it unpacks anything (docs/godot/launch.md, "What /_deploy must do").
       - name: Trigger production deploy
         env:
           DEPLOY_URL: https://sworntotheend.michaelyklam.me/_deploy
           AUDIENCE: https://sworntotheend.michaelyklam.me
+          SHA256: ${{ needs.godot-web.outputs.sha256 }}
         run: |
           OIDC_TOKEN=$(curl -fsSL \
             -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
@@ -54,7 +86,11 @@ jobs:
           test -n "$OIDC_TOKEN" && [ "$OIDC_TOKEN" != "null" ]
           curl -fsS -X POST \
             -H "Authorization: Bearer ${OIDC_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --max-time 120 \
+            -H "Content-Type: application/gzip" \
+            -H "X-Sworn-Build: godot-web" \
+            -H "X-Sworn-Commit: ${GITHUB_SHA}" \
+            -H "X-Sworn-Sha256: ${SHA256}" \
+            --data-binary @site/godot-web.tar.gz \
+            --max-time 600 \
             -w "\nHTTP %{http_code}\n" \
             "${DEPLOY_URL}"
