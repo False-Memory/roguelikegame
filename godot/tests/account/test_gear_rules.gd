@@ -38,7 +38,7 @@ func test_a_the_tables_hold_the_owners_limits() -> void:
 		eq(AccountNum.f(row[6]) > 0.0, i + 1 > 11, "level %d: Prismatic past level 11" % [i + 1])
 		eq(AccountNum.f(row[0]) > 0.0, i + 1 < 9, "level %d: Common below level 9" % [i + 1])
 		eq(AccountNum.f(row[1]) > 0.0, i + 1 > 1 and i + 1 < 11, "level %d: Uncommon on levels 2 to 10" % [i + 1])
-	eq(JsJson.write(_merit()["items"]), "[1,1,2,2,3,3,4,4,5,5,6,6]", "one more item every two levels")
+	eq(JsJson.write(_merit()["items"]), "[1,1,1,1,2,2,2,2,3,3,3,3]", "what a level just reached gives")
 	var levels: Array = _merit()["levels"]
 	for i: int in range(1, levels.size()):
 		ok(AccountNum.f(levels[i]) > AccountNum.f(levels[i - 1]), "the thresholds rise (%d)" % i)
@@ -157,9 +157,20 @@ func test_e_tiers_by_stage_never_by_tribulation() -> void:
 	eq(vowed["tier"], calm["tier"], "and never the tier")
 
 
-## How many items the merit level of m gives.
+## How many items m's merit gives.
 func _items_at(m: Dictionary) -> float:
-	return AccountNum.f((_merit()["items"] as Array)[int(AccountNum.f(m["level"])) - 1])
+	return RunBank._item_count(_merit(), AccountNum.f(m["level"]), AccountNum.f(m["points"]))
+
+
+## How far into its level the merit is decides how many items drop (the owner, 25 December 2026).
+func test_e_the_way_through_a_level_gives_the_items() -> void:
+	var md: Dictionary = _merit()
+	for row: Array in [[800.0, 1.0], [1149.0, 1.0], [1150.0, 2.0], [1324.0, 2.0], [1325.0, 3.0], [1499.0, 3.0], [1500.0, 1.0],
+			[10000.0, 2.0], [13000.0, 3.0], [14500.0, 4.0], [16000.0, 2.0], [40000.0, 3.0], [64999.0, 5.0],
+			[150000.0, 3.0], [175000.0, 4.0], [187500.0, 5.0], [9000000.0, 5.0]]:
+		var p: float = row[0]
+		eq(RunBank._item_count(md, RunBank._merit_level(md, p), p), row[1], "%s merit" % JsNum.num_text(p))
+	eq(RunBank._item_count(md, 3.0, 1200.0), 1.0, "a level the master lifted to, above the merit: its first count")
 
 
 ## Stage 1's kill cap and an Ascent floor's (merit's caps are made from the fight's run lengths).
@@ -237,7 +248,6 @@ func test_f_merit_levels_with_and_without_the_master() -> void:
 	ok(AccountNum.f(lost["kills"]) < _cap(), "ten active minutes on a stage stay under its cap")
 	eq(lost["items"], _items_at(lost), "a lost run rolls what its level gives")
 	eq(won["items"], _items_at(won), "so does a won one")
-	ok(AccountNum.f(won["items"]) > AccountNum.f(lost["items"]), "winning brings more items")
 	ok(absf(AccountNum.f(won["points"]) - AccountNum.f(lost["points"]) - 2.0 * _cap()) < 1e-6, "the master adds twice the cap, whatever the time")
 	ok(AccountNum.f(won["level"]) >= AccountNum.f(lost["level"]) + 1.0, "the master lifts the level at least one (%s -> %s)"
 			% [JsNum.num_text(AccountNum.f(lost["level"])), JsNum.num_text(AccountNum.f(won["level"]))])
@@ -366,7 +376,7 @@ func test_f4_full_climbs_beat_checkpoints() -> void:
 	ok(AccountNum.f(full["points"]) > AccountNum.f(check_on["points"]), "floors 1 to 10 in one run give more than a checkpoint run")
 	ok(AccountNum.f(check["points"]) > AccountNum.f(check_none["points"]) + 8.0 * _floor_cap() * AccountContent.num(_merit(), "skip_credit"),
 			"clearing the checkpoint floor credits the floors below it")
-	eq(check_none["items"], 1.0, "a checkpoint run that clears nothing still rolls, on its kills")
+	eq(check_none["items"], 3.0, "a checkpoint run that clears nothing still rolls, on its kills")
 	eq(full["tier"], AccountGear.best_tier(acc), "the Ascent rolls the tier of the best open stage")
 	eq(full["boss"], true, "the guardians felled are bosses")
 	var far: Dictionary = SaveClean.new().fresh()
