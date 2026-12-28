@@ -21,7 +21,7 @@
     "dash": {
       "title": "Wind Step",
       "text": "Press Space while moving. You dash straight through foes unharmed, then it recharges.",
-      "touch": "Tap the 风 button while moving. You dash straight through foes unharmed, then it recharges."
+      "touch": "Tap the Wind Step button while moving. You dash straight through foes unharmed, then it recharges."
     },
     "qi": {
       "title": "Gather qi",
@@ -76,7 +76,7 @@
     "hurt": {
       "title": "You are hurt",
       "text": "The red bar at the top left is your health. Wind Step out when foes close in around you.",
-      "touch": "The red bar at the top left is your health. Use the 风 button when foes close in around you."
+      "touch": "The red bar at the top left is your health. Use the Wind Step button when foes close in around you."
     }
   },
   "first": "You gathered enough qi for a new level. Take one card.",

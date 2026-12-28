@@ -723,7 +723,7 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 		music.run_start()
 	# game.js runStart's announcement, for touch or for keys.
 	tutor.run_began(fight, from)
-	hud.note("Drag anywhere to move  ·  tap 风 to dash" if touch.used else "Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
+	hud.note("Drag anywhere to move  ·  tap Wind Step to dash" if touch.used else "Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
 	if driver.waiting():
 		_open_choice()
 	world.update(fight, 0.0)

@@ -76,7 +76,7 @@ func refresh(f: Fight) -> void:
 			var e: Dictionary = entries[i] if i < entries.size() else {"kind": kind, "id": "", "level": 0, "max": 0,
 					"look": "locked", "glyph": str(k[1]), "color": "#bda572"}
 			slots.append(e)
-			var box: Control = _slot(e)
+			var box: Control = slot_of(e)
 			group.add_child(box)
 			if e["id"] != "":
 				equipped[e["id"]] = box
@@ -113,7 +113,8 @@ func _entries(f: Fight, ar: Armory, kind: String) -> Array[Dictionary]:
 	return out
 
 
-func _slot(e: Dictionary) -> Control:
+## One slot as the bar draws it (the results' final build shows the same).
+static func slot_of(e: Dictionary) -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -127,6 +128,7 @@ func _slot(e: Dictionary) -> Control:
 	pips.of = of
 	pips.pip = PIP
 	pips.custom_minimum_size = Vector2(SLOT, PIP)
+	pips.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(pips)
 	return box
 

@@ -152,10 +152,10 @@ func test_bank_after_a_run() -> void:
 	var totals: Dictionary = m.account["totals"]
 	eq(AccountNum.f(totals["runs"]), 1.0, "one run counted")
 	var res: String = FightHud.panel_text(m.hud.result_panel)
-	ok(res.contains("+%s Jade" % LobbyText.num(AccountNum.f(m.banked["jade"]))), "the result shows the Jade banked")
-	ok(res.contains("+%s Renown" % LobbyText.num(AccountNum.f(m.banked["fame"]))), "and the Renown")
-	ok(res.contains("+%s Bone-Tempering Pills" % LobbyText.num(AccountNum.f(m.banked["pills"]))), "and the pills found")
-	ok(m.hud.result_info.text.contains("Defeated %d" % m.fight.kills), "the tally shows the foes defeated")
+	ok(res.contains("+%s\nJade" % LobbyText.num(AccountNum.f(m.banked["jade"]))), "the result shows the Jade banked")
+	ok(res.contains("+%s\nRenown" % LobbyText.num(AccountNum.f(m.banked["fame"]))), "and the Renown")
+	ok(res.contains("+%s\nPills" % LobbyText.num(AccountNum.f(m.banked["pills"]))), "and the pills found")
+	ok(res.contains("%s\nDefeated" % LobbyText.num(float(m.fight.kills))), "the tally shows the foes defeated")
 	ok(res.contains("Damage dealt") and res.contains("Final build"), "the damage and the final build")
 	eq(AccountNum.f((m.account["sav"] as Dictionary)["n"]), 0.0, "no store: the save is never stamped")
 	_done(m)
@@ -369,7 +369,7 @@ func test_loss_shows_the_result() -> void:
 	eq(m.fight.result, "lost", "the fight is lost")
 	ok(m.hud.result_panel.visible, "result screen shown")
 	eq(m.hud.result_title.text, "The journey ends", "result says the journey ends")
-	ok(m.hud.result_info.text.contains("Defeated"), "result shows the foes defeated")
+	ok(FightHud.panel_text(m.hud.result_tally).contains("Defeated"), "result shows the foes defeated")
 	var at: int = m.fight.steps
 	m.frame(FRAME_US)
 	eq(m.fight.steps, at, "no step after the end")
@@ -492,7 +492,7 @@ func test_a_climb_from_the_game() -> void:
 	m.hud.show_result(m.fight, m.banked, m.account)
 	var rt: String = FightHud.panel_text(m.hud.result_panel)
 	ok(rt.contains("Fell on floor 1 · 0 cleared"), "the results show the climb: " + rt)
-	ok(rt.contains("Purse kept (fall): ◆ 0 · ★ 0") and not rt.contains(" XP"), "and the purse kept, with no hero experience")
+	ok(rt.contains("Purse kept (fall)\n0\n0") and not rt.contains(" XP"), "and the purse kept, with no hero experience")
 	_done(m)
 
 

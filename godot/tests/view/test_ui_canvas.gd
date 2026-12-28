@@ -16,13 +16,13 @@ func test_short_windows_allow_more_room_for_touch_targets() -> void:
 	var hud: FightHud = FightHud.new()
 	hud.root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	var pause: Control = hud.pause_cols[0].get_parent().get_parent() as Control
-	var results: Control = hud.result_cols[0].get_parent().get_parent() as Control
+	var results: Control = FightHud._scroll_of(hud.result_cols[0])
 	hud.root.size = Vector2(1298, 600)
 	hud.root.resized.emit()
 	eq(pause.custom_minimum_size.y, 210.0, "pause gives actions room")
-	eq(results.custom_minimum_size.y, 290.0, "results give actions room")
+	eq(results.custom_minimum_size.y, 276.0, "results give actions room")
 	hud.root.size = Vector2(1600, 900)
 	hud.root.resized.emit()
 	eq(pause.custom_minimum_size.y, 330.0, "pause restores the full list")
-	eq(results.custom_minimum_size.y, 410.0, "results restore the full list")
+	eq(results.custom_minimum_size.y, 576.0, "results use a tall window")
 	hud.free()

@@ -105,6 +105,8 @@ async function main() {
     await sleep(2500)
     await shot('fight')
     // Use the checks-only probe so slow rendering cannot turn the card shot into another fight shot.
+    // The master's health over the build bar, a stage event's banner, the hero hurt (tests build only).
+    await call('master'); await sleep(1500); await shot('fight-master')
     await call('fx:pickups')
     await shot('pickups')
     await call('fx:level')
@@ -122,8 +124,14 @@ async function main() {
     }
     await page.keyboard.press('Escape'); await sleep(600)
     await shot('pause')
-    await call('result'); await sleep(400)
+    // The results as a full run would fill them (made-up numbers: web_probe.gd _as_if_ran).
+    await call('fx:ran'); await call('result'); await sleep(400)
     await shot('result')
+    await page.mouse.move(400, 500); await page.mouse.wheel(0, 900); await sleep(300)
+    await page.mouse.move(900, 500); await page.mouse.wheel(0, 900); await sleep(500)
+    await shot('result-low')
+    await page.setViewportSize({ width: 844, height: 390 }); await sleep(1200); await shot('result-phone')
+    await page.setViewportSize({ width: 1920, height: 1080 }); await sleep(1200); await shot('result-1920')
     await context.close()
     // The Courtyard with every vow sworn (eighteen tags, the four peak vows too), on an account at the highest rank:
     // it still fits.

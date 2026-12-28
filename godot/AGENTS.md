@@ -152,6 +152,12 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   `tests/out/style/` (headless).
 - The item illustrations in `art/items/` load through `ItemIcons.catalog(id)` and `ItemIcons.gear(item)`. The
   `items` suite checks the base and wider arsenal, boons, gear slots and uniques. See `docs/godot/item-icons.md`.
+- The HUD's and the results' pieces: `VitalBar` (every bar: health, qi, master, progress), `WindStep` (the dash
+  medallion, drawn on the touch button too), `RunLog` (the run sampled for the graph; the HUD keeps it, `clear` on a
+  new run), `RunChart` (the graph) and `RunResult` (all the results' content). Pictures for things that are not arts
+  (Jade, time, kills, the ward) are `marks` in `data/view/icons.json`: `GlyphIcon.mark(name, px)`.
+- A texture loaded inside `_draw` and held by nothing is freed after it and shows as a white shape: keep it in a member.
+- `style-shots.cjs` shows the results of a made-up full run (`fx:ran` in `web_probe.gd`, checks build only).
 - The fight's feedback (numbers, texts, swings, bursts, sparks, shake) is `FightFx` (`view/fight_fx.gd`) over the
   table `data/view/effects.json`. A new look is a row in its `looks` (one of the eight shapes); the fight names it
   with `Fight.vfx` (a picture-only event: never let it draw randomness or change a result), and the view test
