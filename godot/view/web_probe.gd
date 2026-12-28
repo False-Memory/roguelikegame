@@ -314,6 +314,43 @@ static func _for_checks(cmd: String) -> bool:
 	return false
 
 
+## For screenshots of the results: the fight as a full run would leave it. The art levels, the damage by source, the loot
+## and the graph's samples are made up here, and a build for the checks says so nowhere else.
+func _as_if_ran(f: Fight) -> void:
+	var ar: Armory = f.heroes[0].armory
+	var left: float = 412000.0
+	for id: String in ["sword", "palm", "fan", "bell", "guqin", "spirit"]:
+		if ar.weapons.size() < 6 and not ar.weapons.has(id):
+			ar.weapons[id] = 3 + ar.weapons.size()
+	for id: String in ["fang", "swift", "iron"]:
+		ar.passives[id] = 3
+	for id: Variant in ar.weapons:
+		f.damage_by[id] = left
+		f.damage_total += left
+		left *= 0.55
+	ar.awake["sword"] = true
+	f.steps = roundi(302.0 / f.dt)
+	f.jade += 640.0
+	f.stones += 45
+	f.kills += 1480
+	f.elites += 9
+	f.loot.append_array([{"type": "merit", "n": 30}, {"type": "shard", "n": 3, "own": true}, {"type": "page"}])
+	var l: RunLog = main.hud.run_log
+	l.clear()
+	var sum: float = 0.0
+	for i: int in 151:
+		var at: float = 2.0 * float(i)
+		l.t.append(at)
+		l.damage.append(sum)
+		l.health.append(clampf(0.75 + 0.3 * sin(at * 0.07) - at * 0.0008, 0.05, 1.0))
+		sum += f.damage_total / 151.0 * (at / 150.0) * (1.0 + 0.5 * sin(at * 0.21))
+	l.mark(64.0, "Bandit raid", {"mark": "events"}, false)
+	l.mark(121.0, "Awakened: " + FightHud.art_name(f, "sword"), {"id": "sword"}, true)
+	l.mark(188.0, "Swarm", {"mark": "events"}, false)
+	l.mark(240.0, "The master came", {"mark": "master"}, true)
+	l.mark(274.0, "Rose again (a life spent)", {"mark": "life"}, true)
+
+
 func _fx_show(what: String) -> void:
 	var f: Fight = main.fight
 	var fx: FightFx = main.world.fx
@@ -323,6 +360,8 @@ func _fx_show(what: String) -> void:
 		"level":
 			if main.state == GameMain.State.RUNNING:
 				Loot.level_up(f, h)
+		"ran":
+			_as_if_ran(f)
 		"pickups":
 			# Space the two restored models apart, outside the hero's collection radius.
 			for i: int in 3:

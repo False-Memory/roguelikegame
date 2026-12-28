@@ -29,6 +29,11 @@ static func catalog(item_id: String) -> Texture2D:
 	return _texture(CATALOG_DIR, item_id)
 
 
+## A gear painting by its file name (a view's mark such as the dash's Wind Boots), or null.
+static func gear_named(file: String) -> Texture2D:
+	return _texture(GEAR_DIR, file)
+
+
 ## A saved gear dictionary. Try the unique ID, then the base name within its slot.
 static func gear(item: Dictionary) -> Texture2D:
 	var slot: String = str(item.get("slot", ""))

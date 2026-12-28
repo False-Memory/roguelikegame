@@ -126,30 +126,15 @@ static func glyph(f: Fight, id: String) -> String:
 	return "?"
 
 
-## hud.js hudBuildList: each kind with its slots, every art with its level pips, Awakened or Union.
-static func build_list(f: Fight) -> String:
-	var ar: Armory = f.heroes[0].armory
-	var lines: PackedStringArray = PackedStringArray()
-	for kind: Variant in SLOT_KINDS:
-		var k: Array = kind
-		var group: Dictionary = ar.get(str(k[0]))
-		var rows: PackedStringArray = PackedStringArray()
-		for id: Variant in group:
-			var sid: String = str(id)
-			var a: Dictionary = f.data.arts.get(sid, {})
-			var lv: int = group[id]
-			rows.append("  %s  %s%s" % [art_label(f, sid), pips(lv, int(FightData.num(a, "max"))),
-					"  Awakened" if ar.awake.has(sid) else ""])
-		var n: int = group.size()
-		if str(k[0]) == "weapons":
-			for id: Variant in ar.fused:
-				rows.append("  %s  Union" % FightHud.art_name(f, str(id)))
-				n += 1
-		lines.append("%s %d / %d" % [str(k[2]), n, ar.slot_cap(str(k[1]))])
-		if rows.is_empty():
-			lines.append("  None yet")
-		lines.append_array(rows)
-	return "\n".join(lines)
+## A fight's art or union colour (null for one with none).
+static func color_of(f: Fight, id: String) -> Variant:
+	var a: Dictionary = f.data.arts.get(id, {})
+	if a.has("color"):
+		return a["color"]
+	for u: Dictionary in f.data.all_unions():
+		if str(u.get("id")) == id:
+			return u.get("color", null)
+	return null
 
 
 ## arts.js artArsMet(u, h): the unlock u is met by a hero of h's level and stars.
@@ -224,8 +209,8 @@ static func recipes(f: Fight) -> Array:
 
 
 ## hud.js hudLoot: what the run has found so far. Gear is rolled from the run's merit when it ends (the owner, 21
-## December 2026): the merit seals picked up are counted here.
-static func loot_so_far(f: Fight, jade: float) -> String:
+## December 2026): the merit seals picked up are counted here. Each {name, n, mark (icons.json marks)}.
+static func loot_so_far(f: Fight, jade: float) -> Array[Dictionary]:
 	var shards: int = 0
 	var pages: int = 0
 	var seals: int = 0
@@ -237,15 +222,15 @@ static func loot_so_far(f: Fight, jade: float) -> String:
 				pages += 1
 			"merit":
 				seals += int(FightData.num(e, "n"))
-	var out: PackedStringArray = PackedStringArray(["◆ %d Jade" % int(jade), "◈ %d Spirit Stones" % f.stones])
+	var out: Array[Dictionary] = [{"name": "Jade", "n": floorf(jade), "mark": "jade"},
+			{"name": "Spirit Stones", "n": float(f.stones), "mark": "stones"}]
 	if shards > 0:
-		out.append("%d hero shard%s" % [shards, "s" if shards > 1 else ""])
+		out.append({"name": "Hero shards", "n": float(shards), "mark": "shard"})
 	if pages > 0:
-		out.append("%d manual page%s" % [pages, "s" if pages > 1 else ""])
+		out.append({"name": "Manual pages", "n": float(pages), "mark": "guide"})
 	if seals > 0:
-		out.append("%d merit seal%s" % [seals, "s" if seals > 1 else ""])
-	out.append("gear at the end")
-	return GameFont.shown(" · ".join(out))
+		out.append({"name": "Merit seals", "n": float(seals), "mark": "merit"})
+	return out
 
 
 ## hud.js hudStats: the hero's numbers now.
@@ -313,24 +298,6 @@ static func ascent_pause(f: Fight, purse: Dictionary) -> Array:
 			head, asc_num(AccountNum.or0(k.get("jade", null))), asc_num(AccountNum.or0(k.get("fame", null)))])]
 
 
-## The pause's sections, in hud.js hudPauseParts's order.
-static func pause_sections(f: Fight, st: Dictionary, purse: Dictionary, jade: float) -> Array:
-	var out: Array = [["Your build", build_list(f)]]
-	var rec: Array = recipes(f)
-	if not rec.is_empty():
-		var lines: PackedStringArray = PackedStringArray()
-		for r: Variant in rec:
-			var row: Array = r
-			lines.append(("✓ " if row[1] == true else "  ") + str(row[0]))
-		out.append(["Recipes", "\n".join(lines)])
-	out.append(["Loot so far", loot_so_far(f, jade)])
-	out.append(["Stats", stats(f)])
-	for s: Array in [vows_pause(f, st), ascent_pause(f, purse)]:
-		if not s.is_empty():
-			out.append(s)
-	return out
-
-
 # ---------------------------------------------------------------- results
 
 ## What shards given to a five-star hero become (AccountActions.spill_max_shards), told beside a rank's shards.
@@ -367,182 +334,55 @@ static func rank_note(n: Dictionary) -> String:
 	return line + ("\n    Received: " + " · ".join(gifts) if not gifts.is_empty() else "")
 
 
-## hud.js hudTally.
-static func tally(r: Dictionary) -> String:
-	return "Time %s  ·  Defeated %d  ·  Elites %d  ·  Events %d" % [FightHud.clock_text(AccountNum.or0(r.get("time", null))),
-		int(AccountNum.or0(r.get("kills", null))), int(AccountNum.or0(r.get("elites", null))),
-		int(AccountNum.or0(r.get("events", null)))]
-
-
-## hud.js hudRewards: Jade, Renown, Spirit Stones, the shards and the manual pages.
-static func rewards(r: Dictionary, acc: Dictionary) -> String:
-	var out: PackedStringArray = PackedStringArray(["◆ +%s Jade" % LobbyText.num(AccountNum.or0(r.get("jade", null))),
-		"✦ +%s Renown" % LobbyText.num(AccountNum.or0(r.get("fame", null))),
-		"◈ +%s Spirit Stones" % LobbyText.num(AccountNum.or0(r.get("stones", null)))])
-	var shards: Array = r.get("shards", [])
-	for i: int in shards.size():
-		var n: float = AccountNum.or0(shards[i])
-		if n > 0.0:
-			out.append("+%s %s shard%s" % [LobbyText.num(n), TestAccount.hero_name(i), "s" if n > 1.0 else ""])
-	var pages: Dictionary = r.get("pages", {})
-	var per: float = _c().pages_per_manual
-	var have_all: Dictionary = AccountNum.meta_obj(acc.get("pages", null))
-	for id: Variant in pages:
-		var n: float = AccountNum.f(pages[id])
-		var have: float = minf(per, AccountNum.or0(have_all.get(id, null)))
-		out.append("+%s %s page%s · %s/%s" % [LobbyText.num(n), LobbyText.art_name(str(id)), "s" if n > 1.0 else "",
-				LobbyText.num(have), LobbyText.num(per)])
-	return GameFont.shown("   ".join(out))
-
-
-## hud.js hudHeroXp, now the hero's line of the results: runs give no hero experience (the owner, 22 December 2026);
-## they give Bone-Tempering Pills, which buy levels on the hero page (RunBank: r.pills).
-static func hero_xp(r: Dictionary) -> String:
-	var hero: int = int(AccountNum.or0(r.get("hero", null)))
-	var after: float = AccountNum.or0(r.get("levelAfter", null))
-	var t: String = "%s  ·  Level %d" % [TestAccount.hero_name(hero), int(after)]
-	t += "  ·  +%s Bone-Tempering Pills" % LobbyText.num(AccountNum.or0(r.get("pills", null)))
-	return t
-
-
-## hud.js hudNews: unlocks and other news of the run.
-static func news(r: Dictionary, acc: Dictionary) -> String:
-	var out: PackedStringArray = PackedStringArray()
+## hud.js hudNews: unlocks and other news of the run, each {text, mark (icons.json) or id (an art's painting)}.
+static func news(r: Dictionary, acc: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var stage: int = int(AccountNum.or0(r.get("stage", null)))
 	if r.get("perilUnlocked", false) == true:
-		out.append("Tribulation %d unlocked for %s" % [int(AccountNum.or0(r.get("peril", null))) + 1, TestAccount.stage_name(stage)])
+		out.append({"mark": "master", "text": "Tribulation %d unlocked for %s" % [int(AccountNum.or0(r.get("peril", null))) + 1, TestAccount.stage_name(stage)]})
 	for i: Variant in r.get("trialsOpened", []):
-		out.append("New trial opened · " + TestAccount.stage_name(int(AccountNum.f(i))))
+		out.append({"mark": "trial", "text": "New trial opened · " + TestAccount.stage_name(int(AccountNum.f(i)))})
 	var ranks: Array = r.get("ranks", [])
 	if r.get("rankUp", false) == true and ranks.is_empty():
-		var k: int = AccountProgress.rank_index(acc)
-		var realm: Dictionary = _c().realms[k]
-		out.append("New rank · %s — %s" % [realm.get("name", ""), realm.get("reward", "")])
+		var realm: Dictionary = _c().realms[AccountProgress.rank_index(acc)]
+		out.append({"mark": "rank", "text": "New rank · %s — %s" % [realm.get("name", ""), realm.get("reward", "")]})
 	for id: Variant in r.get("learned", []):
-		out.append("Manual learned · %s now appears in level-ups" % LobbyText.art_name(str(id)))
+		out.append({"id": str(id), "text": "Manual learned · %s now appears in level-ups" % LobbyText.art_name(str(id))})
 	for id: Variant in r.get("arsenalNew", []):
-		out.append("Arsenal · %s unlocked" % LobbyText.art_name(str(id)))
-	return "\n".join(out)
-
-
-## vows.js's results section.
-static func vows_result(r: Dictionary) -> Array:
-	var v: Dictionary = r.get("vows", {})
-	if not v.has("pts"):
-		return []
-	var pts: float = AccountNum.f(v["pts"])
-	var won: bool = v.get("won", false) == true
-	var names: PackedStringArray = PackedStringArray()
-	for e: Variant in v.get("list", []):
-		var pair: Array = e
-		names.append("%s %s" % [(_c().vow_by_id[str(pair[0])] as Dictionary)["name"], ROMAN[int(AccountNum.f(pair[1]))]])
-	var lines: PackedStringArray = PackedStringArray([", ".join(names), "Bonus applied: " + LobbyVows.bonus_text(pts, won)])
-	if v.get("record", false) == true:
-		lines.append("New record for %s: %d points" % [TestAccount.stage_name(int(AccountNum.or0(r.get("stage", null)))), int(pts)])
-	var seals: Array = v.get("seals", [])
-	if not seals.is_empty():
-		var s: PackedStringArray = PackedStringArray()
-		for e: Variant in seals:
-			var pair: Array = e
-			s.append("%s %s" % [(_c().vow_by_id[str(pair[0])] as Dictionary)["name"], ROMAN[int(AccountNum.f(pair[1]))]])
-		lines.append("New seals: " + ", ".join(s))
-	return [("Vows kept: " if won else "Vows sworn: ") + "%d points" % int(pts), "\n".join(lines)]
-
-
-## ascent.js's results section.
-static func ascent_result(r: Dictionary) -> Array:
-	var a: Dictionary = r.get("ascent", {})
-	if a.is_empty():
-		return []
-	var fell: bool = a.get("fell", false) == true
-	var floor_n: float = AccountNum.or0(a.get("floor", null))
-	var lines: PackedStringArray = PackedStringArray()
-	lines.append(("Fell on floor %d · %d cleared" % [int(AccountNum.or0(a.get("at", null))), int(floor_n)]) if fell
-			else "Descended after floor %d" % int(floor_n))
-	lines.append("Purse earned: " + _purse(a.get("purse", {}) as Dictionary))
-	lines.append("Purse kept%s: %s" % [" (fall)" if fell else "", _purse(a.get("kept", {}) as Dictionary)])
-	if a.get("record", false) == true and floor_n > 0.0:
-		lines.append("New record for %s: floor %d" % [TestAccount.stage_name(int(AccountNum.or0(r.get("stage", null)))), int(floor_n)])
-	elif a.get("heroRecord", false) == true and floor_n > 0.0:
-		lines.append("New best for %s: floor %d" % [TestAccount.hero_name(int(AccountNum.or0(r.get("hero", null)))), int(floor_n)])
-	return ["Ascent", GameFont.shown("\n".join(lines))]
-
-
-static func _purse(x: Dictionary) -> String:
-	return "◆ %s · ✦ %s" % [asc_num(AccountNum.or0(x.get("jade", null))), asc_num(AccountNum.or0(x.get("fame", null)))]
-
-
-## The results' sections on the left (hud.js hudResultParts's gains), in its order: the rewards, the hero's
-## experience, the news, the parts of ranks.js, vows.js and ascent.js, the equipment found and salvaged.
-static func result_gains(r: Dictionary, acc: Dictionary) -> Array:
-	var out: Array = [["", rewards(r, acc)], ["", hero_xp(r)]]
-	var n: String = news(r, acc)
-	if n != "":
-		out.append(["", n])
-	var ranks: Array = r.get("ranks", [])
-	if not ranks.is_empty():
-		var lines: PackedStringArray = PackedStringArray()
-		for e: Variant in ranks:
-			lines.append(rank_note(e as Dictionary))
-		out.append(["Renown ranks", "\n".join(lines)])
-	for s: Array in [vows_result(r), ascent_result(r)]:
-		if not s.is_empty():
-			out.append(s)
-	var lost: Array = r.get("salvaged", [])
-	var lost_ids: Dictionary = {}
-	for it: Variant in lost:
-		lost_ids[AccountNum.or0((it as Dictionary).get("id", null))] = true
-	var kept: PackedStringArray = PackedStringArray()
-	for it: Variant in r.get("items", []):
-		var d: Dictionary = it
-		if not lost_ids.has(AccountNum.or0(d.get("id", null))):
-			kept.append(LobbyText.item_line(d))
-	var m: Dictionary = AccountNum.meta_obj(r.get("merit", null))
-	if not m.is_empty():
-		kept.insert(0, "Merit %s · level %s%s" % [LobbyText.num(JsNum.math_floor(AccountNum.or0(m.get("points", null)))),
-				LobbyText.num(AccountNum.or0(m.get("level", null))), " · tier %s" % LobbyText.num(AccountNum.or0(m.get("tier", null)))
-				if AccountNum.or0(m.get("items", null)) > 0.0 else " · too little for gear"])
-	if not kept.is_empty():
-		out.append(["Equipment found", "\n".join(kept)])
-	if not lost.is_empty():
-		var names: PackedStringArray = PackedStringArray()
-		for it: Variant in lost:
-			names.append(LobbyText.item_line(it as Dictionary))
-		var stones: float = AccountNum.or0(r.get("salvageStones", null))
-		names.append(GameFont.shown(("Broken down for ◈ %s Spirit Stones · " % LobbyText.num(stones) if stones > 0.0 else "") +
-				"free space in the Armory to keep future finds"))
-		out.append(["Salvaged · bag full", "\n".join(names)])
+		out.append({"id": str(id), "text": "Arsenal · %s unlocked" % LobbyText.art_name(str(id))})
 	return out
 
 
-## hud.js hudDamage: the eight largest sources, the rest summed, with their shares.
-static func damage(f: Fight) -> String:
-	var all: Array = []
+## A vow and its degree: "Iron Tide II" ([id, degree]).
+static func vow_name(pair: Array) -> String:
+	return "%s %s" % [(_c().vow_by_id[str(pair[0])] as Dictionary)["name"], ROMAN[int(AccountNum.f(pair[1]))]]
+
+
+## hud.js hudDamage: the eight largest sources and the rest summed, largest first: {id ("" for the rest), name,
+## value, share}.
+static func damage_rows(f: Fight) -> Array[Dictionary]:
+	var all: Array[Dictionary] = []
 	var total: float = 0.0
 	for k: Variant in f.damage_by:
 		var v: float = f.damage_by[k]
 		if v > 0.0:
-			all.append([v, str(k)])
+			all.append({"id": str(k), "name": _source(f, str(k)), "value": v})
 			total += v
-	all.sort_custom(func(a: Array, b: Array) -> bool: return AccountNum.f(a[0]) > AccountNum.f(b[0]))
-	if all.is_empty():
-		return "No damage dealt"
-	var rows: Array = all.slice(0, 8)
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return AccountNum.f(a["value"]) > AccountNum.f(b["value"]))
+	var out: Array[Dictionary] = all.slice(0, 8)
 	var rest: float = 0.0
 	for i: int in range(8, all.size()):
-		rest += AccountNum.f((all[i] as Array)[0])
-	var lines: PackedStringArray = PackedStringArray()
-	for r: Variant in rows:
-		var row: Array = r
-		lines.append(_dmg_line(_source(f, str(row[1])), AccountNum.f(row[0]), total))
+		rest += AccountNum.f(all[i]["value"])
 	if rest > 0.0:
-		lines.append(_dmg_line("Everything else", rest, total))
-	return "\n".join(lines)
+		out.append({"id": "", "name": "Everything else", "value": rest})
+	for row: Dictionary in out:
+		row["share"] = AccountNum.f(row["value"]) / total
+	return out
 
 
-static func _dmg_line(name: String, n: float, total: float) -> String:
-	var share: float = n / total
-	return "%s  %s  %s" % [name, compact(n), "<1%" if share < 0.005 else pct(share)]
+## A share as the results show it: "<1%" rather than 0%.
+static func share_text(share: float) -> String:
+	return "<1%" if share < 0.005 else pct(share)
 
 
 ## hud.js hudSource: an art, a union, gear or "Other".
@@ -551,18 +391,3 @@ static func _source(f: Fight, id: String) -> String:
 	if name != id or f.data.arts.has(id):
 		return name
 	return "Equipment" if id == "gear" else "Other"
-
-
-## hud.js hudFinalBuild: every art with its level, Awakened or Union.
-static func final_build(f: Fight) -> String:
-	var ar: Armory = f.heroes[0].armory
-	var out: PackedStringArray = PackedStringArray()
-	for kind: Variant in SLOT_KINDS:
-		var group: Dictionary = ar.get(str((kind as Array)[0]))
-		for id: Variant in group:
-			var lv: int = group[id]
-			out.append("%s · Level %d%s" % [art_label(f, str(id)), lv, " · Awakened" if ar.awake.has(str(id)) else ""])
-		if str((kind as Array)[0]) == "weapons":
-			for id: Variant in ar.fused:
-				out.append(FightHud.art_name(f, str(id)) + " · Union")
-	return "\n".join(out) if not out.is_empty() else "No arts learned"

@@ -1,5 +1,5 @@
 {
- "about": "The view's own marks, for what has no glyph in the rules' data (arts, boons, gifts and gear slots carry their own). pages: the Sect Hall's rail, a glyph per page id (hall.js hallPages). stages: each stage's glyph and colour by position, as the stage list (hall.js hallStageLook); locked shows the lock glyph. cards: the cards whose data has no glyph, by kind and act (the Ascent's summit: bank and ascend; the browser game shows these as a panel, so the glyphs are the port's own). bounties: each contract type's glyph (hall.js hallBountyGlyph), with the default and the bonus. fallback: what a def without a glyph or colour shows (hud.js hudGlyph: a star in gold). A new page, stage, card or contract gets its mark by adding a line here.",
+ "about": "The view's own marks, for what has no glyph in the rules' data (arts, boons, gifts and gear slots carry their own). pages: the Sect Hall's rail, a glyph per page id (hall.js hallPages). stages: each stage's glyph and colour by position, as the stage list (hall.js hallStageLook); locked shows the lock glyph. cards: the cards whose data has no glyph, by kind and act (the Ascent's summit: bank and ascend; the browser game shows these as a panel, so the glyphs are the port's own). bounties: each contract type's glyph (hall.js hallBountyGlyph), with the default and the bonus. marks: what the fight's HUD and the results count and tell, each a painting of the item catalog (id: an art's, gear: a piece of gear's file) with a glyph and colour for when it is missing. fallback: what a def without a glyph or colour shows (hud.js hudGlyph: a star in gold). A new page, stage, card or contract gets its mark by adding a line here.",
  "pages": {
   "court": "院",
   "heroes": "侠",
@@ -68,6 +68,31 @@
  "bounty_bonus": {
   "glyph": "赏",
   "color": "#ffb54a"
+ },
+ "marks": {
+  "jade": {"id": "pouch", "glyph": "玉", "color": "#86dfbd"},
+  "stones": {"id": "stone", "glyph": "玉", "color": "#8fc8ff"},
+  "renown": {"id": "banner", "glyph": "名", "color": "#f4d48f"},
+  "pills": {"id": "ginseng", "glyph": "级", "color": "#c9e08a"},
+  "time": {"id": "lantern", "glyph": "时", "color": "#f4d48f"},
+  "kills": {"id": "mark", "glyph": "斩", "color": "#df705a"},
+  "elites": {"id": "wolf", "glyph": "精", "color": "#c9b8ff"},
+  "events": {"id": "tempest", "glyph": "劫", "color": "#8fc8ff"},
+  "level": {"id": "meridian", "glyph": "级", "color": "#f4d48f"},
+  "damage": {"id": "eclipse", "glyph": "斩", "color": "#df705a"},
+  "master": {"id": "tribulation", "glyph": "劫", "color": "#c9b8ff"},
+  "merit": {"id": "seal", "glyph": "赏", "color": "#c9b8ff"},
+  "vows": {"id": "writ", "glyph": "誓", "color": "#e3866a"},
+  "rank": {"id": "sealstamp", "glyph": "名", "color": "#86dfbd"},
+  "trial": {"id": "scholar", "glyph": "榜", "color": "#deb978"},
+  "ward": {"id": "shield", "glyph": "符", "color": "#8fc8ff"},
+  "life": {"id": "lotus", "glyph": "醒", "color": "#df705a"},
+  "steel": {"id": "iron", "glyph": "锻", "color": "#b8c8d8"},
+  "mind": {"id": "calm", "glyph": "心", "color": "#8fdfe8"},
+  "climb": {"id": "crane", "glyph": "登", "color": "#99d9ff"},
+  "shard": {"id": "dawn", "glyph": "★", "color": "#f4d48f"},
+  "guide": {"id": "scholar", "glyph": "书", "color": "#deb978"},
+  "dash": {"gear": "boots__base__wind_boots", "glyph": "风", "color": "#86dfbd"}
  },
  "fallback": {
   "glyph": "★",

@@ -38,32 +38,40 @@ const CARD_DESC_SMALL: int = 13
 ## The tutorial's panel: its width and its top, under the health, lives and ward.
 const COACH_W: float = 330.0
 const ADVICE_GAP: int = 8
-const COACH_Y: float = 122.0
+const COACH_Y: float = 140.0
 
 var root: Control
-var hp_fill: Control
-var hp_label: Label
-var xp_fill: ColorRect
+## Health (with its numbers), and qi toward the next level across the top of the screen.
+var hp_bar: VitalBar
+var xp_bar: VitalBar
+var name_label: Label
 var level_label: Label
 ## The hero's portrait at the top left (drawn for heroes[0]).
 var portrait: HeroPortrait
-const PORTRAIT: float = 56.0
+const PORTRAIT: float = 60.0
 var time_label: Label
+## The way to the master (or through the floor), under the clock.
+var time_bar: VitalBar
 var kills_label: Label
 var next_label: Label
 var jade_label: Label
-var dash_label: Label
-var extra_label: Label
+## Wind Step beside the build bar, with its key; the touch button shows the same state.
+var wind: WindStep
+var wind_box: PanelContainer
+## Lives, the ward and the terrain's boosts, as small marks under the health: {mark: its chip}.
+var buffs: Dictionary = {}
+var buff_row: HBoxContainer
 ## The arts held, as slots with their levels, along the bottom (BuildBar; hud.js hudBuild).
 var build_bar: BuildBar
 var readout: BuildReadout
-var master_box: VBoxContainer
+var master_box: PanelContainer
 var master_label: Label
-var master_fill: Control
-var banner: VBoxContainer
+var master_bar: VitalBar
+var banner: PanelContainer
 var banner_title: Label
 var banner_desc: Label
-var banner_fill: ColorRect
+var banner_icon: GlyphIcon
+var banner_bar: VitalBar
 var notes_box: VBoxContainer
 var hurt_flash: ColorRect
 var moon_tint: ColorRect
@@ -101,14 +109,17 @@ var pause_info: Label
 var result_panel: Control
 var result_kicker: Label
 var result_title: Label
-## The tally under the title (time, foes, elites, events).
-var result_info: Label
-## The results' two columns: what was gained (rewards, news, ranks, vows, the climb, gear) and the record (damage,
-## the final build).
+var result_face: HeroPortrait
+var result_stage: GlyphIcon
+## The run's numbers as tiles, under the title (RunResult.tally).
+var result_tally: HBoxContainer
+## The results' two columns (RunResult): what was gained and the record of the run (its graph, damage, final build).
 var result_cols: Array[VBoxContainer] = []
 var wave_label: Label
 var peril_label: Label
 var chips_label: Label
+## What the results' graphs show, sampled while the run is played.
+var run_log: RunLog = RunLog.new()
 var auto_chip: Button
 var auto_button: Button
 var pause_auto: HBoxContainer
@@ -123,11 +134,11 @@ var purse: Dictionary = {}
 ## Once the Ascent began, the trial's Jade as the bank will pay it (RunBank.sealed_now; GameMain keeps it), else -1.
 var trial_jade: float = -1.0
 
-var _notes: Array[Label] = []
+var _notes: Array[Control] = []
 var _note_t: Array[float] = []
 var _hurt: float = 0.0
-var _hp_w: float = 260.0
-var _bar_w: float = 420.0
+var _hp_w: float = 250.0
+var _bar_w: float = 460.0
 ## Touch (set_touch): whether it is in use, the buttons and stick drawn over the fight, the top-right column (moved
 ## left of the pause button), the buttons whose text names a key ([button, text with the key]).
 var touch_on: bool = false
@@ -138,11 +149,6 @@ var _keyed: Array[Array] = []
 var _hand_n: int = 0
 var _banishing: bool = false
 var _seed: int = 0
-## Wind Step for the touch button: charges held, the most, the time to the next, the cooldown (hud.js hudDash).
-var dash_have: int = 1
-var dash_full: int = 1
-var dash_left: float = 0.0
-var dash_cd: float = 1.0
 
 
 func _init() -> void:
@@ -165,121 +171,176 @@ func _init() -> void:
 	moon_tint.visible = false
 	hurt_flash = _rect(root, Color(1.0, 0.1, 0.1, 0.0))
 	hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# Qi toward the next level: a strip across the top.
-	var xp_back: ColorRect = _rect(root, GameTheme.color("field"))
-	xp_back.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	xp_back.offset_bottom = 8.0
-	xp_fill = _rect(xp_back, GameTheme.color("#5fc8aa"))
-	xp_fill.size = Vector2(0.0, 8.0)
-	# Top left: health, level, lives and ward, and the arts held.
-	# hud.js hud-portrait: the hero's portrait in a circle framed in the hero's colour, left of the lines.
-	var tlr: HBoxContainer = HBoxContainer.new()
-	tlr.position = Vector2(16.0, 18.0)
-	tlr.add_theme_constant_override("separation", 10)
-	tlr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(tlr)
+	# Qi toward the next level: a framed bar across the top.
+	xp_bar = VitalBar.make("bar_xp", 0.0, 12.0)
+	xp_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	xp_bar.offset_left = 4.0
+	xp_bar.offset_right = -4.0
+	xp_bar.offset_top = 3.0
+	xp_bar.offset_bottom = 15.0
+	root.add_child(xp_bar)
+	# Top left: the hero's plate (hud.js hud-portrait in the Sect Hall's bar), the marks of what is on the hero under it.
+	var plate: PanelContainer = _plate(root)
+	plate.position = Vector2(14.0, 22.0)
+	var tlr: HBoxContainer = _row(plate, 10)
 	portrait = HeroPortrait.make(0, PORTRAIT, PORTRAIT)
 	portrait.circle = true
 	portrait.focus_y = 0.22
-	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	portrait.border = TestAccount.hero_color(0)
 	tlr.add_child(portrait)
 	var tl: VBoxContainer = VBoxContainer.new()
+	tl.add_theme_constant_override("separation", 3)
+	tl.alignment = BoxContainer.ALIGNMENT_CENTER
+	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tlr.add_child(tl)
-	level_label = _label(tl, "Level 1", 20)
-	level_label.add_theme_color_override("font_color", GameTheme.color("gold2"))
-	var hp_back: Panel = _box(tl, "bar_back")
-	hp_back.custom_minimum_size = Vector2(_hp_w, 18.0)
-	hp_fill = _box(hp_back, "bar_hp")
-	hp_fill.size = Vector2(_hp_w, 18.0)
-	hp_label = _label(hp_back, "", 14)
-	hp_label.position = Vector2(8.0, -1.0)
-	extra_label = _label(tl, "", 15)
-	# Top centre: time, kills, the master's clock; the stage event's banner under it.
+	var names: HBoxContainer = _row(tl, 8)
+	name_label = _label(names, "", 18)
+	name_label.theme_type_variation = "HeadingLabel"
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level_label = _label(names, "Level 1", 16)
+	level_label.add_theme_color_override("font_color", GameTheme.color("jade"))
+	hp_bar = VitalBar.make("bar_hp", _hp_w, 22.0, true)
+	hp_bar.warn_under = 0.3
+	tl.add_child(hp_bar)
+	buff_row = _row(root, 6)
+	buff_row.position = Vector2(14.0, 106.0)
+	# Top centre: the clock's plate (time, wave, the way to the master), the kills and the master's clock under it.
 	var tc: VBoxContainer = VBoxContainer.new()
 	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tc.offset_left = -220.0
-	tc.offset_right = 220.0
-	tc.offset_top = 16.0
+	tc.offset_left = -240.0
+	tc.offset_right = 240.0
+	tc.offset_top = 22.0
 	tc.alignment = BoxContainer.ALIGNMENT_BEGIN
+	tc.add_theme_constant_override("separation", 6)
+	tc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(tc)
-	time_label = _label(tc, "0:00", 32)
+	var clock: PanelContainer = _plate(tc)
+	clock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var cl: VBoxContainer = VBoxContainer.new()
+	cl.add_theme_constant_override("separation", 0)
+	cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock.add_child(cl)
+	time_label = _label(cl, "0:00", 28)
 	time_label.theme_type_variation = "TitleLabel"
 	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wave_label = _label(tc, "", 14)
+	wave_label = _label(cl, "", 13)
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	peril_label = _label(tc, "", 13)
+	peril_label = _label(cl, "", 12)
 	peril_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tint(peril_label, Color(1.0, 0.6, 0.5))
-	kills_label = _label(tc, "", 16)
-	kills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	next_label = _label(tc, "", 14)
-	next_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner = VBoxContainer.new()
+	_tint(peril_label, GameTheme.color("vow"))
+	var gap: Control = Control.new()
+	gap.custom_minimum_size.y = 4.0
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(gap)
+	time_bar = VitalBar.make("bar_gold", 190.0, 8.0)
+	cl.add_child(time_bar)
+	var counts: HBoxContainer = _row(tc, 8)
+	counts.alignment = BoxContainer.ALIGNMENT_CENTER
+	kills_label = _chip(counts, "kills", 16)
+	next_label = _chip(counts, "master", 16)
+	banner = PanelContainer.new()
+	banner.add_theme_stylebox_override("panel", GameTheme.box("hall_flash"))
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tc.add_child(banner)
-	banner_title = _label(banner, "", 24)
+	var br: HBoxContainer = _row(banner, 14)
+	banner_icon = GlyphIcon.mark("events", 48.0)
+	banner_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	br.add_child(banner_icon)
+	var bw: VBoxContainer = VBoxContainer.new()
+	bw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bw.add_theme_constant_override("separation", 3)
+	bw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	br.add_child(bw)
+	banner_title = _label(bw, "", 20)
 	banner_title.theme_type_variation = "TitleLabel"
-	banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner_desc = _label(banner, "", 16)
-	banner_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner_desc = _label(bw, "", 14)
 	banner_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var bb: ColorRect = _rect(banner, GameTheme.color("shade"))
-	bb.custom_minimum_size = Vector2(440.0, 6.0)
-	banner_fill = _rect(bb, Color(1.0, 0.8, 0.4))
-	banner_fill.size = Vector2(440.0, 6.0)
+	banner_bar = VitalBar.make("bar_gold", 0.0, 8.0)
+	bw.add_child(banner_bar)
 	banner.visible = false
-	# Top right: Jade, Wind Step, rerolls and banishes, the terrain's boosts.
+	# Top right: Jade, the vows and the climb's purse, the auto-select chip.
 	var tr: VBoxContainer = VBoxContainer.new()
 	_top_right = tr
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -300.0
-	tr.offset_right = -16.0
-	tr.offset_top = 18.0
+	tr.offset_left = -320.0
+	tr.offset_right = -14.0
+	tr.offset_top = 22.0
+	tr.add_theme_constant_override("separation", 6)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(tr)
-	jade_label = _label(tr, "", 20)
+	jade_label = _chip(tr, "jade", 20)
 	jade_label.add_theme_color_override("font_color", GameTheme.color("jade"))
-	jade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	dash_label = _label(tr, "", 18)
-	dash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	chips_label = _label(tr, "", 16)
-	chips_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	chips_label = _chip(tr, "", 15)
+	for l: Label in [jade_label, chips_label]:
+		_chip_of(l).size_flags_horizontal = Control.SIZE_SHRINK_END
 	# hud.js's auto-select chip: what maxed level-ups take by themselves; a click turns it off.
 	var chip_row: HBoxContainer = HBoxContainer.new()
 	chip_row.alignment = BoxContainer.ALIGNMENT_END
+	chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tr.add_child(chip_row)
 	auto_chip = _button(chip_row, "", "ChipButton")
 	auto_chip.add_theme_font_size_override("font_size", 15)
 	auto_chip.pressed.connect(func() -> void: auto_off_clicked.emit())
 	auto_chip.visible = false
-	# Bottom centre: the build bar, the master's health above it.
+	# Bottom centre: Wind Step and the build bar, the master's health above them.
+	var shelf: HBoxContainer = _row(root, 8)
+	shelf.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	shelf.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	shelf.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	shelf.offset_bottom = -12.0
 	build_bar = BuildBar.new()
-	build_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	build_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	build_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	build_bar.offset_bottom = -12.0
-	root.add_child(build_bar)
-	master_box = VBoxContainer.new()
+	wind_box = PanelContainer.new()
+	wind_box.add_theme_stylebox_override("panel", build_bar.get_theme_stylebox("panel"))
+	wind_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shelf.add_child(wind_box)
+	var wr: HBoxContainer = _row(wind_box, 10)
+	wind = WindStep.new()
+	wind.custom_minimum_size = Vector2(52.0, 52.0)
+	wr.add_child(wind)
+	var ww: VBoxContainer = VBoxContainer.new()
+	ww.alignment = BoxContainer.ALIGNMENT_CENTER
+	ww.add_theme_constant_override("separation", 3)
+	ww.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wr.add_child(ww)
+	var wn: Label = _label(ww, "Wind Step", 13)
+	wn.theme_type_variation = "HeadingLabel"
+	var key: PanelContainer = PanelContainer.new()
+	key.add_theme_stylebox_override("panel", GameTheme.box("keycap"))
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ww.add_child(key)
+	var kl: Label = _label(key, "SPACE", 11)
+	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tint(kl, GameTheme.color("mute"))
+	shelf.add_child(build_bar)
+	master_box = _plate(root)
 	master_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	master_box.offset_left = -_bar_w / 2.0
-	master_box.offset_right = _bar_w / 2.0
-	master_box.offset_top = -150.0
-	master_box.offset_bottom = -106.0
-	root.add_child(master_box)
-	master_label = _label(master_box, "", 18)
+	master_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	master_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	master_box.offset_bottom = -92.0
+	var mr: HBoxContainer = _row(master_box, 12)
+	var mi: GlyphIcon = GlyphIcon.mark("master", 46.0)
+	mi.look = "awake"
+	mr.add_child(mi)
+	var mw: VBoxContainer = VBoxContainer.new()
+	mw.add_theme_constant_override("separation", 3)
+	mw.alignment = BoxContainer.ALIGNMENT_CENTER
+	mw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mr.add_child(mw)
+	master_label = _label(mw, "", 17)
 	master_label.theme_type_variation = "HeadingLabel"
-	master_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var mb: Panel = _box(master_box, "bar_back")
-	mb.custom_minimum_size = Vector2(_bar_w, 14.0)
-	master_fill = _box(mb, "bar_master")
-	master_fill.size = Vector2(_bar_w, 14.0)
+	master_bar = VitalBar.make("bar_master", _bar_w, 16.0)
+	master_bar.quarters = true
+	mw.add_child(master_bar)
 	master_box.visible = false
 	# Bottom left: announcements.
 	notes_box = VBoxContainer.new()
 	notes_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	notes_box.offset_left = 16.0
-	notes_box.offset_top = -310.0
+	notes_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	notes_box.offset_top = -330.0
 	notes_box.offset_right = 600.0
-	notes_box.offset_bottom = -106.0
+	notes_box.offset_bottom = -160.0
 	notes_box.alignment = BoxContainer.ALIGNMENT_END
 	root.add_child(notes_box)
 	_build_coach()
@@ -302,13 +363,51 @@ func _rect(parent: Control, c: Color) -> ColorRect:
 	return r
 
 
-## A box of the theme's (GameTheme.box) that the mouse passes through: a bar's back or its fill.
-func _box(parent: Control, style: String) -> Panel:
-	var p: Panel = Panel.new()
-	p.add_theme_stylebox_override("panel", GameTheme.box(style))
+## A dark plate of the Sect Hall's bar (theme.json "hud_plate") that the mouse passes through.
+func _plate(parent: Control) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.add_theme_stylebox_override("panel", GameTheme.box("hud_plate"))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
 	return p
+
+
+func _row(parent: Control, gap: int) -> HBoxContainer:
+	var r: HBoxContainer = HBoxContainer.new()
+	r.add_theme_constant_override("separation", gap)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+	return r
+
+
+## A rounded chip with a mark's picture ("": none) and a number; gives its label (_chip_of: the chip).
+func _chip(parent: Control, mark: String, px: int) -> Label:
+	var p: PanelContainer = PanelContainer.new()
+	p.theme_type_variation = "PillPanel"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	var r: HBoxContainer = _row(p, 7)
+	if mark != "":
+		var icon: GlyphIcon = GlyphIcon.mark(mark, float(px) + 8.0)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(icon)
+	return _label(r, "", px)
+
+
+static func _chip_of(l: Label) -> Control:
+	return l.get_parent().get_parent() as Control
+
+
+## One mark under the health plate: shown with its text, or gone ("").
+func _buff(mark: String, text: String) -> void:
+	if not buffs.has(mark):
+		if text == "":
+			return
+		buffs[mark] = _chip(buff_row, mark, 14)
+	var l: Label = buffs[mark]
+	if l.text != text:
+		l.text = text
+		_chip_of(l).visible = text != ""
 
 
 ## A shade of the palette's ink fading out downward (top) or upward (bottom).
@@ -724,16 +823,21 @@ func _build_pause() -> void:
 func _columns(parent: Control, n: int, box: Vector2) -> Array[VBoxContainer]:
 	var sc: ScrollContainer = ScrollContainer.new()
 	sc.custom_minimum_size = box
-	# On short screens take the missing height out of the scrolling stats, leaving
-	# the results actions fully visible at the foot of the panel.
+	# On short screens take the missing height out of the scrolling part, leaving the results actions fully visible at
+	# the foot of the panel; a tall one gives it more.
 	root.resized.connect(func() -> void:
-		sc.custom_minimum_size.y = box.y - clampf(720.0 - root.size.y, 0.0, 120.0))
+		sc.custom_minimum_size.y = box.y - clampf(720.0 - root.size.y, -260.0, 120.0))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(sc)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 24)
-	sc.add_child(row)
+	# A little room before the scroll bar.
+	var room: MarginContainer = MarginContainer.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.add_theme_constant_override("margin_right", 10)
+	sc.add_child(room)
+	room.add_child(row)
 	var out: Array[VBoxContainer] = []
 	for i: int in n:
 		var c: VBoxContainer = VBoxContainer.new()
@@ -742,6 +846,11 @@ func _columns(parent: Control, n: int, box: Vector2) -> Array[VBoxContainer]:
 		row.add_child(c)
 		out.append(c)
 	return out
+
+
+## The scroll box round a column of _columns.
+static func _scroll_of(c: Control) -> ScrollContainer:
+	return c.get_parent().get_parent().get_parent() as ScrollContainer
 
 
 ## Puts sections ([title, text]) in a column in place of what it held.
@@ -779,18 +888,27 @@ func _build_result() -> void:
 	var o: Array = _overlay(0.8)
 	result_panel = o[0]
 	var col: VBoxContainer = o[1]
-	result_kicker = _kicker(col)
-	result_title = _label(col, "", 40)
+	col.add_theme_constant_override("separation", 10)
+	var head: HBoxContainer = _row(col, 18)
+	result_face = HeroPortrait.make(0, 78.0, 78.0)
+	result_face.circle = true
+	result_face.focus_y = 0.22
+	head.add_child(result_face)
+	var words: VBoxContainer = VBoxContainer.new()
+	words.add_theme_constant_override("separation", -2)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(words)
+	result_kicker = _kicker(words)
+	result_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	result_title = _label(words, "", 38)
 	result_title.theme_type_variation = "TitleLabel"
-	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rule(col, 240.0)
-	var tally: PanelContainer = PanelContainer.new()
-	tally.theme_type_variation = "PillPanel"
-	tally.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(tally)
-	result_info = _label(tally, "", 17)
-	result_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_cols = _columns(col, 2, Vector2(1040.0, 410.0))
+	result_stage = GlyphIcon.make({}, 66.0)
+	result_stage.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(result_stage)
+	_rule(col, 0.0)
+	result_tally = _row(col, 8)
+	result_cols = _columns(col, 2, Vector2(1120.0, 396.0))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -801,8 +919,8 @@ func _build_result() -> void:
 
 ## Clears everything for a new fight.
 func reset() -> void:
-	for l: Label in _notes:
-		l.queue_free()
+	for n: Control in _notes:
+		n.queue_free()
 	_notes.clear()
 	_note_t.clear()
 	_hurt = 0.0
@@ -814,14 +932,24 @@ func reset() -> void:
 	advise(-1, "")
 	banner.visible = false
 	master_box.visible = false
+	hp_bar.restart(1.0)
+	xp_bar.restart(0.0)
+	run_log.clear()
 
 
 func note(text: String, c: Color = Color(1.0, 0.95, 0.8)) -> void:
 	if text == "":
 		return
-	var l: Label = _label(notes_box, text, 18)
-	_tint(l, c)
-	_notes.append(l)
+	# A slip of the plates' look with the news' colour down its left edge.
+	var slip: PanelContainer = PanelContainer.new()
+	var sb: StyleBoxFlat = GameTheme.box("hud_note").duplicate() as StyleBoxFlat
+	sb.border_color = c
+	slip.add_theme_stylebox_override("panel", sb)
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	notes_box.add_child(slip)
+	_tint(_label(slip, text, 16), c)
+	_notes.append(slip)
 	_note_t.append(NOTE_SECS)
 	while _notes.size() > 6:
 		_notes[0].queue_free()
@@ -840,6 +968,7 @@ func take_events(f: Fight, evs: Array[Dictionary]) -> void:
 			"event_warn":
 				var s: StageEvent = f.ev
 				if s != null:
+					run_log.mark(f.time(), str(s.def.get("name", s.id)), {"mark": "events"}, false)
 					note(s.text if s.text != "" else str(s.def.get("warn_text", "")), Color(1.0, 0.75, 0.4))
 			"master":
 				note("The master has come: " + master_name(f), Color(1.0, 0.45, 0.45))
@@ -850,10 +979,13 @@ func take_events(f: Fight, evs: Array[Dictionary]) -> void:
 			"ward":
 				note("The ward turns a blow aside", Color(0.7, 0.9, 1.0))
 			"revive":
+				run_log.mark(f.time(), "Rose again (a life spent)", {"mark": "life"}, true)
 				note("You rise again (a life spent)", Color(1.0, 0.9, 0.5))
 			"union":
+				run_log.mark(f.time(), "Union forged: " + art_name(f, src), {"id": src}, true)
 				note("Union forged: " + art_name(f, src), Color(0.8, 0.7, 1.0))
 			"awaken":
+				run_log.mark(f.time(), "Awakened: " + art_name(f, src), {"id": src}, true)
 				note("Awakened: " + art_name(f, src), Color(1.0, 0.85, 0.4))
 			"union_ready":
 				note("A union is ready: " + art_name(f, src), Color(0.8, 0.7, 1.0))
@@ -1240,7 +1372,9 @@ func _pause_trial(f: Fight) -> void:
 		_pause_group(col, str(ascent[0]))
 		_pause_label(col, str(ascent[1]))
 	_pause_group(col, "Loot so far")
-	_pause_label(col, FightText.loot_so_far(f, jade_shown(f)), "jade")
+	for row: Dictionary in FightText.loot_so_far(f, jade_shown(f)):
+		_pause_pair(col, str(row["name"]), LobbyText.num(AccountNum.f(row["n"])), GlyphIcon.mark(str(row["mark"]), 34.0))
+	_pause_label(col, "Equipment is rolled when the run ends", "mute", 14)
 	var vows: Array = FightText.vows_pause(f, run_start)
 	if vows.is_empty():
 		return
@@ -1301,16 +1435,37 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}, guided
 	var won: bool = f.result == "won"
 	result_title.text = "Victory" if won else "The journey ends"
 	result_title.add_theme_color_override("font_color", GameTheme.color("gold2") if won else GameTheme.color("danger"))
-	result_kicker.text = TestAccount.hero_name(f.heroes[0].index) + " · " + FightText.trial_of(f)
+	var hero: int = f.heroes[0].index
+	result_kicker.text = TestAccount.hero_name(hero) + " · " + FightText.trial_of(f)
+	result_face.hero = hero
+	result_face.border = GameTheme.color("gold2") if won else GameTheme.color("danger")
+	var looks: Array = GlyphIcon.icons().get("stages", [])
+	var stage: Dictionary = looks[f.look] if f.look < looks.size() else GlyphIcon.icons().get("stage_default", {})
+	result_stage.glyph = str(stage.get("glyph", ""))
+	result_stage.color = GlyphIcon.parse_color(stage.get("color", null), Color.WHITE)
+	run_log.sample(f, true)
+	for c: Control in [result_tally, result_cols[0], result_cols[1]]:
+		for n: Node in c.get_children():
+			c.remove_child(n)
+			n.queue_free()
+	_scroll_of(result_cols[0]).scroll_vertical = 0
 	var r: Dictionary = banked
 	if r.is_empty():
 		r = {"time": f.time(), "kills": float(f.kills), "elites": float(f.elites), "events": float(f.events_run)}
-	result_info.text = FightText.tally(r)
-	var gains: Array = [["Banked", "Nothing banked (no account)"]] if banked.is_empty() else FightText.result_gains(banked, acc)
+	RunResult.tally(result_tally, f, r)
 	if guided:
-		gains = [[Tutorial.word("result", "title"), Tutorial.word("result", "text")]] + gains
-	_fill(result_cols[0], gains)
-	_fill(result_cols[1], [["Damage dealt", FightText.damage(f)], ["Final build", FightText.final_build(f)]])
+		var said: BoxContainer = RunResult.frame(result_cols[0], false, 0.0, "tile_on", 12)
+		said.add_child(GlyphIcon.mark("guide", 44.0))
+		var words: BoxContainer = RunResult.box(said, true, 2)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		RunResult.label(words, Tutorial.word("result", "title"), 17, "gold2", "HeadingLabel")
+		RunResult.para(words, Tutorial.word("result", "text"), 14)
+	if banked.is_empty():
+		RunResult.para(result_cols[0], "Nothing banked (no account)", 15, "mute")
+	else:
+		RunResult.gains(result_cols[0], banked, acc)
+	build_bar.refresh(f)
+	RunResult.record(result_cols[1], f, run_log, build_bar.slots)
 
 
 ## The Jade the run would bank now (game.js jadeReward), or the fight's own count with no run start.
@@ -1331,35 +1486,36 @@ func hide_result() -> void:
 func update(f: Fight, real_dt: float) -> void:
 	var h: FightHero = f.heroes[0]
 	var mx: float = h.stats.get_stat("max")
-	var hp_frac: float = clampf(h.hp / maxf(mx, 1.0), 0.0, 1.0)
-	hp_fill.size = Vector2(_hp_w * hp_frac, 18.0)
-	hp_label.text = "%d / %d" % [ceili(maxf(h.hp, 0.0)), roundi(mx)]
-	var root_w: float = root.size.x if root.size.x > 0.0 else 1280.0
-	xp_fill.size = Vector2(root_w * clampf(h.xp / maxf(h.goal, 1.0), 0.0, 1.0), 8.0)
+	run_log.sample(f)
+	hp_bar.set_share(h.hp / maxf(mx, 1.0), real_dt)
+	hp_bar.label.text = "%d / %d" % [ceili(maxf(h.hp, 0.0)), roundi(mx)]
+	# A level taken starts the bar again: no trail from the last one.
+	var qi: float = clampf(h.xp / maxf(h.goal, 1.0), 0.0, 1.0)
+	if qi != xp_bar.share:
+		xp_bar.restart(qi)
 	level_label.text = "Level %d" % h.level
-	if portrait.hero != h.index:
+	if portrait.hero != h.index or name_label.text == "":
 		portrait.hero = h.index
 		portrait.border = TestAccount.hero_color(h.index)
-	var extra: PackedStringArray = PackedStringArray()
-	if h.lives > 0:
-		extra.append("Lives %d" % h.lives)
-	if h.stats.get_stat("ward_cd") > 0.0:
-		extra.append("Ward ready" if h.ward else "Ward %.0fs" % h.ward_t)
-	if f.terrain.steel_t > 0.0:
-		extra.append("Borrowed Steel %.0fs" % f.terrain.steel_t)
-	if f.terrain.mind_t > 0.0:
-		extra.append("Clear Mind %.0fs" % f.terrain.mind_t)
-	extra_label.text = "   ".join(extra)
+		name_label.text = TestAccount.hero_name(h.index)
+	_buff("life", "Lives %d" % h.lives if h.lives > 0 else "")
+	_buff("ward", "" if h.stats.get_stat("ward_cd") <= 0.0 else ("Ward" if h.ward else "Ward %.0fs" % h.ward_t))
+	_buff("steel", "Borrowed Steel %.0fs" % f.terrain.steel_t if f.terrain.steel_t > 0.0 else "")
+	_buff("mind", "Clear Mind %.0fs" % f.terrain.mind_t if f.terrain.mind_t > 0.0 else "")
 	var c: Dictionary = FightText.clock(f)
 	time_label.text = str(c["timer"])
 	wave_label.text = str(c["wave"])
 	_tint(wave_label, Color(1.0, 0.55, 0.45) if c["final"] == true else Color(0.92, 0.88, 0.75))
 	peril_label.text = "TRIBULATION %d" % f.peril if f.peril > 0 else ""
-	kills_label.text = "%d slain" % f.kills
+	peril_label.visible = f.peril > 0
+	time_bar.restart(AccountNum.f(c["progress"]))
+	kills_label.text = LobbyText.num(float(f.kills))
 	var until: float = f.master_at() - f.time()
-	next_label.text = ("Master in " + clock_text(until)) if f.master == null and until > 0.0 and until < INF and (f.asc == null or f.asc.phase == "") else ""
-	jade_label.text = "◆ %d" % int(jade_shown(f))
+	next_label.text = clock_text(until) if f.master == null and until > 0.0 and until < INF and (f.asc == null or f.asc.phase == "") else ""
+	_chip_of(next_label).visible = next_label.text != ""
+	jade_label.text = LobbyText.num(float(int(jade_shown(f))))
 	chips_label.text = FightText.chips(f, run_start, purse)
+	_chip_of(chips_label).visible = chips_label.text != ""
 	var am: Array = GameSettings.AUTO_META.get(settings.auto_boon, []) if settings != null else []
 	auto_chip.visible = not am.is_empty()
 	if not am.is_empty():
@@ -1371,23 +1527,19 @@ func update(f: Fight, real_dt: float) -> void:
 		if auto_chip.tooltip_text != tip:
 			auto_chip.tooltip_text = tip
 	build_bar.refresh(f)
-	var full: int = int(h.stats.get_stat("dash_charges"))
-	var marks: String = ""
-	for i: int in full:
-		marks += "■" if i < h.charges else "□"
-	dash_label.text = "Wind Step " + marks + ("" if h.charges >= full else "  %.1fs" % maxf(h.cool, 0.0))
-	if touch_on and (dash_have != h.charges or dash_full != full or dash_left != h.cool):
-		dash_have = h.charges
-		dash_full = maxi(1, full)
-		dash_left = maxf(h.cool, 0.0)
-		dash_cd = maxf(h.stats.get_stat("dash_cd"), 0.001)
+	if wind.show_state(h.charges, int(h.stats.get_stat("dash_charges")), h.cool, h.stats.get_stat("dash_cd")) and touch_on:
 		pad.queue_redraw()
 	# The master.
 	var m: Foe = f.master
-	master_box.visible = m != null and not m.dead and not m.gone
-	if master_box.visible:
+	var duel: bool = m != null and not m.dead and not m.gone
+	if duel:
+		if not master_box.visible:
+			master_bar.restart(1.0)
+			# Here and not at the master's event: the Ascent's floor masters have none.
+			run_log.mark(f.time(), "The master came: " + master_name(f), {"mark": "master"}, true)
 		master_label.text = master_name(f) + ("  ·  enraged ×%d" % f.master_rage if f.master_rage > 0 else "")
-		master_fill.size = Vector2(_bar_w * clampf(m.hp / maxf(m.max_hp, 1.0), 0.0, 1.0), 14.0)
+		master_bar.set_share(m.hp / maxf(m.max_hp, 1.0), real_dt)
+	master_box.visible = duel
 	# The stage event.
 	var s: StageEvent = f.ev
 	banner.visible = s != null
@@ -1401,8 +1553,9 @@ func update(f: Fight, real_dt: float) -> void:
 			banner_title.text = s.text if s.text != "" else str(s.def.get("name", s.id))
 			banner_desc.text = s.desc if s.desc != "" else str(s.def.get("desc", ""))
 		_tint(banner_title, col if not warn else Color(1.0, 0.7, 0.35))
-		banner_fill.color = col
-		banner_fill.size = Vector2(440.0 * clampf(s.t / maxf(s.len, 0.001), 0.0, 1.0), 6.0)
+		if banner_icon.color != col:
+			banner_icon.color = col
+		banner_bar.restart(s.t / maxf(s.len, 0.001))
 	moon_tint.visible = f.moon
 	# Announcements fade.
 	var i: int = 0
@@ -1444,7 +1597,8 @@ func set_touch(on: bool) -> void:
 		card_frames[i].keycap = "" if on else str(i + 1)
 		card_frames[i].queue_redraw()
 	pad.visible = on
-	_top_right.offset_right = -16.0 - (TouchPad.PAUSE_SIZE + 12.0 if on else 0.0)
+	wind_box.visible = not on
+	_top_right.offset_right = -14.0 - (TouchPad.PAUSE_SIZE + 12.0 if on else 0.0)
 	for pair: Array in _keyed:
 		(pair[0] as Button).text = keys(str(pair[1]))
 	for b: Button in [reroll_button, banish_button, auto_button]:
@@ -1491,8 +1645,7 @@ func pad_size() -> Vector2:
 
 
 ## The touch buttons and the stick, drawn over the fight (the mouse and touch pass through; GameMain reads the
-## touches). hud.js's #dash: 风 when a charge is ready, else the seconds to the next, a ring filling as it comes back
-## and pips for more than one charge; a pause button top right; game.js runDrawStick's ring and knob.
+## touches). hud.js's #dash as WindStep draws it; a pause button top right; game.js runDrawStick's ring and knob.
 class TouchPad:
 	extends Control
 
@@ -1521,38 +1674,16 @@ class TouchPad:
 		var w: Vector2 = hud.pad_size()
 		var font: Font = ThemeDB.fallback_font
 		var gold: Color = GameTheme.color("gold2")
-		var jade: Color = GameTheme.color("jade")
-		var mute: Color = GameTheme.color("mute")
-		# Wind Step.
+		# Wind Step: the HUD's medallion, larger.
 		var c: Vector2 = dash_at(w)
-		var ready: bool = hud.dash_have > 0
-		draw_circle(c, DASH_R, Color(0.0, 0.0, 0.0, 0.45))
-		draw_arc(c, DASH_R, 0.0, TAU, 64, Color(0.74, 0.65, 0.45, 0.27), 2.0, true)
-		var part: float = 1.0 if hud.dash_have >= hud.dash_full else clampf(1.0 - hud.dash_left / hud.dash_cd, 0.0, 1.0)
-		if part > 0.0:
-			draw_arc(c, DASH_R, -PI / 2.0, -PI / 2.0 + TAU * part, 64, jade, 4.0, true)
-		var glyph: String = "风" if ready else "%.1f" % hud.dash_left
-		var fs: int = 46 if ready else 30
-		var gw: Vector2 = font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs)
-		draw_string(font, c + Vector2(-gw.x / 2.0, font.get_ascent(fs) / 2.0 - 4.0), glyph, HORIZONTAL_ALIGNMENT_LEFT,
-				-1.0, fs, gold if ready else mute)
-		if hud.dash_full > 1:
-			var step: float = 12.0
-			var x0: float = c.x - step * float(hud.dash_full - 1) / 2.0
-			for i: int in hud.dash_full:
-				var at: Vector2 = Vector2(x0 + step * float(i), c.y + 30.0)
-				if i < hud.dash_have:
-					draw_circle(at, 3.5, gold)
-				else:
-					draw_arc(at, 3.5, 0.0, TAU, 12, mute, 1.0, true)
+		hud.wind.paint(self, c, DASH_R)
 		var k: String = "WIND STEP"
 		var kw: Vector2 = font.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11)
-		draw_string(font, Vector2(c.x - kw.x / 2.0, c.y + DASH_R + 16.0), k, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11,
-				gold if ready else mute)
+		draw_string(font, Vector2(c.x - kw.x / 2.0, c.y + DASH_R + 18.0), k, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11,
+				gold if hud.wind.have > 0 else GameTheme.color("mute"))
 		# Pause: two bars.
 		var r: Rect2 = pause_rect(w)
-		draw_rect(r, Color(0.0, 0.0, 0.0, 0.45))
-		draw_rect(r, Color(0.74, 0.65, 0.45, 0.5), false, 2.0)
+		draw_style_box(GameTheme.box("hud_plate"), r)
 		var bar: Vector2 = Vector2(8.0, 26.0)
 		var mid: Vector2 = r.get_center()
 		draw_rect(Rect2(mid + Vector2(-13.0, -13.0), bar), gold)

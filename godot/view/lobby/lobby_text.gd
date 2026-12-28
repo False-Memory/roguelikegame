@@ -262,6 +262,10 @@ static func item_line(it: Dictionary) -> String:
 	return "%s · %s · T%s" % [str(it.get("name", "")), str(rar["name"]), num(AccountNum.f(it.get("tier", 1.0)))]
 
 
+static func rarity_name(it: Dictionary) -> String:
+	return str(_c().rarities[clampi(int(AccountNum.f(it.get("rarity", 0.0))), 0, _c().rarities.size() - 1)]["name"])
+
+
 static func rarity_color(it: Dictionary) -> Color:
 	var rar: Dictionary = _c().rarities[clampi(int(AccountNum.f(it.get("rarity", 0.0))), 0, _c().rarities.size() - 1)]
 	return Color.html(str(rar.get("color", "#ffffff")))

@@ -74,6 +74,37 @@ static func make(def: Dictionary, px: float, look_name: String = "") -> GlyphIco
 	return g
 
 
+## One of the view's own marks (icons.json "marks": what the HUD and the results count), as an icon of size px.
+static func mark(name: String, px: float) -> GlyphIcon:
+	var g: GlyphIcon = make(mark_def(name), px)
+	g.picture = mark_picture(name)
+	return g
+
+
+static func mark_def(name: String) -> Dictionary:
+	var all: Variant = icons().get("marks", null)
+	var d: Variant = (all as Dictionary).get(name, null) if all is Dictionary else null
+	return d if d is Dictionary else {}
+
+
+## A mark's painting: the art's (id) or the piece of gear's (gear) that the data names.
+static func mark_picture(name: String) -> Texture2D:
+	var d: Dictionary = mark_def(name)
+	return ItemIcons.gear_named(str(d["gear"])) if d.has("gear") else ItemIcons.catalog(str(d.get("id", "")))
+
+
+## A square painting cropped to a disc, drawn on any control from its _draw. The caller keeps tex (a
+## drawing does not: a picture nothing holds shows as white).
+static func draw_disc(on: Control, c: Vector2, rad: float, tex: Texture2D, tint: Color) -> void:
+	var points: PackedVector2Array = PackedVector2Array()
+	var uv: PackedVector2Array = PackedVector2Array()
+	for i: int in _N:
+		var unit: Vector2 = Vector2.from_angle(TAU * i / _N)
+		points.append(c + unit * rad)
+		uv.append(Vector2.ONE * 0.5 + unit * 0.5)
+	on.draw_colored_polygon(points, tint, uv, tex)
+
+
 ## An item tile (hall.js hallTileHtml) of size px: the slot's glyph in the rarity's colour.
 static func make_tile(slot_glyph: String, rarity_color: Color, px: float) -> GlyphIcon:
 	var g: GlyphIcon = make({"glyph": slot_glyph if slot_glyph != "" else "?", "color": rarity_color}, px)
@@ -118,13 +149,7 @@ func _draw() -> void:
 				draw_circle(hi, rad * (0.35 + 0.55 * f), Color(color, 0.08))
 		if picture != null and not off:
 			# Crop the square painting to the existing ring, preserving its state and rarity marks.
-			var points: PackedVector2Array = PackedVector2Array()
-			var uv: PackedVector2Array = PackedVector2Array()
-			for i: int in _N:
-				var unit: Vector2 = Vector2.from_angle(TAU * i / _N)
-				points.append(c + unit * (rad - 0.5))
-				uv.append(Vector2.ONE * 0.5 + unit * 0.5)
-			draw_colored_polygon(points, Color.WHITE, uv, picture)
+			draw_disc(self, c, rad - 0.5, picture, Color.WHITE)
 		draw_arc(c, rad - 0.5, 0.0, TAU, _N, Color(1.0, 1.0, 1.0, 0.13) if off else Color(color, 0.65), 1.0, true)
 	if picture == null or off:
 		_text(glyph, c, side * text_scale, ink, true)
