@@ -1,0 +1,3745 @@
+{
+ "about": "Written by tests/godot/ref/account_data.cjs from the JavaScript game. Do not edit by hand: run it again.",
+ "meta_v": 7,
+ "heroes": [
+  {
+   "name": "Lin Yue",
+   "weapon": "Jade Sword",
+   "weapon_id": "sword",
+   "color": "#81ffe1",
+   "dash": 1.82,
+   "trait": "Piercing blades cut through two foes. Wind Step recharges 30% faster.",
+   "base": {},
+   "talents": [
+    {
+     "level": 5,
+     "name": "Wind Blade",
+     "desc": "Projectiles pierce one more foe",
+     "mods": [
+      [
+       "pierce",
+       "+",
+       1
+      ]
+     ]
+    },
+    {
+     "level": 15,
+     "name": "Swift Wind",
+     "desc": "Wind Step recharges 20% faster",
+     "mods": [
+      [
+       "dashCd",
+       "*",
+       0.8
+      ]
+     ]
+    },
+    {
+     "level": 25,
+     "name": "Sword Heart",
+     "desc": "+1 projectile for every projectile weapon",
+     "mods": [
+      [
+       "count",
+       "+",
+       1
+      ]
+     ]
+    }
+   ],
+   "signature": [
+    "Thousand Blades",
+    "Every fourth attack also releases a ring of eight blades."
+   ]
+  },
+  {
+   "name": "Mei Lan",
+   "weapon": "Silk Fan",
+   "weapon_id": "fan",
+   "color": "#ffac92",
+   "dash": 2.6,
+   "trait": "Three petals spread outward and return. Move 12% faster with 15 less health.",
+   "base": {
+    "speed": 1.12,
+    "hp": -15
+   },
+   "talents": [
+    {
+     "level": 5,
+     "name": "Silken Grace",
+     "desc": "Move 8% faster",
+     "mods": [
+      [
+       "speed",
+       "*",
+       1.08
+      ]
+     ]
+    },
+    {
+     "level": 15,
+     "name": "Petal Storm",
+     "desc": "+1 projectile for every projectile weapon",
+     "mods": [
+      [
+       "count",
+       "+",
+       1
+      ]
+     ]
+    },
+    {
+     "level": 25,
+     "name": "Phoenix Ash",
+     "desc": "Returning petals deal 30% more damage",
+     "mods": [
+      [
+       "flags",
+       "flag",
+       "fanReturn"
+      ]
+     ]
+    }
+   ],
+   "signature": [
+    "Crimson Wind",
+    "Petals slow the foes they cut by 35%."
+   ]
+  },
+  {
+   "name": "Shen Wu",
+   "weapon": "Sun Staff",
+   "weapon_id": "staff",
+   "color": "#ffda79",
+   "dash": 2.6,
+   "trait": "Sweep every foe within reach. Start with 30 extra health.",
+   "base": {
+    "hp": 30
+   },
+   "talents": [
+    {
+     "level": 5,
+     "name": "Iron Bones",
+     "desc": "Take 10% less damage",
+     "mods": [
+      [
+       "armor",
+       "+",
+       10
+      ]
+     ]
+    },
+    {
+     "level": 15,
+     "name": "Wide Arc",
+     "desc": "Sweeps and every other area reach 20% farther",
+     "mods": [
+      [
+       "area",
+       "*",
+       1.2
+      ]
+     ]
+    },
+    {
+     "level": 25,
+     "name": "Sun Pulse",
+     "desc": "Each sweep that lands restores 1 health",
+     "mods": [
+      [
+       "flags",
+       "flag",
+       "staffHeal"
+      ]
+     ]
+    }
+   ],
+   "signature": [
+    "Quaking Step",
+    "Every third sweep stuns foes for 0.8 seconds."
+   ]
+  },
+  {
+   "name": "Gu Feng",
+   "weapon": "Twin Daggers",
+   "weapon_id": "daggers",
+   "color": "#c7a6ff",
+   "dash": 2.2,
+   "trait": "Rapid twin daggers at close range. +15% crit chance, 8% faster, 10 less health.",
+   "base": {
+    "speed": 1.08,
+    "hp": -10,
+    "crit": 0.15
+   },
+   "talents": [
+    {
+     "level": 5,
+     "name": "Shadow Edge",
+     "desc": "+10% crit chance",
+     "mods": [
+      [
+       "crit",
+       "+",
+       0.1
+      ]
+     ]
+    },
+    {
+     "level": 15,
+     "name": "Twin Fangs",
+     "desc": "+1 projectile for every projectile weapon",
+     "mods": [
+      [
+       "count",
+       "+",
+       1
+      ]
+     ]
+    },
+    {
+     "level": 25,
+     "name": "Ghost Step",
+     "desc": "Critical kills recharge Wind Step by 0.3 seconds",
+     "mods": [
+      [
+       "flags",
+       "flag",
+       "ghost"
+      ]
+     ]
+    }
+   ],
+   "signature": [
+    "Viper Venom",
+    "Critical hits poison foes for 60% more damage over 2 seconds."
+   ]
+  },
+  {
+   "name": "Su Wanqing",
+   "weapon": "Pine-Wind Guqin",
+   "weapon_id": "guqin",
+   "color": "#9cc4ff",
+   "dash": 2.5,
+   "trait": "Sound waves pass through every foe. Standing still for half a second plays 30% faster.",
+   "base": {},
+   "talents": [
+    {
+     "level": 5,
+     "name": "Clear Tone",
+     "desc": "Sound waves and every other area reach 15% farther",
+     "mods": [
+      [
+       "area",
+       "*",
+       1.15
+      ]
+     ]
+    },
+    {
+     "level": 15,
+     "name": "Seven Strings",
+     "desc": "+1 projectile for every projectile weapon",
+     "mods": [
+      [
+       "count",
+       "+",
+       1
+      ]
+     ]
+    },
+    {
+     "level": 25,
+     "name": "Still Water",
+     "desc": "While standing still, restore 1 health per second",
+     "mods": [
+      [
+       "flags",
+       "flag",
+       "qinStill"
+      ]
+     ]
+    }
+   ],
+   "signature": [
+    "Mountain Echo",
+    "Every fourth note flies back to you, striking again on the way."
+   ]
+  },
+  {
+   "name": "Lu Mo",
+   "weapon": "Judge’s Brush",
+   "weapon_id": "brush",
+   "color": "#efe2c0",
+   "dash": 1.9,
+   "trait": "Your brush paints an ink stroke wherever you walk; it bursts a moment later. Move 5% faster.",
+   "base": {
+    "speed": 1.05
+   },
+   "talents": [
+    {
+     "level": 5,
+     "name": "Wet Ink",
+     "desc": "Ink strokes burst 20% wider",
+     "mods": [
+      [
+       "flags",
+       "flag",
+       "inkWide"
+      ]
+     ]
+    },
+    {
+     "level": 15,
+     "name": "Running Script",
+     "desc": "Wind Step recharges 15% faster",
+     "mods": [
+      [
+       "dashCd",
+       "*",
+       0.85
+      ]
+     ]
+    },
+    {
+     "level": 25,
+     "name": "Heavy Hand",
+     "desc": "+1 projectile for every projectile weapon",
+     "mods": [
+      [
+       "count",
+       "+",
+       1
+      ]
+     ]
+    }
+   ],
+   "signature": [
+    "Final Stroke",
+    "Wind Step paints a heavy stroke along its path that bursts for triple damage."
+   ]
+  },
+  {
+   "name": "Yan Zhaoxue",
+   "weapon": "Nine-Ring Broadsword",
+   "weapon_id": "ringdao",
+   "color": "#c3e070",
+   "dash": 2,
+   "trait": "Heavy cleaves light the nine rings; at nine, a roaring spin stuns all around. Wind Step cuts foes in your path. +20 health.",
+   "base": {
+    "hp": 20,
+    "speed": 0.97
+   },
+   "talents": [
+    {
+     "level": 5,
+     "name": "Ring Song",
+     "desc": "Critical cleaves light two rings",
+     "mods": [
+      [
+       "flags",
+       "flag",
+       "ringCrit"
+      ]
+     ]
+    },
+    {
+     "level": 15,
+     "name": "Escort’s Stride",
+     "desc": "Wind Step recharges 15% faster",
+     "mods": [
+      [
+       "dashCd",
+       "*",
+       0.85
+      ]
+     ]
+    },
+    {
+     "level": 25,
+     "name": "Thunder of Nine Rings",
+     "desc": "The roar reaches 30% farther and knocks foes back",
+     "mods": [
+      [
+       "flags",
+       "flag",
+       "ringRoar"
+      ]
+     ]
+    }
+   ],
+   "signature": [
+    "Unbroken Escort",
+    "The roar restores 2 health for every foe it strikes (up to 14)."
+   ]
+  }
+ ],
+ "recruit_cost": 15,
+ "pages_per_manual": 3,
+ "bag_cap": 60,
+ "realms": [
+  {
+   "need": 0,
+   "name": "Initiate",
+   "reward": "Bamboo Court and two wanderers"
+  },
+  {
+   "need": 75,
+   "name": "Disciple",
+   "reward": "Shen Wu and his Sun Staff"
+  },
+  {
+   "need": 225,
+   "name": "Adept",
+   "reward": "Ember Pass · faster enemies, +25% Jade"
+  },
+  {
+   "need": 1200,
+   "name": "Guardian",
+   "reward": "Moon Shrine · tougher enemies, +50% Jade"
+  },
+  {
+   "need": 2500,
+   "name": "Master",
+   "reward": "Reedmist Ferry · the Ascent opens on Bamboo Court"
+  },
+  {
+   "need": 4500,
+   "name": "Grandmaster",
+   "reward": "Frostbell Monastery · Vows open: Iron Tide and Thin Silk · 8 points"
+  },
+  {
+   "need": 7000,
+   "name": "Sect Elder",
+   "reward": "Jade Gate Frontier · vows: Thunder Sky, Swift Current and Beggar's Road"
+  },
+  {
+   "need": 10000,
+   "name": "Summit Seeker",
+   "reward": "Four gifts at every Ascent rest · the Ascent on Ember Pass · vow limit 12 points"
+  },
+  {
+   "need": 13500,
+   "name": "Oathbound",
+   "reward": "Vows: Twin Shadows and Night Rain"
+  },
+  {
+   "need": 17500,
+   "name": "Cloud Strider",
+   "reward": "The Ascent begins with a gift · the Ascent on Moon Shrine · once: 300 Spirit Stones"
+  },
+  {
+   "need": 22000,
+   "name": "Peak Warden",
+   "reward": "Vow: Burning Incense · vow limit 16 points"
+  },
+  {
+   "need": 27500,
+   "name": "Mist Walker",
+   "reward": "Vows: Empty Bowl and Wrathful Master · once: 10 shards for every recruited hero"
+  },
+  {
+   "need": 34000,
+   "name": "Lantern Bearer",
+   "reward": "The Ascent on Reedmist Ferry · vow limit 20 points · once: 2,500 Jade"
+  },
+  {
+   "need": 42000,
+   "name": "Sword Sage",
+   "reward": "Vows: Still Pond and The Hunted"
+  },
+  {
+   "need": 52000,
+   "name": "Jade Arbiter",
+   "reward": "The Ascent on Frostbell Monastery · vow limit 24 points · once: an Epic item"
+  },
+  {
+   "need": 64000,
+   "name": "Storm Caller",
+   "reward": "Vow: One Blade"
+  },
+  {
+   "need": 78000,
+   "name": "Hall Master",
+   "reward": "The Ascent on Jade Gate Frontier · vow limit 30 points"
+  },
+  {
+   "need": 95000,
+   "name": "Vermilion Envoy",
+   "reward": "Vow: Single Breath · once: 15 shards for every recruited hero"
+  },
+  {
+   "need": 115000,
+   "name": "Dragon Vein",
+   "reward": "Peak vow: Unlit Stars"
+  },
+  {
+   "need": 140000,
+   "name": "Heaven's Witness",
+   "reward": "Vow limit 36 points"
+  },
+  {
+   "need": 170000,
+   "name": "Mountain Sovereign",
+   "reward": "Peak vow: Unlearned Heart"
+  },
+  {
+   "need": 205000,
+   "name": "Starfall Hermit",
+   "reward": "Once: 600 Spirit Stones"
+  },
+  {
+   "need": 250000,
+   "name": "Nine-Peak Elder",
+   "reward": "Vow limit 44 points"
+  },
+  {
+   "need": 305000,
+   "name": "Void Treader",
+   "reward": "Once: a Legendary item"
+  },
+  {
+   "need": 370000,
+   "name": "Celestial Envoy",
+   "reward": "Peak vow: Plain Robe"
+  },
+  {
+   "need": 450000,
+   "name": "Sky-Piercing Sage",
+   "reward": "Vow limit 52 points"
+  },
+  {
+   "need": 550000,
+   "name": "Jade Gate Immortal",
+   "reward": "Once: 5,000 Jade"
+  },
+  {
+   "need": 675000,
+   "name": "Lord of Ten Thousand Peaks",
+   "reward": "Peak vow: Sealed Meridians"
+  },
+  {
+   "need": 825000,
+   "name": "Mistbound Paragon",
+   "reward": "Once: 40 shards for every recruited hero and a Legendary item"
+  },
+  {
+   "need": 1000000,
+   "name": "Mistbound Immortal",
+   "reward": "No vow limit · gold title · Echoes begin"
+  }
+ ],
+ "stages": [
+  {
+   "name": "Bamboo Court",
+   "info": "Standard waves"
+  },
+  {
+   "name": "Ember Pass",
+   "info": "15% faster foes · +25% Jade"
+  },
+  {
+   "name": "Moon Shrine",
+   "info": "35% more enemy health · +50% Jade"
+  },
+  {
+   "name": "Reedmist Ferry",
+   "info": "55% more enemy health · water spouts · +75% Jade"
+  },
+  {
+   "name": "Frostbell Monastery",
+   "info": "60% more health, 10% faster foes · icefalls · +100% Jade"
+  },
+  {
+   "name": "Jade Gate Frontier",
+   "info": "80% more health, 10% faster, 10% harder hits · arrow rain, desert gusts · +125% Jade"
+  }
+ ],
+ "stats": {
+  "dmg": {
+   "name": "Damage",
+   "pct": true,
+   "roll": 4
+  },
+  "hp": {
+   "name": "Max health",
+   "roll": 9
+  },
+  "speed": {
+   "name": "Move speed",
+   "roll": 6
+  },
+  "crit": {
+   "name": "Crit chance",
+   "pct": true,
+   "roll": 2.2
+  },
+  "critDmg": {
+   "name": "Crit damage",
+   "pct": true,
+   "roll": 9
+  },
+  "haste": {
+   "name": "Attack speed",
+   "pct": true,
+   "roll": 3
+  },
+  "armor": {
+   "name": "Damage reduction",
+   "pct": true,
+   "roll": 1.8
+  },
+  "regen": {
+   "name": "Health per 5s",
+   "roll": 0.9,
+   "dec": true
+  },
+  "pickup": {
+   "name": "Pickup range",
+   "roll": 12
+  },
+  "jade": {
+   "name": "Jade find",
+   "pct": true,
+   "roll": 6
+  },
+  "luck": {
+   "name": "Fortune",
+   "pct": true,
+   "roll": 6
+  },
+  "dash": {
+   "name": "Wind Step cooldown",
+   "pct": true,
+   "roll": 4,
+   "minus": true
+  },
+  "atk": {
+   "name": "Base damage"
+  },
+  "area": {
+   "name": "Area",
+   "pct": true
+  },
+  "xp": {
+   "name": "Qi gained",
+   "pct": true
+  },
+  "heroXp": {
+   "name": "Pills found",
+   "pct": true
+  },
+  "count": {
+   "name": "Projectile",
+   "plural": "Projectiles"
+  },
+  "pierce": {
+   "name": "Pierce"
+  },
+  "rerolls": {
+   "name": "Reroll",
+   "plural": "Rerolls"
+  },
+  "banishes": {
+   "name": "Banish",
+   "plural": "Banishes"
+  },
+  "lives": {
+   "name": "Revive",
+   "plural": "Revives"
+  },
+  "weaponSlots": {
+   "name": "Weapon slot",
+   "plural": "Weapon slots"
+  },
+  "passiveSlots": {
+   "name": "Passive slot",
+   "plural": "Passive slots"
+  },
+  "inscriptionSlots": {
+   "name": "Inscription slot",
+   "plural": "Inscription slots"
+  },
+  "startLevel": {
+   "name": "Starting level",
+   "plural": "Starting levels"
+  },
+  "dashCharges": {
+   "name": "Wind Step charge",
+   "plural": "Wind Step charges"
+  },
+  "enemyHp": {
+   "name": "Enemy health",
+   "pct": true
+  },
+  "ward": {
+   "name": "Qi ward"
+  },
+  "sigStart": {
+   "name": "Starting weapon rank",
+   "plural": "Starting weapon ranks"
+  },
+  "wardStart": {
+   "name": "Qi ward at the start"
+  },
+  "runJade": {
+   "name": "Jade from every run",
+   "pct": true
+  },
+  "runFame": {
+   "name": "Renown from every run",
+   "pct": true
+  },
+  "runHeroXp": {
+   "name": "Bone-Tempering Pills from every run",
+   "pct": true
+  },
+  "runLoot": {
+   "name": "Loot chance",
+   "pct": true
+  },
+  "restHeal": {
+   "name": "Ascent rest healing",
+   "pct": true
+  },
+  "fallKeep": {
+   "name": "Purse kept after an Ascent fall",
+   "pct": true
+  },
+  "ascLife": {
+   "name": "Revive at the first Ascent rest"
+  },
+  "armorFlat": {
+   "name": "Armor"
+  },
+  "armorPen": {
+   "name": "Armor penetration",
+   "pct": true,
+   "roll": 3,
+   "cap": 25,
+   "slots": [
+    "charm"
+   ]
+  }
+ },
+ "slots": [
+  {
+   "id": "charm",
+   "name": "Charm",
+   "glyph": "符",
+   "main": "dmg",
+   "bases": [
+    "Red Tassel",
+    "Bronze Charm",
+    "Tiger Talisman",
+    "Lotus Token"
+   ]
+  },
+  {
+   "id": "robe",
+   "name": "Robe",
+   "glyph": "衣",
+   "main": "hp",
+   "bases": [
+    "Hemp Robe",
+    "Silk Robe",
+    "Scale Vest",
+    "Monk’s Habit"
+   ]
+  },
+  {
+   "id": "boots",
+   "name": "Boots",
+   "glyph": "靴",
+   "main": "speed",
+   "bases": [
+    "Straw Sandals",
+    "Cloth Boots",
+    "Wind Boots",
+    "Deer-hide Boots"
+   ]
+  },
+  {
+   "id": "pendant",
+   "name": "Pendant",
+   "glyph": "玉",
+   "main": "crit",
+   "bases": [
+    "Jade Pendant",
+    "Bone Amulet",
+    "Prayer Beads",
+    "Moon Locket"
+   ]
+  }
+ ],
+ "rarities": [
+  {
+   "name": "Common",
+   "color": "#c9c6b8",
+   "mul": 1
+  },
+  {
+   "name": "Fine",
+   "color": "#7fd47f",
+   "mul": 1.3
+  },
+  {
+   "name": "Rare",
+   "color": "#6aaaff",
+   "mul": 1.7
+  },
+  {
+   "name": "Epic",
+   "color": "#c582ff",
+   "mul": 2.2
+  },
+  {
+   "name": "Legendary",
+   "color": "#ffb54a",
+   "mul": 3
+  }
+ ],
+ "uniques": {
+  "charm": [
+   {
+    "id": "dragon",
+    "name": "Dragon Whisker Tassel",
+    "desc": "Every 8th hit calls lightning on up to 3 foes for 120% damage (at most once every 1.5s)."
+   },
+   {
+    "id": "ember",
+    "name": "Ember Heart Charm",
+    "desc": "Kills have a 15% chance to explode for 80% damage."
+   }
+  ],
+  "robe": [
+   {
+    "id": "phoenix",
+    "name": "Phoenix Feather Robe",
+    "desc": "Revive once per run with 50% health."
+   },
+   {
+    "id": "turtle",
+    "name": "Black Tortoise Vestment",
+    "desc": "Every 10 seconds, gain a ward that blocks one hit."
+   }
+  ],
+  "boots": [
+   {
+    "id": "cloud",
+    "name": "Cloudstep Boots",
+    "desc": "Wind Step releases a shockwave dealing 150% damage."
+   },
+   {
+    "id": "swallow",
+    "name": "Swallow-wing Boots",
+    "desc": "Wind Step recharges 35% faster."
+   }
+  ],
+  "pendant": [
+   {
+    "id": "toad",
+    "name": "Golden Toad Pendant",
+    "desc": "+40% Jade and double Spirit Stones from foes."
+   },
+   {
+    "id": "moon",
+    "name": "Moonwell Locket",
+    "desc": "Collecting qi has a 10% chance to restore 2 health."
+   }
+  ]
+ },
+ "bounty_types": [
+  {
+   "id": "kills",
+   "goals": [
+    400,
+    700,
+    1000
+   ]
+  },
+  {
+   "id": "elites",
+   "goals": [
+    3,
+    5,
+    8
+   ]
+  },
+  {
+   "id": "seconds",
+   "goals": [
+    300,
+    480,
+    720
+   ]
+  },
+  {
+   "id": "wins",
+   "goals": [
+    1
+   ]
+  },
+  {
+   "id": "items",
+   "goals": [
+    4,
+    7,
+    10
+   ]
+  },
+  {
+   "id": "level",
+   "goals": [
+    12,
+    16,
+    20
+   ],
+   "max": true
+  },
+  {
+   "id": "forge",
+   "goals": [
+    3,
+    5
+   ]
+  },
+  {
+   "id": "events",
+   "goals": [
+    3,
+    5,
+    8
+   ]
+  },
+  {
+   "id": "awakens",
+   "goals": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "unions",
+   "goals": [
+    1
+   ]
+  }
+ ],
+ "bounty_reward": {
+  "jade": 60,
+  "stones": 20,
+  "shards": 3
+ },
+ "old_ranks": [
+  {
+   "top": 5,
+   "prices": [
+    10,
+    40,
+    70,
+    100,
+    130
+   ]
+  },
+  {
+   "top": 5,
+   "prices": [
+    10,
+    40,
+    70,
+    100,
+    130
+   ]
+  },
+  {
+   "top": 5,
+   "prices": [
+    10,
+    40,
+    70,
+    100,
+    130
+   ]
+  },
+  {
+   "top": 5,
+   "prices": [
+    10,
+    40,
+    70,
+    100,
+    130
+   ]
+  },
+  {
+   "top": 3,
+   "prices": [
+    80,
+    170,
+    260
+   ]
+  },
+  {
+   "top": 5,
+   "prices": [
+    40,
+    85,
+    130,
+    175,
+    220
+   ]
+  },
+  {
+   "top": 5,
+   "prices": [
+    30,
+    70,
+    110,
+    150,
+    190
+   ]
+  }
+ ],
+ "keep_arts": [
+  "spirit",
+  "ribbon",
+  "quake",
+  "shade",
+  "thread",
+  "rhythm",
+  "goldbell",
+  "mark",
+  "myriad",
+  "vermilion",
+  "pillar",
+  "eclipse"
+ ],
+ "renown_first_paid": 6,
+ "vows": [
+  {
+   "id": "iron",
+   "set": 1,
+   "name": "Iron Tide",
+   "full": "Vow of the Iron Tide",
+   "glyph": "铁",
+   "deg": [
+    "Foes have 25% more health, the master 15%",
+    "Foes have 50% more health, the master 30%",
+    "Foes have 100% more health, the master 50%"
+   ],
+   "pts": [
+    1,
+    2,
+    4
+   ]
+  },
+  {
+   "id": "silk",
+   "set": 1,
+   "name": "Thin Silk",
+   "full": "Vow of Thin Silk",
+   "glyph": "丝",
+   "deg": [
+    "Foes and the master hit 25% harder",
+    "Foes and the master hit 50% harder",
+    "Foes and the master hit 100% harder"
+   ],
+   "pts": [
+    1,
+    2,
+    4
+   ]
+  },
+  {
+   "id": "thunder",
+   "set": 1,
+   "name": "Thunder Sky",
+   "full": "Vow of the Thunder Sky",
+   "glyph": "雷",
+   "deg": [
+    "Hazard storms come 1.6× as often",
+    "Hazard storms come 2.5× as often"
+   ],
+   "pts": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "swift",
+   "set": 1,
+   "name": "Swift Current",
+   "full": "Vow of the Swift Current",
+   "glyph": "流",
+   "deg": [
+    "Foes move 12% faster",
+    "Foes move 25% faster"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "beggar",
+   "set": 1,
+   "name": "Beggar's Road",
+   "full": "Vow of the Beggar's Road",
+   "glyph": "丐",
+   "deg": [
+    "Elites and rivals drop no chest",
+    "Elites and rivals drop no chest · 30% less qi"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "twin",
+   "set": 2,
+   "name": "Twin Shadows",
+   "full": "Vow of Twin Shadows",
+   "glyph": "影",
+   "deg": [
+    "Every elite arrives with a twin (no chest)",
+    "Every elite arrives with two twins (no chest)"
+   ],
+   "pts": [
+    2,
+    3
+   ]
+  },
+  {
+   "id": "bowl",
+   "set": 2,
+   "name": "Empty Bowl",
+   "full": "Vow of the Empty Bowl",
+   "glyph": "钵",
+   "deg": [
+    "All healing is halved",
+    "Nothing heals (revives still work)"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "rain",
+   "set": 2,
+   "name": "Night Rain",
+   "full": "Vow of Night Rain",
+   "glyph": "夜",
+   "deg": [
+    "3 archers arrive every 12 s from 0:10",
+    "3 archers arrive every 8 s from 0:10"
+   ],
+   "pts": [
+    2,
+    3
+   ]
+  },
+  {
+   "id": "pond",
+   "set": 3,
+   "name": "Still Pond",
+   "full": "Vow of the Still Pond",
+   "glyph": "潭",
+   "deg": [
+    "One Wind Step charge less (at least 1), recharges 50% slower",
+    "No Wind Step"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "wrath",
+   "set": 3,
+   "name": "Wrathful Master",
+   "full": "Vow of the Wrathful Master",
+   "glyph": "怒",
+   "deg": [
+    "Below half health the master casts twice as often",
+    "The master casts 1.7× as often, twice below half, with 50% more health and 25% more damage"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "incense",
+   "set": 3,
+   "name": "Burning Incense",
+   "full": "Vow of the Burning Incense",
+   "glyph": "香",
+   "deg": [
+    "The master arrives at 2:30 with 25% more health",
+    "The master arrives at 2:00 with 50% more health"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "blade",
+   "set": 4,
+   "name": "One Blade",
+   "full": "Vow of One Blade",
+   "glyph": "刃",
+   "deg": [
+    "One weapon slot less",
+    "One weapon slot only (the signature weapon)"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "hunted",
+   "set": 4,
+   "name": "The Hunted",
+   "full": "Vow of the Hunted",
+   "glyph": "猎",
+   "deg": [
+    "A rival duelist hunts you from 0:30; each next one is 25% stronger (no chest)",
+    "Two rival duelists hunt you at once (no chest)"
+   ],
+   "pts": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "breath",
+   "set": 4,
+   "name": "Single Breath",
+   "full": "Vow of the Single Breath",
+   "glyph": "息",
+   "deg": [
+    "No revives and no ward this run"
+   ],
+   "pts": [
+    3
+   ]
+  },
+  {
+   "id": "stars",
+   "set": 5,
+   "name": "Unlit Stars",
+   "full": "Vow of the Unlit Stars",
+   "glyph": "曜",
+   "deg": [
+    "Your wanderer fights at one star in everything: health, damage, revives, the signature art, the star powers and the arts offered that need stars"
+   ],
+   "pts": [
+    5
+   ]
+  },
+  {
+   "id": "heart",
+   "set": 5,
+   "name": "Unlearned Heart",
+   "full": "Vow of the Unlearned Heart",
+   "glyph": "心",
+   "deg": [
+    "Your wanderer's level talents are forgotten this run"
+   ],
+   "pts": [
+    6
+   ]
+  },
+  {
+   "id": "robe",
+   "set": 5,
+   "name": "Plain Robe",
+   "full": "Vow of the Plain Robe",
+   "glyph": "衣",
+   "deg": [
+    "Worn gear gives nothing: no stats and no unique powers"
+   ],
+   "pts": [
+    7
+   ]
+  },
+  {
+   "id": "sealed",
+   "set": 5,
+   "name": "Sealed Meridians",
+   "full": "Vow of Sealed Meridians",
+   "glyph": "锁",
+   "deg": [
+    "The Meridian Chart gives your wanderer nothing: no stats, no head starts and no ward"
+   ],
+   "pts": [
+    8
+   ]
+  }
+ ],
+ "tier_mul": [
+  1,
+  1.138629436111989,
+  1.2197224577336219,
+  1.2772588722239782,
+  1.3218875824868201,
+  1.358351893845611,
+  1.3891820298110626,
+  1.4158883083359672,
+  1.439444915467244,
+  1.4605170185988092,
+  1.479579054559674,
+  1.4969813299576,
+  1.5129898714923073,
+  1.5278114659230517,
+  1.541610040220442,
+  1.5545177444479563,
+  1.5666426688112431,
+  1.5780743515792328,
+  1.588887795833288,
+  1.599146454710798,
+  1.6089044875446845,
+  1.6182084906716634,
+  1.62709884318583,
+  1.6356107660695893,
+  1.6437751649736403,
+  1.6516193076042964,
+  1.6591673732008658,
+  1.6664409020350408,
+  1.6734591659972948,
+  1.680239476332431,
+  1.6867974408970294,
+  1.6931471805599454,
+  1.699301512293296,
+  1.7052721049232322,
+  1.7110696122978828,
+  1.716703787691222,
+  1.722183582528845,
+  1.7275172319452772,
+  1.7327123292259294,
+  1.7377758908227872,
+  1.7427144133408616,
+  1.7475339236566736,
+  1.7522400231387125,
+  1.7568379267836522,
+  1.761332497954064,
+  1.765728279297819,
+  1.7700295203420118,
+  1.7742402021815782,
+  1.7783640596221253,
+  1.7824046010856294,
+  1.7863651265448652,
+  1.7902487437162855,
+  1.7940583827104244,
+  1.797796809312855,
+  1.8014666370464942,
+  1.80507033814703,
+  1.80861025356691,
+  1.812088602109284,
+  1.815507488781144,
+  1.8188689124444202,
+  1.8221747728346624,
+  1.8254268770090185,
+  1.8286269452783066,
+  1.8317766166719345,
+  1.8348774539791273,
+  1.837930948405285,
+  1.8409385238781932,
+  1.8439015410352213,
+  1.8468213009194518,
+  1.8496990484098719,
+  1.852535975408263,
+  1.855333223803211,
+  1.8580918882296782,
+  1.860813018640834,
+  1.863497622707262,
+  1.8661466680572663,
+  1.8687610843707367,
+  1.8713417653379185,
+  1.8738895704934042,
+  1.8764053269347762,
+  1.878889830934488,
+  1.8813438494528507,
+  1.8837681215593198,
+  1.8861633597686627,
+  1.8885302512980635,
+  1.8908694592507014,
+  1.893181623730917,
+  1.8954673628956415,
+  1.897727273946428,
+  1.8999619340660532,
+  1.90217190130337,
+  1.9043577154098081,
+  1.9065198986306513,
+  1.9086589564540009,
+  1.9107753783201082,
+  1.9128696382935673,
+  1.9149421957006765,
+  1.9169934957341144,
+  1.919023970026918,
+  1.9210340371976184,
+  1.923024103368252,
+  1.9249945626568543,
+  1.9269457976459272,
+  1.9288781798282746,
+  1.9307920700315047,
+  1.9326878188224135,
+  1.9345657668923812,
+  1.936426245424844,
+  1.9382695764458289,
+  1.9400960731584833,
+  1.9419060402624668,
+  1.9436997742590187,
+  1.9454775637424682,
+  1.947239689678899,
+  1.9489864256726501,
+  1.950718038221273,
+  1.9524347869595513,
+  1.954136924893133,
+  1.955824698622306,
+  1.9574983485564093,
+  1.9591581091193482,
+  1.9608042089466515,
+  1.9624368710744835,
+  1.9640563131210076,
+  1.9656627474604602,
+  1.9672563813902957,
+  1.9688374172917182,
+  1.9704060527839236,
+  1.9719624808723344,
+  1.9735068900911164,
+  1.9750394646402303,
+  1.9765603845172741,
+  1.9780698256443507,
+  1.9795679599901823,
+  1.981054955687686,
+  1.9825309771472104,
+  1.983996185165625,
+  1.985450737031441,
+  1.9868947866261384,
+  1.988328484521861,
+  1.9897519780756339,
+  1.9911654115202522,
+  1.9925689260519814,
+  1.9939626599152,
+  1.9953467484841148,
+  1.9967213243416673,
+  1.9980865173557474,
+  1.9994424547528231,
+  2.000789261189092,
+  2.0021270588192515,
+  2.003455967362985,
+  2.004776104169255,
+  2.006087584278487,
+  2.0073905204827263,
+  2.0086850233838494,
+  2.0099712014499076,
+  2.011249161069662,
+  2.0125190066053937,
+  2.0137808404440465,
+  2.0150347630467653,
+  2.0162808729968926,
+  2.0175192670464765,
+  2.0187500401613523,
+  2.0199732855648396,
+  2.021189094780116,
+  2.022397557671309,
+  2.023598762483351,
+  2.0247927958806518,
+  2.0259797429846147,
+  2.0271596874100526,
+  2.028332711300532,
+  2.029498895362691,
+  2.030658318899556,
+  2.031811059842906,
+  2.0329571947847027,
+  2.0340967990076306,
+  2.035229946514766,
+  2.036356710058417,
+  2.037477161168151,
+  2.0385913701780423,
+  2.039699406253165,
+  2.040801337415359,
+  2.041897230568284,
+  2.042987151521797,
+  2.044071165015665,
+  2.04514933474264,
+  2.0462217233709175,
+  2.04728839256599,
+  2.0483494030119287,
+  2.0494048144320973,
+  2.050454685609326,
+  2.051499074405556,
+  2.052538037780977,
+  2.053571631812666,
+  2.0545999117127494,
+  2.055622931846104,
+  2.0566407457475977,
+  2.057653406138907,
+  2.058660964944899,
+  2.059663473309607,
+  2.0606609816118153,
+  2.061653539480241,
+  2.0626411958083573,
+  2.0636239987688434,
+  2.064601995827682,
+  2.065575233757916,
+  2.066543758653074,
+  2.0675076159402637,
+  2.068466850392962,
+  2.0694215061434935,
+  2.0703716266952137,
+  2.0713172549344026,
+  2.072258433141885,
+  2.0731952030043703,
+  2.0741276056255327,
+  2.075055681536833,
+  2.0759794707080923,
+  2.076899012557818,
+  2.0778143459633003,
+  2.0787255092704724,
+  2.0796325403035505,
+  2.0805354763744557,
+  2.081434354292024,
+  2.0823292103710083,
+  2.083220080440884,
+  2.0841069998544572,
+  2.084990003496281,
+  2.0858691257908886,
+  2.086744400710848,
+  2.087615861784639,
+  2.088483542104359,
+  2.089347474333262,
+  2.0902076907131404,
+  2.09106422307154,
+  2.091917102828832,
+  2.092766361005122,
+  2.0936120282270263,
+  2.094454134734295,
+  2.0952927103863024,
+  2.0961277846683983,
+  2.0969593866981313,
+  2.0977875452313377,
+  2.09861228866811,
+  2.0994336450586406,
+  2.1002516421089457,
+  2.1010663071864726,
+  2.1018776673255957,
+  2.1026857492329967,
+  2.1034905792929415,
+  2.1042921835724493,
+  2.105090587826357,
+  2.1058858175022848,
+  2.106677897745504,
+  2.1074668534037073,
+  2.108252709031685,
+  2.1090354888959126,
+  2.109815216979044,
+  2.1105919169843235,
+  2.111365612339908,
+  2.112136326203106,
+  2.1129040814645386,
+  2.113668900752219,
+  2.114430806435553,
+  2.115189820629263,
+  2.1159459651972448,
+  2.11669926175634,
+  2.11744973168005,
+  2.1181973961021714,
+  2.118942275920368,
+  2.119684391799675,
+  2.12042376417594,
+  2.1211604132592,
+  2.1218943590369923,
+  2.1226256212776144,
+  2.123354219533314,
+  2.12408017314343,
+  2.1248035012374675,
+  2.1255242227381275,
+  2.126242356364273,
+  2.12695792063385,
+  2.1276709338667494,
+  2.128381414187623,
+  2.1290893795286476,
+  2.1297948476322413,
+  2.1304978360537303,
+  2.1311983621639703,
+  2.1318964431519243,
+  2.1325920960271896,
+  2.1332853376224863,
+  2.1339761845961043,
+  2.1346646534342986,
+  2.1353507604536563,
+  2.1360345218034134,
+  2.1367159534677365,
+  2.137395071267964,
+  2.138071890864812,
+  2.13874642776054,
+  2.139418697301081,
+  2.1400887146781375,
+  2.1407564949312405,
+  2.141422052949775,
+  2.142085403474974,
+  2.142746561101874,
+  2.143405540281244,
+  2.1440623553214824,
+  2.144717020390476,
+  2.145369549517439,
+  2.1460199565947153,
+  2.1466682553795495,
+  2.1473144594958384,
+  2.147958582435847,
+  2.1486006375618967,
+  2.1492406381080307,
+  2.149878597181651,
+  2.150514527765127,
+  2.151148442717383,
+  2.151780354775456,
+  2.1524102765560356,
+  2.1530382205569687,
+  2.1536641991587544,
+  2.1542882246260033,
+  2.1549103091088817,
+  2.1555304646445315,
+  2.1561487031584656,
+  2.1567650364659476,
+  2.1573794762733414,
+  2.1579920341794505,
+  2.1586027216768287,
+  2.159211550153074,
+  2.159818530892105,
+  2.1604236750754127,
+  2.161026993783298,
+  2.161628497996089,
+  2.16222819859534,
+  2.1628261063650136,
+  2.163422231992641,
+  2.1640165860704723,
+  2.1646091790966038,
+  2.16520002147609,
+  2.1657891235220417,
+  2.1663764954567037,
+  2.166962147412521,
+  2.167546089433188,
+  2.16812833147468,
+  2.168708883406272,
+  2.1692877550115446,
+  2.1698649559893717,
+  2.170440495954895,
+  2.1710143844404852,
+  2.171586630896692,
+  2.172157244693173,
+  2.1727262351196197,
+  2.1732936113866597,
+  2.173859382626755,
+  2.174423557895083,
+  2.174986146170406,
+  2.175547156355928,
+  2.17610659728014,
+  2.176664477697656,
+  2.1772208062900313,
+  2.177775591666576,
+  2.178328842365154,
+  2.1788805668529703,
+  2.179430773527348,
+  2.179979470716498,
+  2.180526666680273,
+  2.181072369610914,
+  2.181616587633786,
+  2.1821593288081056,
+  2.182700601127654,
+  2.183240412521487,
+  2.1837787708546292,
+  2.184315683928763,
+  2.1848511594829065,
+  2.1853852051940823,
+  2.185917828677979,
+  2.186449037489602,
+  2.1869788391239178,
+  2.187507241016485,
+  2.1880342505440864,
+  2.1885598750253403,
+  2.189084121721315,
+  2.189606997836129,
+  2.190128510517545,
+  2.190648666857557,
+  2.1911674738929663,
+  2.1916849386059565,
+  2.192201067924655,
+  2.192715868723689,
+  2.1932293478247384,
+  2.1937415119970733,
+  2.1942523679580925,
+  2.1947619223738526,
+  2.1952701818595868,
+  2.1957771529802246,
+  2.196282842250896,
+  2.196787256137438,
+  2.197290401056888,
+  2.197792283377973,
+  2.198292909421596,
+  2.1987922854613142,
+  2.1992904177238044,
+  2.1997873123893363,
+  2.20028297559223,
+  2.200777413421308,
+  2.2012706319203463,
+  2.2017626370885193,
+  2.2022534348808325,
+  2.2027430312085605,
+  2.203231431939671,
+  2.203718642899247,
+  2.204204669869905,
+  2.2046895185922066,
+  2.205173194765063,
+  2.2056557040461398,
+  2.2061370520522527,
+  2.2066172443597605,
+  2.2070962865049513,
+  2.207574183984428,
+  2.2080509422554826,
+  2.2085265667364764,
+  2.2090010628072028,
+  2.2094744358092555,
+  2.2099466910463916,
+  2.2104178337848834,
+  2.2108878692538743,
+  2.2113568026457253,
+  2.2118246391163594,
+  2.2122913837856037,
+  2.2127570417375217,
+  2.2132216180207496,
+  2.213685117648822,
+  2.2141475456004978,
+  2.2146089068200814,
+  2.215069206217737,
+  2.215528448669807,
+  2.215986639019118,
+  2.2164437820752894,
+  2.216899882615034,
+  2.2173549453824615,
+  2.217808975089369,
+  2.2182619764155396,
+  2.2187139540090275,
+  2.2191649124864448,
+  2.219614856433248,
+  2.220063790404013,
+  2.220511718922714,
+  2.2209586464829973,
+  2.221404577548451,
+  2.221849516552873,
+  2.2222934679005357,
+  2.2227364359664463,
+  2.2231784250966067,
+  2.22361943960827,
+  2.22405948379019,
+  2.2244985619028776,
+  2.224936678178841,
+  2.225373836822837,
+  2.2258100420121094,
+  2.2262452978966283,
+  2.22667960859933,
+  2.227112978216348,
+  2.227545410817247,
+  2.227976910445251,
+  2.228407481117471,
+  2.2288371268251295,
+  2.2292658515337793,
+  2.2296936591835292,
+  2.2301205536892557,
+  2.230546538940821,
+  2.2309716188032835,
+  2.231395797117111,
+  2.2318190776983866,
+  2.2322414643390154,
+  2.2326629608069286,
+  2.233083570846284,
+  2.233503298177668,
+  2.2339221464982915,
+  2.234340119482183,
+  2.2347572207803874,
+  2.2351734540211523,
+  2.2355888228101204,
+  2.2360033307305143,
+  2.236416981343327,
+  2.236829778187497,
+  2.237241724780099,
+  2.237652824616518,
+  2.2380630811706297,
+  2.238472497894975,
+  2.2388810782209347,
+  2.239288825558904,
+  2.2396957432984617,
+  2.240101834808538,
+  2.2405071034375847,
+  2.2409115525137384,
+  2.2413151853449857,
+  2.241718005219326,
+  2.2421200154049306,
+  2.242521219150304,
+  2.2429216196844384,
+  2.243321220216973,
+  2.243720023938346,
+  2.244118034019948,
+  2.244515253614274,
+  2.2449116858550724,
+  2.245307333857493,
+  2.245702200718237,
+  2.2460962895156964,
+  2.2464896033101045,
+  2.2468821451436742,
+  2.247273918040741,
+  2.2476649250079017,
+  2.2480551690341537,
+  2.248444653091033,
+  2.2488333801327474,
+  2.2492213530963125,
+  2.2496085749016856,
+  2.249995048451897,
+  2.250380776633178,
+  2.250765762315095,
+  2.2511500083506735,
+  2.2515335175765276,
+  2.251916292812985,
+  2.252298336864208,
+  2.252679652518325,
+  2.253060242547542,
+  2.2534401097082726,
+  2.2538192567412523,
+  2.25419768637166,
+  2.254575401309234,
+  2.254952404248388,
+  2.255328697868329,
+  2.255704284833169,
+  2.256079167792039,
+  2.2564533493792016,
+  2.2568268322141605,
+  2.2571996189017733,
+  2.257571712032357,
+  2.2579431141817996,
+  2.258313827911664,
+  2.2586838557692963,
+  2.259053200287929,
+  2.259421863986787,
+  2.2597898493711885,
+  2.260157158932649,
+  2.2605237951489814,
+  2.260889760484396,
+  2.2612550573896035,
+  2.261619688301906,
+  2.2619836556453032,
+  2.262346961830583,
+  2.262709609255419,
+  2.263071600304467,
+  2.2634329373494566,
+  2.263793622749287,
+  2.2641536588501165,
+  2.264513047985457,
+  2.2648717924762622,
+  2.2652298946310196,
+  2.265587356745839,
+  2.2659441811045395,
+  2.2663003699787385,
+  2.266655925627938,
+  2.267010850299612,
+  2.267365146229288,
+  2.2677188156406367,
+  2.2680718607455503,
+  2.2684242837442303,
+  2.268776086825266,
+  2.2691272721657194,
+  2.2694778419312023,
+  2.2698277982759594,
+  2.270177143342948,
+  2.2705258792639134,
+  2.2708740081594705,
+  2.2712215321391787,
+  2.27156845330162,
+  2.2719147737344754,
+  2.2722604955145993,
+  2.2726056207080934,
+  2.2729501513703823,
+  2.2732940895462876,
+  2.2736374372700983,
+  2.2739801965656454,
+  2.2743223694463715,
+  2.2746639579154024,
+  2.2750049639656194,
+  2.2753453895797255,
+  2.2756852367303173,
+  2.2760245073799528,
+  2.27636320348122,
+  2.2767013269768013,
+  2.2770388797995453,
+  2.277375863872529,
+  2.2777122811091264,
+  2.27804813341307,
+  2.2783834226785205,
+  2.2787181507901266,
+  2.27905231962309,
+  2.2793859310432296,
+  2.2797189869070413,
+  2.2800514890617642,
+  2.280383439345437,
+  2.280714839586963,
+  2.2810456916061685,
+  2.281375997213863,
+  2.2817057582119,
+  2.2820349763932333,
+  2.28236365354198,
+  2.2826917914334715,
+  2.283019391834319,
+  2.283346456502465,
+  2.2836729871872423,
+  2.2839989856294283,
+  2.284324453561304,
+  2.284649392706704,
+  2.2849738047810777,
+  2.285297691491538,
+  2.2856210545369193,
+  2.2859438956078275,
+  2.2862662163866956,
+  2.286588018547836,
+  2.286909303757491,
+  2.2872300736738858,
+  2.2875503299472806,
+  2.2878700742200198,
+  2.2881893081265843,
+  2.28850803329364,
+  2.2888262513400885,
+  2.289143963877116,
+  2.2894611725082425,
+  2.289777878829372,
+  2.2900940844288353,
+  2.2904097908874452,
+  2.290724999778538,
+  2.2910397126680246,
+  2.2913539311144326,
+  2.2916676566689578,
+  2.2919808908755073,
+  2.2922936352707435,
+  2.292605891384134,
+  2.2929176607379924,
+  2.293228944847524,
+  2.293539745220871,
+  2.2938500633591543,
+  2.2941599007565205,
+  2.2944692589001803,
+  2.2947781392704547,
+  2.295086543340818,
+  2.2953944725779367,
+  2.295701928441714,
+  2.2960089123853304,
+  2.296315425855286,
+  2.2966214702914396,
+  2.2969270471270504,
+  2.2972321577888177,
+  2.2975368036969224,
+  2.2978409862650633,
+  2.2981447069005014,
+  2.298447967004094,
+  2.298750767970337,
+  2.2990531111874017,
+  2.2993549980371726,
+  2.299656429895287,
+  2.2999574081311707,
+  2.300257934108078,
+  2.300558009183125,
+  2.300857634707329,
+  2.3011568120256456,
+  2.3014555424770027,
+  2.3017538273943368,
+  2.30205166810463,
+  2.3023490659289454,
+  2.3026460221824614,
+  2.302942538174506,
+  2.303238615208593,
+  2.303534254582455,
+  2.303829457588079,
+  2.3041242255117393,
+  2.3044185596340307,
+  2.3047124612299026,
+  2.305005931568693,
+  2.305298971914158,
+  2.30559158352451,
+  2.3058837676524453,
+  2.306175525545177,
+  2.3064668584444696,
+  2.306757767586669,
+  2.3070482542027317,
+  2.3073383195182613,
+  2.307627964753534,
+  2.3079171911235337,
+  2.3082059998379805,
+  2.3084943921013608,
+  2.3087823691129588,
+  2.309069932066884,
+  2.309357082152105,
+  2.3096438205524743,
+  2.309930148446762,
+  2.310216067008681,
+  2.310501577406918,
+  2.3107866808051623,
+  2.311071378362133,
+  2.311355671231609,
+  2.311639560562454,
+  2.3119230474986487,
+  2.3122061331793144,
+  2.312488818738744,
+  2.3127711053064255,
+  2.313052994007072,
+  2.313334485960648,
+  2.313615582282395,
+  2.313896284082859,
+  2.314176592467917,
+  2.3144565085388016,
+  2.314736033392129,
+  2.315015168119924,
+  2.315293913809645,
+  2.3155722715442097,
+  2.3158502424020204,
+  2.31612782745699,
+  2.3164050277785653,
+  2.316681844431753,
+  2.316958278477143,
+  2.317234330970935,
+  2.3175100029649593,
+  2.317785295506704,
+  2.318060209639337,
+  2.3183347464017316,
+  2.318608906828487,
+  2.3188826919499554,
+  2.3191561027922623,
+  2.3194291403773306,
+  2.319701805722903,
+  2.3199740998425673,
+  2.320246023745775,
+  2.320517578437867,
+  2.3207887649200947,
+  2.3210595841896406,
+  2.321330037239643,
+  2.3216001250592173,
+  2.321869848633476,
+  2.322139208943552,
+  2.3224082069666183,
+  2.3226768436759118,
+  2.3229451200407523,
+  2.3232130370265636,
+  2.3234805955948956,
+  2.3237477967034437,
+  2.3240146413060714,
+  2.3242811303528272,
+  2.324547264789968,
+  2.3248130455599787,
+  2.3250784736015913,
+  2.325343549849805,
+  2.325608275235907,
+  2.32587265068749,
+  2.326136677128474,
+  2.3264003554791257,
+  2.3266636866560755,
+  2.3269266715723376,
+  2.3271893111373294,
+  2.3274516062568917,
+  2.327713557833304,
+  2.3279751667653072,
+  2.3282364339481183,
+  2.3284973602734516,
+  2.3287579466295343,
+  2.329018193901129,
+  2.329278102969546,
+  2.329537674712666,
+  2.3297969100049554,
+  2.330055809717485,
+  2.3303143747179456,
+  2.3305726058706693,
+  2.330830504036644,
+  2.3310880700735295,
+  2.3313453048356783,
+  2.3316022091741497,
+  2.3318587839367275,
+  2.3321150299679374,
+  2.3323709481090624,
+  2.3326265391981607,
+  2.3328818040700816,
+  2.333136743556482,
+  2.3333913584858417,
+  2.333645649683481,
+  2.333899617971576,
+  2.334153264169175,
+  2.3344065890922137,
+  2.334659593553531,
+  2.3349122783628853,
+  2.3351646443269694,
+  2.335416692249427,
+  2.3356684229308664,
+  2.335919837168877,
+  2.336170935758043,
+  2.336421719489962,
+  2.336672189153255,
+  2.3369223455335852,
+  2.337172189413672,
+  2.3374217215733033,
+  2.3376709427893525,
+  2.3379198538357935,
+  2.3381684554837125,
+  2.3384167485013254,
+  2.3386647336539896,
+  2.338912411704219,
+  2.3391597834116986,
+  2.339406849533297,
+  2.339653610823083,
+  2.3399000680323354,
+  2.340146221909562,
+  2.3403920732005083,
+  2.3406376226481727,
+  2.3408828709928216,
+  2.3411278189720006,
+  2.341372467320549,
+  2.341616816770614,
+  2.34186086805166,
+  2.3421046218904857,
+  2.342348079011236,
+  2.3425912401354143,
+  2.3428341059818942,
+  2.3430766772669362,
+  2.3433189547041957,
+  2.343560939004738,
+  2.343802630877052,
+  2.3440440310270594,
+  2.344285140158129,
+  2.34452595897109,
+  2.344766488164242,
+  2.3450067284333684,
+  2.3452466804717496,
+  2.3454863449701713,
+  2.3457257226169403,
+  2.3459648140978953,
+  2.346203620096417,
+  2.3464421412934415,
+  2.3466803783674717,
+  2.3469183319945897,
+  2.3471560028484655,
+  2.347393391600371,
+  2.347630498919192,
+  2.3478673254714346,
+  2.3481038719212446,
+  2.348340138930411,
+  2.3485761271583807,
+  2.3488118372622697,
+  2.3490472698968725,
+  2.3492824257146747,
+  2.349517305365863,
+  2.3497519094983357,
+  2.3499862387577144,
+  2.350220293787352,
+  2.3504540752283485,
+  2.350687583719556,
+  2.350920819897593,
+  2.3511537843968515,
+  2.351386477849511,
+  2.351618900885546,
+  2.3518510541327386,
+  2.352082938216686,
+  2.3523145537608112,
+  2.352545901386376,
+  2.352776981712487,
+  2.3530077953561084,
+  2.3532383429320705,
+  2.3534686250530785,
+  2.353698642329726,
+  2.3539283953705006,
+  2.354157884781796,
+  2.35438711116792,
+  2.354616075131107,
+  2.3548447772715226,
+  2.3550732181872784,
+  2.3553013984744364,
+  2.355529318727023,
+  2.3557569795370354,
+  2.3559843814944506,
+  2.356211525187236,
+  2.356438411201358,
+  2.356665040120792,
+  2.3568914125275287,
+  2.357117529001586,
+  2.3573433901210166,
+  2.357568996461916,
+  2.357794348598434,
+  2.358019447102781,
+  2.358244292545237,
+  2.358468885494162,
+  2.358693226516002,
+  2.3589173161753,
+  2.359141155034703,
+  2.359364743654971,
+  2.3595880825949864,
+  2.359811172411759,
+  2.36003401366044,
+  2.360256606894324,
+  2.360478952664862,
+  2.3607010515216675,
+  2.360922904012525,
+  2.3611445106833973,
+  2.3613658720784354,
+  2.361586988739985,
+  2.3618078612085958,
+  2.362028490023027,
+  2.362248875720259,
+  2.3624690188354958,
+  2.362688919902179,
+  2.3629085794519917,
+  2.3631279980148663,
+  2.3633471761189937,
+  2.3635661142908297,
+  2.363784813055104,
+  2.364003272934826,
+  2.364221494451293,
+  2.3644394781240985,
+  2.3646572244711375,
+  2.3648747340086174,
+  2.3650920072510617,
+  2.365309044711319,
+  2.3655258469005704,
+  2.365742414328337,
+  2.365958747502485,
+  2.366174846929236,
+  2.366390713113171,
+  2.3666063465572402,
+  2.366821747762768,
+  2.36703691722946,
+  2.3672518554554136,
+  2.3674665629371185,
+  2.367681040169469,
+  2.3678952876457684,
+  2.368109305857738,
+  2.3683230952955183,
+  2.3685366564476844,
+  2.3687499898012447,
+  2.3689630958416528,
+  2.3691759750528103,
+  2.369388627917076,
+  2.3696010549152726,
+  2.3698132565266916,
+  2.3700252332291,
+  2.3702369854987486,
+  2.3704485138103757,
+  2.3706598186372156,
+  2.3708709004510045,
+  2.371081759721986,
+  2.3712923969189177,
+  2.3715028125090782,
+  2.371713006958273,
+  2.37192298073084,
+  2.372132734289657,
+  2.372342268096146,
+  2.3725515826102805,
+  2.3727606782905912,
+  2.372969555594172,
+  2.373178214976688,
+  2.3733866568923765,
+  2.373594881794059,
+  2.3738028901331414,
+  2.374010682359625,
+  2.3742182589221095,
+  2.3744256202677976,
+  2.3746327668425034,
+  2.374839699090659,
+  2.3750464174553154,
+  2.375252922378153,
+  2.375459214299486,
+  2.3756652936582654,
+  2.375871160892088,
+  2.376076816437201,
+  2.376282260728507,
+  2.3764874941995693,
+  2.3766925172826188,
+  2.3768973304085566,
+  2.377101934006964,
+  2.3773063285061022,
+  2.377510514332924,
+  2.377714491913073,
+  2.377918261670893,
+  2.3781218240294333,
+  2.3783251794104507,
+  2.3785283282344176,
+  2.378731270920527,
+  2.3789340078866967,
+  2.379136539549574,
+  2.3793388663245425,
+  2.3795409886257275,
+  2.3797429068659977,
+  2.379944621456975,
+  2.3801461328090348,
+  2.380347441331315,
+  2.3805485474317187,
+  2.3807494515169196,
+  2.3809501539923676,
+  2.381150655262293,
+  2.381350955729711
+ ],
+ "manual_ids": [
+  "knives",
+  "palm",
+  "iron",
+  "lotus",
+  "eye",
+  "shield"
+ ],
+ "arsenal": [
+  [
+   {
+    "id": "sword",
+    "unlock": null,
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "spirit",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "thread",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "myriad",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 0,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "thread",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 0
+     }
+    ]
+   },
+   {
+    "id": "needle",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 0,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "loom",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 0,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "swift",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "fan",
+    "unlock": null,
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "ribbon",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "rhythm",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "vermilion",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 1,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "swift",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "parasol",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 1,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "waltz",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 1,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "rhythm",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 1
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "staff",
+    "unlock": null,
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "quake",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "goldbell",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "pillar",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 2,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "dew",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "lantern",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 2,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "dawn",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 2,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "goldbell",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 2
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "daggers",
+    "unlock": null,
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "shade",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "mark",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "eclipse",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 3,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "thunder",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "thorn",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 3,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "briar",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 3,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "mark",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 3
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "guqin",
+    "unlock": null,
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "chord",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "calm",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "duet",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 4,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "giant",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "hush",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 4,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "echo",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 4,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "calm",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 4
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "brush",
+    "unlock": null,
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "loop",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "inkstone",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "inksea",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 5,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "scholar",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "writ",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 5,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "ledger",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 5,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "inkstone",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 5
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "id": "ringdao",
+    "unlock": null,
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "ram",
+    "unlock": {
+     "level": 3
+    },
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "banner",
+    "unlock": {
+     "level": 6
+    },
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "gallop",
+    "unlock": {
+     "level": 10
+    },
+    "hero": 6,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "swift",
+      "unlock": null,
+      "hero": null
+     }
+    ]
+   },
+   {
+    "id": "parry",
+    "unlock": {
+     "stars": 2
+    },
+    "hero": 6,
+    "union": false,
+    "awakeners": []
+   },
+   {
+    "id": "gate",
+    "unlock": {
+     "stars": 4
+    },
+    "hero": 6,
+    "union": true,
+    "awakeners": [
+     {
+      "id": "seal",
+      "unlock": null,
+      "hero": null
+     },
+     {
+      "id": "banner",
+      "unlock": {
+       "level": 6
+      },
+      "hero": 6
+     }
+    ]
+   }
+  ]
+ ],
+ "ranks": {
+  "defaults": {
+   "ascent": false,
+   "vows": false,
+   "vowSets": 0,
+   "vowCap": 0,
+   "restHeal": 0.25,
+   "gifts": 3,
+   "startGift": false,
+   "fallKeep": 0.5,
+   "ascLife": false,
+   "ascentMaps": 0,
+   "vowOpen": 0
+  },
+  "table": [
+   {
+    "k": 4,
+    "perk": {
+     "ascent": true,
+     "ascentMaps": 1
+    },
+    "gifts": []
+   },
+   {
+    "k": 5,
+    "perk": {
+     "vows": true,
+     "vowOpen": 2,
+     "vowCap": 8
+    },
+    "gifts": []
+   },
+   {
+    "k": 6,
+    "perk": {
+     "vowOpen": 5
+    },
+    "gifts": []
+   },
+   {
+    "k": 7,
+    "perk": {
+     "gifts": 4,
+     "ascentMaps": 2,
+     "vowCap": 12
+    },
+    "gifts": []
+   },
+   {
+    "k": 8,
+    "perk": {
+     "vowOpen": 7
+    },
+    "gifts": []
+   },
+   {
+    "k": 9,
+    "perk": {
+     "startGift": true,
+     "ascentMaps": 3
+    },
+    "gifts": [
+     {
+      "type": "stones",
+      "n": 300
+     }
+    ]
+   },
+   {
+    "k": 10,
+    "perk": {
+     "vowOpen": 8,
+     "vowCap": 16
+    },
+    "gifts": []
+   },
+   {
+    "k": 11,
+    "perk": {
+     "vowOpen": 10
+    },
+    "gifts": [
+     {
+      "type": "shards",
+      "n": 10
+     }
+    ]
+   },
+   {
+    "k": 12,
+    "perk": {
+     "ascentMaps": 4,
+     "vowCap": 20
+    },
+    "gifts": [
+     {
+      "type": "jade",
+      "n": 2500
+     }
+    ]
+   },
+   {
+    "k": 13,
+    "perk": {
+     "vowOpen": 12
+    },
+    "gifts": []
+   },
+   {
+    "k": 14,
+    "perk": {
+     "ascentMaps": 5,
+     "vowCap": 24
+    },
+    "gifts": [
+     {
+      "type": "item",
+      "n": 3
+     }
+    ]
+   },
+   {
+    "k": 15,
+    "perk": {
+     "vowOpen": 13
+    },
+    "gifts": []
+   },
+   {
+    "k": 16,
+    "perk": {
+     "ascentMaps": 6,
+     "vowCap": 30
+    },
+    "gifts": []
+   },
+   {
+    "k": 17,
+    "perk": {
+     "vowOpen": 14
+    },
+    "gifts": [
+     {
+      "type": "shards",
+      "n": 15
+     }
+    ]
+   },
+   {
+    "k": 18,
+    "perk": {
+     "vowOpen": 15
+    },
+    "gifts": []
+   },
+   {
+    "k": 19,
+    "perk": {
+     "vowCap": 36
+    },
+    "gifts": []
+   },
+   {
+    "k": 20,
+    "perk": {
+     "vowOpen": 16
+    },
+    "gifts": []
+   },
+   {
+    "k": 21,
+    "perk": null,
+    "gifts": [
+     {
+      "type": "stones",
+      "n": 600
+     }
+    ]
+   },
+   {
+    "k": 22,
+    "perk": {
+     "vowCap": 44
+    },
+    "gifts": []
+   },
+   {
+    "k": 23,
+    "perk": null,
+    "gifts": [
+     {
+      "type": "item",
+      "n": 4
+     }
+    ]
+   },
+   {
+    "k": 24,
+    "perk": {
+     "vowOpen": 17
+    },
+    "gifts": []
+   },
+   {
+    "k": 25,
+    "perk": {
+     "vowCap": 52
+    },
+    "gifts": []
+   },
+   {
+    "k": 26,
+    "perk": null,
+    "gifts": [
+     {
+      "type": "jade",
+      "n": 5000
+     }
+    ]
+   },
+   {
+    "k": 27,
+    "perk": {
+     "vowOpen": 18
+    },
+    "gifts": []
+   },
+   {
+    "k": 28,
+    "perk": null,
+    "gifts": [
+     {
+      "type": "shards",
+      "n": 40
+     },
+     {
+      "type": "item",
+      "n": 4
+     }
+    ]
+   },
+   {
+    "k": 29,
+    "perk": {
+     "vowCap": 78
+    },
+    "gifts": []
+   }
+  ],
+  "first_paid": 6,
+  "echo_at": 1000000,
+  "echo_step": 100000,
+  "echo_pay": {
+   "jade": 1500,
+   "stones": 150,
+   "shards": 5
+  },
+  "vow_order": [
+   "iron",
+   "silk",
+   "thunder",
+   "swift",
+   "beggar",
+   "twin",
+   "rain",
+   "incense",
+   "bowl",
+   "wrath",
+   "pond",
+   "hunted",
+   "blade",
+   "breath",
+   "stars",
+   "heart",
+   "robe",
+   "sealed"
+  ],
+  "legacy": [
+   {
+    "k": 7,
+    "perk": {
+     "ascent": true,
+     "ascentMaps": 6
+    }
+   },
+   {
+    "k": 8,
+    "perk": {
+     "vows": true,
+     "vowSets": 1,
+     "vowCap": 8
+    }
+   },
+   {
+    "k": 10,
+    "perk": {
+     "vowSets": 2,
+     "vowCap": 12
+    }
+   },
+   {
+    "k": 13,
+    "perk": {
+     "vowSets": 3,
+     "vowCap": 16
+    }
+   },
+   {
+    "k": 16,
+    "perk": {
+     "vowSets": 4,
+     "vowCap": 20
+    }
+   },
+   {
+    "k": 19,
+    "perk": {
+     "vowCap": 24
+    }
+   },
+   {
+    "k": 22,
+    "perk": {
+     "vowCap": 30
+    }
+   }
+  ],
+  "old_bonus": [
+   {
+    "k": 4,
+    "text": "The signature weapon started one level higher"
+   },
+   {
+    "k": 5,
+    "text": "Every run began with a Jade Bell in a bonus weapon slot"
+   },
+   {
+    "k": 6,
+    "text": "+10% Jade from every run"
+   },
+   {
+    "k": 9,
+    "text": "+1 reroll every run"
+   },
+   {
+    "k": 11,
+    "text": "Ascent rests healed 40%"
+   },
+   {
+    "k": 12,
+    "text": "+5% Jade"
+   },
+   {
+    "k": 14,
+    "text": "Every run started under a qi ward"
+   },
+   {
+    "k": 17,
+    "text": "+10% hero experience"
+   },
+   {
+    "k": 18,
+    "text": "One more free level-up at the start of every run"
+   },
+   {
+    "k": 19,
+    "text": "+5% Renown"
+   },
+   {
+    "k": 21,
+    "text": "+1 banish every run"
+   },
+   {
+    "k": 23,
+    "text": "+8% loot chance"
+   },
+   {
+    "k": 24,
+    "text": "A fall in the Ascent kept 60% of the purse"
+   },
+   {
+    "k": 25,
+    "text": "+15 health and +3% damage at the start of every run"
+   },
+   {
+    "k": 26,
+    "text": "Wind Step recharged 8% faster"
+   },
+   {
+    "k": 27,
+    "text": "The first Ascent rest of a run granted a revive"
+   },
+   {
+    "k": 29,
+    "text": "+10% Jade, Renown and hero experience"
+   }
+  ],
+  "chart": {
+   "perks": [
+    "restHeal",
+    "fallKeep",
+    "ascLife"
+   ],
+   "tunes": {
+    "runJade": "jade",
+    "runFame": "fame",
+    "runHeroXp": "heroXp",
+    "runLoot": "loot"
+   },
+   "ward": "wardStart",
+   "sig": "sigStart"
+  }
+ },
+ "rules": {
+  "clean": {
+   "safe_max": 9007199254740991,
+   "stars_min": 1,
+   "stars_max": 5,
+   "level_per_star": 10,
+   "rarity_max": 4,
+   "tier_min": 1,
+   "tier_max": 99,
+   "plus_max": 10,
+   "factor_min": 0.1,
+   "factor_max": 2,
+   "peril_max": 10,
+   "vow_cap": 78,
+   "vow_best": 6,
+   "vow_best_max": 78,
+   "ascent_best": 6,
+   "ascent_max": 9999,
+   "sav_id_max": 24,
+   "stage_max": 1000
+  },
+  "progress": {
+   "xp_base": 50,
+   "xp_per_level": 35,
+   "level_per_star": 10,
+   "star_shards": [
+    10,
+    20,
+    40,
+    80
+   ],
+   "star_jade": [
+    50,
+    150,
+    1500,
+    4000
+   ],
+   "free_heroes": 2,
+   "rank_hero": 2,
+   "rank_hero_at": 1,
+   "stage_peril_from": 3,
+   "ranked": 6
+  },
+  "gear": {
+   "main_mul": 2,
+   "plus_knee": 3,
+   "plus_main": [
+    0.1,
+    0.03
+   ],
+   "plus_affix": [
+    0.04,
+    0.01
+   ]
+  },
+  "build": {
+   "max_min": 10,
+   "max_base": 100,
+   "hp_per_level": 2,
+   "regen_per": 5,
+   "lives_stars": 4,
+   "damage_min": 1,
+   "damage_base": 13,
+   "dmg_mul_min": 0.1,
+   "pct": 100,
+   "dmg_per_level": 0.02,
+   "per_star": 0.08,
+   "haste_min": 1,
+   "area_min": 1,
+   "crit_base": 0.05,
+   "crit_dmg_base": 1.5,
+   "speed_base": 195,
+   "dash_cap": 60,
+   "swallow": 0.65,
+   "dash_charges": 1,
+   "pickup_base": 100,
+   "jade_cap": 0.6,
+   "weapon_slots": 3,
+   "passive_slots": 4,
+   "inscription_slots": 2,
+   "enemy_hp_min": 0.25,
+   "sig_start": 1,
+   "sig_stars": 2,
+   "dash_min": 0.4,
+   "turtle_ward": 10,
+   "armor_pen_max": 50
+  },
+  "power": {
+   "crit_cap": 0.75,
+   "count": 0.2,
+   "pierce": 0.05,
+   "weapon_slot": 0.25,
+   "passive_slot": 0.08,
+   "inscription_slot": 0.1,
+   "sig": 0.05,
+   "start_level": 0.04,
+   "start_with": 0.04,
+   "lives": 0.4,
+   "armor_cap": 60,
+   "regen": 45,
+   "ward": 300,
+   "speed": 0.4,
+   "charge": 20,
+   "offence": 16.5,
+   "toughness": 1.5,
+   "armor_flat_k": 10,
+   "armor_flat_cap": 0.5,
+   "armor_flat_hit": 20
+  },
+  "rolls": {
+   "thresholds": [
+    0.985,
+    0.92,
+    0.76,
+    0.46
+   ],
+   "rarity_of": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "ln_thresholds": [
+    -0.015113637810048184,
+    -0.08338160893905101,
+    -0.2744368457017603,
+    -0.7765287894989963
+   ],
+   "rarity_max": 4,
+   "luck_per_tier": 0.08,
+   "affix_counts": [
+    0,
+    1,
+    2,
+    3,
+    3
+   ],
+   "factor_base": 0.7,
+   "factor_span": 0.6,
+   "legend": 4,
+   "shard_locked_from": 3,
+   "shard_locked_odds": 0.5
+  },
+  "actions": {
+   "enhance_stones": 4,
+   "enhance_jade": 5,
+   "plus_max": 10,
+   "salvage": [
+    2,
+    5,
+    12,
+    30,
+    80
+   ],
+   "slot_stones": 20,
+   "slot_jade": 25,
+   "bonus_tier": 3,
+   "bonus_luck": 0,
+   "bonus_min": 3,
+   "bonus_shards": 5,
+   "fresh_cap": 64
+  },
+  "daily": {
+   "seed_start": 7,
+   "seed_mul": 31,
+   "seed_mod": 2147483646,
+   "lcg_mul": 16807,
+   "lcg_mod": 2147483647,
+   "count": 3
+  },
+  "bank": {
+   "win_fame": 50,
+   "elite_fame": 5,
+   "jade_stage": 0.25,
+   "jade_peril": 0.15,
+   "toad": 1.4,
+   "xp_time": 1.2,
+   "xp_kill": 0.3,
+   "xp_win": 150,
+   "xp_peril": 0.1,
+   "peril_max": 10,
+   "page_jade": 5,
+   "win_jade": 40,
+   "past_from": 5,
+   "fame_past": 0.1,
+   "xp_past": 0.1,
+   "jade_past": 0.5
+  },
+  "vows": {
+   "bonus": [
+    0.04,
+    0.04,
+    0.03,
+    0.02
+   ],
+   "bonus_cap": 78,
+   "off": {
+    "stars": "stars",
+    "heart": "talents",
+    "robe": "gear",
+    "sealed": "chart"
+   },
+   "tune": {
+    "iron": [
+     {
+      "foeHp": 1.25,
+      "bossHp": 1.15
+     },
+     {
+      "foeHp": 1.5,
+      "bossHp": 1.3
+     },
+     {
+      "foeHp": 2,
+      "bossHp": 1.5
+     }
+    ],
+    "silk": [
+     {
+      "foeDmg": 1.25,
+      "bossDmg": 1.25
+     },
+     {
+      "foeDmg": 1.5,
+      "bossDmg": 1.5
+     },
+     {
+      "foeDmg": 2,
+      "bossDmg": 2
+     }
+    ],
+    "thunder": [
+     {
+      "storm": 1.6
+     },
+     {
+      "storm": 2.5
+     }
+    ],
+    "swift": [
+     {
+      "foeSpeed": 1.12
+     },
+     {
+      "foeSpeed": 1.25
+     }
+    ],
+    "beggar": [
+     {},
+     {
+      "qi": 0.7
+     }
+    ],
+    "bowl": [
+     {
+      "heal": 0.5
+     },
+     {
+      "heal": 0
+     }
+    ],
+    "wrath": [
+     {},
+     {
+      "bossHp": 1.5,
+      "bossDmg": 1.25
+     }
+    ],
+    "incense": [
+     {
+      "bossHp": 1.25,
+      "fame": 1.3,
+      "jade": 1.3,
+      "heroXp": 1.2
+     },
+     {
+      "bossHp": 1.5,
+      "fame": 1.8,
+      "jade": 1.8,
+      "heroXp": 1.5
+     }
+    ]
+   },
+   "hero": {
+    "pond": [
+     [
+      [
+       "dashCharges",
+       "+",
+       -1
+      ],
+      [
+       "dashCharges",
+       "max",
+       1
+      ],
+      [
+       "dashCd",
+       "*",
+       1.5
+      ]
+     ],
+     [
+      [
+       "dashCharges",
+       "=",
+       0
+      ]
+     ]
+    ],
+    "blade": [
+     [
+      [
+       "weaponSlots",
+       "+",
+       -1
+      ],
+      [
+       "weaponSlots",
+       "max",
+       1
+      ]
+     ],
+     [
+      [
+       "weaponSlots",
+       "=",
+       1
+      ],
+      [
+       "startWith",
+       "=",
+       []
+      ]
+     ]
+    ],
+    "breath": [
+     [
+      [
+       "lives",
+       "=",
+       0
+      ],
+      [
+       "wardCd",
+       "=",
+       0
+      ],
+      [
+       "ward",
+       "=",
+       false
+      ]
+     ]
+    ]
+   }
+  },
+  "levels": {
+   "jade_per": 57,
+   "jade_base": 100,
+   "pills_base": 7,
+   "pills_div": 3,
+   "shard_div": 5,
+   "max_star_pills": 2
+  },
+  "start": {
+   "rank_cap": 3,
+   "rank_at": [
+    2,
+    4
+   ],
+   "sig_dmg": 8,
+   "sig_haste": 5,
+   "heroes": [
+    [
+     {
+      "id": "sword",
+      "stars": 1
+     },
+     {
+      "id": "spirit",
+      "stars": 3
+     },
+     {
+      "id": "needle",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "fan",
+      "stars": 1
+     },
+     {
+      "id": "ribbon",
+      "stars": 3
+     },
+     {
+      "id": "parasol",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "staff",
+      "stars": 1
+     },
+     {
+      "id": "quake",
+      "stars": 3
+     },
+     {
+      "id": "lantern",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "daggers",
+      "stars": 1
+     },
+     {
+      "id": "shade",
+      "stars": 3
+     },
+     {
+      "id": "thorn",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "guqin",
+      "stars": 1
+     },
+     {
+      "id": "chord",
+      "stars": 3
+     },
+     {
+      "id": "hush",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "brush",
+      "stars": 1
+     },
+     {
+      "id": "loop",
+      "stars": 3
+     },
+     {
+      "id": "writ",
+      "stars": 5
+     }
+    ],
+    [
+     {
+      "id": "ringdao",
+      "stars": 1
+     },
+     {
+      "id": "ram",
+      "stars": 3
+     },
+     {
+      "id": "parry",
+      "stars": 5
+     }
+    ]
+   ]
+  },
+  "ascent": {
+   "share_base": 0.5,
+   "share_step": 0.05,
+   "share_max": 1.25,
+   "keep_least": 0.5,
+   "keep_fallback": 0.5,
+   "checkpoint_every": 5,
+   "mode_trial": {
+    "kills": 300,
+    "elites": 4,
+    "time": 180,
+    "jade": 60
+   }
+  }
+ }
+}

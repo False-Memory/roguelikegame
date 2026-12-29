@@ -1,0 +1,404 @@
+{
+ "heroes": [
+  "Lin Yue",
+  "Mei Lan",
+  "Shen Wu",
+  "Gu Feng",
+  "Su Wanqing",
+  "Lu Mo",
+  "Yan Zhaoxue"
+ ],
+ "of": {
+  "Lin Yue": [
+   "sword",
+   "spirit",
+   "needle",
+   "myriad",
+   "loom"
+  ],
+  "Mei Lan": [
+   "fan",
+   "ribbon",
+   "parasol",
+   "vermilion",
+   "waltz"
+  ],
+  "Shen Wu": [
+   "staff",
+   "quake",
+   "lantern",
+   "pillar",
+   "dawn"
+  ],
+  "Gu Feng": [
+   "daggers",
+   "shade",
+   "thorn",
+   "eclipse",
+   "briar"
+  ],
+  "Su Wanqing": [
+   "guqin",
+   "chord",
+   "hush",
+   "duet",
+   "echo"
+  ],
+  "Lu Mo": [
+   "brush",
+   "loop",
+   "writ",
+   "inksea",
+   "ledger"
+  ],
+  "Yan Zhaoxue": [
+   "ringdao",
+   "ram",
+   "parry",
+   "gallop",
+   "gate"
+  ]
+ },
+ "notes": {
+  "sword": {
+   "kind": "upgraded",
+   "text": "The flying blades are the original jade edges with a rippling wake. They were plain white darts."
+  },
+  "spirit": {
+   "kind": "upgraded",
+   "text": "The modelled jade sword with its glowing edge and shell of qi. It was a simple shape."
+  },
+  "spirit-awake": {
+   "kind": "upgraded",
+   "text": "The modelled golden sword trails two long silk pennants. The silk was missing."
+  },
+  "myriad": {
+   "kind": "upgraded",
+   "text": "New in this version: the swords that fly out and home are now the modelled golden sword, with a trail of light, in place of the white darts. A three-star Lin Yue's extra ring flies jade swords.",
+   "poster": 0.6
+  },
+  "needle": {
+   "kind": "restored",
+   "text": "Needles stand in the ground, tied to the hero's hand by a bright thread that cuts what crosses it. Neither was drawn."
+  },
+  "needle-awake": {
+   "kind": "restored",
+   "text": "The threads also join the needles to each other, with a ring round each."
+  },
+  "loom": {
+   "kind": "restored",
+   "text": "The eight golden threads spread from the hero's hand. None were drawn."
+  },
+  "fan": {
+   "kind": "upgraded",
+   "text": "The petals are the original silk blossoms with streaming edges. They were flat orange stars."
+  },
+  "ribbon": {
+   "kind": "same",
+   "text": "The red sweep was already as in the original."
+  },
+  "parasol": {
+   "kind": "restored",
+   "text": "An oil-paper parasol opens over the foes. It was a flat pink disc."
+  },
+  "parasol-awake": {
+   "kind": "restored",
+   "text": "The gilded parasol with its turning streamers."
+  },
+  "vermilion": {
+   "kind": "same",
+   "text": "The fire bird was already as in the original, apart from the scorched ground."
+  },
+  "waltz": {
+   "kind": "restored",
+   "text": "Two parasols circle the hero with their trails. They were not drawn at all."
+  },
+  "staff": {
+   "kind": "same",
+   "text": "The staff's sweep was already as in the original."
+  },
+  "quake": {
+   "kind": "same",
+   "text": "The stomp was already as in the original."
+  },
+  "lantern": {
+   "kind": "restored",
+   "text": "The lantern in the hero's hand throws a beam of light. Neither was drawn."
+  },
+  "lantern-awake": {
+   "kind": "restored",
+   "text": "The beam becomes a small sun with an ornamented edge."
+  },
+  "pillar": {
+   "kind": "same",
+   "text": "The sun sigil was already as in the original. The scorched ground is still missing."
+  },
+  "dawn": {
+   "kind": "restored",
+   "text": "The wide beam of daybreak. It was not drawn."
+  },
+  "daggers": {
+   "kind": "upgraded",
+   "text": "The thrown daggers are the original curved edges.",
+   "poster": 0.8333333333333334
+  },
+  "shade": {
+   "kind": "upgraded",
+   "text": "The clones' thrown blades are the original ones. The clones were already there.",
+   "poster": 0.4666666666666667
+  },
+  "shade-awake": {
+   "kind": "upgraded",
+   "text": "The dark clones wear their painted cloaks, with shards of shadow rising. The cloaks were missing."
+  },
+  "thorn": {
+   "kind": "restored",
+   "text": "A pin stands through each foe it strikes, with a turning mark. It was a thin ring.",
+   "poster": 0.7
+  },
+  "thorn-awake": {
+   "kind": "restored",
+   "text": "The pins burn violet inside a small cage of light."
+  },
+  "eclipse": {
+   "kind": "upgraded",
+   "text": "The clones' cloaks are back. The dark moons were already as in the original."
+  },
+  "briar": {
+   "kind": "restored",
+   "text": "Small violet thorns count over a riddled foe and burst when it falls."
+  },
+  "guqin": {
+   "kind": "upgraded",
+   "text": "The flying waves are the original layered blue crests. They were single thin arcs."
+  },
+  "chord": {
+   "kind": "restored",
+   "text": "The charge runs round a ring at the hero's feet while walking and turns gold when full."
+  },
+  "chord-awake": {
+   "kind": "restored",
+   "text": "The same ring, and the awakened chord's double wave."
+  },
+  "hush": {
+   "kind": "restored",
+   "text": "Standing still raises a dome of sound. A storm's shell shatters it in shards. The dome was not drawn at all.",
+   "poster": 0.24
+  },
+  "hush-awake": {
+   "kind": "restored",
+   "text": "Eight interlocking petals of light turn on the dome.",
+   "poster": 0.24
+  },
+  "duet": {
+   "kind": "restored",
+   "text": "Stored notes circle the hero while walking, and play when standing. The notes were not drawn. This clip was recorded again with the hero walking, so that the notes show."
+  },
+  "echo": {
+   "kind": "restored",
+   "text": "A great hall of sound over the hero, shattering under the shells. It was not drawn.",
+   "poster": 0.24
+  },
+  "brush": {
+   "kind": "upgraded",
+   "text": "The flung ink is the original wet stroke. It was a dark speck."
+  },
+  "loop": {
+   "kind": "restored",
+   "text": "The cinnabar line follows the hero's steps and seals the circle when it closes. The line was not drawn."
+  },
+  "loop-awake": {
+   "kind": "restored",
+   "text": "The closed circle burns."
+  },
+  "writ": {
+   "kind": "restored",
+   "text": "An accusation: the tablet over the foe, a ring that fills with the harm done, and the verdict stamped at the end.",
+   "poster": 0.7
+  },
+  "writ-awake": {
+   "kind": "restored",
+   "text": "Two foes accused at once, with the heavier seal.",
+   "poster": 0.7
+  },
+  "inksea": {
+   "kind": "restored",
+   "text": "The path closes into a sea of burning ink with fire seals."
+  },
+  "ledger": {
+   "kind": "restored",
+   "text": "The ledger's tags and tablets hang over the accused, and the book closes on them."
+  },
+  "ringdao": {
+   "kind": "same",
+   "text": "The broadsword's cleave was already as in the original."
+  },
+  "ram": {
+   "kind": "restored",
+   "text": "A wedge of force grows before the hero as she gathers speed. It was not drawn."
+  },
+  "ram-awake": {
+   "kind": "restored",
+   "text": "At full speed the wedge spreads into long wings of wind."
+  },
+  "parry": {
+   "kind": "restored",
+   "text": "The raised guard before her and its riposte. The guard was not drawn. This clip was recorded again with real blows, so that the riposte shows.",
+   "poster": 0.08666666666666667
+  },
+  "parry-awake": {
+   "kind": "restored",
+   "text": "The guard is backed by a wall of rings. This clip was recorded again with real blows, so that the riposte shows."
+  },
+  "gallop": {
+   "kind": "restored",
+   "text": "The gilded wedge with its rings and dust. Only the shockwave was drawn."
+  },
+  "gate": {
+   "kind": "restored",
+   "text": "Two shields circle her and nine rings count the blows held. Neither was drawn."
+  },
+  "bell": {
+   "kind": "same",
+   "text": "The bell's ring was already as in the original."
+  },
+  "bell-awake": {
+   "kind": "same",
+   "text": "Already as in the original."
+  },
+  "knives": {
+   "kind": "same",
+   "text": "The thrown knives were already as in the original."
+  },
+  "knives-awake": {
+   "kind": "upgraded",
+   "text": "The ring of blades sweeps painted violet and ice gusts behind it. It had one thin line."
+  },
+  "palm": {
+   "kind": "same",
+   "text": "Lightning was already as in the original."
+  },
+  "palm-awake": {
+   "kind": "same",
+   "text": "Already as in the original."
+  },
+  "gourd": {
+   "kind": "same",
+   "text": "The gourd's fire was already as in the original."
+  },
+  "gourd-awake": {
+   "kind": "same",
+   "text": "Already as in the original."
+  },
+  "spear": {
+   "kind": "same",
+   "text": "The thrust was already as in the original."
+  },
+  "spear-awake": {
+   "kind": "upgraded",
+   "text": "The dragon it looses is the original coiling one. It was a row of dots.",
+   "poster": 0.30666666666666664
+  },
+  "talisman": {
+   "kind": "upgraded",
+   "text": "The flying talismans have their original paper and mark."
+  },
+  "talisman-awake": {
+   "kind": "upgraded",
+   "text": "The same paper and mark, over the sun seal."
+  },
+  "hammer": {
+   "kind": "upgraded",
+   "text": "The modelled spiked iron head on metal links from the hero's hand. It was a simple ball."
+  },
+  "hammer-awake": {
+   "kind": "upgraded",
+   "text": "The modelled star of gold and magma, with a split comet tail and cinders. The tail was missing."
+  },
+  "tribulation": {
+   "kind": "same",
+   "text": "Already as in the original."
+  },
+  "wildfire": {
+   "kind": "upgraded",
+   "text": "The flying talismans have their original paper. The blue fire was already right."
+  },
+  "halberd": {
+   "kind": "same",
+   "text": "The long cut was already as in the original."
+  },
+  "tempest": {
+   "kind": "upgraded",
+   "text": "The modelled iron heads in the ring of blades."
+  },
+  "whip": {
+   "kind": "same",
+   "text": "Drawn with the broadsword's cleave, as before."
+  },
+  "ropedart": {
+   "kind": "same",
+   "text": "Drawn with the spear's thrust, as before."
+  },
+  "crane": {
+   "kind": "same",
+   "text": "Feathers and their landing, as before."
+  },
+  "cymbals": {
+   "kind": "upgraded",
+   "text": "The discs now use the original crescent, in brass."
+  },
+  "censer": {
+   "kind": "drawn",
+   "text": "New in this version: a bronze hill censer drops beside the hero. Smoke curls from its lid and creeps along the ground to the edge of its reach. It was a plain violet disc. This design is new."
+  },
+  "hooks": {
+   "kind": "same",
+   "text": "Drawn with the broadsword's cleave, as before."
+  },
+  "sealstamp": {
+   "kind": "same",
+   "text": "Its shadow and its fall, as before."
+  },
+  "kite": {
+   "kind": "drawn",
+   "text": "Only its embers could be seen. It now has a paper kite on a string. This drawing is new, not from the browser game.",
+   "poster": 0.3333333333333333
+  },
+  "drum": {
+   "kind": "same",
+   "text": "The beat's ring, as before."
+  },
+  "needles": {
+   "kind": "same",
+   "text": "The thrown needles, as before."
+  },
+  "u_spirit_kite": {
+   "kind": "fixed",
+   "text": "Golden swords and two kites. Only the embers and the numbers could be seen."
+  },
+  "u_shade_knives": {
+   "kind": "fixed",
+   "text": "Dark clones and the ring of blades. Neither could be seen."
+  },
+  "hookwhirl": {
+   "kind": "fixed",
+   "text": "The ring of blades could not be seen."
+  },
+  "u_chord_cymbals": {
+   "kind": "fixed",
+   "text": "The chord's ring at the hero's feet could not be seen."
+  },
+  "u_loop_sealstamp": {
+   "kind": "fixed",
+   "text": "The cinnabar line could not be seen."
+  },
+  "u_ram_spear": {
+   "kind": "fixed",
+   "text": "The wings of wind and the dragon. The charge could not be seen."
+  },
+  "censer-awake": {
+   "kind": "drawn",
+   "text": "New scene: the awakened censer burns. The lid glows, embers rise and the smoke turns amber."
+  }
+ }
+}

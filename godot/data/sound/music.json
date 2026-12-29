@@ -1,0 +1,581 @@
+{
+ "about": "Written by tests/godot/ref/sound_data.cjs from the JavaScript game (src/sound/music.js). Do not edit by hand: run it again.",
+ "tracks": {
+  "lobby": "sect-hall",
+  "stages": [
+   "bamboo-court",
+   "ember-pass",
+   "moon-shrine",
+   "reedmist-ferry",
+   "frostbell-monastery",
+   "jade-gate-frontier"
+  ],
+  "masters": [
+   "bamboo-court-boss",
+   "ember-pass-boss",
+   "moon-shrine-boss",
+   "reedmist-ferry-boss",
+   "frostbell-monastery-boss",
+   "jade-gate-frontier-boss"
+  ],
+  "bloodmoon": "blood-moon"
+ },
+ "sample_rate": 22050,
+ "voices": 18,
+ "ahead": 0.45,
+ "compose": 2.2,
+ "modes": {
+  "gong": [
+   0,
+   2,
+   4,
+   7,
+   9
+  ],
+  "shang": [
+   0,
+   2,
+   5,
+   7,
+   10
+  ],
+  "jue": [
+   0,
+   3,
+   5,
+   8,
+   10
+  ],
+  "zhi": [
+   0,
+   2,
+   5,
+   7,
+   9
+  ],
+  "yu": [
+   0,
+   3,
+   5,
+   7,
+   10
+  ]
+ },
+ "instruments": {
+  "qin": {
+   "i": 0,
+   "kind": "ks",
+   "len": 2.4,
+   "dec": 2.6,
+   "c": 0.5,
+   "br": 0.35,
+   "body": [
+    [
+     110,
+     1.4,
+     0.55
+    ],
+    [
+     235,
+     2,
+     0.4
+    ],
+    [
+     520,
+     2.5,
+     0.22
+    ]
+   ],
+   "lp": 2600,
+   "g": 0.95,
+   "lo": 38,
+   "hi": 74
+  },
+  "zheng": {
+   "i": 1,
+   "kind": "ks",
+   "len": 1.6,
+   "dec": 1.5,
+   "c": 0.38,
+   "br": 0.7,
+   "body": [
+    [
+     190,
+     2,
+     0.3
+    ],
+    [
+     430,
+     2.5,
+     0.3
+    ],
+    [
+     1150,
+     3,
+     0.2
+    ]
+   ],
+   "lp": 6000,
+   "g": 0.75,
+   "lo": 43,
+   "hi": 88
+  },
+  "pipa": {
+   "i": 2,
+   "kind": "pipa",
+   "len": 1.8,
+   "dec": 0.55,
+   "c": 0.28,
+   "br": 0.9,
+   "body": [
+    [
+     300,
+     2,
+     0.3
+    ],
+    [
+     900,
+     3,
+     0.25
+    ]
+   ],
+   "lp": 7000,
+   "g": 0.62,
+   "lo": 50,
+   "hi": 86,
+   "sus": 1
+  },
+  "dizi": {
+   "i": 3,
+   "kind": "wind",
+   "len": 2.2,
+   "g": 0.5,
+   "harm": [
+    1,
+    0.55,
+    0.42,
+    0.24,
+    0.15,
+    0.09,
+    0.05,
+    0.03
+   ],
+   "breath": 0.06,
+   "buzz": 0.3,
+   "vib": [
+    5.6,
+    0.2
+   ],
+   "at": 0.04,
+   "lo": 67,
+   "hi": 93,
+   "sus": 1
+  },
+  "xiao": {
+   "i": 4,
+   "kind": "wind",
+   "len": 2.3,
+   "g": 0.62,
+   "harm": [
+    1,
+    0.22,
+    0.1,
+    0.05,
+    0.02
+   ],
+   "breath": 0.14,
+   "buzz": 0,
+   "vib": [
+    4.8,
+    0.14
+   ],
+   "at": 0.09,
+   "lo": 55,
+   "hi": 81,
+   "sus": 1
+  },
+  "erhu": {
+   "i": 5,
+   "kind": "bow",
+   "len": 2.2,
+   "g": 0.46,
+   "vib": [
+    6,
+    0.38
+   ],
+   "lo": 55,
+   "hi": 86,
+   "sus": 1
+  },
+  "bell": {
+   "i": 6,
+   "kind": "bell",
+   "len": 1.7,
+   "g": 0.34,
+   "lo": 72,
+   "hi": 100
+  },
+  "fdrum": {
+   "i": 7,
+   "kind": "fdrum",
+   "len": 0.5,
+   "g": 0.5
+  },
+  "bdrum": {
+   "i": 8,
+   "kind": "bdrum",
+   "len": 0.9,
+   "g": 0.62
+  },
+  "wood": {
+   "i": 9,
+   "kind": "wood",
+   "len": 0.22,
+   "g": 0.36
+  },
+  "gong": {
+   "i": 10,
+   "kind": "gong",
+   "len": 3.6,
+   "g": 0.45
+  }
+ },
+ "pitched": [
+  "qin",
+  "zheng",
+  "pipa",
+  "dizi",
+  "xiao",
+  "erhu",
+  "bell"
+ ],
+ "stages": [
+  {
+   "name": "Bamboo Court",
+   "mode": "zhi",
+   "tonic": 55,
+   "bpm": 80,
+   "lead": "dizi",
+   "ans": "zheng",
+   "acc": "arp",
+   "perc": "wood",
+   "rh": "flow",
+   "orn": 0.35,
+   "rest": 0.1
+  },
+  {
+   "name": "Ember Pass",
+   "mode": "shang",
+   "tonic": 52,
+   "bpm": 96,
+   "lead": "pipa",
+   "ans": "erhu",
+   "acc": "pulse",
+   "perc": "drum",
+   "rh": "flow",
+   "orn": 0.3,
+   "rest": 0.08
+  },
+  {
+   "name": "Moon Shrine",
+   "mode": "yu",
+   "tonic": 57,
+   "bpm": 58,
+   "lead": "xiao",
+   "ans": "qin",
+   "acc": "sparse",
+   "perc": "bells",
+   "rh": "calm",
+   "orn": 0.4,
+   "rest": 0.15
+  },
+  {
+   "name": "Reedmist Ferry",
+   "mode": "jue",
+   "tonic": 50,
+   "bpm": 72,
+   "lead": "zheng",
+   "ans": "xiao",
+   "acc": "arp",
+   "perc": "none",
+   "rh": "flow",
+   "orn": 0.3,
+   "rest": 0.12
+  },
+  {
+   "name": "Frostbell Monastery",
+   "mode": "gong",
+   "tonic": 53,
+   "bpm": 54,
+   "lead": "qin",
+   "ans": "bell",
+   "acc": "drone",
+   "perc": "temple",
+   "rh": "calm",
+   "orn": 0.25,
+   "rest": 0.15
+  },
+  {
+   "name": "Jade Gate Frontier",
+   "mode": "yu",
+   "tonic": 48,
+   "bpm": 84,
+   "lead": "erhu",
+   "ans": "dizi",
+   "acc": "drone",
+   "perc": "march",
+   "rh": "flow",
+   "orn": 0.4,
+   "rest": 0.1
+  }
+ ],
+ "base": {
+  "lobby": {
+   "name": "Hall of Mist",
+   "mode": "gong",
+   "tonic": 50,
+   "bpm": 64,
+   "lead": "qin",
+   "ans": "dizi",
+   "acc": "arp",
+   "perc": "none",
+   "rh": "calm",
+   "orn": 0.3,
+   "rest": 0.12
+  },
+  "bloodmoon": {
+   "name": "Crimson Eclipse",
+   "mode": "yu",
+   "tonic": 48,
+   "bpm": 142,
+   "lead": "erhu",
+   "ans": "pipa",
+   "acc": "ost",
+   "perc": "battle",
+   "rh": "fast",
+   "orn": 0.3,
+   "rest": 0.04,
+   "floorI": 0.8
+  },
+  "results": {
+   "name": "Still Water",
+   "mode": "yu",
+   "tonic": 45,
+   "bpm": 52,
+   "lead": "qin",
+   "ans": "xiao",
+   "acc": "sparse",
+   "perc": "none",
+   "rh": "calm",
+   "orn": 0.3,
+   "rest": 0.25,
+   "quiet": 1
+  }
+ },
+ "rhythms": {
+  "calm": {
+   "m": [
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     1,
+     1,
+     2
+    ],
+    [
+     2,
+     1,
+     1
+    ],
+    [
+     1.5,
+     0.5,
+     2
+    ],
+    [
+     1,
+     1,
+     1,
+     1
+    ]
+   ],
+   "c": [
+    [
+     2,
+     2
+    ],
+    [
+     1,
+     1,
+     2
+    ],
+    [
+     1.5,
+     0.5,
+     2
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  "flow": {
+   "m": [
+    [
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1.5,
+     0.5,
+     1,
+     1
+    ],
+    [
+     0.5,
+     0.5,
+     1,
+     2
+    ],
+    [
+     1,
+     0.5,
+     0.5,
+     2
+    ],
+    [
+     2,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     0.5,
+     0.5,
+     1
+    ]
+   ],
+   "c": [
+    [
+     1,
+     1,
+     2
+    ],
+    [
+     0.5,
+     0.5,
+     1,
+     2
+    ],
+    [
+     1.5,
+     0.5,
+     2
+    ],
+    [
+     2,
+     2
+    ]
+   ]
+  },
+  "fast": {
+   "m": [
+    [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     1,
+     1
+    ],
+    [
+     1,
+     0.5,
+     0.5,
+     1,
+     1
+    ],
+    [
+     0.5,
+     0.5,
+     1,
+     0.5,
+     0.5,
+     1
+    ],
+    [
+     1.5,
+     0.5,
+     1,
+     1
+    ],
+    [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     2
+    ]
+   ],
+   "c": [
+    [
+     0.5,
+     0.5,
+     1,
+     2
+    ],
+    [
+     1,
+     1,
+     2
+    ],
+    [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     2
+    ]
+   ]
+  }
+ },
+ "steps": [
+  -2,
+  -1,
+  -1,
+  -1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  -3,
+  3,
+  0
+ ],
+ "acc_instrument": {
+  "arp": "zheng",
+  "pulse": "zheng",
+  "sparse": "zheng",
+  "drone": "qin",
+  "ost": "pipa"
+ },
+ "transforms": [
+  "inv",
+  "seq",
+  "aug",
+  "orn",
+  "ret",
+  "seq",
+  "orn"
+ ]
+}

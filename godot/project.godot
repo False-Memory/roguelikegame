@@ -1,0 +1,49 @@
+; Engine configuration file. Written by hand (no editor); the editor may rewrite it.
+config_version=5
+
+[application]
+
+config/name="Sworn to the End"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="SwornToTheEnd"
+run/main_scene="res://view/main.tscn"
+
+[audio]
+
+; The web build mixes its sound as the desktop does (Stream), not as browser samples: samples skip the buses'
+; effects (the panning, the music's reverb, the master's compressor) and decode a whole recording the moment it
+; starts (measured: 0.7 s frozen for an 8-minute track).
+general/default_playback_type.web=0
+
+[debug]
+
+gdscript/warnings/untyped_declaration=2
+gdscript/warnings/unsafe_property_access=2
+gdscript/warnings/unsafe_method_access=2
+gdscript/warnings/unsafe_call_argument=2
+gdscript/warnings/integer_division=2
+gdscript/warnings/narrowing_conversion=2
+gdscript/warnings/standalone_expression=2
+gdscript/warnings/confusable_capture_reassignment=2
+file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input_devices]
+
+; A finger is also the mouse (the first finger only, sent just before its touch event): buttons, sliders, lists and
+; the chart's one-finger pan work by touch through it. GameMain reads the touch events themselves only for what the
+; mouse does not do (the fight's stick and buttons, a second finger, scrolling a list), so a tap never counts twice.
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

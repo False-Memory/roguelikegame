@@ -1,0 +1,20 @@
+{
+ "about": "The heroes and stages as the menus show them, and each hero's base difference for a fresh account (no gear, level 1, one star). From src/shared/data.js (heroes, stages, stageInfo) and src/account/meta.js (metaHeroBase, buildHero: max 100 + hp, speed 195 x speed, crit 0.05 + crit, dash_cd the hero's dash). The account slice will build the full hero from these. portrait: the hero's picture (assets/heroes/portraits in the browser game, figures.js heroPortraits), imported at 256 px; a hero without one is drawn as a plain placeholder. model: the hero's animated figure the lobby shows (assets/heroes/<model> in the repository, r3hero-clips.js; fetched when first shown, never packed, see view/lobby/hero_models.gd), with an optional \"clip\" (the animation it plays, else lobby_scene.json's); leaves: the three colours of the leaves drifting round it (r3lobby.js r3lLeafLooks).",
+ "heroes": [
+  {"name": "Lin Yue", "portrait": "res://art/heroes/portraits/lin-yue.webp", "model": "lin-yue.glb", "leaves": ["#9fd08a", "#6fae72", "#d9e6a0"], "weapon": "Jade Sword", "color": "#81ffe1", "dash": 1.82, "base": {}, "trait": "Piercing blades cut through two foes. Wind Step recharges 30% faster."},
+  {"name": "Mei Lan", "portrait": "res://art/heroes/portraits/mei-lan.webp", "model": "mei-lan.glb", "leaves": ["#ffb7c4", "#ff8fa6", "#ffe3dc"], "weapon": "Silk Fan", "color": "#ffac92", "dash": 2.6, "base": {"speed": 1.12, "hp": -15}, "trait": "Three petals spread outward and return. Move 12% faster with 15 less health."},
+  {"name": "Shen Wu", "portrait": "res://art/heroes/portraits/shen-wu.webp", "model": "shen-wu.glb", "leaves": ["#f2a23c", "#e2692c", "#ffd27a"], "weapon": "Sun Staff", "color": "#ffda79", "dash": 2.6, "base": {"hp": 30}, "trait": "Sweep every foe within reach. Start with 30 extra health."},
+  {"name": "Gu Feng", "portrait": "res://art/heroes/portraits/gu-feng.webp", "model": "gu-feng.glb", "leaves": ["#b79cf0", "#8d74c9", "#e4d8ff"], "weapon": "Twin Daggers", "color": "#c7a6ff", "dash": 2.2, "base": {"speed": 1.08, "hp": -10, "crit": 0.15}, "trait": "Rapid twin daggers at close range. +15% crit chance, 8% faster, 10 less health."},
+  {"name": "Su Wanqing", "portrait": "res://art/heroes/portraits/su-wanqing.webp", "model": "su-wanqing.glb", "leaves": ["#eef3fb", "#c9d8f0", "#ffffff"], "weapon": "Pine-Wind Guqin", "color": "#9cc4ff", "dash": 2.5, "base": {}, "trait": "Sound waves pass through every foe. Standing still for half a second plays 30% faster."},
+  {"name": "Lu Mo", "portrait": "res://art/heroes/portraits/lu-mo.webp", "model": "lu-mo.glb", "leaves": ["#efe2c0", "#b9ab8a", "#3a332c"], "weapon": "Judge's Brush", "color": "#efe2c0", "dash": 1.9, "base": {"speed": 1.05}, "trait": "Your brush paints an ink stroke wherever you walk; it bursts a moment later. Move 5% faster."},
+  {"name": "Yan Zhaoxue", "portrait": "res://art/heroes/portraits/yan-zhaoxue.webp", "model": "yan-zhaoxue.glb", "leaves": ["#c3e070", "#93b356", "#e2efb0"], "weapon": "Nine-Ring Broadsword", "color": "#c3e070", "dash": 2, "base": {"hp": 20, "speed": 0.97}, "trait": "Heavy cleaves light the nine rings; at nine, a roaring spin stuns all around. Wind Step cuts foes in your path. +20 health."}
+ ],
+ "stages": [
+  {"name": "Bamboo Court", "info": "Standard waves"},
+  {"name": "Ember Pass", "info": "15% faster foes"},
+  {"name": "Moon Shrine", "info": "35% more enemy health"},
+  {"name": "Reedmist Ferry", "info": "55% more enemy health, water spouts"},
+  {"name": "Frostbell Monastery", "info": "60% more health, 10% faster foes, icefalls"},
+  {"name": "Jade Gate Frontier", "info": "80% more health, 10% faster, 10% harder hits, arrow rain, desert gusts"}
+ ]
+}

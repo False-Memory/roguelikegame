@@ -1,0 +1,40 @@
+{
+ "about": "Drops, pick-ups, XP and level-ups (Loot). From src/fight/game.js: kill, runBaseDrops, dropTables, runRollDrops, runDrop, runPickups, runChestLoot, runCollect, runBossLoot, runSweepField, runLevelUp. Gear is no longer found in a run (the owner, 21 December 2026): what was a gear drop is a merit seal (\"merit\", the same odds and draws), worth merit_seal seals of merit, and the run's gear is rolled from its merit when it is banked (account/run_bank.gd merit, data/account/gear.json). Chests, the master and Ascent floors give no gear piece any more: their merit is counted when the run is banked.",
+ "drop_cap": 380,
+ "pickup_at": 24, "drift": 460, "qi_far": 2100,
+ "pouch": 3, "value": 1,
+ "kill_jade_every": 4, "elite_jade": 6,
+ "mercy_hp": 0.4, "mercy_every": 20, "mercy_first": -99,
+ "bun_heal": 30,
+ "goal": 5, "goal_step": 5, "level_heal": 5,
+ "level_curve": {"about": "The qi each level needs on a paced stage (Loot.goal_at; the owner, 22 December 2026: a steeper curve, so that a 5-minute stage gives at least two awakened weapons but does not fill and max every slot; and later that day: a 5-minute run reaches level 15 to 20, level 21 and up much harder, and level 20 still not easy): floor((base + step x (level - 1)) x growth^(level - 1) x wall^w), where w = level - wall_from + 1 from level wall_from on (the qi from wall_from to the next level is the first to carry it) and 0 below. In the endless modes (endless_plateau 1: a stage from plateau_stage on, counted from 0, so the stages past the sixth, or the Ascent mode; the owner, 22 December 2026: keep the steep increase at level 20 and plateau it past that) the climb past wall_from is flat: each level after it costs as much more than the last as wall_from cost more than wall_from - 1. Off (on 0) or with Fight.use_js_pace it is the JavaScript game's line above: goal + goal_step x (level - 1).",
+  "on": 1, "base": 5, "step": 6, "growth": 1.08, "wall_from": 20, "wall": 1.3,
+  "endless_plateau": 1, "plateau_stage": 6,
+  "left_about": "The endless modes' last upgrades (Loot.goal_for; the owner, 22 December 2026: an endless run can max every weapon and passive, but the last 2 or 3 upgrades take a lot of effort and anything past that is difficult). With left_on, a hero in an endless mode with left_last upgrades or fewer left (Armory.upgrades_left: the levels its arts are short of their last, plus left_picks for every open slot; 0 when only boons can be dealt) needs left_mul[upgrades left] times the curve's qi for its next level (index 0: everything maxed), and its chests offer boons only.",
+  "left_on": 1, "left_last": 3, "left_mul": [5, 4, 3, 2], "left_picks": {"weapon": 5, "passive": 5, "inscription": 3}},
+ "talisman": 40, "talisman_damage": 2,
+ "spread": 22, "thief_spread": 60, "shard_own": 0.6,
+ "moon_qi": 2, "moon_odds": 3,
+ "stone_stage": 2, "stone_peril": 3,
+ "merit_seal": 1, "chest_shards_roll": 2, "chest_shards_peril": 4, "chest_page": 0.35,
+ "boss_shards": 5, "boss_stones": 20, "boss_stones_peril": 5,
+ "win_jade": 40,
+ "base": [["merit", 0.001], ["shard", 0.002], ["page", 0.0003], ["jade", 0.01], ["stone", 0.014],
+  ["bun", 0.002], ["vortex", 0.001], ["talisman", 0.0012]],
+ "scale": {"bandit": 1, "scout": 0.9, "archer": 1.2, "rider": 0.8, "guard": 2.5, "warden": 2.5},
+ "tables": {
+  "elite": [["chest", 1], ["jade", 0.6], ["stone", 0.5], ["shard", 0.15], ["merit", 0.04]],
+  "rival": [["chest", 1], ["jade", 1], ["jade", 1], ["stone", 1], ["shard", 0.4], ["merit", 0.3]],
+  "thief": [["merit", 1], ["jade", 1, {"value": 8}], ["jade", 1, {"value": 8}], ["jade", 1, {"value": 8}],
+   ["jade", 1, {"value": 8}], ["stone", 1], ["stone", 1], ["stone", 1], ["shard", 0.5]],
+  "master": []
+ },
+ "loot_kinds": ["merit", "chest", "shard", "page"],
+ "valuable": ["qi", "merit", "shard", "page", "jade", "stone"],
+ "swept": ["merit", "shard", "page", "jade", "stone"],
+ "choices": {
+  "level": {"title": "Choose an art", "kicker": "LEVEL {level} · THIS RUN ONLY"},
+  "chest": {"title": "Treasure chest", "kicker": "A FREE ART FROM THE ELITE’S HOARD"},
+  "blessing": {"title": "Spirit Shrine", "kicker": "CHOOSE A BLESSING · LASTS THIS RUN"}
+ }
+}

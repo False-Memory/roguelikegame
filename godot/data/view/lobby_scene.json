@@ -1,0 +1,51 @@
+{
+  "about": "The lobby's scene: the sect hall picture behind the Courtyard (LobbyScenery, from src/screens/peaks.js vista and leaves) and the chosen hero's turning figure beside the menu (HeroShowcase, from src/view3d/r3lobby.js). Colours are #rrggbb / #rrggbbaa. Each hero's model file, clip and leaf colours are in data/account/roster.json (model, clip, leaves). scenery: the picture and how it is fitted (fill: the colour behind it; at: on a wide screen it covers the screen and the part cut off is shared out across and down by these shares; ground: where the figure's feet stand, a share of the height; on a screen narrower than narrow pixels it fills only a band band of the height at the top, placed by band_x and band_y, and fades into fill from band_fade of the height down); veil: the Courtyard's shade over it, top to bottom (style.css #hall[data-page=court]); backing: a dark backing behind the side bar and the title over the bright sky, fading out (color; left: its width in pixels, dark at left_alpha up to left_hold of that width; top: its height, dark at top_alpha at the top edge); petals: the falling petals drawn over it each frame. showcase.kinds: where the figure stands (court: the Courtyard's figure, which sways; hero: the Wanderers page's box, which turns by itself), with r3lobby.js r3lKinds' numbers (view: the height the camera shows, feet: where the feet stand as a share of the height, wide: the least width shown, spin: turns per second while idle in radians, sway: the swaying's size, front: the angle it faces); box: the court figure's size beside the menu and how far its picture reaches past it. camera: the field of view (degrees) and the pitch (radians). lights: r3lobby.js r3lBuild's hemisphere, key and rim (the rim takes the hero's colour). halo, shade, mist, motes, leaves: the glow behind, the shadow under, the mist drifting through, the motes rising and the leaves falling. grip: where a drag on the Courtyard's figure is taken, around the figure as drawn (pad: units of margin; least_half: the least half-width in units). drag: how far a drag turns the figure (turn per pixel x width), how fast a fling fades, its fastest turn, and how long after a drag the idle motion comes back (wait, then fade in). pop: how fast a new hero eases in. locked: a locked hero's figure is drawn grey and darker. clip: the animation played when the roster names none. folders: where the models are looked for (web: beside the page; desktop: beside the program, else the repository's assets/heroes).",
+  "scenery": {
+    "picture": "res://art/lobby/sect-hall.webp",
+    "fill": "#0b1719",
+    "ground": 0.81,
+    "at": [0.27, 0.81],
+    "narrow": 760,
+    "band": 0.38,
+    "band_x": 0.26,
+    "band_y": 0.8,
+    "band_fade": 0.3
+  },
+  "veil": ["#0b171900", "#0b171900", "#0b171966"],
+  "backing": {"color": "#0b1719", "left": 150, "left_alpha": 0.72, "left_hold": 0.55, "top": 66, "top_alpha": 0.6},
+  "petals": {
+    "count": 58,
+    "colors": ["#ea663ddd", "#f0b262bb", "#bc432bce"]
+  },
+  "showcase": {
+    "kinds": {
+      "court": {"view": 105, "feet": 0.114, "wide": 96, "spin": 0.0, "sway": 0.42, "front": 0.5},
+      "hero": {"view": 104, "feet": 0.13, "wide": 84, "spin": 0.38, "sway": 0.0, "front": 0.5}
+    },
+    "court_box": {"width": 440, "reach": [0.2, 0.16]},
+    "hero_box": {"width": 300, "aspect": 0.86, "border": 0.45, "glow": 0.26, "top": "#1c3a3a", "bottom": "#0c1b1e"},
+    "camera": {"fov": 28, "near": 10, "far": 2000, "pitch": 0.11},
+    "exposure": 1.08,
+    "lights": {
+      "sky": "#dcefe6",
+      "ground": "#22332f",
+      "hemisphere": 0.95,
+      "key": "#ffe9c4",
+      "key_energy": 1.3,
+      "key_at": [-70, 120, 110],
+      "rim_energy": 1.5,
+      "rim_at": [80, 70, -120]
+    },
+    "halo": {"opacity": 0.17, "pulse": 0.04, "size": 150, "at": [0, 44, -40]},
+    "shade": {"color": "#06100f", "opacity": 0.5, "size": [78, 40]},
+    "mist": {"count": 7, "color": "#e6f3ee"},
+    "motes": {"count": 6, "opacity": 0.75},
+    "leaves": {"count": 20, "opacity": 0.92},
+    "grip": {"pad": 6, "least_half": 22},
+    "drag": {"turn": 5.0, "min_width": 120, "fade": 3.0, "max": 7.0, "wait": 1.2, "ease_in": 1.5, "home": 1.2},
+    "pop": 2.6,
+    "locked": {"grey": 1.0, "dark": 0.72},
+    "clip": "Idle",
+    "folders": {"web": "heroes/", "desktop": "heroes", "repository": "../assets/heroes"}
+  }
+}
