@@ -1,0 +1,139 @@
+{
+  "about": "Written by tools/world_models.cjs from the browser game (src/view3d/world/): the numbers that go with the scenery's models in art/world (StageScenery). Each stage: types, its solids and breakables, and dress, what one walks through; for each h (its height), sway (how far its top moves), fade (it thins out when the hero is nearer than these two distances), shadow, light (x, y, z of its lamp, strength), glows (x, y, z, size, strength), bits (the colours of its debris). lamp: the lamps' colour, how strongly they light the ground, and their warm pool on it. dust: the colours of the dust and of the flash when something breaks. glow: the ground's own glow. paved: the paved ground where the fight starts. water: 1 when the ground is water. sky: the low sun or moon, the mist and the ridges at the far edge of the ground. motes: what drifts in the air.",
+  "stages": [
+    {
+      "types": {
+        "lantern": {"fade":[70,170],"h":118,"light":[0,41.13,0,1],"glows":[[0,72.46,0,217.89,1]],"bits":["#4d5d5a","#4d5d5a"]},
+        "bamboo": {"fade":[120,300],"h":330,"sway":6,"shadow":1,"bits":["#4d5d5a","#4d5d5a"]},
+        "boulder": {"fade":[60,150],"h":95,"shadow":1,"bits":["#4d5d5a","#4d5d5a"]},
+        "wall": {"fade":[40,140],"h":80,"shadow":1,"bits":["#4d5d5a","#4d5d5a"]},
+        "pavilion": {"fade":[140,280],"h":240,"shadow":1,"bits":["#4d5d5a","#4d5d5a"]},
+        "clayjar": {"fade":[0,1],"h":34,"bits":["#9a5838","#c8402c"]},
+        "teacrate": {"fade":[0,1],"h":40,"bits":["#6a4630","#3e2a1e"]},
+        "lanternstand": {"fade":[0,1],"h":74,"glows":[[15.56,46.9,0,84,0.75]],"bits":["#6a4630","#f0d8a0"]}
+      },
+      "dress": {
+        "rocks": {"fade":[0,1],"h":40,"shadow":1},
+        "grass": {"fade":[0,1],"h":26,"sway":3}
+      },
+      "lamp": {"col":"#ffb252","light":0.85,"pool":0.36},
+      "dust": ["#b8a88a","#ffae54"],
+      "sky": {"sun":"#ffe3a8","sun_at":[0.62,0.72,0.2],"sun_a":0.95,"mist":"#cfe6dc","mist_a":0.11,"tall":1,"ridges":[[0.62,0.09,"#2f4e50"],[0.74,0.12,"#46696a"],[0.86,0.15,"#6b8f8c"],[0.97,0.18,"#9ab9b0"]]},
+      "motes": [{"shape":"leaf","n":200,"vel":[-18,-34,8],"sway":50,"size":[12,19],"cols":["#8fc07a","#d8c76a"],"a":0.8,"box":[1500,520,1300]},{"shape":"petal","n":60,"vel":[-12,-22,6],"sway":60,"size":[12,18],"cols":["#ffc3d0","#fff0f2"],"a":0.95,"box":[1500,520,1300]}]
+    },
+    {
+      "types": {
+        "brazier": {"fade":[60,150],"h":80,"shadow":1,"light":[0,34,0,1.2],"glows":[[0,64.6,0,191.67,0.7]],"bits":["#5a4a44","#4a3530"]},
+        "basalt": {"fade":[60,150],"h":95,"shadow":1,"bits":["#5a4a44","#4a3530"]},
+        "cpine": {"fade":[130,320],"h":340,"sway":4,"shadow":1,"bits":["#5a4a44","#4a3530"]},
+        "palisade": {"fade":[45,150],"h":90,"shadow":1,"bits":["#4a3a2a","#2a1c14"]},
+        "banner": {"fade":[90,190],"h":180,"sway":6,"bits":["#5a4a44","#4a3530"]},
+        "ashurn": {"fade":[0,1],"h":34,"bits":["#3e3634","#fe7a30"]},
+        "supplycrate": {"fade":[0,1],"h":40,"bits":["#5e4028","#2a2624"]},
+        "weaponrack": {"fade":[0,1],"h":120,"bits":["#6a4a2c","#8a8a90"]}
+      },
+      "dress": {
+        "rocks": {"fade":[0,1],"h":40,"shadow":1},
+        "grass": {"fade":[0,1],"h":26,"sway":3}
+      },
+      "lamp": {"col":"#ff8a3d","light":0.9,"pool":0.42},
+      "dust": ["#8a6a50","#ff8a3a"],
+      "glow": {"col":"#d2451e","file":"res://art/world/s2-glow.webp"},
+      "sky": {"sun":"#ff4f22","sun_at":[0.45,0.8,0.5],"sun_a":1,"mist":"#e9a07a","mist_a":0.11,"tall":1,"ridges":[[0.62,0.09,"#5e2a28"],[0.74,0.12,"#84402f"],[0.86,0.15,"#b0603d"],[0.97,0.18,"#e08a55"]]},
+      "motes": [{"shape":"glow","n":240,"vel":[14,70,-8],"sway":30,"size":[11,22],"cols":["#ff8a3d","#ffd27a"],"a":0.9,"box":[1500,520,1300]},{"shape":"disc","n":90,"vel":[24,10,-6],"sway":34,"size":[8,14],"cols":["#7e6a66","#a88f86"],"a":0.5,"box":[1500,420,1300]},{"shape":"petal","n":40,"vel":[-26,-30,10],"sway":60,"size":[12,18],"cols":["#d8452a","#f08a3a"],"a":0.95,"box":[1500,520,1300]}]
+    },
+    {
+      "types": {
+        "stele": {"fade":[70,200],"h":140,"shadow":1,"bits":["#474c6a","#474c6a"]},
+        "lantern": {"fade":[70,170],"h":118,"light":[0,41.13,0,1],"glows":[[0,72.46,0,217.89,1]],"bits":["#474c6a","#474c6a"]},
+        "spine": {"fade":[130,320],"h":340,"sway":4,"shadow":1,"bits":["#474c6a","#474c6a"]},
+        "swall": {"fade":[40,140],"h":80,"shadow":1,"bits":["#474c6a","#474c6a"]},
+        "mpav": {"fade":[140,280],"h":240,"shadow":1,"bits":["#474c6a","#474c6a"]},
+        "offerjar": {"fade":[0,1],"h":34,"bits":["#dfe2ea","#3a4a8a"]},
+        "offertable": {"fade":[0,1],"h":40,"bits":["#4a3a48","#f0a080"]},
+        "incense": {"fade":[0,1],"h":70,"glows":[[0,66.11,0,26.25,0.45]],"bits":["#8a7a50","#c8a050"]}
+      },
+      "dress": {
+        "rocks": {"fade":[0,1],"h":40,"shadow":1},
+        "grass": {"fade":[0,1],"h":26,"sway":3},
+        "pool": {"fade":[0,1],"h":6}
+      },
+      "lamp": {"col":"#9cdcff","light":0.6,"pool":0.36},
+      "dust": ["#c8cce0","#a9deff"],
+      "sky": {"sun":"#dfe9ff","sun_at":[-0.5,0.8,0.26],"sun_a":0.95,"mist":"#8fa6dc","mist_a":0.11,"tall":1,"ridges":[[0.62,0.09,"#232d5e"],[0.74,0.12,"#304081"],[0.86,0.15,"#475a98"],[0.97,0.18,"#6b82b8"]]},
+      "motes": [{"shape":"disc","n":170,"vel":[-9,-30,5],"sway":26,"size":[7,12],"cols":["#ffffff","#d6e6ff"],"a":0.9,"box":[1500,520,1300]},{"shape":"glow","n":46,"vel":[3,3,-2],"sway":70,"size":[7,12],"cols":["#c8ff8a","#ffe79a"],"a":0.9,"box":[1300,170,1100],"blink":1},{"shape":"petal","n":26,"vel":[-14,-24,8],"sway":60,"size":[8,12],"cols":["#ffb7cf","#ffe4ee"],"a":0.9,"box":[1500,520,1300]}]
+    },
+    {
+      "types": {
+        "perch": {"fade":[55,170],"h":110,"bits":["#6f7a74","#5f6a64"]},
+        "sampan": {"fade":[90,200],"h":60,"sway":1,"shadow":1,"glows":[[-61.19,11.41,0,54.9,0.55]],"bits":["#6f7a74","#5f6a64"]},
+        "willow": {"fade":[130,300],"h":300,"sway":6,"shadow":1,"bits":["#6f7a74","#5f6a64"]},
+        "flamp": {"fade":[70,170],"h":160,"shadow":1,"light":[23.25,117.33,-1.38,1],"glows":[[23.25,117.33,-1.38,148.02,0.85]],"bits":["#6f7a74","#5f6a64"]},
+        "hut": {"fade":[120,250],"h":200,"shadow":1,"light":[-8.14,98.79,64.48,1],"glows":[[-8.14,98.79,64.48,139.55,0.8]],"bits":["#6f7a74","#5f6a64"]},
+        "fishbasket": {"fade":[0,1],"h":34,"bits":["#9a7a48","#b8c4c4"]},
+        "winecask": {"fade":[0,1],"h":40,"bits":["#7a5a3a","#2a2420"]},
+        "reedlantern": {"fade":[0,1],"h":74,"glows":[[-2.41,47.72,3.2,78,0.75]],"bits":["#a89060","#f0d8a0"]}
+      },
+      "dress": {
+        "s3reeds": {"fade":[90,220],"h":190,"sway":10,"shadow":1},
+        "s3lotus": {"fade":[0,1],"h":16},
+        "s3walk": {"fade":[0,1],"h":20,"shadow":1},
+        "rocks": {"fade":[0,1],"h":40,"shadow":1},
+        "grass": {"fade":[0,1],"h":26,"sway":3}
+      },
+      "lamp": {"col":"#ffb070","light":0.75,"pool":0.32},
+      "dust": ["#a89060","#ffb070"],
+      "glow": {"col":"#ffe2c0","file":"res://art/world/s4-glow.webp"},
+      "paved": {"size":524,"tint":[1,1,1],"file":"res://art/world/s4-paved.webp"},
+      "sky": {"sun":"#ffd2a8","sun_at":[-0.55,0.78,0.28],"sun_a":0.85,"mist":"#eef2ea","mist_a":0.12,"tall":1,"ridges":[[0.55,0.05,"#55665f"],[0.68,0.07,"#6f817a"],[0.82,0.09,"#8c9d96"],[0.95,0.11,"#a9b8b0"]]},
+      "motes": [{"shape":"petal","n":70,"vel":[-10,-12,6],"sway":55,"size":[6,10],"cols":["#f2efe2","#f4c8d8"],"a":0.85,"box":[1500,520,1300]},{"shape":"leaf","n":46,"vel":[-14,-26,8],"sway":50,"size":[11,16],"cols":["#a89260","#c8b27a"],"a":0.75,"box":[1500,520,1300]}],
+      "water": 1
+    },
+    {
+      "types": {
+        "fpine": {"fade":[150,330],"h":360,"sway":3,"shadow":1,"bits":["#8a94a4","#5e6878"]},
+        "stupa": {"fade":[80,180],"h":170,"shadow":1,"light":[0,54.03,0,1],"glows":[[0,54.03,0,130,0.55]],"bits":["#8a94a4","#5e6878"]},
+        "flagpole": {"fade":[100,240],"h":280,"sway":6,"bits":["#8a94a4","#5e6878"]},
+        "fwall": {"fade":[60,180],"h":120,"shadow":1,"bits":["#8a94a4","#5e6878"]},
+        "bellframe": {"fade":[90,220],"h":240,"shadow":1,"bits":["#8a94a4","#5e6878"]},
+        "frostjar": {"fade":[0,1],"h":34,"bits":["#6a7a8c","#eef3f8"]},
+        "sutrabox": {"fade":[0,1],"h":40,"bits":["#5a1a16","#c8a050"]},
+        "handbell": {"fade":[0,1],"h":74,"bits":["#b08a3a","#4a2c24"]}
+      },
+      "dress": {
+        "rocks": {"fade":[0,1],"h":40,"shadow":1},
+        "grass": {"fade":[0,1],"h":26,"sway":3},
+        "fbmound": {"fade":[0,1],"h":30,"shadow":1}
+      },
+      "lamp": {"col":"#ffcf8a","light":0.7,"pool":0.22},
+      "dust": ["#e8eef6","#ffcf8a"],
+      "paved": {"size":600,"tint":[1,1,1],"file":"res://art/world/s5-paved.webp"},
+      "sky": {"sun":"#ffffff","sun_at":[-0.55,0.8,0.13],"sun_a":0.8,"mist":"#dfe6f0","mist_a":0.05,"tall":1,"ridges":[[0.62,0.13,"#5a6a80"],[0.74,0.17,"#7a8aa0"],[0.86,0.21,"#9aaac0"],[0.97,0.25,"#b8c6d6"]]},
+      "motes": [{"shape":"disc","n":320,"vel":[60,-30,10],"sway":22,"size":[3,7],"cols":["#ffffff","#e8f0ff"],"a":0.9,"box":[1500,520,1300]},{"shape":"disc","n":50,"vel":[150,-3,28],"sway":12,"size":[28,52],"cols":["#f4f8ff","#dde6f2"],"a":0.14,"box":[1600,50,1300]},{"shape":"petal","n":16,"vel":[48,-22,8],"sway":50,"size":[9,13],"cols":["#c8343e","#f08a9a"],"a":0.9,"box":[1500,520,1300]}]
+    },
+    {
+      "types": {
+        "rampart": {"fade":[75,210],"h":150,"shadow":1,"light":[-29.93,169.04,0,0.55],"glows":[[-29.93,147.69,0,150,0.6]],"bits":["#8a7a64","#7a5e44"]},
+        "cheval": {"fade":[60,140],"h":60,"shadow":1,"bits":["#8a7a64","#7a5e44"]},
+        "cart": {"fade":[70,150],"h":70,"shadow":1,"bits":["#8a7a64","#7a5e44"]},
+        "cairn": {"fade":[50,110],"h":75,"bits":["#8a7a64","#7a5e44"]},
+        "poplar": {"fade":[100,220],"h":280,"sway":4,"shadow":1,"bits":["#8a7a64","#7a5e44"]},
+        "waterjar": {"fade":[0,1],"h":34,"bits":["#5e5c42","#7a5a38"]},
+        "rationcrate": {"fade":[0,1],"h":40,"bits":["#7a5a38","#c8b080"]},
+        "spearrack": {"fade":[0,1],"h":120,"bits":["#7a5a38","#9a9aa0"]}
+      },
+      "dress": {
+        "rocks": {"fade":[0,1],"h":40,"shadow":1},
+        "grass": {"fade":[0,1],"h":26,"sway":3},
+        "s5bones": {"fade":[0,1],"h":22,"shadow":1},
+        "s5tamarisk": {"fade":[0,1],"h":95,"sway":6,"shadow":1},
+        "s5dune": {"fade":[0,1],"h":40}
+      },
+      "lamp": {"col":"#ffb050","light":0.6,"pool":0.16},
+      "dust": ["#c8a870","#ffb050"],
+      "paved": {"size":660,"tint":[0.86,0.83,0.8],"file":"res://art/world/s6-paved.webp"},
+      "sky": {"sun":"#fffaf0","sun_at":[-0.58,0.86,0.13],"sun_a":0.95,"mist":"#f0dcb0","mist_a":0.05,"tall":0.72,"ridges":[[0.62,0.07,"#8a6a48"],[0.74,0.09,"#a8865c"],[0.86,0.11,"#c4a274"],[0.97,0.13,"#e0c898"]]},
+      "motes": [{"shape":"disc","n":240,"vel":[90,-4,20],"sway":24,"size":[4,9],"cols":["#d8b880","#f0d8a8"],"a":0.5,"box":[1500,120,1300]},{"shape":"leaf","n":22,"vel":[110,-8,26],"sway":60,"size":[9,15],"cols":["#8a6a48","#b89a8a"],"a":0.85,"box":[1500,160,1300]}]
+    }
+  ]
+}

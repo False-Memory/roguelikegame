@@ -13,11 +13,11 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 | Part | JavaScript 3D view | Godot before this work | Plan |
 |---|---|---|---|
 | Camera | 38 degree lens, pitch 0.93, follows the hero, shake and lens punch (`r3core.js`) | Same | Keep |
-| Ground | The stage's painting (`assets/grounds/<stage>.webp`) tiled every 1024 units, darkened by a stage veil, with moss/ash/snow patches and lantern pools in its shader (`land.js`, `r3world.js`) | A two-colour check | The painting and the veil per stage, tiled in world space; patches and pools later |
-| Sky, light, fog | Per stage: sky colour, fog near/far, hemisphere light, sun colour/strength/direction, ACES tone map (`r3core.js` r3Stages, stage art 3-5); a sky dome with mountains and mist (`r3sky.js`); weather particles (`r3weather.js`) | One sky colour, one sun, flat ambient | Stage table in data: sky, fog, ambient from the hemisphere, sun colour, strength and direction, tone mapping. Sky dome and weather later |
-| Terrain solids | A modelled prop per type (lanterns, bamboo, walls, pavilions, braziers, pines...), toon shaded, one instanced draw per type (`r3terrain.js`) | Grey cylinders and brown boxes | A model per type built from a few shapes listed in data (`props.json`), one MultiMesh per type |
-| Breakables | Jars, crates, stands per stage, squash and flash on a hit, debris on a break | Coloured cylinders | Same data-built models, flash and squash on a hit |
-| Scenery off the field | Chunks of bamboo, rocks, grass, emblems around the camera (`r3world.js`) | None | Later (not part of the fight's rules) |
+| Ground | The stage's painting (`assets/grounds/<stage>.webp`) tiled every 1024 units, darkened by a stage veil, with moss/ash/snow patches and lantern pools in its shader (`land.js`, `r3world.js`) | A two-colour check | Done: painting, veil, patches, lantern pools, glowing cracks, paved start, water |
+| Sky, light, fog | Per stage: sky colour, fog near/far, hemisphere light, sun colour/strength/direction, ACES tone map (`r3core.js` r3Stages, stage art 3-5); a sky dome with mountains and mist (`r3sky.js`); weather particles (`r3weather.js`) | One sky colour, one sun, flat ambient | Stage table in data: sky, fog, ambient from the hemisphere, sun colour, strength and direction, tone mapping. Mountains, low sun, mist and what drifts in the air: done (`StageAir`). Weather later |
+| Terrain solids | A modelled prop per type (lanterns, bamboo, walls, pavilions, braziers, pines...), toon shaded, one instanced draw per type (`r3terrain.js`) | Grey cylinders and brown boxes | Done: the browser game's own models (`StageScenery`, `art/world`), one MultiMesh per type |
+| Breakables | Jars, crates, stands per stage, squash and flash on a hit, debris on a break | Coloured cylinders | Done: the browser game's own models, squash, flash and chips on a hit, pieces, dust and a flash on a break |
+| Scenery off the field | Chunks of bamboo, rocks, grass, emblems around the camera (`r3world.js`) | None | Done: the plants, stones, pools, boardwalks, bones and dunes one walks through (`StageDress`). With its terrain on, the browser game shows no others |
 | Player hero | The hero's animated GLB (`assets/heroes/`), clips Idle, Steady Run, Dash, Attacking 1-4, Running Attack 1-4, Knocked Back, Victory, Defeat; turns smoothly to its way; halo ring in its colour, blob shadow, hurt flash, ward bubble, dash afterimages (`r3heroes.js`, `r3hero-clips.js`) | A capsule with a nose | The GLB from the lobby's loader with the same clips and turning; capsule while it loads or when missing; halo, shadow, flash, ward |
 | Held weapons | Flying swords and meteor hammers as GLBs orbiting the hero (`r3held.js`, `assets/weapons/`) | The same models, smaller, with their glow and shell of qi (`held_draw.gd`, `weapon_models.gd`) | Done |
 | Foes | 7 kinds, each a baked vertex-animation model (`assets/enemies/<kind>-hi.ef` and `-lo.ef`: 14 files) drawn as one instanced draw per kind and detail level, a toon shader with a rim light and an ink outline; run cycle blended by speed, lean, bob, roll, hit squash, frost tint, spawn rise, a topple-and-sink death with an ink splash, blob shadows, stun stars, rider dust, elite purple and gold glow; the 30 nearest of a big crowd in the detailed model (`r3foes.js`) | Coloured cylinders | The same files and the same idea: one MultiMesh per kind and detail level, a shader that reads the baked poses from a texture; the motions, tints, deaths and shadows as JS |
@@ -43,8 +43,10 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 ### Map (ground, light, props, grade)
 
 - Ground: each stage's painting and veil, tiled in world space, with the browser game's noise shading, dark blots,
-  worn patches and colour grade (`godot/view/world_view.gd` GROUND_SHADER, numbers in
-  `godot/data/view/stage_look.json`).
+  worn patches and colour grade (`godot/view/world/stage_ground.gd`, numbers in
+  `godot/data/view/stage_look.json`). In the same shader: the light and warm pools of the eight lamps nearest to the
+  hero, the ember stage's glowing cracks and the lake's glitter, the paved start of stages 4 to 6, and the lake's
+  moving sheen with the hero's wake.
 - Light, tone and fog: done in the fight's own shaders (`godot/view/world/look_shader.gd`), not by Godot's lights.
   Measured in the web build (pixel samples of screenshots): Godot's sun gives about a third (1/PI) of three.js's
   legacy light, its ambient light did nothing until the sky's share was set to 0, changing the tone mapper at run
@@ -53,9 +55,25 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   hemisphere and sun light on a Lambert surface, three.js's ACES curve at exposure 1.05, the sRGB encoding and the
   fog mixed in after it. Effects (pickups, telegraphs, arts) show their data colour as it is, as in the browser
   game, where they are not tone mapped.
-- Terrain: a model per terrain type (30 solids, 18 breakables) built from boxes, cylinders, cones, pyramids and
-  balls listed in `godot/data/view/props.json`, one MultiMesh per type; breakables flash and squash when hit.
-  A type with no model is drawn as a plain cylinder or box.
+- Terrain and scenery: the browser game's own models, taken out of the running game. It builds them in code when a
+  fight starts, so there were no files to copy, and until 24 December 2026 the port drew boxes and cylinders in
+  their place. `godot/tools/world_models.cjs` runs the browser game and writes the shapes, the pictures and the
+  numbers (`data/view/scenery.json`); `world_models.gd` packs the shapes into `art/world/*.res` (48 terrain types
+  and 20 kinds of plants, stones and boards: 68 models, 40,144 triangles, 665 kB). `StageScenery` draws them, one
+  MultiMesh per type and one shader for all: three-step toon light, sway, flutter, flames, and thinning out near
+  the hero. A type with no model is drawn as a plain cylinder or box.
+- Plants and stones stand where the browser game puts them: `StageDress` is its recipe with the same random
+  numbers, and `test_the_scenery_stands_where_the_browser_game_puts_it` compares 64 tiles of every stage with
+  sums taken from it (`tests/view/scenery_tiles.json`).
+- Shadows of the scenery: each model drawn once more, pressed flat along the sun, in the ground's shader with the
+  sun left out. A stencil test paints each pixel once however many blades of reed cross it (without it the lake
+  took half as long again to draw). The ground and the shadows are therefore in the blended pass, drawn before
+  everything else in it, and still write depth. All 48 terrain types throw a shadow; in the browser game four of
+  each stage's eight do, to save draw calls.
+- The far edge and the air (`StageAir`): four ridges, a low sun or moon, seven sheets of mist, and leaves, petals,
+  embers, ash, snow, fireflies or sand; moved in the shader (`SceneShader`, shared with the medallion).
+- Pickups (`PickupView`): the browser game's shapes for all ten. A merit seal, which only the port has, looks like
+  the browser game's dropped gear.
 - The medallion where the fight starts: disc, rings, trigrams and the stage's glyph (`view/world/emblem_view.gd`).
 - The picture's grade after drawing: split tone, lift, gamma, gain, contrast, saturation and a painted vignette
   per stage (`view/world/post_grade.gd`); bloom is Godot's glow.
@@ -64,9 +82,16 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
   (57, 67, 110). Stages 4 to 6 come out 10 to 30 brighter at the edges and the bottom: the browser game darkens
   them more (vignette, tilt-shift, its scenery). Its camera also sits nearer by default (its zoom setting), which
   makes the ground's tiles and the medallion look larger there.
-- Not ported (later): the scenery around the field (bamboo, rocks, grass, pines, walls by chunks of the world), the
-  glow sprites and lantern light pools, the sky dome and weather, ambience particles (leaves, embers, snow), paper
-  grain and tilt-shift, the camera's zoom setting.
+- Those region means were taken before the scenery came back and before two faults in the colours were found: the
+  fog was too dark (three.js r149 mixes the fog's hex colour as it is) and the ground's patches were too bright
+  (their colour was not turned into light). Both are mended; compared side by side by eye since, not measured.
+  `godot/tools/world_shot.gd` takes the pictures: the same field and spots in both games, or every prop near by.
+- Speed (24 December 2026, web build, 1280x720, 220 foes, frame rate not capped, RTX 5060 Ti, measured): stage 1
+  averaged 6.2 to 7.2 ms a frame before and 6.6 to 9.3 after; the lake 6.9 before (one clean run) and 7.0 to 7.5
+  after. No weaker machine was measured.
+- Not ported (later): the weather (`r3weather.js`: rain, snowfall, fog banks, storms with the stage events), the
+  lamps' light on foes and props (they light the ground only), paper grain and tilt-shift, the camera's zoom
+  setting. The browser game's sky dome is never in the picture at the fight's camera angle, so it is left out.
 
 ### The hero
 
@@ -333,4 +358,4 @@ is data (`godot/data/view/`); randomness for looks comes from the view's own gen
 ### Not ported (the effects)
 
 - The ground decals (`r3decals.js`: scorched and stamped ground left behind), the point lights of `r3vFlash`, the
-  weapon models' normal maps, the sky dome and weather.
+  weapon models' normal maps, the weather.

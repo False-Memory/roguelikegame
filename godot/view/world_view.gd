@@ -1,7 +1,8 @@
 class_name WorldView
 extends Node3D
 ## The fight drawn in 3D. It reads a Fight and never writes to it. The stage's ground painting, light and fog come
-## from data/view/stage_look.json (StageLook), the terrain's models from data/view/props.json (PropModels), the hero
+## from data/view/stage_look.json (StageLook, StageGround), the terrain's models, plants and stones from
+## data/view/scenery.json (StageScenery), the mountains and what drifts in the air from there too (StageAir), the hero
 ## is its animated model (HeroFigure, a copy of the lobby's) or a capsule until that has come; what has no model yet
 ## is drawn with plain shapes. The fight's (x, y) is the 3D (x, z); height is y. Everything that can number in the
 ## hundreds is drawn through a ViewBatch (one draw call per kind of shape), refilled every frame.
@@ -12,59 +13,10 @@ extends Node3D
 const FOV: float = 38.0
 const PITCH: float = 0.93
 const FOLLOW: float = 9.0
-const GROUND_TILE: float = 240.0
-
-## The ground (r3world.js r3wGroundMat): the stage's painting laid in world space (one picture every tile units,
-## so it does not slide when the plane follows the camera) with the veil over it, mixed in sRGB as the browser game
-## paints its canvas; then shaded by slow noise, worn by patches and dark blots, lit (LookShader) and graded per
-## stage.
-const GROUND_SHADER: String = """shader_type spatial;
-render_mode unshaded;
-uniform sampler2D paint : filter_linear_mipmap, repeat_enable;
-uniform vec4 veil;
-uniform float tile = 1024.0;
-uniform float has_paint = 1.0;
-uniform vec3 base_col : source_color = vec3(0.17, 0.29, 0.27);
-uniform vec3 patch_col : source_color = vec3(0.16, 0.29, 0.25);
-uniform vec3 patch_k = vec3(0.56, 0.12, 0.0);
-uniform vec3 dark : source_color = vec3(0.06, 0.14, 0.14);
-uniform vec4 grade = vec4(1.0);
-%s
-varying vec2 wxz;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fb(vec2 p) { return 0.55 * n(p) + 0.3 * n(p * 2.07 + 7.1) + 0.15 * n(p * 4.13 - 3.7); }
-void vertex() {
-	wxz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
-}
-void fragment() {
-	vec3 c = mix(texture(paint, wxz / tile).rgb, veil.rgb, veil.a);
-	vec3 t = has_paint > 0.5 ? l_lin(c) : base_col;
-	float m1 = fb(wxz * 0.0014);
-	float m2 = fb(wxz * 0.0042 + 13.7);
-	float l = dot(t, vec3(0.3, 0.59, 0.11));
-	t *= 0.82 + 0.32 * m1;
-	t = mix(t, dark, smoothstep(0.62, 0.8, fb(wxz * 0.0021 - 5.3)) * 0.35);
-	float p = smoothstep(patch_k.x, patch_k.x + patch_k.y, m2 * 0.72 + m1 * 0.28 + (0.08 - l) * 1.4);
-	t = mix(t, patch_col * (0.9 + 0.2 * n(wxz * 0.05)), p * patch_k.z);
-	vec3 hdr = t * l_light(vec3(0.0, 1.0, 0.0));
-	hdr = mix(vec3(dot(hdr, vec3(0.3, 0.59, 0.11))), hdr, grade.w) * grade.rgb;
-	ALBEDO = l_finish(hdr, -VERTEX.z);
-}
-"""
 
 const FOE_COLORS: Dictionary = {
 	"bandit": "#b8573f", "scout": "#d9a441", "guard": "#6f7f92", "archer": "#7fa34a", "rider": "#9a6234",
 	"warden": "#5b6bb0", "thief": "#f0d040", "rival": "#a050c8", "master": "#d02848",
-}
-const DROP_COLORS: Dictionary = {
-	"jade": "#6ee08a", "stone": "#6aaaff", "bun": "#ffe8c8", "vortex": "#b080ff",
-	"talisman": "#ffd24a", "merit": "#ff9a3a", "shard": "#c582ff", "page": "#f4f0e0",
 }
 const STORM_COLORS: Dictionary = {"fire": "#ff7a3a", "spout": "#5ac8ff", "ice": "#bfe8ff", "arrows": "#d8c890"}
 
@@ -72,6 +24,9 @@ var cyl: ViewBatch
 var box: ViewBatch
 var ball: ViewBatch
 var crystal: ViewBatch
+## A lit ball (ball is unlit).
+var orb: ViewBatch
+var pickups: PickupView = PickupView.new()
 var disc: ViewBatch
 var ring: ViewBatch
 var bar: ViewBatch
@@ -80,18 +35,19 @@ var _batches: Array[ViewBatch] = []
 var camera: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
-var ground: MeshInstance3D
-var ground_mat: ShaderMaterial
+var ground: StageGround
 ## The stage's look of the current fight.
 var look: StageLook
-## The terrain's models, and one batch per type of solid or breakable (type -> ViewBatch).
-var props: PropModels
-## The materials lit and fogged by LookShader (given the stage's light in _set_look).
+## The terrain's solids and breakables, the plants and stones, their shadows and lamps; the mountains, mist and motes.
+var scenery: StageScenery
+var air: StageAir
+## The materials lit and fogged by LookShader (given the stage's light in _set_look); _own_mats: those that stay from
+## stage to stage.
 var look_mats: Array[ShaderMaterial] = []
+var _own_mats: Array[ShaderMaterial] = []
 var emblem: EmblemView
 ## The picture's grade and vignette (over the world, under the 2D feedback).
 var post: PostGrade
-var prop_batches: Dictionary = {}
 var hero_node: Node3D
 ## The hero's model; models: the lobby's loader it is copied from (set by the game; none in some tests).
 var figure: HeroFigure
@@ -167,9 +123,9 @@ var warming: int = 0
 ## that draws two new ones is a longer stop in the lobby, and one that is in no part stops the first fight that
 ## shows it. "all" draws one of everything at once, for what the parts before it left out.
 const WARM: PackedStringArray = ["ground", "emblem", "glyph", "solid", "sprite", "light", "lit", "lit copies", "props",
-	"hero", "shell", "foes", "ink", "ribbon", "light ribbon", "cut", "zones", "grains", "light grains", "tele", "wind", "metal",
+	"shade", "air", "hero", "shell", "foes", "ink", "ribbon", "light ribbon", "cut", "zones", "grains", "light grains", "tele", "wind", "metal",
 	"clone", "crest", "glass", "text", "all"]
-const WARM_PARTS: int = 28
+const WARM_PARTS: int = 30
 
 
 
@@ -203,23 +159,16 @@ func _init() -> void:
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	ground = MeshInstance3D.new()
-	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = Vector2(GROUND_TILE * 50.0, GROUND_TILE * 50.0)
-	ground.mesh = plane
-	ground_mat = ShaderMaterial.new()
-	var gs: Shader = Shader.new()
-	gs.code = GROUND_SHADER % LookShader.CHUNK
-	ground_mat.shader = gs
-	ground.material_override = ground_mat
+	ground = StageGround.new()
 	add_child(ground)
-	props = PropModels.new()
+	scenery = StageScenery.new(ground.shade_mat)
+	add_child(scenery)
+	air = StageAir.new()
+	add_child(air)
 	emblem = EmblemView.new()
 	add_child(emblem)
-	look_mats = [ground_mat, props.material, emblem.mat]
-	for type: String in props.meshes:
-		var pb: ViewBatch = ViewBatch.new(self, props.meshes[type] as Mesh, props.material, 8, true)
-		prop_batches[type] = pb
+	_own_mats = [ground.mat, ground.shade_mat, emblem.mat]
+	_own_mats.append_array(air.mats)
 	var cyl_mesh: CylinderMesh = CylinderMesh.new()
 	cyl_mesh.top_radius = 1.0
 	cyl_mesh.bottom_radius = 1.0
@@ -247,6 +196,7 @@ func _init() -> void:
 	cyl = ViewBatch.new(self, cyl_mesh, HeroModels.plain_lit(), 256)
 	box = ViewBatch.new(self, box_mesh, HeroModels.plain_lit(), 64)
 	ball = ViewBatch.new(self, ball_mesh, ViewShade.unlit(false), 256)
+	orb = ViewBatch.new(self, ball_mesh, HeroModels.plain_lit(), 16)
 	disc = ViewBatch.new(self, disc_mesh, ViewShade.unlit(true), 64)
 	ring = ViewBatch.new(self, ring_mesh, ViewShade.unlit(true), 64)
 	bar = ViewBatch.new(self, box_mesh, ViewShade.unlit(true), 64)
@@ -254,9 +204,9 @@ func _init() -> void:
 	quad.size = Vector2(1.0, 1.0)
 	soft = ViewBatch.new(self, quad, ViewShade.soft(), 64)
 	crystal = ViewBatch.new(self, _crystal_mesh(), ViewShade.unlit(false), 256)
-	_batches = [cyl, box, ball, disc, ring, bar, soft, crystal]
+	_batches = [cyl, box, ball, disc, ring, bar, soft, crystal, orb]
 	crowd = FoeCrowd.new(self)
-	look_mats.append_array(crowd.mats)
+	_own_mats.append_array(crowd.mats)
 	masters = MasterView.new()
 	add_child(masters)
 	shots = ShotView.new()
@@ -309,7 +259,8 @@ func _init() -> void:
 		held_table = ht
 	held = HeldDraw.new(held_table)
 	add_child(held)
-	look_mats.append_array(held.look_mats)
+	_own_mats.append_array(held.look_mats)
+	look_mats = _own_mats.duplicate()
 	shots.take_swords(held)
 	arms = ArmsDraw.new(art)
 	add_child(arms)
@@ -339,6 +290,7 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	_last_steps = f.steps
 	_model_wait = 0.0
 	_take_model()
+	scenery.reset()
 	fx.begin_fight(f)
 	if zones != null:
 		zones.reset()
@@ -358,9 +310,8 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 func _set_look(stage: int) -> void:
 	look = StageLook.of(stage)
 	_moon = false
-	# three.js r149 clears to the sky's linear value unencoded: the sky shows darker than its hex value.
-	var sky: Color = look.sky.srgb_to_linear()
-	env.background_color = Color(sky.r, sky.g, sky.b)
+	# Behind everything; at the fight's camera angle the ground covers it.
+	env.background_color = Color(look.sky.r, look.sky.g, look.sky.b)
 	# The Godot-lit shapes (the plain foes, the capsule hero) under about the same light as the rest.
 	env.ambient_light_color = look.ambient
 	env.ambient_light_energy = look.ambient_k
@@ -368,15 +319,11 @@ func _set_look(stage: int) -> void:
 	sun.light_energy = look.sun_k
 	var from: Vector3 = look.sun_from.normalized() if look.sun_from.length() > 0.001 else Vector3.UP
 	sun.basis = Basis.looking_at(-from, Vector3.FORWARD if absf(from.y) > 0.999 else Vector3.UP)
-	ground_mat.set_shader_parameter("paint", look.ground)
-	ground_mat.set_shader_parameter("has_paint", 1.0 if look.ground != null else 0.0)
-	ground_mat.set_shader_parameter("veil", look.veil)
-	ground_mat.set_shader_parameter("tile", look.tile)
-	ground_mat.set_shader_parameter("base_col", look.veil)
-	ground_mat.set_shader_parameter("patch_col", look.patch)
-	ground_mat.set_shader_parameter("patch_k", look.patch_k)
-	ground_mat.set_shader_parameter("dark", look.dark)
-	ground_mat.set_shader_parameter("grade", look.grade)
+	ground.set_look(look, StageScenery.numbers(stage))
+	scenery.set_stage(stage, look.sun_from)
+	air.set_stage(stage)
+	look_mats = _own_mats.duplicate()
+	look_mats.append_array(scenery.mats)
 	for m: ShaderMaterial in look_mats:
 		LookShader.set_stage(m, look)
 	emblem.set_look(look)
@@ -465,6 +412,7 @@ func warm_share() -> float:
 func _warm_draw(part: String) -> void:
 	var all: bool = part == "all"
 	ground.visible = all or part == "ground"
+	air.warm(all or part == "emblem", all or part == "air")
 	emblem.plate.visible = all or part == "emblem"
 	emblem.text.visible = all or part == "glyph"
 	hero_node.visible = all or part == "lit"
@@ -478,8 +426,8 @@ func _warm_draw(part: String) -> void:
 		"lit copies":
 			# On copies (a fallback foe, a chest) it is another set of programs than on a single shape ("lit").
 			_warm_batch(box)
-		"props":
-			_warm_props()
+		"props", "shade":
+			scenery.warm(part == "props", part == "shade")
 		"hero":
 			_warm_hero()
 		"shell":
@@ -511,7 +459,7 @@ func _warm_draw(part: String) -> void:
 		"all":
 			for b: ViewBatch in _batches:
 				_warm_batch(b)
-			_warm_props()
+			scenery.warm(true, true)
 			_warm_hero()
 			figure.ward.visible = true
 			crowd.warm(true)
@@ -532,14 +480,6 @@ func _warm_batch(b: ViewBatch) -> void:
 	b.end()
 
 
-## Every prop shares one shader: one of them compiles it for all.
-func _warm_props() -> void:
-	var pb: ViewBatch = prop_batches[":cyl"]
-	pb.begin()
-	pb.add(120.0, 0.0, 0.0, 20.0, 30.0, 20.0, 0.0, Color.WHITE)
-	pb.end()
-
-
 func _warm_hero() -> void:
 	_warm_node = HeroFigure.warm_node()
 	add_child(_warm_node)
@@ -548,6 +488,7 @@ func _warm_hero() -> void:
 ## What a part drew taken away.
 func _warm_clear() -> void:
 	ground.visible = true
+	air.warm(true, true)
 	emblem.plate.visible = true
 	emblem.text.visible = true
 	hero_node.visible = true
@@ -570,7 +511,7 @@ func _warm_clear() -> void:
 	for b: ViewBatch in _batches:
 		b.begin()
 		b.end()
-	_clear_props()
+	scenery.warm(false, false)
 
 
 ## Ends the warm-up: the world is empty and hidden again.
@@ -585,13 +526,6 @@ func _notification(what: int) -> void:
 	# A CanvasLayer does not hide with the Node3D above it.
 	if what == NOTIFICATION_VISIBILITY_CHANGED and post != null:
 		post.visible = visible
-
-
-func _clear_props() -> void:
-	for type: String in prop_batches:
-		var pb: ViewBatch = prop_batches[type]
-		pb.begin()
-		pb.end()
 
 
 ## A foe's colour by its kind (as it is drawn).
@@ -627,6 +561,9 @@ func note_events(f: Fight, evs: Array[Dictionary]) -> void:
 			var e: Foe = ev["foe"]
 			if e != null:
 				_hit_at[e.id] = f.steps
+		elif type == "ter_break" or type == "ter_shatter":
+			var amount: float = ev["amount"]
+			_break_up(f, type, int(amount))
 		elif type == "vfx" and str(ev["source"]) == "goldbell" and zones != null:
 			zones.flash_bell()
 		elif type == "fire" and _sig != "" and str(ev["source"]) == _sig and ev["hero"] == f.heroes[0]:
@@ -657,8 +594,6 @@ func update(f: Fight, real_dt: float) -> void:
 		figure.set_moon(f.moon)
 		masters.set_moon(f.moon)
 	_set_fog()
-	ground.position = Vector3(floorf(_cam_x / GROUND_TILE / 2.0) * GROUND_TILE * 2.0, 0.0,
-			floorf(_cam_y / GROUND_TILE / 2.0) * GROUND_TILE * 2.0)
 	# The hero's model, posed on the fight's time (still while a card is chosen); the capsule until it has come,
 	# turned to face its way, flickering while it cannot be hurt, lighter in a Wind Step.
 	var fdt: float = clampf(float(f.steps - _last_steps) * f.dt, 0.0, 0.1)
@@ -683,7 +618,7 @@ func update(f: Fight, real_dt: float) -> void:
 		tele.lite = fx.lite
 		tele.begin(float(f.steps) * f.dt)
 	_draw_hero_marks(f, h)
-	_draw_terrain(f)
+	_draw_scenery(f, h, real_dt)
 	_draw_drops(f)
 	_lap(3)
 	_draw_foes(f, h, fdt, real_dt)
@@ -755,56 +690,30 @@ func _place_camera(h: FightHero, real_dt: float) -> void:
 	camera.fov = FOV + fx.kick
 
 
-func _draw_terrain(f: Fight) -> void:
-	var ter: Terrain = f.terrain
-	shown_solids = 0
-	shown_breaks = 0
-	for type: String in prop_batches:
-		var pb0: ViewBatch = prop_batches[type]
-		pb0.begin()
-	if ter.on:
-		_draw_props(f, ter)
-	for type: String in prop_batches:
-		var pb1: ViewBatch = prop_batches[type]
-		pb1.end()
-	if not ter.on:
-		return
-	for p: Terrain.Pool in ter.pools:
-		disc.add(p.x, 1.0, p.y, p.r, 1.0, p.r, 0.0, Color(1.0, 0.45, 0.15, 0.35))
+## The pieces, dust and flash of a broken breakable or a shattered solid (r3terrain.js, the 'terrain' hook).
+func _break_up(f: Fight, type: String, id: int) -> void:
+	if type == "ter_break":
+		for b: Terrain.Breakable in f.terrain.breaks:
+			if b.id == id:
+				var large: bool = b.size == 2
+				scenery.burst(b.type, b.x, b.y, b.r, b.h, 16 if large else 14, 1.0, 6 if b.size > 0 else 8, 6.0 if large else 5.0,
+						b.effect != "")
+				return
+	for s: Terrain.Solid in f.terrain.solids:
+		if type == "ter_shatter" and s.id == id:
+			scenery.burst(s.type, s.x, s.y, s.r if s.shape != 1 else maxf(s.hw, s.hh), s.h, 22, 1.6, 8)
+			return
 
 
-## The solids and breakables as their models: a model's x and z units are the solid's radius (a box: its half
-## length and depth before its quarter turn), its y unit the height. A struck breakable flashes and squashes.
-func _draw_props(f: Fight, ter: Terrain) -> void:
-	var none: Color = Color(0.0, 0.0, 0.0, 0.0)
-	for s: Terrain.Solid in ter.solids:
-		if s.shattered:
-			continue
-		shown_solids += 1
-		var boxed: bool = s.shape == 1
-		var pb: ViewBatch = _prop_batch(s.type, boxed)
-		if boxed:
-			var turned: bool = absf(sin(s.rot)) > 0.5
-			pb.add(s.x, 0.0, s.y, s.hh if turned else s.hw, s.h, s.hw if turned else s.hh, -s.rot, Color.WHITE)
-		else:
-			pb.add_basis(Basis(Vector3.UP, -s.yaw).scaled(Vector3(s.r, s.h, s.r)), s.x, 0.0, s.y, Color.WHITE, none)
-	for b: Terrain.Breakable in ter.breaks:
-		if b.dead:
-			continue
-		shown_breaks += 1
-		var pb: ViewBatch = _prop_batch(b.type, false)
-		var k: float = clampf(1.0 - float(f.steps - b.hit_step) / 4.0, 0.0, 1.0) if b.hit_step >= 0 else 0.0
-		var wide: float = b.r * (1.0 + 0.08 * k)
-		var yaw: float = float(b.id % 7) * 0.9
-		pb.add_basis(Basis(Vector3.UP, yaw).scaled(Vector3(wide, b.h * (1.0 - 0.15 * k), wide)), b.x, 0.0, b.y,
-				Color.WHITE, Color(k, 0.0, 0.0, 0.0))
-
-
-func _prop_batch(type: String, boxed: bool) -> ViewBatch:
-	var pb: Variant = prop_batches.get(type, null)
-	if pb is ViewBatch:
-		return pb
-	return prop_batches[":box"] if boxed else prop_batches[":cyl"]
+## The terrain with what stands and drifts round it, and the ground they light and shade.
+func _draw_scenery(f: Fight, h: FightHero, real_dt: float) -> void:
+	var size: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
+	var aspect: float = size.x / size.y if size.y > 0.0 else 16.0 / 9.0
+	scenery.draw(f, h, _cam_x, _cam_y, _cam_dist, aspect, _clock, real_dt, art, _fog_set, camera.position)
+	shown_solids = scenery.shown_solids
+	shown_breaks = scenery.shown_breaks
+	ground.update(_cam_x, _cam_y, h, scenery.lamps, real_dt)
+	air.update(_cam_x, _cam_y, _cam_dist, aspect, camera.position, camera.basis, fx.lite)
 
 
 ## r3fx.js r3xDrops uses a unit octahedron (two four-sided pyramids) for qi and chest sparks.
@@ -820,68 +729,11 @@ static func _crystal_mesh() -> ArrayMesh:
 	return mesh
 
 
-## The browser's pickup scale (r3xU) applies to meshes and halos, but not beams.
-const PICKUP_SCALE: float = 1.4
-
-
-func _draw_qi(d: Drop, phase: float) -> void:
-	var s: float = (4.6 + minf(4.0, d.value * 0.45)) * PICKUP_SCALE
-	var h: float = 13.0 + sin(_clock * 3.0 + phase) * 2.5
-	var spin: float = _clock * 2.2 + phase
-	crystal.add(d.x, h, d.y, s * 0.62, s * 1.2, s * 0.62, spin, Color("#81ffe1"))
-	crystal.add(d.x, h + s * 0.35, d.y, s * 0.28, s * 0.5, s * 0.28, spin, Color.WHITE)
-	if not fx.lite or d.value > 3.0:
-		art.halo(d.x, h, d.y, s * 2.0, Color("#60ffcd"), 0.35)
-
-
-func _draw_chest(x: float, z: float, phase: float) -> void:
-	var u: float = PICKUP_SCALE
-	var gold: Color = Color("#e8bf62")
-	var pulse: float = sin(_clock * 5.0 + phase)
-	# Scale the offsets with the pieces so that the lid stays on its back hinge and the gold lining shows.
-	var hinge: Vector3 = Vector3(x, 16.0 * u, z - 11.0 * u)
-	var tilt: Basis = Basis(Vector3.RIGHT, -0.62 - sin(_clock * 2.0 + phase) * 0.07)
-	var lid: Vector3 = hinge + tilt * Vector3(0.0, 3.5 * u, 11.0 * u)
-	box.add(x, 8.0 * u, z, 30.0 * u, 16.0 * u, 22.0 * u, 0.0, Color("#5b2c1c"))
-	box.add_basis(tilt.scaled_local(Vector3(30, 7, 22) * u), x, lid.y, lid.z, Color("#8a4526"), Color.WHITE)
-	for side: float in [-10.0, 10.0]:
-		var bx: float = x + side * u
-		box.add(bx, 8.0 * u, z, 3.6 * u, 16.6 * u, 22.6 * u, 0.0, gold)
-		box.add_basis(tilt.scaled_local(Vector3(3.6, 7.6, 22.6) * u), bx, lid.y, lid.z, gold, Color.WHITE)
-	box.add(x, 16.4 * u, z + 10.5 * u, 30.4 * u, 1.6 * u, 1.6 * u, 0.0, gold)
-	box.add(x, 16.6 * u, z, 25.0 * u, 0.8 * u, 17.0 * u, 0.0, Color("#ffe39a"))
-	art.halo(x, 22.0 * u, z, (92.0 + pulse * 8.0) * u, Color("#ffd27a"), 0.8)
-	art.beam(x, hinge.y, z, 4.5, 200.0, Color("#ffda79"), 0.35 + 0.06 * pulse)
-	if not fx.lite:
-		for j: int in 4:
-			var rise: float = fmod(_clock * 0.7 + j * 0.25, 1.0)
-			var a: float = j * 1.9 + _clock
-			crystal.add(x + cos(a) * 9.0 * (1.0 - rise * 0.4), 18.0 * u + rise * 50.0, z + sin(a) * 5.0,
-					1.8 * u, 2.8 * u, 1.8 * u, a, Color("#ffeaa8") * (1.0 - rise))
-
-
 func _draw_drops(f: Fight) -> void:
 	shown_drops = 0
 	for d: Drop in f.drops:
 		shown_drops += 1
-		if d.type == "qi":
-			_draw_qi(d, d.x * 0.05 + d.y * 0.03)
-			continue
-		if d.type == "chest":
-			_draw_chest(d.x, d.y, d.x * 0.05 + d.y * 0.03)
-			continue
-		var c: Color = Color.html(str(DROP_COLORS.get(d.type, "#ffffff")))
-		match d.type:
-			"jade", "bun":
-				ball.add(d.x, 10.0, d.y, 8.0, 8.0, 8.0, 0.0, c)
-			"vortex":
-				ring.add(d.x, 4.0, d.y, 18.0, 4.0, 18.0, 0.0, c)
-				ball.add(d.x, 10.0, d.y, 7.0, 7.0, 7.0, 0.0, c)
-			"page", "talisman":
-				box.add(d.x, 6.0, d.y, 14.0, 3.0, 18.0, _clock * 2.0, c)
-			_:
-				box.add(d.x, 10.0, d.y, 13.0, 13.0, 13.0, _clock * 2.0, c)
-				ring.add(d.x, 2.0, d.y, 16.0, 2.0, 16.0, 0.0, Color(c, 0.6))
+		pickups.draw(self, d, _clock, fx.lite)
 
 
 func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
