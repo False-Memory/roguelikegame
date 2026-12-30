@@ -205,7 +205,7 @@ func shown() -> int:
 func hear(f: Fight, evs: Array[Dictionary]) -> void:
 	if not on:
 		return
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	for ev: Dictionary in evs:
 		var type: String = ev["type"]
 		if type == "hit":
@@ -254,12 +254,8 @@ func draw(f: Fight, h: FightHero, at: Vector3, dt: float, t: float) -> void:
 	if not on or art == null:
 		return
 	_t = t
-	has_hand = at != Vector3.ZERO
-	hand = at if has_hand else Vector3(h.x, 30.0, h.y)
 	var dual: bool = art.dual_on
 	art.dual_on = false
-	_needles(h, "needle", pin_jade)
-	_needles(h, "loom", pin_gold)
 	for z: Attack in f.hero_zones:
 		if z.ended:
 			continue
@@ -272,6 +268,21 @@ func draw(f: Fight, h: FightHero, at: Vector3, dt: float, t: float) -> void:
 				_ink_sea(z)
 			"smoke":
 				_censer(z)
+	art.dual_on = dual
+	draw_kept(f, h, at, dt, t)
+
+
+## What hero h's own weapons keep up, without the ground all heroes' weapons leave behind (a companion's: Companions).
+func draw_kept(f: Fight, h: FightHero, at: Vector3, dt: float, t: float) -> void:
+	if not on or art == null:
+		return
+	_t = t
+	has_hand = at != Vector3.ZERO
+	hand = at if has_hand else Vector3(h.x, 30.0, h.y)
+	var dual: bool = art.dual_on
+	art.dual_on = false
+	_needles(h, "needle", pin_jade)
+	_needles(h, "loom", pin_gold)
 	_waltz(h)
 	_lantern(h, dt)
 	_kites(h)

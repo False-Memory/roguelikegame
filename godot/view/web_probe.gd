@@ -224,7 +224,7 @@ func _call(args: Array) -> void:
 			elif cmd.begins_with("rival:"):
 				# For the look check: a rival copying hero <n> beside the hero.
 				if main.fight != null:
-					var h: FightHero = main.fight.heroes[0]
+					var h: FightHero = main.fight.mine()
 					var rv: Foe = main.fight.spawn("rival", false, NAN, false, h.x + 160.0, h.y + 40.0)
 					if rv != null:
 						rv.look = clampi(int(cmd.substr(6)), 0, 6)
@@ -233,7 +233,7 @@ func _call(args: Array) -> void:
 				# gourd), and burn, ice, venom and chill on the four nearest foes.
 				if main.fight != null:
 					var f: Fight = main.fight
-					var h: FightHero = f.heroes[0]
+					var h: FightHero = f.mine()
 					var looks: Array = ViewData.part(ViewData.read(ShotView.DATA), "shots").keys()
 					for i: int in looks.size():
 						var id: String = str(looks[i])
@@ -273,8 +273,8 @@ func _call(args: Array) -> void:
 			elif cmd == "level":
 				# For the tutorial check: a level-up now, and the hero kept from falling.
 				if main.fight != null and main.state == GameMain.State.RUNNING:
-					main.fight.heroes[0].hp = main.fight.heroes[0].stats.get_stat("max")
-					Loot.queue_choice(main.fight, main.fight.heroes[0], "level")
+					main.fight.mine().hp = main.fight.mine().stats.get_stat("max")
+					Loot.queue_choice(main.fight, main.fight.mine(), "level")
 			elif cmd == "spoils":
 				# For the tutorial check: what a decent first run brings, so the tour has something to spend.
 				if main.fight != null:
@@ -317,7 +317,7 @@ static func _for_checks(cmd: String) -> bool:
 ## For screenshots of the results: the fight as a full run would leave it. The art levels, the damage by source, the loot
 ## and the graph's samples are made up here, and a build for the checks says so nowhere else.
 func _as_if_ran(f: Fight) -> void:
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	var left: float = 412000.0
 	for id: String in ["sword", "palm", "fan", "bell", "guqin", "spirit"]:
 		if ar.weapons.size() < 6 and not ar.weapons.has(id):
@@ -354,7 +354,7 @@ func _as_if_ran(f: Fight) -> void:
 func _fx_show(what: String) -> void:
 	var f: Fight = main.fight
 	var fx: FightFx = main.world.fx
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var evs: Array[Dictionary] = []
 	match what:
 		"level":
@@ -571,7 +571,7 @@ func _bench() -> void:
 		var s1: int = Time.get_ticks_usec()
 		g.step()
 		worst = maxi(worst, Time.get_ticks_usec() - s1)
-		g.heroes[0].hp = g.heroes[0].stats.get_stat("max")
+		g.mine().hp = g.mine().stats.get_stat("max")
 		most = maxi(most, g.foes.size())
 	us = Time.get_ticks_usec() - t0
 	print("WEBBENCH storms: %d steps of stage 6 at Tribulation 5, %.3f ms a step, worst %.2f ms, up to %d foes" % [
@@ -784,7 +784,7 @@ func _touch_state() -> String:
 	parts.append("yaw=%.3f" % l.showcase.yaw)
 	parts.append("hero_pick=%d" % l.hero)
 	if main.fight != null:
-		var h: FightHero = main.fight.heroes[0]
+		var h: FightHero = main.fight.mine()
 		parts.append("readout=%s" % main.hud.readout.is_visible_in_tree())
 		if main.hud.readout.is_visible_in_tree():
 			parts.append("inspected=%s" % main.hud.readout.selected_id)

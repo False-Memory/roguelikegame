@@ -292,7 +292,9 @@ func strike(duration: float, moving: bool) -> void:
 ## t the fight's clock. strike_for: a strike's length when the hero's weapon fired this frame, else 0.
 func pose(f: Fight, h: FightHero, dt: float, real: float, t: float, strike_for: float) -> void:
 	position = Vector3(h.x, 0.0, h.y)
-	var over: bool = f.result != ""
+	# A fallen hero of a party lies where it fell, while the others fight on.
+	var down: bool = f.coop != null and not h.alive()
+	var over: bool = f.result != "" or down
 	var moving: bool = h.moving or h.dash > 0.0
 	if moving and (h.dx != 0.0 or h.dy != 0.0):
 		var target: float = atan2(h.dx, h.dy)
@@ -316,7 +318,7 @@ func pose(f: Fight, h: FightHero, dt: float, real: float, t: float, strike_for: 
 	var pdt: float = dt
 	if over:
 		over_t += real
-		mode = "victory" if f.result == "won" else "defeat"
+		mode = "victory" if f.result == "won" and not down else "defeat"
 		pdt = real
 	else:
 		over_t = 0.0

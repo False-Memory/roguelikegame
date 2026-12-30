@@ -45,7 +45,7 @@ func _init() -> void:
 
 ## Brings the bar up to date with hero 0's arts; does nothing when they have not changed.
 func refresh(f: Fight) -> void:
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	var sig: String = _signature(ar)
 	if sig == _sig:
 		return

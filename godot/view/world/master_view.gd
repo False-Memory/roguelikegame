@@ -195,7 +195,7 @@ func reset(f: Fight) -> void:
 		# without sampling the fight's random stream or loading the player's own model twice.
 		for rival: Dictionary in f.data.events["rivals"]:
 			var index: int = int(FightData.num(rival, "hero"))
-			if index != f.heroes[0].index:
+			if index != f.mine().index:
 				_rivals.append(index)
 	var g: Dictionary = f.data.master
 	_every = FightData.num(g, "charge_every")
@@ -395,7 +395,7 @@ func update(f: Fight, dt: float, real: float, t: float, pitch: float, hit_at: Di
 	_soft = soft
 	_ring = ring
 	_t = t
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	_hx = h.x
 	_hy = h.y
 	glow.begin()
@@ -413,7 +413,8 @@ func update(f: Fight, dt: float, real: float, t: float, pitch: float, hit_at: Di
 			_rigs[e.id] = rig
 		rig.seen = true
 		_take_body(rig)
-		if stream_encounters and not has_model(e) and rig.waited < MAX_HOLD:
+		# A party's fight waits for nobody's download: the plain shape stands in.
+		if stream_encounters and f.coop == null and not has_model(e) and rig.waited < MAX_HOLD:
 			if _loading(rig):
 				rig.waited += real
 				pending[e.id] = true

@@ -150,6 +150,8 @@ var paced: bool = false
 
 ## Co-op's rules (scaling, the Sworn Bond, rescues); null with one hero.
 var coop: Coop = null
+## Whose screen this is (a seat), for the view alone: no rule may read it, or the games of a party would differ.
+var view_seat: int = 0
 
 var _hz: float = 60.0
 var _alive: int = 0
@@ -449,6 +451,11 @@ func diff_dmg() -> float:
 ## Foes in the fight now (not counting those that died or left this step).
 func alive_count() -> int:
 	return _alive
+
+
+## The hero of the player at this screen (view_seat): for the view, never for a rule.
+func mine() -> FightHero:
+	return heroes[view_seat]
 
 
 func set_move(hero_i: int, x: float, y: float) -> void:

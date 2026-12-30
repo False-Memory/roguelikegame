@@ -156,7 +156,7 @@ func danger(f: Fight) -> float:
 			n += 1
 			if e.elite:
 				el += 1
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var mx: float = h.stats.get_stat("max")
 	low = 1 if mx > 0.0 and h.hp / mx < 0.3 and h.hp > 0.0 else 0
 	return minf(1.0, minf(1.0, n / 70.0) * 0.6 + minf(0.3, el * 0.12) + (0.2 if event_on else 0.0) + (0.25 if low == 1 else 0.0))

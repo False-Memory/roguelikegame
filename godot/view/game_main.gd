@@ -224,7 +224,7 @@ func setup() -> void:
 func _exit_tree() -> void:
 	if _smoke and fight != null:
 		print("SMOKE fight steps=%d foes=%d drawn=%d level=%d kills=%d state=%d world_ms=%.3f heroes=%d" % [fight.steps,
-				fight.alive_count(), world.shown_foes, fight.heroes[0].level, fight.kills, state, world.last_ms,
+				fight.alive_count(), world.shown_foes, fight.mine().level, fight.kills, state, world.last_ms,
 				TestAccount.heroes().size()])
 
 
@@ -1091,7 +1091,7 @@ func _keep_purse() -> void:
 	var began: bool = fight.asc != null and fight.asc.began and run_open
 	var key: String = ""
 	if began:
-		key = "%s|%d|%s" % [fight.asc.on, fight.asc.pay.size(), fight.heroes[0].stats.get_stat("jade_find")]
+		key = "%s|%d|%s" % [fight.asc.on, fight.asc.pay.size(), fight.mine().stats.get_stat("jade_find")]
 	if key == _purse_n:
 		return
 	_purse_n = key
@@ -1153,7 +1153,7 @@ func climbing() -> bool:
 ## Opens the next waiting choice (deals its hand), or goes back to the fight when none waits. A hand of boons only
 ## is taken by itself when auto-select is on (hud.js hudTryAutoChoice).
 func _open_choice() -> void:
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	while true:
 		while h.hand.is_empty():
 			if h.choices.is_empty():
@@ -1192,7 +1192,7 @@ func redraw_cards() -> void:
 func all_boons() -> bool:
 	if fight == null or choice.has("hand"):
 		return false
-	var hand: Array[Dictionary] = fight.heroes[0].hand
+	var hand: Array[Dictionary] = fight.mine().hand
 	if hand.is_empty():
 		return false
 	var some: bool = false
@@ -1208,7 +1208,7 @@ func all_boons() -> bool:
 func _auto_pick() -> bool:
 	if settings == null or settings.auto_boon == "" or not all_boons():
 		return false
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	var i: int = 0
 	for k: int in h.hand.size():
 		if str(h.hand[k].get("id", "")) == settings.auto_boon:
@@ -1262,7 +1262,7 @@ func _back_to_fight() -> void:
 func choose(i: int) -> void:
 	if state != State.CHOOSING:
 		return
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	if i < 0 or i >= h.hand.size():
 		return
 	var before: int = fight.events.size()
@@ -1311,7 +1311,7 @@ func reroll() -> void:
 func toggle_banish() -> void:
 	if state != State.CHOOSING:
 		return
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	banishing = not banishing and h.banishes > 0
 	autoing = false
 	_show_cards()

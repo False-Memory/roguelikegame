@@ -46,7 +46,7 @@ var hp_bar: VitalBar
 var xp_bar: VitalBar
 var name_label: Label
 var level_label: Label
-## The hero's portrait at the top left (drawn for heroes[0]).
+## The hero's portrait at the top left (drawn for the hero of this screen, Fight.mine).
 var portrait: HeroPortrait
 const PORTRAIT: float = 60.0
 var time_label: Label
@@ -1044,7 +1044,7 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 			out["desc"] = str(a.get("desc", line)) if level <= 1 else line
 			out["level"] = level
 			out["max"] = int(AccountNum.f(a.get("max", 0)))
-			var armory: Armory = f.heroes[0].armory
+			var armory: Armory = f.mine().armory
 			if a.has("awaken"):
 				var aw: Dictionary = a["awaken"]
 				var need: String = str(aw["needs"])
@@ -1143,7 +1143,7 @@ static func _glyph(out: Dictionary, def: Variant) -> void:
 ## Shows the hand of hero 0 with the choice's title. banishing: the next card chosen is banished. auto: 0 when the
 ## hand cannot be auto-selected, 1 when it can (only boons: the Auto-select button), 2 while choosing which boon.
 func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void:
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	cards_panel.visible = true
 	var kind: String = str(c.get("kind", "level"))
 	var titles: Dictionary = f.data.loot.get("choices", {})
@@ -1328,7 +1328,7 @@ func _pause_pair(parent: Control, title: String, value: String, icon: GlyphIcon 
 
 func _pause_build(f: Fight) -> void:
 	var col: VBoxContainer = pause_cols[0]
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	build_bar.refresh(f)
 	for kind: Array in FightText.SLOT_KINDS:
 		var key: String = str(kind[1])
@@ -1435,7 +1435,7 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}, guided
 	var won: bool = f.result == "won"
 	result_title.text = "Victory" if won else "The journey ends"
 	result_title.add_theme_color_override("font_color", GameTheme.color("gold2") if won else GameTheme.color("danger"))
-	var hero: int = f.heroes[0].index
+	var hero: int = f.mine().index
 	result_kicker.text = TestAccount.hero_name(hero) + " · " + FightText.trial_of(f)
 	result_face.hero = hero
 	result_face.border = GameTheme.color("gold2") if won else GameTheme.color("danger")
@@ -1474,7 +1474,7 @@ func jade_shown(f: Fight) -> float:
 		return trial_jade
 	if run_start.is_empty():
 		return floorf(f.jade)
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	return RunBank.jade_now(run_start, f.stage_index, f.peril, f.jade, h.stats.get_stat("jade_find"), f.master_fell)
 
 
@@ -1484,7 +1484,7 @@ func hide_result() -> void:
 
 ## Every frame: the numbers and bars from the fight.
 func update(f: Fight, real_dt: float) -> void:
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var mx: float = h.stats.get_stat("max")
 	run_log.sample(f)
 	hp_bar.set_share(h.hp / maxf(mx, 1.0), real_dt)

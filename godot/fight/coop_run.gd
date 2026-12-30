@@ -16,6 +16,8 @@ var fight: Fight = null
 ## Why the setup was refused ("" when the fight began).
 var error: String = ""
 var turns: int = 0
+## Goes left in the turn begun (go).
+var left_in_turn: int = 0
 ## Everything the fight told since the last turn began (the view shows it).
 var events: Array[Dictionary] = []
 ## Seats with a hand on the table, and the seconds left before their first card is taken for them.
@@ -128,30 +130,59 @@ func over() -> bool:
 	return fight == null or fight.result != ""
 
 
-## One turn from the server. inputs in the order the server put them.
+## One turn from the server, all of it. inputs in the order the server put them.
 func turn(inputs: Array) -> void:
+	begin_turn(inputs)
+	var told: Array[Dictionary] = []
+	while left_in_turn > 0:
+		told.append_array(events)
+		go()
+	events = told + events
+
+
+## Fight steps in a turn.
+func turn_steps() -> int:
+	return _steps
+
+
+## The turn's inputs, and how many goes (go) the turn is: a screen shows them one after the other, so that the fight
+## moves as smoothly as one that runs by the local clock.
+func begin_turn(inputs: Array) -> void:
 	events.clear()
+	left_in_turn = 0
 	if over():
 		return
 	turns += 1
 	for v: Variant in inputs:
 		if v is Dictionary:
 			_input(v as Dictionary)
+	left_in_turn = _steps
+
+
+## The next step of the turn. The whole turn is one go while the fight stands still for the players' cards.
+func go() -> void:
+	events.clear()
+	if left_in_turn <= 0 or over():
+		left_in_turn = 0
+		return
 	if not choosing.is_empty():
+		# Cards dealt within the turn end it: their clock starts with the next one.
+		left_in_turn = 0
 		choose_left -= _turn_secs
 		if choose_left <= 0.0:
 			for seat: int in choosing.duplicate():
 				_told(func() -> void: fight.pick(seat, 0))
 			_deal()
 		return
-	for i: int in _steps:
-		fight.step()
-		events.append_array(fight.events)
-		if fight.result != "":
-			return
-		_deal()
-		if not choosing.is_empty():
-			return
+	left_in_turn -= 1
+	fight.step()
+	events.append_array(fight.events)
+	if over():
+		left_in_turn = 0
+		return
+	_deal()
+	if not choosing.is_empty():
+		left_in_turn = 0
 
 
 func _input(d: Dictionary) -> void:

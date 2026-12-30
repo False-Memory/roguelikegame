@@ -436,7 +436,7 @@ func _marks(f: Fight) -> void:
 	var per: float = ViewData.num(_st, "drops_per", 4.0)
 	var drops_most: int = int(ViewData.num(_st, "drops_most", 3.0))
 	var mark_on: bool = false
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	if h.armory != null:
 		var lv: int = h.armory.passives.get("mark", 0)
 		mark_on = lv > 0
