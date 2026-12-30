@@ -1104,10 +1104,13 @@ func _draw_warm() -> void:
 
 # game.js's overlay: a bar over every hurt or elite foe that is not a master, and the hero's.
 func _draw_bars(f: Fight, cam: Camera3D) -> void:
+	var ground: Rect2 = world.seen if world != null else Rect2()
 	for e: Foe in f.foes:
 		if e.dead or e.gone or e.boss:
 			continue
 		if not (e.hp < e.max_hp or e.elite):
+			continue
+		if ground.has_area() and not ground.has_point(Vector2(e.x, e.y)):
 			continue
 		var p3: Vector3 = Vector3(e.x, e.r * 2.4 + 18.0, e.y)
 		if cam.is_position_behind(p3):

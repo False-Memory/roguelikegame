@@ -869,12 +869,22 @@ func step(f: Fight) -> void:
 	# 3. Foes: pushed out, sliding along the surface toward the hero's side; masters smash through; riders and an
 	# encirclement's wardens pass.
 	var stop_n: int = f.foes.size()
+	var from_i: int = ci - _reach
+	var from_j: int = cj - _reach
 	for k: int in stop_n:
 		var e: Foe = f.foes[k]
 		if e.dead:
 			continue
 		if e.boss:
 			master(f, e)
+			continue
+		# Most foes stand in one cell with nothing in it: told here without a call.
+		var ex: float = e.x + _half
+		var ey: float = e.y + _half
+		var a0: int = int(floorf((ex - e.r) / _cell)) - from_i
+		var b0: int = int(floorf((ey - e.r) / _cell)) - from_j
+		if a0 == int(floorf((ex + e.r) / _cell)) - from_i and b0 == int(floorf((ey + e.r) / _cell)) - from_j \
+				and (a0 < 0 or a0 >= _span or b0 < 0 or b0 >= _span or _grid[a0 * _span + b0] == null):
 			continue
 		if e.kind.ai_id == FightData.Ai.RIDER or (e.kind.ai_id == FightData.Ai.WARDEN and e.ringed):
 			continue

@@ -92,6 +92,27 @@ What this means for the port's fight code:
 - Function calls in inner loops are expensive (35–70 ns each on Windows): the hottest helpers are written inline.
 - A speed test on the worst scene belongs in the port's test set from the first fight milestone.
 
+## The crowd made cheaper (30 December 2026, measured on the owner's PC)
+
+The fight keeps its foes as objects; the loops over all of them copy what they need into packed arrays or are written
+inline. `godot/tools/step_profile.gd` gives the time of each part of a step and a mark (a hash over every step's
+state). In 11 fights (1 to 4 heroes, all six stages, few and many weapons) the marks were the same before and after.
+
+| Part of a step, 4 heroes, 226 foes, Windows | Before | After |
+|---|---|---|
+| Moving the foes | 0.75 ms | 0.27 ms |
+| Pushing them apart (a grid in packed arrays that wraps around) | 0.99 ms | 0.29 ms |
+| Touching the heroes | 0.39 ms | 0.11 ms |
+| Terrain | 0.29 ms | 0.24 ms |
+| Weapons (`FoeField`: a shot asks only the foes near it) | 0.64 ms | 0.28 ms |
+| The whole step | 3.30 ms | 1.37 ms |
+
+In the web build, four browsers side by side with the Swarm and 238 to 248 foes: 1.8 to 2.2 ms a step (5.3 to 6.2
+before, with 225 to 235 foes) and 16.7 to 17.1 ms a frame (22 to 25.5 before). Foes, fallen foes and health bars outside
+the ground the camera sees (`WorldView.seen`) are no longer drawn.
+
+Not done, because they change how a fight plays: far foes moving only every second step, and fewer but tougher foes.
+
 ## Other measured facts from the trial
 
 - The web build is 7.4–7.7 MB to download with brotli (today's game: about 1 MB) and reaches its first scene in

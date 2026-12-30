@@ -33,6 +33,7 @@ const ALL: int = 1 << 30
 ## Fires every living hero's weapons, then moves the shots, ticks the zones and runs the delayed strikes due.
 static func step(f: Fight) -> void:
 	f.volts = int(Afflict._n(f, "volts"))
+	f.field.take(f.foes)
 	for h: FightHero in f.heroes:
 		if not h.alive():
 			continue
@@ -81,6 +82,7 @@ static func step(f: Fight) -> void:
 	_keep(f.hero_zones)
 	_step_later(f)
 	Afflict.step_sick(f)
+	f.field.drop()
 
 
 static func _kit(f: Fight, h: FightHero, id: String, w: WeaponState, lv: int, awake: bool) -> bool:
@@ -250,7 +252,20 @@ static func hit(f: Fight, h: FightHero, e: Foe, n: float, source: String, crit: 
 static func nearest(f: Fight, x: float, y: float, max_d: float, skip: Dictionary = {}) -> Foe:
 	var best: Foe = null
 	var best_d: float = max_d * max_d
-	for e: Foe in f.foes:
+	var at: FoeField = f.field
+	var xs: PackedFloat64Array = at.xs
+	var ys: PackedFloat64Array = at.ys
+	for i: int in at.n:
+		var ax: float = xs[i] - x
+		var ay: float = ys[i] - y
+		var ad: float = ax * ax + ay * ay
+		if ad < best_d:
+			var e: Foe = f.foes[i]
+			if e.hp > 0.0 and not e.dead and (skip.is_empty() or not skip.has(e.id)):
+				best_d = ad
+				best = e
+	for i: int in range(at.n, f.foes.size()):
+		var e: Foe = f.foes[i]
 		if not (e.hp > 0.0) or e.dead or (not skip.is_empty() and skip.has(e.id)):
 			continue
 		var dx: float = e.x - x
@@ -265,7 +280,12 @@ static func nearest(f: Fight, x: float, y: float, max_d: float, skip: Dictionary
 ## Living foes whose edge lies within r of (x, y), in the fight's order.
 static func within(f: Fight, x: float, y: float, r: float) -> Array[Foe]:
 	var out: Array[Foe] = []
-	for e: Foe in f.foes:
+	for i: int in f.field.near(x, y, r):
+		var e: Foe = f.foes[i]
+		if e.hp > 0.0 and not e.dead:
+			out.append(e)
+	for i: int in range(f.field.n, f.foes.size()):
+		var e: Foe = f.foes[i]
 		if not (e.hp > 0.0) or e.dead:
 			continue
 		var dx: float = e.x - x
@@ -277,7 +297,15 @@ static func within(f: Fight, x: float, y: float, r: float) -> Array[Foe]:
 
 
 static func any(f: Fight, x: float, y: float, r: float) -> bool:
-	for e: Foe in f.foes:
+	var at: FoeField = f.field
+	for i: int in at.n:
+		var ax: float = at.xs[i] - x
+		var ay: float = at.ys[i] - y
+		var most: float = r + at.rs[i]
+		if ax * ax + ay * ay < most * most and f.foes[i].hp > 0.0 and not f.foes[i].dead:
+			return true
+	for i: int in range(at.n, f.foes.size()):
+		var e: Foe = f.foes[i]
 		if not (e.hp > 0.0) or e.dead:
 			continue
 		var dx: float = e.x - x
@@ -471,36 +499,48 @@ static func _step_shot(f: Fight, s: Attack) -> void:
 		return
 	# The breakables it crosses, each once (terShot).
 	f.terrain.shot(f, s)
-	for e: Foe in f.foes:
-		if not (e.hp > 0.0) or e.dead:
-			continue
+	for i: int in f.field.near(s.x, s.y, s.r):
+		if _strikes(f, h, s, f.foes[i]):
+			return
+	# Foes that came since the weapons began (all of them, outside the weapons' step).
+	var k: int = f.field.n
+	while k < f.foes.size():
+		var e: Foe = f.foes[k]
+		k += 1
 		var dx: float = e.x - s.x
 		var dy: float = e.y - s.y
 		var reach: float = e.r + s.r
-		if dx * dx + dy * dy >= reach * reach or s.hit.has(e.id):
-			continue
-		s.hit[e.id] = true
-		if s.wild:
-			ArmsUnion.wild_boom(f, h, s)
-			s.life = 0.0
+		if dx * dx + dy * dy < reach * reach and _strikes(f, h, s, e):
 			return
-		if s.boom:
-			ArmsCommon.boom(f, h, s)
-			s.life = 0.0
-			return
-		if s.on_hit == OnHit.THORN:
-			ArmsHero1.thorn_hit(f, h, s, e)
-			s.life = 0.0
-			return
-		var crit: int = -1
-		if s.crit > 0.0:
-			crit = 1 if f.rng.next() < minf(_sh(f, "crit_cap"), h.stats.get_stat("crit") + s.crit) else 0
-		hit(f, h, e, s.dmg, s.source, crit)
-		_on_hit(f, h, s, e)
-		s.pierce -= 1
-		if s.pierce < 0:
-			s.life = 0.0
-			return
+
+
+## Shot s touches foe e: strikes it unless it already has. True when the shot is spent.
+static func _strikes(f: Fight, h: FightHero, s: Attack, e: Foe) -> bool:
+	if not (e.hp > 0.0) or e.dead or s.hit.has(e.id):
+		return false
+	s.hit[e.id] = true
+	if s.wild:
+		ArmsUnion.wild_boom(f, h, s)
+		s.life = 0.0
+		return true
+	if s.boom:
+		ArmsCommon.boom(f, h, s)
+		s.life = 0.0
+		return true
+	if s.on_hit == OnHit.THORN:
+		ArmsHero1.thorn_hit(f, h, s, e)
+		s.life = 0.0
+		return true
+	var crit: int = -1
+	if s.crit > 0.0:
+		crit = 1 if f.rng.next() < minf(_sh(f, "crit_cap"), h.stats.get_stat("crit") + s.crit) else 0
+	hit(f, h, e, s.dmg, s.source, crit)
+	_on_hit(f, h, s, e)
+	s.pierce -= 1
+	if s.pierce < 0:
+		s.life = 0.0
+		return true
+	return false
 
 
 # Flies out for s.out seconds, then homes back to its hero (fan petals, echoing waves) and ends at the hero.

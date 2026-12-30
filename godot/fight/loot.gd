@@ -113,11 +113,28 @@ static func collect(f: Fight) -> void:
 	var h: FightHero = f.heroes[0]
 	var reach: float = h.stats.get_stat("pickup")
 	var w: int = 0
+	# A party: every hero's pickup range, read once a step (picking up comes after this loop).
+	var reaches: PackedFloat64Array = PackedFloat64Array()
+	if not solo:
+		for m: FightHero in f.heroes:
+			reaches.append(m.stats.get_stat("pickup"))
 	for i: int in n:
 		var o: Drop = f.drops[i]
 		if not solo:
-			h = f.nearest_hero(o.x, o.y)
-			reach = h.stats.get_stat("pickup")
+			# Fight.nearest_hero, written inline.
+			h = f.heroes[0]
+			reach = reaches[0]
+			var best: float = INF
+			for k: int in reaches.size():
+				var m: FightHero = f.heroes[k]
+				if m.hp > 0.0:
+					var mx: float = m.x - o.x
+					var my: float = m.y - o.y
+					var md: float = mx * mx + my * my
+					if md < best:
+						best = md
+						h = m
+						reach = reaches[k]
 		var ax: float = h.x - o.x
 		var ay: float = h.y - o.y
 		var d: float = sqrt(ax * ax + ay * ay)

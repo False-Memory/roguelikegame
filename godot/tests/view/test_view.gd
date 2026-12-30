@@ -379,6 +379,30 @@ func test_loss_shows_the_result() -> void:
 	_done(m)
 
 
+## Foes outside the ground the camera sees are not drawn: nothing whose feet or head is in the picture lies outside it.
+func test_the_seen_ground_holds_the_picture() -> void:
+	var m: GameMain = _main()
+	m.start_fight(0, 0, 0, 41)
+	for i: int in 30:
+		m.frame(FRAME_US)
+	var w: WorldView = m.world
+	ok(w.seen.has_area(), "the seen ground is known")
+	var half: float = tan(deg_to_rad(w.camera.fov) / 2.0)
+	var inside: int = 0
+	for i: int in 61:
+		for j: int in 61:
+			var p: Vector3 = Vector3(w.camera.position.x + (i - 30) * 60.0, 0.0, w.camera.position.z + (j - 40) * 60.0)
+			for tall: float in [0.0, 90.0]:
+				var q: Vector3 = w.camera.transform.affine_inverse() * (p + Vector3(0.0, tall, 0.0))
+				if q.z < 0.0 and absf(q.x) <= -q.z * half * 16.0 / 9.0 and absf(q.y) <= -q.z * half:
+					inside += 1
+					if not w.seen.has_point(Vector2(p.x, p.z)):
+						ok(false, "(%.0f, %.0f) is in the picture and outside the seen ground" % [p.x, p.z])
+	ok(inside > 200, "points in the picture were tried (%d)" % inside)
+	ok(w.seen.size.x < 3000.0 and w.seen.size.y < 2400.0, "and it is not the whole field (%s)" % w.seen.size)
+	_done(m)
+
+
 func test_speed_with_200_foes() -> void:
 	var m: GameMain = _main()
 	m.extra_mods = [["max", "=", 100000000.0]]

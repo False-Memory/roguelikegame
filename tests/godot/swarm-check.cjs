@@ -73,6 +73,7 @@ async function main() {
     }
     await call('swarm')
     const s = await play(SWARM_S)
+    for (const l of log.slice(-40).filter(l => /draws=/.test(l))) console.log('INFO swarm-check ' + l)
     for (const l of s.stats) console.log('INFO swarm-check ' + l)
     console.log(`INFO swarm-check swarm ${line(s.ft)} foes_max=${s.foes}`)
     const slow = log.filter(l => /^WEBSLOW/.test(l))

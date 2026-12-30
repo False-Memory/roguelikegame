@@ -83,6 +83,9 @@ var shown_foes: int = 0
 var shown_models: int = 0
 var shown_plain: int = 0
 var shown_culled: int = 0
+## The ground the camera sees this frame, EDGE wider each way; empty when it cannot be told.
+var seen: Rect2 = Rect2()
+const EDGE: float = 170.0
 var shown_drops: int = 0
 var shown_hero_shots: int = 0
 var shown_foe_attacks: int = 0
@@ -761,6 +764,19 @@ func _place_camera(h: FightHero, real_dt: float) -> void:
 	var eye: Vector3 = Vector3(cx, sin(PITCH) * dist, cy + cos(PITCH) * dist)
 	camera.transform = Transform3D(Basis.looking_at(Vector3(cx, 18.0, cy) - eye, Vector3.UP), eye)
 	camera.fov = FOV + fx.kick
+	seen = _seen_ground(eye, camera.transform.basis, tan(deg_to_rad(camera.fov) / 2.0), aspect)
+
+
+# Where the lines through the picture's corners meet the ground, as one upright rectangle.
+static func _seen_ground(eye: Vector3, b: Basis, half: float, aspect: float) -> Rect2:
+	var out: Rect2 = Rect2()
+	for i: int in 4:
+		var to: Vector3 = b * Vector3(half * aspect * (1.0 if i % 2 == 0 else -1.0), half * (1.0 if i < 2 else -1.0), -1.0)
+		if to.y > -0.05:
+			return Rect2()
+		var p: Vector2 = Vector2(eye.x, eye.z) - Vector2(to.x, to.z) * (eye.y / to.y)
+		out = Rect2(p, Vector2.ZERO) if i == 0 else out.expand(p)
+	return out.grow(EDGE)
 
 
 ## The pieces, dust and flash of a broken breakable or a shattered solid (r3terrain.js, the 'terrain' hook).
@@ -814,6 +830,7 @@ func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
 	shown_plain = 0
 	var gold: Color = Color(1.0, 0.82, 0.25)
 	var t: float = float(f.steps) * f.dt
+	crowd.seen = seen
 	crowd.begin(f, t, fdt, h.x, h.y, _cam_x, _cam_y, 1280.0, 720.0, soft, ball, PITCH)
 	masters.update(f, fdt, real_dt, t, PITCH, _hit_at, soft, ring)
 	for e: Foe in f.foes:
