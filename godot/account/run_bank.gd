@@ -240,7 +240,8 @@ static func merit(acc: Dictionary, run: Dictionary) -> Dictionary:
 ## (Fight.set_vows) and the Ascent's perks (Fight.ascent_rules); the bank reads the rest back from summary().
 ## ascent_from: the Ascent mode from that checkpoint (AscentMode; stage is the look), or -1 for a stage run, which
 ## no longer offers the Ascent when its master falls (the owner, 21 December 2026: the Ascent is its own mode).
-static func start(acc: Dictionary, hero: int, stage: int, ascent_from: int = -1) -> Dictionary:
+## swear false: no Vows (co-op).
+static func start(acc: Dictionary, hero: int, stage: int, ascent_from: int = -1, swear: bool = true) -> Dictionary:
 	# The Vows in force are picked once, on the hero built whole (what the Courtyard shows for this hero), and the
 	# hero is built again without the pillars their peak vows leave out. Under Sealed Meridians the chart gives
 	# nothing for the run: no stats, no run tunes, no Standing Ward and no Ascent perks.
@@ -252,7 +253,7 @@ static func start(acc: Dictionary, hero: int, stage: int, ascent_from: int = -1)
 		ascent_from = mini(asked, AscentMode.top_checkpoint(acc, stage)) if AscentMode.look_open(acc, stage) else 0
 	var q: Dictionary = HeroBuild.build(acc, hero)
 	# Vows belong to stages, as the Tribulation does: the Ascent mode swears none (no handicap, no bonus).
-	var deg: Dictionary = {} if ascent_from >= 0 else Vows.pick(acc, q, stage)
+	var deg: Dictionary = {} if ascent_from >= 0 or not swear else Vows.pick(acc, q, stage)
 	var off: PackedStringArray = Vows.pillars_of(deg)
 	var chart: bool = not off.has("chart")
 	var p: Dictionary = q if off.is_empty() else HeroBuild.build(acc, hero, off)
@@ -288,9 +289,10 @@ static func world_mods(tune: Dictionary) -> Array:
 	return out
 
 
-## The run summary of a finished fight (one hero), with st = start(acc, hero) as the run began.
-static func summary(f: Fight, hero: int, st: Dictionary) -> Dictionary:
-	var h: FightHero = f.heroes[0]
+## The run summary of a finished fight, with st = start(acc, hero) as the run began. seat: which hero is this
+## account's (co-op: every player banks the whole party's run for the hero played).
+static func summary(f: Fight, hero: int, st: Dictionary, seat: int = 0) -> Dictionary:
+	var h: FightHero = f.heroes[seat]
 	# game.js end(): a run ended while the Ascent's gate is open (the master fell) is won, however it ends.
 	var mode: bool = f.asc != null and f.asc.mode
 	var won: bool = not mode and (f.result == "won" or (f.asc != null and f.asc.began))

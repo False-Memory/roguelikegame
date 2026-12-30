@@ -1,0 +1,19 @@
+{
+ "about": "Co-op (fight/coop.gd, fight/coop_run.gd): what changes when 2 to 4 heroes share a fight. The lists are by the number of heroes the fight began with (1, 2, 3, 4). A fight with one hero never reads this file's rules.",
+ "max_heroes": 4,
+ "scale_about": "foe_hp and master_hp multiply health, spawn_rate and elite_rate how often foes come, foe_dmg what every hit does. The master's own rise toward the heroes' damage (rules.json master_dps) is not multiplied: the party's damage already counts all heroes.",
+ "scale": {
+  "foe_hp": [1, 1.5, 2, 2.5],
+  "master_hp": [1, 1.9, 2.8, 3.7],
+  "spawn_rate": [1, 1.25, 1.45, 1.6],
+  "elite_rate": [1, 1.15, 1.3, 1.45],
+  "foe_dmg": [1, 1.05, 1.1, 1.15]
+ },
+ "start_apart": 70,
+ "bond_about": "The Sworn Bond (the owner, 30 December 2026: a setting that makes it very hard to survive too far from the others). A hero further than reach from every other hero, fallen ones included, has grace seconds to come back. After that: no healing, hits times hurt, and drain of max health a second, growing by drain_more each second, at most drain_most. Within back of another hero the bond holds again. 0 in on: the host's switch starts off.",
+ "bond": {"on": 1, "reach": 520, "back": 460, "grace": 3, "hurt": 2, "drain": 0.03, "drain_more": 0.015, "drain_most": 0.15},
+ "rescue_about": "A fallen hero gets up again when living heroes stand within reach of it for secs seconds in all (secs_more longer for each earlier fall); nobody near: the count runs back at fade times the speed.",
+ "rescue": {"reach": 90, "secs": 4, "secs_more": 2, "fade": 0.5, "hp": 0.4, "inv": 2},
+ "turn_about": "steps: fight steps a server turn carries (3: 20 turns a second). choose_secs: how long the fight waits for the players' cards before the first card is taken for them.",
+ "turn": {"steps": 3, "choose_secs": 20, "check_every": 40}
+}

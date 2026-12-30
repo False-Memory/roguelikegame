@@ -148,6 +148,9 @@ var foe_armor: bool = true
 ## compare a fight with the JavaScript game (3:00, no growth of the hits), before the first step.
 var paced: bool = false
 
+## Co-op's rules (scaling, the Sworn Bond, rescues); null with one hero.
+var coop: Coop = null
+
 var _hz: float = 60.0
 var _alive: int = 0
 var _spawn_in: float = 0.0
@@ -215,34 +218,8 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 	_run_len = FightData.num(pace, "run_length") if paced else data.rule("run_length")
 	_stretch = _run_len / data.rule("run_length") if paced else 1.0
 	_pace_dmg = FightData.num(pace, "dmg_per_min") if paced else 0.0
-	var h: FightHero = FightHero.new()
-	h.stats = StatSheet.new(data.hero)
-	h.stats.apply(hero_mods, "start")
-	h.hp = h.stats.get_stat("max")
-	# The account's foe health (the Meridian Chart's wagers, buildHero's enemyHp); the first hero's, as the
-	# JavaScript game has one hero.
-	_enemy_hp = h.stats.get_stat("enemy_hp")
-	h.lives = int(h.stats.get_stat("lives"))
-	h.charges = int(h.stats.get_stat("dash_charges"))
-	h.index = hero_i
-	h.seat = heroes.size()
-	h.stars = stars
-	h.rerolls = int(h.stats.get_stat("rerolls"))
-	h.banishes = int(h.stats.get_stat("banishes"))
-	h.ward_t = h.stats.get_stat("ward_cd")
-	h.ward = h.ward_t > 0.0
-	h.goal = Loot.goal_at(self, 1)
-	h.haste_cap = data.rule("haste_cap")
-	heroes.append(h)
-	h.armory = Armory.new(data, h.stats, hero_i, stars)
-	h.armory.start(start_with, start_weapon)
-	_armory_events(h)
-	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
-	ArmsHero2.init(h)
-	ArmsHero4.init(h)
-	# Levels a hero starts with (start_level, from outside the fight), each queuing its choice.
-	for i: int in int(h.stats.get_stat("start_level")):
-		Loot.level_up(self, h)
+	# The account's foe health (the Meridian Chart's wagers, buildHero's enemyHp); in co-op the highest of the party's.
+	_add_hero(hero_mods, hero_i, stars, start_with, start_weapon)
 	_next_elite = data.rule("elite_first") * _stretch / world.get_stat("elite_rate")
 	_master_at = _run_len
 	_diff_dmg = stage.dmg * _power(data.rule("peril_dmg"), peril)
@@ -264,6 +241,51 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 		var a: float = v
 		spawn("bandit", false, a, true)
 		spawn("bandit", false, PI + a, true)
+
+
+func _add_hero(hero_mods: Array, hero_i: int, stars: int, start_with: PackedStringArray, start_weapon: String) -> FightHero:
+	var h: FightHero = FightHero.new()
+	h.stats = StatSheet.new(data.hero)
+	h.stats.apply(hero_mods, "start")
+	h.hp = h.stats.get_stat("max")
+	_enemy_hp = h.stats.get_stat("enemy_hp") if heroes.is_empty() else maxf(_enemy_hp, h.stats.get_stat("enemy_hp"))
+	h.lives = int(h.stats.get_stat("lives"))
+	h.charges = int(h.stats.get_stat("dash_charges"))
+	h.index = hero_i
+	h.seat = heroes.size()
+	h.stars = stars
+	h.rerolls = int(h.stats.get_stat("rerolls"))
+	h.banishes = int(h.stats.get_stat("banishes"))
+	h.ward_t = h.stats.get_stat("ward_cd")
+	h.ward = h.ward_t > 0.0
+	h.goal = Loot.goal_at(self, 1)
+	h.haste_cap = data.rule("haste_cap")
+	heroes.append(h)
+	h.armory = Armory.new(data, h.stats, hero_i, stars)
+	h.armory.start(start_with, start_weapon)
+	_armory_events(h)
+	# The hero-only weapons' start hooks (the JavaScript game's artX.init).
+	ArmsHero2.init(h)
+	ArmsHero4.init(h)
+	# Levels a hero starts with (start_level, from outside the fight), each queuing its choice.
+	for i: int in int(h.stats.get_stat("start_level")):
+		Loot.level_up(self, h)
+	return h
+
+
+## Another player's hero joins (co-op): called after the fight is made and before begin_coop. Returns its seat, or -1
+## when the party is full or the fight has begun.
+func join(hero_mods: Array, hero_i: int, stars: int, start_weapon: String = "") -> int:
+	if steps > 0 or coop != null or heroes.size() >= Coop.most(data):
+		return -1
+	return _add_hero(hero_mods, hero_i, stars, PackedStringArray(), start_weapon).seat
+
+
+## Everybody is here: the co-op rules begin (Coop). Called once before the first step; nothing with one hero.
+func begin_coop(bond: bool) -> void:
+	if steps == 0 and coop == null and heroes.size() > 1:
+		coop = Coop.new(self, bond)
+		_next_elite = data.rule("elite_first") * _stretch / world.get_stat("elite_rate")
 
 
 ## The wider arsenal on or off for every hero's cards (rules.json wide_arsenal sets it at the start; a test or a
@@ -561,7 +583,7 @@ func record_support(source: String, effect: String, amount: float = 1.0) -> void
 
 ## Heals a living hero, at most to full.
 func heal(h: FightHero, n: float, source: String = "") -> void:
-	if not (n > 0.0) or not h.alive():
+	if not (n > 0.0) or not h.alive() or (coop != null and coop.broken(h)):
 		return
 	var before: float = h.hp
 	h.hp = minf(h.stats.get_stat("max"), h.hp + n * world.get_stat("heal"))
@@ -622,6 +644,8 @@ func step() -> void:
 	terrain.step(self)
 	_step_attacks()
 	Arms.step(self)
+	if coop != null:
+		coop.tick(self)
 	_sweep()
 	# The win gate (the Ascent) may keep the run going past the master; the victory is banked when the run ends.
 	if master != null and master.dead and not master.gone and asc != null and asc.gate(self, master):
@@ -674,6 +698,7 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	var hits: int = hits_by.get(source, 0)
 	hits_by[source] = hits + 1
 	damage_total += dealt
+	h.dealt += dealt
 	e.hp -= dmg
 	if proc:
 		# The inscriptions work from the damage before the world's hero_dmg tune (their own hits get it then),
@@ -766,6 +791,8 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 	var raw: float = n * world.get_stat("hurt") * (1.0 - armor / 100.0)
 	if hurt_time != 1.0 and timed:
 		raw *= hurt_time
+	if coop != null:
+		raw *= coop.hurt_mul(h)
 	# fixed: damage no growth scales (a storm burst's share of max health), cut by the same armor.
 	if fixed > 0.0:
 		raw += fixed * (1.0 - armor / 100.0)
@@ -778,6 +805,20 @@ func hurt(h: FightHero, n: float, source: String = "", pen: float = 0.0, ignore:
 	h.inv = data.rule("hurt_inv")
 	h.hit_inv = time() + h.inv
 	_emit("hurt", null, h, amount, source)
+	_last_breath(h)
+
+
+## Health taken with no armour, ward or moment of safety in the way (the Sworn Bond).
+func drain(h: FightHero, n: float, source: String) -> void:
+	if not h.alive():
+		return
+	h.hp = maxf(0.0, h.hp - n)
+	_emit("drain", null, h, n, source)
+	_last_breath(h)
+
+
+# A hero at 0 health with a life left gets up at once and strikes the foes around.
+func _last_breath(h: FightHero) -> void:
 	if h.hp == 0.0 and h.lives > 0:
 		h.lives -= 1
 		h.hp = JsNum.math_round(h.stats.get_stat("max") * data.rule("revive_hp"))
@@ -862,6 +903,7 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 		master_rage = 0
 	Loot.on_kill(self, e, by)
 	if by != null:
+		by.felled += 1
 		Afflict.on_kill(self, by, e, crit)
 	_emit("kill", e, by, 0.0, source)
 
@@ -892,8 +934,16 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 		# spread: up to that much further out, at random (an ambush's wave).
 		if not near and spread > 0.0:
 			d += rng.next() * spread
-		x = heroes[0].x + ux * d
-		y = heroes[0].y + uy * d
+		var at: FightHero = heroes[0] if coop == null else coop.spawn_hero(self)
+		x = at.x + ux * d
+		y = at.y + uy * d
+		# Another hero may be looking at that spot: further out along the same line, until nobody sees it.
+		if coop != null and not near:
+			for i: int in 60:
+				if not coop.seen(self, x, y, data.rule("spawn_margin") - 1.0):
+					break
+				x += ux * 40.0
+				y += uy * 40.0
 	# Health grows until the stage's length and is fixed now; speed follows the stretched schedule to the same top.
 	var g: float = t + _ahead if _hp_secs > 0.0 else minf(t + _ahead, _run_len)
 	var gs: float = minf((t + _ahead) / _stretch, data.rule("run_length"))
@@ -939,7 +989,7 @@ func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near
 ## Master health: its base for the stage and tribulation, raised toward master_dps times the heroes' recent damage a
 ## second, at most master_cap times the base, so a strong build still gets a real fight.
 func _master_hp(k: FightData.FoeKind) -> float:
-	var base: float = k.hp * stage.hp * _power(data.rule("peril_master_hp"), peril) * _enemy_hp
+	var base: float = k.hp * stage.hp * _power(data.rule("peril_master_hp"), peril) * _enemy_hp * (coop.master_mul if coop != null else 1.0)
 	var cap: float = base * minf(data.rule("master_cap"), data.rule("master_cap_base") + data.rule("master_cap_peril") * peril)
 	return maxf(base, minf(data.rule("master_dps") * dps30(), cap)) * world.get_stat("master_hp")
 
@@ -1011,6 +1061,8 @@ func _cull() -> bool:
 	for e: Foe in foes:
 		if e.dead or not e.ordinary():
 			continue
+		if coop != null:
+			h = nearest_hero(e.x, e.y)
 		var d: float = _d2(e.x, e.y, h.x, h.y)
 		if d > far:
 			far = d
@@ -1440,6 +1492,11 @@ func vfx(look: String, h: FightHero, x: float, y: float, r: float = 0.0, a: floa
 	if not more.is_empty():
 		ev["more"] = more
 	events.append(ev)
+
+
+## Something the co-op rules want shown ("fallen", "rescued", "bond_far", "bond_broken", "bond_back", "left").
+func tell(type: String, h: FightHero) -> void:
+	_emit(type, null, h)
 
 
 func _emit(type: String, foe: Foe = null, hero: FightHero = null, amount: float = 0.0, source: String = "") -> void:

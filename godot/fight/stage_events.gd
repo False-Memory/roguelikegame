@@ -98,6 +98,12 @@ static func warning(f: Fight) -> bool:
 
 ## The hero the events gather around: the first one alive.
 static func focus(f: Fight) -> FightHero:
+	if f.coop != null:
+		# A party: each event gathers around another living hero.
+		for k: int in f.heroes.size():
+			var o: FightHero = f.heroes[(f.events_run + k) % f.heroes.size()]
+			if o.alive():
+				return o
 	for h: FightHero in f.heroes:
 		if h.alive():
 			return h

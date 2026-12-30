@@ -145,6 +145,9 @@ static func collect(f: Fight) -> void:
 static func pick(f: Fight, h: FightHero, o: Drop) -> void:
 	match o.type:
 		"qi":
+			if f.coop != null:
+				_share_qi(f, o.value)
+				return
 			var mul: float = h.stats.get_stat("xp_mul")
 			h.xp += o.value * (mul if mul != 0.0 else 1.0) * f.world.get_stat("qi")
 		"merit", "shard":
@@ -177,8 +180,31 @@ static func pick(f: Fight, h: FightHero, o: Drop) -> void:
 				i += 1
 		"chest":
 			chest_loot(f, h)
+			if f.coop != null:
+				# A party opens a chest together.
+				for m: FightHero in f.heroes:
+					if m != h and not f.coop.mates[m.seat].gone:
+						queue_choice(f, m, "chest")
 			queue_choice(f, h, "chest")
 			f._emit("chest", null, h)
+
+
+## A party shares its qi: every hero gets all of it, at the party's average gain, so the players level up together
+## and the fight stops for everybody's cards at once instead of once for each.
+static func _share_qi(f: Fight, value: float) -> void:
+	var sum: float = 0.0
+	var n: int = 0
+	for h: FightHero in f.heroes:
+		if not f.coop.mates[h.seat].gone:
+			var mul: float = h.stats.get_stat("xp_mul")
+			sum += mul if mul != 0.0 else 1.0
+			n += 1
+	if n == 0:
+		return
+	var got: float = value * (sum / float(n)) * f.world.get_stat("qi")
+	for h: FightHero in f.heroes:
+		if not f.coop.mates[h.seat].gone:
+			h.xp += got
 
 
 ## Spirit stones in one stone: 1 + floor(stage / 2 + Tribulation / 3).
@@ -296,7 +322,7 @@ static func queue_choice(f: Fight, h: FightHero, kind: String) -> void:
 ## Once a step, after the pick-ups: a hero whose XP reached the goal gains one level.
 static func check_levels(f: Fight) -> void:
 	for h: FightHero in f.heroes:
-		if h.xp >= h.goal:
+		if h.xp >= h.goal and (f.coop == null or not f.coop.mates[h.seat].gone):
 			h.xp -= h.goal
 			level_up(f, h)
 

@@ -106,6 +106,15 @@ var breath_acc: float = 0.0
 var haste_cap: float = 0.0
 
 
+## This hero's share of a party's run (co-op's results): damage dealt, foes felled, times fallen, friends raised.
+var dealt: float = 0.0
+var felled: int = 0
+var falls: int = 0
+var rescues: int = 0
+## Counts the hands dealt, so a card chosen from an earlier hand is never taken from a later one (CoopRun).
+var hand_n: int = 0
+
+
 func alive() -> bool:
 	return hp > 0.0
 
