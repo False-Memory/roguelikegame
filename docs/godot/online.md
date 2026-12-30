@@ -6,13 +6,14 @@ from the others.
 
 ## What a player sees
 
-The lobby's tenth page, **Fellowship** (key 0), needs a sign-in. Its tabs:
+The lobby's tenth page, **Fellowship** (key 0), needs a sign-in. A new player is asked for a name, and can roll one
+(the lists are in `godot/data/view/online.json`, "names"). Its tabs:
 
 - **Party**: gather one or join by a six-letter code or a friend's invitation; the host picks the stage, the
   Tribulation and the Sworn Bond; everybody else says they are ready; the host begins.
 - **Friends**: ask by name or number, accept, see who is online, invite.
-- **Guild**: found or find one, requests, notice, elders, leader. Up to 30 members.
-- **Rankings**: Renown, deepest Ascent floor, stages cleared, guilds; everybody or friends only.
+- **Sect** (guild in the code and on the server): found or find one, requests, notice, elders, leader. Up to 30 members.
+- **Hero Roll** (the rankings): Renown, deepest Ascent floor, stages cleared, guilds; everybody or friends only.
 
 ## How a co-op fight works
 
@@ -22,6 +23,8 @@ the same one; now and then they send a checksum, and a game that differs from th
 
 - The numbers are in `godot/data/fight/coop.json` (foe scaling, the bond's reach and harm, the rescue, the choosing
   time). They are first guesses, to be tuned by play.
+- With more players the Swarm (shown as Thousand-Blade Tide) brings more, more foes may stand at once, and when
+  rival duelists come there is one for each living player. A level needs more qi, as everybody gets all of it.
 - The party levels together; the fight waits for everybody's card, 20 seconds at most, then the first card is taken.
 - A fallen hero gets up when a companion stands by them. The fight is lost when all are down.
 - Everybody banks the party's run for their own hero. A player who leaves banks what there was.

@@ -30,7 +30,7 @@ static func _head(l: Lobby, body: VBoxContainer, kicker: String, title: String) 
 # ---------------------------------------------------------------- Library
 
 static func library(l: Lobby, body: VBoxContainer) -> void:
-	if not _head(l, body, "Codex of the martial arts", "Library"):
+	if not _head(l, body, "Codex of the martial arts", "Scripture Hall"):
 		return
 	var acc: Dictionary = l.account
 	var arts: Dictionary = FightData.shared().arts
@@ -435,7 +435,7 @@ static func claim_bonus(l: Lobby) -> void:
 				l.open_page("armory")
 				LobbyArmory.open_item(l, id), "primary"])
 	actions.append(["Close", null, "ghost"])
-	l.open_dialog("All bounties complete", "The guild’s reward", "%s\n%s %s · Tier %s%s\n+%s %s shards" % [it.get("name", ""), rar["name"],
+	l.open_dialog("All bounties complete", "The sect’s reward", "%s\n%s %s · Tier %s%s\n+%s %s shards" % [it.get("name", ""), rar["name"],
 			s.get("name", ""), LobbyText.num(AccountNum.f(it.get("tier", 1.0))), "" if stored else " · your bag was full, so it was salvaged",
 			LobbyText.num(AccountContent.num(_c().actions, "bonus_shards")), TestAccount.hero_name(int(AccountNum.f(got["hero"])))], actions)
 
@@ -443,7 +443,7 @@ static func claim_bonus(l: Lobby) -> void:
 # ---------------------------------------------------------------- Records
 
 static func records(l: Lobby, body: VBoxContainer) -> void:
-	if not _head(l, body, "Path of cultivation", "Records"):
+	if not _head(l, body, "Path of cultivation", "Chronicles"):
 		return
 	var acc: Dictionary = l.account
 	var rank: int = AccountProgress.rank_index(acc)
@@ -568,7 +568,7 @@ static func _ascent_records(l: Lobby, parent: VBoxContainer) -> void:
 # ---------------------------------------------------------------- Ranks
 
 static func ranks(l: Lobby, body: VBoxContainer) -> void:
-	if not _head(l, body, "Path of cultivation", "Ranks"):
+	if not _head(l, body, "Path of cultivation", "Renown"):
 		return
 	var acc: Dictionary = l.account
 	var top: int = AccountProgress.rank_index(acc)

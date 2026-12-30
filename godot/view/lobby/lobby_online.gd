@@ -4,7 +4,7 @@ extends RefCounted
 ## and asks the server through it; it changes nothing by itself. Built again whenever Online.version moves (poll()),
 ## except while a text is being typed.
 
-const TABS: Array[Array] = [["party", "Party"], ["friends", "Friends"], ["guild", "Guild"], ["ranks", "Rankings"]]
+const TABS: Array[Array] = [["party", "Party"], ["friends", "Friends"], ["guild", "Sect"], ["ranks", "Hero Roll"]]
 
 static var tab: String = "party"
 ## What is typed in the page's fields, by field.
@@ -16,6 +16,7 @@ static var pick_stage: int = -1
 static var pick_peril: int = 0
 static var bond: bool = true
 static var _shown: int = -1
+static var _name_asked: bool = false
 
 
 ## Every frame of the lobby: the page again when something came from the server; on other pages the badge.
@@ -67,6 +68,8 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	var own: Label = l.label(bar, "%s  ·  No. %d" % [str(o.me.get("name", "")), Online.number(o.me)], 15, Lobby.DIM)
 	own.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.role(l.button(bar, "Change name", func() -> void: _name_dialog(l, o)), "ghost")
+	if o.me.get("named") == false:
+		_ask_name.call_deferred(l, o)
 	for v: Dictionary in o.invites:
 		_invite_row(l, body, o, v)
 	match tab:
@@ -136,7 +139,7 @@ static func _small(l: Lobby, parent: Control, text: String, fn: Callable, kind: 
 
 ## A one-line field with a button; send.call(text) on Enter or the button. On a touch screen of the web game a tap asks
 ## with the browser's own box, since the page has no keyboard of its own.
-static func _ask_line(l: Lobby, parent: Control, id: String, hint: String, go: String, most: int, send: Callable) -> void:
+static func _ask_line(l: Lobby, parent: Control, id: String, hint: String, go: String, most: int, send: Callable) -> LineEdit:
 	var r: HBoxContainer = l.row(parent, 8)
 	var e: LineEdit = LineEdit.new()
 	e.text = str(typed.get(id, ""))
@@ -159,6 +162,7 @@ static func _ask_line(l: Lobby, parent: Control, id: String, hint: String, go: S
 		_small(l, r, go, func() -> void: done.call())
 	if OS.has_feature("web") and l.touch_on:
 		e.focus_entered.connect(func() -> void: _browser_line.call_deferred(e, id, hint))
+	return e
 
 
 static func _browser_line(e: LineEdit, id: String, hint: String) -> void:
@@ -172,12 +176,26 @@ static func _browser_line(e: LineEdit, id: String, hint: String) -> void:
 
 
 static func _name_dialog(l: Lobby, o: Online) -> void:
-	typed["name"] = str(o.me.get("name", ""))
-	l.open_dialog("Fellowship", "Your name", "The name other players see. 2 to 16 letters or digits; it can be changed again.",
-			[["Take this name", func() -> void: o.rename(str(typed.get("name", "")).strip_edges()), "primary"], ["Cancel", null]])
-	_ask_line(l, l.dialog_extra, "name", "Name", "", 16, func(t: String) -> void:
+	var first: bool = o.me.get("named") == false
+	typed["name"] = Online.roll_name() if first else str(o.me.get("name", ""))
+	l.open_dialog("Fellowship", "What does the jianghu call you?",
+			"The name other players see. 2 to 16 letters or digits; it can be changed again.",
+			[["Take this name", func() -> void: o.rename(str(typed.get("name", "")).strip_edges()), "primary"],
+			["Later" if first else "Cancel", null]])
+	var e: LineEdit = _ask_line(l, l.dialog_extra, "name", "Name", "", 16, func(t: String) -> void:
 		l.close_dialog()
 		o.rename(t))
+	_small(l, e.get_parent() as Control, "Roll a name", func() -> void:
+		e.text = Online.roll_name()
+		typed["name"] = e.text)
+
+
+# A player who has no name of their own yet is asked once a visit.
+static func _ask_name(l: Lobby, o: Online) -> void:
+	if _name_asked or o.me.get("named") != false or l.dialog_open() or l.page != "party" or not l.visible:
+		return
+	_name_asked = true
+	_name_dialog(l, o)
 
 
 static func _sure(l: Lobby, title: String, text: String, go: String, fn: Callable) -> void:
@@ -381,13 +399,13 @@ static func _guild(l: Lobby, body: VBoxContainer, o: Online) -> void:
 	var role: int = _n(g, "role")
 	var members: Array = g.get("members", [])
 	var head: VBoxContainer = l.panel(body, "[%s] %s" % [str(g.get("tag", "")), str(g.get("name", ""))])
-	l.label(head, "%d members  ·  %s Renown together  ·  %s" % [members.size(), LobbyText.num(AccountNum.f(g.get("fame", 0.0))),
+	l.label(head, "%d disciples  ·  %s Renown together  ·  %s" % [members.size(), LobbyText.num(AccountNum.f(g.get("fame", 0.0))),
 			"open to everybody" if AccountNum.truthy(g.get("open", null)) else "joining by request"], 14, Lobby.DIM)
 	if str(g.get("notice", "")) != "":
 		l.para(head, str(g["notice"]))
 	if role > 0:
 		var open: bool = AccountNum.truthy(g.get("open", null))
-		_ask_line(l, head, "notice", "A notice for the members", "Post", 200, func(t: String) -> void:
+		_ask_line(l, head, "notice", "A notice for the disciples", "Post", 200, func(t: String) -> void:
 			o.ask("guild.set", {"notice": t, "open": open}))
 		_small(l, l.row(head), "Ask before joining" if open else "Let everybody join", func() -> void:
 			o.ask("guild.set", {"notice": str(g.get("notice", "")), "open": not open}))
@@ -397,7 +415,7 @@ static func _guild(l: Lobby, body: VBoxContainer, o: Online) -> void:
 			var r: HBoxContainer = _card(l, head, p, "asks to join", Lobby.GOLD)
 			_small(l, r, "Accept", func() -> void: o.ask("guild.answer", {"who": n, "yes": true}), "primary")
 			_small(l, r, "Decline", func() -> void: o.ask("guild.answer", {"who": n, "yes": false}), "ghost")
-	var box: VBoxContainer = l.panel(body, "Members")
+	var box: VBoxContainer = l.panel(body, "Disciples")
 	var roles: Array = Online.list("roles")
 	for v: Variant in members:
 		var p: Dictionary = v
@@ -411,14 +429,14 @@ static func _guild(l: Lobby, body: VBoxContainer, o: Online) -> void:
 		if on and not o.room.is_empty():
 			_small(l, r, "Invite", func() -> void: o.invite(n))
 		if role == 2:
-			_small(l, r, "Make member" if their == 1 else "Make elder", func() -> void: o.ask("guild.role", {"who": n, "role": 1 - their}))
-			_small(l, r, "Make leader", func() -> void: _sure(l, "Hand the guild to %s?" % str(p.get("name", "")),
-					"They become the leader, and you an elder.", "Hand it over", func() -> void: o.ask("guild.role", {"who": n, "role": 2})), "ghost")
+			_small(l, r, "Make disciple" if their == 1 else "Make elder", func() -> void: o.ask("guild.role", {"who": n, "role": 1 - their}))
+			_small(l, r, "Make sect master", func() -> void: _sure(l, "Hand the sect to %s?" % str(p.get("name", "")),
+					"They become the sect master, and you an elder.", "Hand it over", func() -> void: o.ask("guild.role", {"who": n, "role": 2})), "ghost")
 		if role > their:
-			_small(l, r, "Remove", func() -> void: _sure(l, "Remove %s from the guild?" % str(p.get("name", "")), "", "Remove",
+			_small(l, r, "Remove", func() -> void: _sure(l, "Remove %s from the sect?" % str(p.get("name", "")), "", "Remove",
 					func() -> void: o.ask("guild.kick", {"who": n})), "ghost")
-	_small(l, l.row(body), "Leave the guild", func() -> void: _sure(l, "Leave the guild?",
-			"The last member to leave closes the guild. A leader who leaves is followed by the next in rank.", "Leave",
+	_small(l, l.row(body), "Leave the sect", func() -> void: _sure(l, "Leave the sect?",
+			"The last disciple to leave closes the sect. A sect master who leaves is followed by the next in rank.", "Leave",
 			func() -> void: o.ask("guild.leave", {}, func(_r: Dictionary) -> void:
 				o.guild = {}
 				o.find_guilds(""))), "danger")
@@ -426,35 +444,35 @@ static func _guild(l: Lobby, body: VBoxContainer, o: Online) -> void:
 
 static func _no_guild(l: Lobby, body: VBoxContainer, o: Online) -> void:
 	var cols: HBoxContainer = l.row(body, 14)
-	var find: VBoxContainer = l.panel(cols, "Find a guild")
-	_ask_line(l, find, "find", "A guild's name or tag", "Search", 16, func(t: String) -> void: o.find_guilds(t))
+	var find: VBoxContainer = l.panel(cols, "Find a sect")
+	_ask_line(l, find, "find", "A sect's name or tag", "Search", 16, func(t: String) -> void: o.find_guilds(t))
 	if o.guilds.is_empty():
-		l.para(find, "No guild found.", 14, Lobby.DIM)
+		l.para(find, "No sect found.", 14, Lobby.DIM)
 	for v: Variant in o.guilds:
 		var g: Dictionary = v
 		var id: Variant = g.get("id")
 		var open: bool = AccountNum.truthy(g.get("open", null))
 		var asked: bool = AccountNum.truthy(g.get("asked", null))
 		var r: HBoxContainer = l.row(find, 10)
-		var t: Label = l.label(r, "[%s] %s  ·  %d members  ·  %s Renown" % [str(g.get("tag", "")), str(g.get("name", "")), _n(g, "size"),
+		var t: Label = l.label(r, "[%s] %s  ·  %d disciples  ·  %s Renown" % [str(g.get("tag", "")), str(g.get("name", "")), _n(g, "size"),
 				LobbyText.num(AccountNum.f(g.get("fame", 0.0)))], 15)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_small(l, r, "Join" if open else "Asked" if asked else "Ask to join", func() -> void:
 			o.ask("guild.join", {"guild": id}, func(_r: Dictionary) -> void:
 				if o.guild.is_empty():
 					o.find_guilds("")), "", asked and not open)
-	var make: VBoxContainer = l.panel(cols, "Found a guild")
-	l.para(make, "Up to 30 members. The tag stands before every member's name.", 14, Lobby.DIM)
-	_ask_line(l, make, "g_name", "Guild name", "", 16, _found.bind(l, o))
+	var make: VBoxContainer = l.panel(cols, "Found a sect")
+	l.para(make, "Up to 30 disciples. The tag stands before every disciple's name.", 14, Lobby.DIM)
+	_ask_line(l, make, "g_name", "Sect name", "", 16, _found.bind(l, o))
 	_ask_line(l, make, "g_tag", "Tag (2 to 4 letters)", "", 4, _found.bind(l, o))
-	_small(l, l.row(make), "Found the guild", func() -> void: _found("", l, o), "primary")
+	_small(l, l.row(make), "Found the sect", func() -> void: _found("", l, o), "primary")
 
 
 static func _found(_t: String, l: Lobby, o: Online) -> void:
 	var name: String = str(typed.get("g_name", "")).strip_edges()
 	var tag: String = str(typed.get("g_tag", "")).strip_edges()
 	if name == "" or tag == "":
-		l.flash("A guild needs a name and a tag")
+		l.flash("A sect needs a name and a tag")
 		return
 	if not o.can_draw(name + tag):
 		return
@@ -496,7 +514,7 @@ static func _ranks(l: Lobby, body: VBoxContainer, o: Online) -> void:
 		var p: Dictionary = v
 		place += 1
 		if board == "guilds":
-			l.label(box, "%d.  [%s] %s  ·  %d members  ·  %s" % [place, str(p.get("tag", "")), str(p.get("name", "")), _n(p, "size"),
+			l.label(box, "%d.  [%s] %s  ·  %d disciples  ·  %s" % [place, str(p.get("tag", "")), str(p.get("name", "")), _n(p, "size"),
 					LobbyText.num(AccountNum.f(p.get("fame", 0.0)))], 16)
 			continue
 		var own: bool = Online.number(p) == Online.number(o.me)

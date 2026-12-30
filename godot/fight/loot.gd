@@ -238,7 +238,13 @@ static func level_up(f: Fight, h: FightHero) -> void:
 ## same bits. In the endless modes (endless_plateau: a stage from plateau_stage on, or the Ascent mode) the jump into
 ## wall_from stays and the climb past it is flat: each level after wall_from costs as much more than the last as
 ## wall_from cost more than the level before it (the owner, 22 December 2026).
+## A party's levels need more (Coop.goal).
 static func goal_at(f: Fight, level: int) -> float:
+	var g: float = _goal_alone(f, level)
+	return g if f.coop == null else floorf(g * f.coop.goal)
+
+
+static func _goal_alone(f: Fight, level: int) -> float:
 	var c: Dictionary = f.data.loot.get("level_curve", {})
 	if not f.paced or FightData.num(c, "on") <= 0.0:
 		return _n(f, "goal") + _n(f, "goal_step") * float(maxi(1, level) - 1)

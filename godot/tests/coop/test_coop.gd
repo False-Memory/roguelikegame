@@ -87,8 +87,62 @@ func test_scaling() -> void:
 		eq(f.foes[0].hp, ceilf(hp * mul), "%d heroes: the first bandit's health" % n)
 		ok(f.coop.master_mul > last, "%d heroes: a tougher master" % n)
 		last = f.coop.master_mul
+		for h: FightHero in f.heroes:
+			eq(h.goal, floorf(solo.heroes[0].goal * f.coop.scale("goal", n)), "%d heroes: more qi for a level" % n)
 	eq(CoopRun.new(_setup(5)).error, "a party is 2 to 4 players", "five do not fit")
 	ok(CoopRun.new(_setup(1)).error != "", "one is no party")
+
+
+func test_bigger_swarm() -> void:
+	var last: int = 0
+	for n: int in [1, 2, 3, 4]:
+		var f: Fight = Fight.new(5) if n == 1 else CoopRun.new(_setup(n, _sturdy())).fight
+		_quiet(f)
+		for h: FightHero in f.heroes:
+			h.hp = 1000000.0
+		StageEvents.begin(f, "swarm")
+		var most: int = 0
+		for i: int in 60 * 12:
+			if f.ev == null:
+				break
+			f.step()
+			most = maxi(most, f.alive_count())
+		ok(f.ev != null, "%d heroes: the swarm is on" % n)
+		var mul: float = 1.0 if f.coop == null else f.coop.swarm
+		eq(f.ev.size, int(360.0 * mul), "%d heroes: the swarm's size" % n)
+		ok(f.ev.size > last, "%d heroes: more in all than with fewer" % n)
+		ok(most <= f.most_foes("foe_cap"), "%d heroes: within the limit (%d of %d)" % [n, most, f.most_foes("foe_cap")])
+		last = f.ev.size
+
+
+func test_a_rival_for_each() -> void:
+	for n: int in [2, 3, 4]:
+		var f: Fight = CoopRun.new(_setup(n)).fight
+		_quiet(f)
+		f.rivals_on = true
+		f.rival_next = 0.0
+		f.rival_wait = 10000.0
+		StageEvents.tick(f, 60.0)
+		eq(f.rivals_alive, n, "%d heroes: one rival each" % n)
+		var names: Dictionary = {}
+		for e: Foe in f.rivals_up:
+			names[e.name] = true
+		eq(names.size(), n, "%d heroes: all different" % n)
+		# No more while they stand; when one has fallen, one place.
+		f.rival_wait = 10000.0
+		StageEvents.tick(f, 80.0)
+		eq(f.rivals_alive, n, "%d heroes: no more while they stand" % n)
+		f.vanish(f.rivals_up[0])
+		StageEvents.tick(f, 100.0)
+		eq(f.rivals_alive, n, "%d heroes: the empty place is filled" % n)
+	var g: Fight = CoopRun.new(_setup(3)).fight
+	_quiet(g)
+	g.coop.leave(g, 1)
+	g.rivals_on = true
+	g.rival_next = 0.0
+	g.rival_wait = 10000.0
+	StageEvents.tick(g, 60.0)
+	eq(g.rivals_alive, 2, "none for a player who left")
 
 
 func _quiet(f: Fight) -> void:
@@ -208,3 +262,15 @@ func test_each_banks_the_party_run() -> void:
 	var sum: Dictionary = RunBank.summary(run.fight, 1, st, 1)
 	eq(sum["kills"], float(run.fight.kills), "the party's kills")
 	eq(sum["hero"], 1, "for the hero played")
+
+
+func test_rolled_names() -> void:
+	var allowed: RegEx = RegEx.create_from_string("^[A-Za-z]+( [A-Za-z]+)+$")
+	var seen: Dictionary = {}
+	for i: int in 400:
+		var n: String = Online.roll_name()
+		seen[n] = true
+		if n.length() > 16 or allowed.search(n) == null:
+			ok(false, "the server would refuse " + n)
+			return
+	ok(seen.size() > 200, "many different names (%d of 400)" % seen.size())

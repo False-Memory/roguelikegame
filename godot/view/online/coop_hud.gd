@@ -4,7 +4,8 @@ extends Control
 ## out of sight, the Sworn Bond's warning, the rescue, and whom the fight waits for. It reads the fight and the driver.
 
 const LIST_AT: Vector2 = Vector2(14.0, 142.0)
-const ROW: Vector2 = Vector2(196.0, 36.0)
+const ROW: Vector2 = Vector2(248.0, 56.0)
+const FACE: float = 44.0
 const HEALTH: Color = Color(0.5, 0.94, 0.82)
 const WARN: Color = Color(1.0, 0.78, 0.4)
 const BAD: Color = Color(1.0, 0.42, 0.35)
@@ -12,6 +13,8 @@ const BAD: Color = Color(1.0, 0.42, 0.35)
 var game: CoopGame
 var line: Label
 var line_text: String = ""
+## The companions' portraits in the list, by seat (none for the player's own).
+var faces: Dictionary[int, HeroPortrait] = {}
 
 
 func _init(g: CoopGame) -> void:
@@ -29,6 +32,19 @@ func _init(g: CoopGame) -> void:
 	line.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
 	line.add_theme_constant_override("outline_size", 8)
 	add_child(line)
+	var n: int = 0
+	for h: FightHero in g.run.fight.heroes:
+		if h.seat == g.seat:
+			continue
+		var p: HeroPortrait = HeroPortrait.make(h.index, FACE, FACE)
+		p.circle = true
+		p.focus_y = 0.22
+		p.border = TestAccount.hero_color(h.index)
+		p.position = _row(n).position + Vector2(8.0, (ROW.y - FACE) * 0.5)
+		p.size = Vector2(FACE, FACE)
+		add_child(p)
+		faces[h.seat] = p
+		n += 1
 
 
 func _process(_delta: float) -> void:
@@ -103,19 +119,49 @@ func _draw() -> void:
 		var m: Coop.Mate = f.coop.mates[h.seat]
 		var share: float = clampf(h.hp / maxf(h.stats.get_stat("max"), 1.0), 0.0, 1.0)
 		var col: Color = TestAccount.hero_color(h.index)
+		faces[h.seat].visible = not hidden
 		if not hidden:
-			var box: Rect2 = Rect2(LIST_AT + Vector2(0.0, float(n) * (ROW.y + 4.0)), ROW)
-			draw_rect(box, Color(0.03, 0.06, 0.06, 0.72))
-			draw_rect(Rect2(box.position, Vector2(3.0, box.size.y)), col)
-			var state: String = "left" if m.gone else "fallen" if not h.alive() else "too far" if m.away > 0.0 else ""
-			draw_string(font, box.position + Vector2(10.0, 16.0), GameFont.shown(game.name_of(h.seat)), HORIZONTAL_ALIGNMENT_LEFT,
-					118.0, 14, Color(col.lightened(0.4), 0.5 if m.gone else 1.0))
-			draw_string(font, box.position + Vector2(130.0, 16.0), state, HORIZONTAL_ALIGNMENT_RIGHT, 60.0, 12, BAD)
-			_bar(box.position + Vector2(10.0, 23.0), 178.0, 7.0, share)
+			_companion(f, h, m, _row(n), font, col, share)
 		n += 1
 		if m.gone or cam == null or hidden:
 			continue
 		_over_head(f, h, m, cam, font, col, share)
+
+
+static func _row(n: int) -> Rect2:
+	return Rect2(LIST_AT + Vector2(0.0, float(n) * (ROW.y + 4.0)), ROW)
+
+
+# One companion in the list: portrait, name and level, and health in numbers, or how far the rescue is.
+func _companion(f: Fight, h: FightHero, m: Coop.Mate, box: Rect2, font: Font, col: Color, share: float) -> void:
+	draw_rect(box, Color(0.03, 0.06, 0.06, 0.74))
+	draw_rect(Rect2(box.position, Vector2(3.0, box.size.y)), col)
+	var up: bool = h.alive()
+	faces[h.seat].modulate = Color.WHITE if up else Color(0.4, 0.4, 0.4)
+	var x: float = FACE + 18.0
+	var wide: float = box.size.x - x - 10.0
+	# A long name is written smaller, not cut.
+	var who: String = GameFont.shown(game.name_of(h.seat))
+	var fs: int = 15
+	while fs > 10 and font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x > wide - 48.0:
+		fs -= 1
+	draw_string(font, box.position + Vector2(x, 21.0), who, HORIZONTAL_ALIGNMENT_LEFT, wide - 46.0, fs, Color(col.lightened(0.45), 0.5 if m.gone else 1.0))
+	var far: bool = up and m.away > 0.0
+	draw_string(font, box.position + Vector2(box.size.x - 60.0, 21.0), "too far" if far else "Lv %d" % h.level,
+			HORIZONTAL_ALIGNMENT_RIGHT, 50.0, 12, BAD if far else Color(0.8, 0.84, 0.8))
+	var at: Vector2 = box.position + Vector2(x, 30.0)
+	var most: float = maxf(h.stats.get_stat("max"), 1.0)
+	var text: String = "%d / %d" % [ceili(maxf(h.hp, 0.0)), roundi(most)]
+	if m.gone:
+		text = "left the fight"
+		_bar(at, wide, 15.0, 0.0)
+	elif not up:
+		text = "being helped up" if m.help > 0.0 else "fallen"
+		_bar(at, wide, 15.0, clampf(m.help / f.coop.rescue_secs(h), 0.0, 1.0), WARN)
+	else:
+		_bar(at, wide, 15.0, share, HEALTH.darkened(0.45) if share >= 0.3 else BAD.darkened(0.2))
+	draw_string_outline(font, at + Vector2(0.0, 12.0), text, HORIZONTAL_ALIGNMENT_CENTER, wide, 12, 4, Color(0.0, 0.0, 0.0, 0.85))
+	draw_string(font, at + Vector2(0.0, 12.0), text, HORIZONTAL_ALIGNMENT_CENTER, wide, 12, Color.WHITE if up else BAD)
 
 
 func _over_head(f: Fight, h: FightHero, m: Coop.Mate, cam: Camera3D, font: Font, col: Color, share: float) -> void:

@@ -137,8 +137,7 @@ static func _hunt_room(f: Fight) -> bool:
 		return false
 	if not f.rivals_on:
 		return true
-	var g: Dictionary = StageEvents.paced_rules(f)["rivals"]
-	return f.rivals_alive < int(FightData.num(g, "alive_max"))
+	return f.rivals_alive < StageEvents.rivals_most(f)
 
 
 # vowHunt: a rival duelist (not the hero's own) near the hero, stronger for each hunter beaten.

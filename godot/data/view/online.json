@@ -10,9 +10,9 @@
     "already": "You are friends already.",
     "friends_full": "The list of friends is full.",
     "asks_full": "Too many requests are waiting for an answer.",
-    "in_guild": "You are in a guild already.",
-    "no_guild": "There is no such guild.",
-    "guild_full": "The guild is full.",
+    "in_guild": "You are in a sect already.",
+    "no_guild": "There is no such sect.",
+    "guild_full": "The sect is full.",
     "not_allowed": "You may not do that.",
     "bad_request": "The server did not understand the request.",
     "in_room": "You are in a party already.",
@@ -33,8 +33,8 @@
     "sign-in": "Your sign-in could not be checked. Trying again…",
     "unreachable": "The online server cannot be reached. Trying again…",
     "too much": "The connection was closed. Trying again…",
-    "guest": "Sign in to play with others: friends, guilds, rankings and co-op need an account. Your progress stays as it is.",
-    "desktop": "Friends, guilds, rankings and co-op need a sign-in, which only the website's game has."
+    "guest": "Sign in to play with others: friends, sects, the Hero Roll and co-op need an account. Your progress stays as it is.",
+    "desktop": "Friends, sects, the Hero Roll and co-op need a sign-in, which only the website's game has."
   },
   "left": {
     "kicked": "The host took you out of the party.",
@@ -48,9 +48,16 @@
     {"id": "fame", "name": "Renown", "what": "Renown"},
     {"id": "floor", "name": "Ascent", "what": "Floor"},
     {"id": "trials", "name": "Trials", "what": "Stages cleared"},
-    {"id": "guilds", "name": "Guilds", "what": "Renown together"}
+    {"id": "guilds", "name": "Sects", "what": "Renown together"}
   ],
-  "roles": ["Member", "Elder", "Leader"],
+  "names": {
+    "about": "The name roller (Online.roll_name): family + given, or first + last; 16 letters at most together, else drawn again.",
+    "family": ["Yun", "Shen", "Lu", "Gu", "Xie", "Ye", "Bai", "Jiang", "Su", "Pei", "Wen", "Qin", "Mu", "Luo", "Han", "Rong", "Yan", "Tang", "Ji", "Murong", "Shangguan", "Ouyang", "Dugu", "Linghu"],
+    "given": ["Qinghe", "Wuyou", "Changfeng", "Ruoxi", "Zhaoyue", "Yunshan", "Moran", "Tingxue", "Jinghong", "Xuan", "Lingyu", "Hanshan", "Feibai", "Yichen", "Suiyin", "Zhiyuan", "Biyu", "Tianlan", "Xingzhou", "Wanqing", "Beichen", "Anran", "Songbai", "Mingzhu"],
+    "first": ["Jade", "Iron", "Silent", "Drunken", "Crimson", "Frost", "Autumn", "Lone", "Moonlit", "Ink", "Cloud", "Plum", "Bamboo", "Lotus", "Thunder", "Snow", "Vermilion", "Ragged", "Smiling", "Nameless", "Golden", "Misty", "Nine Rivers", "White Robe"],
+    "last": ["Crane", "Sword", "Blade", "Heron", "Fist", "Tiger", "Hermit", "Lute", "Sabre", "Monk", "Swallow", "Spear", "Fan", "Pilgrim", "Dragon", "Palm", "Fox", "Ferryman", "Scholar", "Magpie", "Staff", "Ranger", "Carp", "Archer"]
+  },
+  "roles": ["Disciple", "Elder", "Sect Master"],
   "party": {
     "bond": "Sworn Bond",
     "bond_text": "Stay together: a hero too far from every companion cannot heal, is hit twice as hard and loses health faster and faster.",

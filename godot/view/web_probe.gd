@@ -201,6 +201,11 @@ func _call(args: Array) -> void:
 				main.script_move = Vector2(way[0].to_float(), way[1].to_float())
 				if main.state == GameMain.State.CHOOSING:
 					main.choose(0)
+			elif cmd.begins_with("swarm_at:"):
+				# For the co-op check (tests/godot/coop-web.cjs --swarm): the Swarm's moment, in fight seconds. Every game
+				# of the party is told the same before that moment, so their fights stay the same.
+				if main.fight != null:
+					main.fight.swarm_at = cmd.substr(9).to_float()
 			elif cmd.begins_with("join:"):
 				main.online.join(cmd.substr(5))
 			elif cmd.begins_with("lookset:"):
@@ -319,7 +324,7 @@ static func checks_allowed() -> bool:
 static func _for_checks(cmd: String) -> bool:
 	if cmd == "master" or cmd == "volley" or cmd == "touch_save" or cmd == "swarm" or cmd == "mend" or cmd == "level" or cmd == "spoils":
 		return true
-	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:", "walk:", "join:"]:
+	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:", "walk:", "join:", "swarm_at:"]:
 		if cmd.begins_with(p):
 			return true
 	return false

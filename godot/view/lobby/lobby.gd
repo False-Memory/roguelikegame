@@ -31,8 +31,8 @@ const PERIL_W: float = 290.0
 const STAGE_ROW_W: float = 724.0
 const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves",
 	"party"]
-const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
-	"Ranks", "Save", "Fellowship"]
+const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Scriptures", "Bounties", "Chronicles",
+	"Renown", "Save", "Fellowship"]
 const FLASH_S: float = 2.6
 const FLASH_TOP: float = 68.0
 ## The lobby's margin at the left and right of the screen.

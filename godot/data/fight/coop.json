@@ -1,13 +1,17 @@
 {
  "about": "Co-op (fight/coop.gd, fight/coop_run.gd): what changes when 2 to 4 heroes share a fight. The lists are by the number of heroes the fight began with (1, 2, 3, 4). A fight with one hero never reads this file's rules.",
  "max_heroes": 4,
- "scale_about": "foe_hp and master_hp multiply health, spawn_rate and elite_rate how often foes come, foe_dmg what every hit does. The master's own rise toward the heroes' damage (rules.json master_dps) is not multiplied: the party's damage already counts all heroes.",
+ "scale_about": "foe_hp and master_hp multiply health, spawn_rate and elite_rate how often foes come, foe_dmg what every hit does. The master's own rise toward the heroes' damage (rules.json master_dps) is not multiplied: the party's damage already counts all heroes. crowd multiplies how many foes may stand at once: rules.json foe_cap and spawn_cap, and the Swarm's hold. swarm multiplies how many of the Swarm come in all (events.json size, size_peril, size_max) and in each burst and pulse. rivals: the most rival duelists standing at once; when their moment comes, one comes for each living hero, as far as there is room under that number. goal multiplies the qi every level needs (the owner, 30 December 2026: every hero gets all of the party's qi, and more foes give more of it), a little more than spawn_rate brings.",
  "scale": {
   "foe_hp": [1, 1.5, 2, 2.5],
   "master_hp": [1, 1.9, 2.8, 3.7],
-  "spawn_rate": [1, 1.25, 1.45, 1.6],
+  "spawn_rate": [1, 1.4, 1.65, 1.85],
   "elite_rate": [1, 1.15, 1.3, 1.45],
-  "foe_dmg": [1, 1.05, 1.1, 1.15]
+  "foe_dmg": [1, 1.05, 1.1, 1.15],
+  "crowd": [1, 1.1, 1.2, 1.3],
+  "swarm": [1, 1.5, 2, 2.5],
+  "rivals": [2, 2, 3, 4],
+  "goal": [1, 1.5, 1.9, 2.2]
  },
  "start_apart": 70,
  "bond_about": "The Sworn Bond (the owner, 30 December 2026: a setting that makes it very hard to survive too far from the others). A hero further than reach from every other hero, fallen ones included, has grace seconds to come back. After that: no healing, hits times hurt, and drain of max health a second, growing by drain_more each second, at most drain_most. Within back of another hero the bond holds again. 0 in on: the host's switch starts off.",

@@ -360,6 +360,20 @@ func rename(to: String) -> void:
 	ask("me.name", {"name": to}, func(r: Dictionary) -> void: me = r.get("me", me))
 
 
+## A name drawn from the lists in data/view/online.json: a family and a given name, or a wanderer's by-name. Always
+## one the server takes (2 to 16 letters).
+static func roll_name() -> String:
+	var names: Dictionary = words("names")
+	var pair: Array = ["family", "given"] if randf() < 0.5 else ["first", "last"]
+	for i: int in 50:
+		var a: Array = names[pair[0]]
+		var b: Array = names[pair[1]]
+		var got: String = "%s %s" % [a.pick_random(), b.pick_random()]
+		if got.length() <= 16:
+			return got
+	return str((names["family"] as Array)[0]) + " " + str((names["given"] as Array)[0])
+
+
 ## The rankings' numbers of this account, told at every welcome and after every run.
 func report() -> void:
 	var acc: Dictionary = main.account

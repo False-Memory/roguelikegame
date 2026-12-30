@@ -24,6 +24,12 @@ var mates: Array[Mate] = []
 ## The host's setting: whether straying from the others is punished.
 var bond_on: bool = true
 var master_mul: float = 1.0
+## Times as many foes may stand at once, and come in the Swarm; and the most rival duelists standing.
+var crowd: float = 1.0
+var swarm: float = 1.0
+var rivals_most: int = 2
+## Times as much qi for every level: the whole party gathers it (Loot.goal_at).
+var goal: float = 1.0
 var _d: Dictionary = {}
 var _bond: Dictionary = {}
 var _rescue: Dictionary = {}
@@ -43,6 +49,10 @@ func _init(f: Fight, bond: bool) -> void:
 	for i: int in n:
 		mates.append(Mate.new())
 	master_mul = scale("master_hp", n)
+	crowd = scale("crowd", n)
+	swarm = scale("swarm", n)
+	rivals_most = int(scale("rivals", n))
+	goal = scale("goal", n)
 	f.world.apply([["foe_hp", "*", scale("foe_hp", n)], ["spawn_rate", "*", scale("spawn_rate", n)],
 		["elite_rate", "*", scale("elite_rate", n)], ["foe_dmg", "*", scale("foe_dmg", n)],
 		["master_dmg", "*", scale("foe_dmg", n)]], "coop")

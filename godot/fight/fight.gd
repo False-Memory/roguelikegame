@@ -287,6 +287,8 @@ func join(hero_mods: Array, hero_i: int, stars: int, start_weapon: String = "") 
 func begin_coop(bond: bool) -> void:
 	if steps == 0 and coop == null and heroes.size() > 1:
 		coop = Coop.new(self, bond)
+		for h: FightHero in heroes:
+			h.goal = Loot.goal_for(self, h)
 		_next_elite = data.rule("elite_first") * _stretch / world.get_stat("elite_rate")
 
 
@@ -922,7 +924,7 @@ func _kill(e: Foe, source: String, by: FightHero = null, crit: bool = false) -> 
 ## Returns null when the fight is full and nobody can be culled to make room.
 func spawn(kind_name: String = "", elite: bool = false, angle: float = NAN, near: bool = false,
 		at_x: float = NAN, at_y: float = NAN, spread: float = 0.0) -> Foe:
-	if _alive >= int(data.rule("foe_cap")) and not _cull():
+	if _alive >= most_foes("foe_cap") and not _cull():
 		return null
 	var t: float = time()
 	if kind_name == "":
@@ -1001,9 +1003,14 @@ func _master_hp(k: FightData.FoeKind) -> float:
 	return maxf(base, minf(data.rule("master_dps") * dps30(), cap)) * world.get_stat("master_hp")
 
 
+## A limit on the foes standing at once (rules.json foe_cap, spawn_cap); a party's field holds more.
+func most_foes(key: String) -> int:
+	return int(data.rule(key) * (coop.crowd if coop != null else 1.0))
+
+
 ## Culls until n more foes fit (a master's riders, an event's wave).
 func make_room(n: int) -> void:
-	var over: int = _alive + n - int(data.rule("foe_cap"))
+	var over: int = _alive + n - most_foes("foe_cap")
 	while over > 0 and _cull():
 		over -= 1
 
@@ -1052,7 +1059,7 @@ func _direct(t: float) -> void:
 		_spawn_in = (maxf(data.rule("spawn_every_min"), data.rule("spawn_every") - s / _stretch * data.rule("spawn_every_drop"))
 			/ (1.0 + peril * data.rule("spawn_peril")) / (_moon_spawn if moon else 1.0)
 			/ world.get_stat("spawn_rate"))
-		if _alive < int(data.rule("spawn_cap")):
+		if _alive < most_foes("spawn_cap"):
 			spawn()
 			var from: float = data.rule("double_from") * _stretch
 			var full: float = data.rule("double_full") * _stretch
