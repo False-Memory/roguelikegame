@@ -151,6 +151,12 @@ var _banishing: bool = false
 var _seed: int = 0
 
 
+var pause_title: Label
+var pause_restart: Button
+var pause_menu: Button
+var result_restart: Button
+
+
 func _init() -> void:
 	name = "Hud"
 	layer = 1
@@ -762,6 +768,7 @@ func _build_pause() -> void:
 	col.add_child(heading)
 	var t: Label = _label(heading, "Journey paused", 31)
 	t.theme_type_variation = "TitleLabel"
+	pause_title = t
 	pause_kicker = _kicker(heading)
 	pause_kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pause_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -815,8 +822,10 @@ func _build_pause() -> void:
 	resume.custom_minimum_size = Vector2(220, 48)
 	resume.pressed.connect(func() -> void: resume_clicked.emit())
 	row.add_spacer(false)
-	_keyed_button(row, "End run and bank, then restart (R)", "DangerButton").pressed.connect(func() -> void: restart_clicked.emit())
-	_keyed_button(row, "End run and bank, then menu (M)", "DangerButton").pressed.connect(func() -> void: menu_clicked.emit())
+	pause_restart = _keyed_button(row, "End run and bank, then restart (R)", "DangerButton")
+	pause_restart.pressed.connect(func() -> void: restart_clicked.emit())
+	pause_menu = _keyed_button(row, "End run and bank, then menu (M)", "DangerButton")
+	pause_menu.pressed.connect(func() -> void: menu_clicked.emit())
 
 
 ## n columns side by side in a scrolling box of the given size.
@@ -913,7 +922,8 @@ func _build_result() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	_keyed_button(row, "Restart (R / Enter)", "PrimaryButton").pressed.connect(func() -> void: restart_clicked.emit())
+	result_restart = _keyed_button(row, "Restart (R / Enter)", "PrimaryButton")
+	result_restart.pressed.connect(func() -> void: restart_clicked.emit())
 	_keyed_button(row, "Menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
 
 
@@ -1587,6 +1597,21 @@ func keys(text: String) -> String:
 	for k: String in [" (R / Enter)", " (Esc)", " (R)", " (B)", " (A)", " (D)", " (M)"]:
 		out = out.replace(k, "")
 	return out
+
+
+## A co-op fight cannot be paused or restarted: the pause's and the results' buttons and words say what they do there.
+func set_coop(on: bool) -> void:
+	pause_title.text = "The fight goes on" if on else "Journey paused"
+	pause_restart.visible = not on
+	for pair: Array in _keyed:
+		var b: Button = pair[0]
+		if b == pause_menu:
+			pair[1] = "Leave the party and bank (M)" if on else "End run and bank, then menu (M)"
+		elif b == result_restart:
+			pair[1] = "Back to the party (R / Enter)" if on else "Restart (R / Enter)"
+		else:
+			continue
+		b.text = keys(str(pair[1]))
 
 
 ## Touch in use or not (GameMain.set_touch): the Wind Step and pause buttons, the stick, the hints and the buttons'

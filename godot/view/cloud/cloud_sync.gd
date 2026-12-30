@@ -138,6 +138,9 @@ func _event(e: Dictionary) -> void:
 			_reply(int(AccountNum.f(e.get("req", 0.0))), int(AccountNum.f(e.get("status", 0.0))), str(e.get("body", "")))
 		"legacy":
 			_legacy(int(AccountNum.f(e.get("req", 0.0))), e)
+		"token":
+			if main.online != null:
+				main.online.token_came(int(AccountNum.f(e.get("req", 0.0))), str(e.get("token", "")))
 		"signout_failed":
 			_status("Sign-out failed. Please retry.")
 

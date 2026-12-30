@@ -9,6 +9,7 @@ extends RefCounted
 ##   {t: "session", id: String}       the signed-in session ("" when signed out); told first right after "ready"
 ##   {t: "reply", req, status, body}  the answer to request(req, ...): HTTP status (0 no answer, -1 session changed)
 ##   {t: "legacy", req, host, data, ok}  the old site's answer to legacy(req, ...) (data "" when none came)
+##   {t: "token", req, token}         the answer to token(req) ("" when there is none)
 ##   {t: "signout_failed"}
 ## Outside a web build nothing is started and no event ever comes (the desktop build has no cloud). Tests give
 ## CloudSync a subclass that answers by itself.
@@ -58,6 +59,13 @@ func request(req: int, method: String, body: String, sid: String) -> void:
 	if not _started:
 		return
 	JavaScriptBridge.eval("window.swornCloud.request(%d,%s,%s,%s)" % [req, JsJson.write(method), JsJson.write(body), JsJson.write(sid)], true)
+
+
+## A token for the online server; answered by a "token" event.
+func token(req: int) -> void:
+	if not _started:
+		return
+	JavaScriptBridge.eval("window.swornCloud.token(%d)" % req, true)
 
 
 ## Clerk's own screens and sign-out: "signIn", "signUp", "account", "signOut".

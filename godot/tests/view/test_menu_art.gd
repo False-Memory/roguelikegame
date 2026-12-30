@@ -156,8 +156,8 @@ func test_the_rail() -> void:
 	# Keys.
 	for k: int in Lobby.PAGES.size():
 		var down: InputEventKey = InputEventKey.new()
-		down.keycode = (KEY_1 + k) as Key
-		down.physical_keycode = (KEY_1 + k) as Key
+		down.keycode = (KEY_0 + (k + 1) % 10) as Key
+		down.physical_keycode = down.keycode
 		down.pressed = true
 		m._unhandled_input(down)
 		for j: int in Lobby.PAGES.size():

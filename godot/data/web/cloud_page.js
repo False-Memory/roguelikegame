@@ -82,6 +82,11 @@
         })
       }).then(r => r.text().then(t => push({ t: 'reply', req, status: r.status, body: t })), e => push({ t: 'reply', req, status: e && e.message === 'session' ? -1 : 0, body: '' }))
     },
+    // The signed-in session's token for the online server (view/online/online.gd): {t:'token', req, token}, '' for none.
+    token(req) {
+      const s = window.Clerk && window.Clerk.session
+      Promise.resolve().then(() => s ? s.getToken() : '').then(token => push({ t: 'token', req, token: token || '' }), () => push({ t: 'token', req, token: '' }))
+    },
     clerk(what) {
       const C = window.Clerk
       if (!C) return

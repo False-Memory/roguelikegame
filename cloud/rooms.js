@@ -217,7 +217,8 @@ export function createRooms({ send, card, now = Date.now, random = randomInt }) 
       if (!r) return
       const i = seatOf(r, n), p = r.players[i]
       p.away = 0
-      if (r.fight) {
+      // Whoever has finished the fight already stays with the results.
+      if (r.fight && !p.over) {
         p.loaded = true
         send(n, { t: 'start', setup: r.fight.setup, seat: i, seats: r.fight.seats, turn: r.fight.turn, log: JSON.parse('[' + r.fight.log.join() + ']') })
       }
