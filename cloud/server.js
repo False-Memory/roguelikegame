@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import sirv from 'sirv'
+import { createOnline } from './online.js'
 
 export function clerkIssuer(key) {
   if (!/^pk_(test|live)_[\w-]+={0,2}$/.test(key)) throw Error('Invalid Clerk publishable key')
@@ -29,6 +30,15 @@ export function createGame({ origin, key, file, root, verificationKey, legacyBri
   const read = db.prepare('SELECT number,revision,progress FROM players WHERE issuer=? AND subject=?')
   const write = db.prepare('UPDATE players SET progress=?,revision=revision+1 WHERE issuer=? AND subject=? AND revision=?')
   const serve = root && sirv(root, { dev: true, etag: true })
+  // The signed-in player's id at the issuer, or an error.
+  async function subjectOf(token) {
+    const {payload} = await jwtVerify(token,jwks,{
+      issuer, algorithms:['RS256'], requiredClaims:['exp','iat','nbf','sid','sub','azp']
+    })
+    if (payload.azp !== origin || !/^user_[a-zA-Z0-9]+$/.test(payload.sub) ||
+        !payload.sid || payload.sts === 'pending') throw Error('Invalid session')
+    return payload.sub
+  }
   const server = createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store')
     res.setHeader('X-Content-Type-Options','nosniff')
@@ -47,14 +57,7 @@ export function createGame({ origin, key, file, root, verificationKey, legacyBri
       const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1]
       if (!token) return send(401)
       let subject
-      try {
-        const {payload} = await jwtVerify(token,jwks,{
-          issuer, algorithms:['RS256'], requiredClaims:['exp','iat','nbf','sid','sub','azp']
-        })
-        if (payload.azp !== origin || !/^user_[a-zA-Z0-9]+$/.test(payload.sub) ||
-            !payload.sid || payload.sts === 'pending') return send(401)
-        subject = payload.sub
-      } catch { return send(401) }
+      try { subject = await subjectOf(token) } catch { return send(401) }
       if (req.method === 'GET') {
         register.run(issuer,subject,issuer,subject)
         const row = read.get(issuer,subject)
@@ -82,6 +85,15 @@ export function createGame({ origin, key, file, root, verificationKey, legacyBri
       if (!res.headersSent) send(500)
     }
   })
-  server.on('close',()=>db.close())
+  // Friends, guilds, rankings and co-op rooms: one WebSocket at /api/online (online.js). It shares the players' numbers
+  // with the saves and touches nothing else of them.
+  const online = createOnline({db, origin, playerOf: issuer ? async token => {
+    const subject = await subjectOf(token)
+    register.run(issuer,subject,issuer,subject)
+    return read.get(issuer,subject).number
+  } : null})
+  server.on('upgrade',online.upgrade)
+  server.online = online
+  server.on('close',()=>{ online.stop(); db.close() })
   return server
 }

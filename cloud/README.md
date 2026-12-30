@@ -36,3 +36,21 @@ The first authenticated save lookup assigns a number starting at 11. Numbers
 0–10 are unassigned. Identity is the verified issuer and subject. Changing
 Clerk instances creates separate player records. Saves are player-provided
 snapshots and are unsuitable as trusted competitive scores.
+
+## Playing online
+
+`online.js` adds one WebSocket, `/api/online`, for signed-in players: friends, guilds, rankings and co-op rooms. The
+proxy must pass WebSocket upgrades for that path. It needs no new setting and no new package. Its tables begin with
+`online_`, in the same database as the saves, and it never reads or writes a save.
+
+| File | What it does |
+| --- | --- |
+| wire.js | WebSocket framing: small text messages only |
+| social.js | names, friends, guilds, rankings: tables and actions |
+| rooms.js | co-op rooms, and the numbered turns every game in a fight gets |
+| online.js | connections, sign-in, who is here, invitations |
+| dev-online.js | the same without sign-in, on this computer only: `node dev-online.js` |
+
+The server runs no fight. Every game computes the same fight from the same setup and turns (`godot/fight/coop_run.gd`),
+and the server compares their checksums. Rooms live in memory: a restart ends the fights that are running. The
+rankings hold what each player's own game reports, so they are not proof of anything.
