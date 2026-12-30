@@ -2,6 +2,7 @@
 // The Godot port's test command.
 //   node tests/godot/run.cjs core [<suite>...]     run those suites: folders under godot/tests/, with the folders inside them
 //   node tests/godot/run.cjs all                   every suite except selftest
+//   node tests/godot/run.cjs --jobs=8 all          the same tests, every test file in a Godot of its own, 8 at a time
 //   node tests/godot/run.cjs --selftest            prove that the runner fails when it must
 // Last line: GODOT SUITES PASSED, or the reasons and GODOT SUITES FAILED (exit code 1).
 // Godot exits with code 0 even after a script error, so the exit code is never used: the output is read.
@@ -45,6 +46,54 @@ function runGodot(godot, args, logName) {
   const r = cp.spawnSync(godot, ['--headless', '--path', GODOT_DIR, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: (Number(process.env.GODOT_TIMEOUT_MIN) || 30) * 60 * 1000 })   // a loop that never ends is stopped
   const text = (r.stdout || '') + (r.stderr || '') + (r.error ? '\nERROR: could not run Godot: ' + r.error.message : '')
   fs.writeFileSync(path.join(OUT, logName), text)
+  return { text, secs: (Date.now() - t0) / 1000 }
+}
+
+// The same tests as one run of the suites, with each test file in its own Godot. The answers are put together again:
+// one PASS line for a suite, and only when every one of its files passed.
+// The slowest file alone would take as long as all the others together, so its tests are shared out as well.
+const BY_TEST = ['endless/test_swarm_rivals.gd']
+async function runSideBySide(godot, suites, jobs) {
+  const t0 = Date.now()
+  const work = []
+  for (const s of suites) {
+    const dir = path.join(TESTS_DIR, s)
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^test_.*\.gd$/.test(f)).sort() : []
+    if (!files.length) work.push({ s, arg: s })
+    for (const f of files) {
+      const names = BY_TEST.includes(s + '/' + f) ? [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^func (test_\w+)/gm)].map(m => m[1]) : []
+      if (names.length) work.unshift(...names.map(n => ({ s, arg: s + '@' + f + '@' + n })))
+      else work.push({ s, arg: s + '@' + f })
+    }
+  }
+  let next = 0
+  const one = async () => {
+    while (next < work.length) {
+      const w = work[next++], t = Date.now()
+      w.text = await new Promise(done => cp.execFile(godot, ['--headless', '--path', GODOT_DIR, '--script', 'res://tests/run_all.gd', '--', w.arg],
+        { encoding: 'utf8', maxBuffer: 1 << 28, timeout: (Number(process.env.GODOT_TIMEOUT_MIN) || 30) * 60 * 1000 },
+        (e, out, err) => done((out || '') + (err || '') + (e && e.killed ? '\nERROR: Godot was stopped: ' + e.message : e && typeof e.code === 'string' ? '\nERROR: could not run Godot: ' + e.message : ''))))
+      w.secs = (Date.now() - t) / 1000
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(jobs, work.length) }, one))
+  const out = []
+  let whole = true
+  for (const s of suites) {
+    let tests = 0, asserts = 0, ok = true
+    for (const w of work.filter(x => x.s === s)) {
+      const lines = w.text.split(/\r?\n/)
+      const m = lines.map(l => /^PASS (\S+) tests=(\d+) asserts=(\d+)$/.exec(l)).find(x => x && x[1] === w.arg)
+      if (m) { tests += +m[2]; asserts += +m[3] } else { ok = false; out.push(`FAIL ${s} ${w.arg}: no PASS line`) }
+      if (!lines.includes('RUN_ALL done')) whole = false
+      out.push(...lines.filter(l => l !== 'RUN_ALL done' && !l.startsWith('PASS ')).map(l => l.replace(`${w.arg} `, s + ' ')))
+    }
+    if (ok) out.push(`PASS ${s} tests=${tests} asserts=${asserts}`)
+  }
+  if (whole) out.push('RUN_ALL done')
+  const text = out.join('\n')
+  fs.writeFileSync(path.join(OUT, 'run.log'), text)
+  console.log('slowest files: ' + work.sort((a, b) => b.secs - a.secs).slice(0, 5).map(w => `${w.arg} ${w.secs.toFixed(0)} s`).join(', '))
   return { text, secs: (Date.now() - t0) / 1000 }
 }
 
@@ -137,7 +186,9 @@ function gdFiles(dir, out = []) {
   return out
 }
 
-function main(args) {
+async function main(args) {
+  const j = args.find(a => /^--jobs=\d+$/.test(a)), jobs = j ? +j.slice(7) : 1
+  args = args.filter(a => a !== j)
   fs.mkdirSync(OUT, { recursive: true })
   const godot = findGodot()
   const suites = suiteList(args)
@@ -185,7 +236,7 @@ function main(args) {
 
   // (b) import, (c) run
   const imp = runGodot(godot, ['--import'], 'import.log')
-  const run = runGodot(godot, ['--script', 'res://tests/run_all.gd', '--', ...suites], 'run.log')
+  const run = jobs > 1 ? await runSideBySide(godot, suites, jobs) : runGodot(godot, ['--script', 'res://tests/run_all.gd', '--', ...suites], 'run.log')
   console.log(`import ${imp.secs.toFixed(1)} s, run ${run.secs.toFixed(1)} s`)
 
   // (d) bad lines
