@@ -42,6 +42,9 @@ var _waits: Dictionary = {}
 var _req: int = 0
 var _back_to: String = ""
 var _back_until: int = 0
+## The player left the party while the connection was gone: the server is told when it is back, and what it says of
+## that party until then is not heard.
+var _walked_out: bool = false
 
 static var _words: Dictionary = {}
 static var _build: String = ""
@@ -215,6 +218,8 @@ func token_came(req: int, token: String) -> void:
 # ---------------------------------------------------------------- what the server says
 
 func _heard(m: Dictionary) -> void:
+	if _walked_out and str(m.get("t", "")) in ["room", "start", "turn", "left"]:
+		return
 	match str(m.get("t", "")):
 		"welcome":
 			_welcome(m)
@@ -247,7 +252,11 @@ func _heard(m: Dictionary) -> void:
 
 func _welcome(m: Dictionary) -> void:
 	me = m.get("me", {})
-	if str(m.get("room", "")) == "":
+	if str(m.get("room", "")) != "":
+		if _walked_out:
+			link.ask("room.leave", {}, func(_r: Dictionary) -> void: _walked_out = false)
+	else:
+		_walked_out = false
 		room = {}
 		if main.coop != null and not main.coop.ended():
 			main.coop_left("gone")
@@ -404,6 +413,8 @@ func join(code: String, quiet: bool = false) -> void:
 func leave() -> void:
 	if link.on():
 		link.ask("room.leave")
+	elif not room.is_empty() or main.coop != null:
+		_walked_out = true
 	room = {}
 	_changed()
 

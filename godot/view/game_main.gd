@@ -599,8 +599,13 @@ func _warm_step(usec: int) -> void:
 		return
 	_model_us -= usec
 	if coop != null:
-		# Everybody's models, one after the other.
-		if world.want_party(coop.heroes()) and not menu.models.busy(LobbyScene.hero_model(_asked[0])) or _model_us <= 0:
+		# Everybody's models: the lobby's loader reads the player's own (the lobby may not have shown it), the
+		# world's the companions'.
+		var own: String = LobbyScene.hero_model(_asked[0])
+		var here: bool = own == "" or menu.models.has(own) or not menu.models.may_try(own)
+		if not here:
+			menu.models.want(own, LobbyScene.hero_clip(_asked[0]))
+		if (world.want_party(coop.heroes()) and here) or _model_us <= 0:
 			_start_asked()
 		return
 	if _model_us <= 0 or not menu.models.busy(LobbyScene.hero_model(_asked[0])):

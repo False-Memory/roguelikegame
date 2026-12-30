@@ -199,7 +199,9 @@ function errorsIn(p) {
     .map(m => m.text.split('\n')[0])
 }
 async function closeAll(p, label) {
-  const e = errorsIn(p)
+  // The stand-in server here has saves but no online address, like a real server that has not been updated yet:
+  // the game tries it, is told 404, and must carry on. Only that exact message is expected.
+  const e = errorsIn(p).filter(t => !/^WebSocket connection to 'ws:\/\/127\.0\.0\.1:\d+\/api\/online' failed: Error during WebSocket handshake: Unexpected response code: 404$/.test(t))
   check(!e.length, label + ': errors in the console: ' + e.slice(0, 5).join(' | '))
   await p.context.close()
 }

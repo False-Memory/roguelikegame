@@ -120,7 +120,7 @@ func _draw() -> void:
 
 func _over_head(f: Fight, h: FightHero, m: Coop.Mate, cam: Camera3D, font: Font, col: Color, share: float) -> void:
 	var at3: Vector3 = Vector3(h.x, 92.0, h.y)
-	var inside: Rect2 = Rect2(Vector2.ZERO, size).grow_individual(-36.0, -110.0, -36.0, -100.0)
+	var inside: Rect2 = Rect2(Vector2.ZERO, size).grow_individual(-36.0, -170.0, -36.0, -100.0)
 	if not cam.is_position_behind(at3):
 		var at: Vector2 = cam.unproject_position(at3)
 		if Rect2(Vector2.ZERO, size).grow(-10.0).has_point(at):
@@ -143,9 +143,9 @@ func _over_head(f: Fight, h: FightHero, m: Coop.Mate, cam: Camera3D, font: Font,
 	var side: Vector2 = dir.orthogonal() * 11.0
 	draw_colored_polygon(PackedVector2Array([tip + dir * 12.0, tip - dir * 8.0 + side, tip - dir * 8.0 - side]),
 			BAD if not h.alive() else col.lightened(0.2))
-	draw_string_outline(font, tip - dir * 30.0 + Vector2(-60.0, 5.0), game.name_of(h.seat), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, 5,
+	draw_string_outline(font, tip - Vector2(dir.x * 66.0, dir.y * 28.0) + Vector2(-60.0, 5.0), game.name_of(h.seat), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, 5,
 			Color(0.0, 0.0, 0.0, 0.8))
-	draw_string(font, tip - dir * 30.0 + Vector2(-60.0, 5.0), game.name_of(h.seat), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12,
+	draw_string(font, tip - Vector2(dir.x * 66.0, dir.y * 28.0) + Vector2(-60.0, 5.0), game.name_of(h.seat), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12,
 			col.lightened(0.45))
 
 

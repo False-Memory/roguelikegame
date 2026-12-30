@@ -44,7 +44,7 @@ const PICK_TILE_W: float = 96.0
 const PICK_FONT: int = 13
 ## The side rail's width and its glyphs' (style.css #hallNav.many: 34 px rings).
 const RAIL_W: float = 84.0
-const RAIL_ICON: float = 30.0
+const RAIL_ICON: float = 26.0
 ## The Courtyard's stage glyphs.
 const STAGE_ICON: float = 32.0
 ## The dialog's text width, and the most its text and extras take before they scroll (the rest of the 720 high view
@@ -454,7 +454,7 @@ func _build_rail(parent: Control) -> void:
 	rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rail.alignment = BoxContainer.ALIGNMENT_CENTER
-	rail.add_theme_constant_override("separation", 2)
+	rail.add_theme_constant_override("separation", 0)
 	rail.custom_minimum_size = Vector2(RAIL_W, 0.0)
 	strip.add_child(rail)
 	var glyphs: Dictionary = GlyphIcon.icons().get("pages", {})

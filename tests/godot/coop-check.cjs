@@ -1,6 +1,6 @@
 // Whole games playing together: starts the online test server (cloud/dev-online.js) and, for each case, one Godot with
 // two games in it (godot/tools/coop_games.gd). No windows, no sign-in, no saves. The cases run side by side.
-//   node tests/godot/coop-check.cjs [social|apart|cut|leave ...]
+//   node tests/godot/coop-check.cjs [social|apart|cut|leave|reload|away ...]
 // Godot is found as run.cjs finds it: GODOT, or C:/Users/<you>/godot/engine.
 const { spawn } = require('child_process')
 const path = require('path')
@@ -11,7 +11,7 @@ const godot = process.env.GODOT || [path.join(engine, 'Godot_v4.8-stable_win64_c
 // An empty save, only read: the player's own is never opened.
 const account = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'sworn-coop-')), 'account.json')
 fs.writeFileSync(account, '{}')
-const cases = process.argv.slice(2).length ? process.argv.slice(2) : ['social', 'apart', 'cut', 'leave']
+const cases = process.argv.slice(2).length ? process.argv.slice(2) : ['social', 'apart', 'cut', 'leave', 'reload', 'away']
 
 ;(async () => {
   const { devServer } = await import('../../cloud/dev-online.js')

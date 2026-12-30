@@ -257,3 +257,6 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   (`PortTest.float_of_hex`). `String.to_float()` is wrong at the ends of the range and sometimes a step off;
   `str(5.0)` is "5.0"; `"%.0f" % 2.0 ** 63` is "9223372036854775800"; `int(NAN)` and `int(1e20)` are the smallest int.
 - 1,000,000 numbers to base-36 text plus 60,000 other number and JSON cases take about 12 s (measured).
+- Friends, guilds, rankings and co-op are described in `docs/godot/online.md`. A change to the fight, the HUD's cards or
+  `GameMain`'s states is also checked with two games playing together: `node tests/godot/coop-check.cjs` (last line
+  `COOP CHECK PASSED`). In a co-op fight nothing outside the turns may change the fight.

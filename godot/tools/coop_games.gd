@@ -5,7 +5,8 @@ extends SceneTree
 ## tool stops, so that the player's own save is never opened).
 ## Godot --headless --path godot -s res://tools/coop_games.gd -- --account=<file> --online=ws://127.0.0.1:<port>/api/online
 ##   --case=social | apart (the heroes walk apart until the bond kills both) | cut (one connection breaks and comes
-##   back) | leave (one player leaves the fight)
+##   back) | leave (one player leaves the fight) | reload (one player's page is loaded anew) | away (one player leaves
+##   while the connection is gone)
 
 const PATIENCE_MS: int = 30000
 
@@ -18,6 +19,8 @@ var cut: bool = false
 var turns_at_cut: int = 0
 var jade: float = 0.0
 var _urls: Array[Array] = []
+var _url: String = ""
+var _first: int = 0
 
 
 func _initialize() -> void:
@@ -35,13 +38,19 @@ func _initialize() -> void:
 		quit(1)
 		return
 	for i: int in 2:
-		var m: GameMain = (load("res://view/main.tscn") as PackedScene).instantiate() as GameMain
-		m.settings = GameSettings.new()
-		m.scripted = true
-		root.add_child(m)
-		games.append(m)
+		games.append(_game())
 		_urls.append([url, "player %d" % (first + i)])
+	_url = url
+	_first = first
 	since = Time.get_ticks_msec()
+
+
+func _game() -> GameMain:
+	var m: GameMain = (load("res://view/main.tscn") as PackedScene).instantiate() as GameMain
+	m.settings = GameSettings.new()
+	m.scripted = true
+	root.add_child(m)
+	return m
 
 
 func _ok(cond: bool, what: String) -> void:
@@ -229,11 +238,32 @@ func _fight(a: GameMain, b: GameMain) -> bool:
 			_next()
 		5:
 			_play(a, Vector2(1.0, 0.3))
-			_play(b, Vector2(-1.0, -0.3) if case != "cut" else Vector2(1.0, 0.3))
+			_play(b, Vector2(-1.0, -0.3) if case == "apart" else Vector2(1.0, 0.3))
 			if case == "cut" and not cut and b.coop != null and b.coop.driver.taken > 60:
 				cut = true
 				turns_at_cut = b.coop.driver.taken
 				ob.link._ws.close()
+			if case == "reload" and not cut and b.coop != null and b.coop.driver.taken > 60:
+				cut = true
+				turns_at_cut = b.coop.driver.taken
+				ob.link.stop()
+				b.free()
+				b = _game()
+				b.online.link.url = _url
+				b.online.fixed_token = "player %d" % (_first + 1)
+				games[1] = b
+				return false
+			if case == "away" and not cut and b.coop != null and b.coop.driver.taken > 60:
+				cut = true
+				turns_at_cut = b.coop.driver.taken
+				ob.link._ws.close()
+				ob.link._fail("unreachable")
+				b.show_menu()
+			if case == "away" and cut:
+				if not ob.link.on() or not a.fight.coop.mates[1].gone:
+					return false
+				_ok(b.coop == null and ob.room.is_empty() and not ob._walked_out, "who left while cut off is not pulled back")
+				return true
 			if case == "leave" and not cut and b.coop != null and b.coop.driver.taken > 60:
 				cut = true
 				b.pause()
@@ -244,7 +274,7 @@ func _fight(a: GameMain, b: GameMain) -> bool:
 				b.show_menu()
 				_ok(b.coop == null and ob.room.is_empty(), "leaving goes back to the hall")
 				_ok(AccountNum.f((b.account.get("stats", {}) as Dictionary).get("runs", 1.0)) >= 1.0, "the run was banked")
-			if case == "cut" and cut and b.coop != null and b.coop.driver.taken > turns_at_cut + 200:
+			if case in ["cut", "reload"] and cut and b.coop != null and b.coop.driver.taken > turns_at_cut + 200:
 				# Far enough to compare: both games' checksums went to the server and nobody was put out.
 				_ok(ob.link.on() and not ob.room.is_empty() and not b.coop.out, "the cut player is back in the same fight")
 				_ok((oa.room["players"] as Array).size() == 2, "nobody was put out")

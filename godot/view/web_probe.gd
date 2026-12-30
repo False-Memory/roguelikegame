@@ -178,6 +178,8 @@ func _call(args: Array) -> void:
 					mv.shown_models, clip, bl.arrived_n if bl != null else 0, bl.failed_n if bl != null else 0,
 					bl.loading() if bl != null else 0, bl.arrive_worst_ms if bl != null else 0.0,
 					mv.heroes.arrived_n if mv.heroes != null else 0])
+		"coop":
+			print("WEBCOOP " + _coop_state())
 		"scroll":
 			# Whether the page shown needs scrolling: its content's height against the scroll box's (view units).
 			print("WEBSCROLL page=%s content=%d view=%d" % [l.page, roundi(l.body.size.y), roundi(l.scroll.size.y)])
@@ -192,6 +194,15 @@ func _call(args: Array) -> void:
 				main.extra_mods = [["max", "=", float(100000000)]]
 				main.start_fight(0, clampi(int(cmd.substr(5)), 0, 5), 0, 7)
 				main.extra_mods = []
+			elif cmd.begins_with("walk:"):
+				# For the co-op check (tests/godot/coop-web.cjs): the hero walks this way by itself and takes first cards.
+				var way: PackedStringArray = cmd.substr(5).split(",")
+				main.scripted = true
+				main.script_move = Vector2(way[0].to_float(), way[1].to_float())
+				if main.state == GameMain.State.CHOOSING:
+					main.choose(0)
+			elif cmd.begins_with("join:"):
+				main.online.join(cmd.substr(5))
 			elif cmd.begins_with("lookset:"):
 				# For tuning the look by eye: lookset:<what>=<number> (post, exposure, glow, zoom: the camera's distance
 				# times the number, ink: the foes' outline 0 off, sink: how far
@@ -308,7 +319,7 @@ static func checks_allowed() -> bool:
 static func _for_checks(cmd: String) -> bool:
 	if cmd == "master" or cmd == "volley" or cmd == "touch_save" or cmd == "swarm" or cmd == "mend" or cmd == "level" or cmd == "spoils":
 		return true
-	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
+	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:", "walk:", "join:"]:
 		if cmd.begins_with(p):
 			return true
 	return false
@@ -796,3 +807,15 @@ func _touch_state() -> String:
 	if main.settings != null:
 		parts.append("master=%.3f" % main.settings.master)
 	return " ".join(parts)
+
+
+## The co-op check's line: the connection, the party and the fight.
+func _coop_state() -> String:
+	var o: Online = main.online
+	var c: CoopGame = main.coop
+	var fight: String = "none"
+	if c != null and c.begun:
+		fight = "steps=%d waiting=%d waits=%d choosing=%d foes=%d time=%.1f" % [c.run.fight.steps, c.driver.waiting_steps(), c.driver.taken,
+				c.run.choosing.size(), c.run.fight.foes.size(), c.run.fight.time()]
+	return "on=%s room=%s players=%d state=%d build=%s fight: %s" % [o.link.on(), str(o.room.get("code", "-")),
+			(o.room.get("players", []) as Array).size(), main.state, Online.build().left(8), fight]
