@@ -114,7 +114,7 @@ static func tally(row: Control, f: Fight, r: Dictionary) -> void:
 			["kills", LobbyText.num(_n(r, "kills")), "Defeated"],
 			["elites", LobbyText.num(_n(r, "elites")), "Elites"],
 			["events", LobbyText.num(_n(r, "events")), "Events"],
-			["level", str(f.heroes[0].level), "Level reached"],
+			["level", str(f.mine().level), "Level reached"],
 			["damage", FightText.compact(f.damage_total), "Damage dealt"]]:
 		stat_tile(row, GlyphIcon.mark(str(t[0]), 38.0), str(t[1]), str(t[2]))
 		var tile: Control = row.get_child(row.get_child_count() - 1) as Control
@@ -323,7 +323,7 @@ static func _damage(col: Control, f: Fight) -> void:
 		var icon: GlyphIcon
 		if ItemIcons.catalog(id) != null or FightText.glyph(f, id) != "?":
 			icon = GlyphIcon.make({"id": id, "glyph": FightText.glyph(f, id), "color": FightText.color_of(f, id)}, 34.0,
-					"awake" if f.heroes[0].armory.awake.has(id) else "")
+					"awake" if f.mine().armory.awake.has(id) else "")
 		else:
 			icon = GlyphIcon.mark("steel" if id == "gear" else "damage", 34.0)
 		_middle(icon)

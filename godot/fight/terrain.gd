@@ -827,10 +827,17 @@ func step(f: Fight) -> void:
 	var t: float = f.time()
 	var dt: float = f.dt
 	# 1. The window follows the hero.
-	var wi: int = int(floorf((lead.x + _half) / _cell))
-	var wj: int = int(floorf((lead.y + _half) / _cell))
+	var cx: float = lead.x
+	var cy: float = lead.y
+	if f.coop != null:
+		# A party: the window follows its middle.
+		var mid: PackedFloat64Array = f.coop.middle(f)
+		cx = mid[0]
+		cy = mid[1]
+	var wi: int = int(floorf((cx + _half) / _cell))
+	var wj: int = int(floorf((cy + _half) / _cell))
 	if not placed or wi != ci or wj != cj:
-		refresh(wi, wj, lead.x, lead.y, t)
+		refresh(wi, wj, cx, cy, t)
 	# 2. Each hero, swept in short steps from where it stood, so a Wind Step can never pass through.
 	if _hero_at.size() < f.heroes.size() * 2:
 		var was: int = _hero_at.size()
@@ -862,12 +869,22 @@ func step(f: Fight) -> void:
 	# 3. Foes: pushed out, sliding along the surface toward the hero's side; masters smash through; riders and an
 	# encirclement's wardens pass.
 	var stop_n: int = f.foes.size()
+	var from_i: int = ci - _reach
+	var from_j: int = cj - _reach
 	for k: int in stop_n:
 		var e: Foe = f.foes[k]
 		if e.dead:
 			continue
 		if e.boss:
 			master(f, e)
+			continue
+		# Most foes stand in one cell with nothing in it: told here without a call.
+		var ex: float = e.x + _half
+		var ey: float = e.y + _half
+		var a0: int = int(floorf((ex - e.r) / _cell)) - from_i
+		var b0: int = int(floorf((ey - e.r) / _cell)) - from_j
+		if a0 == int(floorf((ex + e.r) / _cell)) - from_i and b0 == int(floorf((ey + e.r) / _cell)) - from_j \
+				and (a0 < 0 or a0 >= _span or b0 < 0 or b0 >= _span or _grid[a0 * _span + b0] == null):
 			continue
 		if e.kind.ai_id == FightData.Ai.RIDER or (e.kind.ai_id == FightData.Ai.WARDEN and e.ringed):
 			continue
@@ -937,7 +954,8 @@ func step(f: Fight) -> void:
 		q.tick -= dt
 		if q.tick <= 0.0:
 			q.tick = _num(_fire, "every")
-			var burn: float = f.heroes[0].stats.get_stat("damage") * _num(_fire, "mul")
+			var who: FightHero = f.nearest_hero(q.x, q.y)
+			var burn: float = who.stats.get_stat("damage") * _num(_fire, "mul")
 			var fk: int = 0
 			while fk < f.foes.size():
 				var e: Foe = f.foes[fk]
@@ -948,7 +966,7 @@ func step(f: Fight) -> void:
 				var dy: float = e.y - q.y
 				var m: float = q.r + e.r
 				if dx * dx + dy * dy < m * m:
-					f.deal(e, burn, "terrain", 0, -1, false)
+					f.deal(e, burn, "terrain", who.seat, -1, false)
 	if steel_t > 0.0:
 		steel_t -= dt
 		if steel_t <= 0.0:

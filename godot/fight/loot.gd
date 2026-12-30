@@ -113,11 +113,28 @@ static func collect(f: Fight) -> void:
 	var h: FightHero = f.heroes[0]
 	var reach: float = h.stats.get_stat("pickup")
 	var w: int = 0
+	# A party: every hero's pickup range, read once a step (picking up comes after this loop).
+	var reaches: PackedFloat64Array = PackedFloat64Array()
+	if not solo:
+		for m: FightHero in f.heroes:
+			reaches.append(m.stats.get_stat("pickup"))
 	for i: int in n:
 		var o: Drop = f.drops[i]
 		if not solo:
-			h = f.nearest_hero(o.x, o.y)
-			reach = h.stats.get_stat("pickup")
+			# Fight.nearest_hero, written inline.
+			h = f.heroes[0]
+			reach = reaches[0]
+			var best: float = INF
+			for k: int in reaches.size():
+				var m: FightHero = f.heroes[k]
+				if m.hp > 0.0:
+					var mx: float = m.x - o.x
+					var my: float = m.y - o.y
+					var md: float = mx * mx + my * my
+					if md < best:
+						best = md
+						h = m
+						reach = reaches[k]
 		var ax: float = h.x - o.x
 		var ay: float = h.y - o.y
 		var d: float = sqrt(ax * ax + ay * ay)
@@ -145,6 +162,9 @@ static func collect(f: Fight) -> void:
 static func pick(f: Fight, h: FightHero, o: Drop) -> void:
 	match o.type:
 		"qi":
+			if f.coop != null:
+				_share_qi(f, o.value)
+				return
 			var mul: float = h.stats.get_stat("xp_mul")
 			h.xp += o.value * (mul if mul != 0.0 else 1.0) * f.world.get_stat("qi")
 		"merit", "shard":
@@ -177,8 +197,31 @@ static func pick(f: Fight, h: FightHero, o: Drop) -> void:
 				i += 1
 		"chest":
 			chest_loot(f, h)
+			if f.coop != null:
+				# A party opens a chest together.
+				for m: FightHero in f.heroes:
+					if m != h and not f.coop.mates[m.seat].gone:
+						queue_choice(f, m, "chest")
 			queue_choice(f, h, "chest")
 			f._emit("chest", null, h)
+
+
+## A party shares its qi: every hero gets all of it, at the party's average gain, so the players level up together
+## and the fight stops for everybody's cards at once instead of once for each.
+static func _share_qi(f: Fight, value: float) -> void:
+	var sum: float = 0.0
+	var n: int = 0
+	for h: FightHero in f.heroes:
+		if not f.coop.mates[h.seat].gone:
+			var mul: float = h.stats.get_stat("xp_mul")
+			sum += mul if mul != 0.0 else 1.0
+			n += 1
+	if n == 0:
+		return
+	var got: float = value * (sum / float(n)) * f.world.get_stat("qi")
+	for h: FightHero in f.heroes:
+		if not f.coop.mates[h.seat].gone:
+			h.xp += got
 
 
 ## Spirit stones in one stone: 1 + floor(stage / 2 + Tribulation / 3).
@@ -212,7 +255,13 @@ static func level_up(f: Fight, h: FightHero) -> void:
 ## same bits. In the endless modes (endless_plateau: a stage from plateau_stage on, or the Ascent mode) the jump into
 ## wall_from stays and the climb past it is flat: each level after wall_from costs as much more than the last as
 ## wall_from cost more than the level before it (the owner, 22 December 2026).
+## A party's levels need more (Coop.goal).
 static func goal_at(f: Fight, level: int) -> float:
+	var g: float = _goal_alone(f, level)
+	return g if f.coop == null else floorf(g * f.coop.goal)
+
+
+static func _goal_alone(f: Fight, level: int) -> float:
 	var c: Dictionary = f.data.loot.get("level_curve", {})
 	if not f.paced or FightData.num(c, "on") <= 0.0:
 		return _n(f, "goal") + _n(f, "goal_step") * float(maxi(1, level) - 1)
@@ -296,7 +345,7 @@ static func queue_choice(f: Fight, h: FightHero, kind: String) -> void:
 ## Once a step, after the pick-ups: a hero whose XP reached the goal gains one level.
 static func check_levels(f: Fight) -> void:
 	for h: FightHero in f.heroes:
-		if h.xp >= h.goal:
+		if h.xp >= h.goal and (f.coop == null or not f.coop.mates[h.seat].gone):
 			h.xp -= h.goal
 			level_up(f, h)
 

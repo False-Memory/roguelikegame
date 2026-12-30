@@ -46,7 +46,7 @@ var hp_bar: VitalBar
 var xp_bar: VitalBar
 var name_label: Label
 var level_label: Label
-## The hero's portrait at the top left (drawn for heroes[0]).
+## The hero's portrait at the top left (drawn for the hero of this screen, Fight.mine).
 var portrait: HeroPortrait
 const PORTRAIT: float = 60.0
 var time_label: Label
@@ -149,6 +149,12 @@ var _keyed: Array[Array] = []
 var _hand_n: int = 0
 var _banishing: bool = false
 var _seed: int = 0
+
+
+var pause_title: Label
+var pause_restart: Button
+var pause_menu: Button
+var result_restart: Button
 
 
 func _init() -> void:
@@ -762,6 +768,7 @@ func _build_pause() -> void:
 	col.add_child(heading)
 	var t: Label = _label(heading, "Journey paused", 31)
 	t.theme_type_variation = "TitleLabel"
+	pause_title = t
 	pause_kicker = _kicker(heading)
 	pause_kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pause_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -815,8 +822,10 @@ func _build_pause() -> void:
 	resume.custom_minimum_size = Vector2(220, 48)
 	resume.pressed.connect(func() -> void: resume_clicked.emit())
 	row.add_spacer(false)
-	_keyed_button(row, "End run and bank, then restart (R)", "DangerButton").pressed.connect(func() -> void: restart_clicked.emit())
-	_keyed_button(row, "End run and bank, then menu (M)", "DangerButton").pressed.connect(func() -> void: menu_clicked.emit())
+	pause_restart = _keyed_button(row, "End run and bank, then restart (R)", "DangerButton")
+	pause_restart.pressed.connect(func() -> void: restart_clicked.emit())
+	pause_menu = _keyed_button(row, "End run and bank, then menu (M)", "DangerButton")
+	pause_menu.pressed.connect(func() -> void: menu_clicked.emit())
 
 
 ## n columns side by side in a scrolling box of the given size.
@@ -913,7 +922,8 @@ func _build_result() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	_keyed_button(row, "Restart (R / Enter)", "PrimaryButton").pressed.connect(func() -> void: restart_clicked.emit())
+	result_restart = _keyed_button(row, "Restart (R / Enter)", "PrimaryButton")
+	result_restart.pressed.connect(func() -> void: restart_clicked.emit())
 	_keyed_button(row, "Menu (M)").pressed.connect(func() -> void: menu_clicked.emit())
 
 
@@ -1044,7 +1054,7 @@ static func card_text(f: Fight, card: Dictionary) -> Dictionary:
 			out["desc"] = str(a.get("desc", line)) if level <= 1 else line
 			out["level"] = level
 			out["max"] = int(AccountNum.f(a.get("max", 0)))
-			var armory: Armory = f.heroes[0].armory
+			var armory: Armory = f.mine().armory
 			if a.has("awaken"):
 				var aw: Dictionary = a["awaken"]
 				var need: String = str(aw["needs"])
@@ -1143,7 +1153,7 @@ static func _glyph(out: Dictionary, def: Variant) -> void:
 ## Shows the hand of hero 0 with the choice's title. banishing: the next card chosen is banished. auto: 0 when the
 ## hand cannot be auto-selected, 1 when it can (only boons: the Auto-select button), 2 while choosing which boon.
 func show_cards(f: Fight, c: Dictionary, banishing: bool, auto: int = 0) -> void:
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	cards_panel.visible = true
 	var kind: String = str(c.get("kind", "level"))
 	var titles: Dictionary = f.data.loot.get("choices", {})
@@ -1328,7 +1338,7 @@ func _pause_pair(parent: Control, title: String, value: String, icon: GlyphIcon 
 
 func _pause_build(f: Fight) -> void:
 	var col: VBoxContainer = pause_cols[0]
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	build_bar.refresh(f)
 	for kind: Array in FightText.SLOT_KINDS:
 		var key: String = str(kind[1])
@@ -1435,7 +1445,7 @@ func show_result(f: Fight, banked: Dictionary = {}, acc: Dictionary = {}, guided
 	var won: bool = f.result == "won"
 	result_title.text = "Victory" if won else "The journey ends"
 	result_title.add_theme_color_override("font_color", GameTheme.color("gold2") if won else GameTheme.color("danger"))
-	var hero: int = f.heroes[0].index
+	var hero: int = f.mine().index
 	result_kicker.text = TestAccount.hero_name(hero) + " · " + FightText.trial_of(f)
 	result_face.hero = hero
 	result_face.border = GameTheme.color("gold2") if won else GameTheme.color("danger")
@@ -1474,7 +1484,7 @@ func jade_shown(f: Fight) -> float:
 		return trial_jade
 	if run_start.is_empty():
 		return floorf(f.jade)
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	return RunBank.jade_now(run_start, f.stage_index, f.peril, f.jade, h.stats.get_stat("jade_find"), f.master_fell)
 
 
@@ -1484,7 +1494,7 @@ func hide_result() -> void:
 
 ## Every frame: the numbers and bars from the fight.
 func update(f: Fight, real_dt: float) -> void:
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var mx: float = h.stats.get_stat("max")
 	run_log.sample(f)
 	hp_bar.set_share(h.hp / maxf(mx, 1.0), real_dt)
@@ -1587,6 +1597,21 @@ func keys(text: String) -> String:
 	for k: String in [" (R / Enter)", " (Esc)", " (R)", " (B)", " (A)", " (D)", " (M)"]:
 		out = out.replace(k, "")
 	return out
+
+
+## A co-op fight cannot be paused or restarted: the pause's and the results' buttons and words say what they do there.
+func set_coop(on: bool) -> void:
+	pause_title.text = "The fight goes on" if on else "Journey paused"
+	pause_restart.visible = not on
+	for pair: Array in _keyed:
+		var b: Button = pair[0]
+		if b == pause_menu:
+			pair[1] = "Leave the party and bank (M)" if on else "End run and bank, then menu (M)"
+		elif b == result_restart:
+			pair[1] = "Back to the party (R / Enter)" if on else "Restart (R / Enter)"
+		else:
+			continue
+		b.text = keys(str(pair[1]))
 
 
 ## Touch in use or not (GameMain.set_touch): the Wind Step and pause buttons, the stick, the hints and the buttons'

@@ -1,12 +1,12 @@
 class_name Lobby
 extends CanvasLayer
 ## The Sect Hall (the JavaScript game's hall.js and the page halves of ranks.js and saves.js) with plain Controls:
-## a top bar (Jade, Spirit Stones, the chosen hero's shards, the rank, the nav with its badges), nine pages and one
+## a top bar (Jade, Spirit Stones, the chosen hero's shards, the rank, the nav with its badges), ten pages and one
 ## dialog. Every button that changes the account calls a named action (AccountActions) through GameMain.account_action,
 ## which writes the save through the store as the JavaScript game writes it; the lobby itself only reads the
 ## account. Pages are built again after every change (hall.js hallRefresh does the same).
 ##
-## Keys: 1 to 9 open the pages, Q and E (or Page Up and Page Down) the previous and next page, Esc closes the dialog
+## Keys: 1 to 9 and 0 open the pages, Q and E (or Page Up and Page Down) the previous and next page, Esc closes the dialog
 ## or the open item. The Courtyard keeps the start menu's keys: Left/Right hero, Up/Down stage, - and + (or [ and ])
 ## Tribulation, Enter or Space Begin. On the other pages Tab and the arrows move between buttons and Enter or Space
 ## presses one (Godot's own focus). The mouse works everywhere.
@@ -29,9 +29,10 @@ const PERIL_W: float = 290.0
 ## The stage selector's width: the Courtyard's trial column as wide as the three-tile stage grid it replaced made it
 ## (the seven heroes in one row, the page in a 1280x720 window without scrolling).
 const STAGE_ROW_W: float = 724.0
-const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves"]
-const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Library", "Bounties", "Records",
-	"Ranks", "Save"]
+const PAGES: Array[String] = ["court", "heroes", "armory", "tree", "library", "bounties", "records", "ranks", "saves",
+	"party"]
+const PAGE_NAMES: Array[String] = ["Courtyard", "Wanderers", "Armory", "Meridians", "Scriptures", "Bounties", "Chronicles",
+	"Renown", "Save", "Fellowship"]
 const FLASH_S: float = 2.6
 const FLASH_TOP: float = 68.0
 ## The lobby's margin at the left and right of the screen.
@@ -43,7 +44,7 @@ const PICK_TILE_W: float = 96.0
 const PICK_FONT: int = 13
 ## The side rail's width and its glyphs' (style.css #hallNav.many: 34 px rings).
 const RAIL_W: float = 84.0
-const RAIL_ICON: float = 30.0
+const RAIL_ICON: float = 26.0
 ## The Courtyard's stage glyphs.
 const STAGE_ICON: float = 32.0
 ## The dialog's text width, and the most its text and extras take before they scroll (the rest of the 720 high view
@@ -372,6 +373,7 @@ func _process(delta: float) -> void:
 	# Hidden (a fight runs): no model is read or made on the main thread.
 	models.paused = not visible and not loads_while_hidden
 	place_showcase()
+	LobbyOnline.poll(self)
 	if _fit_dialog:
 		_fit_dialog = false
 		fit_dialog()
@@ -452,7 +454,7 @@ func _build_rail(parent: Control) -> void:
 	rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rail.alignment = BoxContainer.ALIGNMENT_CENTER
-	rail.add_theme_constant_override("separation", 2)
+	rail.add_theme_constant_override("separation", 0)
 	rail.custom_minimum_size = Vector2(RAIL_W, 0.0)
 	strip.add_child(rail)
 	var glyphs: Dictionary = GlyphIcon.icons().get("pages", {})
@@ -466,7 +468,7 @@ func _build_rail(parent: Control) -> void:
 		b.tooltip_text = PAGE_NAMES[k]
 		nav_buttons[id] = b
 		nav_icons[id] = with_art(b, GlyphIcon.make({"glyph": str(glyphs.get(id, ""))}, RAIL_ICON), true)
-		var kl: Label = label(b, str(k + 1), 10, DIM)
+		var kl: Label = label(b, str((k + 1) % 10), 10, DIM)
 		kl.position = Vector2(5.0, 2.0)
 		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		nav_keys[id] = kl
@@ -1316,6 +1318,8 @@ func act(f: Callable) -> AccountActions.Result:
 		return none
 	var r: AccountActions.Result = main.account_action(f)
 	set_account(main.account)
+	if main.online != null and main.online.is_ready():
+		main.online.unready()
 	return r
 
 
@@ -1363,6 +1367,8 @@ func _heroes_seen() -> void:
 
 func select_hero(i: int) -> void:
 	hero = posmod(i, maxi(1, hero_open.size()))
+	if main != null and main.online != null:
+		main.online.unready()
 	if page == "heroes":
 		_heroes_seen()
 	else:
@@ -1418,6 +1424,8 @@ func refresh() -> void:
 			LobbyBooks.ranks(self, body)
 		"saves":
 			LobbySaves.build(self, body)
+		"party":
+			LobbyOnline.build(self, body)
 	if touch_on:
 		_keys_shown(body, false)
 		_keys_shown(court_go, false)
@@ -1624,6 +1632,7 @@ func badges() -> Dictionary:
 		out["bounties"] = n
 	if main != null and main.store != null and main.store.held != "":
 		out["saves"] = "!"
+	out["party"] = LobbyOnline.waiting(self)
 	return out
 
 
@@ -1870,7 +1879,7 @@ func _hints() -> void:
 		_hall_hint.text = "Swipe lists  ·  Pinch the chart to zoom"
 	else:
 		_fight_hint.text = "Move with WASD or arrows  ·  Space to dash"
-		_hall_hint.text = "1–9 or Q / E for pages  ·  Esc to close"
+		_hall_hint.text = "1–9, 0 or Q / E for pages  ·  Esc to close"
 
 
 ## Begin (hall.js hallBegin): a run with an unlocked hero; a locked hero that can be recruited is recruited.
@@ -1964,6 +1973,9 @@ func key(code: Key) -> bool:
 		return false
 	if code >= KEY_1 and code <= KEY_9:
 		open_page(PAGES[code - KEY_1])
+		return true
+	if code == KEY_0:
+		open_page(PAGES[9])
 		return true
 	var at: int = PAGES.find(page)
 	match code:

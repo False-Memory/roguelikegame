@@ -890,7 +890,7 @@ func draw3d(w: WorldView) -> void:
 			_art_fx.max_life = _fx_life[i]
 			_art_fx.awake = false
 			if k.weapon != "" and _f != null:
-				var arm: Armory = (h if h != null else _f.heroes[0]).armory
+				var arm: Armory = (h if h != null else _f.mine()).armory
 				_art_fx.awake = arm != null and Wielded.awake(arm, k.weapon)
 			if _art_looks == null or _art_looks.d != w.art:
 				_art_looks = ArtLooks.new(w.art, w.arms)
@@ -1104,10 +1104,13 @@ func _draw_warm() -> void:
 
 # game.js's overlay: a bar over every hurt or elite foe that is not a master, and the hero's.
 func _draw_bars(f: Fight, cam: Camera3D) -> void:
+	var ground: Rect2 = world.seen if world != null else Rect2()
 	for e: Foe in f.foes:
 		if e.dead or e.gone or e.boss:
 			continue
 		if not (e.hp < e.max_hp or e.elite):
+			continue
+		if ground.has_area() and not ground.has_point(Vector2(e.x, e.y)):
 			continue
 		var p3: Vector3 = Vector3(e.x, e.r * 2.4 + 18.0, e.y)
 		if cam.is_position_behind(p3):
@@ -1117,7 +1120,7 @@ func _draw_bars(f: Fight, cam: Camera3D) -> void:
 		var col: Color = Color(1.0, 0.48, 0.42) if e.kind.name == "rival" else (Color(1.0, 0.78, 0.35) if e.elite else
 			Color(1.0, 0.54, 0.39))
 		_bar(at, bw, clampf(e.hp / maxf(e.max_hp, 0.001), 0.0, 1.0), col)
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	if h.alive():
 		var p3: Vector3 = Vector3(h.x, 86.0, h.y)
 		if not cam.is_position_behind(p3):

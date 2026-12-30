@@ -73,6 +73,9 @@ var tele: TeleDraw
 var held: HeldDraw
 ## The heroes' later weapons: domes, needles, parasols, the lantern, rings and the rest (r3artx0..4.js).
 var arms: ArmsDraw
+## The other heroes of a co-op fight (null in a fight alone), and the loader of their models (want_party).
+var companions: Companions = null
+var party_models: HeroModels = null
 
 ## What the last update drew (tests compare these with the fight).
 var shown_foes: int = 0
@@ -80,6 +83,9 @@ var shown_foes: int = 0
 var shown_models: int = 0
 var shown_plain: int = 0
 var shown_culled: int = 0
+## The ground the camera sees this frame, EDGE wider each way; empty when it cannot be told.
+var seen: Rect2 = Rect2()
+const EDGE: float = 170.0
 var shown_drops: int = 0
 var shown_hero_shots: int = 0
 var shown_foe_attacks: int = 0
@@ -271,6 +277,53 @@ func _init() -> void:
 ## The fight is over and the lobby is back: the masters' figures go, and their models but the last.
 func leave() -> void:
 	masters.release()
+	_no_companions()
+	if party_models != null:
+		party_models.queue_free()
+		party_models = null
+
+
+func _no_companions() -> void:
+	if companions != null:
+		companions.queue_free()
+		companions = null
+
+
+## Asks for the models of a party's heroes, one after the other. true when all have come or cannot be had now.
+func want_party(heroes: PackedInt32Array) -> bool:
+	if party_models == null:
+		party_models = HeroModels.new()
+		add_child(party_models)
+	for i: int in heroes:
+		var file: String = LobbyScene.hero_model(i)
+		if file == "" or party_models.has(file) or (models != null and models.has(file)) or not party_models.may_try(file):
+			continue
+		party_models.want(file, LobbyScene.hero_clip(i))
+		return false
+	return true
+
+
+## The loaded model of hero hero, from either loader (null: not there).
+func party_model(hero: int) -> HeroModels.Model:
+	var file: String = LobbyScene.hero_model(hero)
+	if file == "":
+		return null
+	if models != null and models.has(file):
+		return models.model(file)
+	return party_models.model(file) if party_models != null else null
+
+
+func _want_missing() -> void:
+	if companions == null:
+		return
+	var missing: PackedInt32Array = PackedInt32Array()
+	for m: Companions.Mate in companions.mates:
+		if not m.figure.has_model():
+			missing.append(m.hero.index)
+	if not missing.is_empty():
+		want_party(missing)
+		if companions.take_models():
+			_set_fog(true)
 
 
 ## Sets the stage's colours and the hero's colour for a new fight.
@@ -278,18 +331,23 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 	_stage = maxi(f.look, 0)
 	_cam_ready = false
 	_hit_at.clear()
+	_no_companions()
+	if f.heroes.size() > 1:
+		companions = Companions.new(self, f)
+		add_child(companions)
 	_set_look(_stage)
 	hero_mat.albedo_color = hero_color
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	_hero_i = h.index
 	figure.reset(hero_color, look)
 	crowd.reset()
 	masters.reset(f)
-	_sig = _signature(f, h.index)
+	_sig = signature(f, h.index)
 	_strike_for = 0.0
 	_last_steps = f.steps
 	_model_wait = 0.0
 	_take_model()
+	_want_missing()
 	scenery.reset()
 	fx.begin_fight(f)
 	if zones != null:
@@ -324,10 +382,14 @@ func _set_look(stage: int) -> void:
 	air.set_stage(stage)
 	look_mats = _own_mats.duplicate()
 	look_mats.append_array(scenery.mats)
+	if companions != null:
+		look_mats.append_array(companions.look_mats())
 	for m: ShaderMaterial in look_mats:
 		LookShader.set_stage(m, look)
 	emblem.set_look(look)
 	figure.set_look(look)
+	if companions != null:
+		companions.set_look(look)
 	crowd.set_look(look)
 	masters.set_look(look)
 	env.glow_intensity = look.bloom
@@ -345,11 +407,13 @@ func _set_fog(force: bool = false) -> void:
 	for m: ShaderMaterial in look_mats:
 		LookShader.set_fog(m, fog.x, fog.y)
 	figure.set_fog(fog.x, fog.y)
+	if companions != null:
+		companions.set_fog(fog.x, fog.y)
 	masters.set_fog(fog.x, fog.y)
 
 
 ## The hero's own weapon: the signature art of the hero (Armory.start gives it at the start).
-static func _signature(f: Fight, hero_i: int) -> String:
+static func signature(f: Fight, hero_i: int) -> String:
 	for id: String in f.data.art_order:
 		var a: Dictionary = f.data.arts[id]
 		if a.get("signature", false) == true and Armory._hero_of(a) == hero_i:
@@ -566,18 +630,23 @@ func note_events(f: Fight, evs: Array[Dictionary]) -> void:
 			_break_up(f, type, int(amount))
 		elif type == "vfx" and str(ev["source"]) == "goldbell" and zones != null:
 			zones.flash_bell()
-		elif type == "fire" and _sig != "" and str(ev["source"]) == _sig and ev["hero"] == f.heroes[0]:
-			# The strike plays over about two thirds of the weapon's wait (r3heroes.js, the 'fire' hook).
-			var h: FightHero = f.heroes[0]
-			var w: WeaponState = h.ws.get(_sig)
-			var wait: float = w.t if w != null else 0.0
-			_strike_for = clampf(wait * 0.65, 0.36, 0.56)
+		elif type == "fire" and _sig != "" and str(ev["source"]) == _sig and ev["hero"] == f.mine():
+			_strike_for = strike_secs(f.mine(), _sig)
+	if companions != null:
+		companions.hear(evs)
+
+
+## How long a strike of the hero's own weapon plays: about two thirds of the weapon's wait (r3heroes.js, 'fire').
+static func strike_secs(h: FightHero, sig: String) -> float:
+	var w: WeaponState = h.ws.get(sig)
+	var wait: float = w.t if w != null else 0.0
+	return clampf(wait * 0.65, 0.36, 0.56)
 
 
 func update(f: Fight, real_dt: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	_clock += real_dt
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	if prof.size() != PROF_NAMES.size():
 		prof.resize(PROF_NAMES.size())
 	prof_frames += 1
@@ -592,6 +661,8 @@ func update(f: Fight, real_dt: float) -> void:
 		for m: ShaderMaterial in look_mats:
 			LookShader.set_moon(m, look, f.moon)
 		figure.set_moon(f.moon)
+		if companions != null:
+			companions.set_moon(f.moon)
 		masters.set_moon(f.moon)
 	_set_fog()
 	# The hero's model, posed on the fight's time (still while a card is chosen); the capsule until it has come,
@@ -602,6 +673,7 @@ func update(f: Fight, real_dt: float) -> void:
 	if _model_wait <= 0.0:
 		_model_wait = 1.0
 		_take_model()
+		_want_missing()
 	_lap(1)
 	figure.pose(f, h, fdt, real_dt, float(f.steps) * f.dt, _strike_for)
 	_strike_for = 0.0
@@ -617,7 +689,8 @@ func update(f: Fight, real_dt: float) -> void:
 	if tele != null:
 		tele.lite = fx.lite
 		tele.begin(float(f.steps) * f.dt)
-	_draw_hero_marks(f, h)
+	if h.alive():
+		draw_hero_marks(f, h, hero_mat.albedo_color)
 	_draw_scenery(f, h, real_dt)
 	_draw_drops(f)
 	_lap(3)
@@ -632,6 +705,9 @@ func update(f: Fight, real_dt: float) -> void:
 	if arms != null:
 		arms.begin()
 		arms.draw(f, h, figure.hand(_hero_i), fdt, float(f.steps) * f.dt)
+	if companions != null:
+		companions.draw(f, fdt, real_dt, float(f.steps) * f.dt)
+		_draw_bonds(f, h)
 	_lap(7)
 	if zones != null:
 		zones.draw(f, h, _clock, real_dt)
@@ -688,6 +764,19 @@ func _place_camera(h: FightHero, real_dt: float) -> void:
 	var eye: Vector3 = Vector3(cx, sin(PITCH) * dist, cy + cos(PITCH) * dist)
 	camera.transform = Transform3D(Basis.looking_at(Vector3(cx, 18.0, cy) - eye, Vector3.UP), eye)
 	camera.fov = FOV + fx.kick
+	seen = _seen_ground(eye, camera.transform.basis, tan(deg_to_rad(camera.fov) / 2.0), aspect)
+
+
+# Where the lines through the picture's corners meet the ground, as one upright rectangle.
+static func _seen_ground(eye: Vector3, b: Basis, half: float, aspect: float) -> Rect2:
+	var out: Rect2 = Rect2()
+	for i: int in 4:
+		var to: Vector3 = b * Vector3(half * aspect * (1.0 if i % 2 == 0 else -1.0), half * (1.0 if i < 2 else -1.0), -1.0)
+		if to.y > -0.05:
+			return Rect2()
+		var p: Vector2 = Vector2(eye.x, eye.z) - Vector2(to.x, to.z) * (eye.y / to.y)
+		out = Rect2(p, Vector2.ZERO) if i == 0 else out.expand(p)
+	return out.grow(EDGE)
 
 
 ## The pieces, dust and flash of a broken breakable or a shattered solid (r3terrain.js, the 'terrain' hook).
@@ -741,6 +830,7 @@ func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
 	shown_plain = 0
 	var gold: Color = Color(1.0, 0.82, 0.25)
 	var t: float = float(f.steps) * f.dt
+	crowd.seen = seen
 	crowd.begin(f, t, fdt, h.x, h.y, _cam_x, _cam_y, 1280.0, 720.0, soft, ball, PITCH)
 	masters.update(f, fdt, real_dt, t, PITCH, _hit_at, soft, ring)
 	for e: Foe in f.foes:
@@ -887,8 +977,7 @@ func _draw_attacks(f: Fight) -> void:
 
 ## Under the hero: its blob shadow, the halo ring in its colour with a faint disc inside, breathing; around it, the
 ## motes of an awakened weapon (r3heroes.js r3hBuild, r3hFrame).
-func _draw_hero_marks(f: Fight, h: FightHero) -> void:
-	var col: Color = hero_mat.albedo_color
+func draw_hero_marks(f: Fight, h: FightHero, col: Color) -> void:
 	var t: float = float(f.steps) * f.dt
 	soft.add(h.x, 0.9, h.y, 46.0, 1.0, 40.0, 0.0, Color(look.shadow, 0.5))
 	var pulse: float = 1.0 + sin(t * 2.4) * 0.03
@@ -901,6 +990,35 @@ func _draw_hero_marks(f: Fight, h: FightHero) -> void:
 			var r: float = 4.5 + sin(t * 5.0 + float(j)) * 1.0
 			ball.add(h.x + sin(a) * 44.0, 30.0 + sin(t * 3.0 + float(j) * 1.7) * 10.0, h.y + cos(a) * 44.0, r, r, r, 0.0,
 					Color(col, 0.9))
+
+
+## Co-op's marks on the ground: where to stand to help a fallen hero up, filling as it is helped, and the way back to
+## the nearest companion when the Sworn Bond is stretched.
+func _draw_bonds(f: Fight, h: FightHero) -> void:
+	var reach: float = FightData.num(f.data.coop["rescue"] as Dictionary, "reach")
+	var near: FightHero = null
+	var least: float = INF
+	for o: FightHero in f.heroes:
+		var m: Coop.Mate = f.coop.mates[o.seat]
+		if m.gone:
+			continue
+		if not o.alive():
+			var k: float = clampf(m.help / f.coop.rescue_secs(o), 0.0, 1.0)
+			ring.add(o.x, 2.4, o.y, reach, 1.5, reach, 0.0, Color(0.52, 0.87, 0.74, 0.8))
+			disc.add(o.x, 1.6, o.y, reach * k, 0.4, reach * k, 0.0, Color(0.52, 0.87, 0.74, 0.3))
+		if o != h:
+			var d: float = Vector2(o.x - h.x, o.y - h.y).length()
+			if d < least:
+				least = d
+				near = o
+	var own: Coop.Mate = f.coop.mates[h.seat]
+	if own.away <= 0.0 or near == null or not h.alive():
+		return
+	var way: float = atan2(near.y - h.y, near.x - h.x)
+	var col: Color = Color(1.0, 0.3, 0.25, 0.85) if own.broken else Color(1.0, 0.78, 0.4, 0.8)
+	for i: int in 4:
+		var from: float = 60.0 + 46.0 * (float(i) + fposmod(_clock * 1.6, 1.0))
+		_line(h.x + cos(way) * from, h.y + sin(way) * from, way, 24.0, 5.0, col)
 
 
 func _draw_hero_side(f: Fight) -> void:

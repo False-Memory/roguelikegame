@@ -19,6 +19,8 @@ const WARM_GAP_US: int = 150000
 ## How long an asked fight waits for the hero's model at most, once its shaders are done (the capsule stands in for
 ## a model that comes later, all through the fight).
 const MODEL_WAIT_US: int = 4000000
+## A party waits longer for its heroes' models: the server gives everybody 25 s (cloud/rooms.js LOAD_MS).
+const PARTY_WAIT_US: int = 12000000
 
 var state: int = State.MENU
 var fight: Fight
@@ -41,6 +43,9 @@ var account: Dictionary = {}
 var store: SaveStore = null
 ## Sign-in and cloud saves (web build only, when the server names a sign-in key); null elsewhere.
 var cloud: CloudSync = null
+## Friends, guilds, rankings and parties, and the co-op fight on screen or being prepared (null: none).
+var online: Online = null
+var coop: CoopGame = null
 ## The developers' test build (export preset "Web (developers)", feature dev_only; or a check build opened with
 ## ?devonly): nothing is played, saved or sent until an account with a developer's number has signed in
 ## (CloudRules.is_dev). While dev_locked the lobby is hidden behind the gate, the save is opened read only and no
@@ -155,6 +160,8 @@ func _ready() -> void:
 		cloud = CloudSync.new(self, CloudLink.new())
 		_watch_store()
 		cloud.start()
+	online = Online.new(self)
+	online.setup(OS.get_cmdline_user_args())
 	if dev_locked:
 		_show_gate()
 	WebProbe.attach(self)
@@ -224,7 +231,7 @@ func setup() -> void:
 func _exit_tree() -> void:
 	if _smoke and fight != null:
 		print("SMOKE fight steps=%d foes=%d drawn=%d level=%d kills=%d state=%d world_ms=%.3f heroes=%d" % [fight.steps,
-				fight.alive_count(), world.shown_foes, fight.heroes[0].level, fight.kills, state, world.last_ms,
+				fight.alive_count(), world.shown_foes, fight.mine().level, fight.kills, state, world.last_ms,
 				TestAccount.heroes().size()])
 
 
@@ -508,6 +515,10 @@ func account_ctx() -> AccountCtx:
 
 func show_menu() -> void:
 	end_run(true)
+	if coop != null:
+		var was: CoopGame = coop
+		coop = null
+		was.close()
 	if cues != null:
 		cues.lobby()
 		music.lobby()
@@ -587,6 +598,16 @@ func _warm_step(usec: int) -> void:
 	if world.warming > 0:
 		return
 	_model_us -= usec
+	if coop != null:
+		# Everybody's models: the lobby's loader reads the player's own (the lobby may not have shown it), the
+		# world's the companions'.
+		var own: String = LobbyScene.hero_model(_asked[0])
+		var here: bool = own == "" or menu.models.has(own) or not menu.models.may_try(own)
+		if not here:
+			menu.models.want(own, LobbyScene.hero_clip(_asked[0]))
+		if (world.want_party(coop.heroes()) and here) or _model_us <= 0:
+			_start_asked()
+		return
 	if _model_us <= 0 or not menu.models.busy(LobbyScene.hero_model(_asked[0])):
 		_start_asked()
 
@@ -598,6 +619,10 @@ func _start_asked() -> void:
 	extra_mods = _asked_mods
 	var same: bool = is_same(account, _asked_on)
 	_drop_asked()
+	if coop != null:
+		extra_mods = mods
+		_begin_coop()
+		return
 	if not same:
 		extra_mods = mods
 		show_menu()
@@ -677,6 +702,8 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 		_show_preparing()
 		return
 	end_run(true)
+	if online != null:
+		online.unready()
 	hero_i = hero
 	stage_i = stage
 	peril_n = peril if from < 0 else 0
@@ -701,11 +728,23 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 			AccountNum.truthy(asc["start_gift"]), AccountNum.truthy(asc["life"]))
 	if run_start["ward"] == true:
 		fight.start_ward()
-	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), _kept_arts(), _learned_manuals())
+	fight.account_arts(0, int(AccountNum.f(built["heroLevel"])), kept_arts(), learned_manuals())
 	if AccountNum.truthy(asc["mode"]):
 		fight.ascent_mode(int(AccountNum.f(asc["from"])))
 	driver = FightDriver.new(fight)
-	world.begin_fight(fight, TestAccount.hero_color(hero))
+	_open_fight()
+	# game.js runStart's announcement, for touch or for keys.
+	tutor.run_began(fight, from)
+	hud.note("Drag anywhere to move  ·  tap Wind Step to dash" if touch.used else "Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
+	if driver.waiting():
+		_open_choice()
+	world.update(fight, 0.0)
+	hud.update(fight, 0.0)
+
+
+## The fight made is put on screen.
+func _open_fight() -> void:
+	world.begin_fight(fight, TestAccount.hero_color(hero_i))
 	world.fx.cine = settings == null or settings.cine
 	world.fx.running = true
 	world.visible = true
@@ -721,16 +760,77 @@ func start_fight(hero: int, stage: int, peril: int, seed_in: int = -1, from: int
 	if cues != null:
 		cues.run_start(fight.look)
 		music.run_start()
-	# game.js runStart's announcement, for touch or for keys.
-	tutor.run_began(fight, from)
-	hud.note("Drag anywhere to move  ·  tap Wind Step to dash" if touch.used else "Move: WASD or arrows   ·   Wind Step: Space   ·   Pause: Esc")
-	if driver.waiting():
-		_open_choice()
+
+
+## The server began the party's fight, or this player is back in it (Online). The world is prepared behind its screen,
+## with the companions' models, and the server told when it is ready (CoopGame.begin).
+func start_coop(start: Dictionary) -> void:
+	if coop != null and coop.same(start):
+		coop.back(start)
+		return
+	show_menu()
+	var c: CoopGame = CoopGame.new(self, online, start)
+	if c.error != "" or dev_locked:
+		print("COOP refused: " + c.error)
+		online.leave()
+		menu.flash(Online.word("left", "bad"))
+		return
+	coop = c
+	var f: Fight = c.run.fight
+	_asked = PackedInt64Array([f.mine().index, f.stage_index, f.peril, 0, -1])
+	_asked_mods = []
+	_asked_on = account
+	_model_us = PARTY_WAIT_US
+	menu.close_dialog()
+	menu.visible = false
+	menu.loads_while_hidden = true
+	_show_preparing()
+
+
+func _begin_coop() -> void:
+	fight = coop.run.fight
+	driver = coop.driver
+	hero_i = fight.mine().index
+	stage_i = fight.stage_index
+	peril_n = fight.peril
+	ascent_from = -1
+	fight_seed = int(coop.seed_value)
+	_rank_before = AccountProgress.rank_index(account)
+	# The account as it was when the hero was sent; a game started anew works it out again.
+	run_start = online.run_start
+	if run_start.is_empty() or online.hero != hero_i:
+		run_start = RunBank.start(account, hero_i, stage_i, -1, false)
+	banked = {}
+	run_open = true
+	coop.begin()
+	_open_fight()
+	hud.note("You fight together: stay close" if fight.coop.bond_on else "You fight together")
 	world.update(fight, 0.0)
 	hud.update(fight, 0.0)
 
 
+## The co-op fight is over: its results.
+func coop_over() -> void:
+	hud.hide_pause()
+	_show_result()
+
+
+## The server put the player out of the party or its fight (why: data/view/online.json "left"). A running fight ends
+## here and is banked as it stands.
+func coop_left(why: String) -> void:
+	if coop != null and not coop.ended():
+		coop.out = true
+		_drop_asked()
+		show_menu()
+	if why != "" and state == State.MENU:
+		menu.flash(Online.word("left", why))
+
+
 func restart() -> void:
+	if coop != null:
+		show_menu()
+		menu.open_page("party")
+		return
 	tutor.again()
 	start_fight(hero_i, stage_i, peril_n, -1, ascent_from)
 
@@ -755,6 +855,8 @@ func _process(_delta: float) -> void:
 		set_portrait(touch.used and shape.y > shape.x)
 	if cloud != null:
 		cloud.poll()
+	if online != null:
+		online.poll()
 	frame(mini(us, MAX_FRAME_US))
 
 
@@ -776,11 +878,14 @@ func frame(usec: int) -> void:
 
 func _frame_fight(usec: int) -> void:
 	var dt: float = usec / 1000000.0
+	if coop != null:
+		_frame_coop(usec, dt)
+		return
 	var holding: bool = not world.masters.pending.is_empty()
 	if state == State.RUNNING and holding:
 		driver.reset_clock()
 	elif state == State.RUNNING:
-		var mv: Vector2 = _move()
+		var mv: Vector2 = player_move()
 		driver.advance(usec, mv.x, mv.y, world.masters.stream_encounters)
 		world.note_events(fight, driver.frame_events)
 		hud.take_events(fight, driver.frame_events)
@@ -805,6 +910,20 @@ func _frame_fight(usec: int) -> void:
 	elif driver.slow_frames > 0:
 		# The fight could not keep up with real time this last second: it is playing slower than it should.
 		hud.time_label.text += "  (slowed)"
+
+
+## A co-op frame: the fight goes on whatever is open on this screen.
+func _frame_coop(usec: int, dt: float) -> void:
+	if state != State.RESULT:
+		coop.frame(usec)
+	_keep_purse()
+	if state != State.RUNNING:
+		touch.end_stick()
+	hud.show_stick(touch)
+	var still: bool = state == State.RESULT or not coop.run.choosing.is_empty()
+	world.fx.running = not still
+	world.update(fight, dt)
+	hud.update(fight, 0.0 if still else dt)
 
 
 ## The sound of a frame: what the game is doing, the per-frame sounds (low health, the gust, merged kills), the
@@ -836,7 +955,8 @@ func settings_changed(which: String = "") -> void:
 		hud.show_settings()
 
 
-func _move() -> Vector2:
+## The player's wish to move now: the keys or the stick (a script's in a test).
+func player_move() -> Vector2:
 	if scripted:
 		return script_move
 	var v: Vector2 = Vector2.ZERO
@@ -1066,7 +1186,7 @@ func handle_key(code: Key) -> bool:
 				return true
 			if hud.readout.visible:
 				return false
-			if code == KEY_R:
+			if code == KEY_R and coop == null:
 				restart()
 				return true
 			if code == KEY_M:
@@ -1091,7 +1211,7 @@ func _keep_purse() -> void:
 	var began: bool = fight.asc != null and fight.asc.began and run_open
 	var key: String = ""
 	if began:
-		key = "%s|%d|%s" % [fight.asc.on, fight.asc.pay.size(), fight.heroes[0].stats.get_stat("jade_find")]
+		key = "%s|%d|%s" % [fight.asc.on, fight.asc.pay.size(), fight.mine().stats.get_stat("jade_find")]
 	if key == _purse_n:
 		return
 	_purse_n = key
@@ -1100,7 +1220,7 @@ func _keep_purse() -> void:
 		hud.trial_jade = -1.0
 		return
 	var ctx: AccountCtx = AccountCtx.new(RngStream.new(1), SaveStore.today(), SaveStore.now_ms(), store != null and store.stored)
-	var now: Dictionary = RunBank.sealed_now(account, ctx, RunBank.summary(fight, hero_i, run_start))
+	var now: Dictionary = RunBank.sealed_now(account, ctx, RunBank.summary(fight, hero_i, run_start, fight.view_seat))
 	hud.purse = now["ascent"] if fight.asc.on else {}
 	hud.trial_jade = AccountNum.f(now["trial_jade"])
 
@@ -1137,7 +1257,7 @@ func resume() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.RUNNING:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.RUNNING and coop == null:
 		pause()
 	# Closing the program on the Ascent (ascent.js pagehide): the climb is banked as a fall, so the sealed trial and
 	# the floors cleared are kept. Any other run left open is not banked, as in the JavaScript game.
@@ -1153,11 +1273,11 @@ func climbing() -> bool:
 ## Opens the next waiting choice (deals its hand), or goes back to the fight when none waits. A hand of boons only
 ## is taken by itself when auto-select is on (hud.js hudTryAutoChoice).
 func _open_choice() -> void:
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	while true:
 		while h.hand.is_empty():
 			if h.choices.is_empty():
-				_back_to_fight()
+				back_to_fight()
 				return
 			var before: int = fight.events.size()
 			choice = fight.next_choice(0)
@@ -1167,6 +1287,13 @@ func _open_choice() -> void:
 		if fight.result != "":
 			_show_result()
 			return
+	show_hand()
+
+
+## The hand dealt is put before the player.
+func show_hand() -> void:
+	if state == State.PAUSED:
+		hud.hide_pause()
 	state = State.CHOOSING
 	banishing = false
 	autoing = false
@@ -1183,7 +1310,8 @@ func _show_cards() -> void:
 
 ## The hand as it stands, with the tutorial's advice, without the tap grace starting again.
 func redraw_cards() -> void:
-	tutor.hand(fight, choice, banishing)
+	if coop == null:
+		tutor.hand(fight, choice, banishing)
 	hud.show_cards(fight, choice, banishing, (2 if autoing else 1) if all_boons() else 0)
 
 
@@ -1192,7 +1320,7 @@ func redraw_cards() -> void:
 func all_boons() -> bool:
 	if fight == null or choice.has("hand"):
 		return false
-	var hand: Array[Dictionary] = fight.heroes[0].hand
+	var hand: Array[Dictionary] = fight.mine().hand
 	if hand.is_empty():
 		return false
 	var some: bool = false
@@ -1204,16 +1332,30 @@ func all_boons() -> bool:
 	return some
 
 
-## The boon auto-select names (else the first card) taken through the fight's own pick, and told.
-func _auto_pick() -> bool:
+## The card auto-select takes of this hand (the boon it names, else the first), or -1: the player chooses.
+func auto_index() -> int:
 	if settings == null or settings.auto_boon == "" or not all_boons():
-		return false
-	var h: FightHero = fight.heroes[0]
-	var i: int = 0
+		return -1
+	var h: FightHero = fight.mine()
 	for k: int in h.hand.size():
 		if str(h.hand[k].get("id", "")) == settings.auto_boon:
-			i = k
-			break
+			return k
+	return 0
+
+
+## A note of what auto-select took in a co-op fight (the card is taken a moment later).
+func note_auto(card: Dictionary) -> void:
+	var m: Array = GameSettings.AUTO_META.get(str(card.get("id", "")), [])
+	if not m.is_empty():
+		hud.note(GameFont.shown("Auto · " + str(hud.card_text(fight, card)["name"])), Color.html(str(m[3])))
+
+
+## The boon auto-select names taken through the fight's own pick, and told.
+func _auto_pick() -> bool:
+	var i: int = auto_index()
+	if i < 0:
+		return false
+	var h: FightHero = fight.mine()
 	var card: Dictionary = h.hand[i]
 	var id: String = str(card.get("id", ""))
 	var hp_before: float = h.hp
@@ -1251,7 +1393,7 @@ func auto_off() -> void:
 		hud.show_settings()
 
 
-func _back_to_fight() -> void:
+func back_to_fight() -> void:
 	state = State.RUNNING
 	banishing = false
 	hud.hide_cards()
@@ -1262,8 +1404,14 @@ func _back_to_fight() -> void:
 func choose(i: int) -> void:
 	if state != State.CHOOSING:
 		return
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	if i < 0 or i >= h.hand.size():
+		return
+	if coop != null and banishing:
+		banishing = false
+		coop.choose(i, true)
+		if sound != null:
+			sound.q("banish")
 		return
 	var before: int = fight.events.size()
 	if banishing:
@@ -1280,6 +1428,9 @@ func choose(i: int) -> void:
 	if not m.is_empty() and settings != null:
 		settings.set_auto_boon(str(card.get("id", "")))
 		hud.note("Auto-select on · %s · Esc to change" % m[1], Color.html(str(m[3])))
+	if coop != null:
+		coop.choose(i, false)
+		return
 	fight.pick(0, i)
 	tutor.picked()
 	_take_loose_events(before)
@@ -1299,6 +1450,9 @@ func descend() -> void:
 func reroll() -> void:
 	if state != State.CHOOSING:
 		return
+	if coop != null:
+		coop.reroll()
+		return
 	var before: int = fight.events.size()
 	if fight.reroll(0):
 		banishing = false
@@ -1311,7 +1465,7 @@ func reroll() -> void:
 func toggle_banish() -> void:
 	if state != State.CHOOSING:
 		return
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	banishing = not banishing and h.banishes > 0
 	autoing = false
 	_show_cards()
@@ -1334,8 +1488,9 @@ func _show_result() -> void:
 	hud.hide_cards()
 	_bank()
 	_sound_end()
-	tutor.run_ended()
-	hud.show_result(fight, banked, account, tutor.guided)
+	if coop == null:
+		tutor.run_ended()
+	hud.show_result(fight, banked, account, tutor.guided and coop == null)
 
 
 ## The run into the account (RunBank.bank), then the save written when there is a store.
@@ -1367,11 +1522,13 @@ func _sound_end() -> void:
 func _bank() -> void:
 	run_open = false
 	var ctx: AccountCtx = account_ctx()
-	var r: AccountActions.Result = RunBank.bank(account, ctx, RunBank.summary(fight, hero_i, run_start))
+	var r: AccountActions.Result = RunBank.bank(account, ctx, RunBank.summary(fight, hero_i, run_start, fight.view_seat))
 	account = r.account
 	banked = r.value
 	if store != null and not store.write(account, ctx, r.writes):
 		save_failed()
+	if online != null and online.link.on():
+		online.report()
 
 
 ## A write the store refused or that failed (a full browser storage, a full disk): the player is told, unless the
@@ -1391,14 +1548,14 @@ func save_failed() -> void:
 			cloud.store_held()
 
 
-func _kept_arts() -> PackedStringArray:
+func kept_arts() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	for v: Variant in AccountArsenal.keep(account, store != null and store.stored):
 		out.append(str(v))
 	return out
 
 
-func _learned_manuals() -> PackedStringArray:
+func learned_manuals() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	for id: String in AccountContent.shared().manual_ids:
 		if AccountProgress.learned(account, id):

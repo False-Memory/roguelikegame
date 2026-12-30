@@ -1,0 +1,81 @@
+{
+  "about": "What the game says about friends, guilds, rankings and co-op (view/online, view/lobby/lobby_online.gd). errors: the server's words for a refusal (cloud/social.js, rooms.js), as sentences. why: why there is no connection. left: why a party or its fight was left. boards: the rankings, in the order shown.",
+  "errors": {
+    "bad_name": "A name has 2 to 16 letters or digits, and may hold single spaces, - and '.",
+    "name_taken": "That name is taken.",
+    "bad_tag": "A tag has 2 to 4 letters or digits.",
+    "tag_taken": "That tag is taken.",
+    "nobody": "No player with that name or number.",
+    "yourself": "That is you.",
+    "already": "You are friends already.",
+    "friends_full": "The list of friends is full.",
+    "asks_full": "Too many requests are waiting for an answer.",
+    "in_guild": "You are in a sect already.",
+    "no_guild": "There is no such sect.",
+    "guild_full": "The sect is full.",
+    "not_allowed": "You may not do that.",
+    "bad_request": "The server did not understand the request.",
+    "in_room": "You are in a party already.",
+    "no_room": "There is no party with that code.",
+    "room_full": "That party is full.",
+    "server_full": "No more parties fit on the server now. Try again later.",
+    "other_build": "The other players run a different version of the game. Reload the page to get the newest one.",
+    "playing": "That party is in a fight now.",
+    "alone": "A party needs at least two players.",
+    "not_ready": "Not everybody is ready.",
+    "not_here": "That player is not online.",
+    "server": "The server had a problem. Try again.",
+    "lost": "No answer from the server. Try again."
+  },
+  "why": {
+    "": "Connecting…",
+    "elsewhere": "Your account is open in another window, which has the online part now.",
+    "sign-in": "Your sign-in could not be checked. Trying again…",
+    "unreachable": "The online server cannot be reached. Trying again…",
+    "too much": "The connection was closed. Trying again…",
+    "guest": "Sign in to play with others: friends, sects, the Hero Roll and co-op need an account. Your progress stays as it is.",
+    "desktop": "Friends, sects, the Hero Roll and co-op need a sign-in, which only the website's game has."
+  },
+  "left": {
+    "kicked": "The host took you out of the party.",
+    "apart": "Your game no longer matched the others', so it left the fight. What you had earned is kept.",
+    "slow": "The party began without you: the world took too long to load.",
+    "idle": "The party was closed.",
+    "gone": "The connection was gone too long, and the party went on without you. What you had earned is kept.",
+    "bad": "This party's fight could not be begun."
+  },
+  "boards": [
+    {"id": "fame", "name": "Renown", "what": "Renown"},
+    {"id": "floor", "name": "Ascent", "what": "Floor"},
+    {"id": "trials", "name": "Trials", "what": "Stages cleared"},
+    {"id": "guilds", "name": "Sects", "what": "Renown together"}
+  ],
+  "names": {
+    "about": "The name roller (Online.roll_name): family + given, or first + last; 16 letters at most together, else drawn again.",
+    "family": ["Yun", "Shen", "Lu", "Gu", "Xie", "Ye", "Bai", "Jiang", "Su", "Pei", "Wen", "Qin", "Mu", "Luo", "Han", "Rong", "Yan", "Tang", "Ji", "Murong", "Shangguan", "Ouyang", "Dugu", "Linghu"],
+    "given": ["Qinghe", "Wuyou", "Changfeng", "Ruoxi", "Zhaoyue", "Yunshan", "Moran", "Tingxue", "Jinghong", "Xuan", "Lingyu", "Hanshan", "Feibai", "Yichen", "Suiyin", "Zhiyuan", "Biyu", "Tianlan", "Xingzhou", "Wanqing", "Beichen", "Anran", "Songbai", "Mingzhu"],
+    "first": ["Jade", "Iron", "Silent", "Drunken", "Crimson", "Frost", "Autumn", "Lone", "Moonlit", "Ink", "Cloud", "Plum", "Bamboo", "Lotus", "Thunder", "Snow", "Vermilion", "Ragged", "Smiling", "Nameless", "Golden", "Misty", "Nine Rivers", "White Robe"],
+    "last": ["Crane", "Sword", "Blade", "Heron", "Fist", "Tiger", "Hermit", "Lute", "Sabre", "Monk", "Swallow", "Spear", "Fan", "Pilgrim", "Dragon", "Palm", "Fox", "Ferryman", "Scholar", "Magpie", "Staff", "Ranger", "Carp", "Archer"]
+  },
+  "roles": ["Disciple", "Elder", "Sect Master"],
+  "party": {
+    "bond": "Sworn Bond",
+    "bond_text": "Stay together: a hero too far from every companion cannot heal, is hit twice as hard and loses health faster and faster.",
+    "rules": "Two to four players. Foes grow tougher and more numerous with each one. The party levels together, and the fight waits while anybody chooses a card. Stand by a fallen companion to help them up. Everybody keeps what the party earns. No Vows and no Ascent."
+  },
+  "fight": {
+    "far": "Too far from your companions",
+    "broken": "The bond is broken: go back to your companions!",
+    "down": "You have fallen. A companion who stands by you helps you up.",
+    "helped": "A companion is helping you up",
+    "waiting": "Waiting for %s to choose  ·  %d",
+    "clock": "The first card is taken in %d",
+    "lost": "Connection lost. Trying to get back…",
+    "behind": "Catching up with the others…",
+    "fallen": "%s has fallen",
+    "rescued": "%s is back on their feet",
+    "left": "%s left the fight",
+    "bond_broken": "%s strayed too far",
+    "you_rescued": "You are back on your feet"
+  }
+}

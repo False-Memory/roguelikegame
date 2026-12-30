@@ -113,7 +113,7 @@ func skip() -> void:
 	mode = Mode.OFF
 	_keep("done")
 	if guided and main.fight != null:
-		main.fight.heroes[0].armory.guided = false
+		main.fight.mine().armory.guided = false
 	guided = false
 	if main.hud != null:
 		main.hud.coach("", "")
@@ -146,7 +146,7 @@ func run_began(f: Fight, from: int) -> void:
 	_lessons.clear()
 	_goal_of = []
 	if guided:
-		f.heroes[0].armory.guided = true
+		f.mine().armory.guided = true
 		_coach(f)
 
 
@@ -215,7 +215,7 @@ func _next_basic() -> void:
 func run_frame(f: Fight, dt: float) -> void:
 	if mode != Mode.RUN or not guided:
 		return
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var at: Vector2 = Vector2(h.x, h.y)
 	if _last != Vector2.INF:
 		_walked += _last.distance_to(at)
@@ -241,7 +241,7 @@ func _coach(f: Fight) -> void:
 	elif basic < BASICS.size():
 		main.hud.coach(word("steps", BASICS[basic], "title"), _said("steps", BASICS[basic]))
 	else:
-		var a: Armory = f.heroes[0].armory
+		var a: Armory = f.mine().armory
 		var of: Array = [f.master != null, a.weapons.hash(), a.passives.hash(), a.awake.size(), a.fused.size(), a.banned.size()]
 		if of != _goal_of:
 			_goal_of = of
@@ -253,7 +253,7 @@ func _coach(f: Fight) -> void:
 static func goal(f: Fight) -> PackedStringArray:
 	if f.master != null:
 		return PackedStringArray([word("goals", "fight", "title"), word("goals", "fight", "text")])
-	var a: Armory = f.heroes[0].armory
+	var a: Armory = f.mine().armory
 	if a.fused.is_empty():
 		var wants: Array[Dictionary] = TutorialPlan.wants(a)
 		if not wants.is_empty() and str(wants[0]["why"]) == TutorialPlan.UNION:
@@ -290,7 +290,7 @@ func hand(f: Fight, c: Dictionary, banishing: bool) -> void:
 	if mode != Mode.RUN or not guided or banishing:
 		main.hud.advise(-1, "")
 		return
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	if c.has("hand"):
 		main.hud.advise(-1, word("hands", "blessing"))
 		return

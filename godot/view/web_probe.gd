@@ -178,6 +178,8 @@ func _call(args: Array) -> void:
 					mv.shown_models, clip, bl.arrived_n if bl != null else 0, bl.failed_n if bl != null else 0,
 					bl.loading() if bl != null else 0, bl.arrive_worst_ms if bl != null else 0.0,
 					mv.heroes.arrived_n if mv.heroes != null else 0])
+		"coop":
+			print("WEBCOOP " + _coop_state())
 		"scroll":
 			# Whether the page shown needs scrolling: its content's height against the scroll box's (view units).
 			print("WEBSCROLL page=%s content=%d view=%d" % [l.page, roundi(l.body.size.y), roundi(l.scroll.size.y)])
@@ -192,6 +194,20 @@ func _call(args: Array) -> void:
 				main.extra_mods = [["max", "=", float(100000000)]]
 				main.start_fight(0, clampi(int(cmd.substr(5)), 0, 5), 0, 7)
 				main.extra_mods = []
+			elif cmd.begins_with("walk:"):
+				# For the co-op check (tests/godot/coop-web.cjs): the hero walks this way by itself and takes first cards.
+				var way: PackedStringArray = cmd.substr(5).split(",")
+				main.scripted = true
+				main.script_move = Vector2(way[0].to_float(), way[1].to_float())
+				if main.state == GameMain.State.CHOOSING:
+					main.choose(0)
+			elif cmd.begins_with("swarm_at:"):
+				# For the co-op check (tests/godot/coop-web.cjs --swarm): the Swarm's moment, in fight seconds. Every game
+				# of the party is told the same before that moment, so their fights stay the same.
+				if main.fight != null:
+					main.fight.swarm_at = cmd.substr(9).to_float()
+			elif cmd.begins_with("join:"):
+				main.online.join(cmd.substr(5))
 			elif cmd.begins_with("lookset:"):
 				# For tuning the look by eye: lookset:<what>=<number> (post, exposure, glow, zoom: the camera's distance
 				# times the number, ink: the foes' outline 0 off, sink: how far
@@ -224,7 +240,7 @@ func _call(args: Array) -> void:
 			elif cmd.begins_with("rival:"):
 				# For the look check: a rival copying hero <n> beside the hero.
 				if main.fight != null:
-					var h: FightHero = main.fight.heroes[0]
+					var h: FightHero = main.fight.mine()
 					var rv: Foe = main.fight.spawn("rival", false, NAN, false, h.x + 160.0, h.y + 40.0)
 					if rv != null:
 						rv.look = clampi(int(cmd.substr(6)), 0, 6)
@@ -233,7 +249,7 @@ func _call(args: Array) -> void:
 				# gourd), and burn, ice, venom and chill on the four nearest foes.
 				if main.fight != null:
 					var f: Fight = main.fight
-					var h: FightHero = f.heroes[0]
+					var h: FightHero = f.mine()
 					var looks: Array = ViewData.part(ViewData.read(ShotView.DATA), "shots").keys()
 					for i: int in looks.size():
 						var id: String = str(looks[i])
@@ -273,8 +289,8 @@ func _call(args: Array) -> void:
 			elif cmd == "level":
 				# For the tutorial check: a level-up now, and the hero kept from falling.
 				if main.fight != null and main.state == GameMain.State.RUNNING:
-					main.fight.heroes[0].hp = main.fight.heroes[0].stats.get_stat("max")
-					Loot.queue_choice(main.fight, main.fight.heroes[0], "level")
+					main.fight.mine().hp = main.fight.mine().stats.get_stat("max")
+					Loot.queue_choice(main.fight, main.fight.mine(), "level")
 			elif cmd == "spoils":
 				# For the tutorial check: what a decent first run brings, so the tour has something to spend.
 				if main.fight != null:
@@ -308,7 +324,7 @@ static func checks_allowed() -> bool:
 static func _for_checks(cmd: String) -> bool:
 	if cmd == "master" or cmd == "volley" or cmd == "touch_save" or cmd == "swarm" or cmd == "mend" or cmd == "level" or cmd == "spoils":
 		return true
-	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:"]:
+	for p: String in ["look:", "crowd:", "rival:", "lookset:", "fx:", "walk:", "join:", "swarm_at:"]:
 		if cmd.begins_with(p):
 			return true
 	return false
@@ -317,7 +333,7 @@ static func _for_checks(cmd: String) -> bool:
 ## For screenshots of the results: the fight as a full run would leave it. The art levels, the damage by source, the loot
 ## and the graph's samples are made up here, and a build for the checks says so nowhere else.
 func _as_if_ran(f: Fight) -> void:
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	var left: float = 412000.0
 	for id: String in ["sword", "palm", "fan", "bell", "guqin", "spirit"]:
 		if ar.weapons.size() < 6 and not ar.weapons.has(id):
@@ -354,7 +370,7 @@ func _as_if_ran(f: Fight) -> void:
 func _fx_show(what: String) -> void:
 	var f: Fight = main.fight
 	var fx: FightFx = main.world.fx
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var evs: Array[Dictionary] = []
 	match what:
 		"level":
@@ -571,7 +587,7 @@ func _bench() -> void:
 		var s1: int = Time.get_ticks_usec()
 		g.step()
 		worst = maxi(worst, Time.get_ticks_usec() - s1)
-		g.heroes[0].hp = g.heroes[0].stats.get_stat("max")
+		g.mine().hp = g.mine().stats.get_stat("max")
 		most = maxi(most, g.foes.size())
 	us = Time.get_ticks_usec() - t0
 	print("WEBBENCH storms: %d steps of stage 6 at Tribulation 5, %.3f ms a step, worst %.2f ms, up to %d foes" % [
@@ -784,7 +800,7 @@ func _touch_state() -> String:
 	parts.append("yaw=%.3f" % l.showcase.yaw)
 	parts.append("hero_pick=%d" % l.hero)
 	if main.fight != null:
-		var h: FightHero = main.fight.heroes[0]
+		var h: FightHero = main.fight.mine()
 		parts.append("readout=%s" % main.hud.readout.is_visible_in_tree())
 		if main.hud.readout.is_visible_in_tree():
 			parts.append("inspected=%s" % main.hud.readout.selected_id)
@@ -796,3 +812,15 @@ func _touch_state() -> String:
 	if main.settings != null:
 		parts.append("master=%.3f" % main.settings.master)
 	return " ".join(parts)
+
+
+## The co-op check's line: the connection, the party and the fight.
+func _coop_state() -> String:
+	var o: Online = main.online
+	var c: CoopGame = main.coop
+	var fight: String = "none"
+	if c != null and c.begun:
+		fight = "steps=%d waiting=%d waits=%d choosing=%d foes=%d time=%.1f" % [c.run.fight.steps, c.driver.waiting_steps(), c.driver.taken,
+				c.run.choosing.size(), c.run.fight.foes.size(), c.run.fight.time()]
+	return "on=%s room=%s players=%d state=%d build=%s fight: %s" % [o.link.on(), str(o.room.get("code", "-")),
+			(o.room.get("players", []) as Array).size(), main.state, Online.build().left(8), fight]

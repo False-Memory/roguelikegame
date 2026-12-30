@@ -57,6 +57,8 @@ var vows: Dictionary = {}
 var ascent: Dictionary = {}
 ## The endless stages past the sixth (endless.json; stage_rules): each stage's step past stage 6, names and texts.
 var endless: Dictionary = {}
+## Co-op's numbers (coop.json; Coop and CoopRun read them).
+var coop: Dictionary = {}
 ## Reasons the files could not be read; empty when all is well.
 var errors: PackedStringArray = PackedStringArray()
 var _dir: String = DIR
@@ -341,6 +343,9 @@ func _load(dir: String) -> void:
 	var asc: Variant = _read("ascent.json")
 	if asc is Dictionary:
 		ascent = asc
+	var co: Variant = _read("coop.json")
+	if co is Dictionary:
+		coop = co
 	var wp: Variant = _read("weapons.json")
 	if wp is Dictionary:
 		weapons = wp

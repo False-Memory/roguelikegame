@@ -4,7 +4,7 @@ extends RefCounted
 ## unmarked target. The run tally separately records actual health removed.
 
 static func rows(f: Fight, slot: Dictionary) -> Dictionary:
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var id: String = str(slot["id"])
 	var lv: int = slot["level"]
 	match str(slot["kind"]):

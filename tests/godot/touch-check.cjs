@@ -335,9 +335,13 @@ async function main() {
 
     // Pause by tap, resume by tap.
     await shot('7-fight')
-    while (STATES[+(await state(p)).state] === 'CHOOSING') { await sleep(400); await tapAt('card:0', 'a card') }
-    await tapAt('pad:pause', 'the pause button')
-    s = await state(p)
+    // The fight runs on, so a level-up can open its cards just before the tap lands: then the cards first, and again.
+    for (let i = 0; i < 4; i++) {
+      while (STATES[+(await state(p)).state] === 'CHOOSING') { await sleep(400); await tapAt('card:0', 'a card') }
+      await tapAt('pad:pause', 'the pause button')
+      s = await state(p)
+      if (STATES[+s.state] !== 'CHOOSING') break
+    }
     if (STATES[+s.state] !== 'PAUSED') fail('the pause button did not pause (' + STATES[+s.state] + ')')
     await shot('8-pause')
     await tapAt('button:Resume', 'Resume')

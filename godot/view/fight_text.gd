@@ -108,7 +108,7 @@ static func chips(f: Fight, st: Dictionary, purse: Dictionary) -> String:
 
 ## The name an art shows: its awakened name once awake (arts.js artSummary).
 static func art_label(f: Fight, id: String) -> String:
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	var a: Dictionary = f.data.arts.get(id, {})
 	if ar.awake.has(id) and a.has("awaken"):
 		return str((a["awaken"] as Dictionary).get("name", id))
@@ -152,7 +152,7 @@ static func unlock_text(f: Fight, def: Dictionary) -> String:
 		return ""
 	var u: Dictionary = def["unlock"]
 	var t: String = LobbyText.unlock_text(def)
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	for w: Variant in def.get("needs", []):
 		var pa: Dictionary = ar._awakener(str(w))
 		if pa.has("unlock") and not ar.unlocked(pa) and not _met(pa["unlock"] as Dictionary, u):
@@ -164,7 +164,7 @@ static func unlock_text(f: Fight, def: Dictionary) -> String:
 
 ## arts.js artRecipes: the awakening of each weapon held, then the unions this hero can still reach. [text, done].
 static func recipes(f: Fight) -> Array:
-	var ar: Armory = f.heroes[0].armory
+	var ar: Armory = f.mine().armory
 	var out: Array = []
 	for id: Variant in ar.weapons:
 		var sid: String = str(id)
@@ -235,7 +235,7 @@ static func loot_so_far(f: Fight, jade: float) -> Array[Dictionary]:
 
 ## hud.js hudStats: the hero's numbers now.
 static func stat_rows(f: Fight) -> Array:
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var s: StatSheet = h.stats
 	var charges: float = s.get_stat("dash_charges")
 	var rows: Array = [

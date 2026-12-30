@@ -98,6 +98,12 @@ static func warning(f: Fight) -> bool:
 
 ## The hero the events gather around: the first one alive.
 static func focus(f: Fight) -> FightHero:
+	if f.coop != null:
+		# A party: each event gathers around another living hero.
+		for k: int in f.heroes.size():
+			var o: FightHero = f.heroes[(f.events_run + k) % f.heroes.size()]
+			if o.alive():
+				return o
 	for h: FightHero in f.heroes:
 		if h.alive():
 			return h
@@ -247,11 +253,11 @@ static func _fire(f: Fight, s: StageEvent) -> void:
 				if f.vows != null:
 					f.vows.on_rival(s.rival)
 		"swarm":
-			s.size = int(minf(_dn(s, "size_max"), _dn(s, "size") + _dn(s, "size_peril") * f.peril))
+			s.size = int(minf(_dn(s, "size_max"), _dn(s, "size") + _dn(s, "size_peril") * f.peril) * _swarm_mul(f))
 			s.band = []
 			s.wave = 0
 			s.next = _dn(s, "pulse")
-			_swarm_wave(f, s, int(_dn(s, "burst")))
+			_swarm_wave(f, s, int(_dn(s, "burst") * _swarm_mul(f)))
 	f._emit("event_begin", null, null, 0.0, s.id)
 	f.terrain.free_spot(s)
 
@@ -348,7 +354,8 @@ static func _tick(f: Fight, s: StageEvent, t: float) -> bool:
 					if not e.dead:
 						up.append(e)
 				s.band = up
-				var room: int = mini(int(_dn(s, "per_pulse")), int(_dn(s, "hold")) - s.band.size())
+				var room: int = mini(int(_dn(s, "per_pulse") * _swarm_mul(f)),
+					int(_dn(s, "hold") * (f.coop.crowd if f.coop != null else 1.0)) - s.band.size())
 				if room > 0:
 					_swarm_wave(f, s, room)
 			if s.wave < s.size:
@@ -415,6 +422,11 @@ static func _nearby(f: Fight, s: StageEvent, h: FightHero, d: float) -> void:
 	var a: float = f.rng.next() * TAU
 	s.spot_x = h.x + DetMathV8.cos_v8(a) * d
 	s.spot_y = h.y + DetMathV8.sin_v8(a) * d
+
+
+# How many times as many a party's Swarm brings.
+static func _swarm_mul(f: Fight) -> float:
+	return f.coop.swarm if f.coop != null else 1.0
 
 
 # n more of the Swarm (at most what is left of its size), evenly round a full ring about the focus hero from a
@@ -490,7 +502,7 @@ static func _rivals(f: Fight, t: float) -> void:
 				announce(f, str((defs["rival"] as Dictionary)["beaten_text"]).replace("{name}", e.name))
 		f.rivals_up = up
 	var g: Dictionary = paced_rules(f)["rivals"]
-	var open: bool = rival_window(f) and f.rivals_alive < int(FightData.num(g, "alive_max"))
+	var open: bool = rival_window(f) and f.rivals_alive < rivals_most(f)
 	# Paused (not rising) while two stand or the window is shut, so a third never comes the moment one falls.
 	if open:
 		f.rival_wait += f.dt
@@ -499,8 +511,22 @@ static func _rivals(f: Fight, t: float) -> void:
 	f.rival_next += FightData.num(g, "every")
 	if not open or warning(f) or (f.ev != null and f.ev.id == "swarm"):
 		return
-	if f.rng.next() < rival_chance(f):
+	if f.rng.next() >= rival_chance(f):
+		return
+	if f.coop == null:
 		rival_comes(f, t)
+		return
+	# A party: one for each living hero, near that hero, while there is room (rivals_most).
+	for h: FightHero in f.heroes:
+		if h.alive() and f.rivals_alive < rivals_most(f):
+			rival_comes(f, t, h)
+
+
+## The most rival duelists that may stand at once (a party's: data/fight/coop.json).
+static func rivals_most(f: Fight) -> int:
+	if f.coop != null:
+		return f.coop.rivals_most
+	return int(FightData.num(paced_rules(f)["rivals"] as Dictionary, "alive_max"))
 
 
 ## Whether a rival may come now: on a stage before its master, in the Ascent mode in a floor's wave before its
@@ -524,14 +550,15 @@ static func rival_chance(f: Fight) -> float:
 
 ## A rival duelist comes by the rule, alone (not the hero's own, away from the hero, off the solids); his chasing
 ## speed grows with every second he lives, and the chance starts again from 0. Null when the fight is full.
-static func rival_comes(f: Fight, t: float) -> Foe:
+## at: the hero he comes for (the events' focus when null); in a party no two of the same name stand together.
+static func rival_comes(f: Fight, t: float, at: FightHero = null) -> Foe:
 	var g: Dictionary = paced_rules(f)["rivals"]
-	var h: FightHero = focus(f)
+	var h: FightHero = at if at != null else focus(f)
 	var pool: Array[Dictionary] = []
 	var rivals: Array = f.data.events["rivals"]
 	for v: Variant in rivals:
 		var r: Dictionary = v
-		if int(FightData.num(r, "hero")) != h.index:
+		if int(FightData.num(r, "hero")) != h.index and (at == null or not _stands(f, str(r["name"]))):
 			pool.append(r)
 	var who: Dictionary = pool[int(f.rng.next() * pool.size())]
 	var spot: StageEvent = StageEvent.new()
@@ -558,6 +585,14 @@ static func rival_comes(f: Fight, t: float) -> Foe:
 	var defs: Dictionary = f.data.events["defs"]
 	announce(f, str((defs["rival"] as Dictionary)["challenge_text"]).replace("{name}", e.name))
 	return e
+
+
+# Whether a rival duelist of that name stands.
+static func _stands(f: Fight, who: String) -> bool:
+	for e: Foe in f.rivals_up:
+		if not e.dead and e.name == who:
+			return true
+	return false
 
 
 # One wave of the ambush from every side (evAmbushWave): a third of the band (the last wave the rest).

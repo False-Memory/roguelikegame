@@ -37,7 +37,7 @@ func press_dash() -> void:
 
 ## Hero 0 has a hand out or a choice queued.
 func waiting() -> bool:
-	var h: FightHero = fight.heroes[0]
+	var h: FightHero = fight.mine()
 	return not h.choices.is_empty() or not h.hand.is_empty()
 
 

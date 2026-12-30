@@ -190,6 +190,9 @@ var _near: int = 30
 var _far_x: float = 0.34
 var _far_y: float = 0.45
 var _cull: float = 1.15
+## The ground the camera sees, with room for a foe at its edge (WorldView.seen): foes outside it are not drawn.
+## Empty (a test without a camera): the square of _lim around the camera.
+var seen: Rect2 = Rect2()
 var _elite_col: Color = Color("#814a94")
 var _elite_mix: float = 0.7
 var _band: Vector2 = Vector2(0.24, 0.84)
@@ -612,7 +615,7 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 		s.cd = e.cd
 	var ox: float = e.x - _cx
 	var oy: float = e.y - _cy
-	if absf(ox) > _lim or absf(oy) > _lim:
+	if (absf(ox) > _lim or absf(oy) > _lim) if not seen.has_area() else not seen.has_point(Vector2(e.x, e.y)):
 		culled += 1
 		return true
 	var ddx: float = e.x - _px
@@ -755,6 +758,8 @@ func finish() -> void:
 		var a: float = _t - c.t
 		if a > 0.5 or a < 0.0:
 			c.on = false
+			continue
+		if seen.has_area() and not seen.has_point(Vector2(c.x, c.y)):
 			continue
 		if splats < 40 and _soft != null:
 			var grow: float = minf(1.0, a / 0.12)

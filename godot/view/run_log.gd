@@ -30,7 +30,7 @@ func sample(f: Fight, last: bool = false) -> void:
 	var now: float = f.time()
 	if not t.is_empty() and now < t[t.size() - 1] + (0.05 if last else every):
 		return
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	t.append(now)
 	damage.append(f.damage_total)
 	health.append(clampf(h.hp / maxf(h.stats.get_stat("max"), 1.0), 0.0, 1.0))

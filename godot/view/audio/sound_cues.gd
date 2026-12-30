@@ -31,7 +31,7 @@ func _init(m: SoundMixer) -> void:
 static func pan_at(f: Fight, x: float) -> float:
 	if f == null or f.heroes.is_empty() or is_nan(x):
 		return NAN
-	return clampf((x - f.heroes[0].x) / 480.0, -1.0, 1.0) * 0.75
+	return clampf((x - f.mine().x) / 480.0, -1.0, 1.0) * 0.75
 
 
 func _map(k: String) -> Dictionary:
@@ -114,7 +114,7 @@ func ui(kind: String) -> void:
 
 ## The events of a frame (sndListen).
 func hear(f: Fight, events: Array) -> void:
-	var hx: float = f.heroes[0].x if not f.heroes.is_empty() else 0.0
+	var hx: float = f.mine().x if not f.heroes.is_empty() else 0.0
 	for i: int in events.size():
 		var ev: Dictionary = events[i]
 		var type: String = ev["type"]
@@ -223,7 +223,7 @@ func _look(l: String) -> String:
 ## A master's attack let loose: its impact sound (sndG.castAt: hit_<attack> after the wind-up), and the hazard it
 ## makes (a quake ring, a whirlpool, frost fissures, the second ones later).
 func _master_fire(f: Fight, e: Foe, name: String) -> void:
-	var hx: float = f.heroes[0].x if not f.heroes.is_empty() else 0.0
+	var hx: float = f.mine().x if not f.heroes.is_empty() else 0.0
 	if SoundSynth.sound("hit_" + name).size() > 0:
 		mixer.q("hit_" + name, _pan(hx, e))
 	match name:
@@ -264,7 +264,7 @@ func frame(f: Fight, running: bool) -> void:
 			mixer.play_at("tally", i * 0.085, 0.0, 1.0, 1.0 + i * 0.06)
 	if not running or f == null or f.heroes.is_empty():
 		return
-	var h: FightHero = f.heroes[0]
+	var h: FightHero = f.mine()
 	var mx: float = h.stats.get_stat("max")
 	var low: bool = mx > 0.0 and h.hp > 0.0 and h.hp / mx < 0.25
 	if not low:
