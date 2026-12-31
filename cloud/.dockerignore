@@ -2,3 +2,7 @@
 !package*.json
 !server.js
 !start.js
+!online.js
+!rooms.js
+!social.js
+!wire.js
