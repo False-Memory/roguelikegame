@@ -39,15 +39,21 @@ var _id: int = 0
 ## id -> [Callable, ms asked].
 var _asked: Dictionary = {}
 var _round: int = 0
+## Names this window to the server, and whether it had the account before: a window that comes back by itself (its line
+## broke, the phone slept) must not send a newer sign-in away.
+var _page: String = "%08x%08x" % [randi(), randi()]
+var _had: bool = false
 
 
 func on() -> bool:
 	return state == Is.ON
 
 
-## Begins (or begins again at once).
-func start() -> void:
+## Begins (or begins again at once). anew: as a new sign-in, which takes the account from any other window.
+func start(anew: bool = false) -> void:
 	why = ""
+	if anew:
+		_had = false
 	tries = 0
 	if state == Is.OFF:
 		_again_at = 0
@@ -111,7 +117,7 @@ func poll() -> void:
 	var s: int = _ws.get_ready_state()
 	if s == WebSocketPeer.STATE_OPEN and state == Is.OPENING:
 		state = Is.GREETING
-		_ws.send_text(JsJson.write({"t": HELLO, "token": _token}))
+		_ws.send_text(JsJson.write({"t": HELLO, "token": _token, "page": _page, "again": _had}))
 		_token = ""
 	var peer: WebSocketPeer = _ws
 	while peer == _ws and _ws != null and _ws.get_available_packet_count() > 0:
@@ -137,6 +143,7 @@ func _take(text: String) -> void:
 		return
 	if str(m.get("t", "")) == "welcome":
 		state = Is.ON
+		_had = true
 		reached = true
 		tries = 0
 		why = ""

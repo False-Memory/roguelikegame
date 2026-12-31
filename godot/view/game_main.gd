@@ -45,6 +45,8 @@ var store: SaveStore = null
 var cloud: CloudSync = null
 ## Friends, guilds, rankings and parties, and the co-op fight on screen or being prepared (null: none).
 var online: Online = null
+## Up while the account is played elsewhere: this window stands still behind it.
+var away: AwayScreen = null
 var coop: CoopGame = null
 ## The developers' test build (export preset "Web (developers)", feature dev_only; or a check build opened with
 ## ?devonly): nothing is played, saved or sent until an account with a developer's number has signed in
@@ -826,6 +828,37 @@ func coop_left(why: String) -> void:
 		menu.flash(Online.word("left", why))
 
 
+## The account was signed in elsewhere (Online): nothing here goes on or is saved, and a screen says so. A run of the
+## player's own stands still behind it and is not lost.
+func sent_away() -> void:
+	pause()
+	away = AwayScreen.new(self)
+	add_child(away)
+
+
+## The player plays here again. In the browser the page is loaded anew, so that the account is the newest one; with a
+## run standing still behind the screen the game goes on as it was.
+func play_here() -> void:
+	if OS.has_feature("web") and not run_open:
+		JavaScriptBridge.eval("location.reload()", true)
+		return
+	let_back()
+	online.play_here()
+
+
+func let_back() -> void:
+	if away != null:
+		away.queue_free()
+		away = null
+
+
+# Silent while the account is played elsewhere.
+func sound_away(dt: float) -> void:
+	if sound != null:
+		sound.hidden = true
+		sound.tick(dt)
+
+
 func restart() -> void:
 	if coop != null:
 		show_menu()
@@ -857,6 +890,9 @@ func _process(_delta: float) -> void:
 		cloud.poll()
 	if online != null:
 		online.poll()
+	if away != null:
+		sound_away(mini(us, MAX_FRAME_US) / 1000000.0)
+		return
 	frame(mini(us, MAX_FRAME_US))
 
 
@@ -973,6 +1009,8 @@ func player_move() -> Vector2:
 
 ## Pointer events before the GUI sees them: touch, and the mouse that says touch is no longer in use.
 func _input(event: InputEvent) -> void:
+	if away != null:
+		return
 	# Under the "turn your phone sideways" screen no key reaches the game or the GUI (a focused button's Enter).
 	if (touch_event(event) or (event is InputEventKey and portrait_shown())) and is_inside_tree():
 		get_viewport().set_input_as_handled()
@@ -1498,6 +1536,9 @@ func _show_result() -> void:
 ## (hud.js: end() with no win): it is banked as a loss and saved. Nothing when no run is open. quiet: left by a
 ## restart, the lobby or closing the program, so the end's sounds (defeat, tally, rank gong) are not played.
 func end_run(quiet: bool = false) -> void:
+	# A co-op run that went on in another window of this account is banked there.
+	if coop != null and coop.moved:
+		run_open = false
 	if run_open and fight != null:
 		# After the master fell the run is a win (hud.js end(): won||run.won), so the master's loot comes first.
 		if fight.asc != null and fight.asc.began and fight.result == "":

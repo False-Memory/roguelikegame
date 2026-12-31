@@ -19,6 +19,8 @@ var error: String = ""
 var begun: bool = false
 ## The server has put this player out of the fight already.
 var out: bool = false
+## The account went to another window, which plays this fight on and banks it.
+var moved: bool = false
 var hud: CoopHud = null
 var seed_value: float = 0.0
 ## The hand last answered (or taken by the clock), and the real time since.

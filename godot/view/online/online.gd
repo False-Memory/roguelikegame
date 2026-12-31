@@ -158,13 +158,16 @@ func poll() -> void:
 		started = not started
 		if started:
 			gave_up = false
-			link.start()
+			link.start(true)
 		else:
 			link.stop()
 			_forget()
+			main.let_back()
 	if not started:
 		return
 	link.poll()
+	if link.why == "elsewhere" and main.away == null:
+		_sent_away()
 	if not link.reached and link.tries >= GIVE_UP and not gave_up:
 		gave_up = true
 		link.stop()
@@ -173,12 +176,33 @@ func poll() -> void:
 
 
 ## The player opened the page: a server that was given up on, or is asked again later, is asked now. Never called when
-## the page is only built again, which every lost connection does. A connection another window has stays there until
-## "Try again" is pressed: two windows would push each other out without end.
+## the page is only built again, which every lost connection does. An account signed in elsewhere stays there until
+## the player chooses to play here (AwayScreen).
 func wake() -> void:
 	if started and link.state == OnlineLink.Is.OFF and link.why != "elsewhere":
 		gave_up = false
 		link.start()
+
+
+## The player chose to play in this window again: the other one is sent away.
+func play_here() -> void:
+	gave_up = false
+	link.stop()
+	if started:
+		link.start(true)
+
+
+# The account was signed in elsewhere: the party and a running co-op fight went along with it, so nothing of them is
+# banked here, and this window plays no further.
+func _sent_away() -> void:
+	room = {}
+	invites.clear()
+	_back_to = ""
+	if main.coop != null and not main.coop.ended():
+		main.coop.moved = true
+		main.coop_left("")
+	main.sent_away()
+	_changed()
 
 
 func _forget() -> void:

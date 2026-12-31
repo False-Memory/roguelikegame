@@ -30,7 +30,10 @@ the same one; now and then they send a checksum, and a game that differs from th
 - Everybody banks the party's run for their own hero. A player who leaves banks what there was.
 - A broken connection has 60 seconds to come back; the game then catches up. The hero stands still meanwhile.
 - No Vows, no Ascent and no pause in co-op. A guest may join a stage they have not opened themselves.
-- An account is online in one window at a time: the one opened last. The other says so and offers "Try again".
+- An account plays in one window at a time: the newest sign-in. The other one's game stops behind a full screen
+  (`AwayScreen`) that says so and offers "Play here", which sends the newer one away in turn. A party and a running
+  co-op fight go to the newest window and are banked there; a run played alone stands still behind the screen. A window
+  that comes back by itself (a broken line, a phone that slept) says `again` and does not take the account back.
 - All games in a party must hold the same fight rules (`Online.build()`): a page left open over an update is told to
   reload.
 
