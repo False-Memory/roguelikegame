@@ -58,7 +58,7 @@ export function createOnline({ db, origin, playerOf, now = Date.now }) {
       } else if (social.has(m.do)) {
         const { to, tell, ...rest } = social.act(n, m.do, a)
         out = dress(m.do, rest)
-        if (to !== undefined) { send(to, { t: 'news', of: 'friends' }); if (rest.now !== undefined) out.name = social.card(to).name }
+        if (to) { send(to, { t: 'news', of: 'friends' }); if (rest.now !== undefined) out.name = social.card(to).name }
         for (const x of tell || []) if (x !== n) send(x, { t: 'news', of: 'guild' })
       } else throw new Refusal('bad_request')
       out = { id: m.id, ok: true, ...out }
@@ -95,14 +95,14 @@ export function createOnline({ db, origin, playerOf, now = Date.now }) {
     let m
     try { m = JSON.parse(text) } catch { return c.wire.close(1007) }
     if (!m || typeof m !== 'object') return c.wire.close(1007)
-    if (c.number === null) return m.t === 'hello' && !c.asked ? void hello(c, m) : c.wire.close(4001)
+    if (!c.number) return m.t === 'hello' && !c.asked ? void hello(c, m) : c.wire.close(4001)
     if (typeof m.do === 'string') request(c, m)
     else if (typeof m.t === 'string') rooms.fightWord(c.number, m)
   }
   function closed(c) {
     c.shut = true
     strangers.delete(c)
-    if (c.number === null || here.get(c.number) !== c) return
+    if (!c.number || here.get(c.number) !== c) return
     here.delete(c.number)
     social.seen(c.number)
     rooms.away(c.number)
@@ -113,7 +113,7 @@ export function createOnline({ db, origin, playerOf, now = Date.now }) {
   const pulse = setInterval(() => {
     const t = now()
     for (const c of [...here.values(), ...strangers]) {
-      if (c.number === null && t - c.made > HELLO_MS || c.quiet >= 2) { c.wire.close(1001); continue }
+      if (!c.number && t - c.made > HELLO_MS || c.quiet >= 2) { c.wire.close(1001); continue }
       c.quiet++
       c.wire.ping()
     }
@@ -131,8 +131,7 @@ export function createOnline({ db, origin, playerOf, now = Date.now }) {
       if (strangers.size >= STRANGERS) return refuse('503 Service Unavailable')
       const wire = accept(req, socket, head)
       if (!wire) return
-      // number: null until the sign-in is checked. 0 is a player (the developers' accounts are 0 to 10).
-      const c = { wire, number: null, asked: false, shut: false, quiet: 0, page: '', made: now(), at: now(), left: BURST }
+      const c = { wire, number: 0, asked: false, shut: false, quiet: 0, page: '', made: now(), at: now(), left: BURST }
       strangers.add(c)
       wire.onText = text => { c.quiet = 0; heard(c, text) }
       wire.onPong = () => { c.quiet = 0 }
