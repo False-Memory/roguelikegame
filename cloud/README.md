@@ -33,7 +33,10 @@ computer use separate browser profiles. A concurrent write pauses sync until
 the player compares both versions again.
 
 The first authenticated save lookup assigns a number starting at 11. Numbers
-0–10 are unassigned. Identity is the verified issuer and subject. Changing
+1–10 are reserved. On startup, the cloud service moves the legacy player #0
+and their Fellowship records to #1 in one transaction. Back up the database
+before rebuilding and restarting the cloud service to apply the migration.
+Identity is the verified issuer and subject. Changing
 Clerk instances creates separate player records. Saves are player-provided
 snapshots and are unsuitable as trusted competitive scores.
 
