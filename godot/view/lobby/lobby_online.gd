@@ -52,7 +52,6 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	if o == null:
 		return
 	_shown = o.version
-	o.wake()
 	if not o.link.on():
 		_offline(l, body, o)
 		return

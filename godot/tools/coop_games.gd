@@ -6,7 +6,7 @@ extends SceneTree
 ## Godot --headless --path godot -s res://tools/coop_games.gd -- --account=<file> --online=ws://127.0.0.1:<port>/api/online
 ##   --case=social | apart (the heroes walk apart until the bond kills both) | cut (one connection breaks and comes
 ##   back) | leave (one player leaves the fight) | reload (one player's page is loaded anew) | away (one player leaves
-##   while the connection is gone)
+##   while the connection is gone) | twice (the same player in two windows, both on the Fellowship page)
 
 const PATIENCE_MS: int = 30000
 
@@ -21,6 +21,8 @@ var jade: float = 0.0
 var _urls: Array[Array] = []
 var _url: String = ""
 var _first: int = 0
+var _rounds: int = 0
+var _was_off: GameMain = null
 
 
 func _initialize() -> void:
@@ -39,7 +41,7 @@ func _initialize() -> void:
 		return
 	for i: int in 2:
 		games.append(_game())
-		_urls.append([url, "player %d" % (first + i)])
+		_urls.append([url, "player %d" % (first + (0 if case == "twice" else i))])
 	_url = url
 	_first = first
 	since = Time.get_ticks_msec()
@@ -87,7 +89,7 @@ func _process(_delta: float) -> bool:
 		return _end()
 	var a: GameMain = games[0]
 	var b: GameMain = games[1]
-	var both: bool = _social(a, b) if case == "social" else _fight(a, b)
+	var both: bool = _social(a, b) if case == "social" else _twice(a, b) if case == "twice" else _fight(a, b)
 	return _end() if both else false
 
 
@@ -101,6 +103,46 @@ func _end() -> bool:
 
 func _in_lobby(m: GameMain) -> bool:
 	return m.online.link.on() and not m.online.me.is_empty() and m._lobby_in <= 0 and m.world.warming <= 0
+
+
+# One account in two windows: the one opened last has the connection and keeps it; the other says so and waits.
+func _twice(a: GameMain, b: GameMain) -> bool:
+	var on: GameMain = a if a.online.link.on() else b
+	var off: GameMain = b if on == a else a
+	var past: int = Time.get_ticks_msec() - since
+	match step:
+		0:
+			if a._lobby_in > 0 or b._lobby_in > 0 or a.world.warming > 0 or b.world.warming > 0 \
+					or not on.online.link.on() or off.online.link.why != "elsewhere":
+				return false
+			LobbyOnline.tab = "party"
+			a.menu.open_page("party")
+			b.menu.open_page("party")
+			_rounds = a.online.link._round + b.online.link._round
+			_next()
+		1:
+			if past < 3000:
+				return false
+			_ok(a.online.link._round + b.online.link._round == _rounds, "two windows do not push each other out")
+			_ok(on.online.link.on() and off.online.link.why == "elsewhere", "one window has the connection")
+			_ok(off.menu.page_text().contains("open in another window"), "the other window says why")
+			_press(off, "Try again")
+			_was_off = off
+			_next()
+		2:
+			if not _was_off.online.link.on() or on != _was_off or off.online.link.why != "elsewhere":
+				return false
+			_ok(true, "the other window takes the connection when asked")
+			# A server that is gone: the page stays open, and the waits between the tries grow.
+			on.online.link.url = _url.replace("/api/online", "/nowhere")
+			on.online.link._ws.close()
+			_next()
+		3:
+			if _was_off.online.link.tries < 3:
+				return false
+			_ok(true, "a server that is gone is asked more and more seldom")
+			return true
+	return false
 
 
 func _social(a: GameMain, b: GameMain) -> bool:

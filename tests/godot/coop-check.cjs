@@ -1,6 +1,6 @@
 // Whole games playing together: starts the online test server (cloud/dev-online.js) and, for each case, one Godot with
 // two games in it (godot/tools/coop_games.gd). No windows, no sign-in, no saves. The cases run side by side.
-//   node tests/godot/coop-check.cjs [social|apart|cut|leave|reload|away ...]
+//   node tests/godot/coop-check.cjs [social|apart|cut|leave|reload|away|twice ...]
 // Godot is found as run.cjs finds it: GODOT, or C:/Users/<you>/godot/engine.
 const { spawn } = require('child_process')
 const path = require('path')
@@ -11,7 +11,7 @@ const godot = process.env.GODOT || [path.join(engine, 'Godot_v4.8-stable_win64_c
 // An empty save, only read: the player's own is never opened.
 const account = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'sworn-coop-')), 'account.json')
 fs.writeFileSync(account, '{}')
-const cases = process.argv.slice(2).length ? process.argv.slice(2) : ['social', 'apart', 'cut', 'leave', 'reload', 'away']
+const cases = process.argv.slice(2).length ? process.argv.slice(2) : ['social', 'apart', 'cut', 'leave', 'reload', 'away', 'twice']
 
 ;(async () => {
   const { devServer } = await import('../../cloud/dev-online.js')
@@ -29,6 +29,8 @@ const cases = process.argv.slice(2).length ? process.argv.slice(2) : ['social', 
     p.stderr.on('data', hear)
     p.on('close', code => {
       clearTimeout(stop)
+      // "twice" also asks an address that refuses it, which the engine reports.
+      if (c === 'twice') out = out.replace(/ERROR: (Not enough response headers\.|Invalid response headers\.)/g, 'refused: $1')
       const bad = code !== 0 || !out.includes(`COOP GAMES ${c}: PASSED`) || /SCRIPT ERROR|ERROR: (?!.*(leaked|still in use))/.test(out)
       console.log(`---- ${c}: ${bad ? 'FAILED' : 'passed'}`)
       console.log(bad ? out.slice(0, 4000) : out.split('\n').filter(l => /^(OK|fight of)/.test(l)).join('\n'))

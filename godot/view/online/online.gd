@@ -172,9 +172,11 @@ func poll() -> void:
 		_changed()
 
 
-## The page was opened, or its "Try again" pressed.
+## The player opened the page: a server that was given up on, or is asked again later, is asked now. Never called when
+## the page is only built again, which every lost connection does. A connection another window has stays there until
+## "Try again" is pressed: two windows would push each other out without end.
 func wake() -> void:
-	if started and not link.on() and link.state == OnlineLink.Is.OFF:
+	if started and link.state == OnlineLink.Is.OFF and link.why != "elsewhere":
 		gave_up = false
 		link.start()
 
@@ -308,7 +310,9 @@ static func number(card: Dictionary) -> int:
 func ask(what: String, args: Dictionary = {}, done: Callable = Callable()) -> void:
 	link.ask(what, args, func(r: Dictionary) -> void:
 		if r.has("error"):
-			main.menu.flash(word("errors", str(r["error"])))
+			# When another window took the connection, the page says so.
+			if link.why != "elsewhere":
+				main.menu.flash(word("errors", str(r["error"])))
 		else:
 			if r.has("guild"):
 				guild = r["guild"] if r["guild"] is Dictionary else {}
