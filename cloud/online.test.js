@@ -192,7 +192,7 @@ test('over a real connection: sign-in, friends seeing each other, an invitation,
   await new Promise(ok => server.listen(0, '127.0.0.1', ok))
   t.after(() => { server.online.stop(); server.close() })
   const port = server.address().port
-  const enter = async (n, token = 'player ' + n) => {
+  const enter = async (n, token = 'player ' + n, more = {}) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/api/online`), got = [], waits = []
     ws.onmessage = e => { got.push(JSON.parse(e.data)); for (const w of waits.splice(0)) w() }
     let shut
@@ -211,7 +211,7 @@ test('over a real connection: sign-in, friends seeing each other, an invitation,
     }
     let id = 0
     const ask = (what, a) => { say({ id: ++id, do: what, a }); const me = id; return wait(m => m.id === me) }
-    say({ t: 'hello', token })
+    say({ t: 'hello', token, ...more })
     return { ws, say, wait, ask, closed }
   }
   assert.equal(await (await enter(0, 'forged')).closed, 4001)
@@ -242,6 +242,25 @@ test('over a real connection: sign-in, friends seeing each other, an invitation,
   assert.equal((await a.ask('constructor')).error, 'bad_request')
   for (let i = 0; i < 400; i++) a.say({ t: 'i', m: [1, 1] })
   assert.equal(await a.closed, 1008)
+  // The newest sign-in has the account. One that comes back by itself does not take it from a newer one.
+  const welcome = m => m.t === 'welcome'
+  const first = await enter(21, undefined, { page: 'one' })
+  await first.wait(welcome)
+  const second = await enter(21, undefined, { page: 'two' })
+  await second.wait(welcome)
+  assert.equal(await first.closed, 4002)
+  assert.equal(await (await enter(21, undefined, { page: 'one', again: true })).closed, 4002)
+  assert.equal((await second.ask('friends.list')).ok, true)
+  // The same window back before its broken line was noticed; and nobody there any more.
+  const back = await enter(21, undefined, { page: 'two', again: true })
+  await back.wait(welcome)
+  assert.equal(await second.closed, 4002)
+  back.ws.close()
+  await back.closed
+  const late = await enter(21, undefined, { page: 'one', again: true })
+  await late.wait(welcome)
+  await (await enter(21, undefined, { page: 'one' })).wait(welcome)
+  assert.equal(await late.closed, 4002)
   // Bytes that are no WebSocket, and a frame too large.
   const raw = await new Promise(ok => { const c = connect(port, '127.0.0.1', () => c.write('GET /api/online HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n')); let s = ''; c.on('data', d => { s += d }); c.on('close', () => ok(s)) })
   assert.match(raw, /^HTTP\/1.1 400/)

@@ -1347,6 +1347,8 @@ func open_page(id: String) -> void:
 	if id == "heroes":
 		_heroes_seen()
 		return
+	if id == "party" and main != null and main.online != null:
+		main.online.wake()
 	refresh()
 
 

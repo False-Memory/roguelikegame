@@ -1,5 +1,5 @@
 {
-  "about": "What the game says about friends, guilds, rankings and co-op (view/online, view/lobby/lobby_online.gd). errors: the server's words for a refusal (cloud/social.js, rooms.js), as sentences. why: why there is no connection. left: why a party or its fight was left. boards: the rankings, in the order shown.",
+  "about": "What the game says about friends, guilds, rankings and co-op (view/online, view/lobby/lobby_online.gd). errors: the server's words for a refusal (cloud/social.js, rooms.js), as sentences. why: why there is no connection. away: the screen of a window whose account was signed in elsewhere. left: why a party or its fight was left. boards: the rankings, in the order shown.",
   "errors": {
     "bad_name": "A name has 2 to 16 letters or digits, and may hold single spaces, - and '.",
     "name_taken": "That name is taken.",
@@ -29,12 +29,20 @@
   },
   "why": {
     "": "Connecting…",
-    "elsewhere": "Your account is open in another window, which has the online part now.",
+    "elsewhere": "Your account was signed in elsewhere.",
     "sign-in": "Your sign-in could not be checked. Trying again…",
     "unreachable": "The online server cannot be reached. Trying again…",
     "too much": "The connection was closed. Trying again…",
     "guest": "Sign in to play with others: friends, sects, the Hero Roll and co-op need an account. Your progress stays as it is.",
     "desktop": "Friends, sects, the Hero Roll and co-op need a sign-in, which only the website's game has."
+  },
+  "away": {
+    "title": "Your account was signed in elsewhere",
+    "what": "Someone signed in to this account in another window or on another device, so the game has stopped here. Only one can play at a time.",
+    "run": "Your run is paused. It goes on if you play here again without closing this page.",
+    "not_you": "If that was not you, press \"Play here\" to send them away, then change your password and sign out the devices you do not know.",
+    "play": "Play here",
+    "account": "Account and devices"
   },
   "left": {
     "kicked": "The host took you out of the party.",

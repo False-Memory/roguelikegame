@@ -52,7 +52,6 @@ static func build(l: Lobby, body: VBoxContainer) -> void:
 	if o == null:
 		return
 	_shown = o.version
-	o.wake()
 	if not o.link.on():
 		_offline(l, body, o)
 		return
@@ -101,7 +100,7 @@ static func _offline(l: Lobby, body: VBoxContainer, o: Online) -> void:
 	l.para(p, o.why())
 	if l.main.cloud != null and not o.may() and o.link.url != "" and not l.main.cloud.off:
 		l.role(l.button(l.row(p), "Sign in", func() -> void: l.main.cloud.sign_in()), "primary")
-	elif o.gave_up or o.link.why == "elsewhere":
+	elif o.gave_up:
 		l.button(l.row(p), "Try again", func() -> void:
 			o.gave_up = false
 			o.link.start()

@@ -1,5 +1,8 @@
 // The players' live connection: one WebSocket at /api/online for friends, guilds, rankings and co-op rooms.
-//   the game's first message   {t:"hello", token}                  the sign-in's session token
+//   the game's first message   {t:"hello", token, page, again}     the sign-in's session token; page: a random word of
+//                              this window; again: it had the account before and comes back by itself
+//   an account is online in one window: the newest sign-in. The one before hears {t:"bye", why:"elsewhere"} and its
+//   connection ends (4002); so does one that comes back "again" while another window has the account.
 //   the answer                 {t:"welcome", me, room}
 //   a request and its answer   {id, do:"friends.add", a:{who:"..."}}  ->  {id, ok:true, ...} or {id, error:"word"}
 //   a fight's messages         {t:"i"|"check"|"over"|"loaded", ...}   no answer (rooms.js fightWords)
@@ -67,9 +70,11 @@ export function createOnline({ db, origin, playerOf, now = Date.now }) {
   }
   async function hello(c, m) {
     c.asked = true
+    c.page = String(m.page || '').slice(0, 64)
     let n
     try { n = await playerOf(String(m.token || '')) } catch { return c.wire.close(4001) }
     if (c.shut) return
+    if (m.again === true && here.has(n) && here.get(n).page !== c.page) return c.wire.close(4002)
     if (here.size >= PLAYERS && !here.has(n)) return c.wire.close(1013)
     strangers.delete(c)
     const old = here.get(n)
@@ -126,7 +131,7 @@ export function createOnline({ db, origin, playerOf, now = Date.now }) {
       if (strangers.size >= STRANGERS) return refuse('503 Service Unavailable')
       const wire = accept(req, socket, head)
       if (!wire) return
-      const c = { wire, number: 0, asked: false, shut: false, quiet: 0, made: now(), at: now(), left: BURST }
+      const c = { wire, number: 0, asked: false, shut: false, quiet: 0, page: '', made: now(), at: now(), left: BURST }
       strangers.add(c)
       wire.onText = text => { c.quiet = 0; heard(c, text) }
       wire.onPong = () => { c.quiet = 0 }
