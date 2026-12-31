@@ -11,6 +11,31 @@ export function clerkIssuer(key) {
   return 'https://' + domain.slice(0, -1)
 }
 
+function migratePlayerZero(db) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    // Keep the account and its Fellowship records together when moving the legacy player #0 to #1.
+    const moved = db.prepare('UPDATE players SET number=1 WHERE number=0').run()
+    const hasFellowship = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='online_players'")
+    if (moved.changes && hasFellowship.get()) {
+      db.exec(`
+        UPDATE online_players SET number=1,
+          name=CASE WHEN named=0 THEN 'Wanderer 1' ELSE name END,
+          fold=CASE WHEN named=0 THEN 'wanderer1' ELSE fold END
+          WHERE number=0;
+        UPDATE online_friends SET a=1 WHERE a=0;
+        UPDATE online_friends SET b=1 WHERE b=0;
+        UPDATE online_members SET number=1 WHERE number=0;
+        UPDATE online_guild_asks SET number=1 WHERE number=0;
+      `)
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
 export function createGame({ origin, key, file, root, verificationKey, legacyBridge }) {
   const issuer = key && clerkIssuer(key)
   const jwks = verificationKey || (issuer && createRemoteJWKSet(new URL(issuer + '/.well-known/jwks.json')))
@@ -26,6 +51,7 @@ export function createGame({ origin, key, file, root, verificationKey, legacyBri
     INSERT INTO sqlite_sequence(name,seq)
       SELECT 'players',10 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='players');
   `)
+  try { migratePlayerZero(db) } catch (error) { db.close(); throw error }
   const register = db.prepare('INSERT INTO players(issuer,subject) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM players WHERE issuer=? AND subject=?)')
   const read = db.prepare('SELECT number,revision,progress FROM players WHERE issuer=? AND subject=?')
   const write = db.prepare('UPDATE players SET progress=?,revision=revision+1 WHERE issuer=? AND subject=? AND revision=?')
