@@ -117,13 +117,21 @@ const summarize = async (pg, rec) => { rec.end = await pg.evaluate(() => ({ time
   if (want('memory')) {
     const rec = { name: 'memory 5 runs', errors: [], runs: [], notes: [] }
     const pg = await L.newPage(browser)
+    // The models load while the game runs; on a busy PC they came in the middle of the measured runs and looked like a
+    // leak. So each run is measured once none has been on its way for a second and a half (20 s at most).
+    const loading = new Set(); let last = Date.now()
+    pg.on('request', r => { if (/\/assets\/(heroes|enemies|bosses|weapons)\//.test(r.url())) { loading.add(r); last = Date.now() } })
+    for (const over of ['requestfinished', 'requestfailed']) pg.on(over, r => { if (loading.delete(r)) last = Date.now() })
+    const modelsIn = async () => { for (const t = Date.now(); (loading.size || Date.now() - last < 1500) && Date.now() - t < 20000;) await pg.waitForTimeout(100) }
     try {
       for (let i = 0; i < 5; i++) {
         const st = await L.startRun(pg, 0, 0)
         await pg.waitForTimeout(500)
+        await modelsIn()
         await L.ff(pg, 25)
         await pg.evaluate(() => { for (let k = 0; k < 40; k++) spawn('bandit', { x: p.x + 200 + k * 4, y: p.y + 100 }) ; for (let j = 0; j < 8; j++) artGrant(['sword','fan','staff','daggers','bell','palm','talisman','hammer'][j]) })
         await L.ff(pg, 10)
+        await modelsIn()
         const f = await L.frames(pg, 600)
         const js = await pg.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null)
         rec.runs.push({ run: i, start: st, mem: f.mem, programs: f.programs, jsHeapMB: js, r3On: f.r3On, bad: f.bad })
