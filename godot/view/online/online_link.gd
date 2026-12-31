@@ -12,6 +12,9 @@ const HELLO: String = "hello"
 const AGAIN_MS: Array[int] = [500, 1500, 3000, 6000, 15000, 30000, 60000]
 ## How long an answer, a sign-in token or a connection may take.
 const ANSWER_MS: int = 15000
+## A connection that held this long was a good one: the waits begin at the shortest again. One that is dropped at once,
+## each time, is asked more and more seldom.
+const HELD_MS: int = 10000
 ## Room for the turns of a whole fight, sent at once to a player who comes back.
 const INBOX: int = 4 << 20
 const INBOX_PACKETS: int = 65536
@@ -43,6 +46,7 @@ var _round: int = 0
 ## broke, the phone slept) must not send a newer sign-in away.
 var _page: String = "%08x%08x" % [randi(), randi()]
 var _had: bool = false
+var _on_at: int = 0
 
 
 func on() -> bool:
@@ -111,6 +115,8 @@ func poll() -> void:
 	if state != Is.ON and _ms() - _since > ANSWER_MS:
 		_fail("unreachable")
 		return
+	if state == Is.ON and tries > 0 and _ms() - _on_at > HELD_MS:
+		tries = 0
 	if _ws == null:
 		return
 	_ws.poll()
@@ -145,7 +151,7 @@ func _take(text: String) -> void:
 		state = Is.ON
 		_had = true
 		reached = true
-		tries = 0
+		_on_at = _ms()
 		why = ""
 	heard.call(m)
 

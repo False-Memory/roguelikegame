@@ -21,7 +21,8 @@ const cases = process.argv.slice(2).length ? process.argv.slice(2) : ['social', 
   const results = await Promise.all(cases.map((c, i) => new Promise(done => {
     let out = ''
     const p = spawn(godot, ['--headless', '--path', path.join(root, 'godot'), '-s', 'res://tools/coop_games.gd', '--',
-      '--account=' + account, '--online=' + url, '--case=' + c, '--first=' + (11 + i * 10)], { stdio: ['ignore', 'pipe', 'pipe'] })
+      '--account=' + account, '--online=' + url, '--case=' + c, // The friends are players 0 and 1: 0 is a number like any other.
+      '--first=' + (c === 'social' ? 0 : 11 + i * 10)], { stdio: ['ignore', 'pipe', 'pipe'] })
     const stop = setTimeout(() => p.kill(), 100000)
     // A script error ends the case at once (a moment later, so that the error is whole).
     const hear = d => { out += d; if (/SCRIPT ERROR/.test(out)) p.kill() }

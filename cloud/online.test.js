@@ -244,6 +244,18 @@ test('over a real connection: sign-in, friends seeing each other, an invitation,
   assert.equal(await a.closed, 1008)
   // The newest sign-in has the account. One that comes back by itself does not take it from a newer one.
   const welcome = m => m.t === 'welcome'
+  // Player 0 is a player like any other: heard after the welcome, told of a request, and gone when they leave.
+  const zero = await enter(0)
+  await zero.wait(welcome)
+  const one = await enter(1)
+  await one.wait(welcome)
+  assert.equal((await one.ask('friends.add', { who: 0 })).ok, true)
+  await zero.wait(m => m.t === 'news')
+  assert.equal((await zero.ask('friends.add', { who: 1 })).ok, true)
+  assert.equal((await one.ask('friends.list')).friends[0].online, true)
+  zero.ws.close()
+  await zero.closed
+  await one.wait(m => m.t === 'friend' && m.number === 0 && m.online === false)
   const first = await enter(21, undefined, { page: 'one' })
   await first.wait(welcome)
   const second = await enter(21, undefined, { page: 'two' })
