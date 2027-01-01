@@ -450,13 +450,13 @@ if(typeof artX!=='undefined'){
  arts.needle=artWeapon('needle','Heron’s Needle','针','#c9f2dc',
   'Wind Step leaves a jade needle behind; a thread of sword light ties it to you and cuts what it crosses.',
   ['Wind Step leaves a jade needle where you stood: for 2.6s a thread ties it to you and cuts what it crosses, then the needle flies home',
-   '+25% damage','The thread lasts 3.2s and stretches 20% farther','Two needles can stand at once','+25% damage'],
+   '+35% damage','The thread lasts 3.2s and stretches 20% farther','+25% damage · two needles can stand at once','+40% damage'],
   {name:'Heaven-Stitching Needle',desc:'A third needle, threads run from needle to needle as well, and every thread cuts 40% harder.',needs:'swift'},
   {hero:0,unlock:{stars:2},snd:'blade'})
  arts.parasol=artWeapon('parasol','Plum-Rain Parasol','伞','#f7a8b8',
   'Tosses a spinning parasol into the crowd: it draws foes in under a rain of needles, then snaps shut.',
   ['Toss a spinning parasol into the thickest crowd every 4.2s: it draws foes in under a rain of needles for 2.2s, then snaps shut',
-   '+25% damage','The parasol spins 20% wider and pulls harder','Toss 15% more often · the snap stuns for 0.6s','+25% damage'],
+   '+35% damage','The parasol spins 20% wider and pulls harder','+25% damage · toss 15% more often · the snap stuns for 0.6s','+40% damage'],
   {name:'Blossoms After Rain',desc:'The closing parasol scatters eight petals that fly home to you through the crowd.',needs:'rhythm'},
   {hero:1,unlock:{stars:2},snd:'paper'})
  fusions.push({id:'loom',name:'Heaven’s Loom',glyph:'织',color:'#fff0b8',needs:['sword','needle'],hero:0,unlock:{stars:4},snd:'blade',

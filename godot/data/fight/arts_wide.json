@@ -80,7 +80,7 @@
    "max": 5,
    "desc": "Two bronze discs bounce from foe to foe.",
    "levels": [
-    "Throw two cymbals that bounce between three foes every 1.8s",
+    "Throw two cymbals every 1.8s; each strikes a foe and bounces to three more",
     "+20% damage",
     "Cymbals bounce twice more",
     "+20% damage",
@@ -101,7 +101,7 @@
    "glyph": "炉",
    "color": "#b9a7d8",
    "max": 5,
-   "desc": "Sets down a ring of slowing smoke that burns.",
+   "desc": "Sets down a ring of smoke that slows and hurts.",
    "levels": [
     "Every 3s set down smoke that slows and hurts the foes in it",
     "+20% damage",
@@ -157,7 +157,7 @@
    ],
    "awaken": {
     "name": "Five-Peak Seal",
-    "desc": "Where it lands, the ground keeps shaking and stunning.",
+    "desc": "Where it lands, the ground keeps shaking, hurting and slowing foes.",
     "needs": "giant"
    },
    "snd": "blunt",
@@ -173,11 +173,11 @@
    "max": 5,
    "desc": "A kite circles far out and drops embers.",
    "levels": [
-    "A paper kite circles far around you, cutting foes and dropping embers",
+    "A paper kite circles far around you, cutting foes and dropping embers every 0.7s",
     "+20% damage",
-    "Drops embers 30% more often",
+    "Drops embers every 0.5s",
     "+20% damage",
-    "15% faster"
+    "Circles and drops embers 15% faster"
    ],
    "awaken": {
     "name": "Twin Phoenix Kites",
@@ -219,7 +219,7 @@
    "max": 5,
    "desc": "Fine needles chill foes; frozen foes shatter.",
    "levels": [
-    "Flick three needles at the nearest foe every 0.7s; they chill and pierce one foe",
+    "Flick three needles at the nearest foe every 0.7s; they chill, pierce one foe, and hit frozen foes for 50% more",
     "+20% damage",
     "One more needle",
     "+20% damage",
@@ -243,10 +243,10 @@
    "desc": "Heal over time while you go unhurt.",
    "levels": [
     "After 3s unhurt, heal 0.6 health a second",
-    "+0.6 a second",
-    "+0.6 a second",
-    "+0.6 a second",
-    "+0.6 a second"
+    "After 3s unhurt, heal 1.2 health a second",
+    "After 3s unhurt, heal 1.8 health a second",
+    "After 3s unhurt, heal 2.4 health a second",
+    "After 3s unhurt, heal 3 health a second"
    ],
    "wide": true,
    "manual": true
@@ -261,10 +261,10 @@
    "desc": "Standing still hardens you.",
    "levels": [
     "After 0.5s standing still, take 4% less damage",
-    "+4% while still",
-    "+4% while still",
-    "+4% while still",
-    "+4% while still"
+    "After 0.5s standing still, take 8% less damage",
+    "After 0.5s standing still, take 12% less damage",
+    "After 0.5s standing still, take 16% less damage",
+    "After 0.5s standing still, take 20% less damage"
    ],
    "wide": true,
    "manual": true
@@ -296,10 +296,10 @@
    "desc": "Kills quicken your attacks for a while.",
    "levels": [
     "Each kill gives +1% attack speed for 4s, up to 10 stacks",
-    "+1% a stack",
-    "+1% a stack",
-    "+1% a stack",
-    "+1% a stack"
+    "Each kill gives +2% attack speed for 4s, up to 10 stacks",
+    "Each kill gives +3% attack speed for 4s, up to 10 stacks",
+    "Each kill gives +4% attack speed for 4s, up to 10 stacks",
+    "Each kill gives +5% attack speed for 4s, up to 10 stacks"
    ],
    "wide": true
   },
@@ -313,10 +313,10 @@
    "desc": "Strike harder when badly hurt.",
    "levels": [
     "+6% damage below half health",
-    "+6% more",
-    "+6% more",
-    "+6% more",
-    "+6% more"
+    "+12% damage below half health",
+    "+18% damage below half health",
+    "+24% damage below half health",
+    "+30% damage below half health"
    ],
    "wide": true
   },
@@ -329,11 +329,11 @@
    "max": 5,
    "desc": "Wind Step leaves a burst of cutting feathers.",
    "levels": [
-    "Wind Step bursts feathers where you started; 4% quicker Wind Step",
-    "Bigger burst",
-    "Bigger burst",
-    "Bigger burst",
-    "Bigger burst"
+    "Wind Step bursts feathers where you started for 120% of your base damage · 4% quicker Wind Step",
+    "Wind Step bursts feathers where you started for 160% of your base damage · 4% quicker Wind Step",
+    "Wind Step bursts feathers where you started for 200% of your base damage · 4% quicker Wind Step",
+    "Wind Step bursts feathers where you started for 240% of your base damage · 4% quicker Wind Step",
+    "Wind Step bursts feathers where you started for 280% of your base damage · 4% quicker Wind Step"
    ],
    "wide": true
   },
@@ -364,8 +364,8 @@
    "desc": "Hits make foes bleed; a bleeding foe that falls heals you.",
    "levels": [
     "Hits bleed 15% of their damage a second for 2s; bleeding kills heal 1",
-    "Bleed 22%",
-    "Bleed 30%; bleeding kills heal 2"
+    "Hits bleed 22% of their damage a second for 2s; bleeding kills heal 1",
+    "Hits bleed 30% of their damage a second for 2s; bleeding kills heal 2"
    ],
    "wide": true
   },
@@ -378,9 +378,9 @@
    "max": 3,
    "desc": "Hits can root foes to the ground.",
    "levels": [
-    "5% chance to root a foe for 0.7s",
-    "8% chance",
-    "12% chance"
+    "5% chance a hit roots a foe for 0.7s",
+    "8% chance a hit roots a foe for 0.7s",
+    "12% chance a hit roots a foe for 0.7s"
    ],
    "wide": true,
    "manual": true
@@ -394,9 +394,9 @@
    "max": 3,
    "desc": "Critical hits call moonlight on a second foe.",
    "levels": [
-    "A critical hit strikes another foe nearby for 40%",
-    "60%",
-    "80%"
+    "A critical hit strikes another foe nearby for 40% of its damage",
+    "A critical hit strikes another foe nearby for 60% of its damage",
+    "A critical hit strikes another foe nearby for 80% of its damage"
    ],
    "wide": true
   },
@@ -409,9 +409,9 @@
    "max": 3,
    "desc": "Hits can loose a seeking ghost blade.",
    "levels": [
-    "6% chance a hit looses a ghost blade at another foe",
-    "9% chance",
-    "12% chance"
+    "6% chance a hit looses a ghost blade at another foe for 60% of its damage",
+    "9% chance a hit looses a ghost blade at another foe for 60% of its damage",
+    "12% chance a hit looses a ghost blade at another foe for 60% of its damage"
    ],
    "wide": true
   },
@@ -424,9 +424,9 @@
    "max": 3,
    "desc": "Foes you hit burst in shadow when they fall.",
    "levels": [
-    "A foe hit in the last 3s bursts for 80% damage when it falls",
-    "120%",
-    "160%"
+    "A foe hit in the last 3s bursts for 80% of your base damage when it falls",
+    "A foe hit in the last 3s bursts for 120% of your base damage when it falls",
+    "A foe hit in the last 3s bursts for 160% of your base damage when it falls"
    ],
    "wide": true
   }
@@ -441,7 +441,7 @@
     "whip",
     "ropedart"
    ],
-   "desc": "Whip and dart together; every third lash drags a ring of foes in and crushes them.",
+   "desc": "Whip and dart fight as one, 15% harder; every third lash drags a ring of foes in and crushes them.",
    "wide": true,
    "part_mul": 1.15,
    "bond": {
@@ -461,7 +461,7 @@
     "crane",
     "kite"
    ],
-   "desc": "Arrows and kite together; every volley also looses a ring of feathers.",
+   "desc": "Arrows and kite fight as one, 15% harder; every volley also looses a ring of feathers.",
    "wide": true,
    "part_mul": 1.15,
    "bond": {
@@ -481,7 +481,7 @@
     "cymbals",
     "drum"
    ],
-   "desc": "Cymbals and drum together; every second throw calls lightning that leaps through six foes.",
+   "desc": "Cymbals and drum fight as one, 15% harder; every second throw calls lightning that leaps to six more foes.",
    "wide": true,
    "part_mul": 1.15,
    "bond": {
@@ -500,7 +500,7 @@
     "censer",
     "sealstamp"
    ],
-   "desc": "Censer and seal together; every seal leaves a wide burning ash field.",
+   "desc": "Censer and seal fight as one, 15% harder; every seal leaves a wide burning ash field.",
    "wide": true,
    "part_mul": 1.15,
    "bond": {
@@ -522,7 +522,7 @@
     "hooks",
     "knives"
    ],
-   "desc": "Hooks and daggers together; every fourth sweep flings a ring of blades.",
+   "desc": "Hooks and daggers fight as one, 15% harder; every fourth sweep flings a ring of blades.",
    "wide": true,
    "part_mul": 1.15,
    "bond": {
@@ -542,7 +542,7 @@
     "needles",
     "palm"
    ],
-   "desc": "Needles and palm together; every fourth flick calls lightning that chills what it strikes.",
+   "desc": "Needles and palm fight as one, 15% harder; every fourth flick calls lightning that chills what it strikes.",
    "wide": true,
    "part_mul": 1.15,
    "bond": {
@@ -753,7 +753,7 @@
     "chord",
     "cymbals"
    ],
-   "desc": "Held Chord and Spinning Cymbals fight as one, 15% harder; every third Held Chord strike also calls lightning through five foes.",
+   "desc": "Held Chord and Spinning Cymbals fight as one, 15% harder; every third Held Chord strike also calls lightning that leaps to five more foes.",
    "wide": true,
    "part_mul": 1.15,
    "bond": {

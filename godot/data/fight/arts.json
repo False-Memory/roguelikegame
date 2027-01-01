@@ -102,7 +102,7 @@
    "max": 5,
    "desc": "Sound waves widen as they fly and pass through every foe.",
    "levels": [
-    "Pluck a sound wave at the nearest foe every 0.8s; it widens and passes through every foe",
+    "Pluck a sound wave at the nearest foe every 0.8s; it widens and passes through every foe. Plays 30% faster while you stand still",
     "+20% damage",
     "Play one more wave per note",
     "+20% damage · waves travel farther",
@@ -133,7 +133,7 @@
    ],
    "awaken": {
     "name": "Dragon-and-Snake Script",
-    "desc": "Strokes burn in cinnabar fire and every burst also flicks ink at a foe.",
+    "desc": "Strokes burn in cinnabar fire and every fourth stroke also flicks ink at a foe when it bursts.",
     "needs": "seal"
    },
    "hero": 5,
@@ -224,7 +224,7 @@
     "Stomp every 2.5s: a shockwave that knocks foes back and stuns them briefly",
     "+25% damage",
     "Shockwave 20% wider",
-    "Stomp 15% more often · stuns last twice as long",
+    "Stomp every 2.1s · stuns last twice as long",
     "+30% damage"
    ],
    "awaken": {
@@ -275,7 +275,7 @@
     "+30% damage",
     "Pulse reaches 15% farther",
     "+40% damage",
-    "Ring 15% more often"
+    "Ring every 1.7s"
    ],
    "awaken": {
     "name": "Heaven’s Chime",
@@ -322,7 +322,7 @@
    ],
    "awaken": {
     "name": "Nine Heavens Thunder",
-    "desc": "Lightning strikes twice as often and hits more foes.",
+    "desc": "Lightning strikes twice as often and hits two more foes, each strike at 70% damage.",
     "needs": "thunder"
    },
    "manual": true
@@ -666,10 +666,10 @@
    "desc": "Take less damage and reflect harm onto foes that touch you.",
    "levels": [
     "4% damage reduction · touching foes take 90% damage",
-    "+4% damage reduction · reflect 120%",
-    "+4% damage reduction · reflect 150%",
-    "+4% damage reduction · reflect 180%",
-    "+4% damage reduction · reflect 210%"
+    "+4% damage reduction · touching foes take 120% damage",
+    "+4% damage reduction · touching foes take 150% damage",
+    "+4% damage reduction · touching foes take 180% damage",
+    "+4% damage reduction · touching foes take 210% damage"
    ],
    "hero": 2,
    "unlock": {
@@ -686,10 +686,10 @@
    "desc": "Bonus damage to elites, bosses and unhurt foes.",
    "levels": [
     "+8% damage to elites, bosses and foes above 70% health",
-    "+16% to marked foes",
-    "+24% to marked foes",
-    "+32% to marked foes",
-    "+40% to marked foes"
+    "+16% damage to elites, bosses and foes above 70% health",
+    "+24% damage to elites, bosses and foes above 70% health",
+    "+32% damage to elites, bosses and foes above 70% health",
+    "+40% damage to elites, bosses and foes above 70% health"
    ],
    "hero": 3,
    "unlock": {
@@ -706,8 +706,8 @@
    "desc": "Hits ignite foes, burning them over time.",
    "levels": [
     "Hits burn for 30% of their damage per second for 2s",
-    "Burn 45% per second",
-    "Burn 60% per second for 3s"
+    "Hits burn for 45% of their damage per second for 2s",
+    "Hits burn for 60% of their damage per second for 3s"
    ]
   },
   {
@@ -719,9 +719,9 @@
    "max": 3,
    "desc": "Hits chill and slow foes, with a chance to freeze.",
    "levels": [
-    "Hits slow foes · 4% chance to freeze for 1s",
-    "Slow lasts longer · 7% freeze chance",
-    "10% freeze chance · frozen foes take 20% more damage"
+    "Hits slow foes for 1.5s · 4% chance to freeze for 1s",
+    "Hits slow foes for 2s · 7% chance to freeze for 1s",
+    "Hits slow foes for 2.5s · 10% chance to freeze for 1s · frozen foes take 20% more damage"
    ]
   },
   {
@@ -734,8 +734,8 @@
    "desc": "Hits can arc lightning to nearby foes.",
    "levels": [
     "10% of hits arc to 2 nearby foes for 50% damage",
-    "15% of hits arc to 3 foes",
-    "20% of hits arc to 4 foes for 70% damage"
+    "15% of hits arc to 3 nearby foes for 50% damage",
+    "20% of hits arc to 4 nearby foes for 70% damage"
    ]
   },
   {
@@ -748,8 +748,8 @@
    "desc": "Hits stack poison; poisoned foes take more damage.",
    "levels": [
     "Hits add poison (up to 5 stacks) · +2% damage taken per stack",
-    "Up to 8 stacks",
-    "Up to 12 stacks · +3% damage taken per stack"
+    "Hits add poison (up to 8 stacks) · +2% damage taken per stack",
+    "Hits add poison (up to 12 stacks) · +3% damage taken per stack"
    ]
   },
   {
@@ -776,10 +776,10 @@
    "desc": "Wind Step leaves a jade needle behind; a thread of sword light ties it to you and cuts what it crosses.",
    "levels": [
     "Wind Step leaves a jade needle where you stood: for 2.6s a thread ties it to you and cuts what it crosses, then the needle flies home",
-    "+25% damage",
+    "+35% damage",
     "The thread lasts 3.2s and stretches 20% farther",
-    "Two needles can stand at once",
-    "+25% damage"
+    "+25% damage · two needles can stand at once",
+    "+40% damage"
    ],
    "awaken": {
     "name": "Heaven-Stitching Needle",
@@ -802,10 +802,10 @@
    "desc": "Tosses a spinning parasol into the crowd: it draws foes in under a rain of needles, then snaps shut.",
    "levels": [
     "Toss a spinning parasol into the thickest crowd every 4.2s: it draws foes in under a rain of needles for 2.2s, then snaps shut",
-    "+25% damage",
+    "+35% damage",
     "The parasol spins 20% wider and pulls harder",
-    "Toss 15% more often · the snap stuns for 0.6s",
-    "+25% damage"
+    "+25% damage · toss 15% more often · the snap stuns for 0.6s",
+    "+40% damage"
    ],
    "awaken": {
     "name": "Blossoms After Rain",
@@ -952,10 +952,10 @@
    "desc": "A cinnabar line follows your steps; close it into a circle and every foe inside is condemned.",
    "levels": [
     "A cinnabar line follows your steps for 3.6s; close it into a circle and every foe inside is struck and slowed",
-    "+25% damage",
+    "+40% damage",
     "The line lasts 4.4s, so wider circles can close",
-    "+25% damage · condemned foes are stunned for 0.5s",
-    "Closing a circle recharges Wind Step by 1s"
+    "+40% damage · condemned foes are stunned for 0.5s",
+    "+20% damage · closing a circle recharges Wind Step by 1s"
    ],
    "awaken": {
     "name": "Sentence Without Appeal",

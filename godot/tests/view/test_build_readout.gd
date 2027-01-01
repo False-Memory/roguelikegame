@@ -38,7 +38,7 @@ func test_inspect_equipped_arts_pauses_and_shows_only_earned_levels() -> void:
 	eq(panel.buttons.keys(), ["sword", "tribulation", "seal", "flame", "totals"], "HUD order, then run totals")
 	ok(text.contains("Flame Scripture") and not text.contains("Jade Sword"), "one detail card")
 	ok(text.contains("This run") and text.contains("250 damage") and text.contains("Hits  5"), "selected art actuals")
-	ok(text.contains("Hits burn for 30%") and text.contains("Burn 45%") and not text.contains("Burn 60%"), "only earned levels")
+	ok(text.contains("Hits burn for 30%") and text.contains("burn for 45%") and not text.contains("burn for 60%"), "only earned levels")
 	(panel.buttons["seal"] as Button).pressed.emit()
 	ok(FightHud.panel_text(panel.list).contains("Spirit Seal"), "passive selected")
 	(panel.buttons["sword"] as Button).pressed.emit()
