@@ -99,57 +99,112 @@ static func drop(f: Fight, type: String, x: float, y: float, value: float = 0.0,
 ## qi_far away is dropped. The pick-ups are applied after the list is filtered, so a talisman's kills drop new loot
 ## into the kept list.
 static func collect(f: Fight) -> void:
-	var n: int = f.drops.size()
+	var drops: Array[Drop] = f.drops
+	var n: int = drops.size()
 	if n == 0:
 		return
 	var at: float = _n(f, "pickup_at")
+	var at2: float = at * at
 	var step: float = _n(f, "drift") * f.dt
 	var far: float = _n(f, "qi_far")
+	var far2: float = far * far
 	# Reused lists (as the JavaScript game's runGot), emptied after use; with one hero, its place and pickup range
 	# are read once a step.
 	var got: Array[Drop] = f._got
 	var by: Array[FightHero] = f._got_by
-	var solo: bool = f.heroes.size() == 1
-	var h: FightHero = f.heroes[0]
-	var reach: float = h.stats.get_stat("pickup")
+	var heroes: Array[FightHero] = f.heroes
+	var hcount: int = heroes.size()
 	var w: int = 0
-	# A party: every hero's pickup range, read once a step (picking up comes after this loop).
-	var reaches: PackedFloat64Array = PackedFloat64Array()
-	if not solo:
-		for m: FightHero in f.heroes:
-			reaches.append(m.stats.get_stat("pickup"))
-	for i: int in n:
-		var o: Drop = f.drops[i]
-		if not solo:
-			# Fight.nearest_hero, written inline.
-			h = f.heroes[0]
-			reach = reaches[0]
-			var best: float = INF
-			for k: int in reaches.size():
-				var m: FightHero = f.heroes[k]
-				if m.hp > 0.0:
-					var mx: float = m.x - o.x
-					var my: float = m.y - o.y
+	if hcount == 1:
+		var h: FightHero = heroes[0]
+		var hx: float = h.x
+		var hy: float = h.y
+		var reach: float = h.stats.pickup
+		var reach2: float = reach * reach
+		var check2: float = maxf(at2, reach2)
+		for i: int in n:
+			var o: Drop = drops[i]
+			var ax: float = hx - o.x
+			var ay: float = hy - o.y
+			var d2: float = ax * ax + ay * ay
+			if d2 < check2 or o.pull:
+				var d: float = sqrt(d2)
+				if d < at:
+					got.append(o)
+					by.append(h)
+					continue
+				if o.pull or d < reach:
+					var s: float = minf(d, step)
+					o.x += ax / d * s
+					o.y += ay / d * s
+				if d < far or o.type != "qi":
+					drops[w] = o
+					w += 1
+			else:
+				if d2 < far2 or o.type != "qi":
+					drops[w] = o
+					w += 1
+	else:
+		# Hoist living heroes' positions and pickup ranges once per step (co-op has <= 4 heroes).
+		var live_h: Array[FightHero] = []
+		var live_x: PackedFloat64Array = PackedFloat64Array()
+		var live_y: PackedFloat64Array = PackedFloat64Array()
+		var live_r: PackedFloat64Array = PackedFloat64Array()
+		var live_c2: PackedFloat64Array = PackedFloat64Array()
+		for k: int in hcount:
+			var m: FightHero = heroes[k]
+			if m.hp > 0.0:
+				live_h.append(m)
+				live_x.append(m.x)
+				live_y.append(m.y)
+				var rr: float = m.stats.pickup
+				live_r.append(rr)
+				live_c2.append(maxf(at2, rr * rr))
+		var ln: int = live_h.size()
+		var h0: FightHero = heroes[0]
+		var r0: float = h0.stats.pickup
+		for i: int in n:
+			var o: Drop = drops[i]
+			var ox: float = o.x
+			var oy: float = o.y
+			var h: FightHero = h0
+			var reach: float = r0
+			var check2: float = maxf(at2, r0 * r0)
+			var ax: float = h0.x - ox
+			var ay: float = h0.y - oy
+			var d2: float = ax * ax + ay * ay
+			if ln > 0:
+				var best: float = INF
+				for k: int in ln:
+					var mx: float = live_x[k] - ox
+					var my: float = live_y[k] - oy
 					var md: float = mx * mx + my * my
 					if md < best:
 						best = md
-						h = m
-						reach = reaches[k]
-		var ax: float = h.x - o.x
-		var ay: float = h.y - o.y
-		var d: float = sqrt(ax * ax + ay * ay)
-		if d < at:
-			got.append(o)
-			by.append(h)
-			continue
-		if o.pull or d < reach:
-			var s: float = minf(d, step)
-			o.x += ax / d * s
-			o.y += ay / d * s
-		if d < far or o.type != "qi":
-			f.drops[w] = o
-			w += 1
-	f.drops.resize(w)
+						ax = mx
+						ay = my
+						h = live_h[k]
+						reach = live_r[k]
+						check2 = live_c2[k]
+				d2 = best
+			if d2 < check2 or o.pull:
+				var d: float = sqrt(d2)
+				if d < at:
+					got.append(o)
+					by.append(h)
+					continue
+				if o.pull or d < reach:
+					var s: float = minf(d, step)
+					o.x = ox + ax / d * s
+					o.y = oy + ay / d * s
+				if d < far or o.type != "qi":
+					drops[w] = o
+					w += 1
+			else:
+				if d2 < far2 or o.type != "qi":
+					drops[w] = o
+					w += 1
+	drops.resize(w)
 	var g: int = got.size()
 	for j: int in g:
 		pick(f, by[j], got[j])

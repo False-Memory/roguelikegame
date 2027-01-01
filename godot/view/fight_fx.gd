@@ -175,6 +175,83 @@ var _art_fx: ArtLooks.Fx = ArtLooks.Fx.new()
 var _warm: String = ""
 var _ev: Dictionary = {}
 var _moves: Dictionary = {}
+# Cached parameters from data/view/effects.json (avoid per-hit/per-frame dictionary & Color.html lookups).
+var _sp_h_min: float = 10.0
+var _sp_h_k: float = 1.1
+var _sp_fl_life: float = 0.12
+var _sp_fl_k: float = 2.2
+var _sp_fl_add: float = 18.0
+var _sp_fl_col: Color = Color.WHITE
+var _sp_col: Color = Color.WHITE
+var _sp_g: float = 520.0
+var _sp_sp: float = 110.0
+var _sp_sp_r: float = 170.0
+var _sp_up: float = 60.0
+var _sp_up_r: float = 130.0
+var _sp_life: float = 0.28
+var _sp_life_r: float = 0.16
+var _sp_sz: float = 5.0
+var _sp_sz_r: float = 3.0
+var _sp_n: int = 4
+
+var _db_ink: Color = Color.WHITE
+var _db_g: float = 900.0
+var _db_sp: float = 70.0
+var _db_sp_r: float = 190.0
+var _db_boss_sp_k: float = 1.5
+var _db_up: float = 90.0
+var _db_up_r: float = 240.0
+var _db_life: float = 0.28
+var _db_life_r: float = 0.16
+var _db_sz: float = 3.0
+var _db_sz_r: float = 4.5
+var _db_sz_rb: float = 7.0
+var _db_h_k: float = 0.9
+var _db_n: float = 11.0
+var _db_boss_k: float = 2.0
+var _db_wisp_col: Color = Color.WHITE
+var _db_wisp_g: float = -40.0
+var _db_wisps: int = 6
+var _db_sm_life: float = 0.4
+var _db_sm_k: float = 2.0
+var _db_sm_col: Color = Color.WHITE
+var _db_fl_life: float = 0.14
+var _db_fl_k: float = 3.4
+var _db_fl_col: Color = Color.WHITE
+
+var _st_k: float = 1.15
+var _st_boss_k: float = 2.4
+var _st_life: float = 1.0
+var _st_drip: float = 0.2
+var _st_drip_k: float = 1.8
+var _st_drip_life: float = 0.9
+var _st_spread: float = 9.0
+var _st_col: Color = Color.WHITE
+var _st_alpha: float = 0.45
+var _st_fade: float = 0.5
+
+var _sh_amp: float = 14.0
+var _sh_fx: float = 83.0
+var _sh_fy: float = 71.0
+var _sh_kick_edge: float = 0.08
+var _sh_kick_most: float = 3.6
+var _sh_kick: float = 7.0
+
+var _num_jitter: float = 8.0
+var _num_life: float = 0.5
+var _num_size: int = 20
+var _crit_size: int = 26
+var _num_h: float = 52.0
+var _num_from: float = -16.0
+var _num_rise: float = 30.0
+var _num_fade: float = 0.15
+var _num_ow: int = 4
+var _tx_life_def: float = 1.3
+var _tx_size: int = 17
+var _tx_h: float = 36.0
+var _tx_rise: float = 52.0
+var _tx_fade: float = 0.4
+var _burst_life: float = 0.4
 
 
 ## The table, read once (JsJson: the same numbers as written).
@@ -251,6 +328,83 @@ func _init(w: WorldView = null) -> void:
 	_num_col = Color.html(str(num.get("color", "#fff1b7")))
 	_crit_col = Color.html(str(num.get("crit_color", "#ffb14a")))
 	_outline = Color.html(str(num.get("outline", "#061416e6")))
+	_num_jitter = _num(num, "jitter", 8.0)
+	_num_life = _num(num, "life", 0.5)
+	_num_size = int(_num(num, "size", 20.0))
+	_crit_size = int(_num(num, "crit_size", 26.0))
+	_num_h = _num(num, "height", 52.0)
+	_num_from = _num(num, "rise_from", -16.0)
+	_num_rise = _num(num, "rise", 30.0)
+	_num_fade = _num(num, "fade", 0.15)
+	_num_ow = int(ceilf(_num(num, "outline_w", 3.5)))
+	var txd: Dictionary = _sec("text")
+	_tx_life_def = _num(txd, "life", 1.3)
+	_tx_size = int(_num(txd, "size", 17.0))
+	_tx_h = _num(txd, "height", 36.0)
+	_tx_rise = _num(txd, "rise", 52.0)
+	_tx_fade = _num(txd, "fade", 0.4)
+	_burst_life = _num(_sec("burst"), "life", 0.4)
+	var sp: Dictionary = _sec("spark")
+	_sp_h_min = _num(sp, "height_min", 10.0)
+	_sp_h_k = _num(sp, "height_k", 1.1)
+	_sp_fl_life = _num(sp, "flash_life", 0.12)
+	_sp_fl_k = _num(sp, "flash_k", 2.2)
+	_sp_fl_add = _num(sp, "flash_add", 18.0)
+	_sp_fl_col = Color.html(str(sp.get("flash_color", "#fff4cf")))
+	_sp_col = _col(sp)
+	_sp_g = _num(sp, "gravity", 520.0)
+	_sp_sp = _num(sp, "speed", 110.0)
+	_sp_sp_r = _num(sp, "speed_rand", 170.0)
+	_sp_up = _num(sp, "up", 60.0)
+	_sp_up_r = _num(sp, "up_rand", 130.0)
+	_sp_life = _num(sp, "life", 0.28)
+	_sp_life_r = _num(sp, "life_rand", 0.16)
+	_sp_sz = _num(sp, "size", 5.0)
+	_sp_sz_r = _num(sp, "size_rand", 3.0)
+	_sp_n = int(_num(sp, "n", 4.0))
+	var db: Dictionary = _sec("debris")
+	_db_ink = _col(db)
+	_db_g = _num(db, "gravity", 900.0)
+	_db_sp = _num(db, "speed", 70.0)
+	_db_sp_r = _num(db, "speed_rand", 190.0)
+	_db_boss_sp_k = _num(db, "boss_speed_k", 1.5)
+	_db_up = _num(db, "up", 90.0)
+	_db_up_r = _num(db, "up_rand", 240.0)
+	_db_life = _num(db, "life", 0.28)
+	_db_life_r = _num(db, "life_rand", 0.16)
+	_db_sz = _num(db, "size", 3.0)
+	_db_sz_r = _num(db, "size_rand", 4.5)
+	_db_sz_rb = _num(db, "size_rand_boss", 7.0)
+	_db_h_k = _num(db, "height_k", 0.9)
+	_db_n = _num(db, "n", 11.0)
+	_db_boss_k = _num(db, "boss_k", 2.0)
+	_db_wisp_col = Color.html(str(db.get("wisp_color", "#7fffd0")))
+	_db_wisp_g = _num(db, "wisp_gravity", -40.0)
+	_db_wisps = int(_num(db, "wisps", 6.0))
+	_db_sm_life = _num(db, "smoke_life", 0.4)
+	_db_sm_k = _num(db, "smoke_k", 2.0)
+	_db_sm_col = Color.html(str(db.get("smoke_color", "#cfd9d2")))
+	_db_fl_life = _num(db, "flash_life", 0.14)
+	_db_fl_k = _num(db, "flash_k", 3.4)
+	_db_fl_col = Color.html(str(db.get("flash_color", "#e8fff4")))
+	var st: Dictionary = _sec("stain")
+	_st_k = _num(st, "k", 1.15)
+	_st_boss_k = _num(st, "boss_k", 2.4)
+	_st_life = _num(st, "life", 1.0)
+	_st_drip = _num(st, "drip_chance", 0.2)
+	_st_drip_k = _num(st, "drip_k", 1.8)
+	_st_drip_life = _num(st, "drip_life", 0.9)
+	_st_spread = _num(st, "spread", 9.0)
+	_st_col = _col(st)
+	_st_alpha = _num(st, "alpha", 0.45)
+	_st_fade = _num(st, "fade", 0.5)
+	var sd: Dictionary = _sec("shake")
+	_sh_amp = _num(sd, "amp", 14.0)
+	_sh_fx = _num(sd, "fx", 83.0)
+	_sh_fy = _num(sd, "fy", 71.0)
+	_sh_kick_edge = _num(sd, "kick_edge", 0.08)
+	_sh_kick_most = _num(sd, "kick_most", 3.6)
+	_sh_kick = _num(sd, "kick", 7.0)
 	# The pools: the shape pool holds the art looks (up to their own cap) and the bursts (which count in the
 	# effects list with the numbers and texts); the text pool holds up to the important cap.
 	var shapes: int = cap_art + cap_effects
@@ -471,14 +625,12 @@ func _number(e: Foe, n: float, crit: bool) -> void:
 	var total: int = n_text + n_bursts
 	if not crit and total >= cap_numbers or total >= cap_effects:
 		return
-	var num: Dictionary = _sec("number")
-	var j: float = _num(num, "jitter", 8.0)
 	var i: int = n_text
 	_tx_text[i] = str(int(n)) + ("!" if crit else "")
-	_tx_x[i] = e.x + (_rand() - 0.5) * 2.0 * j
+	_tx_x[i] = e.x + (_rand() - 0.5) * 2.0 * _num_jitter
 	_tx_y[i] = e.y
 	_tx_age[i] = 0.0
-	_tx_life[i] = _num(num, "life", 0.5)
+	_tx_life[i] = _num_life
 	_tx_col[i] = _crit_col if crit else _num_col
 	_tx_num[i] = 1
 	_tx_crit[i] = 1 if crit else 0
@@ -496,7 +648,7 @@ func _text(x: float, y: float, text: String, col: Color, important: bool) -> voi
 	_tx_x[i] = x
 	_tx_y[i] = y
 	_tx_age[i] = 0.0
-	_tx_life[i] = _num(_sec("text"), "life", 1.3)
+	_tx_life[i] = _tx_life_def
 	_tx_col[i] = col
 	_tx_num[i] = 0
 	_tx_crit[i] = 0
@@ -533,7 +685,7 @@ func _burst(x: float, y: float, r: float, col: Color) -> void:
 	_fx_y[i] = y
 	_fx_r[i] = r
 	_fx_age[i] = 0.0
-	_fx_life[i] = _num(_sec("burst"), "life", 0.4)
+	_fx_life[i] = _burst_life
 	_fx_col[i] = col
 	_fx_burst[i] = 1
 	_fx_hero[i] = null
@@ -621,21 +773,20 @@ func _ter_shatter(f: Fight, id: int) -> void:
 
 # r3fx.js r3xHitFx: a short flash on the struck foe and a few sparks thrown up from it that fall back.
 func _sparks(e: Foe) -> void:
-	var d: Dictionary = _sec("spark")
-	var hy: float = maxf(_num(d, "height_min", 10.0), e.r * _num(d, "height_k", 1.1))
-	_part(P_HALO, e.x, hy, e.y, 0.0, 0.0, 0.0, _num(d, "flash_life", 0.12),
-			e.r * _num(d, "flash_k", 2.2) + _num(d, "flash_add", 18.0), Color.html(str(d.get("flash_color", "#fff4cf"))), 0.0)
-	var col: Color = _col(d)
-	var g: float = _num(d, "gravity", 520.0)
-	var sp: float = _num(d, "speed", 110.0)
-	var sp_r: float = _num(d, "speed_rand", 170.0)
-	var up: float = _num(d, "up", 60.0)
-	var up_r: float = _num(d, "up_rand", 130.0)
-	var life: float = _num(d, "life", 0.28)
-	var life_r: float = _num(d, "life_rand", 0.16)
-	var size: float = _num(d, "size", 5.0)
-	var size_r: float = _num(d, "size_rand", 3.0)
-	for j: int in (lite_sparks if lite else int(_num(d, "n", 4.0))):
+	var hy: float = maxf(_sp_h_min, e.r * _sp_h_k)
+	_part(P_HALO, e.x, hy, e.y, 0.0, 0.0, 0.0, _sp_fl_life,
+			e.r * _sp_fl_k + _sp_fl_add, _sp_fl_col, 0.0)
+	var col: Color = _sp_col
+	var g: float = _sp_g
+	var sp: float = _sp_sp
+	var sp_r: float = _sp_sp_r
+	var up: float = _sp_up
+	var up_r: float = _sp_up_r
+	var life: float = _sp_life
+	var life_r: float = _sp_life_r
+	var size: float = _sp_sz
+	var size_r: float = _sp_sz_r
+	for j: int in (lite_sparks if lite else _sp_n):
 		var a: float = _rand() * TAU
 		var v: float = sp + _rand() * sp_r
 		_part(P_HALO, e.x, hy, e.y, cos(a) * v, up + _rand() * up_r, sin(a) * v, life + _rand() * life_r,
@@ -645,39 +796,35 @@ func _sparks(e: Foe) -> void:
 # r3fx.js r3xKillFx: ink thrown out that falls and stains the ground, jade wisps rising, a puff of smoke, a flash
 # and an ink stain where the foe stood (twice the ink and a wider stain for a master).
 func _debris(e: Foe) -> void:
-	var d: Dictionary = _sec("debris")
 	var big: bool = e.boss
 	var rr: float = e.r
-	var ink: Color = _col(d)
-	var g: float = _num(d, "gravity", 900.0)
-	var sp: float = _num(d, "speed", 70.0)
-	var sp_r: float = _num(d, "speed_rand", 190.0) * (_num(d, "boss_speed_k", 1.5) if big else 1.0)
-	var up: float = _num(d, "up", 90.0)
-	var up_r: float = _num(d, "up_rand", 240.0)
-	var life: float = _num(d, "life", 0.28)
-	var life_r: float = _num(d, "life_rand", 0.16)
-	var size: float = _num(d, "size", 3.0)
-	var size_r: float = _num(d, "size_rand_boss", 7.0) if big else _num(d, "size_rand", 4.5)
-	var hy: float = rr * _num(d, "height_k", 0.9)
-	var n: int = int((float(lite_ink) if lite else _num(d, "n", 11.0)) * (_num(d, "boss_k", 2.0) if big else 1.0))
+	var ink: Color = _db_ink
+	var g: float = _db_g
+	var sp: float = _db_sp
+	var sp_r: float = _db_sp_r * (_db_boss_sp_k if big else 1.0)
+	var up: float = _db_up
+	var up_r: float = _db_up_r
+	var life: float = _db_life
+	var life_r: float = _db_life_r
+	var size: float = _db_sz
+	var size_r: float = _db_sz_rb if big else _db_sz_r
+	var hy: float = rr * _db_h_k
+	var n: int = int((float(lite_ink) if lite else _db_n) * (_db_boss_k if big else 1.0))
 	for j: int in n:
 		var a: float = _rand() * TAU
 		var v: float = sp + _rand() * sp_r
 		_part(P_INK, e.x, hy, e.y, cos(a) * v, up + _rand() * up_r, sin(a) * v, life + _rand() * life_r,
 				size + _rand() * size_r, ink, g)
-	var wisp: Color = Color.html(str(d.get("wisp_color", "#7fffd0")))
-	var wg: float = _num(d, "wisp_gravity", -40.0)
-	for j: int in (lite_wisps if lite else int(_num(d, "wisps", 6.0))):
+	var wisp: Color = _db_wisp_col
+	var wg: float = _db_wisp_g
+	for j: int in (lite_wisps if lite else _db_wisps):
 		var a: float = _rand() * TAU
 		var v: float = 20.0 + _rand() * 60.0
 		_part(P_WISP, e.x + cos(a) * rr * 0.4, rr * 0.5, e.y + sin(a) * rr * 0.4, cos(a) * v, 40.0 + _rand() * 60.0,
 				sin(a) * v, 0.7 + _rand() * 0.5, 7.0 + _rand() * 4.0, wisp, wg)
-	_part(P_SMOKE, e.x, rr, e.y, 0.0, 16.0, 0.0, _num(d, "smoke_life", 0.4), rr * _num(d, "smoke_k", 2.0),
-			Color.html(str(d.get("smoke_color", "#cfd9d2"))), 0.0)
-	_part(P_HALO, e.x, rr, e.y, 0.0, 0.0, 0.0, _num(d, "flash_life", 0.14), rr * _num(d, "flash_k", 3.4),
-			Color.html(str(d.get("flash_color", "#e8fff4"))), 0.0)
-	var st: Dictionary = _sec("stain")
-	_decal(e.x, e.y, rr * (_num(st, "boss_k", 2.4) if big else _num(st, "k", 1.15)), _num(st, "life", 1.0))
+	_part(P_SMOKE, e.x, rr, e.y, 0.0, 16.0, 0.0, _db_sm_life, rr * _db_sm_k, _db_sm_col, 0.0)
+	_part(P_HALO, e.x, rr, e.y, 0.0, 0.0, 0.0, _db_fl_life, rr * _db_fl_k, _db_fl_col, 0.0)
+	_decal(e.x, e.y, rr * (_st_boss_k if big else _st_k), _st_life)
 
 
 func _part(typ: int, x: float, y: float, z: float, vx: float, vy: float, vz: float, life: float, size: float,
@@ -727,13 +874,11 @@ func step(real_dt: float) -> void:
 		_age_parts(dt)
 		_age_decals(dt)
 		shake = maxf(0.0, shake - dt)
-	var sd: Dictionary = _sec("shake")
-	var amp: float = _num(sd, "amp", 14.0)
-	shake_x = sin(_clock * _num(sd, "fx", 83.0)) * shake * amp
-	shake_y = cos(_clock * _num(sd, "fy", 71.0)) * shake * amp
+	shake_x = sin(_clock * _sh_fx) * shake * _sh_amp
+	shake_y = cos(_clock * _sh_fy) * shake * _sh_amp
 	# r3cine.js: a rising edge of the shake punches the field of view for a moment (off with the camera moments).
-	if shake > _shake_seen + _num(sd, "kick_edge", 0.08) and cine:
-		kick = maxf(kick, minf(_num(sd, "kick_most", 3.6), shake * _num(sd, "kick", 7.0)))
+	if shake > _shake_seen + _sh_kick_edge and cine:
+		kick = maxf(kick, minf(_sh_kick_most, shake * _sh_kick))
 	_shake_seen = shake
 	kick *= exp(-real_dt * 8.0)
 	if kick < 0.01 or not cine:
@@ -806,10 +951,9 @@ func _age_text(dt: float) -> void:
 # r3xParticles: they fall by their own gravity; one that reaches the ground bounces, except ink, which goes (and
 # now and then leaves a small stain).
 func _age_parts(dt: float) -> void:
-	var st: Dictionary = _sec("stain")
-	var drip: float = _num(st, "drip_chance", 0.2)
-	var drip_k: float = _num(st, "drip_k", 1.8)
-	var drip_life: float = _num(st, "drip_life", 0.9)
+	var drip: float = _st_drip
+	var drip_k: float = _st_drip_k
+	var drip_life: float = _st_drip_life
 	var i: int = 0
 	while i < n_parts:
 		var o: int = i * PF
@@ -840,9 +984,9 @@ func _age_parts(dt: float) -> void:
 
 
 func _age_decals(dt: float) -> void:
-	var spread: float = _num(_sec("stain"), "spread", 9.0)
 	if n_decals == 0:
 		return
+	var spread: float = _st_spread
 	for i: int in cap_decals:
 		var o: int = i * DF
 		if _dc[o + 4] <= 0.0:
@@ -962,14 +1106,11 @@ func _draw_parts(w: WorldView) -> void:
 			art.halo(_p[o], _p[o + 1], _p[o + 2], size * (0.5 + 0.5 * f), _p_col[i], f * 0.8)
 		else:
 			art.smoke_at(_p[o], _p[o + 1], _p[o + 2], size * (1.6 - f * 0.7), _p_col[i], 1.0)
-	if art == null:
+	if art == null or n_decals == 0:
 		return
-	var st: Dictionary = _sec("stain")
-	var ink: Color = _col(st)
-	var alpha: float = _num(st, "alpha", 0.45)
-	var fade: float = _num(st, "fade", 0.5)
-	if n_decals == 0:
-		return
+	var ink: Color = _st_col
+	var alpha: float = _st_alpha
+	var fade: float = _st_fade
 	for j: int in cap_decals:
 		var o: int = ((_dc_next + j) % cap_decals) * DF
 		if _dc[o + 4] <= 0.0:
@@ -1057,19 +1198,17 @@ func _draw() -> void:
 	if not cam.is_inside_tree():
 		return
 	_draw_bars(f, cam)
-	var num: Dictionary = _sec("number")
-	var tx: Dictionary = _sec("text")
-	var n_size: int = int(_num(num, "size", 20.0))
-	var c_size: int = int(_num(num, "crit_size", 26.0))
-	var t_size: int = int(_num(tx, "size", 17.0))
-	var n_h: float = _num(num, "height", 52.0)
-	var t_h: float = _num(tx, "height", 36.0)
-	var from: float = _num(num, "rise_from", -16.0)
-	var rise_n: float = _num(num, "rise", 30.0)
-	var rise_t: float = _num(tx, "rise", 52.0)
-	var fade_t: float = _num(tx, "fade", 0.4)
-	var fade_n: float = _num(num, "fade", 0.15)
-	var ow: int = int(ceilf(_num(num, "outline_w", 3.5)))
+	var n_size: int = _num_size
+	var c_size: int = _crit_size
+	var t_size: int = _tx_size
+	var n_h: float = _num_h
+	var t_h: float = _tx_h
+	var from: float = _num_from
+	var rise_n: float = _num_rise
+	var rise_t: float = _tx_rise
+	var fade_t: float = _tx_fade
+	var fade_n: float = _num_fade
+	var ow: int = _num_ow
 	# Every outline first, then every fill, each in order of size: letters of one size share a picture, so they go
 	# out together. Outline and fill in turns would cost two drawing commands for each number.
 	for g: Array in _groups:

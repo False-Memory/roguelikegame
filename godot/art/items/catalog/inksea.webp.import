@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/inksea.webp-7217afd6df1a2458e0a233c870e83b47.
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

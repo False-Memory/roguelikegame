@@ -858,7 +858,7 @@ static func _dress(n: Node3D, made: Dictionary) -> void:
 			if from == null:
 				from = mi.mesh.surface_get_material(s)
 			if not made.has(from):
-				made[from] = HeroFigure._material(from as BaseMaterial3D)
+				made[from] = HeroFigure._material(from)
 			mi.set_surface_override_material(s, made[from] as ShaderMaterial)
 
 

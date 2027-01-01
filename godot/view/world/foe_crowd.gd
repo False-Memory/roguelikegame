@@ -133,6 +133,8 @@ class Slot:
 	var start_x: float = 0.0
 	var start_y: float = 0.0
 	var seed: float = 0.0
+	var v_col: float = 1.0
+	var sy_base: float = 1.0
 	var ph: float = 0.0
 	var sp: float = 0.0
 	var ang: float = NAN
@@ -242,6 +244,11 @@ var _dist: PackedFloat64Array = PackedFloat64Array()
 var _soft: ViewBatch = null
 var _ball: ViewBatch = null
 var _seen: int = 0
+var _has_seen: bool = false
+var _sx0: float = 0.0
+var _sy0: float = 0.0
+var _sx1: float = 0.0
+var _sy1: float = 0.0
 
 
 ## The crowd's batches under parent; data: foe_look.json's contents (empty: read the file).
@@ -521,6 +528,12 @@ func begin(f: Fight, t: float, dt: float, px: float, py: float, cx: float, cy: f
 	_soft = soft
 	_ball = ball
 	_tilt = Basis(Vector3.RIGHT, PI / 2.0 - pitch)
+	_has_seen = seen.has_area()
+	if _has_seen:
+		_sx0 = seen.position.x
+		_sy0 = seen.position.y
+		_sx1 = _sx0 + seen.size.x
+		_sy1 = _sy0 + seen.size.y
 	_seen = 0
 	drawn = 0
 	culled = 0
@@ -565,25 +578,35 @@ func _reveal(e: Foe, hit_secs: float, stunned: bool, drawing: bool) -> bool:
 
 ## Draws one live foe; false when its kind has no model (the world draws it plain).
 func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
-	var k: Kind = kind_of(e)
-	if k == null:
-		return false
-	_seen += 1
 	var s: Slot = _slots.get(e.id, null)
+	var k: Kind
 	if s == null:
+		k = kind_of(e)
+		if k == null:
+			return false
 		s = Slot.new()
+		s.kind = k
 		s.x = e.x
 		s.y = e.y
 		s.start_x = e.x
 		s.start_y = e.y
 		s.t0 = _t
 		s.seed = _seed(e.id)
+		s.v_col = 0.92 + fposmod(s.seed, 1.0) * 0.16
+		s.sy_base = 1.0 + (fposmod(s.seed * 7.3, 1.0) - 0.5) * 0.1
 		s.ph = s.seed * 5.0
 		s.cd = e.cd
 		_slots[e.id] = s
+	else:
+		k = s.kind
+		if k == null:
+			k = kind_of(e)
+			if k == null:
+				return false
+			s.kind = k
+	_seen += 1
 	s.frame = _frame
 	s.foe = e
-	s.kind = k
 	# Derive stride from the displayed displacement. The feet stay planted during the
 	# rise, then the stride follows the same blend as the body and shadow.
 	var age: float = _t - s.t0
@@ -613,16 +636,18 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 		if e.cd > s.cd + 0.001:
 			s.loosed = _t
 		s.cd = e.cd
-	var ox: float = e.x - _cx
-	var oy: float = e.y - _cy
-	if (absf(ox) > _lim or absf(oy) > _lim) if not seen.has_area() else not seen.has_point(Vector2(e.x, e.y)):
+	var ex: float = e.x
+	var ey: float = e.y
+	var ox: float = ex - _cx
+	var oy: float = ey - _cy
+	if (ex < _sx0 or ex > _sx1 or ey < _sy0 or ey > _sy1) if _has_seen else (absf(ox) > _lim or absf(oy) > _lim):
 		culled += 1
 		return true
-	var ddx: float = e.x - _px
-	var ddy: float = e.y - _py
+	var ddx: float = ex - _px
+	var ddy: float = ey - _py
 	var lo: bool = absf(ox) > _lod_x or absf(oy) > _lod_y or (not e.elite and ddx * ddx + ddy * ddy > _cut)
-	var fx: float = _px - e.x
-	var fy: float = _py - e.y
+	var fx: float = _px - ex
+	var fy: float = _py - ey
 	if e.lane_dx != 0.0 or e.lane_dy != 0.0:
 		fx = e.lane_dx
 		fy = e.lane_dy
@@ -637,9 +662,8 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 	var sc: float = e.r / k.base_r * k.s
 	var mv: float = minf(1.0, s.sp / (k.cyc * 1.4))
 	var w: float = sin(s.ph)
-	var sd: float = fposmod(s.seed, 1.0)
 	var rise: float = 0.0
-	var sy: float = 1.0 + (fposmod(s.seed * 7.3, 1.0) - 0.5) * 0.1
+	var sy: float = s.sy_base
 	if progress < 1.0:
 		rise = -(1.0 - progress) * (1.0 - progress) * k.h * sc
 	var bob: float = absf(w) * k.bob * mv * sc + sin(_t * 2.6 + s.seed * 7.0) * 0.5 * sc * (1.0 - mv)
@@ -664,19 +688,27 @@ func add(e: Foe, hit_secs: float, stunned: bool, slowed: bool) -> bool:
 		var release: float = _t - s.loosed
 		if release >= 0.0 and release < 0.24:
 			dr = -maxf(0.001, 1.0 - release / 0.24)
-	var v: float = 0.92 + sd * 0.16
-	var col: Color = Color(v, v, v)
+	var v: float = s.v_col
+	var cr: float = v
+	var cg: float = v
+	var cb: float = v
 	if slowed:
-		col = Color(v * _frost.x, v * _frost.y, v * _frost.z)
+		cr = v * _frost.x
+		cg = v * _frost.y
+		cb = v * _frost.z
 	if hit:
-		col = Color(_hit_light, _hit_light, _hit_light)
+		cr = _hit_light
+		cg = _hit_light
+		cb = _hit_light
 	var bi: int = ELITE if e.elite else (LO if lo else HI)
-	_emit(k.batches[bi], x, rise + bob * 0.35, y, s.ang, lean, roll, sc, sy, col, fposmod(s.ph / TAU, 1.0), mv, dr)
+	_emit_rgb(k.batches[bi], x, rise + bob * 0.35, y, s.ang, lean, roll, sc, sy, cr, cg, cb, fposmod(s.ph / TAU, 1.0), mv, dr)
 	drawn += 1
 	var cy_h: float = k.h * sc
 	if _soft != null and progress > 0.0:
-		_soft.add(x, 1.4, y, e.r * (_ride_shadow.x if k.gallop else _shadow), 1.0,
-				e.r * (_ride_shadow.y if k.gallop else _shadow), 0.0, Color(0.0, 0.0, 0.0, _shadow_k * smoothstep(0.0, 1.0, progress)))
+		var sx_sh: float = e.r * (_ride_shadow.x if k.gallop else _shadow)
+		var sz_sh: float = e.r * (_ride_shadow.y if k.gallop else _shadow)
+		var sa_sh: float = _shadow_k if progress >= 1.0 else _shadow_k * smoothstep(0.0, 1.0, progress)
+		_soft.add_raw(sx_sh, 0.0, 0.0, x, 0.0, 1.0, 0.0, 1.4, 0.0, 0.0, sz_sh, y, 0.0, 0.0, 0.0, sa_sh)
 	if progress > 0.0 and (e.elite or k.thief):
 		var pul: float = 0.75 + 0.25 * sin(_t * 4.0 + s.seed * 5.0)
 		var size: float = e.r * (_thief_glow_size if k.thief else _elite_glow_size)
@@ -707,9 +739,31 @@ func _billboard(x: float, y: float, z: float, size: float, c: Color) -> void:
 
 func _emit(b: ViewBatch, x: float, y: float, z: float, yaw: float, lean: float, roll: float, sc: float, sy: float,
 		col: Color, cycle: float, mv: float, dr: float) -> void:
-	var r: Basis = Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -lean) * Basis(Vector3.RIGHT, roll)
-	r = Basis(r.x * sc, r.y * (sc * sy), r.z * sc)
-	b.add_basis(r, x, y, z, Color(col.r * 0.5, col.g * 0.5, col.b * 0.5, 1.0), Color(cycle, mv, dr, 0.0))
+	_emit_rgb(b, x, y, z, yaw, lean, roll, sc, sy, col.r, col.g, col.b, cycle, mv, dr)
+
+
+## Closed-form Basis(UP, yaw) * Basis(BACK, -lean) * Basis(RIGHT, roll) scaled by (sc, sc * sy, sc),
+## written straight into ViewBatch without Basis/Vector3/Color allocations.
+static func _emit_rgb(b: ViewBatch, x: float, y: float, z: float, yaw: float, lean: float, roll: float,
+		sc: float, sy: float, cr: float, cg: float, cb: float, cycle: float, mv: float, dr: float) -> void:
+	var cy: float = cos(yaw)
+	var sy_a: float = sin(yaw)
+	var cl: float = cos(lean)
+	var sl: float = -sin(lean)
+	var cr_r: float = cos(roll)
+	var sr_r: float = sin(roll)
+	var sys: float = sc * sy
+	var b00: float = (cy * cl) * sc
+	var b10: float = sl * sc
+	var b20: float = (-sy_a * cl) * sc
+	var b01: float = (-cy * sl * cr_r + sy_a * sr_r) * sys
+	var b11: float = (cl * cr_r) * sys
+	var b21: float = (sy_a * sl * cr_r + cy * sr_r) * sys
+	var b02: float = (cy * sl * sr_r + sy_a * cr_r) * sc
+	var b12: float = (-cl * sr_r) * sc
+	var b22: float = (-sy_a * sl * sr_r + cy * cr_r) * sc
+	b.add_raw(b00, b01, b02, x, b10, b11, b12, y, b20, b21, b22, z,
+			cr * 0.5, cg * 0.5, cb * 0.5, 1.0, cycle, mv, dr, 0.0)
 
 
 ## A view-only number per foe (its spawn number hashed), in place of the browser game's random seed (0-100).
@@ -759,7 +813,7 @@ func finish() -> void:
 		if a > 0.5 or a < 0.0:
 			c.on = false
 			continue
-		if seen.has_area() and not seen.has_point(Vector2(c.x, c.y)):
+		if _has_seen and (c.x < _sx0 or c.x > _sx1 or c.y < _sy0 or c.y > _sy1):
 			continue
 		if splats < 40 and _soft != null:
 			var grow: float = minf(1.0, a / 0.12)
@@ -783,8 +837,8 @@ func finish() -> void:
 			continue
 		var cv: float = _hit_light if a < _hit_secs else 0.6
 		var bi: int = ELITE if c.elite else (LO if c.lo else HI)
-		_emit(c.kind.batches[bi], c.x, sink + sin(ff * PI) * 3.0, c.y, c.ang, -fall, c.side * 0.25 * ff, sc, 1.0,
-				Color(cv, cv, cv * (1.4 if c.frost else 1.0)), c.cycle, c.sp * (1.0 - ff), 0.0)
+		_emit_rgb(c.kind.batches[bi], c.x, sink + sin(ff * PI) * 3.0, c.y, c.ang, -fall, c.side * 0.25 * ff, sc, 1.0,
+				cv, cv, cv * (1.4 if c.frost else 1.0), c.cycle, c.sp * (1.0 - ff), 0.0)
 		fallen += 1
 	for kv: Variant in kinds:
 		var k: Kind = kinds[kv]

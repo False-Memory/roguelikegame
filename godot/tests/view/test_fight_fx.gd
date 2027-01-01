@@ -369,7 +369,8 @@ func test_a_fight_started_before_the_warm_up_is_done() -> void:
 ## Every Shader object is five or six programs that stop a web page while they compile, so their number is kept
 ## down: a new look goes into FxShader's kinds where it can. Raise the number only for one that cannot, and give it a
 ## part of the warm-up (WorldView.WARM).
-const SHADERS: int = 22
+## Split zone disc shader (fire/sigil/ink, +2) and custom HeroModels.lit_shader() replacing PBR StandardMaterial3D (+1).
+const SHADERS: int = 25
 
 
 func test_the_world_is_drawn_by_few_shaders() -> void:
@@ -653,7 +654,7 @@ func test_zone_looks() -> void:
 	for k: int in 3:
 		w.update(f, 1.0 / 60.0)
 	eq(z.shown, looks.size(), "every shader zone has a slot")
-	eq(z.disc.n, looks.size(), "one disc each")
+	eq(z.disc_count(), looks.size(), "one disc each")
 	eq(z.particles, looks.size() * ZoneDraw.PER, "and its particles")
 	eq(w.shown_zones, looks.size() + 1, "every zone counted")
 	eq(w.disc.n - base, 0, "and the parasol is a parasol, not a plain disc")
@@ -678,7 +679,7 @@ func test_zone_looks() -> void:
 	# Off: every zone is the plain disc again.
 	z.on = false
 	w.update(f, 1.0 / 60.0)
-	eq(z.disc.n + z.part.n, 0, "off draws nothing of its own")
+	eq(z.disc_count() + z.part.n + z.part_add.n, 0, "off draws nothing of its own")
 	eq(w.disc.n - base, f.hero_zones.size() - 1, "and the plain discs come back, but for the parasol")
 	m.free()
 
