@@ -5,11 +5,11 @@ pictures, ground paintings and foe models into `index.pck`. Three kinds of file 
 fetched from folders beside the page when the game needs them. The host must copy them there; a missing folder
 does not stop the game, but what it holds is then not shown or heard.
 
-| Folder beside the page | Copy from the repository | Size (measured 21 Dec 2026) | Read by | Without it |
+| Folder beside the page | Copy from the repository | Size | Read by | Without it |
 | --- | --- | ---: | --- | --- |
 | `music/` | `assets/music/*.mp3` | 63 MB | `godot/view/audio/music_player.gd` | composed music in place of the recordings |
 | `heroes/` | `assets/heroes/*.glb` | 29 MB | `godot/view/lobby/hero_models.gd` (lobby and fight) | the heroes and rivals are capsules |
-| `bosses/` | `assets/bosses/` with its `models/` folder (the game asks for `bosses/models/<file>.glb`) | 66 MB | `godot/view/world/master_view.gd` | the masters are plain cylinders |
+| `bosses/` | `assets/bosses/` with its `models/` folder (the game asks for `bosses/models/<file>.glb`) | 41 MB (measured 1 Jan 2027) | `godot/view/world/master_view.gd` | the masters are plain cylinders |
 
 The folder names are data: `folders.web` in `godot/data/view/lobby_scene.json` (heroes) and
 `godot/data/view/master_look.json` (masters); the music's is in `music_player.gd`.

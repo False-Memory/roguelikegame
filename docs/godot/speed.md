@@ -143,6 +143,30 @@ own drawing. On a first visit two parts of the warm-up behind the lobby stop the
 until the lobby opens go to two lit shaders (the engine's own and the hero model's). On a second visit the browser has
 them all: the lobby opens after 3 s and nothing stops.
 
+## Pre-baked SFX, boss model textures, and cloud build tools (1 January 2027, measured on the owner's PC)
+
+- **Pre-baked QOA sound effects (`godot/tools/bake_sfx.gd`, `tools/qoa_pack.py`, `SoundMixer`):** All 130 procedural
+  sound effects (241 variants, 219.1 s at 32 kHz mono) are rendered once at export/CI time and packed into one
+  Godot-native QOA (`AudioStreamWAV.FORMAT_QOA`) archive (`godot/art/sfx/baked.sfx`, gitignored and generated during
+  export). Measured: `14.02 MB` PCM16 -> `2.85 MB` raw QOA (`2.49 MB` Brotli-11, PSNR 42.8 dB, 2.1 s pack time). In
+  `tests/godot/web-check.cjs`, `WEBSOUND` drops from warming 241 sounds over ~8.8 s of main-thread WASM CPU to
+  `warm_left=0`, `unready=0`, and `warm_worst_ms=0.1 ms` from frame 1 (`index.pck` becomes `12.11 MB` raw /
+  `10.46 MB` Brotli-11). If `baked.sfx` is absent (e.g., local editor runs), `SoundMixer` transparently falls back to
+  runtime `SoundSynth`.
+- **Boss and prop `.glb` texture pass (`tools/optimize-boss-glbs.py`, `godot/tools/reencode_img.gd`):** Re-encoded all
+  19 files in `assets/bosses/models/` with Godot 4.8's built-in WebP encoder (lossless 1024² prop PNGs -> 512² WebP
+  q=0.84 with `EXT_texture_webp`; 2048² boss WebPs -> 1024² WebP q=0.84). Measured: `68.46 MB -> 41.34 MB`
+  (`-27.11 MB`, 39.6% smaller) with all boss and prop tests passing.
+- **Optional cloud workflows (not yet run in CI; savings estimated):**
+  - `.github/workflows/godot-web-template.yml` + `tools/web-template/custom.py`: compiles and caches a stripped
+    Godot 4.8 no-threads web template (physics/navigation/XR/unused codecs/modules disabled; `optimize=size`,
+    `lto=full`) that `.github/workflows/godot-web.yml` restores automatically when present (estimated 35–45% smaller
+    `index.wasm`).
+  - `.github/workflows/optimize-assets.yml`: manually decimates high-poly boss props (including `prop-wan-hat.glb`,
+    130k triangles) with `@gltf-transform/cli` (without Meshopt/Draco/quantization, which Godot 4.8 runtime
+    `GLTFDocument` does not support) and re-encodes `assets/music/*.mp3` from 224 kbps CBR to ~128 kbps VBR MP3
+    (estimated ~30–40 MB further asset reduction).
+
 ## Other measured facts from the trial
 
 - The web build is 7.4–7.7 MB to download with brotli (today's game: about 1 MB) and reaches its first scene in

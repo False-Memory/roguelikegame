@@ -41,3 +41,5 @@ godot/tests/selftest/gen_*/
 godot/tests/**/gen/
 # the Windows test build (Godot --headless --path godot --export-release "Windows Desktop" build/SwornToTheEnd.exe)
 godot/build/
+# pre-baked QOA sound archive generated during export/CI from data/sound/sounds.json
+godot/art/sfx/baked.sfx

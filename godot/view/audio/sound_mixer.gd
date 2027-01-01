@@ -100,6 +100,18 @@ var _made: Dictionary = {}
 ## Without threads: the render in progress (SoundSynth.make) and its key.
 var _job: SoundSynth.Job = null
 var _job_key: String = ""
+## Pre-baked QOA sound archive (generated during web export/CI from data/sound/sounds.json by bake_sfx.gd + qoa_pack.py).
+const BAKED_PATH: String = "res://art/sfx/baked.sfx"
+const BAKED_MAGIC: int = 0x51584653 # "SFXQ" little-endian
+
+static var _baked_checked: bool = false
+static var _baked_bytes: PackedByteArray = PackedByteArray()
+static var _baked_rate: int = 32000
+static var _baked_index: Dictionary = {}
+
+## Use pre-baked QOA archive when present (tests can set false to exercise runtime SoundSynth warm-up).
+var baked_on: bool = true
+var baked_loaded: int = 0
 ## On a thread (the desktop) or in slices each frame (the web, which has no threads).
 var threaded: bool = not OS.has_feature("web")
 ## Plays skipped because their sound was not made yet.
@@ -188,12 +200,101 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- the rendered sounds
 
-## Variant v of a sound as a stream: rendered now when it is not ready (sndBuffers).
+## Reads the pre-baked QOA archive once (if present in the pack). Returns true if any entries were loaded.
+static func _ensure_baked(path: String = BAKED_PATH) -> bool:
+	if path == BAKED_PATH and _baked_checked:
+		return not _baked_index.is_empty()
+	if path == BAKED_PATH:
+		_baked_checked = true
+	if not FileAccess.file_exists(path):
+		return false
+	return load_baked_bytes(FileAccess.get_file_as_bytes(path))
+
+
+## Parses an "SFXQ" QOA archive buffer into the static baked cache (also callable directly by tests).
+static func load_baked_bytes(bytes: PackedByteArray) -> bool:
+	_baked_bytes = PackedByteArray()
+	_baked_index = {}
+	_baked_checked = true
+	if bytes.size() < 16 or bytes.decode_u32(0) != BAKED_MAGIC:
+		return false
+	var sr: int = bytes.decode_u32(4)
+	var idx_len: int = bytes.decode_u32(12)
+	if sr <= 0 or idx_len <= 0 or 16 + idx_len > bytes.size():
+		return false
+	var parsed: JsJson.Parsed = JsJson.parse(bytes.slice(16, 16 + idx_len).get_string_from_utf8())
+	if not parsed.ok or not (parsed.value is Dictionary):
+		return false
+	var data_start: int = 16 + idx_len
+	var raw_index: Dictionary = parsed.value
+	var valid_index: Dictionary = {}
+	for k_v: Variant in raw_index:
+		var row_v: Variant = raw_index[k_v]
+		if not (row_v is Array):
+			continue
+		var row: Array = row_v
+		if row.size() < 4:
+			continue
+		var off: int = int(SoundSynth._fv(row[0]))
+		var length: int = int(SoundSynth._fv(row[1]))
+		var lp: int = 1 if int(SoundSynth._fv(row[2])) != 0 else 0
+		var samples: int = int(SoundSynth._fv(row[3]))
+		if off < data_start or length <= 0 or off + length > bytes.size() or samples <= 0:
+			continue
+		valid_index[str(k_v)] = [off, length, lp, samples]
+	if valid_index.is_empty():
+		return false
+	_baked_bytes = bytes
+	_baked_rate = sr
+	_baked_index = valid_index
+	return true
+
+
+## Clears the static baked cache (for tests).
+static func clear_baked() -> void:
+	_baked_checked = false
+	_baked_bytes = PackedByteArray()
+	_baked_index = {}
+
+
+func _from_baked(key: String) -> AudioStreamWAV:
+	if not baked_on or not _ensure_baked():
+		return null
+	var row_v: Variant = _baked_index.get(key, null)
+	if not (row_v is Array):
+		return null
+	var row: Array = row_v
+	if row.size() < 4:
+		return null
+	var off: int = int(SoundSynth._fv(row[0]))
+	var length: int = int(SoundSynth._fv(row[1]))
+	var lp: bool = int(SoundSynth._fv(row[2])) != 0
+	var samples: int = int(SoundSynth._fv(row[3]))
+	if off < 16 or length <= 0 or off + length > _baked_bytes.size():
+		return null
+	var w: AudioStreamWAV = AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_QOA
+	w.mix_rate = _baked_rate
+	w.stereo = false
+	w.data = _baked_bytes.slice(off, off + length)
+	if lp:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = samples
+	_streams[key] = w
+	baked_loaded += 1
+	return w
+
+
+## Variant v of a sound as a stream: taken from the pre-baked QOA archive when present, else rendered now (sndBuffers).
 func stream(name: String, v: int) -> AudioStreamWAV:
 	var key: String = "%s#%d" % [name, v]
 	var s: Variant = _streams.get(key, null)
 	if s is AudioStreamWAV:
 		return s
+	var baked: AudioStreamWAV = _from_baked(key)
+	if baked != null:
+		return baked
 	_take_warm()
 	s = _streams.get(key, null)
 	if s is AudioStreamWAV:
@@ -216,6 +317,9 @@ func ready_stream(name: String, v: int) -> AudioStreamWAV:
 	var s: Variant = _streams.get(key, null)
 	if s is AudioStreamWAV:
 		return s
+	var baked: AudioStreamWAV = _from_baked(key)
+	if baked != null:
+		return baked
 	_take_warm()
 	s = _streams.get(key, null)
 	if s is AudioStreamWAV:
@@ -228,7 +332,10 @@ func ready_stream(name: String, v: int) -> AudioStreamWAV:
 
 
 func is_ready(name: String, v: int) -> bool:
-	return _streams.has("%s#%d" % [name, v])
+	var key: String = "%s#%d" % [name, v]
+	if _streams.has(key):
+		return true
+	return baked_on and _ensure_baked() and _baked_index.has(key)
 
 
 ## A sound cheap enough to make on the spot (about a millisecond or less, measured on the desktop): its samples
@@ -270,8 +377,17 @@ func start_warm() -> void:
 	if _warm_on:
 		return
 	_warm_on = true
-	_warm = warm_order()
-	if threaded:
+	var all_order: Array = warm_order()
+	if baked_on and _ensure_baked():
+		_warm = []
+		for it: Variant in all_order:
+			var a: Array = it
+			var key: String = "%s#%d" % [a[0], a[1]]
+			if not _baked_index.has(key):
+				_warm.append(a)
+	else:
+		_warm = all_order
+	if threaded and not _warm.is_empty():
 		_thread = Thread.new()
 		_thread.start(_warm_all)
 

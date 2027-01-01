@@ -1,0 +1,163 @@
+# Cloud asset optimization workflow (runs on GitHub's Linux runner so nothing needs to be installed on your PC):
+#   1. Decimates oversized boss prop meshes (especially prop-wan-hat.glb at 130k tris -> ~5k tris, and props >12k tris)
+#      with @gltf-transform/cli using weld + simplify + prune + dedup (NO Meshopt/Draco/quantization, which Godot 4.8's
+#      runtime GLTFDocument does not support).
+#   2. Re-encodes assets/music/*.mp3 from 224 kbps CBR to ~128 kbps VBR MP3 (LAME -q:a 5) via FFmpeg, cutting ~43-47%
+#      with zero code or server changes.
+# Uploads the optimized assets/ as a downloadable workflow artifact (or opens a PR if open_pr=true).
+name: Optimize Runtime Assets (GLB + Music)
+
+on:
+  workflow_dispatch:
+    inputs:
+      decimate_props:
+        description: "Decimate high-poly boss props (prop-wan-hat 130k -> ~5k tris, others >12k -> ~6k)"
+        type: boolean
+        default: true
+      reencode_music:
+        description: "Re-encode assets/music/*.mp3 from 224k CBR to LAME VBR -q:a 5 (~128 kbps)"
+        type: boolean
+        default: true
+      open_pr:
+        description: "Open a pull request with the optimized assets (otherwise upload artifact only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  optimize:
+    name: Optimize GLB geometry and MP3 music
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: ${{ inputs.decimate_props }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install @gltf-transform/cli and meshoptimizer
+        if: ${{ inputs.decimate_props }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gltf-tools"
+          npm --prefix "$RUNNER_TEMP/gltf-tools" install --no-save @gltf-transform/cli @gltf-transform/functions meshoptimizer
+
+      - name: Install FFmpeg
+        if: ${{ inputs.reencode_music }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Decimate oversized boss prop GLBs
+        if: ${{ inputs.decimate_props }}
+        run: |
+          set -euo pipefail
+          GLTF_T="$RUNNER_TEMP/gltf-tools/node_modules/.bin/gltf-transform"
+          tri_count() {
+            python3 - "$1" <<'PY'
+          import json, struct, sys
+          with open(sys.argv[1], "rb") as f:
+              data = f.read()
+          jlen, _ = struct.unpack_from("<II", data, 12)
+          g = json.loads(data[20:20+jlen].decode("utf-8"))
+          accs = g.get("accessors", [])
+          tris = 0
+          for m in g.get("meshes", []):
+              for p in m.get("primitives", []):
+                  if "indices" in p:
+                      tris += accs[p["indices"]]["count"] // 3
+                  elif "POSITION" in p.get("attributes", {}):
+                      tris += accs[p["attributes"]["POSITION"]]["count"] // 3
+          print(tris)
+          PY
+          }
+          before=$(du -sb assets/bosses/models | cut -f1)
+          # prop-wan-hat.glb has 130,393 tris: target ~4% (~5k tris); guard at >15k tris for idempotency
+          if [ -f assets/bosses/models/prop-wan-hat.glb ]; then
+            tris=$(tri_count assets/bosses/models/prop-wan-hat.glb)
+            if [ "$tris" -gt 15000 ]; then
+              "$GLTF_T" weld assets/bosses/models/prop-wan-hat.glb "$RUNNER_TEMP/hat.w.glb"
+              "$GLTF_T" simplify "$RUNNER_TEMP/hat.w.glb" "$RUNNER_TEMP/hat.s.glb" --ratio 0.04 --error 0.01
+              "$GLTF_T" prune "$RUNNER_TEMP/hat.s.glb" "$RUNNER_TEMP/hat.p.glb"
+              "$GLTF_T" dedup "$RUNNER_TEMP/hat.p.glb" assets/bosses/models/prop-wan-hat.glb
+              echo "prop-wan-hat.glb: $tris -> $(tri_count assets/bosses/models/prop-wan-hat.glb) tris"
+            else
+              echo "prop-wan-hat.glb: already $tris tris, skipping"
+            fi
+          fi
+          # Other high-poly boss props (19k-24k tris): target ~30% (~6k tris); guard at >10k tris for idempotency
+          for p in prop-huiyan-bell prop-abbess-moon-bead prop-abbess-hat prop-tieshan-drum prop-chiyan-mace prop-tieshan-glaive prop-abbess-staff; do
+            f="assets/bosses/models/${p}.glb"
+            if [ -f "$f" ]; then
+              tris=$(tri_count "$f")
+              if [ "$tris" -gt 10000 ]; then
+                "$GLTF_T" weld "$f" "$RUNNER_TEMP/${p}.w.glb"
+                "$GLTF_T" simplify "$RUNNER_TEMP/${p}.w.glb" "$RUNNER_TEMP/${p}.s.glb" --ratio 0.30 --error 0.005
+                "$GLTF_T" prune "$RUNNER_TEMP/${p}.s.glb" "$RUNNER_TEMP/${p}.p.glb"
+                "$GLTF_T" dedup "$RUNNER_TEMP/${p}.p.glb" "$f"
+                echo "${p}.glb: $tris -> $(tri_count "$f") tris"
+              else
+                echo "${p}.glb: already $tris tris, skipping"
+              fi
+            fi
+          done
+          after=$(du -sb assets/bosses/models | cut -f1)
+          echo "Boss models: $before -> $after bytes"
+
+      - name: Re-encode music tracks to VBR MP3 (~128 kbps)
+        if: ${{ inputs.reencode_music }}
+        run: |
+          set -euo pipefail
+          before=$(du -sb assets/music | cut -f1)
+          for f in assets/music/*.mp3; do
+            br=$(ffprobe -v error -select_streams a:0 -show_entries stream=bit_rate -of default=nw=1:nk=1 "$f" || echo 0)
+            br="${br%%[^0-9]*}"
+            br="${br:-0}"
+            if [ "$br" -gt 160000 ]; then
+              tmp="$RUNNER_TEMP/$(basename "$f")"
+              ffmpeg -y -v error -i "$f" -vn -map 0:a:0 -map_metadata 0 -codec:a libmp3lame -q:a 5 "$tmp"
+              mv "$tmp" "$f"
+              echo "$(basename "$f"): ${br} bps -> re-encoded VBR q5"
+            else
+              echo "$(basename "$f"): already ${br} bps, skipping"
+            fi
+          done
+          after=$(du -sb assets/music | cut -f1)
+          echo "Music: $before -> $after bytes"
+
+      - name: Upload optimized assets artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: optimized-assets
+          path: |
+            assets/bosses/models/*.glb
+            assets/music/*.mp3
+          retention-days: 14
+
+      - name: Open pull request (optional)
+        if: ${{ inputs.open_pr }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          branch="optimize-assets-$(date -u +%Y%m%d-%H%M)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add assets/bosses/models assets/music
+          git commit -m "Decimate high-poly boss props and re-encode music to 128 kbps VBR MP3"
+          git push -u origin "$branch"
+          gh pr create --base "$BASE_BRANCH" --head "$branch" \
+            --title "Optimize oversized boss prop meshes and music tracks" \
+            --body "Automated asset optimization from optimize-assets.yml: decimated high-poly boss props (no Meshopt/Draco) and re-encoded music tracks to ~128 kbps VBR MP3."
