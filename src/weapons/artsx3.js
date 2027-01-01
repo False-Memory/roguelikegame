@@ -486,8 +486,8 @@ if(typeof artX!=='undefined'){
  arts.loop=artWeapon('loop','Cinnabar Circle','勾','#d8553a',
   'A cinnabar line follows your steps; close it into a circle and every foe inside is condemned.',
   ['A cinnabar line follows your steps for 3.6s; close it into a circle and every foe inside is struck and slowed',
-   '+25% damage','The line lasts 4.4s, so wider circles can close','+25% damage · condemned foes are stunned for 0.5s',
-   'Closing a circle recharges Wind Step by 1s'],
+   '+40% damage','The line lasts 4.4s, so wider circles can close','+40% damage · condemned foes are stunned for 0.5s',
+   '+20% damage · closing a circle recharges Wind Step by 1s'],
   {name:'Sentence Without Appeal',desc:'The closed circle burns on for 3s as cinnabar fire, then strikes everything still inside a second time.',needs:'scholar'},
   {hero:5,unlock:{level:3},snd:'ink'})
  arts.writ=artWeapon('writ','Writ of Judgment','判','#c9a86a',
