@@ -62,7 +62,7 @@ static func tick(f: Fight, h: FightHero) -> void:
 	var on: bool = lv > 0 and f.time() - h.roared < _n(f, "banner", "secs")
 	var want: float = 1.0 + _n(f, "banner", "dmg") * lv if on else 1.0
 	if want != h.banner_mul:
-		h.stats.values["dmg_mul"] = h.stats.get_stat("dmg_mul") * (want / h.banner_mul)
+		h.stats.set_stat("dmg_mul", h.stats.dmg_mul * (want / h.banner_mul))
 		h.banner_mul = want
 	_speed(h, Spd.BANNER, _n(f, "banner", "speed") * lv if on else 0.0)
 
@@ -144,7 +144,7 @@ static func _speed(h: FightHero, key: int, frac: float) -> void:
 	var want: float = frac * (sp - h.spd[Spd.RAM] - h.spd[Spd.BANNER] - h.spd[Spd.GALLOP]) if frac > 0.0 else 0.0
 	if want == cur:
 		return
-	h.stats.values["speed"] = sp + (want - cur)
+	h.stats.set_stat("speed", sp + (want - cur))
 	h.spd[key] = want
 
 

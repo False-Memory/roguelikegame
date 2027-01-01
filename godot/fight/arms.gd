@@ -141,7 +141,7 @@ static func _rhythm(f: Fight, h: FightHero) -> void:
 	var d: float = f.dt / _n(f, "rhythm", "build") if h.moving else -f.dt / _n(f, "rhythm", "fade")
 	h.flow = maxf(0.0, minf(1.0, h.flow + d))
 	var bonus: float = _n(f, "rhythm", "per_lv") * lv * h.flow
-	h.stats.values["haste"] = h.stats.get_stat("haste") + (bonus - h.flow_haste)
+	h.stats.set_stat("haste", h.stats.get_stat("haste") + (bonus - h.flow_haste))
 	h.flow_haste = bonus
 
 

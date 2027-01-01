@@ -197,6 +197,12 @@ var _live_s: Dictionary = {}
 var _live_b: Dictionary = {}
 var _gone: Dictionary = {}
 var _grid: Array[Solid] = []
+var _g_shape: PackedInt32Array = PackedInt32Array()
+var _g_x: PackedFloat64Array = PackedFloat64Array()
+var _g_y: PackedFloat64Array = PackedFloat64Array()
+var _g_r: PackedFloat64Array = PackedFloat64Array()
+var _g_hw: PackedFloat64Array = PackedFloat64Array()
+var _g_hh: PackedFloat64Array = PackedFloat64Array()
 var _cand_s: Array[Solid] = []
 var _cand_b: Array[Breakable] = []
 var _drop_ids: Array[int] = []
@@ -303,6 +309,14 @@ func _init(d: Dictionary) -> void:
 			T.breaks.append(def)
 		_types.append(T)
 	_grid.resize(_span * _span)
+	var gsize: int = _span * _span
+	_g_shape.resize(gsize)
+	_g_shape.fill(-1)
+	_g_x.resize(gsize)
+	_g_y.resize(gsize)
+	_g_r.resize(gsize)
+	_g_hw.resize(gsize)
+	_g_hh.resize(gsize)
 
 
 static func _num(d: Dictionary, key: String) -> float:
@@ -345,6 +359,7 @@ func reset(stage_i: int, seed_part: int) -> void:
 	solids.clear()
 	breaks.clear()
 	_grid.fill(null)
+	_g_shape.fill(-1)
 	for q: Pool in pools:
 		q.t = 0.0
 	stage = stage_i if stage_i >= 0 and stage_i < _types.size() else 0
@@ -367,6 +382,7 @@ func set_on(yes: bool) -> void:
 	solids.clear()
 	breaks.clear()
 	_grid.fill(null)
+	_g_shape.fill(-1)
 	for q: Pool in pools:
 		q.t = 0.0
 	placed = false
@@ -514,11 +530,20 @@ func refresh(wi: int, wj: int, hx: float, hy: float, t: float) -> void:
 	solids.clear()
 	breaks.clear()
 	_grid.fill(null)
+	_g_shape.fill(-1)
 	var gi: int = wi - _reach
 	var gj: int = wj - _reach
 	for o: Solid in _cand_s:
 		solids.append(o)
-		_grid[(int(floorf((o.x + _half) / _cell)) - gi) * _span + int(floorf((o.y + _half) / _cell)) - gj] = o
+		var gidx: int = (int(floorf((o.x + _half) / _cell)) - gi) * _span + int(floorf((o.y + _half) / _cell)) - gj
+		_grid[gidx] = o
+		if not o.shattered:
+			_g_shape[gidx] = o.shape
+			_g_x[gidx] = o.x
+			_g_y[gidx] = o.y
+			_g_r[gidx] = o.r
+			_g_hw[gidx] = o.hw
+			_g_hh[gidx] = o.hh
 		_live_s[o.id] = o
 	for o: Breakable in _cand_b:
 		breaks.append(o)
@@ -703,12 +728,18 @@ func on_hit(f: Fight, e: Foe, dmg: float) -> void:
 	if not on or breaks.is_empty():
 		return
 	var reach: float = _hit_reach
+	var reach2: float = reach * reach
+	var ex: float = e.x
+	var ey: float = e.y
+	var step_now: int = f.steps
 	for b: Breakable in breaks:
-		if b.dead or b.hit_step == f.steps:
+		if b.dead or b.hit_step == step_now:
 			continue
-		var dx: float = b.x - e.x
-		var dy: float = b.y - e.y
-		if dx > reach or dx < -reach or dy > reach or dy < -reach or dx * dx + dy * dy >= reach * reach:
+		var dx: float = b.x - ex
+		if dx > reach or dx < -reach:
+			continue
+		var dy: float = b.y - ey
+		if dy > reach or dy < -reach or dx * dx + dy * dy >= reach2:
 			continue
 		_damage(f, b, dmg)
 
@@ -790,6 +821,10 @@ func break_one(f: Fight, b: Breakable) -> void:
 func shatter(f: Fight, s: Solid) -> void:
 	s.shattered = true
 	s.shatter_t = f.time()
+	var a: int = int(floorf((s.x + _half) / _cell)) - (ci - _reach)
+	var b: int = int(floorf((s.y + _half) / _cell)) - (cj - _reach)
+	if a >= 0 and a < _span and b >= 0 and b < _span:
+		_g_shape[a * _span + b] = -1
 	_gone[s.id] = true
 	rev += 1
 	f._emit("ter_shatter", null, null, float(s.id), s.type)
@@ -873,28 +908,124 @@ func step(f: Fight) -> void:
 		_hero_at[hi * 2 + 1] = h.y
 	# 3. Foes: pushed out, sliding along the surface toward the hero's side; masters smash through; riders and an
 	# encirclement's wardens pass.
-	var stop_n: int = f.foes.size()
+	var foes: Array[Foe] = f.foes
+	var stop_n: int = foes.size()
 	var from_i: int = ci - _reach
 	var from_j: int = cj - _reach
+	var half: float = _half
+	var cell: float = _cell
+	var span: int = _span
+	var g_x: PackedFloat64Array = _g_x
+	var g_y: PackedFloat64Array = _g_y
+	var g_r: PackedFloat64Array = _g_r
+	var g_hw: PackedFloat64Array = _g_hw
+	var g_hh: PackedFloat64Array = _g_hh
+	var eps: float = _eps
+	var inside: float = _inside
+	var has_solids: bool = not solids.is_empty()
 	for k: int in stop_n:
-		var e: Foe = f.foes[k]
+		var e: Foe = foes[k]
 		if e.dead:
 			continue
 		if e.boss:
 			master(f, e)
 			continue
-		# Most foes stand in one cell with nothing in it: told here without a call.
-		var ex: float = e.x + _half
-		var ey: float = e.y + _half
-		var a0: int = int(floorf((ex - e.r) / _cell)) - from_i
-		var b0: int = int(floorf((ey - e.r) / _cell)) - from_j
-		if a0 == int(floorf((ex + e.r) / _cell)) - from_i and b0 == int(floorf((ey + e.r) / _cell)) - from_j \
-				and (a0 < 0 or a0 >= _span or b0 < 0 or b0 >= _span or _grid[a0 * _span + b0] == null):
+		if not has_solids:
 			continue
-		if e.kind.ai_id == FightData.Ai.RIDER or (e.kind.ai_id == FightData.Ai.WARDEN and e.ringed):
-			continue
-		if push(e.x, e.y, e.r) == null:
-			continue
+		# Most foes stand in one empty cell: check packed grid directly before any call.
+		var er: float = e.r
+		var ex0: float = e.x
+		var ey0: float = e.y
+		var tx0: float = ex0 + half
+		var ty0: float = ey0 + half
+		var a0: int = int(floorf((tx0 - er) / cell)) - from_i
+		var a1: int = int(floorf((tx0 + er) / cell)) - from_i
+		var b0: int = int(floorf((ty0 - er) / cell)) - from_j
+		var b1: int = int(floorf((ty0 + er) / cell)) - from_j
+		if a0 == a1 and b0 == b1:
+			if a0 < 0 or a0 >= span or b0 < 0 or b0 >= span:
+				continue
+			var gidx: int = a0 * span + b0
+			var sh: int = _g_shape[gidx]
+			if sh < 0:
+				continue
+			if e.kind.ai_id == FightData.Ai.RIDER or (e.kind.ai_id == FightData.Ai.WARDEN and e.ringed):
+				continue
+			# Inline single-solid overlap check against packed arrays.
+			var ppx: float = ex0
+			var ppy: float = ey0
+			var nnx: float = 0.0
+			var nny: float = 0.0
+			if sh == 0:
+				var dx: float = ppx - g_x[gidx]
+				var dy: float = ppy - g_y[gidx]
+				var m: float = g_r[gidx] + er
+				var d2: float = dx * dx + dy * dy
+				if d2 >= m * m:
+					continue
+				var d: float = sqrt(d2)
+				if d < eps:
+					dx = 1.0
+					dy = 0.0
+					d = 1.0
+				nnx = dx / d
+				nny = dy / d
+				ppx = g_x[gidx] + nnx * m
+				ppy = g_y[gidx] + nny * m
+			else:
+				var sx: float = g_x[gidx]
+				var sy: float = g_y[gidx]
+				var hw: float = g_hw[gidx]
+				var hh: float = g_hh[gidx]
+				var qx: float = maxf(sx - hw, minf(sx + hw, ppx))
+				var qy: float = maxf(sy - hh, minf(sy + hh, ppy))
+				var dx: float = ppx - qx
+				var dy: float = ppy - qy
+				var e2: float = dx * dx + dy * dy
+				if e2 >= er * er:
+					continue
+				if e2 > inside:
+					var d: float = sqrt(e2)
+					nnx = dx / d
+					nny = dy / d
+					ppx = qx + nnx * er
+					ppy = qy + nny * er
+				else:
+					var ox: float = ppx - sx
+					var oy: float = ppy - sy
+					if hw - absf(ox) < hh - absf(oy):
+						nnx = -1.0 if ox < 0.0 else 1.0
+						nny = 0.0
+						ppx = sx + nnx * (hw + er)
+					else:
+						nnx = 0.0
+						nny = -1.0 if oy < 0.0 else 1.0
+						ppy = sy + nny * (hh + er)
+			px = ppx
+			py = ppy
+			nx = nnx
+			ny = nny
+		else:
+			# Multi-cell straddle: skip if none of the covered cells holds a standing solid.
+			var ca0: int = maxi(0, a0)
+			var ca1: int = mini(span - 1, a1)
+			var cb0: int = maxi(0, b0)
+			var cb1: int = mini(span - 1, b1)
+			var any_s: bool = false
+			for a: int in range(ca0, ca1 + 1):
+				var row: int = a * span
+				for b: int in range(cb0, cb1 + 1):
+					if _g_shape[row + b] >= 0:
+						any_s = true
+						break
+				if any_s:
+					break
+			if not any_s:
+				continue
+			if e.kind.ai_id == FightData.Ai.RIDER or (e.kind.ai_id == FightData.Ai.WARDEN and e.ringed):
+				continue
+			if push(ex0, ey0, er) == null:
+				continue
 		e.x = px
 		e.y = py
 		e.kx = 0.0
@@ -913,7 +1044,7 @@ func step(f: Fight) -> void:
 		if step_len != 0.0:
 			e.x += tx * step_len
 			e.y += ty * step_len
-			if push(e.x, e.y, e.r) != null:
+			if push(e.x, e.y, er) != null:
 				e.x = px
 				e.y = py
 	# 4. Foe shots stop at solids (cover).
@@ -922,10 +1053,12 @@ func step(f: Fight) -> void:
 				and a.life > 0.0 and blocked(a.x, a.y, _missile_r):
 			a.life = 0.0
 			a.ended = true
-	# 5. Drops never rest inside a solid (each checked once).
-	for d: Drop in f.drops:
+	# 5. Drops never rest inside a solid (each checked once; new drops always append at tail).
+	var drops: Array[Drop] = f.drops
+	for di: int in range(drops.size() - 1, -1, -1):
+		var d: Drop = drops[di]
 		if d.ter_ok:
-			continue
+			break
 		d.ter_ok = true
 		if blocked(d.x, d.y, _drop_r):
 			var q: int = 0
@@ -934,20 +1067,25 @@ func step(f: Fight) -> void:
 				d.y = py
 				q += 1
 	# 6. A hero breaks what it touches.
-	for h: FightHero in f.heroes:
-		if not h.alive():
-			continue
-		var k: int = 0
-		while k < breaks.size():
-			var b: Breakable = breaks[k]
-			k += 1
-			if b.dead:
+	if not breaks.is_empty():
+		var hero_r: float = _hero_r
+		for h: FightHero in f.heroes:
+			if not h.alive():
 				continue
-			var dx: float = b.x - h.x
-			var dy: float = b.y - h.y
-			var m: float = b.r + _hero_r
-			if dx * dx + dy * dy < m * m:
-				break_one(f, b)
+			var hhx: float = h.x
+			var hhy: float = h.y
+			var k: int = 0
+			while k < breaks.size():
+				var b: Breakable = breaks[k]
+				k += 1
+				if b.dead:
+					continue
+				var dx: float = b.x - hhx
+				var m: float = b.r + hero_r
+				if dx < m and dx > -m:
+					var dy: float = b.y - hhy
+					if dy < m and dy > -m and dx * dx + dy * dy < m * m:
+						break_one(f, b)
 	# 7. Fire pools burn the foes in them; the buffs run out.
 	var qk: int = 0
 	while qk < pools.size():

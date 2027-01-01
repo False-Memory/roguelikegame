@@ -32,10 +32,10 @@ float fbm(vec2 p) { return vn(p) * 0.55 + vn(p * 2.03 + 3.1) * 0.3 + vn(p * 4.11
 float line(float x, float w) { return 1.0 - smoothstep(w * 0.45, w, abs(x)); }
 """
 
-## r3zDiscVert / r3zDiscFrag. MODEL_MATRIX[0]: the radius (grown), alpha and look; [1]: spin (petals) or the tick
-## flash (ink, -1 when none), phase (the ink's heading); [3]: the centre.
-const _DISC: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_premul_alpha;
+## r3zDiscVert / r3zDiscFrag, split into three focused shaders (fire/pools, sigils/auras, ink) so WebGL2/ANGLE compiles
+## them without a multi-second stall, and without discard on depth_draw_never so depth passes stay stubbed.
+const _DISC_HEAD: String = """shader_type spatial;
+render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, blend_premul_alpha;
 uniform float time;
 uniform sampler2D glyphs : filter_linear_mipmap;
 varying vec2 v_p;
@@ -87,57 +87,74 @@ void fragment() {
 	float dw = d * vR;
 	float ang = atan(vP.y, vP.x);
 	float px = 1.0 / vR;
-	if (d > 1.15 && (look == 1 || look == 6)) discard;
 	vec4 acc = vec4(0.0);
 	vec3 ad = vec3(0.0);
+"""
+
+const _DISC_TAIL: String = """
+	acc *= v_a;
+	ad *= v_a;
+	if (acc.a < 0.003 && ad.r + ad.g + ad.b < 0.004) {
+		acc = vec4(0.0);
+		ad = vec3(0.0);
+	}
+	ALBEDO = acc.rgb + ad;
+	ALPHA = acc.a;
+}
+"""
+
+## Looks 0..4: burning pools (wine, dragonfire, samadhi), vermilion embers and sun-pillar scorch.
+const _DISC_FIRE: String = """
 	if (look <= 2) {
-		vec3 mid; vec3 core; vec3 edge; vec3 deep; float spd; float op;
-		if (look == 0) { mid = vec3(1.0, 0.5608, 0.2275); core = vec3(1.0, 0.8471, 0.4784); edge = vec3(0.9098, 0.3922, 0.1176); deep = vec3(0.4314, 0.1490, 0.0627); spd = 0.8; op = 0.5; }
-		else if (look == 1) { mid = vec3(1.0, 0.6980, 0.1216); core = vec3(1.0, 0.9451, 0.6588); edge = vec3(1.0, 0.4784, 0.1216); deep = vec3(0.4784, 0.1882, 0.0471); spd = 1.15; op = 0.5; }
-		else { mid = vec3(0.2235, 0.7216, 1.0); core = vec3(0.9098, 0.9843, 1.0); edge = vec3(0.1647, 0.3725, 0.8157); deep = vec3(0.0549, 0.1216, 0.3333); spd = 0.6; op = 0.46; }
-		float t = uTime * spd;
-		vec2 q = vP * 2.3 + vPh * 17.0;
-		float n = fbm(q + vec2(t * 0.5, -t * 0.8));
-		float n2 = fbm(q * 1.8 + vec2(-t * 0.7, t * 0.45) + n * 1.6);
-		float ed = d + (n - 0.5) * 0.3;
-		float sheet = 1.0 - smoothstep(0.5, 0.72, ed);
-		float body = 1.0 - smoothstep(0.66, 1.0, ed);
-		float hot = smoothstep(0.5, 0.8, n2) * (1.0 - smoothstep(0.2, 0.7, d));
-		float vein = line(n2 - 0.6, 0.08) * (1.0 - smoothstep(0.3, 0.7, d));
-		vec3 base = mix(deep, edge, 1.0 - smoothstep(0.72, 0.98, ed));
-		base = mix(base, mid, 1.0 - smoothstep(0.15, 0.78, ed));
-		over(acc, base, (sheet * op + body * (1.0 - sheet) * 0.13) * (1.0 - 0.2 * d));
-		ad += core * (hot * 0.36 + vein * 0.2) * sheet;
-		float rim = line(ed - 0.86, 0.07) * (0.55 + 0.45 * vn(vec2(ang * 5.0, t * 3.0)));
-		over(acc, mix(edge, mid, 0.35), rim * 0.4);
-		ad += mix(mid, core, 0.35) * rim * 0.16;
-		float rp = fract(t * 0.55 + vPh);
-		ad += core * line(d - rp * 0.9, 4.0 * px) * (1.0 - rp) * 0.08 * body;
-		if (look == 1) {
-			float turn = uTime * 1.36 + vPh * TAU;
-			float phase = fract((turn - ang) * 2.0 / TAU);
-			float bend = 0.74 + 0.095 * sin(phase * 9.0 - t * 3.0);
-			float spine = d - bend + (n2 - 0.5) * 0.06;
-			float taper = (1.0 - phase) * smoothstep(0.0, 0.1, phase);
-			float w = 0.175 * taper + 0.008;
-			float wave = sin(phase * 55.0 - spine * 23.0 + t * 2.0);
-			float body_mask = line(spine, w * (1.0 + 0.15 * wave)) * smoothstep(0.01, 0.12, phase);
-			over(acc, mix(vec3(0.4039, 0.0784, 0.0549), vec3(1.0, 0.3843, 0.0667), smoothstep(-w, w, spine)), body_mask * 0.91);
-			float scales = line(spine + w * (0.16 + 0.2 * wave), 2.3 * px) * body_mask;
-			float fire = line(spine - w * 0.52, 3.0 * px) * taper;
-			float tail = line(spine + w * 1.42, 2.1 * px) * taper;
-			ad += core * (scales * 0.88 + tail) + mid * (fire + body_mask * 0.34);
-			vec2 outward = vec2(cos(turn), sin(turn));
-			vec2 head = vec2(dot(vP, vec2(-outward.y, outward.x)), dot(vP, outward));
-			if (head.y < 0.0) head = -head;
-			head.y -= 0.74 + 0.095 * sin(-t * 3.0);
-			vec2 uv = head / 0.55 + 0.5;
-			float face = glyph(uv, 2.0);
-			float heat = exp(-dot(head, head) * 24.0);
-			over(acc, vec3(0.4863, 0.0980, 0.0392), heat * 0.72);
-			over(acc, core, face);
-			ad += mid * (heat * 0.27 + face * 0.26);
-			ad += mid * line(d - 0.24 - n * 0.08, 0.032) * 0.53 + core * exp(-d * d * 94.0) * 0.94;
+		if (!(d > 1.15 && look == 1)) {
+			vec3 mid; vec3 core; vec3 edge; vec3 deep; float spd; float op;
+			if (look == 0) { mid = vec3(1.0, 0.5608, 0.2275); core = vec3(1.0, 0.8471, 0.4784); edge = vec3(0.9098, 0.3922, 0.1176); deep = vec3(0.4314, 0.1490, 0.0627); spd = 0.8; op = 0.5; }
+			else if (look == 1) { mid = vec3(1.0, 0.6980, 0.1216); core = vec3(1.0, 0.9451, 0.6588); edge = vec3(1.0, 0.4784, 0.1216); deep = vec3(0.4784, 0.1882, 0.0471); spd = 1.15; op = 0.5; }
+			else { mid = vec3(0.2235, 0.7216, 1.0); core = vec3(0.9098, 0.9843, 1.0); edge = vec3(0.1647, 0.3725, 0.8157); deep = vec3(0.0549, 0.1216, 0.3333); spd = 0.6; op = 0.46; }
+			float t = uTime * spd;
+			vec2 q = vP * 2.3 + vPh * 17.0;
+			float n = fbm(q + vec2(t * 0.5, -t * 0.8));
+			float n2 = fbm(q * 1.8 + vec2(-t * 0.7, t * 0.45) + n * 1.6);
+			float ed = d + (n - 0.5) * 0.3;
+			float sheet = 1.0 - smoothstep(0.5, 0.72, ed);
+			float body = 1.0 - smoothstep(0.66, 1.0, ed);
+			float hot = smoothstep(0.5, 0.8, n2) * (1.0 - smoothstep(0.2, 0.7, d));
+			float vein = line(n2 - 0.6, 0.08) * (1.0 - smoothstep(0.3, 0.7, d));
+			vec3 base = mix(deep, edge, 1.0 - smoothstep(0.72, 0.98, ed));
+			base = mix(base, mid, 1.0 - smoothstep(0.15, 0.78, ed));
+			over(acc, base, (sheet * op + body * (1.0 - sheet) * 0.13) * (1.0 - 0.2 * d));
+			ad += core * (hot * 0.36 + vein * 0.2) * sheet;
+			float rim = line(ed - 0.86, 0.07) * (0.55 + 0.45 * vn(vec2(ang * 5.0, t * 3.0)));
+			over(acc, mix(edge, mid, 0.35), rim * 0.4);
+			ad += mix(mid, core, 0.35) * rim * 0.16;
+			float rp = fract(t * 0.55 + vPh);
+			ad += core * line(d - rp * 0.9, 4.0 * px) * (1.0 - rp) * 0.08 * body;
+			if (look == 1) {
+				float turn = uTime * 1.36 + vPh * TAU;
+				float phase = fract((turn - ang) * 2.0 / TAU);
+				float bend = 0.74 + 0.095 * sin(phase * 9.0 - t * 3.0);
+				float spine = d - bend + (n2 - 0.5) * 0.06;
+				float taper = (1.0 - phase) * smoothstep(0.0, 0.1, phase);
+				float w = 0.175 * taper + 0.008;
+				float wave = sin(phase * 55.0 - spine * 23.0 + t * 2.0);
+				float body_mask = line(spine, w * (1.0 + 0.15 * wave)) * smoothstep(0.01, 0.12, phase);
+				over(acc, mix(vec3(0.4039, 0.0784, 0.0549), vec3(1.0, 0.3843, 0.0667), smoothstep(-w, w, spine)), body_mask * 0.91);
+				float scales = line(spine + w * (0.16 + 0.2 * wave), 2.3 * px) * body_mask;
+				float fire = line(spine - w * 0.52, 3.0 * px) * taper;
+				float tail = line(spine + w * 1.42, 2.1 * px) * taper;
+				ad += core * (scales * 0.88 + tail) + mid * (fire + body_mask * 0.34);
+				vec2 outward = vec2(cos(turn), sin(turn));
+				vec2 head = vec2(dot(vP, vec2(-outward.y, outward.x)), dot(vP, outward));
+				if (head.y < 0.0) head = -head;
+				head.y -= 0.74 + 0.095 * sin(-t * 3.0);
+				vec2 uv = head / 0.55 + 0.5;
+				float face = glyph(uv, 2.0);
+				float heat = exp(-dot(head, head) * 24.0);
+				over(acc, vec3(0.4863, 0.0980, 0.0392), heat * 0.72);
+				over(acc, core, face);
+				ad += mid * (heat * 0.27 + face * 0.26);
+				ad += mid * line(d - 0.24 - n * 0.08, 0.032) * 0.53 + core * exp(-d * d * 94.0) * 0.94;
+			}
 		}
 	} else if (look == 3) {
 		float dd = d / 1.2;
@@ -150,7 +167,7 @@ void fragment() {
 		float on = step(0.74, h21(cell + floor(uTime * 8.0 + h21(cell) * 3.0)));
 		float sp = on * (1.0 - smoothstep(0.05, 0.17, length(f))) * (1.0 - smoothstep(0.45, 0.95, d));
 		ad += vec3(1.0, 0.8784, 0.5412) * sp * 0.8;
-	} else if (look == 4) {
+	} else {
 		float ch = 1.0 - smoothstep(0.5, 0.95, d + (vn(vP * 5.0 + vPh * 9.0) - 0.5) * 0.25);
 		over(acc, vec3(0.1647, 0.1020, 0.0627), ch * 0.42);
 		float gl = exp(-d * d * 2.2) * (1.0 - smoothstep(0.95, 1.25, d));
@@ -166,7 +183,12 @@ void fragment() {
 		ad += vec3(1.0, 0.9451, 0.6588) * crack * 0.35;
 		float rp = fract(uTime * 0.9 + vPh);
 		ad += vec3(1.0, 0.8118, 0.2902) * line(d - rp * 0.9, 3.0 * px) * (1.0 - rp) * 0.25;
-	} else if (look == 5) {
+	}
+"""
+
+## Looks 5..8: ribbon petals, sun sigil, solar pillar aura and Golden Bell ring.
+const _DISC_SIGIL: String = """
+	if (look == 5) {
 		float arms = 0.5 + 0.5 * sin(ang * 3.0 - d * 7.0 + uTime * 1.5 + vSpin);
 		float sw = arms * (1.0 - smoothstep(0.35, 1.0, d)) * smoothstep(0.05, 0.3, d) * 0.14 + line(d - 0.55, 2.0 * px) * 0.14;
 		float sh = 0.0;
@@ -183,25 +205,27 @@ void fragment() {
 		over(acc, vec3(1.0, 0.5608, 0.6588), sw);
 		ad += vec3(1.0, 0.5608, 0.6588) * sw * 0.4;
 	} else if (look == 6) {
-		vec3 gold = vec3(1.0, 0.7647, 0.2824);
-		vec3 ivory = vec3(1.0, 0.9608, 0.6745);
-		vec3 ember = vec3(0.9843, 0.3176, 0.0549);
-		float ray = spoke(ang, uTime * 0.64, 8.0, dw);
-		float pt = 0.72 + 0.047 * cos(4.0 * (ang - uTime * 0.64));
-		float diamond = abs(d - pt) * 0.48 + ray * px;
-		float points = 1.0 - smoothstep(0.081, 0.115, diamond);
-		float ribs = line(diamond - 0.14, 1.6 * px) * smoothstep(0.5, 0.65, d);
-		float ticks = line(spoke(ang, -uTime * 0.4, 32.0, dw), 1.4) * smoothstep(0.35, 0.40, d) * (1.0 - smoothstep(0.42, 0.48, d));
-		float ring = line(d - 0.505, 2.0 * px) + line(d - 0.34, 2.2 * px);
-		float corona = line(d - 0.92, 2.2 * px) + 0.52 * line(d - 0.98, 1.35 * px);
-		float g = glyph(vec2(vP.x, -vP.y) / 0.59 + 0.5, 0.0);
-		float pulse = fract(uTime * 0.95 + vPh);
-		over(acc, vec3(0.3176, 0.0863, 0.0627), 0.69 * (1.0 - smoothstep(0.16, 0.56, d)) + 0.52 * points);
-		over(acc, ember, 0.35 * exp(-d * d * 5.0) + 0.4 * line(d - 0.9, 0.11));
-		over(acc, gold, 0.60 * (points + ring + corona) + ticks * 0.56);
-		over(acc, ivory, g);
-		ad += gold * (g * 0.4 + ring * 0.32 + corona * 0.32 + ribs * 0.76) + ivory * line(ray, 1.9) * points;
-		ad += ember * (0.27 * exp(-abs(d - 0.49) * 13.0) + 0.54 * line(d - pulse * 0.98, 3.0 * px) * (1.0 - pulse));
+		if (d <= 1.15) {
+			vec3 gold = vec3(1.0, 0.7647, 0.2824);
+			vec3 ivory = vec3(1.0, 0.9608, 0.6745);
+			vec3 ember = vec3(0.9843, 0.3176, 0.0549);
+			float ray = spoke(ang, uTime * 0.64, 8.0, dw);
+			float pt = 0.72 + 0.047 * cos(4.0 * (ang - uTime * 0.64));
+			float diamond = abs(d - pt) * 0.48 + ray * px;
+			float points = 1.0 - smoothstep(0.081, 0.115, diamond);
+			float ribs = line(diamond - 0.14, 1.6 * px) * smoothstep(0.5, 0.65, d);
+			float ticks = line(spoke(ang, -uTime * 0.4, 32.0, dw), 1.4) * smoothstep(0.35, 0.40, d) * (1.0 - smoothstep(0.42, 0.48, d));
+			float ring = line(d - 0.505, 2.0 * px) + line(d - 0.34, 2.2 * px);
+			float corona = line(d - 0.92, 2.2 * px) + 0.52 * line(d - 0.98, 1.35 * px);
+			float g = glyph(vec2(vP.x, -vP.y) / 0.59 + 0.5, 0.0);
+			float pulse = fract(uTime * 0.95 + vPh);
+			over(acc, vec3(0.3176, 0.0863, 0.0627), 0.69 * (1.0 - smoothstep(0.16, 0.56, d)) + 0.52 * points);
+			over(acc, ember, 0.35 * exp(-d * d * 5.0) + 0.4 * line(d - 0.9, 0.11));
+			over(acc, gold, 0.60 * (points + ring + corona) + ticks * 0.56);
+			over(acc, ivory, g);
+			ad += gold * (g * 0.4 + ring * 0.32 + corona * 0.32 + ribs * 0.76) + ivory * line(ray, 1.9) * points;
+			ad += ember * (0.27 * exp(-abs(d - 0.49) * 13.0) + 0.54 * line(d - pulse * 0.98, 3.0 * px) * (1.0 - pulse));
+		}
 	} else if (look == 7) {
 		float pul = 0.15 + 0.04 * sin(uTime * 4.0);
 		over(acc, vec3(1.0, 0.8118, 0.2902), max(0.0, 1.0 - d) * pul * smoothstep(0.06, 0.3, d));
@@ -220,39 +244,6 @@ void fragment() {
 		float pr = line(d - (0.3 + 0.7 * ph), 6.0 * px) * (1.0 - ph) * smoothstep(0.0, 0.15, ph) * 0.2;
 		float soft = exp(-abs(dw - vR) / 9.0) * (1.0 - r1);
 		ad += vec3(1.0, 0.8118, 0.2902) * ray * 0.05 + vec3(1.0, 0.9137, 0.6275) * pr + vec3(1.0, 0.8275, 0.4196) * ((r1 + tk) * 0.18 + soft * 0.13);
-	} else if (look >= 10) {
-		bool fire = look == 12;
-		bool heavy = look == 11;
-		vec2 dir = vec2(cos(vPh), sin(vPh));
-		vec2 q = vec2(dot(vP, dir), dot(vP, vec2(-dir.y, dir.x)));
-		float y = q.y - 0.09 * sin(2.0 * q.x + vSeed);
-		float grain = vn(vec2(q.x * 2.0 + vSeed, y * 24.0));
-		float wet = vn(vP * 5.0 + vSeed);
-		float pressure = (heavy ? 0.62 : 0.47) + 0.094 * sin(1.5 * vSeed + q.x) + 0.11 * (wet - 0.5) + 0.12 * (grain - 0.5);
-		float cap = 1.0 - smoothstep(0.37, 1.09, abs(q.x));
-		float edge = abs(y) - pressure * sqrt(max(0.0, 1.0 - q.x * q.x));
-		float stain = 1.0 - smoothstep(-0.12, 0.055, edge);
-		vec3 gold = vec3(1.0, 0.8, 0.3843);
-		vec3 cream = vec3(0.9765, 0.9059, 0.7529);
-		vec3 red = vec3(0.9569, 0.2314, 0.0745);
-		vec3 pigment = fire ? vec3(0.2078, 0.0588, 0.0863) : vec3(0.0510, 0.0627, 0.0980);
-		over(acc, pigment, (stain * 0.87 + 0.32 * (1.0 - smoothstep(0.04, 0.26, edge))) * cap);
-		float stroke = line(y + 0.11 * grain - 0.055, 0.035) + line(y - 0.18 + 0.055 * wet, 0.022);
-		float thread = line(edge - 0.068, 0.065) + line(edge - 0.18, 0.024) * grain;
-		float tip = cap * max(0.0, 1.0 - q.x * q.x);
-		over(acc, fire ? red : cream, tip * (0.6 * thread + 0.22 * stain * stroke));
-		ad += (fire ? red : cream) * tip * (thread * 0.37 + stroke * stain * 0.22) * grain;
-		if (fire || heavy) {
-			float flame = vn(vec2(q.x * 4.0 - uTime * 2.6, y * 8.0) + vSeed);
-			float tongue = line(edge - 0.4 * (flame - 0.25), 0.17);
-			ad += cap * (red * (0.4 * tongue + 0.44 * thread) + gold * (0.45 * stroke * stain + 0.4 * line(edge, 0.035)));
-		}
-		if (vSpin >= 0.0) {
-			float rim = line(d + 0.09 * (wet - 0.5) - (0.36 + 0.74 * vSpin), 0.053);
-			float burst = rim * (1.0 - vSpin) * smoothstep(0.24, 0.69, grain);
-			over(acc, pigment, burst);
-			ad += (fire ? gold : cream) * burst;
-		}
 	} else {
 		float r1 = line(d - 0.97, 2.4 * px);
 		float m2 = fract((ang - uTime * 0.4) / TAU * 16.0);
@@ -261,22 +252,50 @@ void fragment() {
 		over(acc, vec3(1.0, 0.9137, 0.6275), dots * 0.3);
 		ad += vec3(0.9686, 0.7882, 0.2824) * r1 * 0.05;
 	}
-	acc *= v_a;
-	ad *= v_a;
-	if (acc.a < 0.003 && ad.r + ad.g + ad.b < 0.004) discard;
-	ALBEDO = acc.rgb + ad;
-	ALPHA = acc.a;
-}
 """
 
-## r3zPartVert / r3zPartFrag: one zone's particle i, a camera-facing sprite. MODEL_MATRIX[0]: the zone's radius
-## (grown), alpha and look; [1]: its spin or tick flash, phase and i; [2] and COLOR.r: the particle's four random
-## numbers; [3]: the zone's centre on the ground. Drawn twice: the light (flames, sparks, glows) added, the solid
-## (petals, seals, ink drops) over the picture.
+## Looks 10..12: brush ink strokes (plain, heavy, burning).
+const _DISC_INK: String = """
+	bool fire = look == 12;
+	bool heavy = look == 11;
+	vec2 dir = vec2(cos(vPh), sin(vPh));
+	vec2 q = vec2(dot(vP, dir), dot(vP, vec2(-dir.y, dir.x)));
+	float y = q.y - 0.09 * sin(2.0 * q.x + vSeed);
+	float grain = vn(vec2(q.x * 2.0 + vSeed, y * 24.0));
+	float wet = vn(vP * 5.0 + vSeed);
+	float pressure = (heavy ? 0.62 : 0.47) + 0.094 * sin(1.5 * vSeed + q.x) + 0.11 * (wet - 0.5) + 0.12 * (grain - 0.5);
+	float cap = 1.0 - smoothstep(0.37, 1.09, abs(q.x));
+	float edge = abs(y) - pressure * sqrt(max(0.0, 1.0 - q.x * q.x));
+	float stain = 1.0 - smoothstep(-0.12, 0.055, edge);
+	vec3 gold = vec3(1.0, 0.8, 0.3843);
+	vec3 cream = vec3(0.9765, 0.9059, 0.7529);
+	vec3 red = vec3(0.9569, 0.2314, 0.0745);
+	vec3 pigment = fire ? vec3(0.2078, 0.0588, 0.0863) : vec3(0.0510, 0.0627, 0.0980);
+	over(acc, pigment, (stain * 0.87 + 0.32 * (1.0 - smoothstep(0.04, 0.26, edge))) * cap);
+	float stroke = line(y + 0.11 * grain - 0.055, 0.035) + line(y - 0.18 + 0.055 * wet, 0.022);
+	float thread = line(edge - 0.068, 0.065) + line(edge - 0.18, 0.024) * grain;
+	float tip = cap * max(0.0, 1.0 - q.x * q.x);
+	over(acc, fire ? red : cream, tip * (0.6 * thread + 0.22 * stain * stroke));
+	ad += (fire ? red : cream) * tip * (thread * 0.37 + stroke * stain * 0.22) * grain;
+	if (fire || heavy) {
+		float flame = vn(vec2(q.x * 4.0 - uTime * 2.6, y * 8.0) + vSeed);
+		float tongue = line(edge - 0.4 * (flame - 0.25), 0.17);
+		ad += cap * (red * (0.4 * tongue + 0.44 * thread) + gold * (0.45 * stroke * stain + 0.4 * line(edge, 0.035)));
+	}
+	if (vSpin >= 0.0) {
+		float rim = line(d + 0.09 * (wet - 0.5) - (0.36 + 0.74 * vSpin), 0.053);
+		float burst = rim * (1.0 - vSpin) * smoothstep(0.24, 0.69, grain);
+		over(acc, pigment, burst);
+		ad += (fire ? gold : cream) * burst;
+	}
+"""
+
+## r3zPartVert / r3zPartFrag: one zone's particle, a camera-facing sprite. Each particle's world position, size,
+## turn and colours are placed by _emit_parts (so the vertex shader stays tiny for fast WebGL2/ANGLE compilation);
+## solid particles go to part (blend_mix) and light particles go to part_add (blend_add).
 const _PART: String = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, %s;
+render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, %s;
 uniform float time;
-uniform float solid;
 uniform sampler2D glyphs : filter_linear_mipmap;
 varying vec2 v_uv;
 varying vec3 v_col;
@@ -284,199 +303,22 @@ varying vec3 v_col2;
 varying float v_a;
 varying float v_type;
 varying float v_seed;
-vec2 in_disc(float n, vec4 r, float rad) {
-	float an = TAU * fract(r.z + n * 0.618);
-	float rr = rad * sqrt(fract(r.x * 3.7 + n * 0.371));
-	return vec2(cos(an), sin(an)) * rr;
-}
 void vertex() {
-	mat4 m = MODEL_MATRIX;
-	int look = int(m[0].z + 0.5);
-	float R = m[0].x;
-	float A = m[0].y;
-	float t = time;
-	float i = m[1].z;
-	float z2z = m[1].x;
-	float z2w = m[1].y;
-	vec4 r = vec4(m[2].xyz, COLOR.r);
-	float type = -1.0;
-	float al = 0.0;
-	float rot = 0.0;
-	vec3 c = vec3(1.0);
-	vec3 c2 = vec3(1.0);
-	vec2 sz = vec2(4.0);
-	vec3 wp = vec3(m[3].x, 0.0, m[3].z);
-	if (A > 0.002) {
-		if (look <= 2) {
-			bool blue = look == 2;
-			float nT = 10.0;
-			vec3 mid = look == 0 ? vec3(1.0, 0.5412, 0.2392) : (blue ? vec3(0.2235, 0.7216, 1.0) : vec3(1.0, 0.6980, 0.1216));
-			if (i > 14.5) {
-				wp += vec3(0.0, R * 0.22, 0.0);
-				type = 4.0; sz = vec2(R * 1.7);
-				al = look == 0 ? 0.08 : 0.1; c = mid;
-			} else if (look == 0 && i < 7.0) {
-				float per = 0.9 + r.x * 0.8; float cy = t / per + r.y; float ph = fract(cy); float n = floor(cy);
-				vec2 o = in_disc(n, r, R * 0.72);
-				wp += vec3(o.x, 1.5 + ph * 2.5, o.y);
-				type = 2.0; sz = vec2(2.5 + ph * 5.5);
-				al = smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.86, 1.0, ph)) * 0.85;
-				c = vec3(1.0, 0.8235, 0.4784);
-			} else if ((look == 0 && i < 12.0) || (look > 0 && i < nT)) {
-				float per = (blue ? 0.75 : 0.5) + r.x * 0.35; float cy = t / per + r.y; float ph = fract(cy); float n = floor(cy);
-				vec2 o = in_disc(n, r, R * (look == 0 ? 0.6 : 0.68));
-				float fl = blue ? 7.0 : 11.0;
-				float hgt = look == 0 ? 15.0 + 8.0 * r.z : (blue ? 34.0 + 22.0 * r.z : 26.0 + 18.0 * r.z);
-				float env = pow(max(sin(3.14159 * ph), 0.0), 0.6);
-				hgt *= env * (0.8 + 0.28 * sin(t * fl + i * 1.9 + r.y * 6.0)) * min(1.0, A * 1.4);
-				wp += vec3(o.x, 0.0, o.y);
-				type = 0.0; sz = vec2(hgt * (blue ? 0.4 : 0.55) + 3.0, hgt);
-				al = (look == 0 ? 0.66 : 0.72) * env;
-				if (look == 0) { c = vec3(1.0, 0.8902, 0.6039); c2 = vec3(1.0, 0.5412, 0.2392); }
-				else if (look == 1) { c = vec3(1.0, 0.9451, 0.6588); c2 = vec3(1.0, 0.6980, 0.1216); }
-				else { c = vec3(0.9333, 0.9804, 1.0); c2 = vec3(0.3725, 0.7216, 1.0); }
-			} else if (i < (look == 0 ? 15.0 : nT + 5.0)) {
-				float per = 1.1 + r.x * 0.7; float cy = t / per + r.y; float ph = fract(cy); float n = floor(cy);
-				vec2 o = in_disc(n, r, R * 0.6);
-				float hgt = 6.0 + ph * (blue ? 70.0 + 30.0 * r.y : 50.0 + 30.0 * r.y);
-				wp += vec3(o.x + ph * 18.0 + sin(ph * 7.0 + r.z * 6.0) * 5.0, hgt, o.y + ph * 4.0);
-				type = 1.0; sz = vec2(blue ? 3.6 + 1.6 * r.z : 2.6 + 1.6 * r.z);
-				al = pow(max(1.0 - ph, 0.0), 1.4) * smoothstep(0.0, 0.12, ph) * 0.9;
-				c = blue ? vec3(0.7882, 0.9569, 1.0) : (look == 0 ? vec3(1.0, 0.8118, 0.4784) : vec3(1.0, 0.8275, 0.4196));
-			}
-		} else if (look == 3) {
-			if (i < 7.0) {
-				float per = 0.5 + r.x * 0.45; float cy = t / per + r.y; float ph = fract(cy); float n = floor(cy);
-				vec2 o = in_disc(n, r, R * 0.85);
-				wp += vec3(o.x + ph * 10.0, 3.0 + ph * (20.0 + 18.0 * r.y), o.y);
-				type = 1.0; sz = vec2(2.4 + 1.4 * r.z);
-				al = (1.0 - ph) * 0.95;
-				c = i < 3.0 ? vec3(1.0, 0.8784, 0.5412) : vec3(1.0, 0.7020, 0.2784);
-			} else if (i < 10.0) {
-				float per = 0.4 + r.x * 0.3; float ph = fract(t / per + r.y); float n = floor(t / per + r.y);
-				vec2 o = in_disc(n, r, R * 0.5);
-				float env = sin(3.14159 * ph);
-				wp += vec3(o.x, 0.0, o.y);
-				type = 0.0;
-				float hgt = (9.0 + 5.0 * r.z) * env * min(1.0, A * 1.5);
-				sz = vec2(hgt * 0.45 + 2.0, hgt);
-				al = 0.55 * env; c = vec3(1.0, 0.8784, 0.5412); c2 = vec3(1.0, 0.5412, 0.2392);
-			}
-		} else if (look == 4) {
-			if (i < 12.0) {
-				float per = 1.4 + r.x * 1.0; float cy = t / per + r.y; float ph = fract(cy); float n = floor(cy);
-				vec2 o = in_disc(n, r, R * 0.88);
-				wp += vec3(o.x + sin(ph * 5.0 + r.z * 6.0) * 4.0, 2.0 + ph * (40.0 + 34.0 * r.y), o.y);
-				type = 1.0; sz = vec2(2.8 + 2.2 * r.z);
-				al = sin(3.14159 * ph) * 0.75;
-				c = r.z > 0.5 ? vec3(1.0, 0.9451, 0.6588) : vec3(1.0, 0.8118, 0.2902);
-			}
-		} else if (look == 5) {
-			if (i < 4.0) {
-				float an = z2z + t * 1.5 + i * TAU / 4.0;
-				wp += vec3(cos(an) * R * 0.55, 11.0 + 3.0 * sin(t * 3.0 + i * 1.7), sin(an) * R * 0.55);
-				type = 3.0; sz = vec2(16.0, 8.1 + 2.0 * sin(an * 3.0)); rot = 1.57 - an + 0.36 * sin(an * 2.0);
-				al = min(1.0, A * 1.2) * 0.95;
-				c = mod(i, 2.0) > 0.5 ? vec3(1.0, 0.8275, 0.4196) : vec3(1.0, 0.4353, 0.5569);
-			} else if (i < 11.0) {
-				float per = 1.5 + r.x * 0.9; float ph = fract(t / per + r.y);
-				float an = TAU * r.z + t * 0.8;
-				float rad = R * (0.3 + 0.55 * ph);
-				wp += vec3(cos(an) * rad + ph * 10.0, 4.0 + ph * 30.0 + sin(ph * 9.0 + r.y * 6.0) * 4.0, sin(an) * rad);
-				type = 3.0; sz = vec2(10.0, 5.2); rot = t * 3.0 + r.y * 6.0;
-				al = sin(3.14159 * ph) * 0.8;
-				c = r.x > 0.66 ? vec3(1.0, 0.9412, 0.9608) : (r.x > 0.33 ? vec3(1.0, 0.6745, 0.5725) : vec3(1.0, 0.4353, 0.5569));
-			}
-		} else if (look == 6) {
-			if (i < 12.0) {
-				float per = 1.2 + r.x * 0.8; float ph = fract(t / per + r.y);
-				float an = TAU * r.z + t * 0.4;
-				wp += vec3(cos(an) * R * 0.85, 2.0 + ph * (46.0 + 30.0 * r.y), sin(an) * R * 0.85);
-				type = 1.0; sz = vec2(2.6 + 1.6 * r.x);
-				al = (1.0 - ph) * smoothstep(0.0, 0.15, ph) * 0.85;
-				c = vec3(1.0, 0.9137, 0.6275);
-			}
-		} else if (look == 7) {
-			if (i < 38.0) {
-				float per = 1.7 + r.x * 1.2; float cy = t / per + r.y; float ph = fract(cy); float n = floor(cy);
-				float an = TAU * fract(r.z + n * 0.618);
-				float rad = R * (0.35 + 0.65 * sqrt(fract(r.x * 3.7 + n * 0.371)));
-				wp += vec3(cos(an) * rad + sin(ph * 4.0 + r.y * 6.0) * 5.0, 2.0 + ph * (55.0 + 50.0 * r.y), sin(an) * rad);
-				type = 1.0; sz = vec2(2.8 + 2.4 * r.z);
-				al = sin(3.14159 * ph) * 0.55;
-				c = r.z > 0.5 ? vec3(1.0, 0.9451, 0.6588) : vec3(1.0, 0.8118, 0.2902);
-			} else {
-				float per = 0.6 + r.x * 0.4; float cy = t / per + r.y; float ph = fract(cy); float n = floor(cy);
-				float an = TAU * fract(r.z + n * 0.618) + t * 0.8;
-				float env = sin(3.14159 * ph);
-				wp += vec3(cos(an) * R, 0.0, sin(an) * R);
-				type = 0.0;
-				float hgt = (14.0 + 10.0 * r.y) * env;
-				sz = vec2(hgt * 0.4 + 2.0, hgt);
-				al = 0.45 * env; c = vec3(1.0, 0.9451, 0.6588); c2 = vec3(1.0, 0.6980, 0.1216);
-			}
-		} else if (look == 8) {
-			float per = 1.6 + r.x; float ph = fract(t / per + r.y);
-			float an = TAU * r.z + t * 0.5;
-			float hh = ph * 86.0;
-			float rr = 44.0 * (1.0 - 0.25 * smoothstep(0.55, 1.0, ph));
-			wp += vec3(cos(an) * rr, hh, sin(an) * rr);
-			type = 1.0; sz = vec2(2.6 + 1.4 * r.x);
-			al = sin(3.14159 * ph) * 0.6;
-			c = vec3(1.0, 0.9843, 0.8784);
-		} else if (look == 9) {
-			float k = mod(i, 5.0);
-			float tr = i < 5.0 ? 0.0 : 1.0;
-			float an = t * 3.0 + k * TAU / 5.0 - tr * 0.42;
-			wp += vec3(cos(an) * 36.0, 12.0 + 4.0 * sin(an * 2.0 + k) - tr * 3.0, sin(an) * 36.0);
-			type = 3.0; sz = tr > 0.5 ? vec2(10.0, 4.2) : vec2(15.0, 7.6); rot = an + 1.57 + 0.4 * sin(t * 5.0 + k);
-			al = tr > 0.5 ? 0.6 : 1.0;
-			c = tr > 0.5 ? vec3(1.0, 0.8275, 0.8745) : vec3(1.0, 0.6039, 0.7216);
-		} else if (look >= 10 && look <= 12) {
-			float burst = z2z;
-			bool fire = look == 12;
-			if (fire && i > 14.5 && z2w > 4.0) {
-				type = 5.0; al = 0.97; rot = -0.17;
-				float kick = burst < 0.0 ? 0.0 : (1.0 - burst) * (1.0 - burst);
-				sz = vec2(R * (0.55 + 0.21 * kick));
-				wp.y = R * (0.37 + 0.27 * kick);
-			} else if (fire && i < 4.0) {
-				float ph = fract(t * 1.52 + r.y);
-				vec2 o = in_disc(floor(t * 1.52 + r.y), r, 0.54 * R);
-				type = 0.0; al = 0.92 * sin(ph * 3.14159);
-				sz = vec2(R * 0.35, R * (0.52 + 0.45 * ph));
-				wp += vec3(o.x, 1.0 + ph * 4.0, o.y);
-				c = vec3(1.0, 0.7922, 0.3373); c2 = vec3(1.0, 0.2, 0.0431);
-			} else if (i < 6.0 || burst >= 0.0) {
-				float ph = i < 6.0 ? 0.0 : burst;
-				float an = r.z * TAU;
-				float rad = R * (i < 6.0 ? 0.4 + 0.57 * r.w : 0.24 + (0.54 + r.w * 0.61) * ph);
-				wp += vec3(rad * cos(an), 2.0 + ph * (1.0 - ph) * R * (1.3 + 3.0 * r.x), rad * sin(an));
-				type = mod(i, 4.0) > 0.5 ? 6.0 : 1.0; rot = an + ph * 3.0;
-				al = (1.0 - ph) * 0.95;
-				sz = vec2(2.0 + 3.0 * r.y, 2.5 + 6.0 * r.y) * (i < 6.0 ? 0.52 : 1.0);
-				c = type == 1.0 ? vec3(1.0, 0.8706, 0.5098) : vec3(0.0667, 0.0784, 0.1333);
-				c2 = fire ? vec3(1.0, 0.4627, 0.1529) : vec3(1.0, 0.9176, 0.7647);
-			}
-		}
-	}
-	bool opaque = (type > 2.5 && type < 3.5) || type > 4.5;
+	vec3 wp = MODEL_MATRIX[3].xyz;
+	vec2 sz = MODEL_MATRIX[0].xy;
+	float rot = MODEL_MATRIX[0].z;
 	vec2 corner = UV;
 	v_uv = corner * 2.0;
-	v_col = c;
-	v_col2 = c2;
-	v_a = al * A;
-	v_type = type;
-	v_seed = r.y * 6.28 + i;
-	if (type < 0.0 || al * A <= 0.003 || opaque != (solid > 0.5)) {
-		VERTEX = vec3(0.0, -100000.0, 0.0);
-	} else {
-		vec2 off = type < 0.5 ? vec2(corner.x * sz.x, (corner.y + 0.5) * sz.y) : corner * sz;
-		float cr = cos(rot);
-		float sr = sin(rot);
-		vec2 o2 = vec2(off.x * cr - off.y * sr, off.x * sr + off.y * cr);
-		VERTEX = wp + INV_VIEW_MATRIX[0].xyz * o2.x + INV_VIEW_MATRIX[1].xyz * o2.y;
-	}
+	v_col = COLOR.rgb;
+	v_col2 = MODEL_MATRIX[1].xyz;
+	v_a = COLOR.a;
+	v_type = INSTANCE_CUSTOM.x;
+	v_seed = INSTANCE_CUSTOM.y;
+	vec2 off = v_type < 0.5 ? vec2(corner.x * sz.x, (corner.y + 0.5) * sz.y) : corner * sz;
+	float cr = cos(rot);
+	float sr = sin(rot);
+	vec2 o2 = vec2(off.x * cr - off.y * sr, off.x * sr + off.y * cr);
+	VERTEX = wp + INV_VIEW_MATRIX[0].xyz * o2.x + INV_VIEW_MATRIX[1].xyz * o2.y;
 }
 void fragment() {
 	vec2 vUv = v_uv;
@@ -525,7 +367,10 @@ void fragment() {
 		col += vec3(0.31, 0.16, 0.1) * (1.0 - smoothstep(0.0, 0.09, e)) * (1.0 - abs(x));
 	}
 	a *= v_a;
-	if (a < 0.004) discard;
+	if (a < 0.004) {
+		col = vec3(0.0);
+		a = 0.0;
+	}
 	ALBEDO = col;
 	ALPHA = min(a, 1.0);
 }
@@ -535,13 +380,16 @@ void fragment() {
 var on: bool = true
 var cap: int = 34
 var disc: ViewBatch
+var disc_sigil: ViewBatch
+var disc_ink: ViewBatch
 var part: ViewBatch
-var part_add: MultiMeshInstance3D
+var part_add: ViewBatch
 var bell: MeshInstance3D
 var wall: MeshInstance3D
 ## Zones drawn by a slot this frame, and particles sent (for the tests and the probe).
 var shown: int = 0
 var particles: int = 0
+var _time: float = 0.0
 
 var _ids: Dictionary = {}
 var _mats: Array[ShaderMaterial] = []
@@ -598,23 +446,25 @@ func _init(table: Dictionary) -> void:
 		_rnd[i] = float(sd - 1) / 2147483646.0
 	var glyph_tex: ImageTexture = glyph_texture()
 	var plane: ArrayMesh = _quad(1.0)
-	var dm: ShaderMaterial = _material(_DISC, 2, glyph_tex)
-	disc = ViewBatch.new(self, plane, dm, slots, false)
+	var big_aabb: AABB = AABB(Vector3(-1.0e6, -1.0e6, -1.0e6), Vector3(2.0e6, 2.0e6, 2.0e6))
+	disc = ViewBatch.new(self, plane, _material(_DISC_HEAD + _DISC_FIRE + _DISC_TAIL, 2, glyph_tex), slots, false)
 	disc.limit = slots
-	disc.mm.custom_aabb = AABB(Vector3(-1.0e6, -1.0e6, -1.0e6), Vector3(2.0e6, 2.0e6, 2.0e6))
+	disc.mm.custom_aabb = big_aabb
+	disc_sigil = ViewBatch.new(self, plane, _material(_DISC_HEAD + _DISC_SIGIL + _DISC_TAIL, 2, glyph_tex), slots, false)
+	disc_sigil.limit = slots
+	disc_sigil.mm.custom_aabb = big_aabb
+	disc_ink = ViewBatch.new(self, plane, _material(_DISC_HEAD + _DISC_INK + _DISC_TAIL, 2, glyph_tex), slots, false)
+	disc_ink.limit = slots
+	disc_ink.mm.custom_aabb = big_aabb
 	var quad: ArrayMesh = _quad(0.5)
 	var solid: ShaderMaterial = _material(_PART % "blend_mix", 31, glyph_tex)
-	solid.set_shader_parameter("solid", 1.0)
-	part = ViewBatch.new(self, quad, solid, 64, false)
+	part = ViewBatch.new(self, quad, solid, 64, true)
 	part.limit = per_total
-	part.mm.custom_aabb = AABB(Vector3(-1.0e6, -1.0e6, -1.0e6), Vector3(2.0e6, 2.0e6, 2.0e6))
+	part.mm.custom_aabb = big_aabb
 	var light: ShaderMaterial = _material(_PART % "blend_add", 4, glyph_tex)
-	light.set_shader_parameter("solid", 0.0)
-	part_add = MultiMeshInstance3D.new()
-	part_add.multimesh = part.mm
-	part_add.material_override = light
-	part_add.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(part_add)
+	part_add = ViewBatch.new(self, quad, light, 64, true)
+	part_add.limit = per_total
+	part_add.mm.custom_aabb = big_aabb
 	_bell_mat = FxShader.shell(FxShader.Shell.BELL, 7)
 	_mats.append(_bell_mat)
 	bell = MeshInstance3D.new()
@@ -663,10 +513,19 @@ func flash_bell() -> void:
 	_bell_flash = 1.0
 
 
+## Total ground discs emitted across the three disc shaders this frame.
+func disc_count() -> int:
+	return disc.n + disc_sigil.n + disc_ink.n
+
+
 ## One frame: the zones of f (h's auras) at the view's clock t, dt after the last frame.
 func draw(f: Fight, h: FightHero, t: float, dt: float) -> void:
+	_time = t
 	disc.begin()
+	disc_sigil.begin()
+	disc_ink.begin()
 	part.begin()
+	part_add.begin()
 	shown = 0
 	particles = 0
 	for m: ShaderMaterial in _mats:
@@ -674,7 +533,10 @@ func draw(f: Fight, h: FightHero, t: float, dt: float) -> void:
 	if not on:
 		_clear()
 		disc.end()
+		disc_sigil.end()
+		disc_ink.end()
 		part.end()
+		part_add.end()
 		return
 	if _warm:
 		_draw_warm()
@@ -762,7 +624,10 @@ func draw(f: Fight, h: FightHero, t: float, dt: float) -> void:
 	p0 = cap * PER
 	_auras(f, h, t, dt, p0)
 	disc.end()
+	disc_sigil.end()
+	disc_ink.end()
 	part.end()
+	part_add.end()
 
 
 ## The pillar aura, the bell and the rhythm around h (r3zFrame's auras).
@@ -807,14 +672,327 @@ func _auras(f: Fight, h: FightHero, t: float, dt: float, p0: int) -> void:
 func _slot(x: float, y: float, r: float, a: float, look: float, z2z: float, ph: float, p: int, n: int,
 		ground: bool) -> void:
 	var lift: float = 0.9 if look > 6.5 else 1.3
+	var lk: int = int(look + 0.5)
 	if ground:
-		disc.add_basis(Basis(Vector3(r, a, look), Vector3(z2z, ph, 0.0), Vector3.ZERO), x, lift, y, Color.WHITE,
+		var db: ViewBatch = disc if lk <= 4 else (disc_ink if lk >= 10 else disc_sigil)
+		db.add_basis(Basis(Vector3(r, a, look), Vector3(z2z, ph, 0.0), Vector3.ZERO), x, lift, y, Color.WHITE,
 				Color.BLACK)
-	for i: int in n:
-		var o: int = (p + i) * 4
-		part.add_basis(Basis(Vector3(r, a, look), Vector3(z2z, ph, float(i)), Vector3(_rnd[o], _rnd[o + 1], _rnd[o + 2])),
-				x, 0.0, y, Color(_rnd[o + 3], 0.0, 0.0, 1.0), Color.BLACK)
 	particles += n
+	if a <= 0.002:
+		return
+	var t: float = _time
+	for ii: int in n:
+		var i: float = float(ii)
+		var o: int = (p + ii) * 4
+		var rx: float = _rnd[o]
+		var ry: float = _rnd[o + 1]
+		var rz: float = _rnd[o + 2]
+		var rw: float = _rnd[o + 3]
+		var type: float = -1.0
+		var al: float = 0.0
+		var rot: float = 0.0
+		var cr: float = 1.0
+		var cg: float = 1.0
+		var cb: float = 1.0
+		var c2r: float = 1.0
+		var c2g: float = 1.0
+		var c2b: float = 1.0
+		var sx: float = 4.0
+		var sy: float = 4.0
+		var wx: float = x
+		var wy: float = 0.0
+		var wz: float = y
+		if lk <= 2:
+			var blue: bool = lk == 2
+			var n_t: float = 10.0
+			if i > 14.5:
+				wy = r * 0.22
+				type = 4.0
+				sx = r * 1.7
+				sy = sx
+				al = 0.08 if lk == 0 else 0.1
+				if lk == 0:
+					cr = 1.0; cg = 0.5412; cb = 0.2392
+				elif blue:
+					cr = 0.2235; cg = 0.7216; cb = 1.0
+				else:
+					cr = 1.0; cg = 0.6980; cb = 0.1216
+			elif lk == 0 and i < 7.0:
+				var per: float = 0.9 + rx * 0.8
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rr: float = r * 0.72 * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0))
+				wx += cos(an) * rr
+				wy = 1.5 + pph * 2.5
+				wz += sin(an) * rr
+				type = 2.0
+				sx = 2.5 + pph * 5.5
+				sy = sx
+				al = smoothstep(0.0, 0.2, pph) * (1.0 - smoothstep(0.86, 1.0, pph)) * 0.85
+				cr = 1.0; cg = 0.8235; cb = 0.4784
+			elif (lk == 0 and i < 12.0) or (lk > 0 and i < n_t):
+				var per: float = (0.75 if blue else 0.5) + rx * 0.35
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rr: float = r * (0.6 if lk == 0 else 0.68) * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0))
+				var fl: float = 7.0 if blue else 11.0
+				var hgt: float = (15.0 + 8.0 * rz) if lk == 0 else ((34.0 + 22.0 * rz) if blue else (26.0 + 18.0 * rz))
+				var env: float = pow(maxf(sin(3.14159 * pph), 0.0), 0.6)
+				hgt *= env * (0.8 + 0.28 * sin(t * fl + i * 1.9 + ry * 6.0)) * minf(1.0, a * 1.4)
+				wx += cos(an) * rr
+				wz += sin(an) * rr
+				type = 0.0
+				sx = hgt * (0.4 if blue else 0.55) + 3.0
+				sy = hgt
+				al = (0.66 if lk == 0 else 0.72) * env
+				if lk == 0:
+					cr = 1.0; cg = 0.8902; cb = 0.6039; c2r = 1.0; c2g = 0.5412; c2b = 0.2392
+				elif lk == 1:
+					cr = 1.0; cg = 0.9451; cb = 0.6588; c2r = 1.0; c2g = 0.6980; c2b = 0.1216
+				else:
+					cr = 0.9333; cg = 0.9804; cb = 1.0; c2r = 0.3725; c2g = 0.7216; c2b = 1.0
+			elif i < (15.0 if lk == 0 else n_t + 5.0):
+				var per: float = 1.1 + rx * 0.7
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rr: float = r * 0.6 * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0))
+				var hgt: float = 6.0 + pph * ((70.0 + 30.0 * ry) if blue else (50.0 + 30.0 * ry))
+				wx += cos(an) * rr + pph * 18.0 + sin(pph * 7.0 + rz * 6.0) * 5.0
+				wy = hgt
+				wz += sin(an) * rr + pph * 4.0
+				type = 1.0
+				sx = (3.6 + 1.6 * rz) if blue else (2.6 + 1.6 * rz)
+				sy = sx
+				al = pow(maxf(1.0 - pph, 0.0), 1.4) * smoothstep(0.0, 0.12, pph) * 0.9
+				if blue:
+					cr = 0.7882; cg = 0.9569; cb = 1.0
+				elif lk == 0:
+					cr = 1.0; cg = 0.8118; cb = 0.4784
+				else:
+					cr = 1.0; cg = 0.8275; cb = 0.4196
+		elif lk == 3:
+			if i < 7.0:
+				var per: float = 0.5 + rx * 0.45
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rr: float = r * 0.85 * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0))
+				wx += cos(an) * rr + pph * 10.0
+				wy = 3.0 + pph * (20.0 + 18.0 * ry)
+				wz += sin(an) * rr
+				type = 1.0
+				sx = 2.4 + 1.4 * rz
+				sy = sx
+				al = (1.0 - pph) * 0.95
+				if i < 3.0:
+					cr = 1.0; cg = 0.8784; cb = 0.5412
+				else:
+					cr = 1.0; cg = 0.7020; cb = 0.2784
+			elif i < 10.0:
+				var per: float = 0.4 + rx * 0.3
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rr: float = r * 0.5 * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0))
+				var env: float = sin(3.14159 * pph)
+				wx += cos(an) * rr
+				wz += sin(an) * rr
+				type = 0.0
+				var hgt: float = (9.0 + 5.0 * rz) * env * minf(1.0, a * 1.5)
+				sx = hgt * 0.45 + 2.0
+				sy = hgt
+				al = 0.55 * env
+				cr = 1.0; cg = 0.8784; cb = 0.5412; c2r = 1.0; c2g = 0.5412; c2b = 0.2392
+		elif lk == 4:
+			if i < 12.0:
+				var per: float = 1.4 + rx * 1.0
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rr: float = r * 0.88 * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0))
+				wx += cos(an) * rr + sin(pph * 5.0 + rz * 6.0) * 4.0
+				wy = 2.0 + pph * (40.0 + 34.0 * ry)
+				wz += sin(an) * rr
+				type = 1.0
+				sx = 2.8 + 2.2 * rz
+				sy = sx
+				al = sin(3.14159 * pph) * 0.75
+				if rz > 0.5:
+					cr = 1.0; cg = 0.9451; cb = 0.6588
+				else:
+					cr = 1.0; cg = 0.8118; cb = 0.2902
+		elif lk == 5:
+			if i < 4.0:
+				var an: float = z2z + t * 1.5 + i * TAU_F * 0.25
+				wx += cos(an) * r * 0.55
+				wy = 11.0 + 3.0 * sin(t * 3.0 + i * 1.7)
+				wz += sin(an) * r * 0.55
+				type = 3.0
+				sx = 16.0
+				sy = 8.1 + 2.0 * sin(an * 3.0)
+				rot = 1.57 - an + 0.36 * sin(an * 2.0)
+				al = minf(1.0, a * 1.2) * 0.95
+				if (ii & 1) == 1:
+					cr = 1.0; cg = 0.8275; cb = 0.4196
+				else:
+					cr = 1.0; cg = 0.4353; cb = 0.5569
+			elif i < 11.0:
+				var per: float = 1.5 + rx * 0.9
+				var pph: float = fposmod(t / per + ry, 1.0)
+				var an: float = TAU_F * rz + t * 0.8
+				var rad: float = r * (0.3 + 0.55 * pph)
+				wx += cos(an) * rad + pph * 10.0
+				wy = 4.0 + pph * 30.0 + sin(pph * 9.0 + ry * 6.0) * 4.0
+				wz += sin(an) * rad
+				type = 3.0
+				sx = 10.0
+				sy = 5.2
+				rot = t * 3.0 + ry * 6.0
+				al = sin(3.14159 * pph) * 0.8
+				if rx > 0.66:
+					cr = 1.0; cg = 0.9412; cb = 0.9608
+				elif rx > 0.33:
+					cr = 1.0; cg = 0.6745; cb = 0.5725
+				else:
+					cr = 1.0; cg = 0.4353; cb = 0.5569
+		elif lk == 6:
+			if i < 12.0:
+				var per: float = 1.2 + rx * 0.8
+				var pph: float = fposmod(t / per + ry, 1.0)
+				var an: float = TAU_F * rz + t * 0.4
+				wx += cos(an) * r * 0.85
+				wy = 2.0 + pph * (46.0 + 30.0 * ry)
+				wz += sin(an) * r * 0.85
+				type = 1.0
+				sx = 2.6 + 1.6 * rx
+				sy = sx
+				al = (1.0 - pph) * smoothstep(0.0, 0.15, pph) * 0.85
+				cr = 1.0; cg = 0.9137; cb = 0.6275
+		elif lk == 7:
+			if i < 38.0:
+				var per: float = 1.7 + rx * 1.2
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rad: float = r * (0.35 + 0.65 * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0)))
+				wx += cos(an) * rad + sin(pph * 4.0 + ry * 6.0) * 5.0
+				wy = 2.0 + pph * (55.0 + 50.0 * ry)
+				wz += sin(an) * rad
+				type = 1.0
+				sx = 2.8 + 2.4 * rz
+				sy = sx
+				al = sin(3.14159 * pph) * 0.55
+				if rz > 0.5:
+					cr = 1.0; cg = 0.9451; cb = 0.6588
+				else:
+					cr = 1.0; cg = 0.8118; cb = 0.2902
+			else:
+				var per: float = 0.6 + rx * 0.4
+				var cy: float = t / per + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0) + t * 0.8
+				var env: float = sin(3.14159 * pph)
+				wx += cos(an) * r
+				wz += sin(an) * r
+				type = 0.0
+				var hgt: float = (14.0 + 10.0 * ry) * env
+				sx = hgt * 0.4 + 2.0
+				sy = hgt
+				al = 0.45 * env
+				cr = 1.0; cg = 0.9451; cb = 0.6588; c2r = 1.0; c2g = 0.6980; c2b = 0.1216
+		elif lk == 8:
+			var per: float = 1.6 + rx
+			var pph: float = fposmod(t / per + ry, 1.0)
+			var an: float = TAU_F * rz + t * 0.5
+			var hh: float = pph * 86.0
+			var rr: float = 44.0 * (1.0 - 0.25 * smoothstep(0.55, 1.0, pph))
+			wx += cos(an) * rr
+			wy = hh
+			wz += sin(an) * rr
+			type = 1.0
+			sx = 2.6 + 1.4 * rx
+			sy = sx
+			al = sin(3.14159 * pph) * 0.6
+			cr = 1.0; cg = 0.9843; cb = 0.8784
+		elif lk == 9:
+			var k: float = float(ii % 5)
+			var tr: float = 0.0 if ii < 5 else 1.0
+			var an: float = t * 3.0 + k * TAU_F * 0.2 - tr * 0.42
+			wx += cos(an) * 36.0
+			wy = 12.0 + 4.0 * sin(an * 2.0 + k) - tr * 3.0
+			wz += sin(an) * 36.0
+			type = 3.0
+			sx = 10.0 if tr > 0.5 else 15.0
+			sy = 4.2 if tr > 0.5 else 7.6
+			rot = an + 1.57 + 0.4 * sin(t * 5.0 + k)
+			al = 0.6 if tr > 0.5 else 1.0
+			if tr > 0.5:
+				cr = 1.0; cg = 0.8275; cb = 0.8745
+			else:
+				cr = 1.0; cg = 0.6039; cb = 0.7216
+		elif lk >= 10 and lk <= 12:
+			var burst: float = z2z
+			var fire: bool = lk == 12
+			if fire and i > 14.5 and ph > 4.0:
+				type = 5.0
+				al = 0.97
+				rot = -0.17
+				var kick: float = 0.0 if burst < 0.0 else (1.0 - burst) * (1.0 - burst)
+				sx = r * (0.55 + 0.21 * kick)
+				sy = sx
+				wy = r * (0.37 + 0.27 * kick)
+			elif fire and i < 4.0:
+				var cy: float = t * 1.52 + ry
+				var pph: float = cy - floorf(cy)
+				var fn: float = floorf(cy)
+				var an: float = TAU_F * fposmod(rz + fn * 0.618, 1.0)
+				var rr: float = 0.54 * r * sqrt(fposmod(rx * 3.7 + fn * 0.371, 1.0))
+				type = 0.0
+				al = 0.92 * sin(pph * 3.14159)
+				sx = r * 0.35
+				sy = r * (0.52 + 0.45 * pph)
+				wx += cos(an) * rr
+				wy = 1.0 + pph * 4.0
+				wz += sin(an) * rr
+				cr = 1.0; cg = 0.7922; cb = 0.3373; c2r = 1.0; c2g = 0.2; c2b = 0.0431
+			elif i < 6.0 or burst >= 0.0:
+				var pph: float = 0.0 if i < 6.0 else burst
+				var an: float = rz * TAU_F
+				var rad: float = r * ((0.4 + 0.57 * rw) if i < 6.0 else (0.24 + (0.54 + rw * 0.61) * pph))
+				wx += rad * cos(an)
+				wy = 2.0 + pph * (1.0 - pph) * r * (1.3 + 3.0 * rx)
+				wz += rad * sin(an)
+				type = 6.0 if (ii & 3) > 0 else 1.0
+				rot = an + pph * 3.0
+				al = (1.0 - pph) * 0.95
+				var sm: float = 0.52 if i < 6.0 else 1.0
+				sx = (2.0 + 3.0 * ry) * sm
+				sy = (2.5 + 6.0 * ry) * sm
+				if type == 1.0:
+					cr = 1.0; cg = 0.8706; cb = 0.5098
+				else:
+					cr = 0.0667; cg = 0.0784; cb = 0.1333
+				if fire:
+					c2r = 1.0; c2g = 0.4627; c2b = 0.1529
+				else:
+					c2r = 1.0; c2g = 0.9176; c2b = 0.7647
+		var final_a: float = al * a
+		if type < 0.0 or final_a <= 0.003:
+			continue
+		var target: ViewBatch = part if ((type > 2.5 and type < 3.5) or type > 4.5) else part_add
+		target.add_raw(sx, c2r, 0.0, wx, sy, c2g, 0.0, wy, rot, c2b, 0.0, wz, cr, cg, cb, final_a,
+				type, ry * 6.28 + i, 0.0, 0.0)
 
 
 func _free_slot() -> int:
@@ -865,19 +1043,35 @@ func warm(yes: bool) -> void:
 	_warm = yes
 	if yes:
 		disc.begin()
+		disc_sigil.begin()
+		disc_ink.begin()
 		part.begin()
+		part_add.begin()
 		_draw_warm()
 	else:
 		_clear()
 		disc.begin()
+		disc_sigil.begin()
+		disc_ink.begin()
 		part.begin()
+		part_add.begin()
 		disc.end()
+		disc_sigil.end()
+		disc_ink.end()
 		part.end()
+		part_add.end()
 
 
-## For the warm-up: whether the particles' light and their solid show, which are two shaders (the discs are a third).
+## For the warm-up: which of the three disc shaders are drawn this frame.
+func show_discs(fire: bool, sigil: bool, ink: bool) -> void:
+	disc.node.visible = fire and disc.shown() > 0
+	disc_sigil.node.visible = sigil and disc_sigil.shown() > 0
+	disc_ink.node.visible = ink and disc_ink.shown() > 0
+
+
+## For the warm-up: whether the particles' light and their solid show, which are two shaders.
 func show_grains(light: bool, solid: bool) -> void:
-	part_add.visible = light
+	part_add.node.visible = light and part_add.shown() > 0
 	part.node.visible = solid and part.shown() > 0
 
 
@@ -896,7 +1090,10 @@ func _draw_warm() -> void:
 	_wall_mat.set_shader_parameter("alpha", 1.0)
 	shown = looks.size()
 	disc.end()
+	disc_sigil.end()
+	disc_ink.end()
 	part.end()
+	part_add.end()
 
 
 ## A square of half-size e whose UV is its own corner (-e to e): the shaders place it, from its UV.

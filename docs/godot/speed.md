@@ -143,6 +143,32 @@ own drawing. On a first visit two parts of the warm-up behind the lobby stop the
 until the lobby opens go to two lit shaders (the engine's own and the hero model's). On a second visit the browser has
 them all: the lobby opens after 3 s and nothing stops.
 
+## Fight hot paths, 3D view CPU, cold-start shaders and pack size (1 January 2027, measured on the owner's PC)
+
+- **Fight step (`godot/tools/step_profile.gd`, Windows headless, 100% identical `mark` hashes across default `3669975449`,
+  rich `2780226360` and solo `442971009`):** packed solid grid and inline single-cell push in `Terrain`, hoisted hero
+  positions in `_move_foes` and `_touch`, squared-distance guard in `Loot.collect`, cached hot stats in `StatSheet` /
+  `Fight.deal`, lazy empty return + `INV_CELL` in `FoeField`, and persistent scratch buffers in `_separate`.
+  - Default (4 heroes, 226 foes): **1.46 ms → 1.17–1.20 ms** average (**-18 to -20%**), p99 **2.62 → 1.74–1.85 ms** (**-29 to -34%**).
+  - Rich (4 heroes, 226 foes): **1.59 → 1.35 ms** average (**-15%**).
+  - Solo (1 hero, 178 foes): **0.73 → 0.66 ms** average (**-10%**).
+- **3D view CPU (`WorldView.update`, 300 frames, ~199 foes + ~189 drops, Windows headless):** frustum-culled drops and
+  constant colors (`pickup_view.gd`), cached `FightFx` colors/params, cached `HeroFigure.hand()` bone index, closed-form
+  matrix writes in `FoeCrowd`, and quiet-frame capacity shrinking in `ViewBatch`: **3.49 → 3.10 ms** (**-11%**;
+  `ground_drops` **-24%**, `foes` **-14%**, active MultiMesh buffer footprint **-22%**).
+- **Cold-start shaders (`web-check.cjs`, headless Edge / ANGLE D3D11):** replaced `StandardMaterial3D` PBR in
+  `HeroModels.lit()` and `HeroModels.plain_lit()` with one small custom two-light shader (`HeroModels.lit_shader()`),
+  batched the lobby showcase's 33 mist/mote/leaf nodes into `ViewBatch` MultiMeshes (disabling 4× MSAA and capping Web
+  SubViewport density at 1.0), removed `discard;` from `depth_draw_never` shaders (`zone_draw.gd`, `fx_shader.gd`),
+  split `zone_draw.gd`'s ground disc uber-shader into three small shaders (fire, sigil, ink), and moved zone particle
+  motion into GDScript over a thin billboard vertex shader.
+  - Cold pre-lobby freeze (`HeroShowcase.prewarm()`): **2,166 ms → 568 ms** (**3.8× lower**).
+  - Worst warm-up frame behind the lobby: **1,972 ms / 1,335 ms → 430 ms** (no cold-start or warm-up frame over 570 ms;
+    `programs_start=191`, `programs_after=191`, zero mid-fight compiles).
+- **Web pack size (`index.pck`):** excluded `tools/*` in `export_presets.cfg` and switched `icon.png` + 116 lossless
+  item catalog `.webp.import` files from lossless to lossy WebP (q=0.85): **9.25 → 7.68 MB** raw (**8.00 → 6.46 MB**
+  Brotli-11, **-19.2%**).
+
 ## Pre-baked SFX, boss model textures, and cloud build tools (1 January 2027, measured on the owner's PC)
 
 - **Pre-baked QOA sound effects (`godot/tools/bake_sfx.gd`, `tools/qoa_pack.py`, `SoundMixer`):** All 130 procedural
@@ -150,9 +176,9 @@ them all: the lobby opens after 3 s and nothing stops.
   Godot-native QOA (`AudioStreamWAV.FORMAT_QOA`) archive (`godot/art/sfx/baked.sfx`, gitignored and generated during
   export). Measured: `14.02 MB` PCM16 -> `2.85 MB` raw QOA (`2.49 MB` Brotli-11, PSNR 42.8 dB, 2.1 s pack time). In
   `tests/godot/web-check.cjs`, `WEBSOUND` drops from warming 241 sounds over ~8.8 s of main-thread WASM CPU to
-  `warm_left=0`, `unready=0`, and `warm_worst_ms=0.1 ms` from frame 1 (`index.pck` becomes `12.11 MB` raw /
-  `10.46 MB` Brotli-11). If `baked.sfx` is absent (e.g., local editor runs), `SoundMixer` transparently falls back to
-  runtime `SoundSynth`.
+  `warm_left=0`, `unready=0`, and `warm_worst_ms=0.1 ms` from frame 1 (combined `index.pck` with the pass above:
+  `10.54 MB` raw / `8.95 MB` Brotli-11). If `baked.sfx` is absent (e.g., local editor runs), `SoundMixer`
+  transparently falls back to runtime `SoundSynth`.
 - **Boss and prop `.glb` texture pass (`tools/optimize-boss-glbs.py`, `godot/tools/reencode_img.gd`):** Re-encoded all
   19 files in `assets/bosses/models/` with Godot 4.8's built-in WebP encoder (lossless 1024² prop PNGs -> 512² WebP
   q=0.84 with `EXT_texture_webp`; 2048² boss WebPs -> 1024² WebP q=0.84). Measured: `68.46 MB -> 41.34 MB`
