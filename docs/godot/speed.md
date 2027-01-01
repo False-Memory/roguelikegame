@@ -113,6 +113,36 @@ the ground the camera sees (`WorldView.seen`) are no longer drawn.
 
 Not done, because they change how a fight plays: far foes moving only every second step, and fewer but tougher foes.
 
+## The interface drawn in fewer commands (31 December 2026, measured on the owner's PC, web build)
+
+In the browser most drawing commands of a frame were the 2D interface's: each `draw_circle` is one, a smoothed
+`draw_arc` three, and each damage number two (its outline and its fill lie in different pictures). Icons, level pips,
+portrait rings, the Wind Step medallion and the lobby's petals now go out as joined shapes (`UiShapes`), and the fight's
+numbers draw all outlines first and then all fills. The fight's rules were not touched.
+
+| Interface commands a frame | Before | After |
+|---|---|---|
+| Lobby | 311 | 173 |
+| Fight, first seconds | 137 | 79 |
+| Fight, 180 foes | 171 | 92 |
+| Swarm | 303 | 203 |
+
+| Average frame, processor slowed four times | Before | After |
+|---|---|---|
+| Lobby | 39.7 ms | 28.6 ms |
+| Fight, first seconds | 72.7 ms | 59.9 ms |
+| Fight, 180 foes | 116.1 ms | 108.4 ms |
+| Swarm | 103.2 ms | 104.6 ms |
+
+One run each, a few seconds a scene, so the times are rough (the Swarm's did not change: its fight code is what a slow
+processor waits for). Writing out the foes' turning by hand saved 0.2 µs a foe and was not kept.
+
+What is left, in order: GDScript itself (the fight, the crowd's poses and the sounds made ahead), then the browser's
+own drawing. On a first visit two parts of the warm-up behind the lobby stop the page for about 2 s each: "zones" and
+"grains" (`zone_draw.gd`), whose large shaders the browser compiles five times over. Before that, 5 to 6 of the 10 s
+until the lobby opens go to two lit shaders (the engine's own and the hero model's). On a second visit the browser has
+them all: the lobby opens after 3 s and nothing stops.
+
 ## Other measured facts from the trial
 
 - The web build is 7.4–7.7 MB to download with brotli (today's game: about 1 MB) and reaches its first scene in

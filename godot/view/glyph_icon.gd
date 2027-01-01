@@ -132,25 +132,29 @@ func _draw() -> void:
 		_tile(r, c, side)
 	else:
 		var rad: float = side * 0.5
+		var s: UiShapes = UiShapes.new()
 		if look == "fused":
-			draw_circle(c, rad + 8.0, Color(color, 0.12))
-			draw_arc(c, rad + 4.5, 0.0, TAU, _N, color, 1.0, true)
-			draw_circle(c, rad + 4.0, INK)
-			draw_arc(c, rad + 1.0, 0.0, TAU, _N, GameTheme.color("gold2"), 2.0, true)
+			s.disc(c, rad + 8.0, Color(color, 0.12))
+			s.ring(c, rad + 4.5, 1.0, color)
+			s.disc(c, rad + 4.0, INK)
+			s.ring(c, rad + 1.0, 2.0, GameTheme.color("gold2"))
 		elif look == "awake":
-			draw_circle(c, rad + 3.0, Color(GameTheme.color("gold2"), 0.25))
-			draw_arc(c, rad + 1.0, 0.0, TAU, _N, GameTheme.color("gold2"), 2.0, true)
-		draw_circle(c, rad, INK)
+			s.disc(c, rad + 3.0, Color(GameTheme.color("gold2"), 0.25))
+			s.ring(c, rad + 1.0, 2.0, GameTheme.color("gold2"))
+		s.disc(c, rad, INK)
+		var painted: bool = picture != null and not off
 		if not off:
 			# The page's radial gradient: the colour at 30 % near the top, fading into the ink.
 			var hi: Vector2 = c + Vector2(0.0, -rad * 0.15)
 			for k: int in 4:
 				var f: float = 1.0 - float(k) / 4.0
-				draw_circle(hi, rad * (0.35 + 0.55 * f), Color(color, 0.08))
-		if picture != null and not off:
+				s.disc(hi, rad * (0.35 + 0.55 * f), Color(color, 0.08))
+		if painted:
+			s.flush(self)
 			# Crop the square painting to the existing ring, preserving its state and rarity marks.
 			draw_disc(self, c, rad - 0.5, picture, Color.WHITE)
-		draw_arc(c, rad - 0.5, 0.0, TAU, _N, Color(1.0, 1.0, 1.0, 0.13) if off else Color(color, 0.65), 1.0, true)
+		s.ring(c, rad - 0.5, 1.0, Color(1.0, 1.0, 1.0, 0.13) if off else Color(color, 0.65))
+		s.flush(self)
 	if picture == null or off:
 		_text(glyph, c, side * text_scale, ink, true)
 
@@ -164,9 +168,11 @@ func _tile(r: Rect2, c: Vector2, side: float) -> void:
 	sb.anti_aliasing = true
 	draw_style_box(sb, r)
 	var hi: Vector2 = c + Vector2(0.0, -side * 0.08)
+	var s: UiShapes = UiShapes.new()
 	for k: int in 4:
 		var f: float = 1.0 - float(k) / 4.0
-		draw_circle(hi, side * (0.18 + 0.24 * f), Color(color, 0.09))
+		s.disc(hi, side * (0.18 + 0.24 * f), Color(color, 0.09))
+	s.flush(self)
 	if picture != null:
 		draw_texture_rect(picture, Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side).grow(-3.0), false)
 	var small: int = maxi(8, int(side * 0.18))

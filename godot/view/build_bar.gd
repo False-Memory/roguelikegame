@@ -161,9 +161,11 @@ class Pips:
 		var w: float = float(of) * pip + float(of - 1) * gap
 		var x: float = (size.x - w) * 0.5 + pip * 0.5
 		var y: float = size.y * 0.5
+		var s: UiShapes = UiShapes.new()
 		for i: int in of:
 			var lit: bool = i < on
 			if lit:
-				draw_circle(Vector2(x, y), pip * 0.5 + 1.5, Color(GameTheme.color("gold"), 0.3))
-			draw_circle(Vector2(x, y), pip * 0.5, GameTheme.color("gold") if lit else Color(1.0, 1.0, 1.0, 0.15))
+				s.disc(Vector2(x, y), pip * 0.5 + 1.5, Color(GameTheme.color("gold"), 0.3))
+			s.disc(Vector2(x, y), pip * 0.5, GameTheme.color("gold") if lit else Color(1.0, 1.0, 1.0, 0.15))
 			x += pip + gap
+		s.flush(self)

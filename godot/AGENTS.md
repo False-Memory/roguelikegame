@@ -156,6 +156,9 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   medallion, drawn on the touch button too), `RunLog` (the run sampled for the graph; the HUD keeps it, `clear` on a
   new run), `RunChart` (the graph) and `RunResult` (all the results' content). Pictures for things that are not arts
   (Jade, time, kills, the ward) are `marks` in `data/view/icons.json`: `GlyphIcon.mark(name, px)`.
+- Draw circles and rings of the interface with `UiShapes` (joined into one drawing command), not `draw_circle` and
+  smoothed `draw_arc` (one and three commands each): in the browser the commands are what the interface costs. Many
+  outlined texts: all outlines first, then all fills (`FightFx._draw`).
 - A texture loaded inside `_draw` and held by nothing is freed after it and shows as a white shape: keep it in a member.
 - `style-shots.cjs` shows the results of a made-up full run (`fx:ran` in `web_probe.gd`, checks build only).
 - The fight's feedback (numbers, texts, swings, bursts, sparks, shake) is `FightFx` (`view/fight_fx.gd`) over the
