@@ -120,6 +120,10 @@ var _tx_life: PackedFloat32Array = PackedFloat32Array()
 var _tx_col: PackedColorArray = PackedColorArray()
 var _tx_num: PackedByteArray = PackedByteArray()
 var _tx_crit: PackedByteArray = PackedByteArray()
+## _draw: where and in which colour each text goes, and the texts of each size (numbers, crits, words).
+var _text_at: PackedVector2Array = PackedVector2Array()
+var _text_col: PackedColorArray = PackedColorArray()
+var _groups: Array[Array] = [[], [], []]
 
 ## Sparks and debris (n_parts in use): r3fx.js's particles, each x, y, z, its speed, age, life, size, gravity and
 ## type (P_HALO a glow that shrinks and fades, P_INK an ink ball that may stain the ground where it lands, P_WISP a
@@ -276,6 +280,8 @@ func _init(w: WorldView = null) -> void:
 	_tx_col.resize(cap_important)
 	_tx_num.resize(cap_important)
 	_tx_crit.resize(cap_important)
+	_text_at.resize(cap_important)
+	_text_col.resize(cap_important)
 	_p.resize(cap_particles * PF)
 	_p_col.resize(cap_particles)
 	_dc.resize(cap_decals * DF)
@@ -1064,6 +1070,10 @@ func _draw() -> void:
 	var fade_t: float = _num(tx, "fade", 0.4)
 	var fade_n: float = _num(num, "fade", 0.15)
 	var ow: int = int(ceilf(_num(num, "outline_w", 3.5)))
+	# Every outline first, then every fill, each in order of size: letters of one size share a picture, so they go
+	# out together. Outline and fill in turns would cost two drawing commands for each number.
+	for g: Array in _groups:
+		g.clear()
 	for i: int in n_text:
 		var is_num: bool = _tx_num[i] == 1
 		var p3: Vector3 = Vector3(_tx_x[i], n_h if is_num else t_h, _tx_y[i])
@@ -1072,21 +1082,27 @@ func _draw() -> void:
 		var at: Vector2 = cam.unproject_position(p3)
 		var k: float = 1.0 - _tx_age[i] / maxf(_tx_life[i], 0.001)
 		var left: float = _tx_life[i] - _tx_age[i]
-		var size: int = n_size
 		if is_num:
-			size = c_size if _tx_crit[i] == 1 else n_size
 			at.y += from + k * rise_n
 		else:
-			size = t_size
 			at.y -= (1.0 - k) * rise_t
 		var col: Color = _tx_col[i]
 		var a: float = minf(1.0, left / (fade_n if is_num else fade_t))
 		col.a = a
-		var oc: Color = _outline
-		oc.a *= a
 		var pos: Vector2 = Vector2(at.x - 100.0, at.y)
-		draw_string_outline(_font, pos, _tx_text[i], HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, ow, oc)
-		draw_string(_font, pos, _tx_text[i], HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, col)
+		_text_at[i] = pos
+		_text_col[i] = col
+		_groups[2 if not is_num else _tx_crit[i]].append(i)
+	for g: int in 3:
+		var size: int = [n_size, c_size, t_size][g]
+		for i: int in _groups[g]:
+			var oc: Color = _outline
+			oc.a *= _text_col[i].a
+			draw_string_outline(_font, _text_at[i], _tx_text[i], HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, ow, oc)
+	for g: int in 3:
+		var size: int = [n_size, c_size, t_size][g]
+		for i: int in _groups[g]:
+			draw_string(_font, _text_at[i], _tx_text[i], HORIZONTAL_ALIGNMENT_CENTER, 200.0, size, _text_col[i])
 
 
 func _draw_warm() -> void:

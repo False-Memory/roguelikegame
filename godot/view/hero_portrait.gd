@@ -103,7 +103,9 @@ func _draw() -> void:
 			draw_texture_rect_region(t, r, src, shade)
 	if border.a > 0.0:
 		if circle:
-			draw_arc(r.get_center(), minf(r.size.x, r.size.y) * 0.5 - 1.0, 0.0, TAU, _CIRCLE_POINTS, border, 2.0, true)
+			var s: UiShapes = UiShapes.new()
+			s.ring(r.get_center(), minf(r.size.x, r.size.y) * 0.5 - 1.0, 2.0, border)
+			s.flush(self)
 		else:
 			draw_rect(r.grow(-1.0), border, false, 2.0)
 

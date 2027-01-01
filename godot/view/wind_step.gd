@@ -4,8 +4,6 @@ extends Control
 ## back with the seconds left and the ring filling, and a pip for each charge when there is more than one. The HUD
 ## shows it beside the build bar with its key; the touch button (FightHud.TouchPad) draws the same medallion larger.
 
-const _N: int = 48
-
 var have: int = 1
 var full: int = 1
 var left: float = 0.0
@@ -41,13 +39,16 @@ func paint(on: Control, c: Vector2, r: float) -> void:
 	var ready: bool = have > 0
 	var jade: Color = GameTheme.color("jade")
 	var gold: Color = GameTheme.color("gold2")
-	on.draw_circle(c, r, GlyphIcon.INK)
+	var s: UiShapes = UiShapes.new()
+	s.disc(c, r, GlyphIcon.INK)
+	s.flush(on)
 	if pic != null:
 		GlyphIcon.draw_disc(on, c, r - 1.0, pic, Color.WHITE if ready else Color(0.38, 0.42, 0.42))
 	var part: float = 1.0 if have >= full else clampf(1.0 - left / cd, 0.0, 1.0)
-	on.draw_arc(c, r, 0.0, TAU, _N, Color(GameTheme.color("gold"), 0.45), maxf(2.0, r * 0.07), true)
+	s.ring(c, r, maxf(2.0, r * 0.07), Color(GameTheme.color("gold"), 0.45))
 	if part > 0.0:
-		on.draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * part, _N, gold if part >= 1.0 else jade, maxf(2.5, r * 0.09), true)
+		s.ring(c, r, maxf(2.5, r * 0.09), gold if part >= 1.0 else jade, -PI / 2.0, TAU * part)
+	s.flush(on)
 	var font: Font = ThemeDB.fallback_font
 	if not ready or pic == null:
 		var t: String = "%.1f" % left if not ready else "风"
@@ -62,5 +63,6 @@ func paint(on: Control, c: Vector2, r: float) -> void:
 		var x0: float = c.x - step * float(full - 1) / 2.0
 		for i: int in full:
 			var at: Vector2 = Vector2(x0 + step * float(i), c.y + r * 0.72)
-			on.draw_circle(at, pip + 1.5, GlyphIcon.INK)
-			on.draw_circle(at, pip, gold if i < have else Color(1.0, 1.0, 1.0, 0.22))
+			s.disc(at, pip + 1.5, GlyphIcon.INK)
+			s.disc(at, pip, gold if i < have else Color(1.0, 1.0, 1.0, 0.22))
+		s.flush(on)

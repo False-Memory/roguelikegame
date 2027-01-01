@@ -113,6 +113,7 @@ class Petals:
 	var count: int = 58
 	var colors: Array[Color] = []
 	var _shape: PackedVector2Array = PackedVector2Array()
+	var _all: UiShapes = UiShapes.new()
 
 	func setup(d: Dictionary) -> void:
 		name = "Petals"
@@ -139,7 +140,8 @@ class Petals:
 			var rx: float = 2.0 + sin(t + i)
 			for k: int in _shape.size():
 				pts[k] = turn * Vector2(_shape[k].x * rx, _shape[k].y * 7.0)
-			draw_colored_polygon(pts, colors[i % colors.size()])
+			_all.convex(pts, colors[i % colors.size()])
+		_all.flush(self)
 
 
 ## peaks.js vista: the sect hall picture over the dark fill. Drawn again when the screen changes size.
