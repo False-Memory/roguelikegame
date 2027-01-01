@@ -91,7 +91,7 @@ static func tick(f: Fight, h: FightHero) -> void:
 	if lv > 0 and (h.still >= still_secs or h.calm > 0.0):
 		want = 1.0 + _n(f, "stillness", "calm") * lv
 	if want != h.calm_mul:
-		h.stats.values["dmg_mul"] = h.stats.get_stat("dmg_mul") * (want / h.calm_mul)
+		h.stats.set_stat("dmg_mul", h.stats.dmg_mul * (want / h.calm_mul))
 		h.calm_mul = want
 
 

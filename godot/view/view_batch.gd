@@ -1,8 +1,8 @@
 class_name ViewBatch
 extends RefCounted
 ## Many copies of one mesh drawn in one call (a MultiMeshInstance3D), refilled every frame: begin(), add() for
-## each copy, end(). The copies' transforms and colours go into one float buffer that grows by doubling and is
-## never shrunk, so a frame allocates nothing once the fight has reached its size. A batch made with custom = true
+## each copy, end(). The copies' transforms and colours go into one float buffer that grows by doubling and shrinks
+## gently after quiet frames, so a frame allocates nothing during steady play. A batch made with custom = true
 ## also carries four numbers per copy for its shader (INSTANCE_CUSTOM: a foe's pose, a prop's flash). It grows
 ## to limit copies at most; copies past it in a frame are not drawn.
 
@@ -16,6 +16,9 @@ var cap: int = 0
 var limit: int = 16384
 var _buf: PackedFloat32Array = PackedFloat32Array()
 var _shown: int = -1
+var _min_cap: int = 16
+var _quiet: int = 0
+const SHRINK_FRAMES: int = 120
 
 
 func _init(parent: Node3D, mesh: Mesh, mat: Material, start_cap: int = 64, custom: bool = false) -> void:
@@ -32,6 +35,7 @@ func _init(parent: Node3D, mesh: Mesh, mat: Material, start_cap: int = 64, custo
 	# Hidden until it holds a copy: a shown batch is drawn, and its shader compiled, before anything is in it.
 	node.visible = false
 	parent.add_child(node)
+	_min_cap = mini(maxi(1, start_cap), 16)
 	_grow(maxi(1, start_cap))
 
 
@@ -55,8 +59,11 @@ func add(x: float, y: float, z: float, sx: float, sy: float, sz: float, yaw: flo
 			return
 		_grow(mini(cap * 2, limit))
 	var o: int = n * floats
-	var c: float = cos(yaw)
-	var s: float = sin(yaw)
+	var c: float = 1.0
+	var s: float = 0.0
+	if yaw != 0.0:
+		c = cos(yaw)
+		s = sin(yaw)
 	_buf[o] = c * sx
 	_buf[o + 1] = 0.0
 	_buf[o + 2] = s * sz
@@ -78,6 +85,41 @@ func add(x: float, y: float, z: float, sx: float, sy: float, sz: float, yaw: flo
 		_buf[o + 17] = 0.0
 		_buf[o + 18] = 0.0
 		_buf[o + 19] = 0.0
+	n += 1
+
+
+## Direct float write of a 3x4 transform + RGBA color + 4 custom floats (avoids Basis/Color allocations).
+func add_raw(b00: float, b01: float, b02: float, x: float,
+		b10: float, b11: float, b12: float, y: float,
+		b20: float, b21: float, b22: float, z: float,
+		cr: float, cg: float, cb: float, ca: float,
+		c0: float = 0.0, c1: float = 0.0, c2: float = 0.0, c3: float = 0.0) -> void:
+	if n >= cap:
+		if cap >= limit:
+			return
+		_grow(mini(cap * 2, limit))
+	var o: int = n * floats
+	_buf[o] = b00
+	_buf[o + 1] = b01
+	_buf[o + 2] = b02
+	_buf[o + 3] = x
+	_buf[o + 4] = b10
+	_buf[o + 5] = b11
+	_buf[o + 6] = b12
+	_buf[o + 7] = y
+	_buf[o + 8] = b20
+	_buf[o + 9] = b21
+	_buf[o + 10] = b22
+	_buf[o + 11] = z
+	_buf[o + 12] = cr
+	_buf[o + 13] = cg
+	_buf[o + 14] = cb
+	_buf[o + 15] = ca
+	if floats == 20:
+		_buf[o + 16] = c0
+		_buf[o + 17] = c1
+		_buf[o + 18] = c2
+		_buf[o + 19] = c3
 	n += 1
 
 
@@ -117,6 +159,17 @@ func end() -> void:
 	if n == 0 and _shown == 0:
 		return
 	if n > 0:
+		if cap > _min_cap and n * 4 <= cap:
+			_quiet += 1
+			if _quiet >= SHRINK_FRAMES:
+				var want: int = _min_cap
+				while want < n * 2 and want < cap:
+					want *= 2
+				if want < cap:
+					_grow(want)
+				_quiet = 0
+		else:
+			_quiet = 0
 		mm.buffer = _buf
 	mm.visible_instance_count = n
 	# An empty batch is hidden, so that the renderer neither culls nor counts it (many looks are idle most frames).

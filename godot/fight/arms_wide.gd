@@ -486,7 +486,7 @@ static func _fx(f: Fight, id: String, key: String) -> float:
 static func _wolf_haste(f: Fight, h: FightHero) -> void:
 	var lv: int = h.armory.passives.get("wolf", 0)
 	var bonus: float = _fx(f, "wolf", "per") * lv * h.wolf_n if lv > 0 else 0.0
-	h.stats.values["haste"] = h.stats.get_stat("haste") + (bonus - h.wolf_haste)
+	h.stats.set_stat("haste", h.stats.haste + (bonus - h.wolf_haste))
 	h.wolf_haste = bonus
 
 

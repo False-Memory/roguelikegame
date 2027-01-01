@@ -49,6 +49,9 @@ var file: String = ""
 var model: Node3D = null
 var player: AnimationPlayer = null
 var skeleton: Skeleton3D = null
+var _hand_skel: Skeleton3D = null
+var _hand_hero: int = -1
+var _hand_bone: int = -1
 ## The materials made for the model (the hurt flash is set on each) and the stage's light given to them.
 var mats: Array[ShaderMaterial] = []
 var active: String = ""
@@ -109,10 +112,13 @@ const HANDS: Array[int] = [29, 24, 28, 8, 16, 10, 28]
 func hand(hero_i: int) -> Vector3:
 	if skeleton == null or hero_i < 0 or hero_i >= HANDS.size():
 		return Vector3.ZERO
-	var b: int = skeleton.find_bone("bone_%d" % HANDS[hero_i])
-	if b < 0:
+	if skeleton != _hand_skel or hero_i != _hand_hero:
+		_hand_skel = skeleton
+		_hand_hero = hero_i
+		_hand_bone = skeleton.find_bone("bone_%d" % HANDS[hero_i])
+	if _hand_bone < 0:
 		return Vector3.ZERO
-	var t: Transform3D = skeleton.get_bone_global_pose(b)
+	var t: Transform3D = skeleton.get_bone_global_pose(_hand_bone)
 	var n: Node3D = skeleton
 	while n != null and n != self:
 		t = n.transform * t
@@ -162,6 +168,9 @@ func drop_model() -> void:
 	model = null
 	player = null
 	skeleton = null
+	_hand_skel = null
+	_hand_hero = -1
+	_hand_bone = -1
 	mats.clear()
 	file = ""
 
@@ -189,7 +198,7 @@ func set_model(src: HeroModels.Model) -> bool:
 			if from == null:
 				from = mi.mesh.surface_get_material(s)
 			if not made.has(from):
-				made[from] = _material(from as BaseMaterial3D)
+				made[from] = _material(from)
 			mi.set_surface_override_material(s, made[from] as ShaderMaterial)
 	for m: Variant in made.values():
 		var sm: ShaderMaterial = m
@@ -215,17 +224,37 @@ func set_model(src: HeroModels.Model) -> bool:
 
 
 ## The fight's material for a model's surface: its colour picture and tint, its metal, lit by LookShader.
-static func _material(src: BaseMaterial3D) -> ShaderMaterial:
+static func _material(src: Material) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = shader()
-	if src != null:
-		if src.albedo_texture != null:
-			m.set_shader_parameter("tex", src.albedo_texture)
-		m.set_shader_parameter("tint", src.albedo_color)
-		m.set_shader_parameter("metal", src.metallic)
-		m.set_shader_parameter("one_side", 1.0 if src.cull_mode == BaseMaterial3D.CULL_BACK else 0.0)
-		if src.metallic_texture != null:
-			m.set_shader_parameter("orm", src.metallic_texture)
+	if src is BaseMaterial3D:
+		var bm: BaseMaterial3D = src
+		if bm.albedo_texture != null:
+			m.set_shader_parameter("tex", bm.albedo_texture)
+		m.set_shader_parameter("tint", bm.albedo_color)
+		m.set_shader_parameter("metal", bm.metallic)
+		m.set_shader_parameter("one_side", 1.0 if bm.cull_mode == BaseMaterial3D.CULL_BACK else 0.0)
+		if bm.metallic_texture != null:
+			m.set_shader_parameter("orm", bm.metallic_texture)
+	elif src is ShaderMaterial:
+		var sm: ShaderMaterial = src
+		var tv: Variant = sm.get_shader_parameter("tex")
+		if tv is Texture2D:
+			m.set_shader_parameter("tex", tv)
+		var cv: Variant = sm.get_shader_parameter("albedo_color")
+		if cv is Color:
+			m.set_shader_parameter("tint", cv)
+		var mv: Variant = sm.get_shader_parameter("metallic")
+		if mv is float:
+			var mf: float = mv
+			m.set_shader_parameter("metal", mf)
+		elif mv is int:
+			var mi_v: int = mv
+			m.set_shader_parameter("metal", float(mi_v))
+		m.set_shader_parameter("one_side", 1.0 if sm.get_meta("one_side", false) == true else 0.0)
+		var ov: Variant = sm.get_shader_parameter("orm_tex")
+		if ov is Texture2D:
+			m.set_shader_parameter("orm", ov)
 	return m
 
 

@@ -140,23 +140,20 @@ void fragment() {
 		c = col.rgb * g * g * col.a;
 		a = 1.0;
 	} else if (kind == K_DISC) {
-		if (dot(UV * 2.0, UV * 2.0) > 1.0) discard;
+		if (dot(UV * 2.0, UV * 2.0) > 1.0) { c = vec3(0.0); a = 0.0; }
 	} else if (kind == K_RIB) {
 		float e = abs(UV.y) * 2.0;
 		c *= max(v_d.x, 0.0) * clamp(e < 0.4 ? mix(1.0, 0.7, e / 0.4) : mix(0.7, 0.0, (e - 0.4) / 0.6), 0.0, 1.0);
 		a = 1.0;
 	} else if (kind == K_OUTER) {
-		if (!FRONT_FACING) discard;
-		a = col.a;
+		if (!FRONT_FACING) { c = vec3(0.0); a = 0.0; } else { a = col.a; }
 	} else if (kind == K_BEAM) {
 		c *= a;
 		a = 1.0;
 	} else if (kind == K_NOTE) {
 		float cres = 1.0 - smoothstep(0.0, 0.035, max(length(UV) - 0.3, 0.27 - length(UV - vec2(-0.14, 0.0))));
 		float k = cres + exp(-dot(UV, UV) * 20.0) * 0.3;
-		if (k < 0.01) discard;
-		c = mix(COLOR.rgb, vec3(1.0), cres * 0.4) * k;
-		a = 1.0;
+		if (k < 0.01) { c = vec3(0.0); a = 0.0; } else { c = mix(COLOR.rgb, vec3(1.0), cres * 0.4) * k; a = 1.0; }
 	} else if (kind == K_CARD) {
 		vec4 t = texture(atlas, v_d.xy + UV * vec2(0.25, 0.5));
 		c = t.rgb;
@@ -318,7 +315,7 @@ void fragment() {
 		a += line(h - sw, 0.06) * 0.14 * (1.0 - sw);
 		a = a * alpha + flash * (0.2 + fres * 0.7);
 		c = mix(vec3(1.0, 0.8118, 0.2902), vec3(1.0, 0.9843, 0.8784), clamp(fres * 0.7, 0.0, 1.0));
-		if (a < 0.003) discard;
+		if (a < 0.003) { c = vec3(0.0); a = 0.0; }
 	} else if (kind == K_WALL) {
 		float v = v_p.y + 0.5;
 		float ang = atan(v_p.z, v_p.x);
@@ -328,7 +325,7 @@ void fragment() {
 		float st = 0.5 + 0.5 * sin(ang * 40.0 + time * 2.0) * sin(v * 9.0 - time * 3.0 + ang * 7.0);
 		a = (fall * (0.07 + 0.06 * st) + post * pow(clamp(1.0 - v, 0.0, 1.0), 0.9) * 0.4) * alpha;
 		c = mix(vec3(1.0, 0.8118, 0.2902), vec3(1.0, 0.9451, 0.6588), post);
-		if (a < 0.003) discard;
+		if (a < 0.003) { c = vec3(0.0); a = 0.0; }
 	}
 	a = clamp(a, 0.0, 1.0);
 	ALBEDO = c;
@@ -439,7 +436,7 @@ void fragment() {
 			ink = (0.55 * (1.0 - smoothstep(0.033, 0.112, abs(pet))) + 0.17 * base + 0.12 * rp) * petal * alpha;
 			c += etch * (0.74 + 0.48 * bright) * petal * alpha;
 		}
-		if (a < 0.003 && petal <= 0.0) discard;
+		if (a < 0.003 && petal <= 0.0) { c = vec3(0.0); ink = 0.0; }
 		ALBEDO = c;
 		ALPHA = clamp(ink, 0.0, 1.0);
 	} else if (kind == K_AURA) {
@@ -456,7 +453,7 @@ void fragment() {
 			c += mix(vec3(0.9, 0.94, 1.0), vec3(1.0, 0.96, 0.82), full) * exp(-dot(hd, hd) / 40.0) * chord;
 			c += vec3(1.0, 0.83, 0.42) * full * (1.0 - smoothstep(0.0, 54.0, r)) * 0.18 * chord;
 		}
-		if (max(c.r, max(c.g, c.b)) < 0.004) discard;
+		if (max(c.r, max(c.g, c.b)) < 0.004) { c = vec3(0.0); }
 		ALBEDO = c;
 		ALPHA = 0.0;
 	} else {
@@ -518,12 +515,12 @@ void fragment() {
 }
 """
 
-const _FLAT_STATE: String = "unshaded, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, "
-const _SHELL_STATE: String = "unshaded, fog_disabled, cull_back, depth_draw_never, blend_add"
-const _SOLID_STATE: String = "unshaded, fog_disabled, cull_back, depth_draw_opaque"
+const _FLAT_STATE: String = "unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_disabled, depth_draw_never, world_vertex_coords, "
+const _SHELL_STATE: String = "unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_back, depth_draw_never, blend_add"
+const _SOLID_STATE: String = "unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_back, depth_draw_opaque"
 
-const _GLASS_STATE: String = "unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_premul_alpha"
-const _VEIL_STATE: String = "unshaded, fog_disabled, cull_back, depth_draw_always, blend_mix"
+const _GLASS_STATE: String = "unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_disabled, depth_draw_never, blend_premul_alpha"
+const _VEIL_STATE: String = "unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_back, depth_draw_always, blend_mix"
 
 static var _shaders: Dictionary = {}
 

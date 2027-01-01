@@ -22,8 +22,19 @@ void fragment() {
 	COLOR = vec4(mix(c.rgb, vec3(l), grey) * dark, c.a) * COLOR;
 }
 """
-## The pixel density the figure is drawn at, at most (r3lobby.js: the device's, capped at 2).
-const MAX_DENSITY: float = 2.0
+const SPRITE_SHADER: String = """shader_type spatial;
+render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_disabled, depth_draw_never, %s;
+uniform sampler2D tex : filter_linear_mipmap;
+uniform vec4 tint = vec4(1.0);
+void fragment() {
+	vec4 t = texture(tex, UV);
+	vec4 c = COLOR * tint * t;
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+}
+"""
+## The pixel density the figure is drawn at, at most (capped at 1.0 on Web to avoid 4x pixel fill on HiDPI).
+const MAX_DENSITY: float = 1.5
 
 ## "court" or "hero" (lobby_scene.json showcase.kinds), "" while not shown.
 var kind: String = ""
@@ -68,18 +79,26 @@ var _camera: Camera3D
 var _rim: DirectionalLight3D
 var _halo: MeshInstance3D
 var _shade: MeshInstance3D
-var _mist: Array[MeshInstance3D] = []
+var _mist_back: ViewBatch
+var _mist_front: ViewBatch
 var _mist_d: Array[PackedFloat32Array] = []
-var _motes: Array[MeshInstance3D] = []
+var _mist_col: Color = Color("#e6f3ee")
+var _motes_batch: ViewBatch
 var _motes_d: Array[PackedFloat32Array] = []
-var _leaves: Array[MeshInstance3D] = []
+var _mote_col: Color = Color.WHITE
+var _leaves_batch: ViewBatch
 var _leaf_d: Array[PackedFloat32Array] = []
+var _leaf_cols: Array[Color] = []
+var _leaf_alpha: float = 0.92
+var _rim_col: Color = Color.WHITE
 var _fit_key: Array = []
 ## The height the camera frames (units), set by _frame.
 var _view: float = 105.0
 
 static var _soft: Dictionary = {}
 static var _lock: Shader = null
+static var _sprite_mix: Shader = null
+static var _sprite_add: Shader = null
 static var _white: ImageTexture = null
 
 
@@ -96,7 +115,7 @@ func _init(loader: HeroModels = null) -> void:
 	sub.name = "Figure"
 	sub.own_world_3d = true
 	sub.transparent_bg = true
-	sub.msaa_3d = Viewport.MSAA_4X
+	sub.msaa_3d = Viewport.MSAA_DISABLED
 	sub.size = Vector2i(2, 2)
 	sub.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(sub)
@@ -149,8 +168,8 @@ static func build_stage(v: SubViewport, sd: Dictionary) -> Dictionary:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = LobbyScene.col(ld, "ground", Color("#22332f")).lerp(LobbyScene.col(ld, "sky", Color("#dcefe6")), 0.5)
 	env.ambient_light_energy = LobbyScene.num(ld, "hemisphere", 0.95)
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = LobbyScene.num(sd, "exposure", 1.08)
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	v.add_child(we)
@@ -203,15 +222,20 @@ static func white() -> Texture2D:
 
 
 ## The material of every glow, mist, shadow and leaf: unlit, see-through, both sides, a picture tinted by its
-## colour. add: added to what is behind (the halo and the motes, AdditiveBlending in the browser game). Two shaders
-## in all, both compiled by the warm-up.
-static func sprite_material(tx: Texture2D, add: bool, order: int) -> StandardMaterial3D:
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = tx
+## colour (and each MultiMesh copy's colour). Two tiny custom shaders in all, both compiled by the warm-up.
+static func sprite_material(tx: Texture2D, add: bool, order: int) -> ShaderMaterial:
+	var sh: Shader = _sprite_add if add else _sprite_mix
+	if sh == null:
+		sh = Shader.new()
+		sh.code = SPRITE_SHADER % ("blend_add" if add else "blend_mix")
+		if add:
+			_sprite_add = sh
+		else:
+			_sprite_mix = sh
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", tx)
+	m.set_shader_parameter("tint", Color.WHITE)
 	m.render_priority = clampi(order, Material.RENDER_PRIORITY_MIN, Material.RENDER_PRIORITY_MAX)
 	return m
 
@@ -244,31 +268,33 @@ func _build_dressing() -> void:
 	_halo.position = LobbyScene.vec3(hd, "at", Vector3(0, 44, -40))
 	sub.add_child(_halo)
 	var sh: Dictionary = LobbyScene.part("shade", _sd)
-	var sm: StandardMaterial3D = sprite_material(soft(0.55), false, -1)
+	var sm: ShaderMaterial = sprite_material(soft(0.55), false, -1)
 	var sc: Color = LobbyScene.col(sh, "color", Color("#06100f"))
-	sm.albedo_color = Color(sc, LobbyScene.num(sh, "opacity", 0.5))
+	sm.set_shader_parameter("tint", Color(sc, LobbyScene.num(sh, "opacity", 0.5)))
 	_shade = _quad(sm)
 	_shade.name = "Shade"
 	var ss: Vector2 = LobbyScene.vec2(sh, "size", Vector2(78, 40))
 	_shade.basis = Basis(Vector3.RIGHT, -PI / 2.0).scaled(Vector3(ss.x, ss.y, 1.0))
 	_shade.position = Vector3(0, 0.3, 0)
 	sub.add_child(_shade)
+	var dress_root: Node3D = Node3D.new()
+	dress_root.name = "Dressing"
+	sub.add_child(dress_root)
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE
 	var md: Dictionary = LobbyScene.part("mist", _sd)
-	var mc: Color = LobbyScene.col(md, "color", Color("#e6f3ee"))
-	for i: int in int(LobbyScene.num(md, "count", 7.0)):
+	_mist_col = LobbyScene.col(md, "color", Color("#e6f3ee"))
+	var mist_n: int = int(LobbyScene.num(md, "count", 7.0))
+	_mist_back = ViewBatch.new(dress_root, quad, sprite_material(soft(0.38), false, -1), maxi(4, mist_n))
+	_mist_front = ViewBatch.new(dress_root, quad, sprite_material(soft(0.38), false, 3), maxi(4, mist_n))
+	for i: int in mist_n:
 		var front: bool = i % 2 == 1
-		var mat: StandardMaterial3D = sprite_material(soft(0.38), false, 3 if front else -1)
-		mat.albedo_color = mc
-		var m: MeshInstance3D = _quad(mat)
-		sub.add_child(m)
-		_mist.append(m)
-		# x, z, y, width, speed, phase, opacity
+		# x, z, y, width, speed, phase, opacity, front (1/0)
 		_mist_d.append(PackedFloat32Array([(i - 3) * 17.0, 18.0 + i * 3 if front else -16.0 - i * 3, 3.0 + ((i * 5) % 7),
-				74.0 + ((i * 13) % 34), 0.1 + ((i * 7) % 5) * 0.03, i * 1.7, 0.2 if front else 0.3]))
-	for i: int in int(LobbyScene.num(LobbyScene.part("motes", _sd), "count", 6.0)):
-		var m: MeshInstance3D = _quad(sprite_material(soft(0.38), true, 4))
-		sub.add_child(m)
-		_motes.append(m)
+				74.0 + ((i * 13) % 34), 0.1 + ((i * 7) % 5) * 0.03, i * 1.7, 0.2 if front else 0.3, 1.0 if front else 0.0]))
+	var mote_n: int = int(LobbyScene.num(LobbyScene.part("motes", _sd), "count", 6.0))
+	_motes_batch = ViewBatch.new(dress_root, quad, sprite_material(soft(0.38), true, 4), maxi(6, mote_n))
+	for i: int in mote_n:
 		_motes_d.append(PackedFloat32Array([i * 1.05 + 0.4, 24.0 + ((i * 11) % 17), 5.0 + ((i * 7) % 5), i * 0.37]))
 	# A small bent diamond (r3lobby.js: positions -2.6,0,0 / 0,.5,-1.05 / 0,.5,1.05 / 2.6,0,0).
 	var arr: Array = []
@@ -278,16 +304,10 @@ func _build_dressing() -> void:
 	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 1, 2, 3])
 	var leaf: ArrayMesh = ArrayMesh.new()
 	leaf.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var lo: float = LobbyScene.num(LobbyScene.part("leaves", _sd), "opacity", 0.92)
-	for i: int in int(LobbyScene.num(LobbyScene.part("leaves", _sd), "count", 20.0)):
-		var mat: StandardMaterial3D = sprite_material(white(), false, 5)
-		mat.albedo_color = Color(1, 1, 1, lo)
-		var m: MeshInstance3D = MeshInstance3D.new()
-		m.mesh = leaf
-		m.material_override = mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sub.add_child(m)
-		_leaves.append(m)
+	_leaf_alpha = LobbyScene.num(LobbyScene.part("leaves", _sd), "opacity", 0.92)
+	var leaf_n: int = int(LobbyScene.num(LobbyScene.part("leaves", _sd), "count", 20.0))
+	_leaves_batch = ViewBatch.new(dress_root, leaf, sprite_material(white(), false, 5), maxi(20, leaf_n))
+	for i: int in leaf_n:
 		var d: PackedFloat32Array = PackedFloat32Array()
 		for n: int in range(1, 9):
 			var v: float = sin(i * 127.1 + n * 311.7) * 43758.5453
@@ -351,14 +371,13 @@ func prefetch(i: int) -> void:
 ## The hero's colours on the rim light, the halo, the motes and the leaves (r3lobby.js r3lDress).
 func _dress(i: int) -> void:
 	var c: Color = TestAccount.hero_color(i)
+	_rim_col = c
 	_rim.light_color = c
-	(_halo.material_override as StandardMaterial3D).albedo_color = Color(c, 0.2)
-	for m: MeshInstance3D in _motes:
-		(m.material_override as StandardMaterial3D).albedo_color = Color(c, 0.5)
-	var look: Array[Color] = LobbyScene.hero_leaves(i)
-	for j: int in _leaves.size():
-		var mat: StandardMaterial3D = _leaves[j].material_override
-		mat.albedo_color = Color(look[j % look.size()], mat.albedo_color.a)
+	(_halo.material_override as ShaderMaterial).set_shader_parameter("tint", Color(c, 0.2))
+	_mote_col = c
+	_leaf_cols = LobbyScene.hero_leaves(i)
+	if model != null and model.root != null:
+		HeroModels.set_stage_lights(model.root, _sd, _rim_col)
 
 
 ## Asks for the hero's model; puts it on the turntable once it has come.
@@ -382,6 +401,7 @@ func _put_on(m: HeroModels.Model) -> void:
 	if m.root.get_parent() != null:
 		m.root.get_parent().remove_child(m.root)
 	_turn.add_child(m.root)
+	HeroModels.set_stage_lights(m.root, _sd, _rim_col)
 	m.player.play(m.clip)
 	m.player.active = true
 	models.trim(m.file)
@@ -428,7 +448,8 @@ func place(draw: Rect2, hit: Rect2, stand: Rect2, density: float) -> void:
 	caption.size = Vector2(draw.size.x, 18.0)
 	grip.position = hit.position
 	grip.size = hit.size
-	var k: float = clampf(density, 1.0, MAX_DENSITY)
+	var cap_density: float = 1.0 if OS.has_feature("web") else MAX_DENSITY
+	var k: float = clampf(density, 1.0, cap_density)
 	var px: Vector2i = Vector2i(maxi(2, roundi(draw.size.x * k)), maxi(2, roundi(draw.size.y * k)))
 	if sub.size != px:
 		sub.size = px
@@ -550,28 +571,37 @@ func _follow_weapon() -> void:
 
 func _dress_step(dt: float) -> void:
 	var hd: Dictionary = LobbyScene.part("halo", _sd)
-	var hm: StandardMaterial3D = _halo.material_override
-	hm.albedo_color.a = LobbyScene.num(hd, "opacity", 0.17) + sin(t * 0.9) * LobbyScene.num(hd, "pulse", 0.04)
+	var hm: ShaderMaterial = _halo.material_override
+	var ha: float = LobbyScene.num(hd, "opacity", 0.17) + sin(t * 0.9) * LobbyScene.num(hd, "pulse", 0.04)
+	hm.set_shader_parameter("tint", Color(_rim_col, ha))
 	var cb: Basis = _camera.basis
-	for i: int in _mist.size():
+	_mist_back.begin()
+	_mist_front.begin()
+	for i: int in _mist_d.size():
 		var u: PackedFloat32Array = _mist_d[i]
-		var m: MeshInstance3D = _mist[i]
 		var w: float = u[3] * (1.0 + sin(t * u[4] * 0.8 + u[5] * 2.0) * 0.12)
-		m.basis = cb.scaled_local(Vector3(w, u[3] * 0.3, 1.0))
-		m.position = Vector3(u[0] + sin(t * u[4] + u[5]) * 26.0, u[2] + sin(t * u[4] * 1.7 + u[5]) * 1.6, u[1])
-		(m.material_override as StandardMaterial3D).albedo_color.a = u[6] * (0.75 + 0.25 * sin(t * u[4] * 1.3 + u[5] * 3.0))
+		var b: Basis = cb.scaled_local(Vector3(w, u[3] * 0.3, 1.0))
+		var px: float = u[0] + sin(t * u[4] + u[5]) * 26.0
+		var py: float = u[2] + sin(t * u[4] * 1.7 + u[5]) * 1.6
+		var ma: float = u[6] * (0.75 + 0.25 * sin(t * u[4] * 1.3 + u[5] * 3.0))
+		var mb: ViewBatch = _mist_front if u[7] > 0.5 else _mist_back
+		mb.add_basis(b, px, py, u[1], Color(_mist_col, ma), Color.BLACK)
+	_mist_back.end()
+	_mist_front.end()
 	var mo: float = LobbyScene.num(LobbyScene.part("motes", _sd), "opacity", 0.75)
-	for i: int in _motes.size():
+	_motes_batch.begin()
+	for i: int in _motes_d.size():
 		var u: PackedFloat32Array = _motes_d[i]
-		var m: MeshInstance3D = _motes[i]
 		var life: float = fposmod(t * u[2] / 80.0 + u[3], 1.0)
 		var a: float = u[0] + t * 0.25
-		m.position = Vector3(cos(a) * u[1], 4.0 + life * 84.0, sin(a) * u[1])
 		var k: float = sin(life * PI)
 		var sc: float = 1.3 + k * 1.7
-		m.basis = cb.scaled_local(Vector3(sc, sc, 1.0))
-		(m.material_override as StandardMaterial3D).albedo_color.a = k * mo
-	for i: int in _leaves.size():
+		_motes_batch.add_basis(cb.scaled_local(Vector3(sc, sc, 1.0)), cos(a) * u[1], 4.0 + life * 84.0, sin(a) * u[1],
+				Color(_mote_col, k * mo), Color.BLACK)
+	_motes_batch.end()
+	_leaves_batch.begin()
+	var lc_n: int = _leaf_cols.size()
+	for i: int in _leaf_d.size():
 		var d: PackedFloat32Array = _leaf_d[i]
 		d[1] -= d[3] * dt
 		d[0] += (9.0 + sin(t * 0.7 + d[4]) * 8.0) * dt
@@ -582,9 +612,10 @@ func _dress_step(dt: float) -> void:
 			d[0] -= 156.0
 		_leaf_d[i] = d
 		var ph: float = t * d[5] + d[4]
-		var m: MeshInstance3D = _leaves[i]
-		m.basis = Basis.from_euler(Vector3(ph * 1.3, d[7] + ph * 0.6, sin(ph) * 1.1)).scaled_local(Vector3(d[6], d[6], d[6]))
-		m.position = Vector3(d[0] + sin(ph) * 4.0, d[1], d[2])
+		var lb: Basis = Basis.from_euler(Vector3(ph * 1.3, d[7] + ph * 0.6, sin(ph) * 1.1)).scaled_local(Vector3(d[6], d[6], d[6]))
+		var lc: Color = _leaf_cols[i % lc_n] if lc_n > 0 else Color.WHITE
+		_leaves_batch.add_basis(lb, d[0] + sin(ph) * 4.0, d[1], d[2], Color(lc, _leaf_alpha), Color.BLACK)
+	_leaves_batch.end()
 
 
 # ---------------------------------------------------------------- dragging (r3lobby.js r3lDown, r3lMove, r3lUp)
@@ -674,7 +705,7 @@ static func prewarm() -> Control:
 	var v: SubViewport = SubViewport.new()
 	v.own_world_3d = true
 	v.transparent_bg = true
-	v.msaa_3d = Viewport.MSAA_4X
+	v.msaa_3d = Viewport.MSAA_DISABLED
 	v.size = Vector2i(8, 8)
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	box.add_child(v)
@@ -711,10 +742,18 @@ static func prewarm() -> Control:
 	rigid.mesh = bm
 	rigid.material_override = HeroModels.lit(w, w, w)
 	v.add_child(rigid)
+	var batch_root: Node3D = Node3D.new()
+	v.add_child(batch_root)
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2.ONE
 	for add: bool in [false, true]:
 		var q: MeshInstance3D = _quad(sprite_material(soft(0.38), add, 0))
 		q.scale = Vector3(6, 6, 1)
 		v.add_child(q)
+		var vb: ViewBatch = ViewBatch.new(batch_root, qm, sprite_material(soft(0.38), add, 0), 1)
+		vb.begin()
+		vb.add(0.0, 0.0, 0.0, 6.0, 6.0, 1.0, 0.0, Color.WHITE)
+		vb.end()
 	var tr: TextureRect = TextureRect.new()
 	tr.texture = v.get_texture()
 	tr.material = lock_material()

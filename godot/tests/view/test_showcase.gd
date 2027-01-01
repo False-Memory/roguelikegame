@@ -71,10 +71,12 @@ func test_a_model_is_made_ready() -> void:
 		for n: Node in m.root.find_children("*", "MeshInstance3D", true, false):
 			var mi: MeshInstance3D = n
 			for s: int in mi.mesh.get_surface_count():
-				var mat: StandardMaterial3D = mi.get_surface_override_material(s) as StandardMaterial3D
-				ok(mat != null and mat.normal_enabled and mat.cull_mode == BaseMaterial3D.CULL_DISABLED, "every surface is drawn with the one lit material")
-				if mat != null and mat.albedo_texture != null:
-					ok(mat.albedo_texture.get_image().has_mipmaps(), "its picture has mipmaps")
+				var mat: ShaderMaterial = mi.get_surface_override_material(s) as ShaderMaterial
+				ok(mat != null and mat.shader == HeroModels.lit_shader(), "every surface is drawn with the one lit material")
+				if mat != null:
+					var tx: Texture2D = mat.get_shader_parameter("tex") as Texture2D
+					if tx != null:
+						ok(tx.get_image().has_mipmaps(), "its picture has mipmaps")
 				mats += 1
 		ok(mats >= 2, "the body and the weapon (%d surfaces)" % mats)
 		m.root.free()
@@ -95,13 +97,11 @@ func test_every_hero_is_drawn_by_the_one_warmed_shader() -> void:
 		for n: Node in m.root.find_children("*", "MeshInstance3D", true, false):
 			var mi: MeshInstance3D = n
 			for s: int in mi.mesh.get_surface_count():
-				var mat: StandardMaterial3D = mi.get_surface_override_material(s) as StandardMaterial3D
-				if mat == null or not mat.normal_enabled or mat.cull_mode != BaseMaterial3D.CULL_DISABLED \
-						or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
-						or mat.metallic_texture_channel != BaseMaterial3D.TEXTURE_CHANNEL_BLUE \
-						or mat.roughness_texture_channel != BaseMaterial3D.TEXTURE_CHANNEL_GREEN \
-						or mat.albedo_texture == null or mat.normal_texture == null or mat.metallic_texture == null \
-						or mat.roughness_texture == null:
+				var mat: ShaderMaterial = mi.get_surface_override_material(s) as ShaderMaterial
+				if mat == null or mat.shader != HeroModels.lit_shader() \
+						or not (mat.get_shader_parameter("tex") is Texture2D) \
+						or not (mat.get_shader_parameter("normal_tex") is Texture2D) \
+						or not (mat.get_shader_parameter("orm_tex") is Texture2D):
 					odd.append("%s/%d" % [mi.name, s])
 		eq(odd, PackedStringArray(), "%s: every surface on the one lit shader" % TestAccount.hero_name(i))
 		# The meshes go before the rest: freeing Gu Feng's whole figure at once makes the headless (dummy) renderer
@@ -220,8 +220,9 @@ func test_the_web_makes_a_model_a_step_a_frame() -> void:
 	var big: int = 0
 	if m != null:
 		for n: Node in m.root.find_children("*", "MeshInstance3D", true, false):
-			var mat: StandardMaterial3D = (n as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
-			if mat != null and mat.albedo_texture != null and mat.albedo_texture.get_width() > 1:
+			var mat: ShaderMaterial = (n as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+			var tx: Texture2D = mat.get_shader_parameter("tex") as Texture2D if mat != null else null
+			if tx != null and tx.get_width() > 1:
 				big += 1
 	ok(big >= 2, "its pictures replaced the stand-ins (%d)" % big)
 	# Paused: a downloaded file waits as it came.

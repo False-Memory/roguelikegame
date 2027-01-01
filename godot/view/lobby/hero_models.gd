@@ -626,67 +626,159 @@ static func _plain(c: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## The material every model surface is drawn with: lit, double-sided, with an albedo, a normal map and a
-## metal/rough map (blue and green, as glTF stores them). Every surface has all three, so every hero is drawn by one
-## shader, which is compiled with the lobby's first frame (HeroShowcase.prewarm); a part without a map gets a
-## plain one. The fight's few plain lit shapes use it too (plain_lit), coloured by their copies: a model has no
-## vertex colours, which reads as white. It is the most expensive shader of the game to compile (Godot's own light),
-## and Godot throws a built-in shader away with the last material that uses it, so one material is always kept.
-static func lit(albedo: Texture2D, normal: Texture2D, orm: Texture2D) -> StandardMaterial3D:
+## The showcase's custom two-light shader (key + hero-coloured rim + hemisphere ambient + normal map + ORM + ACES):
+## replaces Godot's full PBR StandardMaterial3D so the first lobby frame compiles in ~0.5 s instead of >2 s on WebGL2.
+const LIT_SHADER: String = """shader_type spatial;
+render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec4 albedo_color : source_color = vec4(1.0);
+uniform float metallic = 0.0;
+uniform float roughness = 1.0;
+uniform float normal_scale = 1.0;
+uniform vec3 hemi_sky = vec3(0.70, 0.86, 0.79);
+uniform vec3 hemi_ground = vec3(0.017, 0.033, 0.028);
+uniform vec3 key_dir = vec3(-0.394, 0.676, 0.620);
+uniform vec3 key_col = vec3(1.30, 1.06, 0.72);
+uniform vec3 rim_dir = vec3(0.499, 0.436, -0.748);
+uniform vec3 rim_col = vec3(0.75, 1.25, 1.05);
+uniform float exposure = 1.08;
+vec3 aces(vec3 x) {
+	return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 srgb_to_lin(vec3 c) {
+	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045))));
+}
+void fragment() {
+	vec3 base = texture(tex, UV).rgb * albedo_color.rgb * srgb_to_lin(COLOR.rgb);
+	vec4 orm = texture(orm_tex, UV);
+	float m = clamp(metallic * orm.b, 0.0, 1.0);
+	float r = clamp(roughness * orm.g, 0.08, 1.0);
+	vec3 n_v = NORMAL;
+	if (normal_scale > 0.001) {
+		vec3 nm = texture(normal_tex, UV).xyz * 2.0 - 1.0;
+		n_v = normalize(NORMAL + (TANGENT * nm.x + BINORMAL * nm.y) * normal_scale);
+	}
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(n_v, 0.0)).xyz);
+	vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 amb = mix(hemi_ground, hemi_sky, n.y * 0.5 + 0.5);
+	float ndl1 = max(dot(n, key_dir), 0.0);
+	float ndl2 = max(dot(n, rim_dir), 0.0);
+	vec3 diff = base * (1.0 - m * 0.85) * (amb + key_col * ndl1 + rim_col * ndl2);
+	float shin = mix(64.0, 6.0, r);
+	vec3 f0 = mix(vec3(0.04), base, m);
+	vec3 h1 = normalize(key_dir + v);
+	vec3 h2 = normalize(rim_dir + v);
+	vec3 spec = f0 * (key_col * pow(max(dot(n, h1), 0.0), shin) * ndl1 + rim_col * pow(max(dot(n, h2), 0.0), shin) * ndl2) * (1.15 - 0.65 * r);
+	vec3 col = aces((diff + spec) * exposure);
+	ALBEDO = mix(1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, col * 12.92, vec3(lessThan(col, vec3(0.0031308))));
+}
+"""
+
+static var _lit_shader: Shader = null
+static var _kept: ShaderMaterial = null
+static var _white: ImageTexture = null
+static var _flat: ImageTexture = null
+
+
+static func lit_shader() -> Shader:
+	if _lit_shader == null:
+		_lit_shader = Shader.new()
+		_lit_shader.code = LIT_SHADER
+	return _lit_shader
+
+
+## The material every model surface is drawn with on the lobby turntable: double-sided custom two-light shader with
+## albedo, normal and metal/rough maps. Every hero surface shares the one Shader object warmed by HeroShowcase.prewarm.
+static func lit(albedo: Texture2D, normal: Texture2D, orm: Texture2D) -> ShaderMaterial:
 	if _kept == null:
 		_kept = _lit(null, null, null)
 	return _lit(albedo, normal, orm)
 
 
-static var _kept: StandardMaterial3D = null
-static var _white: ImageTexture = null
-
-
-## The lit material without any map, coloured by the vertices' (and a batch's copies') sRGB colour.
-static func plain_lit() -> StandardMaterial3D:
+## A plain lit material for fallback fight shapes (cylinders, boxes, capsules), reusing lit_shader() so no
+## StandardMaterial3D PBR shader ever compiles on WebGL2.
+static func plain_lit() -> ShaderMaterial:
 	if _white == null:
 		_white = _plain(Color.WHITE)
-	var m: StandardMaterial3D = lit(_white, _white, _white)
-	m.normal_scale = 0.0
-	m.metallic = 0.0
+	if _flat == null:
+		_flat = _plain(Color(0.5, 0.5, 1.0))
+	var m: ShaderMaterial = lit(_white, _flat, _white)
+	m.set_shader_parameter("normal_scale", 0.0)
+	m.set_shader_parameter("metallic", 0.0)
+	m.set_shader_parameter("rim_col", Vector3.ZERO)
 	return m
 
 
-static func _lit(albedo: Texture2D, normal: Texture2D, orm: Texture2D) -> StandardMaterial3D:
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.albedo_texture = albedo
-	m.normal_enabled = true
-	m.normal_texture = normal
-	m.metallic = 1.0
-	m.roughness = 1.0
-	m.metallic_texture = orm
-	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	m.roughness_texture = orm
-	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+static func _lit(albedo: Texture2D, normal: Texture2D, orm: Texture2D) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = lit_shader()
+	if albedo != null:
+		m.set_shader_parameter("tex", albedo)
+	if normal != null:
+		m.set_shader_parameter("normal_tex", normal)
+	if orm != null:
+		m.set_shader_parameter("orm_tex", orm)
+	m.set_shader_parameter("albedo_color", Color.WHITE)
+	m.set_shader_parameter("metallic", 1.0)
+	m.set_shader_parameter("roughness", 1.0)
+	m.set_shader_parameter("normal_scale", 1.0)
 	return m
 
 
 ## A model's material as the showcase draws it: the file's colour, maps and numbers on the one lit shader (lit).
-static func dress(src: BaseMaterial3D, white: Texture2D, flat: Texture2D) -> StandardMaterial3D:
+static func dress(src: BaseMaterial3D, white: Texture2D, flat: Texture2D) -> ShaderMaterial:
 	if src == null:
-		return lit(white, flat, white)
-	var normal: Texture2D = src.normal_texture if src.normal_enabled and src.normal_texture != null else flat
+		var m0: ShaderMaterial = lit(white, flat, white)
+		m0.set_shader_parameter("metallic", 0.0)
+		m0.set_shader_parameter("normal_scale", 0.0)
+		return m0
+	var has_norm: bool = src.normal_enabled and src.normal_texture != null
+	var normal: Texture2D = src.normal_texture if has_norm else flat
 	var orm: Texture2D = src.metallic_texture if src.metallic_texture != null else src.roughness_texture
-	var m: StandardMaterial3D = lit(src.albedo_texture if src.albedo_texture != null else white, normal,
+	var m: ShaderMaterial = lit(src.albedo_texture if src.albedo_texture != null else white, normal,
 			orm if orm != null else white)
-	m.albedo_color = src.albedo_color
-	m.metallic = src.metallic if src.metallic_texture != null else 0.0
-	m.roughness = src.roughness
-	# The channels stay lit's (blue and green, where glTF keeps them; the white stand-in reads 1 in any): a material
-	# that named others would be another shader, compiled when first drawn (seconds in a web build).
-	if src.metallic_texture == null:
-		m.metallic_texture = white
-	if src.roughness_texture == null:
-		m.roughness_texture = white
+	m.set_shader_parameter("albedo_color", src.albedo_color)
+	m.set_shader_parameter("metallic", src.metallic if src.metallic_texture != null else 0.0)
+	m.set_shader_parameter("roughness", src.roughness)
+	m.set_shader_parameter("normal_scale", src.normal_scale if has_norm else 0.0)
+	m.set_meta("one_side", src.cull_mode == BaseMaterial3D.CULL_BACK)
 	return m
+
+
+## Applies the showcase stage's light uniforms (hemisphere, key, hero-coloured rim and exposure) to every surface under root.
+static func set_stage_lights(root: Node, sd: Dictionary, rim_color: Color) -> void:
+	if root == null:
+		return
+	var ld: Dictionary = LobbyScene.part("lights", sd)
+	var hemi_e: float = LobbyScene.num(ld, "hemisphere", 0.95)
+	var sky_lin: Color = LobbyScene.col(ld, "sky", Color("#dcefe6")).srgb_to_linear() * hemi_e
+	var gnd_lin: Color = LobbyScene.col(ld, "ground", Color("#22332f")).srgb_to_linear() * hemi_e
+	var key_at: Vector3 = LobbyScene.vec3(ld, "key_at", Vector3(-70, 120, 110)).normalized()
+	var key_lin: Color = LobbyScene.col(ld, "key", Color("#ffe9c4")).srgb_to_linear() * LobbyScene.num(ld, "key_energy", 1.3)
+	var rim_at: Vector3 = LobbyScene.vec3(ld, "rim_at", Vector3(80, 70, -120)).normalized()
+	var rim_lin: Color = rim_color.srgb_to_linear() * LobbyScene.num(ld, "rim_energy", 1.5)
+	var expo: float = LobbyScene.num(sd, "exposure", 1.08)
+	var sky_v: Vector3 = Vector3(sky_lin.r, sky_lin.g, sky_lin.b)
+	var gnd_v: Vector3 = Vector3(gnd_lin.r, gnd_lin.g, gnd_lin.b)
+	var key_v: Vector3 = Vector3(key_lin.r, key_lin.g, key_lin.b)
+	var rim_v: Vector3 = Vector3(rim_lin.r, rim_lin.g, rim_lin.b)
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s: int in mi.mesh.get_surface_count():
+			var sm: ShaderMaterial = mi.get_surface_override_material(s) as ShaderMaterial
+			if sm == null or sm.shader != _lit_shader:
+				continue
+			sm.set_shader_parameter("hemi_sky", sky_v)
+			sm.set_shader_parameter("hemi_ground", gnd_v)
+			sm.set_shader_parameter("key_dir", key_at)
+			sm.set_shader_parameter("key_col", key_v)
+			sm.set_shader_parameter("rim_dir", rim_at)
+			sm.set_shader_parameter("rim_col", rim_v)
+			sm.set_shader_parameter("exposure", expo)
 
 
 ## Renames the WebP pictures of a binary glTF file (the masters' bodies) to WEBP, a type of the same length, in its

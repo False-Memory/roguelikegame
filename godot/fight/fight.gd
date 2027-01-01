@@ -179,6 +179,21 @@ var _hero_r: float = 0.0
 var _knock_keep: float = 1.0
 # How many cells the grid that pushes foes apart has each way (a power of two).
 const GRID: int = 32
+var _sep_xs: PackedFloat64Array = PackedFloat64Array()
+var _sep_ys: PackedFloat64Array = PackedFloat64Array()
+var _sep_rs: PackedFloat64Array = PackedFloat64Array()
+var _sep_first: PackedInt32Array = PackedInt32Array()
+var _sep_last: PackedInt32Array = PackedInt32Array()
+var _sep_next: PackedInt32Array = PackedInt32Array()
+var _sep_moved: PackedByteArray = PackedByteArray()
+var _sep_push: float = 0.0
+var _slow_pace: float = 0.0
+var _knock_stop: float = 0.0
+var _crit_cap: float = 0.0
+var _hero_pen_cap: float = 0.0
+var _foe_armor_k: float = 0.0
+var _foe_armor_cap: float = 0.0
+var _afflict_base_floor: float = 0.0
 var _dps_ring: PackedFloat64Array = PackedFloat64Array()
 var _dps_n: int = 0
 var _dps_at: float = 0.0
@@ -240,6 +255,16 @@ func _init(seed32: int, stage_i: int = 0, peril_n: int = 0, hero_mods: Array = [
 		big = maxf(big, k.r * (1.0 if k.boss else data.rule("elite_r")))
 	# Foes are filed in their cell before the pushes start and not filed again when pushed: the margin covers that.
 	_cell = ceilf(big * 2.0 + data.rule("separate_margin"))
+	_sep_push = data.rule("separate_push")
+	_slow_pace = data.rule("slow_pace")
+	_knock_stop = data.rule("knock_stop")
+	_crit_cap = data.rule("crit_cap")
+	_hero_pen_cap = data.rule("hero_pen_cap")
+	_foe_armor_k = data.rule("foe_armor_k")
+	_foe_armor_cap = data.rule("foe_armor_cap")
+	_afflict_base_floor = Afflict._n(self, "base_floor")
+	_sep_first.resize(GRID * GRID)
+	_sep_last.resize(GRID * GRID)
 	# Every fight opens with six bandits just inside the view, three on each side.
 	var opening: Array = data.rules.get("opening_angles", [])
 	for v: Variant in opening:
@@ -703,22 +728,21 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 	if e.dead or not (e.hp > 0.0) or not (n > 0.0):
 		return 0.0
 	var h: FightHero = heroes[hero_i]
+	var hs: StatSheet = h.stats
 	var is_crit: bool = crit == 1
 	if crit < 0:
-		is_crit = rng.next() < minf(data.rule("crit_cap"), h.stats.get_stat("crit"))
+		is_crit = rng.next() < minf(_crit_cap, hs.crit)
 	var vuln_was: float = e.vuln
-	var dmg_mul: float = h.stats.get_stat("dmg_mul")
-	var raw: float = n * dmg_mul * (h.stats.get_stat("crit_dmg") if is_crit else 1.0) * vuln_was
-	var tune: float = world.get_stat("hero_dmg")
+	var dmg_mul: float = hs.dmg_mul
+	var raw: float = n * dmg_mul * (hs.crit_dmg if is_crit else 1.0) * vuln_was
+	var tune: float = world.hero_dmg
 	# The foe's Armor (0 for most foes on the early stages, and for all with foe_armor off), less the hero's
 	# penetration, takes its share of the hit; the inscriptions below still work from the whole hit.
-	var cut: float = foe_armor_cut(raw, e.armor, h.stats.get_stat("armor_pen")) if foe_armor and e.armor > 0.0 else 0.0
+	var cut: float = ArmorMath.share(raw, e.armor, hs.armor_pen, _hero_pen_cap, _foe_armor_k, _foe_armor_cap) if foe_armor and e.armor > 0.0 else 0.0
 	var dmg: float = maxf(1.0, JsNum.math_round(raw * (1.0 - cut) * tune)) if cut > 0.0 else maxf(1.0, JsNum.math_round(raw * tune))
 	var dealt: float = minf(dmg, e.hp)
-	var before: float = damage_by.get(source, 0.0)
-	damage_by[source] = before + dealt
-	var hits: int = hits_by.get(source, 0)
-	hits_by[source] = hits + 1
+	damage_by[source] = damage_by.get(source, 0.0) + dealt
+	hits_by[source] = hits_by.get(source, 0) + 1
 	damage_total += dealt
 	h.dealt += dealt
 	e.hp -= dmg
@@ -726,18 +750,19 @@ func deal(e: Foe, n: float, source: String = "other", hero_i: int = 0, crit: int
 		# The inscriptions work from the damage before the world's hero_dmg tune (their own hits get it then),
 		# with the hero's damage multiplier, the foe's vulnerability and the Mark taken back out.
 		var pre: float = dmg if tune == 1.0 and cut == 0.0 else maxf(1.0, JsNum.math_round(raw))
-		Afflict.on_hit(self, h, e, pre / (maxf(Afflict._n(self, "base_floor"), dmg_mul) * vuln_was * mark_now), is_crit)
+		Afflict.on_hit(self, h, e, pre / (maxf(_afflict_base_floor, dmg_mul) * vuln_was * mark_now), is_crit)
 	# Set after the inscriptions, whose arcs are hits of their own (never critical).
 	last_crit = is_crit
 	# The hero-only weapons' hit hooks (the JavaScript game's artX.struck, run on its "hit" event): the Ledger's ink.
 	ArmsHero3.struck(self, h, e, source)
-	_emit("hit", e, h, dmg, source)
 	if quiet:
-		events[events.size() - 1]["quiet"] = true
+		events.append({"type": "hit", "foe": e, "hero": h, "amount": dmg, "source": source, "quiet": true})
+	else:
+		events.append({"type": "hit", "foe": e, "hero": h, "amount": dmg, "source": source})
 	# The hit also lands on the breakables near the foe (the JavaScript game's terrain 'hit' hook).
 	terrain.on_hit(self, e, dmg)
 	if is_crit:
-		_emit("crit", e, h, dmg, source)
+		events.append({"type": "crit", "foe": e, "hero": h, "amount": dmg, "source": source})
 	if e.hp <= 0.0:
 		_kill(e, source, h, is_crit)
 	return dmg
@@ -1180,35 +1205,58 @@ func _move_hero(h: FightHero) -> void:
 
 ## This loop and the two after it run for every foe every step: the helpers are written inline (docs/godot/speed.md).
 func _move_foes(t: float) -> void:
-	var slow_pace: float = data.rule("slow_pace")
+	var slow_pace: float = _slow_pace
 	var frenzy: float = _moon_pace if moon else 1.0
-	var stop: float = data.rule("knock_stop")
+	var stop: float = _knock_stop
 	var solo: bool = heroes.size() == 1
 	var h: FightHero = heroes[0]
+	var h0x: float = h.x
+	var h0y: float = h.y
+	var live_h: Array[FightHero] = []
+	var live_x: PackedFloat64Array = PackedFloat64Array()
+	var live_y: PackedFloat64Array = PackedFloat64Array()
+	var ln: int = 0
+	if not solo:
+		for o: FightHero in heroes:
+			if o.hp > 0.0:
+				live_h.append(o)
+				live_x.append(o.x)
+				live_y.append(o.y)
+		ln = live_h.size()
+	var vanish_at: float = _vanish_at
+	var ldt: float = dt
+	var knock_keep: float = _knock_keep
+	var flist: Array[Foe] = foes
 	# By index over the foes there at the start: a master's move may add riders, which move from the next step.
-	var n: int = foes.size()
+	var n: int = flist.size()
 	for i: int in n:
-		var e: Foe = foes[i]
+		var e: Foe = flist[i]
 		if e.dead:
 			continue
 		var x: float = e.x
 		var y: float = e.y
-		if not solo:
-			# nearest_hero(e.x, e.y).
+		var ax: float
+		var ay: float
+		if solo:
+			ax = h0x - x
+			ay = h0y - y
+		else:
+			# nearest_hero(e.x, e.y) against hoisted living hero coords.
 			h = heroes[0]
+			ax = h0x - x
+			ay = h0y - y
 			var best: float = INF
-			for o: FightHero in heroes:
-				if o.hp > 0.0:
-					var ox: float = o.x - x
-					var oy: float = o.y - y
-					var od: float = ox * ox + oy * oy
-					if od < best:
-						best = od
-						h = o
-		var ax: float = h.x - x
-		var ay: float = h.y - y
+			for k: int in ln:
+				var ox: float = live_x[k] - x
+				var oy: float = live_y[k] - y
+				var od: float = ox * ox + oy * oy
+				if od < best:
+					best = od
+					ax = ox
+					ay = oy
+					h = live_h[k]
 		var d: float = sqrt(ax * ax + ay * ay)
-		if d > _vanish_at and e.ordinary():
+		if d > vanish_at and e.ordinary():
 			vanish(e)
 			continue
 		if d == 0.0:
@@ -1220,7 +1268,7 @@ func _move_foes(t: float) -> void:
 			pace = 1.0
 		var st: StatusList = e.statuses
 		if not st.is_empty():
-			st.tick(dt)
+			st.tick(ldt)
 			if st.has("stun"):
 				pace = 0.0
 			elif st.has("slow"):
@@ -1228,7 +1276,7 @@ func _move_foes(t: float) -> void:
 		if e.kind.ai_id == FightData.Ai.CHASE:
 			# walk_to(e, h.x, h.y, e.speed * pace).
 			if d >= 1e-3 and (ax != 0.0 or ay != 0.0):
-				var s: float = minf(d, e.speed * pace * dt)
+				var s: float = minf(d, e.speed * pace * ldt)
 				e.x = x + ax / d * s
 				e.y = y + ay / d * s
 		else:
@@ -1236,10 +1284,10 @@ func _move_foes(t: float) -> void:
 		var kx: float = e.kx
 		var ky: float = e.ky
 		if kx != 0.0 or ky != 0.0:
-			e.x += kx * dt
-			e.y += ky * dt
-			kx *= _knock_keep
-			ky *= _knock_keep
+			e.x += kx * ldt
+			e.y += ky * ldt
+			kx *= knock_keep
+			ky *= knock_keep
 			if absf(kx) + absf(ky) < stop:
 				kx = 0.0
 				ky = 0.0
@@ -1264,26 +1312,18 @@ func walk_to(e: Foe, tx: float, ty: float, speed: float) -> void:
 ## share a place in it without being neighbours are far more than a pair's width apart, so they never touch.
 func _separate() -> void:
 	var n: int = foes.size()
-	var xs: PackedFloat64Array = PackedFloat64Array()
-	var ys: PackedFloat64Array = PackedFloat64Array()
-	var rs: PackedFloat64Array = PackedFloat64Array()
-	xs.resize(n)
-	ys.resize(n)
-	rs.resize(n)
-	# Each cell's foes in list order: the first, the last, and each foe's next.
-	var first: PackedInt32Array = PackedInt32Array()
-	var last: PackedInt32Array = PackedInt32Array()
-	var next: PackedInt32Array = PackedInt32Array()
-	first.resize(GRID * GRID)
-	first.fill(-1)
-	last.resize(GRID * GRID)
-	next.resize(n)
-	next.fill(-1)
-	var moved: PackedByteArray = PackedByteArray()
-	moved.resize(n)
-	var push: float = data.rule("separate_push")
+	if n > _sep_xs.size():
+		_sep_xs.resize(n)
+		_sep_ys.resize(n)
+		_sep_rs.resize(n)
+		_sep_next.resize(n)
+		_sep_moved.resize(n)
+	# Mutate member Packed*Arrays directly (local aliases trigger COW copies on write in GDScript).
+	_sep_first.fill(-1)
+	var push: float = _sep_push
 	var cell: float = _cell
 	for i: int in n:
+		_sep_moved[i] = 0
 		var e: Foe = foes[i]
 		if e.dead or not e.kind.solid:
 			continue
@@ -1297,60 +1337,83 @@ func _separate() -> void:
 		for gx: int in range(cx - 1, cx + 2):
 			var row: int = (gx & (GRID - 1)) * GRID
 			for gy: int in range(cy - 1, cy + 2):
-				var j: int = first[row + (gy & (GRID - 1))]
+				var j: int = _sep_first[row + (gy & (GRID - 1))]
 				while j >= 0:
-					var gap: float = r + rs[j]
-					var ax: float = x - xs[j]
+					var gap: float = r + _sep_rs[j]
+					var ax: float = x - _sep_xs[j]
 					if ax < gap and ax > -gap:
-						var ay: float = y - ys[j]
+						var ay: float = y - _sep_ys[j]
 						if ay < gap and ay > -gap:
-							var len: float = sqrt(ax * ax + ay * ay)
-							if len == 0.0:
-								len = 1.0
-							if len < gap:
-								var force: float = (gap - len) * push / len
-								x += ax * force
-								y += ay * force
-								xs[j] -= ax * force
-								ys[j] -= ay * force
-								moved[j] = 1
-								touched = true
-					j = next[j]
-		xs[i] = x
-		ys[i] = y
-		rs[i] = r
+							var d2: float = ax * ax + ay * ay
+							if d2 < gap * gap:
+								var len: float = sqrt(d2)
+								if len == 0.0:
+									len = 1.0
+								if len < gap:
+									var force: float = (gap - len) * push / len
+									x += ax * force
+									y += ay * force
+									_sep_xs[j] -= ax * force
+									_sep_ys[j] -= ay * force
+									_sep_moved[j] = 1
+									touched = true
+					j = _sep_next[j]
+		_sep_xs[i] = x
+		_sep_ys[i] = y
+		_sep_rs[i] = r
+		_sep_next[i] = -1
 		if touched:
-			moved[i] = 1
+			_sep_moved[i] = 1
 		var at: int = (cx & (GRID - 1)) * GRID + (cy & (GRID - 1))
-		if first[at] < 0:
-			first[at] = i
+		if _sep_first[at] < 0:
+			_sep_first[at] = i
 		else:
-			next[last[at]] = i
-		last[at] = i
+			_sep_next[_sep_last[at]] = i
+		_sep_last[at] = i
 	for i: int in n:
-		if moved[i] != 0:
+		if _sep_moved[i] != 0:
 			var e: Foe = foes[i]
-			e.x = xs[i]
-			e.y = ys[i]
+			e.x = _sep_xs[i]
+			e.y = _sep_ys[i]
 
 
 func _touch() -> void:
-	var foe_mul: float = world.get_stat("foe_dmg")
-	var master_mul: float = world.get_stat("master_dmg")
-	for e: Foe in foes:
+	var foe_mul: float = world.foe_dmg
+	var master_mul: float = world.master_dmg
+	var hero_r: float = _hero_r
+	var live_h: Array[FightHero] = []
+	var live_x: PackedFloat64Array = PackedFloat64Array()
+	var live_y: PackedFloat64Array = PackedFloat64Array()
+	for h: FightHero in heroes:
+		if h.hp > 0.0:
+			live_h.append(h)
+			live_x.append(h.x)
+			live_y.append(h.y)
+	var ln: int = live_h.size()
+	if ln == 0:
+		return
+	var flist: Array[Foe] = foes
+	var n: int = flist.size()
+	for i: int in n:
+		var e: Foe = flist[i]
 		var x: float = e.x
 		var y: float = e.y
-		var reach: float = e.r + _hero_r
-		reach *= reach
-		for h: FightHero in heroes:
+		var reach: float = e.r + hero_r
+		var reach2: float = reach * reach
+		for k: int in ln:
 			# Where they stand first: hardly any foe touches a hero, so the other questions are rarely asked.
-			var dx: float = h.x - x
-			var dy: float = h.y - y
-			if dx * dx + dy * dy >= reach or e.dead or not h.alive() or e.statuses.has("stun"):
+			var dx: float = live_x[k] - x
+			if dx >= reach or dx <= -reach:
 				continue
-			var n: float = FoeAi.touch_damage(self, e)
-			if n > 0.0:
-				hurt(h, n * (master_mul * rage_mul(true) if e.boss else foe_mul), e.kind.name, foe_pen(e), e.ignore_armor,
+			var dy: float = live_y[k] - y
+			if dx * dx + dy * dy >= reach2:
+				continue
+			var h: FightHero = live_h[k]
+			if e.dead or not h.alive() or e.statuses.has("stun"):
+				continue
+			var tn: float = FoeAi.touch_damage(self, e)
+			if tn > 0.0:
+				hurt(h, tn * (master_mul * rage_mul(true) if e.boss else foe_mul), e.kind.name, foe_pen(e), e.ignore_armor,
 						timed_hit(e.boss))
 
 

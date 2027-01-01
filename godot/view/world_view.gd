@@ -60,7 +60,8 @@ var masters: MasterView
 ## The hero's and the foes' shots and the marks of the foes' statuses (off: plain balls, no marks).
 var shots: ShotView
 var hero_body: MeshInstance3D
-var hero_mat: StandardMaterial3D
+var hero_mat: ShaderMaterial
+var hero_color: Color = Color.WHITE
 ## The fight's feedback: numbers, texts, art effects, sparks, debris, bars and the shake (FightFx).
 var fx: FightFx
 ## The brush and light batches the effects are drawn with (null: the effects fall back to the plain batches).
@@ -87,6 +88,7 @@ var shown_culled: int = 0
 var seen: Rect2 = Rect2()
 const EDGE: float = 170.0
 var shown_drops: int = 0
+var shown_drops_culled: int = 0
 var shown_hero_shots: int = 0
 var shown_foe_attacks: int = 0
 var shown_zones: int = 0
@@ -129,9 +131,9 @@ var warming: int = 0
 ## that draws two new ones is a longer stop in the lobby, and one that is in no part stops the first fight that
 ## shows it. "all" draws one of everything at once, for what the parts before it left out.
 const WARM: PackedStringArray = ["ground", "emblem", "glyph", "solid", "sprite", "light", "lit", "lit copies", "props",
-	"shade", "air", "hero", "shell", "foes", "ink", "ribbon", "light ribbon", "cut", "zones", "grains", "light grains", "tele", "wind", "metal",
-	"clone", "crest", "glass", "text", "all"]
-const WARM_PARTS: int = 30
+	"shade", "air", "hero", "shell", "foes", "ink", "ribbon", "light ribbon", "cut", "zones", "zones sigil", "zones ink",
+	"grains", "light grains", "tele", "wind", "metal", "clone", "crest", "glass", "text", "all"]
+const WARM_PARTS: int = 32
 
 
 
@@ -327,7 +329,7 @@ func _want_missing() -> void:
 
 
 ## Sets the stage's colours and the hero's colour for a new fight.
-func begin_fight(f: Fight, hero_color: Color) -> void:
+func begin_fight(f: Fight, hero_col: Color) -> void:
 	_stage = maxi(f.look, 0)
 	_cam_ready = false
 	_hit_at.clear()
@@ -336,7 +338,8 @@ func begin_fight(f: Fight, hero_color: Color) -> void:
 		companions = Companions.new(self, f)
 		add_child(companions)
 	_set_look(_stage)
-	hero_mat.albedo_color = hero_color
+	hero_color = hero_col
+	hero_mat.set_shader_parameter("albedo_color", hero_col)
 	var h: FightHero = f.mine()
 	_hero_i = h.index
 	figure.reset(hero_color, look)
@@ -442,7 +445,8 @@ func _take_model() -> void:
 func prewarm() -> void:
 	_set_look(0)
 	ground.position = Vector3.ZERO
-	hero_mat.albedo_color = Color(0.8, 0.8, 0.8)
+	hero_color = Color(0.8, 0.8, 0.8)
+	hero_mat.set_shader_parameter("albedo_color", hero_color)
 	hero_node.position = Vector3.ZERO
 	var eye: Vector3 = Vector3(0.0, sin(PITCH) * 1000.0, cos(PITCH) * 1000.0)
 	camera.transform = Transform3D(Basis.looking_at(Vector3(0.0, 18.0, 0.0) - eye, Vector3.UP), eye)
@@ -504,8 +508,9 @@ func _warm_draw(part: String) -> void:
 			art.warm(true)
 			for b: ViewBatch in art.batches():
 				b.node.visible = art.is_ribbon(b, part == "light ribbon") if part != "cut" else b == art.cut
-		"zones", "grains", "light grains":
+		"zones", "zones sigil", "zones ink", "grains", "light grains":
 			zones.warm(true)
+			zones.show_discs(part == "zones", part == "zones sigil", part == "zones ink")
 			zones.show_grains(part == "light grains", part == "grains")
 		"tele", "wind":
 			tele.warm(true)
@@ -531,6 +536,7 @@ func _warm_draw(part: String) -> void:
 			shots.warm(true)
 			art.warm(true)
 			zones.warm(true)
+			zones.show_discs(true, true, true)
 			zones.show_grains(true, true)
 			tele.warm(true)
 			held.warm(true)
@@ -582,6 +588,7 @@ func _warm_clear() -> void:
 func end_prewarm() -> void:
 	warming = 0
 	_warm_clear()
+	zones.show_discs(true, true, true)
 	zones.show_grains(true, true)
 	visible = false
 
@@ -690,7 +697,7 @@ func update(f: Fight, real_dt: float) -> void:
 		tele.lite = fx.lite
 		tele.begin(float(f.steps) * f.dt)
 	if h.alive():
-		draw_hero_marks(f, h, hero_mat.albedo_color)
+		draw_hero_marks(f, h, hero_color)
 	_draw_scenery(f, h, real_dt)
 	_draw_drops(f)
 	_lap(3)
@@ -700,11 +707,12 @@ func update(f: Fight, real_dt: float) -> void:
 	_lap(5)
 	_draw_hero_side(f)
 	_lap(6)
+	var hand_pos: Vector3 = figure.hand(_hero_i)
 	if held != null:
-		held.draw(h, fdt, float(f.steps) * f.dt, figure.hand(_hero_i))
+		held.draw(h, fdt, float(f.steps) * f.dt, hand_pos)
 	if arms != null:
 		arms.begin()
-		arms.draw(f, h, figure.hand(_hero_i), fdt, float(f.steps) * f.dt)
+		arms.draw(f, h, hand_pos, fdt, float(f.steps) * f.dt)
 	if companions != null:
 		companions.draw(f, fdt, real_dt, float(f.steps) * f.dt)
 		_draw_bonds(f, h)
@@ -820,9 +828,20 @@ static func _crystal_mesh() -> ArrayMesh:
 
 func _draw_drops(f: Fight) -> void:
 	shown_drops = 0
+	shown_drops_culled = 0
+	var cull: bool = seen.has_area()
+	var sx0: float = seen.position.x
+	var sy0: float = seen.position.y
+	var sx1: float = sx0 + seen.size.x
+	var sy1: float = sy0 + seen.size.y
+	var t: float = _clock
+	var lite: bool = fx.lite
 	for d: Drop in f.drops:
 		shown_drops += 1
-		pickups.draw(self, d, _clock, fx.lite)
+		if cull and (d.x < sx0 or d.x > sx1 or d.y < sy0 or d.y > sy1):
+			shown_drops_culled += 1
+			continue
+		pickups.draw(self, d, t, lite)
 
 
 func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
@@ -845,8 +864,10 @@ func _draw_foes(f: Fight, h: FightHero, fdt: float, real_dt: float) -> void:
 				_draw_wind(f, e)
 			continue
 		if not e.boss and kname != "rival":
-			var stunned: bool = e.statuses != null and e.statuses.has("stun")
-			var slowed: bool = e.statuses != null and (e.statuses.has("slow") or e.statuses.has("ice"))
+			var st: StatusList = e.statuses
+			var has_st: bool = st != null and not st.is_empty()
+			var stunned: bool = has_st and st.has("stun")
+			var slowed: bool = has_st and (st.has("slow") or st.has("ice"))
 			var struck: int = _hit_at.get(e.id, -100000)
 			var since: float = float(f.steps - struck) * f.dt
 			if crowd.add(e, since, stunned, slowed):

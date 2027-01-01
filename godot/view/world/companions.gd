@@ -58,8 +58,8 @@ static func _capsule(c: Color) -> Node3D:
 	cap.height = 58.0
 	b.mesh = cap
 	b.position = Vector3(0.0, 29.0, 0.0)
-	var mat: StandardMaterial3D = HeroModels.plain_lit()
-	mat.albedo_color = c
+	var mat: ShaderMaterial = HeroModels.plain_lit()
+	mat.set_shader_parameter("albedo_color", c)
 	b.material_override = mat
 	n.add_child(b)
 	return n
