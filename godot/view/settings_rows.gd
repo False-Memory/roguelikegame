@@ -4,6 +4,7 @@ extends RefCounted
 ## hud.js register): Gameplay, "Maxed level-up" (Ask or a boon to take by itself); Sound, the sound on or off and
 ## the master, music and effects volumes (0 to 100 % in steps of 5). A change is kept at once (GameSettings) and
 ## told through changed(which): "auto", "mute", "master", "music" or "effects".
+## dev: also the developers' rows, "Auto-dodge" and "Hazard paths" (AutoDodge; told as "dodge").
 ## Left out of the port: the browser game's graphics rows (quality, render scale, shadows, effects, the 3D or Classic
 ## view); the Godot build has one view and no graphics settings yet.
 
@@ -15,7 +16,8 @@ const STEPS: int = 20
 
 
 ## Builds the rows into parent. compact: two lines (the pause), else a line per setting (the dialog).
-static func build(parent: Control, s: GameSettings, changed: Callable, compact: bool = false) -> void:
+static func build(parent: Control, s: GameSettings, changed: Callable, compact: bool = false,
+		dev: bool = false) -> void:
 	var box: Control
 	if compact:
 		box = VBoxContainer.new()
@@ -51,15 +53,9 @@ static func build(parent: Control, s: GameSettings, changed: Callable, compact: 
 	else:
 		_head(_line(box), "Sound")
 		line = _line(box)
-	_label(line, "Sound", 15)
-	var on: CheckButton = CheckButton.new()
-	on.name = "SoundOn"
-	on.focus_mode = Control.FOCUS_NONE
-	on.button_pressed = not s.mute
-	on.toggled.connect(func(v: bool) -> void:
+	_switch(line, "Sound", "SoundOn", not s.mute, func(v: bool) -> void:
 		s.set_mute(not v)
 		changed.call("mute"))
-	line.add_child(on)
 	if compact:
 		line = _line(box)
 	for a: Variant in VOLUMES:
@@ -88,12 +84,34 @@ static func build(parent: Control, s: GameSettings, changed: Callable, compact: 
 			changed.call(k))
 		if compact:
 			_gap(line)
+	if not dev:
+		return
+	if not compact:
+		_head(_line(box), "Developer")
+	line = _line(box)
+	_switch(line, "Auto-dodge", "AutoDodge", s.auto_dodge, func(v: bool) -> void:
+		s.set_auto_dodge(v)
+		changed.call("dodge"))
+	_gap(line)
+	_switch(line, "Hazard paths", "HazardPaths", s.dodge_paths, func(v: bool) -> void:
+		s.set_dodge_paths(v)
+		changed.call("dodge"))
 
 
 ## The value the browser's range input gives for v (hud.js: +input.value): the nearest step of 0.05 as the decimal
 ## it is ("0.35" read as a number), not 7 × 0.05 (0.35000000000000003), which Godot's slider holds.
 static func step_value(v: float) -> float:
 	return roundi(clampf(v, 0.0, 1.0) * STEPS) / float(STEPS)
+
+
+static func _switch(line: Control, title: String, id: String, on: bool, set_to: Callable) -> void:
+	_label(line, title, 15)
+	var b: CheckButton = CheckButton.new()
+	b.name = id
+	b.focus_mode = Control.FOCUS_NONE
+	b.button_pressed = on
+	b.toggled.connect(set_to)
+	line.add_child(b)
 
 
 static func _pct(v: float) -> String:

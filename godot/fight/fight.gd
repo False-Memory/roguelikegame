@@ -489,6 +489,16 @@ func dash(hero_i: int) -> bool:
 	return true
 
 
+## Wind Step toward (x, y) (a unit vector) whichever way the hero faces: the auto-dodge's (AutoDodge).
+func dash_toward(hero_i: int, x: float, y: float) -> bool:
+	var h: FightHero = heroes[hero_i]
+	if result != "" or not h.alive() or h.charges <= 0:
+		return false
+	h.dx = x
+	h.dy = y
+	return dash(hero_i)
+
+
 ## Deals a hand of cards to a hero (a level-up). The fight waits for pick() before it means anything; the deal
 ## draws from the fight's stream, so when it happens is part of the fight.
 func offer(hero_i: int) -> Array[Dictionary]:
