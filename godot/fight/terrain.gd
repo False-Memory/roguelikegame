@@ -818,6 +818,11 @@ func sweep_step() -> float:
 	return _sweep_step
 
 
+## A hero's radius against the solids.
+func hero_r() -> float:
+	return _hero_r
+
+
 func step(f: Fight) -> void:
 	if not on:
 		return

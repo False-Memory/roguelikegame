@@ -91,6 +91,13 @@ random cases than the usual ones (any whole number; the Node side and Godot draw
   expression (`a == 2`), and a lambda that assigns to a local it captured. `--selftest` proves each is refused.
 
 ## The view (test build)
+- `AutoDodge` (`view/auto_dodge.gd`) is the browser game's developer auto-dodge (src/fight/autododge.js): it reads the
+  fight's threats, weighs standing still and 24 ways over the next moments, and answers a way to walk or a Wind Step;
+  `FightDriver` gives it to the fight through the same input API as the keyboard. `GameMain.dodge_allowed` says who has
+  it (the developer numbers of `data/web/cloud.json`; anyone in a check build that is not signed in), never in co-op.
+  A new kind of attack that can hurt the hero must be added to its `_gather`. To see how well and how fast it plays:
+  `<godot> --headless --path godot --script res://tools/dodge_probe.gd -- <stage> <secs> <mode> <seed> [steps between looks]`
+  (fights differ much from seed to seed: compare several).
 - `account/` holds the account's rules (plain classes): `SaveClean` cleans a parsed save of any version as meta.js
   metaRestore does, `HeroBuild` is buildHero; numbers come from `data/account/account.json` (written by
   `tests/godot/ref/account_data.cjs`, never by hand). Account numbers are floats, as in the JavaScript game, and

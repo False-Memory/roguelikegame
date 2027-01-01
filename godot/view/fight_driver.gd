@@ -16,6 +16,9 @@ const HALF_STEP: int = 500000
 const SLOW_SHOW: int = 60
 
 var fight: Fight
+## The developers' auto-dodge (null: off). dodge_on false: it only gathers what threatens, to be drawn.
+var dodge: AutoDodge = null
+var dodge_on: bool = false
 var frame_events: Array[Dictionary] = []
 var steps_run: int = 0
 var slow_frames: int = 0
@@ -61,12 +64,21 @@ func advance(usec: int, mx: float, my: float, stop_at_encounter: bool = false) -
 		slow_frames = SLOW_SHOW
 	var n: int = 0
 	while _acc >= STEP_UNITS and n < MAX_STEPS:
-		fight.set_move(0, mx, my)
-		if _dash:
-			_dash = false
+		var by_dodge: bool = false
+		if dodge != null:
+			dodge.steer(fight, mx, my, dodge_on)
+			by_dodge = dodge.dash_now
+			fight.set_move(0, dodge.move_x, dodge.move_y)
+		else:
+			fight.set_move(0, mx, my)
+		if _dash or by_dodge:
 			# The step clears the fight's events first: the Wind Step's own (its sound, the tutorial) are kept here.
 			var before: int = fight.events.size()
-			fight.dash(0)
+			if by_dodge:
+				fight.dash_toward(0, dodge.dash_x, dodge.dash_y)
+			else:
+				fight.dash(0)
+			_dash = false
 			frame_events.append_array(fight.events.slice(before))
 		var t0: int = Time.get_ticks_usec()
 		fight.step()

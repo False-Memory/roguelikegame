@@ -17,6 +17,7 @@ signal menu_clicked
 ## The choice's "Auto-select on level-up" button, and the turning off of auto-select (the HUD chip, the pause's bar).
 signal auto_clicked
 signal auto_off_clicked
+signal dodge_off_clicked
 ## A settings row of the pause changed (SettingsRows: auto, mute, master, music, effects).
 signal setting_changed(which: String)
 ## "Skip tutorial" in the coach's panel or under the cards.
@@ -38,10 +39,10 @@ const CARD_DESC_SMALL: int = 13
 ## The tutorial's panel: its width and its top, under the health, lives and ward.
 const COACH_W: float = 330.0
 const ADVICE_GAP: int = 8
-const COACH_Y: float = 140.0
+const COACH_Y: float = 144.0
 
 var root: Control
-## Health (with its numbers), and qi toward the next level across the top of the screen.
+## Health (with its numbers), and qi toward the next level under it.
 var hp_bar: VitalBar
 var xp_bar: VitalBar
 var name_label: Label
@@ -121,6 +122,9 @@ var chips_label: Label
 ## What the results' graphs show, sampled while the run is played.
 var run_log: RunLog = RunLog.new()
 var auto_chip: Button
+## The developers' auto-dodge: whether this player has it (GameMain.dodge_allowed), and its chip while it is on.
+var dev: bool = false
+var dodge_chip: Button
 var auto_button: Button
 var pause_auto: HBoxContainer
 var pause_auto_label: Label
@@ -177,17 +181,9 @@ func _init() -> void:
 	moon_tint.visible = false
 	hurt_flash = _rect(root, Color(1.0, 0.1, 0.1, 0.0))
 	hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# Qi toward the next level: a framed bar across the top.
-	xp_bar = VitalBar.make("bar_xp", 0.0, 12.0)
-	xp_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	xp_bar.offset_left = 4.0
-	xp_bar.offset_right = -4.0
-	xp_bar.offset_top = 3.0
-	xp_bar.offset_bottom = 15.0
-	root.add_child(xp_bar)
 	# Top left: the hero's plate (hud.js hud-portrait in the Sect Hall's bar), the marks of what is on the hero under it.
 	var plate: PanelContainer = _plate(root)
-	plate.position = Vector2(14.0, 22.0)
+	plate.position = Vector2(14.0, 12.0)
 	var tlr: HBoxContainer = _row(plate, 10)
 	portrait = HeroPortrait.make(0, PORTRAIT, PORTRAIT)
 	portrait.circle = true
@@ -209,14 +205,17 @@ func _init() -> void:
 	hp_bar = VitalBar.make("bar_hp", _hp_w, 22.0, true)
 	hp_bar.warn_under = 0.3
 	tl.add_child(hp_bar)
+	# Qi toward the next level, under the health.
+	xp_bar = VitalBar.make("bar_xp", _hp_w, 10.0)
+	tl.add_child(xp_bar)
 	buff_row = _row(root, 6)
-	buff_row.position = Vector2(14.0, 106.0)
+	buff_row.position = Vector2(14.0, 110.0)
 	# Top centre: the clock's plate (time, wave, the way to the master), the kills and the master's clock under it.
 	var tc: VBoxContainer = VBoxContainer.new()
 	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	tc.offset_left = -240.0
 	tc.offset_right = 240.0
-	tc.offset_top = 22.0
+	tc.offset_top = 12.0
 	tc.alignment = BoxContainer.ALIGNMENT_BEGIN
 	tc.add_theme_constant_override("separation", 6)
 	tc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -271,7 +270,7 @@ func _init() -> void:
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr.offset_left = -320.0
 	tr.offset_right = -14.0
-	tr.offset_top = 22.0
+	tr.offset_top = 12.0
 	tr.add_theme_constant_override("separation", 6)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(tr)
@@ -289,6 +288,16 @@ func _init() -> void:
 	auto_chip.add_theme_font_size_override("font_size", 15)
 	auto_chip.pressed.connect(func() -> void: auto_off_clicked.emit())
 	auto_chip.visible = false
+	var dodge_row: HBoxContainer = HBoxContainer.new()
+	dodge_row.alignment = BoxContainer.ALIGNMENT_END
+	dodge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.add_child(dodge_row)
+	dodge_chip = _button(dodge_row, "风 Auto-dodge ×", "ChipButton")
+	dodge_chip.add_theme_font_size_override("font_size", 15)
+	dodge_chip.add_theme_color_override("font_color", Color.html("#7ffed6"))
+	dodge_chip.tooltip_text = "Developer auto-dodge is on · click to turn off"
+	dodge_chip.pressed.connect(func() -> void: dodge_off_clicked.emit())
+	dodge_chip.visible = false
 	# Bottom centre: Wind Step and the build bar, the master's health above them.
 	var shelf: HBoxContainer = _row(root, 8)
 	shelf.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -1430,7 +1439,7 @@ func show_settings() -> void:
 		pause_settings.remove_child(n)
 		n.queue_free()
 	if settings != null:
-		SettingsRows.build(pause_settings, settings, func(which: String) -> void: setting_changed.emit(which), true)
+		SettingsRows.build(pause_settings, settings, func(which: String) -> void: setting_changed.emit(which), true, dev)
 
 
 func hide_pause() -> void:
@@ -1650,8 +1659,9 @@ func touch_hit(p: Vector2) -> String:
 		return "pause"
 	if coach_skip.is_visible_in_tree() and coach_skip.get_global_rect().grow(6.0).has_point(p):
 		return "button"
-	if auto_chip.is_visible_in_tree() and auto_chip.get_global_rect().has_point(p):
-		return "button"
+	for chip: Button in [auto_chip, dodge_chip]:
+		if chip.is_visible_in_tree() and chip.get_global_rect().has_point(p):
+			return "button"
 	return ""
 
 

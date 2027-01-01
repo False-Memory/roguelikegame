@@ -3,7 +3,8 @@ extends RefCounted
 ## The player's settings that are not progress: the sound (sound.js) and the gameplay preferences (hud.js), in the
 ## browser game's layouts, under this build's keys (the game's name, not mistbound: the owner, 22 December 2026):
 ##   sworntotheend.audio.v1  {"master":0.7,"music":0.55,"effects":0.7,"mute":false}   (sndSet, written whole)
-##   sworntotheend.prefs.v1  {"autoBoon":"ginseng"|"pouch"|"stone"|"", "tutorial":"hall"|"done"}  merged into what
+##   sworntotheend.prefs.v1  {"autoBoon":"ginseng"|"pouch"|"stone"|"", "tutorial":"hall"|"done",
+##                           "devAutoDodge":bool, "devDodgePaths":bool (the developers' rows)}  merged into what
 ##                           is there (hudPrefSave); tutorial (this build only) is absent until the player was asked
 ## On a start where this build has none of them yet, the browser game's (mistbound.audio.v1, mistbound.prefs.v1) are
 ## copied over once; the browser game's keys are only read, never written.
@@ -44,6 +45,9 @@ var mute: bool = false
 var auto_boon: String = ""
 ## How far the tutorial is: "" (not asked), "hall" or "done" (set_tutorial).
 var tutorial: String = ""
+## The developers' auto-dodge and its hazard paths (autododge.js; they count only where GameMain.dodge_allowed).
+var auto_dodge: bool = false
+var dodge_paths: bool = false
 ## r3Gfx.cine: the camera's moments (here the punch on big hits); off only when stored as false.
 var cine: bool = true
 ## What the last write said ("" when it went through).
@@ -187,12 +191,16 @@ func set_mute(m: bool) -> void:
 func read_prefs(text: String) -> void:
 	auto_boon = ""
 	tutorial = ""
+	auto_dodge = false
+	dodge_paths = false
 	var p: JsJson.Parsed = JsJson.parse(text) if text != "" else null
 	if p == null or not p.ok or not (p.value is Dictionary):
 		return
 	var t: Variant = (p.value as Dictionary).get("tutorial", null)
 	if t is String and (t as String) in ["hall", "done"]:
 		tutorial = t
+	auto_dodge = is_same((p.value as Dictionary).get("devAutoDodge", null), true)
+	dodge_paths = is_same((p.value as Dictionary).get("devDodgePaths", null), true)
 	var v: Variant = (p.value as Dictionary).get("autoBoon", null)
 	if v is String:
 		var id: String = v
@@ -215,7 +223,17 @@ func set_tutorial(v: String) -> void:
 	_set_pref("tutorial", v)
 
 
-func _set_pref(key: String, v: String) -> void:
+func set_auto_dodge(on: bool) -> void:
+	auto_dodge = on
+	_set_pref("devAutoDodge", on)
+
+
+func set_dodge_paths(on: bool) -> void:
+	dodge_paths = on
+	_set_pref("devDodgePaths", on)
+
+
+func _set_pref(key: String, v: Variant) -> void:
 	var o: Dictionary = {}
 	var text: String = read(PREFS_KEY)
 	var p: JsJson.Parsed = JsJson.parse(text) if text != "" else null

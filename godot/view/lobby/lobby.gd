@@ -1273,7 +1273,7 @@ const HELP_TOPICS: Array = [
 func settings_dialog() -> void:
 	open_dialog("Sect Hall", "Settings", "Kept on this device. A save file made with Save carries the sound settings too.", [["Done", null, "primary"]])
 	if main != null and main.settings != null:
-		SettingsRows.build(dialog_extra, main.settings, main.settings_changed)
+		SettingsRows.build(dialog_extra, main.settings, main.settings_changed, false, main.dodge_allowed())
 
 
 func help() -> void:

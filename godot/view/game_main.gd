@@ -80,6 +80,11 @@ var settings: GameSettings = null
 var sound: SoundMixer = null
 var music: MusicPlayer = null
 var cues: SoundCues = null
+## The developers' auto-dodge and the drawing of what it sees (dodge_allowed; _set_dodge each frame of a fight).
+var dodge: AutoDodge = AutoDodge.new()
+var dodge_paths: DodgePaths = null
+## The developers' player numbers (data/web/cloud.json), read once.
+var _dev_numbers: Variant = null
 ## The new player's tutorial (setup makes it).
 var tutor: Tutorial = null
 ## Whether the shown hand is choosing the boon auto-select takes (hud.js s.autoing).
@@ -226,6 +231,12 @@ func setup() -> void:
 	hud.menu_clicked.connect(show_menu)
 	hud.auto_clicked.connect(toggle_auto)
 	hud.auto_off_clicked.connect(auto_off)
+	hud.dodge_off_clicked.connect(dodge_off)
+	dodge_paths = DodgePaths.new()
+	dodge_paths.dodge = dodge
+	dodge_paths.camera = world.camera
+	hud.root.add_child(dodge_paths)
+	hud.root.move_child(dodge_paths, 0)
 	hud.setting_changed.connect(settings_changed)
 	show_menu()
 
@@ -914,6 +925,7 @@ func frame(usec: int) -> void:
 
 func _frame_fight(usec: int) -> void:
 	var dt: float = usec / 1000000.0
+	_set_dodge()
 	if coop != null:
 		_frame_coop(usec, dt)
 		return
@@ -1429,6 +1441,41 @@ func auto_off() -> void:
 		sound.q("ui_click")
 	if state == State.PAUSED:
 		hud.show_settings()
+
+
+## The auto-dodge chip on the HUD: off (autododge.js autoDodgeOff).
+func dodge_off() -> void:
+	settings.set_auto_dodge(false)
+	hud.note("Auto-dodge off · manual movement restored", Color.html("#deb978"))
+	if sound != null:
+		sound.q("ui_click")
+	if state == State.PAUSED:
+		hud.show_settings()
+
+
+## Whether this player has the developers' auto-dodge (autoDodgeAllowed): signed in with a developer's number, or a
+## developer's own build (run from the project, or a debug or check build) with nobody signed in.
+func dodge_allowed() -> bool:
+	if cloud != null and cloud.number >= 0.0:
+		if _dev_numbers == null:
+			_dev_numbers = CloudLink.data().get("dev_numbers", [])
+		return CloudRules.is_dev(cloud.number, _dev_numbers)
+	return WebProbe.checks_allowed()
+
+
+# The auto-dodge as the settings and the account have it now. Never in a co-op fight, whose moves go by the server.
+func _set_dodge() -> void:
+	hud.dev = coop == null and dodge_allowed()
+	var on: bool = hud.dev and settings != null and settings.auto_dodge
+	var paths: bool = hud.dev and settings != null and settings.dodge_paths
+	driver.dodge = dodge if on or paths else null
+	driver.dodge_on = on
+	if driver.dodge == null:
+		dodge.reset()
+	hud.dodge_chip.visible = on
+	dodge_paths.visible = paths and state == State.RUNNING
+	if dodge_paths.visible:
+		dodge_paths.queue_redraw()
 
 
 func back_to_fight() -> void:
