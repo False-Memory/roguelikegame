@@ -66,6 +66,28 @@ jobs:
           "$godot" --headless --version
           echo "GODOT=$godot" >> "$GITHUB_ENV"
 
+      # If the stripped template (tools/web-template/custom.py) was built via godot-web-template.yml, use it in place
+      # of the official web_nothreads_release.zip; otherwise keep the official template seamlessly.
+      - name: Compute custom web template cache key
+        id: tpl_key
+        run: |
+          hash=$(sha256sum tools/web-template/custom.py | cut -d' ' -f1 | head -c 16)
+          echo "cache_key=godot-web-template-${GODOT_TAG}-${hash}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore stripped web template (if built)
+        id: tpl_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/custom-template/web_nothreads_release.zip
+          key: ${{ steps.tpl_key.outputs.cache_key }}
+
+      - name: Apply stripped web template when available
+        if: steps.tpl_cache.outputs.cache-hit == 'true'
+        run: |
+          tpl="$HOME/.local/share/godot/export_templates/4.8.stable"
+          cp "$RUNNER_TEMP/custom-template/web_nothreads_release.zip" "$tpl/web_nothreads_release.zip"
+          echo "Using cached stripped web template: $(stat -c %s "$tpl/web_nothreads_release.zip") bytes"
+
       # tests/godot/run.cjs finds Godot through the environment variable GODOT. Godot's exit code is not used by the
       # runner (it is 0 after a script error too); the runner reads the output and ends with its own verdict.
       # They took 22 minutes on the owner's PC (measured, 22 Dec 2026); GODOT_TIMEOUT_MIN lifts the runner's
@@ -86,13 +108,29 @@ jobs:
           path: tests/out/godot/
           retention-days: 7
 
+      # Pre-bake all procedural SFX in data/sound/sounds.json into one QOA archive (godot/art/sfx/baked.sfx) so
+      # browsers never spend 8+ seconds of main-thread GDScript CPU synthesizing sound effects at runtime.
+      - name: Pre-bake SFX to QOA archive
+        run: |
+          set -euo pipefail
+          mkdir -p godot/build godot/art/sfx
+          touch godot/build/.gdignore
+          "$GODOT" --headless --path godot --import > "$RUNNER_TEMP/import.log" 2>&1 || { cat "$RUNNER_TEMP/import.log"; exit 1; }
+          "$GODOT" --headless --path godot -s res://tools/bake_sfx.gd -- "$RUNNER_TEMP/sfx-pcm.tmp" 2>&1 | tee "$RUNNER_TEMP/bake-sfx.log"
+          if grep -E 'ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot' "$RUNNER_TEMP/bake-sfx.log"; then
+            echo "bake_sfx.gd printed errors"; exit 1
+          fi
+          test -s "$RUNNER_TEMP/sfx-pcm.tmp"
+          python3 tools/qoa_pack.py "$RUNNER_TEMP/sfx-pcm.tmp" godot/art/sfx/baked.sfx
+          rm -f "$RUNNER_TEMP/sfx-pcm.tmp"
+          test -s godot/art/sfx/baked.sfx
+
       # The players' preset "Web", never "Web checks" (that one switches on the look check's test commands).
       - name: Export the web build
         run: |
           set -euo pipefail
           rm -rf godot/build/web && mkdir -p godot/build/web
           touch godot/build/.gdignore   # Godot must not import the build folder back into the project
-          "$GODOT" --headless --path godot --import > "$RUNNER_TEMP/import.log" 2>&1 || { cat "$RUNNER_TEMP/import.log"; exit 1; }
           "$GODOT" --headless --path godot --export-release "Web" build/web/index.html 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot' "$RUNNER_TEMP/export.log"; then
             echo "the export printed errors"; exit 1

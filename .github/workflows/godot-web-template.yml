@@ -1,0 +1,83 @@
+# Builds a stripped Godot 4.8-stable Web export template (web_nothreads_release.zip) using tools/web-template/custom.py
+# and stores it in GitHub Actions cache under the key godot-web.yml restores automatically.
+# Run on `main` once per Godot release or custom.py update via Actions -> "Build Stripped Godot Web Template" -> Run workflow
+# (caches saved on `main` are readable by both `main` deploys and pull requests; GitHub evicts unused caches after
+# 7 days, in which case godot-web.yml falls back cleanly to the official template until this workflow is re-run).
+name: Build Stripped Godot Web Template
+
+on:
+  workflow_dispatch:
+    inputs:
+      emsdk_version:
+        description: "Emscripten SDK version matching Godot 4.8-stable"
+        type: string
+        default: "6.0.12"
+
+permissions:
+  contents: read
+
+jobs:
+  build-template:
+    name: Compile stripped Godot 4.8 web template
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GODOT_TAG: 4.8-stable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compute template cache key
+        id: key
+        run: |
+          hash=$(sha256sum tools/web-template/custom.py | cut -d' ' -f1 | head -c 16)
+          echo "cache_key=godot-web-template-${GODOT_TAG}-${hash}" >> "$GITHUB_OUTPUT"
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends scons python3 python3-zstandard git pkg-config zip unzip curl xz-utils
+
+      - name: Fetch Godot ${{ env.GODOT_TAG }} source
+        run: |
+          git clone --depth 1 --branch "${GODOT_TAG}" https://github.com/godotengine/godot.git "$RUNNER_TEMP/godot-src"
+
+      - name: Install matching Emscripten SDK
+        env:
+          EMSDK_VER: ${{ inputs.emsdk_version }}
+        run: |
+          set -euo pipefail
+          echo "Installing Emscripten: $EMSDK_VER"
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk"
+          ./emsdk install "$EMSDK_VER"
+          ./emsdk activate "$EMSDK_VER"
+          echo "EMSDK_ENV=$RUNNER_TEMP/emsdk/emsdk_env.sh" >> "$GITHUB_ENV"
+
+      - name: Compile stripped web_nothreads_release.zip
+        run: |
+          set -euo pipefail
+          set +u
+          source "$EMSDK_ENV"
+          set -u
+          cp tools/web-template/custom.py "$RUNNER_TEMP/godot-src/custom.py"
+          cd "$RUNNER_TEMP/godot-src"
+          scons -j"$(nproc)" platform=web target=template_release
+          mkdir -p "$RUNNER_TEMP/custom-template"
+          zip_file=$(ls bin/godot.web.template_release.wasm32.nothreads.zip 2>/dev/null || ls bin/godot.web.template_release.wasm32*.zip | head -n 1)
+          test -s "$zip_file"
+          cp "$zip_file" "$RUNNER_TEMP/custom-template/web_nothreads_release.zip"
+          ls -lh "$RUNNER_TEMP/custom-template/web_nothreads_release.zip"
+
+      - name: Save stripped template to Actions cache
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/custom-template/web_nothreads_release.zip
+          key: ${{ steps.key.outputs.cache_key }}
+
+      - name: Upload stripped template artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-web-template-${{ env.GODOT_TAG }}
+          path: ${{ runner.temp }}/custom-template/web_nothreads_release.zip
+          retention-days: 30

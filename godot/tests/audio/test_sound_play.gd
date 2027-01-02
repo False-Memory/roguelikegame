@@ -275,6 +275,7 @@ func test_settings_rows_change_the_sound() -> void:
 ## tree, so the mixing of the voices (Godot's audio thread) is not in it.
 func test_sound_cost_in_a_crowd() -> void:
 	var m: GameMain = _main()
+	m.sound.baked_on = false
 	m.sound.log_on = false
 	var w0: int = Time.get_ticks_usec()
 	m.sound.start_warm()  # as _ready does: every sound made before the fight (a thread on the desktop)
@@ -388,6 +389,7 @@ func test_a_sliced_render_is_the_same() -> void:
 ## made next (a tiny one is made on the spot); the stage's bed starts when it is made.
 func test_warm_up_without_threads() -> void:
 	var mx: SoundMixer = SoundMixer.new()
+	mx.baked_on = false
 	mx.threaded = false
 	mx.log_on = true
 	mx.start_warm()
@@ -436,6 +438,7 @@ func _extra_variants() -> int:
 func test_frames_while_the_sounds_are_made() -> void:
 	for threaded: bool in [true, false]:
 		var m: GameMain = _main()
+		m.sound.baked_on = false
 		m.sound.log_on = false
 		m.sound.threaded = threaded
 		m.sound.start_warm()
@@ -636,3 +639,84 @@ func test_music_event_recordings_and_priority() -> void:
 	eq(mu.target("lobby", f), "lobby", "lobby clears the encounter")
 	mu.free()
 	mx.free()
+
+
+## A pre-baked QOA archive ("SFXQ") serves sounds immediately as FORMAT_QOA streams and skips warming them.
+func test_baked_qoa_archive_loads_and_skips_warm_up() -> void:
+	# Minimal valid 20-sample mono 32 kHz QOA ("qoaf") stream (40 bytes).
+	var qoa: PackedByteArray = PackedByteArray()
+	qoa.resize(40)
+	qoa[0] = 0x71; qoa[1] = 0x6f; qoa[2] = 0x61; qoa[3] = 0x66
+	qoa[7] = 20
+	qoa[8] = 1
+	qoa[9] = 0x00; qoa[10] = 0x7d; qoa[11] = 0x00
+	qoa[12] = 0x00; qoa[13] = 20
+	qoa[14] = 0x00; qoa[15] = 32
+	var base: int = 16
+	var idx_json: PackedByteArray = PackedByteArray()
+	for _it: int in 4:
+		idx_json = ('{"victory#0":[%d,40,0,20],"amb2#0":[%d,40,1,20]}' % [base, base + 40]).to_utf8_buffer()
+		var next_base: int = 16 + idx_json.size()
+		if next_base == base:
+			break
+		base = next_base
+	var hdr: PackedByteArray = PackedByteArray()
+	hdr.resize(16)
+	hdr.encode_u32(0, SoundMixer.BAKED_MAGIC)
+	hdr.encode_u32(4, 32000)
+	hdr.encode_u32(8, 2)
+	hdr.encode_u32(12, idx_json.size())
+	var buf: PackedByteArray = PackedByteArray()
+	buf.append_array(hdr)
+	buf.append_array(idx_json)
+	buf.append_array(qoa)
+	buf.append_array(qoa)
+	ok(SoundMixer.load_baked_bytes(buf), "SFXQ archive parses")
+	var mx: SoundMixer = SoundMixer.new()
+	mx.threaded = false
+	mx.start_warm()
+	ok(mx.is_ready("victory", 0), "baked non-loop sound is ready immediately")
+	ok(mx.is_ready("amb2", 0), "baked loop bed is ready immediately")
+	var total_all: int = SoundSynth.sounds().size() + _extra_variants()
+	eq(mx.warm_left(), total_all - 2, "baked sounds are omitted from the runtime warm queue")
+	var w1: AudioStreamWAV = mx.ready_stream("victory", 0)
+	ok(w1 != null and w1.format == AudioStreamWAV.FORMAT_QOA and w1.loop_mode == AudioStreamWAV.LOOP_DISABLED,
+			"victory loads as non-looping QOA")
+	ok(absf(w1.get_length() - 20.0 / 32000.0) < 0.0001 and w1.instantiate_playback() != null, "QOA stream plays")
+	var w2: AudioStreamWAV = mx.ready_stream("amb2", 0)
+	ok(w2 != null and w2.format == AudioStreamWAV.FORMAT_QOA and w2.loop_mode == AudioStreamWAV.LOOP_FORWARD
+			and w2.loop_end == 20, "amb2 loads as looping QOA with exact loop_end")
+	eq(mx.renders, 0, "zero GDScript renders for baked sounds")
+	eq(mx.baked_loaded, 2, "both streams counted as baked")
+	mx.free()
+	# Corrupt / out-of-bounds entries are discarded at load time so they fall back cleanly to SoundSynth.
+	var bad_idx: PackedByteArray = ('{"victory#0":[%d,40,0,20],"hit#0":[4,40,0,20],"qi#0":[9999,40,0,20],"crit#0":[%d,0,0,20]}' % [base + 48, base + 48]).to_utf8_buffer()
+	var bad_base: int = 16
+	for _it2: int in 4:
+		bad_idx = ('{"victory#0":[%d,40,0,20],"hit#0":[4,40,0,20],"qi#0":[9999,40,0,20],"crit#0":[%d,0,0,20]}' % [bad_base, bad_base]).to_utf8_buffer()
+		var nb: int = 16 + bad_idx.size()
+		if nb == bad_base:
+			break
+		bad_base = nb
+	var bad_hdr: PackedByteArray = PackedByteArray()
+	bad_hdr.resize(16)
+	bad_hdr.encode_u32(0, SoundMixer.BAKED_MAGIC)
+	bad_hdr.encode_u32(4, 32000)
+	bad_hdr.encode_u32(8, 4)
+	bad_hdr.encode_u32(12, bad_idx.size())
+	var bad_buf: PackedByteArray = PackedByteArray()
+	bad_buf.append_array(bad_hdr)
+	bad_buf.append_array(bad_idx)
+	bad_buf.append_array(qoa)
+	ok(SoundMixer.load_baked_bytes(bad_buf), "archive with partial bad rows loads valid rows")
+	var mx2: SoundMixer = SoundMixer.new()
+	mx2.threaded = false
+	mx2.start_warm()
+	ok(mx2.is_ready("victory", 0), "valid row kept")
+	ok(not mx2.is_ready("hit", 0), "offset inside header rejected")
+	ok(not mx2.is_ready("qi", 0), "out-of-bounds offset rejected")
+	ok(not mx2.is_ready("crit", 0), "zero-length row rejected")
+	eq(mx2.warm_left(), total_all - 1, "rejected rows remain in warm queue for SoundSynth fallback")
+	mx2.free()
+	ok(not SoundMixer.load_baked_bytes(PackedByteArray([1, 2, 3, 4])), "truncated archive rejected")
+	SoundMixer.clear_baked()

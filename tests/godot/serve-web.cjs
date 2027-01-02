@@ -12,7 +12,7 @@
 // track from music/<name>.mp3 beside the page when it first wants it, and this server answers that address from
 // the repository's assets/music/. The heroes' animated models (the lobby's turning figure, about 32 MB) are the same:
 // fetched from heroes/<name>.glb beside the page when first shown, answered here from assets/heroes/; and the
-// masters' models (about 67 MB) from bosses/models/<name>.glb, answered from assets/bosses/.
+// masters' models (about 41 MB) from bosses/models/<name>.glb, answered from assets/bosses/.
 // /api/config answers as the cloud server does when no sign-in key is set ({"key":null,...}: guest play only), so
 // the build's cloud sign-in stays off here; tests/godot/cloud-check.cjs hands start() a stand-in for /api/*.
 const http = require('http'), fs = require('fs'), path = require('path'), { spawnSync } = require('child_process')
@@ -29,10 +29,53 @@ const TYPES = {
   '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary',
 }
 
+// Pre-bakes data/sound/sounds.json into godot/art/sfx/baked.sfx (QOA) if missing or stale (and Python is present).
+function bakeSfx() {
+  const inputs = [
+    path.join(REPO, 'godot', 'data', 'sound', 'sounds.json'),
+    path.join(REPO, 'godot', 'view', 'audio', 'sound_synth.gd'),
+    path.join(REPO, 'godot', 'tools', 'bake_sfx.gd'),
+    path.join(REPO, 'tools', 'qoa_pack.py'),
+  ]
+  const newest = Math.max(...inputs.filter(f => fs.existsSync(f)).map(f => fs.statSync(f).mtimeMs))
+  const baked = path.join(REPO, 'godot', 'art', 'sfx', 'baked.sfx')
+  if (fs.existsSync(baked) && fs.statSync(baked).mtimeMs >= newest) return ''
+  const py = process.platform === 'win32' ? 'python' : 'python3'
+  const chk = spawnSync(py, ['--version'], { encoding: 'utf8' })
+  if (chk.error || chk.status !== 0) {
+    // Do not pack a stale baked.sfx if Python isn't available to refresh it.
+    try { fs.unlinkSync(baked) } catch {}
+    return ''
+  }
+  const godotDir = path.join(REPO, 'godot')
+  const buildDir = path.join(godotDir, 'build')
+  fs.mkdirSync(buildDir, { recursive: true })
+  fs.writeFileSync(path.join(buildDir, '.gdignore'), '')
+  if (!fs.existsSync(path.join(godotDir, '.godot', 'global_script_class_cache.cfg'))) {
+    const imp = spawnSync(GODOT, ['--headless', '--path', godotDir, '--import'],
+      { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 5 * 60 * 1000 })
+    if (imp.error) return 'Godot --import failed: ' + imp.error.message
+  }
+  const tmp = path.join(buildDir, 'sfx-pcm.tmp')
+  try { fs.unlinkSync(tmp) } catch {}
+  const r1 = spawnSync(GODOT, ['--headless', '--path', godotDir, '-s', 'res://tools/bake_sfx.gd', '--', tmp],
+    { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 5 * 60 * 1000 })
+  const out1 = (r1.stdout || '') + (r1.stderr || '')
+  const bad1 = out1.split(/\r?\n/).filter(l => /ERROR|SCRIPT ERROR|Parse Error|Failed to load|Cannot/.test(l))
+  if (r1.error || r1.status !== 0 || bad1.length || !fs.existsSync(tmp))
+    return 'bake_sfx failed: ' + (bad1.slice(0, 10).join('\n') || out1)
+  const r2 = spawnSync(py, [path.join(REPO, 'tools', 'qoa_pack.py'), tmp, baked], { encoding: 'utf8', maxBuffer: 64 << 20 })
+  try { fs.unlinkSync(tmp) } catch {}
+  if (r2.error || r2.status !== 0 || !fs.existsSync(baked)) return 'qoa_pack failed: ' + (r2.stderr || r2.stdout || '')
+  return ''
+}
+
 // Makes the web build with the "Web checks" preset (godot/export_presets.cfg): the players' "Web" preset with the
 // feature look_probe, which lets the look check's commands work (WebProbe). Returns '' when done, else why not.
 function build() {
   fs.mkdirSync(WEB, { recursive: true })
+  const sfxErr = bakeSfx()
+  if (sfxErr) return sfxErr
   const r = spawnSync(GODOT, ['--headless', '--path', path.join(REPO, 'godot'), '--export-release', 'Web checks', 'build/web/index.html'],
     { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 15 * 60 * 1000 })
   const out = (r.stdout || '') + (r.stderr || '')
